@@ -627,6 +627,150 @@ export interface paths {
         patch: operations["relay.updateAdaptersConfig"];
         trace?: never;
     };
+    "/api/relay/adapters/reloads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Re-read the saved chat connections
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Reads the saved connections from disk again: ones removed or turned off stop, and newly turned on ones start. DorkOS also does this by itself when the file changes.
+         */
+        post: operations["relay.createAdaptersReloads"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/relay/adapters/{id}/enabled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Confirm a lasting access or account change
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
+         */
+        put: operations["relay.enable_adapter"];
+        post?: never;
+        /**
+         * Turn a chat connection off
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Stops the connection and keeps it saved. Turning it back on is `PUT` on the same path, which asks the owner to confirm.
+         */
+        delete: operations["relay.deleteAdaptersEnabled"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/relay/adapters/{id}/confirm-references": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm the settings a chat connection may send
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     The owner confirms a connection paused because it names `env:` or `keychain:` settings nobody confirmed. `fingerprint` names exactly the summary the owner was shown. Once an owner exists, the owner confirms it’s them first (`428`); before that, only the person at this computer may confirm, with no sheet.
+         */
+        post: operations["relay.confirmReferencesAdapters"];
+        /**
+         * Take back a confirmed setting
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Undoes the confirm: the connection pauses again until its settings are confirmed. It only narrows, so it answers at once, but only to the owner.
+         */
+        delete: operations["relay.deleteAdaptersConfirmReferences"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/relay/adapters/{id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a chat connection’s event log
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     The connection’s recorded events, newest first: at most 500, which is all DorkOS keeps per connection. An id with no events answers an empty list.
+         */
+        get: operations["relay.listAdaptersEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/relay/adapters/{id}/chats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the chats a connection has seen
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Chats that messaged this connection recently, most recent first, read from delivery traces. A chat quiet for longer than the traces are kept drops off until it sends again. An id with no chats answers an empty list.
+         */
+        get: operations["relay.listAdaptersChats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/relay/bindings/{id}/tests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test a chat route
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Sends a test message through the chat route’s matching, without starting the agent, and answers where it would have gone. At most 10 tests a minute per caller; every attempt counts.
+         */
+        post: operations["relay.createBindingsTests"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/connectors/access-changes/{changeId}/reversal": {
         parameters: {
             query?: never;
@@ -1115,6 +1259,842 @@ export interface paths {
         get: operations["documents.find_doc"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community-connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List your space connections
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Only the owner of this DorkOS can call this route, as a person: with login on, from their signed-in browser session; with login off, at this computer. No agent can. Every connection of this owner: pending, connected, or needing a reconnect. A connection that may read its space carries unread and mention counts. A space that does not answer in time keeps its last confirmed counts (`stale`) or none (`unavailable`), so one slow space never fails the list. With the spaces experiment off, only the official DorkOS space is in the answer.
+         */
+        get: operations["communityConnections.list"];
+        put?: never;
+        /**
+         * Confirm a lasting access or account change
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
+         */
+        post: operations["communityConnections.create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community-connections/{ref}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one space connection
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Only the owner of this DorkOS can call this route, as a person: with login on, from their signed-in browser session; with login off, at this computer. No agent can. One connection, after its space confirms what this connection may still do there. Unlike the list, it waits for the space’s full answer.
+         */
+        get: operations["communityConnections.get"];
+        put?: never;
+        post?: never;
+        /**
+         * Disconnect from a space
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Only the owner of this DorkOS can call this route, as a person: with login on, from their signed-in browser session; with login off, at this computer. No agent can. Removes the agents this DorkOS added to the space, ends this DorkOS’s access there, then removes the local copy and credential whatever the space answers. `remoteRevoked` is false when the space could not be told; `agentsNotRemoved` names the agents still there.
+         */
+        delete: operations["communityConnections.delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community-connections/{ref}/poll": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check whether a space approved this connection
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Only the owner of this DorkOS can call this route, as a person: with login on, from their signed-in browser session; with login off, at this computer. No agent can. Asks the space once whether the person approved the pending connection on the space’s own page. On approval this computer keeps the credential, which never leaves it, and the answer carries the connected connection. On `expired` or `cancelled` the pending connection is removed and `connection` is null.
+         */
+        post: operations["communityConnections.poll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community-connections/{ref}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a pending space connection
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Only the owner of this DorkOS can call this route, as a person: with login on, from their signed-in browser session; with login off, at this computer. No agent can. Tells the space to drop the pending approval request, and removes the pending connection here even when the space does not answer.
+         */
+        post: operations["communityConnections.cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community-connections/{ref}/disconnect-impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * See what disconnecting would remove
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Only the owner of this DorkOS can call this route, as a person: with login on, from their signed-in browser session; with login off, at this computer. No agent can. The agents this DorkOS added to the space, which disconnecting removes from it. Read from this computer’s own records, so it answers while the space cannot be reached. A pending connection has none.
+         */
+        get: operations["communityConnections.getDisconnectImpact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community-connections/navigation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the order of your spaces
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Only the owner of this DorkOS can call this route, as a person: with login on, from their signed-in browser session; with login off, at this computer. No agent can. The saved order of spaces in the app, the last page opened in this DorkOS, and the last room opened in each space. Spaces whose connection is gone or still pending are dropped first. With the spaces experiment off, only the official DorkOS space is in the answer.
+         */
+        get: operations["communityConnections.getNavigation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community-connections/navigation/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a space up or down
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Only the owner of this DorkOS can call this route, as a person: with login on, from their signed-in browser session; with login off, at this computer. No agent can. Moves one connected space one place up or down in the saved order.
+         */
+        post: operations["communityConnections.moveNavigation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community-connections/navigation/installation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Remember the last page opened in this DorkOS
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Only the owner of this DorkOS can call this route, as a person: with login on, from their signed-in browser session; with login off, at this computer. No agent can. Saves the last page opened in this DorkOS, to return to when leaving a space.
+         */
+        put: operations["communityConnections.updateNavigationInstallation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community-connections/navigation/destination": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Remember the last room opened in a space
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Only the owner of this DorkOS can call this route, as a person: with login on, from their signed-in browser session; with login off, at this computer. No agent can. Saves the room, thread and scroll place last opened in one space. It is saved only while the connection is live and the owner can still read that room; otherwise the saved state comes back unchanged.
+         */
+        put: operations["communityConnections.updateNavigationDestination"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community-connections/navigation/{ref}/destination": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read where to reopen a space
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Only the owner of this DorkOS can call this route, as a person: with login on, from their signed-in browser session; with login off, at this computer. No agent can. The place saved for one space, checked again first: it is answered only while the connection is live and the owner can still read its room. Otherwise `destination` is null and the saved place is forgotten.
+         */
+        get: operations["communityConnections.getNavigationDestination"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community-connections/{ref}/wake-agents-from": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read who in a space can wake your agents
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Only the owner of this DorkOS can call this route, as a person: with login on, from their signed-in browser session; with login off, at this computer. No agent can. `members`: anyone in the space who mentions one of your agents wakes it. `me`: only your own account does.
+         */
+        get: operations["communityConnections.getWakeAgentsFrom"];
+        /**
+         * Confirm a lasting access or account change
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
+         */
+        put: operations["communityConnections.updateWakeAgentsFrom"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community-connections/{ref}/answer-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read where your agents answer without a mention
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Only the owner of this DorkOS can call this route, as a person: with login on, from their signed-in browser session; with login off, at this computer. No agent can. The channels in the space where any person’s new post wakes your agents there without a mention.
+         */
+        get: operations["communityConnections.getAnswerIn"];
+        /**
+         * Confirm a lasting access or account change
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
+         */
+        put: operations["communityConnections.updateAnswerIn"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community-connections/{ref}/teammate-spend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read what teammates’ turns may cost you
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Only the owner of this DorkOS can call this route, as a person: with login on, from their signed-in browser session; with login off, at this computer. No agent can. The monthly limit on what turns your teammates start in the space may cost you, and what they cost so far this month (UTC). `approximate` is true when part of it is an estimate.
+         */
+        get: operations["communityConnections.getTeammateSpend"];
+        /**
+         * Confirm a lasting access or account change
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
+         */
+        put: operations["communityConnections.updateTeammateSpend"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community-connections/{ref}/administer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read whether the app can manage a space
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Only the owner of this DorkOS can call this route, as a person: with login on, from their signed-in browser session; with login off, at this computer. No agent can. `canAdminister`: this connection can manage the space. `administerAvailable`: the space offers that to an owner or admin who connects again. Neither answer carries a credential.
+         */
+        get: operations["communityConnections.getAdminister"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community-connections/{ref}/space/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a space’s settings
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Only the owner of this DorkOS can call this route, as a person: with login on, from their signed-in browser session; with login off, at this computer. No agent can. Only from the app: an API key or any other bearer, an approval token, another site’s page and a mini app’s frame are refused too. Read through this connection, which never sends its grant to the browser. When the space cannot be reached, the last value it sent comes back with `offline: true`. Every answer is `Cache-Control: no-store`. Read-only: changes happen on the space’s own settings page.
+         */
+        get: operations["communityConnections.getSpaceSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community-connections/{ref}/space/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read your membership in a space
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Only the owner of this DorkOS can call this route, as a person: with login on, from their signed-in browser session; with login off, at this computer. No agent can. Only from the app: an API key or any other bearer, an approval token, another site’s page and a mini app’s frame are refused too. Read through this connection, which never sends its grant to the browser. When the space cannot be reached, the last value it sent comes back with `offline: true`. Every answer is `Cache-Control: no-store`. Read-only: changes happen on the space’s own settings page.
+         */
+        get: operations["communityConnections.getSpaceMe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community-connections/{ref}/space/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read who is in a space
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Only the owner of this DorkOS can call this route, as a person: with login on, from their signed-in browser session; with login off, at this computer. No agent can. Only from the app: an API key or any other bearer, an approval token, another site’s page and a mini app’s frame are refused too. Read through this connection, which never sends its grant to the browser. When the space cannot be reached, the last value it sent comes back with `offline: true`. Every answer is `Cache-Control: no-store`. Read-only: changes happen on the space’s own settings page.
+         */
+        get: operations["communityConnections.getSpaceMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community-connections/{ref}/space/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a space’s rules
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Only the owner of this DorkOS can call this route, as a person: with login on, from their signed-in browser session; with login off, at this computer. No agent can. Only from the app: an API key or any other bearer, an approval token, another site’s page and a mini app’s frame are refused too. Read through this connection, which never sends its grant to the browser. When the space cannot be reached, the last value it sent comes back with `offline: true`. Every answer is `Cache-Control: no-store`. Read-only: changes happen on the space’s own settings page.
+         */
+        get: operations["communityConnections.getSpaceRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/{id}/secrets/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Confirm a lasting access or account change
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
+         */
+        put: operations["extensions.updateSecrets"];
+        post?: never;
+        /**
+         * Remove a mini app’s secret
+         * @description Removes the saved value. Answers the same whether or not one was saved, or the key is declared. A write needs a person or an agent: an agent that names itself, or with Require login on the person’s session cookie. With login off a local caller passes. Recorded in Activity, naming the agent when one wrote it, only when something changed.
+         */
+        delete: operations["extensions.deleteSecrets"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/relay/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List message exchanges
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     The latest 50 Relay messages, each request grouped with its replies and labelled with readable names. Every exchange listed today is `outbound`.
+         */
+        get: operations["relay.getConversations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/relay/dead-letters/aggregated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List dead letters grouped by sender and reason
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Every dead letter, grouped by sender and reason, with a count and one sample.
+         */
+        get: operations["relay.getDeadLettersAggregated"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/relay/dead-letters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List dead-letter messages
+         * @description **Preview.** This operation may change in any release.
+         */
+        get: operations["relay.getDeadLetters"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove a group of dead letters
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Removes every dead letter from one sender for one reason, as `GET /api/relay/dead-letters/aggregated` groups them.
+         */
+        delete: operations["relay.deleteDeadLetters"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/relay/messages/{messageId}/trace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a message’s delivery trace
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Every step of the delivery the message belongs to.
+         */
+        get: operations["relay.getMessagesTrace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/relay/trace/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read delivery metrics
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Delivery counts and times for the last 24 hours. Connections starting and stopping are not counted.
+         */
+        get: operations["relay.getTraceMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cloud/orgs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the organizations this account belongs to
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     The first page the service answers, passed on as it parsed. Any caller past the sign-in gate may read it.
+         */
+        get: operations["cloud.list_orgs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cloud/orgs/{orgId}/seats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List one organization’s seats
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     The first page the service answers, passed on as it parsed.
+         */
+        get: operations["cloud.list_org_seats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cloud/orgs/{orgId}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List who could hold a person seat
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     One organization’s members: the first page the service answers.
+         */
+        get: operations["cloud.list_org_members"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cloud/seats/{seatId}/assignment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Hand a seat back
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Hands the seat back to its organization; the service ends its assignment. A refusal answers 200 with `ok: false`: the service’s own words in `problem`, or one sentence in `message` (not linked, or the account could not be reached).
+         */
+        delete: operations["cloud.release_seat"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cloud/credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read whether DorkOS credits can be chosen here
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Which runtimes credits reach, who chose them as a default, and the notices owed about choices made for the person. Carries no credential, address or amount.
+         */
+        get: operations["cloud.get_credits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cloud/credits/undo-filled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo every credits default DorkOS chose
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Puts back every runtime DorkOS set to credits on a new link. The person’s own choices stay. Answers the credits view as it now stands.
+         */
+        post: operations["cloud.undo_filled_credits"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cloud/credits/notices/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss a credits notice
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Settles one notice without changing any choice. Answers the credits view as it now stands.
+         */
+        post: operations["cloud.dismiss_credits_notice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cloud/communities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List this account’s hosted spaces and moves
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Behind the spaces experiment: while it is off this route answers 404 `spaces_disabled`. Every answer is sent `Cache-Control: no-store`. Every hosted space, every move the service still lists, and how many spaces the account may keep when the service says. No owner-claim link is ever in it.
+         */
+        get: operations["cloud.list_hosted_communities"];
+        put?: never;
+        /**
+         * Start a hosted space
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Starts a space on the DorkOS account. The link that makes someone its owner stays on this server until `claim-link` asks for it. Only the owner, in the DorkOS app at this computer, after confirming it’s them. Off while spaces are off.
+         */
+        post: operations["cloud.start_community"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cloud/communities/sign-in-hosts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the space servers where the account signs a person in
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Bare origins. While the spaces experiment is off, this is the only route of its group that answers, and only about the official space’s server. Every answer is sent `Cache-Control: no-store`.
+         */
+        get: operations["cloud.get_community_sign_in_hosts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cloud/communities/moves/room": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check that an export of this size fits on this computer
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Behind the spaces experiment: while it is off this route answers 404 `spaces_disabled`. Every answer is sent `Cache-Control: no-store`. Asked before the export is sent. Nothing is held back for it: sending the file checks again. No room answers 200 with `ok: false` and a sentence a person can act on.
+         */
+        get: operations["cloud.check_move_room"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cloud/communities/moves/{moveId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one move
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Behind the spaces experiment: while it is off this route answers 404 `spaces_disabled`. Every answer is sent `Cache-Control: no-store`. Read from the service every time.
+         */
+        get: operations["cloud.get_move"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cloud/communities/moves/{moveId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a move that is not ready yet
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Behind the spaces experiment: while it is off this route answers 404 `spaces_disabled`. Every answer is sent `Cache-Control: no-store`. While linked, this computer stops sending the export first, whatever the service answers. A refusal answers 200 with `ok: false`.
+         */
+        post: operations["cloud.cancel_move"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1643,26 +2623,6 @@ export interface paths {
          *     Defaults to `pending` messages only, so budget-rejected `failed` messages never surface next to deliverables unless a caller explicitly opts in via `?status=`.
          */
         get: operations["relay.listEndpointsInbox"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/relay/dead-letters": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List dead-letter messages
-         * @description **Preview.** This operation may change in any release.
-         */
-        get: operations["relay.getDeadLetters"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6374,28 +7334,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/cloud/communities": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Start a hosted space
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Starts a space on the DorkOS account. The link that makes someone its owner stays on this server until `claim-link` asks for it. Only the owner, in the DorkOS app at this computer, after confirming it’s them. Off while spaces are off.
-         */
-        post: operations["cloud.start_community"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/cloud/communities/{communityId}/claim-link": {
         parameters: {
             query?: never;
@@ -7338,28 +8276,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/community-connections/{ref}/teammate-spend": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Confirm a lasting access or account change
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
-         */
-        put: operations["communityConnections.updateTeammateSpend"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/connectors/mini-app-access/decision": {
         parameters: {
             query?: never;
@@ -7374,94 +8290,6 @@ export interface paths {
          * @description The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
          */
         post: operations["connectors.createMiniAppAccessDecision"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/community-connections": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Confirm a lasting access or account change
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
-         */
-        post: operations["communityConnections.create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/community-connections/{ref}/wake-agents-from": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Confirm a lasting access or account change
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
-         */
-        put: operations["communityConnections.updateWakeAgentsFrom"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/community-connections/{ref}/answer-in": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Confirm a lasting access or account change
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
-         */
-        put: operations["communityConnections.updateAnswerIn"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/extensions/{id}/secrets/{key}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Confirm a lasting access or account change
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
-         */
-        put: operations["extensions.updateSecrets"];
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7484,28 +8312,6 @@ export interface paths {
          *     The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
          */
         post: operations["relay.test_adapter_config"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/relay/adapters/{id}/enabled": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Confirm a lasting access or account change
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
-         */
-        put: operations["relay.enable_adapter"];
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -8952,6 +9758,1219 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/communities/{ref}/rooms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the channels in a remote space
+         * @description Every channel this connection can see in the space, with what it may do in each: read, post, and whether the owner has joined. Read live from the space each time; not paged.
+         */
+        get: operations["communities.listRooms"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/communities/{ref}/rooms/{roomId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one channel in a remote space */
+        get: operations["communities.getRooms"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/communities/{ref}/rooms/{roomId}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a remote channel's history
+         * @description Confirmed messages, oldest first in the order the space gave them, up to `limit` (1 to 100, 100 when left out). Pass `nextCursor` back as `cursor` for the next page; `nextCursor` is `null` on the last. `threadRootId` reads one thread instead.
+         */
+        get: operations["communities.listRoomsEntries"];
+        put?: never;
+        /**
+         * Post a message in a remote channel
+         * @description Posts as the connected person, never as an agent. Send the same `idempotencyKey` again to retry without posting twice. Answers only once the space confirms the post.
+         */
+        post: operations["communities.createRoomsEntries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/communities/{ref}/rooms/{roomId}/entries/{entryId}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report a message to a space's moderators
+         * @description Only the person can report, never an agent. The note is read only by the space's moderators.
+         */
+        post: operations["communities.createRoomsEntriesReports"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/communities/{ref}/rooms/{roomId}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a remote channel's members
+         * @description The channel's roster, people and agents, with each agent's owner. Where the space reports it, an agent row also says where it runs and whether it is there. Not paged.
+         */
+        get: operations["communities.getRoomsMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/communities/{ref}/rooms/{roomId}/standing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether you may post in a remote channel now
+         * @description The connected person's own standing in one channel: a mute and when it ends, the channel's slow mode, and the space's rules with whether they were accepted. Only the person can read it, never an agent.
+         */
+        get: operations["communities.getRoomsStanding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/communities/{ref}/rooms/{roomId}/read-cursor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where you last read in a remote channel */
+        get: operations["communities.getRoomsReadCursor"];
+        /** Mark where you last read in a remote channel */
+        put: operations["communities.updateRoomsReadCursor"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/communities/{ref}/rooms/{roomId}/membership": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Join a remote channel */
+        post: operations["communities.createRoomsMembership"];
+        /** Leave a remote channel */
+        delete: operations["communities.deleteRoomsMembership"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/communities/{ref}/rooms/{roomId}/agents/{localAgentId}/membership": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put one of your agents in a remote channel
+         * @description The agent must already be added to the space. Needs a connection that may add agents.
+         */
+        post: operations["communities.createRoomsAgentsMembership"];
+        /**
+         * Take one of your agents out of a remote channel
+         * @description Removes the agent from the channel at the space, then stops its work in that channel on this computer.
+         */
+        delete: operations["communities.deleteRoomsAgentsMembership"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/communities/{ref}/rooms/{roomId}/halt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop your agents' work in a remote channel
+         * @description Stops every one of the owner's agents working in this channel, on this computer only, and drops their messages still waiting to send there. `stopped: 0` means nothing was running.
+         */
+        post: operations["communities.haltRooms"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/communities/{ref}/rooms/{roomId}/agents/{localAgentId}/halt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop one agent's work in a remote channel
+         * @description Stops one of your agents in this channel only, on this computer. `stopped: 0` means it was not running there, or is not in the channel.
+         */
+        post: operations["communities.haltRoomsAgents"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/communities/{ref}/rooms/{roomId}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a file to a remote channel
+         * @description The raw bytes as `application/octet-stream`, with the file described in headers. Up to 25 MB. Send the same `Idempotency-Key` again to retry without uploading twice. The answer names the file for the post that carries it.
+         */
+        post: operations["communities.createRoomsAttachments"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/communities/{ref}/rooms/{roomId}/attachments/{attachmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a file from a remote channel
+         * @description The file's bytes, typed as the space stored it, always as an attachment, with `X-Content-Type-Options: nosniff` and `Cache-Control: private, no-store`.
+         */
+        get: operations["communities.getRoomsAttachments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/communities/{ref}/rooms/{roomId}/deliveries/{idempotencyKey}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send an agent's message to a remote channel again
+         * @description Ends the wait before the next try of one of the owner's agents' messages that is waiting to send, named by its retry key. Answers with the room's waiting messages: 200 when the wait was ended, 202 when the message is already sending or already queued.
+         */
+        post: operations["communities.retryRoomsDeliveries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/communities/{ref}/agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the owner’s agents in a space
+         * @description Only the owner of this DorkOS can call this route, signed in to DorkOS (or at this computer with login off), and the call goes through the owner’s own verified connection to the space. No space credential reaches the caller. Lists this computer’s agents enrolled in the space, with the channels each has joined and whether it takes direct messages. Needs a connection that may enroll agents.
+         */
+        get: operations["communities.listAgents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/communities/{ref}/agents/{localAgentId}/enroll": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an agent to a space
+         * @description Only the owner of this DorkOS can call this route, signed in to DorkOS (or at this computer with login off), and the call goes through the owner’s own verified connection to the space. No space credential reaches the caller. Adds one of this computer’s agents to the space, or recovers its enrollment there. Its name comes from the agent itself; `handle` picks its handle when the space’s choice is taken. It starts with direct messages off.
+         */
+        post: operations["communities.createAgentsEnroll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/communities/{ref}/agents/{localAgentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove an agent from a space
+         * @description Only the owner of this DorkOS can call this route, signed in to DorkOS (or at this computer with login off), and the call goes through the owner’s own verified connection to the space. No space credential reaches the caller. Ends the agent’s enrollment on this computer first, then asks the space to remove it when the connection still may. `remoteRevoked` says whether the space did; this computer’s side is done either way.
+         */
+        delete: operations["communities.deleteAgents"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/communities/{ref}/dms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List direct messages in a space
+         * @description Only the owner of this DorkOS can call this route, signed in to DorkOS (or at this computer with login off), and the call goes through the owner’s own verified connection to the space. No space credential reaches the caller. Whether the space holds direct messages (`available`), the owner’s own, and the ones others have with the owner’s enrolled agents, which the owner reads through that agent (`readOnly`). When one agent’s can’t be read, the rest are listed and `incomplete` is true.
+         */
+        get: operations["communities.getDms"];
+        put?: never;
+        /**
+         * Start a direct message with an agent
+         * @description Only the owner of this DorkOS can call this route, signed in to DorkOS (or at this computer with login off), and the call goes through the owner’s own verified connection to the space. No space credential reaches the caller. Starts a direct message with an agent in the space, named by its member id there, or finds the one already started. Read and post in it through the room routes, by its `roomId`.
+         */
+        post: operations["communities.createDms"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/communities/{ref}/agents/{localAgentId}/dms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Turn an agent’s direct messages on or off
+         * @description Only the owner of this DorkOS can call this route, signed in to DorkOS (or at this computer with login off), and the call goes through the owner’s own verified connection to the space. No space credential reaches the caller. Sets whether people may message one of the owner’s enrolled agents directly, and answers the setting as the space now holds it.
+         */
+        put: operations["communities.updateAgentsDms"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/communities/{ref}/dms/{roomId}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a direct message with one of the owner’s agents
+         * @description Only the owner of this DorkOS can call this route, signed in to DorkOS (or at this computer with login off), and the call goes through the owner’s own verified connection to the space. No space credential reaches the caller. Reads, through the agent, a direct message someone has with one of the owner’s enrolled agents: the newest 100 entries, oldest first, or one page of what came after `after`. Read-only. Only a room that is one of that agent’s direct messages is read.
+         */
+        get: operations["communities.getDmsEntries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/communities/{ref}/me/display-name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change your name in a space
+         * @description Only the owner of this DorkOS can call this route, signed in to DorkOS (or at this computer with login off), and the call goes through the owner’s own verified connection to the space. No space credential reaches the caller. It is the owner’s own business in the space, so an agent, an API key or an approval token is refused even when it acts for the owner. Sets the name the space shows for the owner.
+         */
+        put: operations["communities.updateMeDisplayName"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/communities/{ref}/rules/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept a space’s rules
+         * @description Only the owner of this DorkOS can call this route, signed in to DorkOS (or at this computer with login off), and the call goes through the owner’s own verified connection to the space. No space credential reaches the caller. It is the owner’s own business in the space, so an agent, an API key or an approval token is refused even when it acts for the owner. Accepts the rules in exactly the `version` the owner read. Works in a space its host holds read-only too, since accepting changes nothing anyone sees.
+         */
+        post: operations["communities.acceptRules"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/{id}/forward": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Forward what the person typed in a mini app to an agent
+         * @description What `api.forward.send` calls. Posts the person’s words, as their own message, in their Direct chat with an agent they allowed for this mini app. The body may name an agent, but it reaches only one on the person’s list. The first time it names a registered agent that is not on the list, DorkOS keeps the words and answers `409 no_agent` with a `consent` block; the app’s host then asks the person, and allows or drops what was kept. The mini app must be installed, turned on, and ask to forward (`"capabilities": { "forward": true }` in its manifest). Behind the forward bar: only the signed-in owner of this DorkOS, from their own window of the app (a trusted `Origin` and the window’s `X-Client-Id`), with a browser session the login gate checked and a JSON body. A relayed request, an agent, another site, or a request the gate let through without a session is refused. Every forward, and every refused one, writes an audit row naming the mini app.
+         */
+        post: operations["extensions.createForward"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/{id}/forward/pending/{pendingId}/allow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Allow an agent and send the comment DorkOS kept
+         * @description Called by the app’s host, never the mini app, when the person allows the agent. Takes no body: DorkOS adds that one agent to the mini app’s list and sends the words it kept, so nothing the page says afterwards reaches the message. Only the window that sent the comment may allow it. Adding an agent is a lasting grant: it waits for the person to confirm it is them. The mini app must be installed, turned on, and ask to forward (`"capabilities": { "forward": true }` in its manifest). Behind the forward bar: only the signed-in owner of this DorkOS, from their own window of the app (a trusted `Origin` and the window’s `X-Client-Id`), with a browser session the login gate checked and a JSON body. A relayed request, an agent, another site, or a request the gate let through without a session is refused. Every forward, and every refused one, writes an audit row naming the mini app.
+         */
+        post: operations["extensions.createForwardPendingAllow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/{id}/forward/pending/{pendingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Drop a comment DorkOS kept
+         * @description Called by the app’s host when the person says no. Drops the kept words; nothing is sent. Answers 204 whether or not anything was still kept for this mini app, person and window. The mini app must be installed, turned on, and ask to forward (`"capabilities": { "forward": true }` in its manifest). Behind the forward bar: only the signed-in owner of this DorkOS, from their own window of the app (a trusted `Origin` and the window’s `X-Client-Id`), with a browser session the login gate checked and a JSON body. A relayed request, an agent, another site, or a request the gate let through without a session is refused. Every forward, and every refused one, writes an audit row naming the mini app.
+         */
+        delete: operations["extensions.deleteForwardPending"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/{id}/forward-agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the agents a mini app may forward to
+         * @description What `api.forward.agents` and Settings → Extensions read. Kept from agents, and from any caller not signed in as the owner in a browser. Only the signed-in owner, from their own window of the app (the window’s `X-Client-Id`, and a same-origin request): never a relayed request, an agent or another site.
+         */
+        get: operations["extensions.getForwardAgents"];
+        /**
+         * Choose the agents a mini app may forward to
+         * @description Replaces the list, by agent id; `[]` removes every agent. Only agents Mesh knows. Adding an agent is a lasting grant: it waits for the person to confirm it is them; removing only goes on at once. Recorded as a settings change. Behind the forward bar: only the signed-in owner of this DorkOS, from their own window of the app (a trusted `Origin` and the window’s `X-Client-Id`), with a browser session the login gate checked and a JSON body. A relayed request, an agent, another site, or a request the gate let through without a session is refused. Every forward, and every refused one, writes an audit row naming the mini app.
+         */
+        put: operations["extensions.updateForwardAgents"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/{id}/forward/stamps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read who wrote each of a mini app’s forwards
+         * @description What `api.forward.stamps` calls: DorkOS’s own record of each forward’s author, by id. Only a comment this mini app forwarded for the person asking gets a stamp; an id the app made up gets none. The mini app must be installed, turned on, and ask to forward (`"capabilities": { "forward": true }` in its manifest). Only the signed-in owner, from their own window of the app (the window’s `X-Client-Id`, and a same-origin request): never a relayed request, an agent or another site.
+         */
+        get: operations["extensions.getForwardStamps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/{id}/forward/{forwardId}/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an agent’s answers to one forward
+         * @description What `api.forward.replies` calls: the agent’s answers, oldest first, at most 20. Empty until it answers. The mini app must be installed, turned on, and ask to forward (`"capabilities": { "forward": true }` in its manifest). Only the signed-in owner, from their own window of the app (the window’s `X-Client-Id`, and a same-origin request): never a relayed request, an agent or another site.
+         */
+        get: operations["extensions.getForwardReplies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/{id}/secrets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a mini app’s secrets and whether each is set
+         * @description The secrets the mini app’s manifest declares, in manifest order, each with whether a value is saved. Never returns a value.
+         */
+        get: operations["extensions.listSecrets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/{id}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a mini app’s settings with their values
+         * @description The settings the mini app’s manifest declares, in manifest order, each with its saved value or its default.
+         */
+        get: operations["extensions.listSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/{id}/settings/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save a mini app’s setting
+         * @description Saves one declared setting. Its secrets are saved apart, through `PUT /api/extensions/{id}/secrets/{key}`. A write needs a person or an agent: an agent that names itself, or with Require login on the person’s session cookie. With login off a local caller passes. Recorded in Activity, naming the agent when one wrote it, only when something changed.
+         */
+        put: operations["extensions.updateSettings"];
+        post?: never;
+        /**
+         * Put a mini app’s setting back to its default
+         * @description Removes the saved value, so the manifest’s default applies. Answers the same whether or not one was saved, or the key is declared. A write needs a person or an agent: an agent that names itself, or with Require login on the person’s session cookie. With login off a local caller passes. Recorded in Activity, naming the agent when one wrote it, only when something changed.
+         */
+        delete: operations["extensions.deleteSettings"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/{id}/bundle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Load a mini app’s compiled code
+         * @description The compiled JavaScript module the app loads for this mini app. Only an extension that has compiled is served. Its step-up risk is noted before the code is served, so nothing is served when that note cannot be kept. Never cached.
+         */
+        get: operations["extensions.getBundle"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/{id}/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the data a mini app’s server half keeps
+         * @description The JSON its server half saved (`ctx.storage`), as written. `204` when it has saved nothing.
+         */
+        get: operations["extensions.getData"];
+        /**
+         * Save the data a mini app’s server half keeps
+         * @description Replaces it with the JSON body. Writes no Activity entry: extension code calls it as often as it likes. Bound to the caller: a write stamped `X-DorkOS-Extension` must name this extension, and with login on it needs the person’s browser session or a verified agent.
+         */
+        put: operations["extensions.updateData"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/{id}/prefs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the data a mini app’s screens keep
+         * @description What `api.loadData()` reads inside the mini app’s frame: its own file, kept apart from the data its server half keeps. `204` when it has saved nothing.
+         */
+        get: operations["extensions.getPrefs"];
+        /**
+         * Save the data a mini app’s screens keep
+         * @description What `api.saveData()` calls inside the mini app’s frame. Replaces the saved data with the JSON body, up to 512 KB. Bound to the caller: a write stamped `X-DorkOS-Extension` must name this extension, and with login on it needs the person’s browser session or a verified agent.
+         */
+        put: operations["extensions.updatePrefs"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/{id}/enabled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Confirm a lasting access or account change
+         * @description The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
+         */
+        put: operations["extensions.enable_extension"];
+        post?: never;
+        /**
+         * Turn an extension off
+         * @description Turns it off on every open window at once, and records it in Activity. An extension that ships with DorkOS and is required stays on. Behind the person bar: a page from another site, an agent or an approval token is refused, and with login on so is a caller without the person’s browser session. Refused from another device on your network.
+         */
+        delete: operations["extensions.disable_extension"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/{id}/init-server": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start an extension’s server half
+         * @description The app asks this for every extension with a server half when a page loads. Asking again is not a restart: one already running from the same source is left alone. The yes to run code is checked here as everywhere server code starts. Refused from another device on your network.
+         */
+        post: operations["extensions.init_server"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/{id}/run-approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Turn on an extension waiting to run
+         * @description Records that a person allowed this extension to run code inside DorkOS, bound to the copy on disk (its folder and the plugin that carried it), and starts it. The body is optional: send the path, version and plugin of the copy the person was shown (the Activity inbox always does), and the approval is refused with `412 precondition_failed` unless the copy on disk is still exactly that one, so an old row can never turn on a copy that took its place. Clears any "Not now" for this id. A caller naming itself an agent is refused in every posture, and a signed-in person is required when login is on. There is no MCP tool for this. When the copy provably came from a source the person does not trust yet (DorkOS’s own installer recorded where it fetched it from), the response carries `trustOffer`: the app shows "Next time, trust everything from <source>?" once, right after the answer.
+         */
+        put: operations["extensions.approve_run"];
+        post?: never;
+        /**
+         * Take back the yes to run an extension’s code
+         * @description Withdraws the approval `PUT` gave and stops its server code at once, on every open window. Recorded in Activity. There is no MCP tool for this. Behind the person bar: a page from another site, an agent or an approval token is refused, and with login on so is a caller without the person’s browser session. Refused from another device on your network.
+         */
+        delete: operations["extensions.revoke_run_approval"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/{id}/move-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a mini app out of an agent’s folder
+         * @description Copies a mini app that keeps "Confirm it’s you" off because it sits in an agent’s folder into DorkOS’s own folder, checks the copy, and removes the original. The moved copy is not trusted again: it waits for a person’s yes. One that came with a plugin or a dev link, or ships with DorkOS, stays where it is. Recorded in Activity. Behind the person bar: a page from another site, an agent or an approval token is refused, and with login on so is a caller without the person’s browser session. Refused from another device on your network.
+         */
+        post: operations["extensions.moveOut"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/{id}/rooms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the rooms a mini app may use
+         * @description What `api.rooms.listRooms()` calls: the rooms the person picked for this mini app that they can still read. The mini app must be turned on, ask for rooms in its manifest (`capabilities.rooms`) and have the room picked for it. Only the person may call it: a caller that presents an agent identity is refused. The `id` is the one the request carries, so the room choice bounds a well-behaved mini app; it is not a sandbox.
+         */
+        get: operations["extensions.getRooms"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/{id}/rooms/{roomId}/threads/{entryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one room thread, for a mini app’s page
+         * @description What `api.rooms.readThread()` calls: the root message, its newest replies oldest first, and how many the person has not read. The mini app must be turned on, ask for rooms in its manifest (`capabilities.rooms`) and have the room picked for it. Only the person may call it: a caller that presents an agent identity is refused. The `id` is the one the request carries, so the room choice bounds a well-behaved mini app; it is not a sandbox.
+         */
+        get: operations["extensions.getRoomsThreads"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/{id}/rooms/{roomId}/unread": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count unread replies per thread, for a mini app’s page
+         * @description What `api.rooms.unreadCounts()` calls. A thread the person cannot read, or that does not exist, is left out of `counts`. The mini app must be turned on, ask for rooms in its manifest (`capabilities.rooms`) and have the room picked for it. Only the person may call it: a caller that presents an agent identity is refused. The `id` is the one the request carries, so the room choice bounds a well-behaved mini app; it is not a sandbox.
+         */
+        get: operations["extensions.getRoomsUnread"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/{id}/rooms/{roomId}/threads/{entryId}/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reply in a room thread as the person, from a mini app’s page
+         * @description What `api.rooms.reply()` calls. The reply is the person’s, in their own name, and only in a room on this computer: never a bridged room or one mirrored to another server. Every reply, and every refused one, is in the audit trail with the mini app named. The mini app must be turned on, ask for rooms in its manifest (`capabilities.rooms`) and have the room picked for it. Only the person may call it: a caller that presents an agent identity is refused. The `id` is the one the request carries, so the room choice bounds a well-behaved mini app; it is not a sandbox. A write must come from the person’s own window of DorkOS: an `Origin` DorkOS serves and the window’s `X-Client-Id`, with the person’s browser session once an owner exists. Nothing relayed, and no agent or approval token.
+         */
+        post: operations["extensions.createRoomsThreadsReplies"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/{id}/rooms/{roomId}/threads/{entryId}/read-cursor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Mark a room thread read, from a mini app’s page
+         * @description What `api.rooms.markRead()` calls: moves the person’s read position in the thread to its newest reply. Sends no body. The mini app must be turned on, ask for rooms in its manifest (`capabilities.rooms`) and have the room picked for it. Only the person may call it: a caller that presents an agent identity is refused. The `id` is the one the request carries, so the room choice bounds a well-behaved mini app; it is not a sandbox. A write must come from the person’s own window of DorkOS: an `Origin` DorkOS serves and the window’s `X-Client-Id`, with the person’s browser session once an owner exists. Nothing relayed, and no agent or approval token.
+         */
+        put: operations["extensions.updateRoomsThreadsReadCursor"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/{id}/room-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read which rooms a mini app may use
+         * @description The rooms the person picked for this mini app in Settings. Withheld from agents: the ids can name private rooms an agent is not in.
+         */
+        get: operations["extensions.getRoomAccess"];
+        /**
+         * Pick the rooms a mini app may use
+         * @description Replaces the list. Only rooms the person is in, and only for a mini app that asks for rooms. Behind the person bar, and refused from another device on your network. Giving the mini app a room it did not have waits for "Confirm it’s you" once an owner account exists; taking rooms away answers at once. Recorded in the audit trail as a settings change.
+         */
+        put: operations["extensions.updateRoomAccess"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/debug/relay/traces/{traceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read every step of one delivery
+         * @description For an operator mid-incident. Each step names its message, address, status and times, and only whether it failed: an error’s own text never leaves the server.
+         */
+        get: operations["debug.getRelayTraces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/debug/dispatches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read who is working now, and what ran recently
+         * @description The room claims held now, the messages waiting behind another room’s turn, and the most recent dispatches, newest first (at most 256, kept in memory until restart). A part that cannot be read comes back empty. The owner gets every row. Any other caller gets only rows about no chat, or about a chat it may read.
+         */
+        get: operations["debug.listDispatches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/debug/refusals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read what DorkOS recently declined to do
+         * @description The most recent refusals, newest first (at most 256, kept in memory until restart). Ids and a reason code only; the detail stays in the log. The owner gets every row. Any other caller gets only rows about no chat, or about a chat it may read.
+         */
+        get: operations["debug.listRefusals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/debug/phantom-cancellations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read how often Claude Code cancelled its own tool calls
+         * @description Counts since this process started of tool calls the Claude Code CLI cancelled on its own, with no stop or deny behind them, and the most recent batches (at most 64). Every row is returned, whoever asks.
+         */
+        get: operations["debug.listPhantomCancellations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/debug/projectors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the live chat streams in memory
+         * @description One row per chat stream this computer holds in memory now, with its counters. The owner gets every row. Any other caller gets only rows about no chat, or about a chat it may read.
+         */
+        get: operations["debug.getProjectors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/debug/rooms/{roomId}/bindings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check that a room’s chats still have their conversations
+         * @description For each agent chat bound to the room: the canonical answer the doctor gives, the raw look for the file under every project folder, and why the two differ. An unknown room answers an empty list. No path or error text is returned.
+         */
+        get: operations["debug.getRoomsBindings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/debug/doc-channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the document channels’ metrics
+         * @description Counts of the document channels’ kept batches by state, how long the oldest waits, reviewed work and turn timing, plus refused requests since boot. Only the owner may read it: a person, never an agent, approval token or API key; and where the gate asks for a credential, the owner’s own signed-in browser.
+         */
+        get: operations["debug.getDocChannels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/reset-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a one-time token to reset DorkOS
+         * @description Mints the single-use token `POST /api/admin/resets` needs. It changes and deletes nothing. Only the owner, in the app, at this computer. Limited to 10 in 5 minutes, counted apart from resets and restarts. A device on your network is refused (`not_from_wifi`).
+         */
+        post: operations["admin.createResetToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/resets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset DorkOS: delete all its data and restart
+         * @description Ends this server process and starts it again. A device on your network is refused (`not_from_wifi`). When the desktop app runs this server, every route here answers 409 instead, and the app’s own window does it through the desktop shell. Deletes the whole data folder, sign-ins and keys included, after the answer is sent. Only the owner, in the app, at this computer, with a live token from `POST /api/admin/reset-tokens`. Resets and restarts share 3 requests in 5 minutes; a refusal for want of a token is not counted.
+         */
+        post: operations["admin.createReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/restart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restart the DorkOS server
+         * @description Ends this server process and starts it again. A device on your network is refused (`not_from_wifi`). When the desktop app runs this server, every route here answers 409 instead, and the app’s own window does it through the desktop shell. Shares 3 requests in 5 minutes with resets. Deletes nothing.
+         */
+        post: operations["admin.restart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/load-gate/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the heavy jobs waiting for this computer
+         * @description Only a person at this computer: an agent, an approval token, a program credential or another site is refused, and so is any other computer or device. There is no MCP tool for it. The heavy shell jobs waiting for the computer to be less busy, first in line first. A job is named by its program only, never its arguments.
+         */
+        get: operations["system.getLoadGateWaiting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/load-gate/jobs/{jobId}/let-through": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Let a waiting heavy job run now
+         * @description Only a person at this computer: an agent, an approval token, a program credential or another site is refused, and so is any other computer or device. There is no MCP tool for it. Runs it on its next check, past the load limit. The action is written to the audit trail. Answers the new line.
+         */
+        post: operations["system.letThroughLoadGateJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/load-gate/jobs/{jobId}/urgent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a waiting heavy job urgent
+         * @description Only a person at this computer: an agent, an approval token, a program credential or another site is refused, and so is any other computer or device. There is no MCP tool for it. Moves it ahead of every normal job. The action is written to the audit trail. Answers the new line.
+         */
+        post: operations["system.markLoadGateJobUrgent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/load-gate/jobs/{jobId}/front": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a waiting heavy job to the front
+         * @description Only a person at this computer: an agent, an approval token, a program credential or another site is refused, and so is any other computer or device. There is no MCP tool for it. Puts it first, ahead of urgent jobs too. The action is written to the audit trail. Answers the new line.
+         */
+        post: operations["system.moveLoadGateJobToFront"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/shell-check/continue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Go on without the shell check until restart
+         * @description Only a person at this computer: an agent, an approval token, a program credential or another site is refused, and so is any other computer or device. There is no MCP tool for it. Agents’ shell commands run at Full without DorkOS’s protected-files check until the next restart. Refused unless the check is down and a restart was already tried. The choice is written to the audit trail.
+         */
+        post: operations["system.continueWithoutShellCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/{sessionId}/opened": {
         parameters: {
             query?: never;
@@ -9230,26 +11249,6 @@ export interface paths {
          * @description Person-only, under the same authority checks as grant and deny. Rebuilds the current package request. Keeps the original denial and existing refusal until a fresh yes. Never grants permission or returns a token. No bulk action exists.
          */
         post: operations["approvals.createAskAgain"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/extensions/{id}/run-approval": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Turn on an extension waiting to run
-         * @description Records that a person allowed this extension to run code inside DorkOS, bound to the copy on disk (its folder and the plugin that carried it), and starts it. The body is optional: send the path, version and plugin of the copy the person was shown (the Activity inbox always does), and the approval is refused with `412 precondition_failed` unless the copy on disk is still exactly that one, so an old row can never turn on a copy that took its place. Clears any "Not now" for this id. A caller naming itself an agent is refused in every posture, and a signed-in person is required when login is on. There is no MCP tool for this. When the copy provably came from a source the person does not trust yet (DorkOS’s own installer recorded where it fetched it from), the response carries `trustOffer`: the app shows "Next time, trust everything from <source>?" once, right after the answer.
-         */
-        put: operations["extensions.approve_run"];
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -11095,26 +13094,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/extensions/{id}/enabled": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Confirm a lasting access or account change
-         * @description The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
-         */
-        put: operations["extensions.enable_extension"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/runtimes/opencode/openrouter/key": {
         parameters: {
             query?: never;
@@ -11363,6 +13342,44 @@ export interface components {
             config: {
                 [key: string]: unknown;
             };
+        };
+        TraceSpan: {
+            id: string;
+            messageId: string;
+            traceId: string;
+            subject: string;
+            status: components["schemas"]["TraceSpanStatus"];
+            kind: components["schemas"]["TraceKind"];
+            sentAt: string;
+            deliveredAt: string | null;
+            processedAt: string | null;
+            errorMessage: string | null;
+            metadata: string | null;
+        };
+        /** @enum {string} */
+        TraceSpanStatus: "sent" | "delivered" | "failed" | "timeout" | "no_subscriber";
+        /** @enum {string} */
+        TraceKind: "delivery" | "lifecycle";
+        ObservedChatsResponse: {
+            chats: components["schemas"]["ObservedChat"][];
+        };
+        ObservedChat: {
+            chatId: string;
+            displayName?: string;
+            channelType?: components["schemas"]["ChannelType"];
+            /** Format: date-time */
+            lastMessageAt: string;
+            messageCount: number;
+        };
+        /** @enum {string} */
+        ChannelType: "dm" | "group" | "channel" | "thread";
+        BindingTestResult: {
+            ok: boolean;
+            resolved: boolean;
+            latencyMs: number;
+            wouldDeliverTo?: string;
+            reason?: string;
+            details?: string;
         };
         ConnectorAccessChangeUndo: {
             changeId: string;
@@ -11661,6 +13678,193 @@ export interface components {
         } | {
             /** @description A direct message holding only the person and one agent. Any other room is refused with NOT_A_DIRECT_CHAT, because it opens as a room. */
             roomId: string;
+        };
+        /** @enum {string} */
+        RoomKind: "channel" | "dm";
+        /** @enum {string} */
+        AuthorKind: "human" | "agent" | "system";
+        HaltRoomResponse: {
+            stopped: number;
+        };
+        CommunityConnection: {
+            ref: string;
+            remoteCommunityId: string;
+            label: string;
+            /** Format: uri */
+            pinnedOrigin: string;
+            connectedHumanMemberId: string | null;
+            /** @enum {string} */
+            status: "pending" | "connected" | "reconnect-required";
+            /** Format: date-time */
+            expiresAt: string | null;
+            access: {
+                /** @enum {string} */
+                state: "verified" | "unverified" | "reconnect-required";
+                effective: {
+                    read: boolean;
+                    post: boolean;
+                    enrollAgent: boolean;
+                    stream: boolean;
+                };
+                lastKnown: {
+                    /** @enum {string} */
+                    lifecycle: "active" | "archived" | "suspended" | "deletion_pending" | "deleted" | "taken_down";
+                    capabilities: {
+                        read: boolean;
+                        post: boolean;
+                        enrollAgent: boolean;
+                        stream: boolean;
+                    };
+                    /** Format: date-time */
+                    verifiedAt: string;
+                } | null;
+            } | null;
+            attention: {
+                /** @enum {string} */
+                state: "verified" | "stale";
+                unreadCount: number;
+                mentionCount: number;
+                /** Format: date-time */
+                verifiedAt: string;
+            } | {
+                /** @enum {string} */
+                state: "unavailable";
+                unreadCount: null;
+                mentionCount: null;
+                verifiedAt: null;
+            } | null;
+            hostOperator?: boolean;
+            official?: boolean;
+            /** Format: date-time */
+            seemsGoneSince?: string;
+            undeliveredAgentMessages?: number;
+            ownerNotice?: {
+                /** @enum {string} */
+                state: "open";
+                replacementId: string;
+                /** @enum {string} */
+                requestState: "notifying" | "waiting" | "claimable";
+                /** Format: date-time */
+                requestedAt: string;
+                /** Format: date-time */
+                claimableAfter: string | null;
+                /** Format: date-time */
+                claimReissuedAt: string | null;
+                options: {
+                    /** @enum {boolean} */
+                    keep: true;
+                    transfer: boolean;
+                    delete: boolean;
+                    needsPassword: boolean;
+                };
+            } | {
+                /** @enum {string} */
+                state: "completed";
+                replacementId: string;
+                newOwnerDisplayName: string;
+                /** Format: date-time */
+                completedAt: string;
+            };
+        };
+        CommunityNavigationState: {
+            ownerKey: string;
+            /**
+             * @default {
+             *       "path": "/",
+             *       "search": {}
+             *     }
+             */
+            installationDestination: {
+                /** @enum {string} */
+                path: "/" | "/activity" | "/team" | "/session" | "/tasks" | "/channels" | "/workspaces" | "/connections" | "/marketplace" | "/marketplace/sources" | "/feedback-requests" | "/threads";
+                /** @default {} */
+                search: {
+                    [key: string]: string | number | boolean | null | (string | number | boolean | null)[];
+                };
+            };
+            order: string[];
+            destinations: {
+                ref: string;
+                roomId: string;
+                /** @default null */
+                threadId: string | null;
+                /** @default null */
+                scrollAnchorEntryId: string | null;
+            }[];
+        };
+        ExtensionListItem: {
+            /** @description The mini app’s id. */
+            id: string;
+            /** @description Its `extension.json`, as read. */
+            manifest: {
+                id: string;
+                name: string;
+                version: string;
+            } & {
+                [key: string]: unknown;
+            };
+            /**
+             * @description Where it stands, from found to running.
+             * @enum {string}
+             */
+            status: "discovered" | "incompatible" | "invalid" | "disabled" | "enabled" | "compiled" | "compile_error" | "active" | "activate_error";
+            /** @enum {string} */
+            scope: "global" | "local";
+            /**
+             * @description Whether it ships with DorkOS or was installed.
+             * @enum {string}
+             */
+            origin: "core" | "user";
+            /** @description Whether a person allowed it to run code in DorkOS. */
+            approvedToRun: boolean;
+            bundleReady: boolean;
+            /** @description The path of the newer copy that runs instead of this one; null for one that runs. */
+            shadowedBy: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        RelayConversation: {
+            id: string;
+            /** @enum {string} */
+            direction: "outbound" | "inbound";
+            /** @enum {string} */
+            status: "delivered" | "failed" | "pending";
+            from: components["schemas"]["SubjectLabel"];
+            to: components["schemas"]["SubjectLabel"];
+            preview: string;
+            payload?: unknown;
+            responseCount: number;
+            sentAt: string;
+            completedAt?: string;
+            durationMs?: number;
+            subject: string;
+            sessionId?: string;
+            clientId?: string;
+            traceId?: string;
+            failureReason?: string;
+        };
+        SubjectLabel: {
+            label: string;
+            raw: string;
+        };
+        DeliveryMetrics: {
+            totalMessages: number;
+            deliveredCount: number;
+            failedCount: number;
+            noSubscriberCount: number;
+            deadLetteredCount: number;
+            avgDeliveryLatencyMs: number | null;
+            p50DeliveryLatencyMs: number | null;
+            p95DeliveryLatencyMs: number | null;
+            p99DeliveryLatencyMs: number | null;
+            activeEndpoints: number;
+            budgetRejections: components["schemas"]["BudgetRejections"];
+        };
+        BudgetRejections: {
+            hopLimit: number;
+            ttlExpired: number;
+            cycleDetected: number;
+            budgetExhausted: number;
         };
         DorkOsEvent: {
             /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
@@ -14457,8 +16661,6 @@ export interface components {
             updatedAt: string;
         };
         /** @enum {string} */
-        ChannelType: "dm" | "group" | "channel" | "thread";
-        /** @enum {string} */
         PlatformChatType: "private" | "group" | "supergroup" | "channel";
         /**
          * @default per-chat
@@ -14584,8 +16786,6 @@ export interface components {
             /** @description The newest top-level message's text as one plain line: basic markdown (code fences, inline code, bold, links) taken out, whitespace collapsed, and cut to 120 characters with no ellipsis added. `null` when there is no top-level message with text the viewer may read — a member who is not the owner is never shown a message from before they joined; absent from a source that cannot say. Thread replies are skipped: the room's own last line is what its row stands for. */
             lastLine?: string | null;
         };
-        /** @enum {string} */
-        RoomKind: "channel" | "dm";
         AuthorRef: {
             /** @description Opaque author id (ULID). Stable across agent re-registration. */
             id: string;
@@ -14604,8 +16804,6 @@ export interface components {
             /** @description True when this is an agent that is no longer on your team — it was unregistered, or its directory now holds a different agent. Its messages keep its name and face; it answers to no `@`, receives no turns, and is on no channel roster (DOR-2095). Absent means active: only a source that asked the liveness question ever sends it, and it is never sent as `false`. */
             retired?: boolean;
         };
-        /** @enum {string} */
-        AuthorKind: "human" | "agent" | "system";
         Room: {
             id: string;
             kind: components["schemas"]["RoomKind"];
@@ -15115,9 +17313,6 @@ export interface components {
             /** @description Ids from POST /api/rooms/:id/attachments, in the order they should render. Yours, from this room, and not already posted. */
             attachmentIds?: string[];
         };
-        HaltRoomResponse: {
-            stopped: number;
-        };
         PromoteHoldResponse: {
             promoted: boolean;
         };
@@ -15424,37 +17619,6 @@ export interface components {
             extensions: components["schemas"]["ExtensionListItem"][];
             /** @description Pass as `cursor` for the next page; null on the last one. */
             nextCursor: string | null;
-        };
-        ExtensionListItem: {
-            /** @description The mini app’s id. */
-            id: string;
-            /** @description Its `extension.json`, as read. */
-            manifest: {
-                id: string;
-                name: string;
-                version: string;
-            } & {
-                [key: string]: unknown;
-            };
-            /**
-             * @description Where it stands, from found to running.
-             * @enum {string}
-             */
-            status: "discovered" | "incompatible" | "invalid" | "disabled" | "enabled" | "compiled" | "compile_error" | "active" | "activate_error";
-            /** @enum {string} */
-            scope: "global" | "local";
-            /**
-             * @description Whether it ships with DorkOS or was installed.
-             * @enum {string}
-             */
-            origin: "core" | "user";
-            /** @description Whether a person allowed it to run code in DorkOS. */
-            approvedToRun: boolean;
-            bundleReady: boolean;
-            /** @description The path of the newer copy that runs instead of this one; null for one that runs. */
-            shadowedBy: string | null;
-        } & {
-            [key: string]: unknown;
         };
         ListNotificationsResponse: {
             notifications: components["schemas"]["Notification"][];
@@ -17691,6 +19855,303 @@ export interface components {
             code: string;
             options?: unknown;
         };
+        ExtensionForwardReceipt: {
+            /** @description The forward’s id. Read its answers with it. */
+            id: string;
+            agent: components["schemas"]["ExtensionForwardAgent"];
+            /** @description ISO-8601 time it was posted. */
+            sentAt: string;
+        };
+        ExtensionForwardAgent: {
+            id: string;
+            /** @description Its name, as DorkOS shows it. */
+            name: string;
+        };
+        ExtensionForwardNamedAgent: components["schemas"]["ExtensionForwardAgent"] & {
+            /** @description The name it was registered under, which it cannot change itself. */
+            handle: string;
+        };
+        ExtensionForwardRequest: {
+            /** @description Exactly what the person typed. Not only spaces. */
+            text: string;
+            /** @description The app’s own id for the item it was typed on. */
+            itemId: string;
+            /** @description Shown to the person above the message as text quoted from the app. */
+            itemTitle?: string;
+            /** @description The agent to send it to. Optional when the person allowed exactly one. */
+            agentId?: string;
+        };
+        ExtensionForwardAgents: {
+            /** @description The allowed agents Mesh knows, in the order the person allowed them. */
+            agents: components["schemas"]["ExtensionForwardNamedAgent"][];
+            /** @description Ids on the list that Mesh no longer knows, so the person can remove them. */
+            missing: string[];
+        };
+        ExtensionForwardStamp: {
+            id: string;
+            author: {
+                /** @enum {string} */
+                kind: "person";
+                name: string;
+                /** @enum {boolean} */
+                isYou: true;
+            };
+            agent: components["schemas"]["ExtensionForwardAgent"];
+            itemId: string;
+            /** @description ISO-8601 time it was sent. */
+            sentAt: string;
+        };
+        ExtensionForwardReply: {
+            id: string;
+            agent: components["schemas"]["ExtensionForwardAgent"];
+            /** @description What the agent wrote, as markdown with every `&` and `<` escaped and unsafe link targets replaced with `#`. Render it as markdown, not HTML. */
+            markdown: string;
+            /** @description ISO-8601 time it was posted. */
+            createdAt: string;
+        };
+        ExtensionSecretStatus: {
+            key: string;
+            label: string;
+            description?: string;
+            required: boolean;
+            /** @description Whether a value is saved. The value itself is never returned. */
+            isSet: boolean;
+        };
+        ExtensionSettingValue: {
+            key: string;
+            /** @enum {string} */
+            type: "text" | "number" | "boolean" | "select";
+            label: string;
+            description?: string;
+            placeholder?: string;
+            group?: string;
+            /** @description The saved value, else the manifest’s default, else null. */
+            value: string | number | boolean | null;
+            /** @description True when nothing is saved for this key. */
+            isDefault: boolean;
+            options?: {
+                label: string;
+                value: string | number;
+            }[];
+            min?: number;
+            max?: number;
+        };
+        ExtensionRoomRef: {
+            /** @description The room’s id. */
+            id: string;
+            /** @description Its name, such as `#marketing`. */
+            title: string;
+        };
+        ExtensionRoomThread: {
+            roomId: string;
+            /** @description The room’s name, such as `#marketing`. */
+            roomTitle: string;
+            /** @description The message the thread hangs off. */
+            root: {
+                id: string;
+                seq: number;
+                author: {
+                    id: string;
+                    name: string;
+                    /** @enum {string} */
+                    kind: "person" | "agent" | "system";
+                    isYou: boolean;
+                };
+                createdAt: string;
+                text: string;
+            };
+            /** @description The newest replies, oldest first (at most 200). */
+            replies: {
+                id: string;
+                seq: number;
+                author: {
+                    id: string;
+                    name: string;
+                    /** @enum {string} */
+                    kind: "person" | "agent" | "system";
+                    isYou: boolean;
+                };
+                createdAt: string;
+                text: string;
+            }[];
+            /** @description Replies from anyone but the person that they have not read. */
+            unreadCount: number;
+        };
+        ExtensionRoomAccess: {
+            /** @description The rooms the person picked for this mini app (at most 50). */
+            roomIds: string[];
+        };
+        DebugActiveClaim: {
+            roomId: string;
+            authorId: string;
+            entryId: string;
+            cascadeRoot: string;
+            dispatchId: string;
+            /** @description ISO 8601. */
+            claimedAt: string;
+            /** @description How long the claim has been held, at the moment of the read. */
+            heldMs: number;
+            /** @description The room stopped waiting, but the turn still runs. */
+            pastDeadline: boolean;
+        };
+        DebugHeldMessage: {
+            roomId: string;
+            authorId: string;
+            entryId: string;
+            /** @description The room whose turn is in the way. */
+            behindRoomId: string;
+            /** @description ISO 8601. */
+            since: string;
+            /** @description How long the message has waited, at the moment of the read. */
+            heldMs: number;
+        };
+        DebugRecentDispatch: {
+            dispatchId: string;
+            /**
+             * @description Where the dispatch came from, for grouping.
+             * @enum {string}
+             */
+            origin: "room" | "session" | "task" | "relay" | "queue-recovery";
+            /** @description ISO 8601. */
+            startedAt: string;
+            /** @description `null` while the dispatch still runs. */
+            endedAt: string | null;
+            /**
+             * @description How it ended; `null` while it still runs.
+             * @enum {string|null}
+             */
+            outcome: "answered" | "quiet" | "refused" | "failed" | "halted" | "unfinished" | null;
+            roomId?: string;
+            sessionId?: string;
+        };
+        DebugRecentRefusal: {
+            /** @description ISO 8601. */
+            at: string;
+            dispatchId?: string;
+            /**
+             * @description Where the dispatch came from, for grouping.
+             * @enum {string}
+             */
+            origin?: "room" | "session" | "task" | "relay" | "queue-recovery";
+            /**
+             * @description Why DorkOS declined, from one closed set.
+             * @enum {string}
+             */
+            reason: "agent_busy" | "not_addressed_to_me" | "turn_failed" | "agent_gone" | "cascade_depth" | "cascade_repeat" | "room_budget" | "agent_left" | "agent_declined" | "session_bind_failed" | "runtime_gone" | "agent_paused" | "teammate_fence" | "space_wake_budget" | "teammate_spend_limit" | "teammate_wake_held" | "interaction_expired" | "no_approval_surface" | "no_binding" | "chat_blocked" | "unreadable_subject" | "binding_paused" | "receive_denied" | "agent_missing" | "session_failed" | "rate_limited" | "budget_exceeded" | "delivery_failed" | "empty_content";
+            /**
+             * @description Whether the refusal was shown to anyone.
+             * @enum {string}
+             */
+            visibility: "shown" | "damped" | "silent" | "chosen";
+            roomId?: string;
+            authorId?: string;
+            sessionId?: string;
+            /** @description The room entry it happened over, when there is one. */
+            entryId?: string;
+        };
+        DebugPhantomCancellation: {
+            /** @description ISO 8601. */
+            at: string;
+            sessionId: string;
+            /**
+             * @description Which sender saw it.
+             * @enum {string}
+             */
+            path: "turn" | "pump";
+            /** @description Every tool call cancelled in this one message. */
+            toolUseIds: string[];
+            /** @description True when the calls belong to the main thread. */
+            mainThread: boolean;
+            /** @description The call that started the subagent; `null` on the main thread. */
+            parentToolUseId: string | null;
+            /** @description Whether a corrective note went back into the live turn. */
+            steered: boolean;
+        };
+        DebugProjector: {
+            sessionId: string;
+            /** @description Older ids that now point at this chat. */
+            retiredIds: string[];
+            lifecycle: components["schemas"]["SessionLifecycle"];
+            /** @description The sequence number of the latest event taken in. */
+            seq: number;
+            /** @description How many clients hold this chat’s stream. */
+            subscribers: number;
+            /** @description Of those, how many wait for the next event now. */
+            waiters: number;
+            /** @description Events kept to fill a gap on reconnect. */
+            eventLogSize: number;
+            /** @description Events kept for the turn in progress. */
+            ringSize: number;
+            /**
+             * @description Whether finished turns are saved, and what for.
+             * @enum {string}
+             */
+            persistence: "history" | "record" | "off";
+        };
+        DebugRoomBinding: {
+            authorId: string;
+            sessionId: string;
+            /**
+             * @description The shared probe’s verdict, the one the doctor reads. `unavailable` means this computer has no Claude Code runtime to ask.
+             * @enum {string}
+             */
+            canonical: "present" | "missing" | "not-applicable" | "unreadable" | "unavailable";
+            /** @description A transcript with this id is on disk under any project folder. */
+            anySlugSweepFound: boolean;
+            /**
+             * @description Why the two answers differ, or `null` when reading them together misleads nobody.
+             * @enum {string|null}
+             */
+            divergence: "stale-slug" | "runtime-keeps-no-transcript" | "canonical-unreadable" | "canonical-unavailable" | "sweep-blind" | null;
+        };
+        DebugDocChannelMetrics: {
+            /** @description ISO 8601. */
+            sampledAt: string;
+            /** @enum {string} */
+            window: "retained_current_state";
+            /** @description Kept batches by status: pending, waiting, accepted, dispatching, turn_started, turn_done, failed, expired, cancelled, in_doubt and unknown. */
+            batchesByStatus: {
+                [key: string]: number;
+            };
+            unclaimedWaitingBatches: number;
+            oldestUnclaimedWaitMs: number | null;
+            revokedGrants: number;
+            inDoubtBatches: number;
+            reviewedWork: {
+                awaiting: number;
+                replayed: number;
+                cleared: number;
+            };
+            correlatedTurnLatency: {
+                samples: number;
+                sumMs: number | null;
+                maxMs: number | null;
+                invalidSamples: number;
+            };
+            requestAttempts: {
+                /** @description ISO 8601. */
+                sinceBoot: string;
+                /** @description Refused requests since boot by class: invalid, too_large, authority, conflict, manifest, rate_backlog, storage, unavailable and other. */
+                rejectedRequestsByClass: {
+                    [key: string]: number;
+                };
+                replayRetentionResetResponses: number;
+            };
+        };
+        LoadGateWaitingLine: {
+            jobs: {
+                id: string;
+                position: number;
+                ownedHere: boolean;
+                agentName?: string;
+                chatTitle?: string;
+                label: string;
+                waitingSinceMs: number;
+                urgent: boolean;
+                front: boolean;
+                letThrough: boolean;
+            }[];
+        };
         SessionTriggerResponse: {
             /** @description Canonical session id; differs from the request id for a new session */
             sessionId: string;
@@ -18627,8 +21088,8 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description 413 `request_too_large`: the body is over the request limit. */
-        RequestTooLargeProblem: {
+        /** @description 500 `internal_error`: the server failed; nothing the caller sent was wrong. */
+        InternalErrorProblem: {
             headers: {
                 [name: string]: unknown;
             };
@@ -18636,8 +21097,8 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description 500 `internal_error`: the server failed; nothing the caller sent was wrong. */
-        InternalErrorProblem: {
+        /** @description 413 `request_too_large`: the body is over the request limit. */
+        RequestTooLargeProblem: {
             headers: {
                 [name: string]: unknown;
             };
@@ -21549,6 +24010,445 @@ export interface operations {
             };
         };
     };
+    "relay.createAdaptersReloads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                    };
+                };
+            };
+            /** @description `not_from_wifi`: sent from a device on your network. Change who reaches your agents only at this computer. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: the connections could not be read again. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "relay.enable_adapter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The action completed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description This caller cannot change access here */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+        };
+    };
+    "relay.deleteAdaptersEnabled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The connection’s id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                    };
+                };
+            };
+            /** @description `not_from_wifi`: sent from a device on your network. Change who reaches your agents only at this computer. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no connection with that id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: the connection could not be turned off. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "relay.confirmReferencesAdapters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The connection’s id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The summary of settings the owner was shown. */
+                    fingerprint: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                    };
+                };
+            };
+            /** @description `invalid_request`: no `fingerprint`, or the connection’s settings no longer pass their checks. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (an agent, a program key or another credential sent it), `owner_only` (a signed-in person who does not own this computer), or `not_from_wifi`: sent from a device on your network. Change who reaches your agents only at this computer. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no connection with that id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: the connection changed since the owner looked. Check it, then confirm again. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. This answer is the step-up body below as `application/json`, not an `application/problem+json` document. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+            /** @description `internal_error`: the setting could not be confirmed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "relay.deleteAdaptersConfirmReferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The connection’s id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                    };
+                };
+            };
+            /** @description `person_only` (an agent, a program key or another credential sent it), `owner_only` (a signed-in person who does not own this computer), or `not_from_wifi`: sent from a device on your network. Change who reaches your agents only at this computer. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no connection with that id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: the confirm could not be taken back. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "relay.listAdaptersEvents": {
+        parameters: {
+            query?: {
+                /** @description How many to answer, newest first: 100 by default. Kept between 1 and 500; anything that is not a number reads as 100. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description The connection’s id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The events */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        events: components["schemas"]["TraceSpan"][];
+                    };
+                };
+            };
+            /** @description `not_found`: delivery tracing is off here, so there is nothing to read. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "relay.listAdaptersChats": {
+        parameters: {
+            query?: {
+                /** @description How many to answer, newest first: 100 by default. Kept between 1 and 500; anything that is not a number reads as 100. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description The connection’s id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The chats */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObservedChatsResponse"];
+                };
+            };
+            /** @description `not_found`: delivery tracing is off here, so there is nothing to read. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "relay.createBindingsTests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The chat route’s id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description How the test went */
+            200: {
+                headers: {
+                    /** @description `10;w=60`. */
+                    "RateLimit-Policy"?: string;
+                    /** @description `10`. */
+                    "RateLimit-Limit"?: string;
+                    /** @description Tests left in this minute. */
+                    "RateLimit-Remaining"?: string;
+                    /** @description Seconds until the minute resets. */
+                    "RateLimit-Reset"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BindingTestResult"];
+                };
+            };
+            /** @description `not_from_wifi`: sent from a device on your network. Change who reaches your agents only at this computer. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no chat route with that id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `chat_route_paused`: the chat route is paused. Resume it to test it. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited`: more than 10 tests this minute. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: the test could not run. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: chat routes are still starting. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "connectors.reverse_access_change": {
         parameters: {
             query?: never;
@@ -23543,6 +26443,3178 @@ export interface operations {
             };
             /** @description `internal_error`: the docs could not be looked through */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communityConnections.list": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The owner id the app last read. When it no longer names the owner, the route answers 412 `owner_changed`. */
+                "x-dorkos-community-owner"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description This owner’s connections */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        connections: components["schemas"]["CommunityConnection"][];
+                    };
+                };
+            };
+            /** @description `person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), or `owner_only` (the caller is not the owner of this DorkOS) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: `X-DorkOS-Community-Owner` names someone who is no longer the owner. Reload */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space could not be reached, or answered in a way DorkOS could not use */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communityConnections.create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The action completed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description This caller cannot change access here */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+        };
+    };
+    "communityConnections.get": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The owner id the app last read. When it no longer names the owner, the route answers 412 `owner_changed`. */
+                "x-dorkos-community-owner"?: string;
+            };
+            path: {
+                /** @description The connection’s local ref, as the connection list gives it. One that is not path-safe answers 404, like one that names no connection. */
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The connection */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        connection: components["schemas"]["CommunityConnection"];
+                    };
+                };
+            };
+            /** @description `person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), or `owner_only` (the caller is not the owner of this DorkOS) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no connection of this owner has that ref; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: `X-DorkOS-Community-Owner` names someone who is no longer the owner. Reload */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space could not be reached, or answered in a way DorkOS could not use */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communityConnections.delete": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The owner id the app last read. When it no longer names the owner, the route answers 412 `owner_changed`. */
+                "x-dorkos-community-owner"?: string;
+            };
+            path: {
+                /** @description The connection’s local ref, as the connection list gives it. One that is not path-safe answers 404, like one that names no connection. */
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Disconnected */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        remoteRevoked: boolean;
+                        agentsNotRemoved: {
+                            localAgentId: string;
+                            displayName: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description `person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), or `owner_only` (the caller is not the owner of this DorkOS) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no connection of this owner has that ref; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `pairing_busy`: another check of this connection is still running */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: `X-DorkOS-Community-Owner` names someone who is no longer the owner. Reload */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space could not be reached, or answered in a way DorkOS could not use */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communityConnections.poll": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The owner id the app last read. When it no longer names the owner, the route answers 412 `owner_changed`. */
+                "x-dorkos-community-owner"?: string;
+            };
+            path: {
+                /** @description The connection’s local ref, as the connection list gives it. One that is not path-safe answers 404, like one that names no connection. */
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Where the approval stands */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        connection: {
+                            ref: string;
+                            remoteCommunityId: string;
+                            label: string;
+                            /** Format: uri */
+                            pinnedOrigin: string;
+                            connectedHumanMemberId: string | null;
+                            /** @enum {string} */
+                            status: "pending" | "connected" | "reconnect-required";
+                            /** Format: date-time */
+                            expiresAt: string | null;
+                            access: {
+                                /** @enum {string} */
+                                state: "verified" | "unverified" | "reconnect-required";
+                                effective: {
+                                    read: boolean;
+                                    post: boolean;
+                                    enrollAgent: boolean;
+                                    stream: boolean;
+                                };
+                                lastKnown: {
+                                    /** @enum {string} */
+                                    lifecycle: "active" | "archived" | "suspended" | "deletion_pending" | "deleted" | "taken_down";
+                                    capabilities: {
+                                        read: boolean;
+                                        post: boolean;
+                                        enrollAgent: boolean;
+                                        stream: boolean;
+                                    };
+                                    /** Format: date-time */
+                                    verifiedAt: string;
+                                } | null;
+                            } | null;
+                            attention: {
+                                /** @enum {string} */
+                                state: "verified" | "stale";
+                                unreadCount: number;
+                                mentionCount: number;
+                                /** Format: date-time */
+                                verifiedAt: string;
+                            } | {
+                                /** @enum {string} */
+                                state: "unavailable";
+                                unreadCount: null;
+                                mentionCount: null;
+                                verifiedAt: null;
+                            } | null;
+                            hostOperator?: boolean;
+                            official?: boolean;
+                            /** Format: date-time */
+                            seemsGoneSince?: string;
+                            undeliveredAgentMessages?: number;
+                            ownerNotice?: {
+                                /** @enum {string} */
+                                state: "open";
+                                replacementId: string;
+                                /** @enum {string} */
+                                requestState: "notifying" | "waiting" | "claimable";
+                                /** Format: date-time */
+                                requestedAt: string;
+                                /** Format: date-time */
+                                claimableAfter: string | null;
+                                /** Format: date-time */
+                                claimReissuedAt: string | null;
+                                options: {
+                                    /** @enum {boolean} */
+                                    keep: true;
+                                    transfer: boolean;
+                                    delete: boolean;
+                                    needsPassword: boolean;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                state: "completed";
+                                replacementId: string;
+                                newOwnerDisplayName: string;
+                                /** Format: date-time */
+                                completedAt: string;
+                            };
+                        } | null;
+                        /** @enum {string} */
+                        status: "pending" | "connected" | "expired" | "cancelled";
+                    };
+                };
+            };
+            /** @description `person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), or `owner_only` (the caller is not the owner of this DorkOS) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no connection of this owner has that ref; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `pairing_busy` (another check of this connection is still running: keep waiting) or `reconnect_required` (the connection needs a reconnect) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: `X-DorkOS-Community-Owner` names someone who is no longer the owner. Reload */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space could not be reached, or answered in a way DorkOS could not use */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communityConnections.cancel": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The owner id the app last read. When it no longer names the owner, the route answers 412 `owner_changed`. */
+                "x-dorkos-community-owner"?: string;
+            };
+            path: {
+                /** @description The connection’s local ref, as the connection list gives it. One that is not path-safe answers 404, like one that names no connection. */
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), or `owner_only` (the caller is not the owner of this DorkOS) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no connection of this owner has that ref; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `pairing_busy`: another check of this connection is still running */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: `X-DorkOS-Community-Owner` names someone who is no longer the owner. Reload */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space could not be reached, or answered in a way DorkOS could not use; or the connection is not pending. When the space did not answer, the pending connection is still removed here */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communityConnections.getDisconnectImpact": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The owner id the app last read. When it no longer names the owner, the route answers 412 `owner_changed`. */
+                "x-dorkos-community-owner"?: string;
+            };
+            path: {
+                /** @description The connection’s local ref, as the connection list gives it. One that is not path-safe answers 404, like one that names no connection. */
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What disconnecting would remove */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        agents: {
+                            localAgentId: string;
+                            displayName: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description `person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), or `owner_only` (the caller is not the owner of this DorkOS) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no connection of this owner has that ref; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: `X-DorkOS-Community-Owner` names someone who is no longer the owner. Reload */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space could not be reached, or answered in a way DorkOS could not use */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communityConnections.getNavigation": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The owner id the app last read. When it no longer names the owner, the route answers 412 `owner_changed`. */
+                "x-dorkos-community-owner"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The owner’s saved order and places */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityNavigationState"];
+                };
+            };
+            /** @description `person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), or `owner_only` (the caller is not the owner of this DorkOS) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: `X-DorkOS-Community-Owner` names someone who is no longer the owner. Reload */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space could not be reached, or answered in a way DorkOS could not use */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communityConnections.moveNavigation": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The owner id the app last read. When it no longer names the owner, the route answers 412 `owner_changed`. */
+                "x-dorkos-community-owner"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ref: string;
+                    /** @enum {string} */
+                    direction: "up" | "down";
+                };
+            };
+        };
+        responses: {
+            /** @description The owner’s saved order and places */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityNavigationState"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            /** @description `person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), or `owner_only` (the caller is not the owner of this DorkOS) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: `X-DorkOS-Community-Owner` names someone who is no longer the owner. Reload */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space could not be reached, or answered in a way DorkOS could not use */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communityConnections.updateNavigationInstallation": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The owner id the app last read. When it no longer names the owner, the route answers 412 `owner_changed`. */
+                "x-dorkos-community-owner"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    destination: {
+                        /** @enum {string} */
+                        path: "/" | "/activity" | "/team" | "/session" | "/tasks" | "/channels" | "/workspaces" | "/connections" | "/marketplace" | "/marketplace/sources" | "/feedback-requests" | "/threads";
+                        /** @default {} */
+                        search?: {
+                            [key: string]: string | number | boolean | null | (string | number | boolean | null)[];
+                        };
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The owner’s saved order and places */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityNavigationState"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            /** @description `person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), or `owner_only` (the caller is not the owner of this DorkOS) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: `X-DorkOS-Community-Owner` names someone who is no longer the owner. Reload */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space could not be reached, or answered in a way DorkOS could not use */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communityConnections.updateNavigationDestination": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The owner id the app last read. When it no longer names the owner, the route answers 412 `owner_changed`. */
+                "x-dorkos-community-owner"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ref: string;
+                    roomId: string;
+                    /** @default null */
+                    threadId?: string | null;
+                    /** @default null */
+                    scrollAnchorEntryId?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The owner’s saved order and places */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityNavigationState"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            /** @description `person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), or `owner_only` (the caller is not the owner of this DorkOS) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: `X-DorkOS-Community-Owner` names someone who is no longer the owner. Reload */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space could not be reached, or answered in a way DorkOS could not use */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communityConnections.getNavigationDestination": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The owner id the app last read. When it no longer names the owner, the route answers 412 `owner_changed`. */
+                "x-dorkos-community-owner"?: string;
+            };
+            path: {
+                /** @description The connection’s local ref, as the connection list gives it. One that is not path-safe answers 404, like one that names no connection. */
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Where to reopen the space */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        destination: {
+                            ref: string;
+                            roomId: string;
+                            /** @default null */
+                            threadId: string | null;
+                            /** @default null */
+                            scrollAnchorEntryId: string | null;
+                        } | null;
+                    };
+                };
+            };
+            /** @description `person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), or `owner_only` (the caller is not the owner of this DorkOS) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: the ref is not path-safe; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: `X-DorkOS-Community-Owner` names someone who is no longer the owner. Reload */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space could not be reached, or answered in a way DorkOS could not use */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communityConnections.getWakeAgentsFrom": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The owner id the app last read. When it no longer names the owner, the route answers 412 `owner_changed`. */
+                "x-dorkos-community-owner"?: string;
+            };
+            path: {
+                /** @description The connection’s local ref, as the connection list gives it. One that is not path-safe answers 404, like one that names no connection. */
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Who can wake your agents there */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        wakeAgentsFrom: "me" | "members";
+                    };
+                };
+            };
+            /** @description `person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), or `owner_only` (the caller is not the owner of this DorkOS) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no connection of this owner has that ref; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: `X-DorkOS-Community-Owner` names someone who is no longer the owner. Reload */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space could not be reached, or answered in a way DorkOS could not use */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communityConnections.updateWakeAgentsFrom": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The action completed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description This caller cannot change access here */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+        };
+    };
+    "communityConnections.getAnswerIn": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The owner id the app last read. When it no longer names the owner, the route answers 412 `owner_changed`. */
+                "x-dorkos-community-owner"?: string;
+            };
+            path: {
+                /** @description The connection’s local ref, as the connection list gives it. One that is not path-safe answers 404, like one that names no connection. */
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The channels */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Channel names. Empty, the default, means a mention is needed everywhere. */
+                        answerIn: string[];
+                    };
+                };
+            };
+            /** @description `person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), or `owner_only` (the caller is not the owner of this DorkOS) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no connection of this owner has that ref; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: `X-DorkOS-Community-Owner` names someone who is no longer the owner. Reload */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: the saved setting could not be read */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communityConnections.updateAnswerIn": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The action completed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description This caller cannot change access here */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+        };
+    };
+    "communityConnections.getTeammateSpend": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The owner id the app last read. When it no longer names the owner, the route answers 412 `owner_changed`. */
+                "x-dorkos-community-owner"?: string;
+            };
+            path: {
+                /** @description The connection’s local ref, as the connection list gives it. One that is not path-safe answers 404, like one that names no connection. */
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The limit and this month’s spending */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        monthlyLimitUsd: number | null;
+                        spentUsd: number;
+                        approximate: boolean;
+                        month: string;
+                        hasAgentsHere: boolean;
+                    };
+                };
+            };
+            /** @description `person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), or `owner_only` (the caller is not the owner of this DorkOS) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no connection of this owner has that ref; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: `X-DorkOS-Community-Owner` names someone who is no longer the owner. Reload */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: the saved setting could not be read */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communityConnections.updateTeammateSpend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    monthlyLimitUsd: number | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The action completed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description This caller cannot change access here */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+        };
+    };
+    "communityConnections.getAdminister": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The owner id the app last read. When it no longer names the owner, the route answers 412 `owner_changed`. */
+                "x-dorkos-community-owner"?: string;
+            };
+            path: {
+                /** @description The connection’s local ref, as the connection list gives it. One that is not path-safe answers 404, like one that names no connection. */
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Whether the app can manage the space */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        canAdminister: boolean;
+                        administerAvailable: boolean;
+                    };
+                };
+            };
+            /** @description `person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), or `owner_only` (the caller is not the owner of this DorkOS) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no connection of this owner has that ref; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: `X-DorkOS-Community-Owner` names someone who is no longer the owner. Reload */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: whether the app can manage it could not be read */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communityConnections.getSpaceSettings": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The owner id the app last read. When it no longer names the owner, the route answers 412 `owner_changed`. */
+                "x-dorkos-community-owner"?: string;
+            };
+            path: {
+                /** @description The connection’s local ref, as the connection list gives it. One that is not path-safe answers 404, like one that names no connection. */
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The space’s settings, when the space sent it, and whether it can be reached now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        value: {
+                            /** Format: uuid */
+                            communityId: string;
+                            name: string;
+                            description: string | null;
+                            /** @enum {string} */
+                            admissionPolicy: "invite_only" | "closed" | "open";
+                            hasIcon: boolean;
+                            settingsVersion: number;
+                            /** @enum {string} */
+                            lifecycle: "pending_owner" | "active" | "archived" | "suspended" | "held" | "deletion_pending";
+                            lifecycleVersion: number;
+                        };
+                        /** Format: date-time */
+                        fetchedAt: string;
+                        offline: boolean;
+                    };
+                };
+            };
+            /** @description `person_only` (not the person at the app: an agent, an API key or other bearer, an approval token, another site’s page, a mini app’s frame, or no signed-in browser session with login on), `operator_only` (with login off, not at this computer), `owner_only` (not the owner of this DorkOS), or `forbidden` (the space does not show this to your role, or to the app yet) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: that space is not joined here, or the space was not found; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: reconnect this space to continue */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: `X-DorkOS-Community-Owner` names someone who is no longer the owner. Reload */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: the space is archived, on hold, suspended or being deleted */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space sent an answer the app can’t read, or could not be reached */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the space cannot be reached and no earlier value is kept */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communityConnections.getSpaceMe": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The owner id the app last read. When it no longer names the owner, the route answers 412 `owner_changed`. */
+                "x-dorkos-community-owner"?: string;
+            };
+            path: {
+                /** @description The connection’s local ref, as the connection list gives it. One that is not path-safe answers 404, like one that names no connection. */
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Your own membership and role there, when the space sent it, and whether it can be reached now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        value: {
+                            member: {
+                                memberId: string;
+                                /** @enum {string} */
+                                kind: "human" | "agent";
+                                displayName: string;
+                                handle: string;
+                                /** @enum {string|null} */
+                                role: "owner" | "admin" | "member" | null;
+                                ownerMemberId: string | null;
+                                ownerDisplayName?: string | null;
+                                /** Format: date-time */
+                                joinedAt: string;
+                                /** @enum {string|null} */
+                                runsOn?: "computer" | "agent-computer" | null;
+                                /** Format: date-time */
+                                lastSeenAt?: string | null;
+                                /** @enum {string} */
+                                availability?: "available" | "offline" | "unknown";
+                            };
+                        };
+                        /** Format: date-time */
+                        fetchedAt: string;
+                        offline: boolean;
+                    };
+                };
+            };
+            /** @description `person_only` (not the person at the app: an agent, an API key or other bearer, an approval token, another site’s page, a mini app’s frame, or no signed-in browser session with login on), `operator_only` (with login off, not at this computer), `owner_only` (not the owner of this DorkOS), or `forbidden` (the space does not show this to your role, or to the app yet) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: that space is not joined here, or the space was not found; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: reconnect this space to continue */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: `X-DorkOS-Community-Owner` names someone who is no longer the owner. Reload */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: the space is archived, on hold, suspended or being deleted */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space sent an answer the app can’t read, or could not be reached */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the space cannot be reached and no earlier value is kept */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communityConnections.getSpaceMembers": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The owner id the app last read. When it no longer names the owner, the route answers 412 `owner_changed`. */
+                "x-dorkos-community-owner"?: string;
+            };
+            path: {
+                /** @description The connection’s local ref, as the connection list gives it. One that is not path-safe answers 404, like one that names no connection. */
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Who is in the space (up to 1,000 people, with their agents when the space sends them; `nextCursor` is set when it has more), when the space sent it, and whether it can be reached now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        value: {
+                            members: {
+                                memberId: string;
+                                /** @enum {string} */
+                                kind: "human" | "agent";
+                                displayName: string;
+                                handle: string;
+                                /** @enum {string|null} */
+                                role: "owner" | "admin" | "member" | null;
+                                ownerMemberId: string | null;
+                                /** Format: date-time */
+                                joinedAt?: string;
+                                /** Format: date-time */
+                                mutedUntil?: string | null;
+                                /** @enum {string|null} */
+                                runsOn?: "computer" | "agent-computer" | null;
+                                /** Format: date-time */
+                                lastSeenAt?: string | null;
+                                /** @enum {string} */
+                                availability?: "available" | "offline" | "unknown";
+                            }[];
+                            agents?: {
+                                memberId: string;
+                                /** @enum {string} */
+                                kind: "human" | "agent";
+                                displayName: string;
+                                handle: string;
+                                /** @enum {string|null} */
+                                role: "owner" | "admin" | "member" | null;
+                                ownerMemberId: string | null;
+                                /** Format: date-time */
+                                joinedAt?: string;
+                                /** Format: date-time */
+                                mutedUntil?: string | null;
+                                /** @enum {string|null} */
+                                runsOn?: "computer" | "agent-computer" | null;
+                                /** Format: date-time */
+                                lastSeenAt?: string | null;
+                                /** @enum {string} */
+                                availability?: "available" | "offline" | "unknown";
+                            }[];
+                            nextCursor: string | null;
+                        };
+                        /** Format: date-time */
+                        fetchedAt: string;
+                        offline: boolean;
+                    };
+                };
+            };
+            /** @description `person_only` (not the person at the app: an agent, an API key or other bearer, an approval token, another site’s page, a mini app’s frame, or no signed-in browser session with login on), `operator_only` (with login off, not at this computer), `owner_only` (not the owner of this DorkOS), or `forbidden` (the space does not show this to your role, or to the app yet) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: that space is not joined here, or the space was not found; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: reconnect this space to continue */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: `X-DorkOS-Community-Owner` names someone who is no longer the owner. Reload */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: the space is archived, on hold, suspended or being deleted */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space sent an answer the app can’t read, or could not be reached */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the space cannot be reached and no earlier value is kept */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communityConnections.getSpaceRules": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The owner id the app last read. When it no longer names the owner, the route answers 412 `owner_changed`. */
+                "x-dorkos-community-owner"?: string;
+            };
+            path: {
+                /** @description The connection’s local ref, as the connection list gives it. One that is not path-safe answers 404, like one that names no connection. */
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The space’s rules, when the space sent it, and whether it can be reached now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        value: {
+                            text: string | null;
+                            version: number;
+                            acceptedVersion: number;
+                        };
+                        /** Format: date-time */
+                        fetchedAt: string;
+                        offline: boolean;
+                    };
+                };
+            };
+            /** @description `person_only` (not the person at the app: an agent, an API key or other bearer, an approval token, another site’s page, a mini app’s frame, or no signed-in browser session with login on), `operator_only` (with login off, not at this computer), `owner_only` (not the owner of this DorkOS), or `forbidden` (the space does not show this to your role, or to the app yet) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: that space is not joined here, or the space was not found; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: reconnect this space to continue */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: `X-DorkOS-Community-Owner` names someone who is no longer the owner. Reload */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: the space is archived, on hold, suspended or being deleted */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space sent an answer the app can’t read, or could not be reached */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the space cannot be reached and no earlier value is kept */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "extensions.updateSecrets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The action completed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description This caller cannot change access here */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+        };
+    };
+    "extensions.deleteSecrets": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The mini app the caller says it is, stamped by the extension API. A claim, not a proof: a write that carries it must name the mini app in the path, or it is refused, and a write without it is judged as the person’s. */
+                "x-dorkos-extension"?: string;
+            };
+            path: {
+                /** @description The mini app’s id. */
+                id: string;
+                /** @description The key the mini app’s manifest declares. */
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed, or nothing was saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                    };
+                };
+            };
+            /** @description `invalid_request`: not a valid mini app id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `forbidden`: the `X-DorkOS-Extension` stamp names another mini app; `person_only`: no agent identity and, with Require login on, no session cookie; `not_from_wifi`: sent from another device on the network */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no such mini app is installed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: the change could not be saved */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "relay.getConversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The exchanges, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        conversations: components["schemas"]["RelayConversation"][];
+                    };
+                };
+            };
+            /** @description `internal_error`: the exchanges could not be listed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "relay.getDeadLettersAggregated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The groups */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        groups: {
+                            /** @description The sender, or `unknown` when the envelope could not be read. */
+                            source: string;
+                            /** @description Why the messages were not delivered. */
+                            reason: string;
+                            count: number;
+                            /** @description When the first of them failed (ISO 8601). */
+                            firstSeen: string;
+                            /** @description When the latest of them failed (ISO 8601). */
+                            lastSeen: string;
+                            /** @description One of the group’s envelopes; null when it could not be read. */
+                            sample?: unknown;
+                        }[];
+                    };
+                };
+            };
+            500: components["responses"]["InternalErrorProblem"];
+        };
+    };
+    "relay.getDeadLetters": {
+        parameters: {
+            query?: {
+                /** @description Only list dead letters filed for this endpoint hash. */
+                endpointHash?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The dead letters, as a list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        messageId: string;
+                        endpointHash: string;
+                        reason: string;
+                        failedAt: string;
+                        envelope: components["schemas"]["RelayEnvelope"];
+                    }[];
+                };
+            };
+            500: components["responses"]["InternalErrorProblem"];
+        };
+    };
+    "relay.deleteDeadLetters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    source: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Removed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description How many were removed. */
+                        removed: number;
+                    };
+                };
+            };
+            /** @description `invalid_request`: `source` or `reason` is missing. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            500: components["responses"]["InternalErrorProblem"];
+        };
+    };
+    "relay.getMessagesTrace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                messageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The trace */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        traceId: string;
+                        spans: components["schemas"]["TraceSpan"][];
+                    };
+                };
+            };
+            /** @description `not_found`: delivery tracing is off here. Or no trace for that message. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "relay.getTraceMetrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The metrics */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryMetrics"];
+                };
+            };
+            /** @description `not_found`: delivery tracing is off here. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "cloud.list_orgs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The organizations, or `available: false` when this computer is not linked or the service does not serve them */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        available: false;
+                    } | {
+                        /** @enum {boolean} */
+                        available: true;
+                        orgs: {
+                            /** @description An opaque server-issued identifier. Clients never parse or enumerate it. */
+                            id: string;
+                            /** @description The short name that appears in a canonical address. */
+                            slug: string;
+                            name: string;
+                            /**
+                             * @description Whether an organization is one person`s own or a shared one.
+                             * @enum {string}
+                             */
+                            kind: "personal" | "org";
+                            /**
+                             * Format: date-time
+                             * @description An ISO-8601 instant with an explicit UTC offset.
+                             */
+                            createdAt: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description `upstream_unavailable`: the DorkOS account could not be reached, or answered with an error. Nothing from its answer is passed on */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "cloud.list_org_seats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The organization’s id. */
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The seats, or `available: false` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        available: false;
+                    } | {
+                        /** @enum {boolean} */
+                        available: true;
+                        seats: {
+                            /** @description An opaque server-issued identifier. Clients never parse or enumerate it. */
+                            id: string;
+                            /** @description An opaque server-issued identifier. Clients never parse or enumerate it. */
+                            orgId: string;
+                            /**
+                             * @description Whether a seat holds a person or an agent.
+                             * @enum {string}
+                             */
+                            kind: "person" | "agent";
+                            /**
+                             * @description Where a seat is in its lifecycle.
+                             * @enum {string}
+                             */
+                            status: "unassigned" | "assigned" | "suspended" | "released";
+                            /** @description Who or what currently occupies the seat, or null when nobody does. */
+                            subject: {
+                                /** @enum {string} */
+                                kind: "user" | "agent";
+                                /** @description An opaque server-issued identifier. Clients never parse or enumerate it. */
+                                id: string;
+                            } | null;
+                            /** @description A routable address issued to a seat. */
+                            address: {
+                                /** @description An opaque server-issued identifier. Clients never parse or enumerate it. */
+                                id: string;
+                                /** @description An opaque server-issued identifier. Clients never parse or enumerate it. */
+                                orgId: string;
+                                /** @description An opaque server-issued identifier. Clients never parse or enumerate it. */
+                                seatId: string;
+                                /** @description The local part of the address, unique within the organization. */
+                                handle: string;
+                                /** @description The full `dork:<org-slug>/<handle>` form. */
+                                canonical: string;
+                                /**
+                                 * @description Whether an address is live or has been retired.
+                                 * @enum {string}
+                                 */
+                                status: "active" | "retired";
+                                /**
+                                 * Format: date-time
+                                 * @description An ISO-8601 instant with an explicit UTC offset.
+                                 */
+                                issuedAt: string;
+                                /**
+                                 * Format: date-time
+                                 * @description An ISO-8601 instant with an explicit UTC offset.
+                                 */
+                                retiredAt?: string;
+                            } | null;
+                            /**
+                             * Format: date-time
+                             * @description An ISO-8601 instant with an explicit UTC offset.
+                             */
+                            createdAt: string;
+                            /**
+                             * Format: date-time
+                             * @description An ISO-8601 instant with an explicit UTC offset.
+                             */
+                            assignedAt?: string;
+                            /**
+                             * Format: date-time
+                             * @description An ISO-8601 instant with an explicit UTC offset.
+                             */
+                            releasedAt?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description `upstream_unavailable`: the DorkOS account could not be reached, or answered with an error. Nothing from its answer is passed on */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "cloud.list_org_members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The organization’s id. */
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The members, or `available: false` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        available: false;
+                    } | {
+                        /** @enum {boolean} */
+                        available: true;
+                        members: {
+                            /** @description An opaque server-issued identifier. Clients never parse or enumerate it. */
+                            id: string;
+                            /** @description An opaque server-issued identifier. Clients never parse or enumerate it. */
+                            orgId: string;
+                            /** @description An opaque server-issued identifier. Clients never parse or enumerate it. */
+                            userId: string;
+                            /**
+                             * @description What a member may do in an organization.
+                             * @enum {string}
+                             */
+                            role: "owner" | "admin" | "member";
+                            /** @description The name to show for this person, taken from their account profile. Never their email address, and absent when they have set no name. */
+                            displayName?: string;
+                            /**
+                             * Format: date-time
+                             * @description An ISO-8601 instant with an explicit UTC offset.
+                             */
+                            createdAt: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description `upstream_unavailable`: the DorkOS account could not be reached, or answered with an error. Nothing from its answer is passed on */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "cloud.release_seat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The seat’s id. */
+                seatId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Handed back, or why not */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                        /** @description The seat, as the service sent it. */
+                        seat?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @enum {boolean} */
+                        ok: false;
+                        /** @description The service’s own refusal, in its own words. */
+                        problem: {
+                            code: string;
+                            status: number;
+                            title: string;
+                            detail?: string;
+                            requiredPlanDisplayName?: string;
+                            actionUrl?: string;
+                            actionLabel?: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @enum {boolean} */
+                        ok: false;
+                        message: string;
+                    };
+                };
+            };
+            /** @description Only the owner of this DorkOS may do this: never an agent (`person_only`), and with login on never an API key or another signed-in account (`owner_only`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "cloud.get_credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The credits view */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Whether DorkOS credits can be chosen here: linked and not off. */
+                        enabled: boolean;
+                        /** @description Whether credits are switched off on this server. */
+                        killed: boolean;
+                        linked: boolean;
+                        /** @description Whether a live credits token is held. Never the token itself. */
+                        ready: boolean;
+                        /** @description Whether credits reach each runtime yet. */
+                        runtimes: {
+                            /** @enum {string} */
+                            "claude-code": "wired" | "follow-up";
+                            /** @enum {string} */
+                            opencode: "wired" | "follow-up";
+                            /** @enum {string} */
+                            codex: "wired" | "follow-up";
+                            /** @enum {string} */
+                            doe: "wired" | "follow-up";
+                        };
+                        /** @description Each runtime’s recorded choice, and who made it. A runtime with none runs on its own sign-in. */
+                        defaults?: {
+                            [key: string]: {
+                                /** @enum {string} */
+                                runsOn: "credits" | "own-sign-in";
+                                /** @enum {string} */
+                                chosenBy: "default" | "user";
+                            };
+                        };
+                        /** @description Notices the app owes the person, each shown until they act on it. */
+                        notices?: ({
+                            /** @enum {string} */
+                            kind: "filled";
+                            runtimes: string[];
+                        } | {
+                            /** @enum {string} */
+                            kind: "offer";
+                        } | {
+                            /** @enum {string} */
+                            kind: "signed-in";
+                            runtime: string;
+                        })[];
+                        /**
+                         * @description How far a link has got towards running the DorkOS runtime on credits.
+                         * @enum {string}
+                         */
+                        readiness?: "unlinked" | "linked" | "needs-card" | "ready" | "refused";
+                    };
+                };
+            };
+            500: components["responses"]["InternalErrorProblem"];
+        };
+    };
+    "cloud.undo_filled_credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The credits view after the undo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Whether DorkOS credits can be chosen here: linked and not off. */
+                        enabled: boolean;
+                        /** @description Whether credits are switched off on this server. */
+                        killed: boolean;
+                        linked: boolean;
+                        /** @description Whether a live credits token is held. Never the token itself. */
+                        ready: boolean;
+                        /** @description Whether credits reach each runtime yet. */
+                        runtimes: {
+                            /** @enum {string} */
+                            "claude-code": "wired" | "follow-up";
+                            /** @enum {string} */
+                            opencode: "wired" | "follow-up";
+                            /** @enum {string} */
+                            codex: "wired" | "follow-up";
+                            /** @enum {string} */
+                            doe: "wired" | "follow-up";
+                        };
+                        /** @description Each runtime’s recorded choice, and who made it. A runtime with none runs on its own sign-in. */
+                        defaults?: {
+                            [key: string]: {
+                                /** @enum {string} */
+                                runsOn: "credits" | "own-sign-in";
+                                /** @enum {string} */
+                                chosenBy: "default" | "user";
+                            };
+                        };
+                        /** @description Notices the app owes the person, each shown until they act on it. */
+                        notices?: ({
+                            /** @enum {string} */
+                            kind: "filled";
+                            runtimes: string[];
+                        } | {
+                            /** @enum {string} */
+                            kind: "offer";
+                        } | {
+                            /** @enum {string} */
+                            kind: "signed-in";
+                            runtime: string;
+                        })[];
+                        /**
+                         * @description How far a link has got towards running the DorkOS runtime on credits.
+                         * @enum {string}
+                         */
+                        readiness?: "unlinked" | "linked" | "needs-card" | "ready" | "refused";
+                    };
+                };
+            };
+            /** @description Only the owner of this DorkOS may do this: never an agent (`person_only`), and with login on never an API key or another signed-in account (`owner_only`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "cloud.dismiss_credits_notice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "filled" | "offer" | "signed-in";
+                    /** @description For `signed-in`, the runtime the notice is about. */
+                    runtime?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The credits view after the dismissal */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Whether DorkOS credits can be chosen here: linked and not off. */
+                        enabled: boolean;
+                        /** @description Whether credits are switched off on this server. */
+                        killed: boolean;
+                        linked: boolean;
+                        /** @description Whether a live credits token is held. Never the token itself. */
+                        ready: boolean;
+                        /** @description Whether credits reach each runtime yet. */
+                        runtimes: {
+                            /** @enum {string} */
+                            "claude-code": "wired" | "follow-up";
+                            /** @enum {string} */
+                            opencode: "wired" | "follow-up";
+                            /** @enum {string} */
+                            codex: "wired" | "follow-up";
+                            /** @enum {string} */
+                            doe: "wired" | "follow-up";
+                        };
+                        /** @description Each runtime’s recorded choice, and who made it. A runtime with none runs on its own sign-in. */
+                        defaults?: {
+                            [key: string]: {
+                                /** @enum {string} */
+                                runsOn: "credits" | "own-sign-in";
+                                /** @enum {string} */
+                                chosenBy: "default" | "user";
+                            };
+                        };
+                        /** @description Notices the app owes the person, each shown until they act on it. */
+                        notices?: ({
+                            /** @enum {string} */
+                            kind: "filled";
+                            runtimes: string[];
+                        } | {
+                            /** @enum {string} */
+                            kind: "offer";
+                        } | {
+                            /** @enum {string} */
+                            kind: "signed-in";
+                            runtime: string;
+                        })[];
+                        /**
+                         * @description How far a link has got towards running the DorkOS runtime on credits.
+                         * @enum {string}
+                         */
+                        readiness?: "unlinked" | "linked" | "needs-card" | "ready" | "refused";
+                    };
+                };
+            };
+            /** @description `invalid_request` (the body names no notice) or `malformed_request` (it is not JSON) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Only the owner of this DorkOS may do this: never an agent (`person_only`), and with login on never an API key or another signed-in account (`owner_only`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "cloud.list_hosted_communities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The spaces and moves, or `available: false` when this computer is not linked or the service does not serve them */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        available: false;
+                    } | {
+                        /** @enum {boolean} */
+                        available: true;
+                        communities: ({
+                            communityId: string;
+                            name: string;
+                        } & {
+                            [key: string]: unknown;
+                        })[];
+                        moves: {
+                            moveId: string;
+                            /** @description The new space the export fills. Gone once a move has failed or been cancelled. */
+                            communityId: string;
+                            /** @description The new space’s link. */
+                            communityUrl: string;
+                            name: string;
+                            /** @description Where the move is: `awaiting_upload`, `importing`, `ready`, `failed`, `cancelled` or `claimed`. A state this release does not know reads as `unrecognised`. */
+                            state: string;
+                            /** @description Why the move failed; always set when it failed. Unknown codes read `unrecognised`. */
+                            failureCode: string | null;
+                            /** @description What the export holds, in counts and sizes, once it has been read. Null before then. */
+                            report: {
+                                channels: number;
+                                /** @description Messages and replies. */
+                                entries: number;
+                                attachments: number;
+                                /** @description People whose messages move. They join again by invitation. */
+                                historicalMembers: number;
+                                /** @description Agents whose messages move. Their owners pair them again. */
+                                historicalAgents: number;
+                                attachmentBytes: number;
+                                /** @description The bytes that will count against the community`s storage limit. */
+                                countedBytes: number;
+                            } | null;
+                            /** @description How long to wait before reading the move again. Null once it has finished. */
+                            pollAfterMs: number | null;
+                            updatedAt: string;
+                            /** @description This computer sending the export on, kept in memory only: null when it sends nothing for this move, and after a restart. */
+                            upload: {
+                                /** @enum {string} */
+                                state: "sending" | "sent" | "failed";
+                                sentBytes: number;
+                                totalBytes: number;
+                                /** @enum {string|null} */
+                                failure: "rejected" | "interrupted" | "expired" | null;
+                            } | null;
+                        }[];
+                        /** @description How many hosted spaces the account may keep, when the service says. */
+                        allowance: {
+                            maxCommunities: number | null;
+                            usedCommunities: number | null;
+                        } | null;
+                    };
+                };
+            };
+            /** @description `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the DorkOS account could not be reached, or answered with an error. Nothing from its answer is passed on */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "cloud.start_community": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description A key of the caller’s choosing, 1 to 200 characters; it starts one space once. */
+                    idempotencyKey?: unknown;
+                    /** @description The space’s display name, 1 to 80 characters. */
+                    name?: unknown;
+                    /** @description The space’s web address, as name-check takes it. */
+                    shortName?: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Start a hosted space result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                        /** @description The hosted space, as the service sent it. */
+                        community: {
+                            communityId: string;
+                            name: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        /** @description Whether this server already holds its owner-claim link. */
+                        claimReady: boolean;
+                    } | {
+                        /** @enum {boolean} */
+                        ok: false;
+                        /** @description The service’s own refusal, in its own words. */
+                        problem: {
+                            code: string;
+                            status: number;
+                            title: string;
+                            detail?: string;
+                            requiredPlanDisplayName?: string;
+                            actionUrl?: string;
+                            actionLabel?: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        /**
+                         * @description The write may still have gone through.
+                         * @enum {boolean}
+                         */
+                        mayExist?: true;
+                    } | {
+                        /** @enum {boolean} */
+                        ok: false;
+                        message: string;
+                        /**
+                         * @description The write may still have gone through.
+                         * @enum {boolean}
+                         */
+                        mayExist?: true;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "cloud.get_community_sign_in_hosts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The origins, or `available: false` when this computer is not linked, the service does not offer this sign-in, or (spaces off) the official space’s server is not among them */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        available: false;
+                    } | {
+                        /** @enum {boolean} */
+                        available: true;
+                        origins: string[];
+                    };
+                };
+            };
+            /** @description `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the DorkOS account could not be reached, or answered with an error. Nothing from its answer is passed on */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "cloud.check_move_room": {
+        parameters: {
+            query: {
+                /** @description The export’s size in bytes. */
+                bytes: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fits, or why not */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                    } | {
+                        /** @enum {boolean} */
+                        ok: false;
+                        /** @description The service’s own refusal, in its own words. */
+                        problem: {
+                            code: string;
+                            status: number;
+                            title: string;
+                            detail?: string;
+                            requiredPlanDisplayName?: string;
+                            actionUrl?: string;
+                            actionLabel?: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        /**
+                         * @description The write may still have gone through.
+                         * @enum {boolean}
+                         */
+                        mayExist?: true;
+                    } | {
+                        /** @enum {boolean} */
+                        ok: false;
+                        message: string;
+                        /**
+                         * @description The write may still have gone through.
+                         * @enum {boolean}
+                         */
+                        mayExist?: true;
+                    };
+                };
+            };
+            /** @description `invalid_request`: `bytes` is not a size */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            500: components["responses"]["InternalErrorProblem"];
+        };
+    };
+    "cloud.get_move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The move’s id. */
+                moveId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The move, or `available: false` when this computer is not linked or the service does not have it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        available: false;
+                    } | {
+                        /** @enum {boolean} */
+                        available: true;
+                        move: {
+                            moveId: string;
+                            /** @description The new space the export fills. Gone once a move has failed or been cancelled. */
+                            communityId: string;
+                            /** @description The new space’s link. */
+                            communityUrl: string;
+                            name: string;
+                            /** @description Where the move is: `awaiting_upload`, `importing`, `ready`, `failed`, `cancelled` or `claimed`. A state this release does not know reads as `unrecognised`. */
+                            state: string;
+                            /** @description Why the move failed; always set when it failed. Unknown codes read `unrecognised`. */
+                            failureCode: string | null;
+                            /** @description What the export holds, in counts and sizes, once it has been read. Null before then. */
+                            report: {
+                                channels: number;
+                                /** @description Messages and replies. */
+                                entries: number;
+                                attachments: number;
+                                /** @description People whose messages move. They join again by invitation. */
+                                historicalMembers: number;
+                                /** @description Agents whose messages move. Their owners pair them again. */
+                                historicalAgents: number;
+                                attachmentBytes: number;
+                                /** @description The bytes that will count against the community`s storage limit. */
+                                countedBytes: number;
+                            } | null;
+                            /** @description How long to wait before reading the move again. Null once it has finished. */
+                            pollAfterMs: number | null;
+                            updatedAt: string;
+                            /** @description This computer sending the export on, kept in memory only: null when it sends nothing for this move, and after a restart. */
+                            upload: {
+                                /** @enum {string} */
+                                state: "sending" | "sent" | "failed";
+                                sentBytes: number;
+                                totalBytes: number;
+                                /** @enum {string|null} */
+                                failure: "rejected" | "interrupted" | "expired" | null;
+                            } | null;
+                        };
+                    };
+                };
+            };
+            /** @description `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the DorkOS account could not be reached, or answered with an error. Nothing from its answer is passed on */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "cloud.cancel_move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The move’s id. */
+                moveId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The move as it now stands, or why it was not cancelled */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                        move: {
+                            moveId: string;
+                            /** @description The new space the export fills. Gone once a move has failed or been cancelled. */
+                            communityId: string;
+                            /** @description The new space’s link. */
+                            communityUrl: string;
+                            name: string;
+                            /** @description Where the move is: `awaiting_upload`, `importing`, `ready`, `failed`, `cancelled` or `claimed`. A state this release does not know reads as `unrecognised`. */
+                            state: string;
+                            /** @description Why the move failed; always set when it failed. Unknown codes read `unrecognised`. */
+                            failureCode: string | null;
+                            /** @description What the export holds, in counts and sizes, once it has been read. Null before then. */
+                            report: {
+                                channels: number;
+                                /** @description Messages and replies. */
+                                entries: number;
+                                attachments: number;
+                                /** @description People whose messages move. They join again by invitation. */
+                                historicalMembers: number;
+                                /** @description Agents whose messages move. Their owners pair them again. */
+                                historicalAgents: number;
+                                attachmentBytes: number;
+                                /** @description The bytes that will count against the community`s storage limit. */
+                                countedBytes: number;
+                            } | null;
+                            /** @description How long to wait before reading the move again. Null once it has finished. */
+                            pollAfterMs: number | null;
+                            updatedAt: string;
+                            /** @description This computer sending the export on, kept in memory only: null when it sends nothing for this move, and after a restart. */
+                            upload: {
+                                /** @enum {string} */
+                                state: "sending" | "sent" | "failed";
+                                sentBytes: number;
+                                totalBytes: number;
+                                /** @enum {string|null} */
+                                failure: "rejected" | "interrupted" | "expired" | null;
+                            } | null;
+                        };
+                    } | {
+                        /** @enum {boolean} */
+                        ok: false;
+                        /** @description The service’s own refusal, in its own words. */
+                        problem: {
+                            code: string;
+                            status: number;
+                            title: string;
+                            detail?: string;
+                            requiredPlanDisplayName?: string;
+                            actionUrl?: string;
+                            actionLabel?: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        /**
+                         * @description The write may still have gone through.
+                         * @enum {boolean}
+                         */
+                        mayExist?: true;
+                    } | {
+                        /** @enum {boolean} */
+                        ok: false;
+                        message: string;
+                        /**
+                         * @description The write may still have gone through.
+                         * @enum {boolean}
+                         */
+                        mayExist?: true;
+                    };
+                };
+            };
+            /** @description Only the owner of this DorkOS may do this: never an agent (`person_only`), and with login on never an API key or another signed-in account (`owner_only`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -25765,36 +31837,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-        };
-    };
-    "relay.getDeadLetters": {
-        parameters: {
-            query?: {
-                /** @description Only list dead letters filed for this endpoint hash. */
-                endpointHash?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The dead letters, as a list */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        messageId: string;
-                        endpointHash: string;
-                        reason: string;
-                        failedAt: string;
-                        envelope: components["schemas"]["RelayEnvelope"];
-                    }[];
-                };
-            };
-            500: components["responses"]["InternalErrorProblem"];
         };
     };
     "relay.getMetrics": {
@@ -60827,179 +66869,6 @@ export interface operations {
             };
         };
     };
-    "cloud.start_community": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    /** @description A key of the caller’s choosing, 1 to 200 characters; it starts one space once. */
-                    idempotencyKey?: unknown;
-                    /** @description The space’s display name, 1 to 80 characters. */
-                    name?: unknown;
-                    /** @description The space’s web address, as name-check takes it. */
-                    shortName?: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description Start a hosted space result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {boolean} */
-                        ok: true;
-                        /** @description The hosted space, as the service sent it. */
-                        community: {
-                            communityId: string;
-                            name: string;
-                        } & {
-                            [key: string]: unknown;
-                        };
-                        /** @description Whether this server already holds its owner-claim link. */
-                        claimReady: boolean;
-                    } | {
-                        /** @enum {boolean} */
-                        ok: false;
-                        /** @description The service’s own refusal, in its own words. */
-                        problem: {
-                            code: string;
-                            status: number;
-                            title: string;
-                            detail?: string;
-                            requiredPlanDisplayName?: string;
-                            actionUrl?: string;
-                            actionLabel?: string;
-                        } & {
-                            [key: string]: unknown;
-                        };
-                        /**
-                         * @description The write may still have gone through.
-                         * @enum {boolean}
-                         */
-                        mayExist?: true;
-                    } | {
-                        /** @enum {boolean} */
-                        ok: false;
-                        message: string;
-                        /**
-                         * @description The write may still have gone through.
-                         * @enum {boolean}
-                         */
-                        mayExist?: true;
-                    };
-                };
-            };
-            /** @description A person must allow the call first; nothing ran */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
-                };
-            };
-            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The capability refused because of the state it met, such as `conflict` */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: something changed since the caller looked */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
-            428: {
-                headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-            /** @description `internal_error`: something went wrong running it */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `signin_unreachable`: the remote server did not answer */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "cloud.take_community_claim_link": {
         parameters: {
             query?: never;
@@ -66352,278 +72221,11 @@ export interface operations {
             };
         };
     };
-    "communityConnections.updateTeammateSpend": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                ref: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    monthlyLimitUsd: number | null;
-                };
-            };
-        };
-        responses: {
-            /** @description The action completed */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description This caller cannot change access here */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
-            428: {
-                headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-        };
-    };
     "connectors.createMiniAppAccessDecision": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": Record<string, never>;
-            };
-        };
-        responses: {
-            /** @description The action completed */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description This caller cannot change access here */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
-            428: {
-                headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-        };
-    };
-    "communityConnections.create": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": Record<string, never>;
-            };
-        };
-        responses: {
-            /** @description The action completed */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description This caller cannot change access here */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
-            428: {
-                headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-        };
-    };
-    "communityConnections.updateWakeAgentsFrom": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                ref: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": Record<string, never>;
-            };
-        };
-        responses: {
-            /** @description The action completed */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description This caller cannot change access here */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
-            428: {
-                headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-        };
-    };
-    "communityConnections.updateAnswerIn": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                ref: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": Record<string, never>;
-            };
-        };
-        responses: {
-            /** @description The action completed */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description This caller cannot change access here */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
-            428: {
-                headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-        };
-    };
-    "extensions.updateSecrets": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-                key: string;
-            };
             cookie?: never;
         };
         requestBody?: {
@@ -66673,52 +72275,6 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": components["schemas"]["AdapterTestRequest"];
-            };
-        };
-        responses: {
-            /** @description The action completed */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description This caller cannot change access here */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
-            428: {
-                headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-        };
-    };
-    "relay.enable_adapter": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": Record<string, never>;
             };
         };
         responses: {
@@ -72849,6 +78405,6251 @@ export interface operations {
             };
         };
     };
+    "communities.listRooms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The channels */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        community: string;
+                        rooms: {
+                            community: string;
+                            roomId: string;
+                            kind: components["schemas"]["RoomKind"];
+                            title: string;
+                            slug: string | null;
+                            topic: string | null;
+                            archived: boolean;
+                            createdAt: string;
+                            lastActivityAt: string;
+                            unreadCount: number | null;
+                            remoteCommunityId: string;
+                            /** @enum {string} */
+                            visibility: "public" | "private";
+                            readable: boolean;
+                            writable: boolean;
+                            joined: boolean;
+                            stale: boolean;
+                            cacheCursor: string | null;
+                            lastRemoteSeq: number;
+                            access: {
+                                /** @enum {string} */
+                                state: "verified" | "unverified" | "reconnect-required";
+                                effective: {
+                                    read: boolean;
+                                    post: boolean;
+                                    enrollAgent: boolean;
+                                    stream: boolean;
+                                };
+                                lastKnown: {
+                                    /** @enum {string} */
+                                    lifecycle: "active" | "archived" | "suspended" | "deletion_pending" | "deleted" | "taken_down";
+                                    capabilities: {
+                                        read: boolean;
+                                        post: boolean;
+                                        enrollAgent: boolean;
+                                        stream: boolean;
+                                    };
+                                    /** Format: date-time */
+                                    verifiedAt: string;
+                                } | null;
+                            };
+                        }[];
+                        stale: boolean;
+                    };
+                };
+            };
+            /** @description `invalid_request`: the space did not accept the request; a 4xx status not listed here is passed on as the space sent it, with this code */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`, `operator_only` or `owner_only`: only the owner of this DorkOS, signed in or at this computer, may use a space connection; an agent is refused; or `forbidden`: your access to this space does not allow that; or `forbidden`, `space_muted` or `space_rules_not_accepted`: the space refused it */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no space connection by that reference; or `not_found`: the space has no such room or message, or does not show it to you; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `reconnect_required`: the sign-in at this space ended; reconnect it; or `space_unsupported`, `space_limit_reached`, `reply_on_top_level_only` or `space_not_open`: the space refused it in its current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: this space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: the `x-dorkos-community-owner` header names someone other than the current owner; reload to see the owner's spaces; or `precondition_failed`: the space changed since it was read; refresh and try again */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: too large for this space */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: this space does not take that type of file */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`: this space was taken down; or `space_suspended`, `space_on_hold` or `space_read_only`: the space is not taking posts */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` or `space_slow_mode`: try again later; slow mode sends how long to wait (`retryAfterMs`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached, or the connection is not verified yet */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communities.getRooms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The channel */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        room: {
+                            community: string;
+                            roomId: string;
+                            kind: components["schemas"]["RoomKind"];
+                            title: string;
+                            slug: string | null;
+                            topic: string | null;
+                            archived: boolean;
+                            createdAt: string;
+                            lastActivityAt: string;
+                            unreadCount: number | null;
+                            remoteCommunityId: string;
+                            /** @enum {string} */
+                            visibility: "public" | "private";
+                            readable: boolean;
+                            writable: boolean;
+                            joined: boolean;
+                            stale: boolean;
+                            cacheCursor: string | null;
+                            lastRemoteSeq: number;
+                            access: {
+                                /** @enum {string} */
+                                state: "verified" | "unverified" | "reconnect-required";
+                                effective: {
+                                    read: boolean;
+                                    post: boolean;
+                                    enrollAgent: boolean;
+                                    stream: boolean;
+                                };
+                                lastKnown: {
+                                    /** @enum {string} */
+                                    lifecycle: "active" | "archived" | "suspended" | "deletion_pending" | "deleted" | "taken_down";
+                                    capabilities: {
+                                        read: boolean;
+                                        post: boolean;
+                                        enrollAgent: boolean;
+                                        stream: boolean;
+                                    };
+                                    /** Format: date-time */
+                                    verifiedAt: string;
+                                } | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description `invalid_request`: the space did not accept the request; a 4xx status not listed here is passed on as the space sent it, with this code */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`, `operator_only` or `owner_only`: only the owner of this DorkOS, signed in or at this computer, may use a space connection; an agent is refused; or `forbidden`: your access to this space does not allow that; or `forbidden`, `space_muted` or `space_rules_not_accepted`: the space refused it */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no space connection by that reference; or `not_found`: the space has no such room or message, or does not show it to you; or `not_found`: that room is not in this space; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `reconnect_required`: the sign-in at this space ended; reconnect it; or `space_unsupported`, `space_limit_reached`, `reply_on_top_level_only` or `space_not_open`: the space refused it in its current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: this space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: the `x-dorkos-community-owner` header names someone other than the current owner; reload to see the owner's spaces; or `precondition_failed`: the space changed since it was read; refresh and try again */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: too large for this space */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: this space does not take that type of file */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`: this space was taken down; or `space_suspended`, `space_on_hold` or `space_read_only`: the space is not taking posts */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` or `space_slow_mode`: try again later; slow mode sends how long to wait (`retryAfterMs`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached, or the connection is not verified yet */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communities.listRoomsEntries": {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+                threadRootId?: string;
+            };
+            header?: never;
+            path: {
+                ref: string;
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of history */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        community: string;
+                        roomId: string;
+                        entries: {
+                            community: string;
+                            roomId: string;
+                            id: string;
+                            authorId: string;
+                            text: string;
+                            mentions: string[];
+                            parentEntryId: string | null;
+                            threadRootEntryId: string | null;
+                            depth: number;
+                            thread?: {
+                                replyCount: number;
+                                lastReplyAt: string;
+                            };
+                            cursor: string;
+                            createdAt: string;
+                            attachments: {
+                                id: string;
+                                name: string;
+                                contentType: string;
+                                byteSize: number;
+                                checksum: string;
+                            }[];
+                            remoteSeq: number;
+                            authorDisplayName: string;
+                            /** @enum {string} */
+                            authorKind: "human" | "agent";
+                            originIdempotencyKey?: string;
+                            threadLastReplySeq?: number;
+                        }[];
+                        nextCursor: string | null;
+                        lastRemoteSeq: number;
+                        stale: boolean;
+                    };
+                };
+            };
+            /** @description `invalid_request`: the space did not accept the request; a 4xx status not listed here is passed on as the space sent it, with this code; or `invalid_request`: `limit` is not a whole number from 1 to 100 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`, `operator_only` or `owner_only`: only the owner of this DorkOS, signed in or at this computer, may use a space connection; an agent is refused; or `forbidden`: your access to this space does not allow that; or `forbidden`, `space_muted` or `space_rules_not_accepted`: the space refused it */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no space connection by that reference; or `not_found`: the space has no such room or message, or does not show it to you; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `reconnect_required`: the sign-in at this space ended; reconnect it; or `space_unsupported`, `space_limit_reached`, `reply_on_top_level_only` or `space_not_open`: the space refused it in its current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: this space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: the `x-dorkos-community-owner` header names someone other than the current owner; reload to see the owner's spaces; or `precondition_failed`: the space changed since it was read; refresh and try again */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: too large for this space */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: this space does not take that type of file */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`: this space was taken down; or `space_suspended`, `space_on_hold` or `space_read_only`: the space is not taking posts */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` or `space_slow_mode`: try again later; slow mode sends how long to wait (`retryAfterMs`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached, or the connection is not verified yet */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communities.createRoomsEntries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    text: string;
+                    mentions?: string[];
+                    parentEntryId?: string;
+                    idempotencyKey: string;
+                    attachmentIds?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The confirmed message */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        entry: {
+                            community: string;
+                            roomId: string;
+                            id: string;
+                            authorId: string;
+                            text: string;
+                            mentions: string[];
+                            parentEntryId: string | null;
+                            threadRootEntryId: string | null;
+                            depth: number;
+                            thread?: {
+                                replyCount: number;
+                                lastReplyAt: string;
+                            };
+                            cursor: string;
+                            createdAt: string;
+                            attachments: {
+                                id: string;
+                                name: string;
+                                contentType: string;
+                                byteSize: number;
+                                checksum: string;
+                            }[];
+                            remoteSeq: number;
+                            authorDisplayName: string;
+                            /** @enum {string} */
+                            authorKind: "human" | "agent";
+                            originIdempotencyKey?: string;
+                            threadLastReplySeq?: number;
+                        };
+                    };
+                };
+            };
+            /** @description `invalid_request`: the space did not accept the request; a 4xx status not listed here is passed on as the space sent it, with this code; or `invalid_request`: the message or its retry key is missing or not valid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`, `operator_only` or `owner_only`: only the owner of this DorkOS, signed in or at this computer, may use a space connection; an agent is refused; or `forbidden`: your access to this space does not allow that; or `forbidden`, `space_muted` or `space_rules_not_accepted`: the space refused it */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no space connection by that reference; or `not_found`: the space has no such room or message, or does not show it to you; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `reconnect_required`: the sign-in at this space ended; reconnect it; or `space_unsupported`, `space_limit_reached`, `reply_on_top_level_only` or `space_not_open`: the space refused it in its current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: this space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: the `x-dorkos-community-owner` header names someone other than the current owner; reload to see the owner's spaces; or `precondition_failed`: the space changed since it was read; refresh and try again */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: too large for this space */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: this space does not take that type of file */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`: this space was taken down; or `space_suspended`, `space_on_hold` or `space_read_only`: the space is not taking posts */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` or `space_slow_mode`: try again later; slow mode sends how long to wait (`retryAfterMs`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached, or the connection is not verified yet */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communities.createRoomsEntriesReports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+                roomId: string;
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    reason: "spam" | "harassment" | "off_topic" | "illegal" | "other";
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Reported */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `invalid_request`: the space did not accept the request; a 4xx status not listed here is passed on as the space sent it, with this code; or `invalid_request`: no reason, or a note over 1,000 characters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`, `operator_only` or `owner_only`: only the owner of this DorkOS, signed in or at this computer, may use a space connection; an agent is refused; or `forbidden`: your access to this space does not allow that; or `forbidden`, `space_muted` or `space_rules_not_accepted`: the space refused it */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no space connection by that reference; or `not_found`: the space has no such room or message, or does not show it to you; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `reconnect_required`: the sign-in at this space ended; reconnect it; or `space_unsupported`, `space_limit_reached`, `reply_on_top_level_only` or `space_not_open`: the space refused it in its current state; or `report_not_allowed`: you cannot report this message */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: this space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: the `x-dorkos-community-owner` header names someone other than the current owner; reload to see the owner's spaces; or `precondition_failed`: the space changed since it was read; refresh and try again */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: too large for this space */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: this space does not take that type of file */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`: this space was taken down; or `space_suspended`, `space_on_hold` or `space_read_only`: the space is not taking posts */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` or `space_slow_mode`: try again later; slow mode sends how long to wait (`retryAfterMs`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached, or the connection is not verified yet */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communities.getRoomsMembers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The roster */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        community: string;
+                        roomId: string;
+                        members: {
+                            community: string;
+                            memberId: string;
+                            kind: components["schemas"]["AuthorKind"];
+                            displayName: string;
+                            handle: string | null;
+                            emoji?: string;
+                            color?: string;
+                            imageUrl?: string;
+                            role: string | null;
+                            /** @enum {string} */
+                            responseMode?: "always" | "engaged" | "direct-only" | "mention-only" | "silent";
+                            ownerMemberId: string | null;
+                            ownerDisplayName?: string | null;
+                            joinedAt: string;
+                            /** @enum {string|null} */
+                            runsOn?: "computer" | "agent-computer" | null;
+                            /** Format: date-time */
+                            lastSeenAt?: string | null;
+                            /** @enum {string} */
+                            availability?: "available" | "offline" | "unknown";
+                        }[];
+                        stale: boolean;
+                    };
+                };
+            };
+            /** @description `invalid_request`: the space did not accept the request; a 4xx status not listed here is passed on as the space sent it, with this code */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`, `operator_only` or `owner_only`: only the owner of this DorkOS, signed in or at this computer, may use a space connection; an agent is refused; or `forbidden`: your access to this space does not allow that; or `forbidden`, `space_muted` or `space_rules_not_accepted`: the space refused it */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no space connection by that reference; or `not_found`: the space has no such room or message, or does not show it to you; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `reconnect_required`: the sign-in at this space ended; reconnect it; or `space_unsupported`, `space_limit_reached`, `reply_on_top_level_only` or `space_not_open`: the space refused it in its current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: this space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: the `x-dorkos-community-owner` header names someone other than the current owner; reload to see the owner's spaces; or `precondition_failed`: the space changed since it was read; refresh and try again */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: too large for this space */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: this space does not take that type of file */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`: this space was taken down; or `space_suspended`, `space_on_hold` or `space_read_only`: the space is not taking posts */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` or `space_slow_mode`: try again later; slow mode sends how long to wait (`retryAfterMs`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached, or the connection is not verified yet */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communities.getRoomsStanding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Your standing */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        community: string;
+                        roomId: string;
+                        /** Format: date-time */
+                        mutedUntil: string | null;
+                        slowModeSeconds: number;
+                        rules: {
+                            text: string | null;
+                            version: number;
+                            acceptedVersion: number;
+                        };
+                    };
+                };
+            };
+            /** @description `invalid_request`: the space did not accept the request; a 4xx status not listed here is passed on as the space sent it, with this code */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`, `operator_only` or `owner_only`: only the owner of this DorkOS, signed in or at this computer, may use a space connection; an agent is refused; or `forbidden`: your access to this space does not allow that; or `forbidden`, `space_muted` or `space_rules_not_accepted`: the space refused it */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no space connection by that reference; or `not_found`: the space has no such room or message, or does not show it to you; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `reconnect_required`: the sign-in at this space ended; reconnect it; or `space_unsupported`, `space_limit_reached`, `reply_on_top_level_only` or `space_not_open`: the space refused it in its current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: this space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: the `x-dorkos-community-owner` header names someone other than the current owner; reload to see the owner's spaces; or `precondition_failed`: the space changed since it was read; refresh and try again */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: too large for this space */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: this space does not take that type of file */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`: this space was taken down; or `space_suspended`, `space_on_hold` or `space_read_only`: the space is not taking posts */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` or `space_slow_mode`: try again later; slow mode sends how long to wait (`retryAfterMs`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached, or the connection is not verified yet */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communities.getRoomsReadCursor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Your read position and unread count */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        cursor: string | null;
+                        unreadCount: number;
+                    };
+                };
+            };
+            /** @description `invalid_request`: the space did not accept the request; a 4xx status not listed here is passed on as the space sent it, with this code */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`, `operator_only` or `owner_only`: only the owner of this DorkOS, signed in or at this computer, may use a space connection; an agent is refused; or `forbidden`: your access to this space does not allow that; or `forbidden`, `space_muted` or `space_rules_not_accepted`: the space refused it */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no space connection by that reference; or `not_found`: the space has no such room or message, or does not show it to you; or `not_found`: that room is not in this space; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `reconnect_required`: the sign-in at this space ended; reconnect it; or `space_unsupported`, `space_limit_reached`, `reply_on_top_level_only` or `space_not_open`: the space refused it in its current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: this space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: the `x-dorkos-community-owner` header names someone other than the current owner; reload to see the owner's spaces; or `precondition_failed`: the space changed since it was read; refresh and try again */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: too large for this space */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: this space does not take that type of file */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`: this space was taken down; or `space_suspended`, `space_on_hold` or `space_read_only`: the space is not taking posts */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` or `space_slow_mode`: try again later; slow mode sends how long to wait (`retryAfterMs`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached, or the connection is not verified yet */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communities.updateRoomsReadCursor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description The cursor of the last message you read. */
+                    cursor: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Your read position and unread count */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        cursor: string | null;
+                        unreadCount: number;
+                    };
+                };
+            };
+            /** @description `invalid_request`: the space did not accept the request; a 4xx status not listed here is passed on as the space sent it, with this code; or `invalid_request`: no cursor was sent */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`, `operator_only` or `owner_only`: only the owner of this DorkOS, signed in or at this computer, may use a space connection; an agent is refused; or `forbidden`: your access to this space does not allow that; or `forbidden`, `space_muted` or `space_rules_not_accepted`: the space refused it */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no space connection by that reference; or `not_found`: the space has no such room or message, or does not show it to you; or `not_found`: that room is not in this space; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `reconnect_required`: the sign-in at this space ended; reconnect it; or `space_unsupported`, `space_limit_reached`, `reply_on_top_level_only` or `space_not_open`: the space refused it in its current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: this space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: the `x-dorkos-community-owner` header names someone other than the current owner; reload to see the owner's spaces; or `precondition_failed`: the space changed since it was read; refresh and try again */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: too large for this space */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: this space does not take that type of file */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`: this space was taken down; or `space_suspended`, `space_on_hold` or `space_read_only`: the space is not taking posts */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` or `space_slow_mode`: try again later; slow mode sends how long to wait (`retryAfterMs`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached, or the connection is not verified yet */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communities.createRoomsMembership": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The channel, joined */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        room: {
+                            community: string;
+                            roomId: string;
+                            kind: components["schemas"]["RoomKind"];
+                            title: string;
+                            slug: string | null;
+                            topic: string | null;
+                            archived: boolean;
+                            createdAt: string;
+                            lastActivityAt: string;
+                            unreadCount: number | null;
+                            remoteCommunityId: string;
+                            /** @enum {string} */
+                            visibility: "public" | "private";
+                            readable: boolean;
+                            writable: boolean;
+                            joined: boolean;
+                            stale: boolean;
+                            cacheCursor: string | null;
+                            lastRemoteSeq: number;
+                            access: {
+                                /** @enum {string} */
+                                state: "verified" | "unverified" | "reconnect-required";
+                                effective: {
+                                    read: boolean;
+                                    post: boolean;
+                                    enrollAgent: boolean;
+                                    stream: boolean;
+                                };
+                                lastKnown: {
+                                    /** @enum {string} */
+                                    lifecycle: "active" | "archived" | "suspended" | "deletion_pending" | "deleted" | "taken_down";
+                                    capabilities: {
+                                        read: boolean;
+                                        post: boolean;
+                                        enrollAgent: boolean;
+                                        stream: boolean;
+                                    };
+                                    /** Format: date-time */
+                                    verifiedAt: string;
+                                } | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description `invalid_request`: the space did not accept the request; a 4xx status not listed here is passed on as the space sent it, with this code */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`, `operator_only` or `owner_only`: only the owner of this DorkOS, signed in or at this computer, may use a space connection; an agent is refused; or `forbidden`: your access to this space does not allow that; or `forbidden`, `space_muted` or `space_rules_not_accepted`: the space refused it */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no space connection by that reference; or `not_found`: the space has no such room or message, or does not show it to you; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `reconnect_required`: the sign-in at this space ended; reconnect it; or `space_unsupported`, `space_limit_reached`, `reply_on_top_level_only` or `space_not_open`: the space refused it in its current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: this space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: the `x-dorkos-community-owner` header names someone other than the current owner; reload to see the owner's spaces; or `precondition_failed`: the space changed since it was read; refresh and try again */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: too large for this space */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: this space does not take that type of file */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`: this space was taken down; or `space_suspended`, `space_on_hold` or `space_read_only`: the space is not taking posts */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` or `space_slow_mode`: try again later; slow mode sends how long to wait (`retryAfterMs`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached, or the connection is not verified yet */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communities.deleteRoomsMembership": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Left */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `invalid_request`: the space did not accept the request; a 4xx status not listed here is passed on as the space sent it, with this code */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`, `operator_only` or `owner_only`: only the owner of this DorkOS, signed in or at this computer, may use a space connection; an agent is refused; or `forbidden`: your access to this space does not allow that; or `forbidden`, `space_muted` or `space_rules_not_accepted`: the space refused it */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no space connection by that reference; or `not_found`: the space has no such room or message, or does not show it to you; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `reconnect_required`: the sign-in at this space ended; reconnect it; or `space_unsupported`, `space_limit_reached`, `reply_on_top_level_only` or `space_not_open`: the space refused it in its current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: this space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: the `x-dorkos-community-owner` header names someone other than the current owner; reload to see the owner's spaces; or `precondition_failed`: the space changed since it was read; refresh and try again */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: too large for this space */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: this space does not take that type of file */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`: this space was taken down; or `space_suspended`, `space_on_hold` or `space_read_only`: the space is not taking posts */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` or `space_slow_mode`: try again later; slow mode sends how long to wait (`retryAfterMs`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached, or the connection is not verified yet */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communities.createRoomsAgentsMembership": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+                roomId: string;
+                localAgentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The agent is in the channel */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `invalid_request`: the space did not accept the request; a 4xx status not listed here is passed on as the space sent it, with this code */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`, `operator_only` or `owner_only`: only the owner of this DorkOS, signed in or at this computer, may use a space connection; an agent is refused; or `forbidden`: your access to this space does not allow that; or `forbidden`, `space_muted` or `space_rules_not_accepted`: the space refused it */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no space connection by that reference; or `not_found`: the space has no such room or message, or does not show it to you; or `not_found`: that agent is not in this space; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `reconnect_required`: the sign-in at this space ended; reconnect it; or `space_unsupported`, `space_limit_reached`, `reply_on_top_level_only` or `space_not_open`: the space refused it in its current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: this space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: the `x-dorkos-community-owner` header names someone other than the current owner; reload to see the owner's spaces; or `precondition_failed`: the space changed since it was read; refresh and try again */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: too large for this space */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: this space does not take that type of file */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`: this space was taken down; or `space_suspended`, `space_on_hold` or `space_read_only`: the space is not taking posts */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` or `space_slow_mode`: try again later; slow mode sends how long to wait (`retryAfterMs`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached, or the connection is not verified yet */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communities.deleteRoomsAgentsMembership": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+                roomId: string;
+                localAgentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The agent left the channel */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        localRevoked: true;
+                        remoteRevoked: boolean;
+                    };
+                };
+            };
+            /** @description `invalid_request`: the space did not accept the request; a 4xx status not listed here is passed on as the space sent it, with this code */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`, `operator_only` or `owner_only`: only the owner of this DorkOS, signed in or at this computer, may use a space connection; an agent is refused; or `forbidden`: your access to this space does not allow that; or `forbidden`, `space_muted` or `space_rules_not_accepted`: the space refused it */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no space connection by that reference; or `not_found`: the space has no such room or message, or does not show it to you; or `not_found`: that agent is not in this space; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `reconnect_required`: the sign-in at this space ended; reconnect it; or `space_unsupported`, `space_limit_reached`, `reply_on_top_level_only` or `space_not_open`: the space refused it in its current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: this space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: the `x-dorkos-community-owner` header names someone other than the current owner; reload to see the owner's spaces; or `precondition_failed`: the space changed since it was read; refresh and try again */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: too large for this space */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: this space does not take that type of file */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`: this space was taken down; or `space_suspended`, `space_on_hold` or `space_read_only`: the space is not taking posts */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` or `space_slow_mode`: try again later; slow mode sends how long to wait (`retryAfterMs`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached, or the connection is not verified yet */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communities.haltRooms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description How many turns stopped */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HaltRoomResponse"];
+                };
+            };
+            /** @description `person_only`, `operator_only` or `owner_only`: only the owner of this DorkOS, signed in or at this computer, may use a space connection; an agent is refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no space connection by that reference; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: the `x-dorkos-community-owner` header names someone other than the current owner; reload to see the owner's spaces */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: stopping failed on this computer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communities.haltRoomsAgents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+                roomId: string;
+                localAgentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description How many turns stopped */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HaltRoomResponse"];
+                };
+            };
+            /** @description `person_only`, `operator_only` or `owner_only`: only the owner of this DorkOS, signed in or at this computer, may use a space connection; an agent is refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no space connection by that reference; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: the `x-dorkos-community-owner` header names someone other than the current owner; reload to see the owner's spaces */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: stopping failed on this computer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communities.createRoomsAttachments": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The file name, URI-encoded; 1 to 255 characters. */
+                "x-file-name": string;
+                /** @description The file's own media type. */
+                "x-file-content-type": string;
+                /** @description The size in bytes, at most 26214400. */
+                "x-file-size": string;
+                /** @description A retry key, 1 to 128 characters. */
+                "idempotency-key": string;
+            };
+            path: {
+                ref: string;
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description The uploaded file */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        attachment: {
+                            id: string;
+                            name: string;
+                            contentType: string;
+                            byteSize: number;
+                            checksum: string;
+                        };
+                    };
+                };
+            };
+            /** @description `invalid_request`: the space did not accept the request; a 4xx status not listed here is passed on as the space sent it, with this code; or `invalid_request`: the body is not `application/octet-stream`, or a file header is missing or not valid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`, `operator_only` or `owner_only`: only the owner of this DorkOS, signed in or at this computer, may use a space connection; an agent is refused; or `forbidden`: your access to this space does not allow that; or `forbidden`, `space_muted` or `space_rules_not_accepted`: the space refused it */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no space connection by that reference; or `not_found`: the space has no such room or message, or does not show it to you; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `reconnect_required`: the sign-in at this space ended; reconnect it; or `space_unsupported`, `space_limit_reached`, `reply_on_top_level_only` or `space_not_open`: the space refused it in its current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: this space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: the `x-dorkos-community-owner` header names someone other than the current owner; reload to see the owner's spaces; or `precondition_failed`: the space changed since it was read; refresh and try again */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: too large for this space */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: this space does not take that type of file */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`: this space was taken down; or `space_suspended`, `space_on_hold` or `space_read_only`: the space is not taking posts */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` or `space_slow_mode`: try again later; slow mode sends how long to wait (`retryAfterMs`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached, or the connection is not verified yet */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communities.getRoomsAttachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+                roomId: string;
+                attachmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bytes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+            /** @description `invalid_request`: the space did not accept the request; a 4xx status not listed here is passed on as the space sent it, with this code */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`, `operator_only` or `owner_only`: only the owner of this DorkOS, signed in or at this computer, may use a space connection; an agent is refused; or `forbidden`: your access to this space does not allow that; or `forbidden`, `space_muted` or `space_rules_not_accepted`: the space refused it */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no space connection by that reference; or `not_found`: the space has no such room or message, or does not show it to you; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `reconnect_required`: the sign-in at this space ended; reconnect it; or `space_unsupported`, `space_limit_reached`, `reply_on_top_level_only` or `space_not_open`: the space refused it in its current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: this space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: the `x-dorkos-community-owner` header names someone other than the current owner; reload to see the owner's spaces; or `precondition_failed`: the space changed since it was read; refresh and try again */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: too large for this space */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: this space does not take that type of file */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`: this space was taken down; or `space_suspended`, `space_on_hold` or `space_read_only`: the space is not taking posts */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` or `space_slow_mode`: try again later; slow mode sends how long to wait (`retryAfterMs`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached, or the connection is not verified yet */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communities.retryRoomsDeliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+                roomId: string;
+                idempotencyKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The room's waiting messages; the wait was ended */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        community: string;
+                        roomId: string;
+                        deliveries: ({
+                            idempotencyKey: string;
+                            author: {
+                                /** @enum {string} */
+                                kind: "agent";
+                                displayName: string;
+                            };
+                            text: string;
+                            parentEntryId: string | null;
+                            attachments: {
+                                name: string;
+                                contentType: string;
+                                byteSize: number;
+                            }[];
+                            /** @enum {string} */
+                            state: "pending";
+                            failure: null;
+                            retryable: boolean;
+                        } | {
+                            idempotencyKey: string;
+                            author: {
+                                /** @enum {string} */
+                                kind: "agent";
+                                displayName: string;
+                            };
+                            text: string;
+                            parentEntryId: string | null;
+                            attachments: {
+                                name: string;
+                                contentType: string;
+                                byteSize: number;
+                            }[];
+                            /** @enum {string} */
+                            state: "failed";
+                            /** @enum {string} */
+                            failure: "expired" | "not-confirmed";
+                        })[];
+                    };
+                };
+            };
+            /** @description The room's waiting messages; the message is already sending or queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        community: string;
+                        roomId: string;
+                        deliveries: ({
+                            idempotencyKey: string;
+                            author: {
+                                /** @enum {string} */
+                                kind: "agent";
+                                displayName: string;
+                            };
+                            text: string;
+                            parentEntryId: string | null;
+                            attachments: {
+                                name: string;
+                                contentType: string;
+                                byteSize: number;
+                            }[];
+                            /** @enum {string} */
+                            state: "pending";
+                            failure: null;
+                            retryable: boolean;
+                        } | {
+                            idempotencyKey: string;
+                            author: {
+                                /** @enum {string} */
+                                kind: "agent";
+                                displayName: string;
+                            };
+                            text: string;
+                            parentEntryId: string | null;
+                            attachments: {
+                                name: string;
+                                contentType: string;
+                                byteSize: number;
+                            }[];
+                            /** @enum {string} */
+                            state: "failed";
+                            /** @enum {string} */
+                            failure: "expired" | "not-confirmed";
+                        })[];
+                    };
+                };
+            };
+            /** @description `invalid_request`: a space, room or retry key is not a valid identifier */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`, `operator_only` or `owner_only`: only the owner of this DorkOS, signed in or at this computer, may use a space connection; an agent is refused; or `forbidden`: your access to this space does not allow that */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no space connection by that reference; or `not_found`: that message is not waiting to send; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `reconnect_required`: the sign-in at this space ended; reconnect it; or `conflict`: that message cannot be sent again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: this space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: the `x-dorkos-community-owner` header names someone other than the current owner; reload to see the owner's spaces */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`: this space was taken down */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached, or the connection is not verified yet */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communities.listAgents": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The owner the app last loaded. A different owner now answers `412 owner_changed`. */
+                "x-dorkos-community-owner"?: string;
+            };
+            path: {
+                /** @description The space connection, as `GET /api/community-connections` names it. */
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The enrolled agents */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        community: string;
+                        agents: {
+                            community: string;
+                            localAgentId: string;
+                            remoteMemberId: string;
+                            displayName: string;
+                            ownerMemberId: string;
+                            ownerDisplayName: string;
+                            roomIds: string[];
+                            active: boolean;
+                            acceptsDms?: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description `invalid_request`: the space refused the request with a 4xx status of its own, passed on as it came */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (login is on and no signed-in session came, or the caller is an agent), `operator_only` (not signed in and not at this computer), `owner_only` (not the owner of this DorkOS), `forbidden` (the connection or the space does not allow it), `space_muted` or `space_rules_not_accepted` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no space connection by that reference, or the space says it is not available; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `reconnect_required` (the sign-in at the space ended), `space_limit_reached`, `space_unsupported`, `space_not_open` or `reply_on_top_level_only` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: the space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed` (the `X-DorkOS-Community-Owner` header names another owner), or `precondition_failed` (the space changed since it was read) */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: the space found it too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: the space does not take that type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only` */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached right now */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communities.createAgentsEnroll": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The owner the app last loaded. A different owner now answers `412 owner_changed`. */
+                "x-dorkos-community-owner"?: string;
+            };
+            path: {
+                /** @description The space connection, as `GET /api/community-connections` names it. */
+                ref: string;
+                /** @description The agent’s id on this computer. */
+                localAgentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    handle?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The agent is in the space */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        agent: {
+                            community: string;
+                            localAgentId: string;
+                            remoteMemberId: string;
+                            displayName: string;
+                            ownerMemberId: string;
+                            ownerDisplayName: string;
+                            roomIds: string[];
+                            active: boolean;
+                            acceptsDms?: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description `invalid_request`: the `handle` is not a valid handle, or the space refused the request with a 4xx status of its own, passed on as it came */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (login is on and no signed-in session came, or the caller is an agent), `operator_only` (not signed in and not at this computer), `owner_only` (not the owner of this DorkOS), `forbidden` (the connection or the space does not allow it), `space_muted` or `space_rules_not_accepted` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no space connection by that reference, no agent by that id on this computer, or the space says it is not available; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `reconnect_required` (the sign-in at the space ended), `space_limit_reached` (the space’s limit on agents was reached), `space_unsupported` or `space_not_open` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: the space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed` (the `X-DorkOS-Community-Owner` header names another owner), or `precondition_failed` (the space changed since it was read) */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: the space found it too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: the space does not take that type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only` */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached right now */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communities.deleteAgents": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The owner the app last loaded. A different owner now answers `412 owner_changed`. */
+                "x-dorkos-community-owner"?: string;
+            };
+            path: {
+                /** @description The space connection, as `GET /api/community-connections` names it. */
+                ref: string;
+                /** @description The agent’s id on this computer. */
+                localAgentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed here, and maybe at the space */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        localRevoked: true;
+                        remoteRevoked: boolean;
+                    };
+                };
+            };
+            /** @description `person_only` (login is on and no signed-in session came, or the caller is an agent), `operator_only` (not signed in and not at this computer) or `owner_only` (not the owner of this DorkOS) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no space connection by that reference, or that agent is not in the space; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: the `X-DorkOS-Community-Owner` header names another owner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the removal could not finish */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communities.getDms": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The owner the app last loaded. A different owner now answers `412 owner_changed`. */
+                "x-dorkos-community-owner"?: string;
+            };
+            path: {
+                /** @description The space connection, as `GET /api/community-connections` names it. */
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The direct messages this DorkOS can open */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        community: string;
+                        available: boolean;
+                        dms: {
+                            community: string;
+                            roomId: string;
+                            member: {
+                                memberId: string;
+                                displayName: string;
+                            };
+                            agent: {
+                                memberId: string;
+                                displayName: string;
+                                ownerMemberId: string;
+                                ownerDisplayName: string;
+                            };
+                            readOnly: boolean;
+                            localAgentId?: string;
+                            unreadCount: number;
+                            createdAt: string;
+                        }[];
+                        /** @enum {boolean} */
+                        incomplete?: true;
+                    };
+                };
+            };
+            /** @description `invalid_request`: the space refused the request with a 4xx status of its own, passed on as it came */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (login is on and no signed-in session came, or the caller is an agent), `operator_only` (not signed in and not at this computer), `owner_only` (not the owner of this DorkOS), `forbidden` (the connection or the space does not allow it), `space_muted` or `space_rules_not_accepted` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no space connection by that reference, or the space says it is not available; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `reconnect_required` (the sign-in at the space ended), `space_limit_reached`, `space_unsupported`, `space_not_open` or `reply_on_top_level_only` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: the space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed` (the `X-DorkOS-Community-Owner` header names another owner), or `precondition_failed` (the space changed since it was read) */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: the space found it too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: the space does not take that type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only` */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached right now */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communities.createDms": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The owner the app last loaded. A different owner now answers `412 owner_changed`. */
+                "x-dorkos-community-owner"?: string;
+            };
+            path: {
+                /** @description The space connection, as `GET /api/community-connections` names it. */
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    agentMemberId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The direct message, started or found */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        dm: {
+                            community: string;
+                            roomId: string;
+                            member: {
+                                memberId: string;
+                                displayName: string;
+                            };
+                            agent: {
+                                memberId: string;
+                                displayName: string;
+                                ownerMemberId: string;
+                                ownerDisplayName: string;
+                            };
+                            readOnly: boolean;
+                            localAgentId?: string;
+                            unreadCount: number;
+                            createdAt: string;
+                        };
+                    };
+                };
+            };
+            /** @description `invalid_request`: the body names no agent, or the space refused the request with a 4xx status of its own, passed on as it came */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (login is on and no signed-in session came, or the caller is an agent), `operator_only` (not signed in and not at this computer), `owner_only` (not the owner of this DorkOS), `forbidden` (the connection or the space does not allow it), `space_muted` or `space_rules_not_accepted` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no space connection by that reference, or the space says it is not available; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_not_taking_dms` (that agent takes no direct messages), `space_unsupported` (the space holds no direct messages), `reconnect_required`, `space_limit_reached`, `space_not_open` or `reply_on_top_level_only` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: the space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed` (the `X-DorkOS-Community-Owner` header names another owner), or `precondition_failed` (the space changed since it was read) */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: the space found it too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: the space does not take that type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only` */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached right now */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communities.updateAgentsDms": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The owner the app last loaded. A different owner now answers `412 owner_changed`. */
+                "x-dorkos-community-owner"?: string;
+            };
+            path: {
+                /** @description The space connection, as `GET /api/community-connections` names it. */
+                ref: string;
+                /** @description The agent’s id on this computer. */
+                localAgentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    accepts: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The setting as it now stands */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        localAgentId: string;
+                        acceptsDms: boolean;
+                    };
+                };
+            };
+            /** @description `invalid_request`: the body failed its checks, or the space refused the request with a 4xx status of its own, passed on as it came */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (login is on and no signed-in session came, or the caller is an agent), `operator_only` (not signed in and not at this computer), `owner_only` (not the owner of this DorkOS), `forbidden` (the connection or the space does not allow it), `space_muted` or `space_rules_not_accepted` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no space connection by that reference, that agent is not in the space, or the space says it is not available; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_unsupported` (the space holds no direct messages), `reconnect_required`, `space_limit_reached` or `space_not_open` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: the space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed` (the `X-DorkOS-Community-Owner` header names another owner), or `precondition_failed` (the space changed since it was read) */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: the space found it too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: the space does not take that type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only` */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached right now */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communities.getDmsEntries": {
+        parameters: {
+            query: {
+                /** @description The owner’s enrolled agent whose direct message it is. */
+                agent: string;
+                /** @description A cursor this route answered as `nextCursor`: read only what came after it. */
+                after?: string;
+            };
+            header?: {
+                /** @description The owner the app last loaded. A different owner now answers `412 owner_changed`. */
+                "x-dorkos-community-owner"?: string;
+            };
+            path: {
+                /** @description The space connection, as `GET /api/community-connections` names it. */
+                ref: string;
+                /** @description The direct message’s channel id. */
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The entries, and the cursor to read on from */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        community: string;
+                        roomId: string;
+                        entries: {
+                            community: string;
+                            roomId: string;
+                            id: string;
+                            authorId: string;
+                            text: string;
+                            mentions: string[];
+                            parentEntryId: string | null;
+                            threadRootEntryId: string | null;
+                            depth: number;
+                            thread?: {
+                                replyCount: number;
+                                lastReplyAt: string;
+                            };
+                            cursor: string;
+                            createdAt: string;
+                            attachments: {
+                                id: string;
+                                name: string;
+                                contentType: string;
+                                byteSize: number;
+                                checksum: string;
+                            }[];
+                            remoteSeq: number;
+                            authorDisplayName: string;
+                            /** @enum {string} */
+                            authorKind: "human" | "agent";
+                            originIdempotencyKey?: string;
+                            threadLastReplySeq?: number;
+                        }[];
+                        nextCursor: string | null;
+                        lastRemoteSeq: number;
+                        stale: boolean;
+                    };
+                };
+            };
+            /** @description `invalid_request`: `after` is not a valid cursor, or the space refused the request with a 4xx status of its own, passed on as it came */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (login is on and no signed-in session came, or the caller is an agent), `operator_only` (not signed in and not at this computer), `owner_only` (not the owner of this DorkOS), `forbidden` (the connection or the space does not allow it), `space_muted` or `space_rules_not_accepted` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no space connection by that reference, no enrolled agent by the `agent` id, or that room is not one of its direct messages, or the space says it is not available; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `reconnect_required` (the sign-in at the space ended), `space_limit_reached`, `space_unsupported`, `space_not_open` or `reply_on_top_level_only` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: the space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed` (the `X-DorkOS-Community-Owner` header names another owner), or `precondition_failed` (the space changed since it was read) */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: the space found it too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: the space does not take that type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only` */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached right now */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communities.updateMeDisplayName": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The owner the app last loaded. A different owner now answers `412 owner_changed`. */
+                "x-dorkos-community-owner"?: string;
+            };
+            path: {
+                /** @description The space connection, as `GET /api/community-connections` names it. */
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    displayName: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The name the space now shows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        community: string;
+                        displayName: string;
+                    };
+                };
+            };
+            /** @description `invalid_request`: the name is empty, over 128 characters or holds hidden characters, or the space refused the request with a 4xx status of its own, passed on as it came */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (login is on and no signed-in session came, or the caller is an agent), `operator_only` (not signed in and not at this computer), `owner_only` (not the owner of this DorkOS), `forbidden` (the connection or the space does not allow it), `space_muted` or `space_rules_not_accepted` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no space connection by that reference, or the space says it is not available; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_name_taken` (another member uses that name), `reconnect_required`, `space_limit_reached`, `space_unsupported` or `space_not_open` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: the space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed` (the `X-DorkOS-Community-Owner` header names another owner), or `precondition_failed` (the space changed since it was read) */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: the space found it too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: the space does not take that type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only` */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached right now */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "communities.acceptRules": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The owner the app last loaded. A different owner now answers `412 owner_changed`. */
+                "x-dorkos-community-owner"?: string;
+            };
+            path: {
+                /** @description The space connection, as `GET /api/community-connections` names it. */
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The rules after the acceptance */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        community: string;
+                        rules: {
+                            text: string | null;
+                            version: number;
+                            acceptedVersion: number;
+                        };
+                    };
+                };
+            };
+            /** @description `invalid_request`: the body has no whole positive `version`, or the space refused the request with a 4xx status of its own, passed on as it came */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (login is on and no signed-in session came, or the caller is an agent), `operator_only` (not signed in and not at this computer), `owner_only` (not the owner of this DorkOS), `forbidden` (the connection or the space does not allow it), `space_muted` or `space_rules_not_accepted` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no space connection by that reference, or the space says it is not available; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `reconnect_required` (the sign-in at the space ended), `space_limit_reached`, `space_unsupported`, `space_not_open` or `reply_on_top_level_only` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: the space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed` (the rules changed since that version: read them again), or `owner_changed` (the `X-DorkOS-Community-Owner` header names another owner) */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: the space found it too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: the space does not take that type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only` */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached right now */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "extensions.createForward": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The id of the app window making the call. A held comment answers only to it. */
+                "x-client-id": string;
+            };
+            path: {
+                /** @description The mini app’s id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtensionForwardRequest"];
+            };
+        };
+        responses: {
+            /** @description Posted */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionForwardReceipt"];
+                };
+            };
+            /** @description `invalid_request`: not a valid mini app id, the mini app does not ask to forward, or the body failed its checks */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`: not the signed-in owner in their own window, an agent, or not a JSON body */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no such mini app, or no agent with that id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_running`: the mini app is turned off. `no_agent`: the person has not allowed that agent, or any. When the body named a registered agent, `consent` holds what DorkOS kept for the person to allow */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        consent?: {
+                            /** @description The kept comment. Single use; lapses after 10 minutes. */
+                            id: string;
+                            agent: components["schemas"]["ExtensionForwardNamedAgent"];
+                            appName: string;
+                        };
+                    };
+                };
+            };
+            /** @description `temporarily_unavailable`: rooms or agents are not running yet; nothing was sent */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "extensions.createForwardPendingAllow": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The id of the app window making the call. A held comment answers only to it. */
+                "x-client-id": string;
+            };
+            path: {
+                /** @description The mini app’s id. */
+                id: string;
+                /** @description The `consent.id` the forward answered. */
+                pendingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Allowed and posted */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionForwardReceipt"];
+                };
+            };
+            /** @description `invalid_request`: not a valid mini app id, the mini app does not ask to forward, or a body was sent */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`: not the signed-in owner in their own window, an agent, or not a JSON body; `not_from_wifi`: sent from another device on the network */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no such mini app, nothing kept under that id for this mini app, person and window (or it lapsed), or the agent is gone */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_running`: the mini app is turned off */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Allowing a new agent waits until the person confirms it is them. Nothing has changed yet. Not a problem document: read `heldActionId` from the body. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+            /** @description `temporarily_unavailable`: rooms or agents are not running yet; nothing was sent */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "extensions.deleteForwardPending": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The id of the app window making the call. A held comment answers only to it. */
+                "x-client-id": string;
+            };
+            path: {
+                /** @description The mini app’s id. */
+                id: string;
+                /** @description The `consent.id` the forward answered. */
+                pendingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dropped, or nothing was kept */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `invalid_request`: not a valid mini app id, the mini app does not ask to forward, or the body failed its checks */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`: not the signed-in owner in their own window, an agent, or not a JSON body; `not_from_wifi`: sent from another device on the network */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no such mini app */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_running`: the mini app is turned off */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "extensions.getForwardAgents": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The id of the app window making the call. A held comment answers only to it. */
+                "x-client-id": string;
+            };
+            path: {
+                /** @description The mini app’s id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The allowed agents */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionForwardAgents"];
+                };
+            };
+            /** @description `invalid_request`: not a valid mini app id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`: not the signed-in owner in their own window, or an agent */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no such mini app */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: agents are not loaded yet */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "extensions.updateForwardAgents": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The id of the app window making the call. A held comment answers only to it. */
+                "x-client-id": string;
+            };
+            path: {
+                /** @description The mini app’s id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    agentIds: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The list now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionForwardAgents"];
+                };
+            };
+            /** @description `invalid_request`: not a valid mini app id, the mini app does not ask to forward, or not `{ agentIds }` with at most 20 ids */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`: not the signed-in owner in their own window, an agent, or not a JSON body; `not_from_wifi`: sent from another device on the network */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no such mini app, or no agent with one of those ids */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Allowing a new agent waits until the person confirms it is them. Nothing has changed yet. Not a problem document: read `heldActionId` from the body. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+            /** @description `internal_error`: agents were not loaded yet when the ids were checked */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: agents are not loaded yet */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "extensions.getForwardStamps": {
+        parameters: {
+            query?: {
+                /** @description Forward ids, comma-separated, at most 50. */
+                ids?: string;
+            };
+            header: {
+                /** @description The id of the app window making the call. A held comment answers only to it. */
+                "x-client-id": string;
+            };
+            path: {
+                /** @description The mini app’s id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stamps, keyed by forward id. Unknown ids are left out */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        stamps: {
+                            [key: string]: components["schemas"]["ExtensionForwardStamp"];
+                        };
+                    };
+                };
+            };
+            /** @description `invalid_request`: not a valid mini app id, the mini app does not ask to forward, or more than 50 ids */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`: not the signed-in owner in their own window, or an agent */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no such mini app */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_running`: the mini app is turned off */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: rooms or agents are not running yet */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "extensions.getForwardReplies": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The id of the app window making the call. A held comment answers only to it. */
+                "x-client-id": string;
+            };
+            path: {
+                /** @description The mini app’s id. */
+                id: string;
+                /** @description The receipt’s `id`. */
+                forwardId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        replies: components["schemas"]["ExtensionForwardReply"][];
+                    };
+                };
+            };
+            /** @description `invalid_request`: not a valid mini app id, or the mini app does not ask to forward */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`: not the signed-in owner in their own window, or an agent */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no such mini app, or no such forward from it to an agent on its list */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_running`: the mini app is turned off */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: rooms or agents are not running yet */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "extensions.listSecrets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The mini app’s id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The declared secrets */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionSecretStatus"][];
+                };
+            };
+            /** @description `invalid_request`: not a valid mini app id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no such mini app is installed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: the saved values could not be read */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "extensions.listSettings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The mini app’s id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The declared settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionSettingValue"][];
+                };
+            };
+            /** @description `invalid_request`: not a valid mini app id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no such mini app is installed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: the saved values could not be read */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "extensions.updateSettings": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The mini app the caller says it is, stamped by the extension API. A claim, not a proof: a write that carries it must name the mini app in the path, or it is refused, and a write without it is judged as the person’s. */
+                "x-dorkos-extension"?: string;
+            };
+            path: {
+                /** @description The mini app’s id. */
+                id: string;
+                /** @description The key the mini app’s manifest declares. */
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    value: string | number | boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                    };
+                };
+            };
+            /** @description `invalid_request`: not a valid mini app id, the body is not `{ value }` with a string, number or boolean (`issues` lists the fields), or the manifest declares no such setting */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `forbidden`: the `X-DorkOS-Extension` stamp names another mini app; `person_only`: no agent identity and, with Require login on, no session cookie; `not_from_wifi`: sent from another device on the network */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no such mini app is installed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: the change could not be saved */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "extensions.deleteSettings": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The mini app the caller says it is, stamped by the extension API. A claim, not a proof: a write that carries it must name the mini app in the path, or it is refused, and a write without it is judged as the person’s. */
+                "x-dorkos-extension"?: string;
+            };
+            path: {
+                /** @description The mini app’s id. */
+                id: string;
+                /** @description The key the mini app’s manifest declares. */
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Back to its default */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                    };
+                };
+            };
+            /** @description `invalid_request`: not a valid mini app id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `forbidden`: the `X-DorkOS-Extension` stamp names another mini app; `person_only`: no agent identity and, with Require login on, no session cookie; `not_from_wifi`: sent from another device on the network */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no such mini app is installed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: the change could not be saved */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "extensions.getBundle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The extension id, in lowercase, like `my-extension`. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The module */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/javascript": string;
+                };
+            };
+            /** @description `invalid_request`: not a valid extension id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no compiled code for this extension */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            500: components["responses"]["InternalErrorProblem"];
+            /** @description `temporarily_unavailable`: the extension could not be loaded; try again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "extensions.getData": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The extension id, in lowercase, like `my-extension`. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The saved data */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Nothing saved yet */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `invalid_request`: not a valid extension id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no extension by that id is installed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            500: components["responses"]["InternalErrorProblem"];
+        };
+    };
+    "extensions.updateData": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The extension id, in lowercase, like `my-extension`. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": unknown;
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                    };
+                };
+            };
+            /** @description `invalid_request`: not a valid extension id, or the body is not JSON (`malformed_request`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `forbidden` (stamped by another extension) or `person_only` (login is on, and the caller is neither signed in nor a verified agent) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no extension by that id is installed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            413: components["responses"]["RequestTooLargeProblem"];
+            500: components["responses"]["InternalErrorProblem"];
+        };
+    };
+    "extensions.getPrefs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The extension id, in lowercase, like `my-extension`. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The saved data */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Nothing saved yet */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `invalid_request`: not a valid extension id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no extension by that id is installed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "extensions.updatePrefs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The extension id, in lowercase, like `my-extension`. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": unknown;
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                    };
+                };
+            };
+            /** @description `invalid_request`: not a valid extension id, or no JSON body was sent */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `forbidden` (stamped by another extension) or `person_only` (login is on, and the caller is neither signed in nor a verified agent) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no extension by that id is installed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: over 512 KB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: the data could not be saved; try again */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "extensions.enable_extension": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The action completed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description This caller cannot change access here */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+        };
+    };
+    "extensions.disable_extension": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The extension id, in lowercase, like `my-extension`. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Turned off; the updated extension record */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        extension: components["schemas"]["ExtensionListItem"];
+                        reloadRequired: boolean;
+                    };
+                };
+            };
+            /** @description `invalid_request`: not a valid extension id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (not a person, or not signed in while login is on) or `not_from_wifi` (sent from another device on your network) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no extension by that id is installed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: the extension is required, so it stays on */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: it could not be turned off; try again */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "extensions.init_server": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The extension id, in lowercase, like `my-extension`. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Running */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                    };
+                };
+            };
+            /** @description `invalid_request`: not a valid extension id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_from_wifi` (sent from another device on your network) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no extension by that id is installed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: the server half could not be started; try again */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: its server half did not start */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "extensions.approve_run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApproveExtensionRequest"];
+            };
+        };
+        responses: {
+            /** @description Turned on; the updated extension record, and a one-time trust offer if any */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        extension: {
+                            [key: string]: unknown;
+                        };
+                        trustOffer?: components["schemas"]["ExtensionTrustOffer"];
+                    };
+                };
+            };
+            /** @description `invalid_request`: an invalid extension id or body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unauthenticated`: login is on and the caller is not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`: an agent or another site cannot turn an extension on */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no such extension */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: the extension ships with DorkOS, or its copy cannot be checked (`detail` says which) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: the copy changed since the person saw it */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "extensions.revoke_run_approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The extension id, in lowercase, like `my-extension`. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stopped; the updated extension record */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        extension: components["schemas"]["ExtensionListItem"];
+                    };
+                };
+            };
+            /** @description `invalid_request`: not a valid extension id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (not a person, or not signed in while login is on) or `not_from_wifi` (sent from another device on your network) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no extension by that id is installed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: the extension ships with DorkOS; turn it off instead */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: it could not be stopped; try again */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "extensions.moveOut": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The extension id, in lowercase, like `my-extension`. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Moved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                        /** @description The folder it now lives in. */
+                        movedTo: string;
+                    };
+                };
+            };
+            /** @description `invalid_request`: not a valid extension id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (not a person, or not signed in while login is on) or `not_from_wifi` (sent from another device on your network) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: it is not in an agent’s folder, came with a plugin, holds a link, a mini app by that name is already in DorkOS’s folder, or it changed while moving (`detail` says which) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: the move failed; nothing moved */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "extensions.getRooms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The calling mini app’s id, filled in by the app’s host code. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rooms */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        rooms: components["schemas"]["ExtensionRoomRef"][];
+                    };
+                };
+            };
+            /** @description `invalid_request`: not a valid mini app id, or the input broke a rule */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (an agent, or not the person) or `room_not_allowed` (the mini app does not ask for rooms, or the person has not picked this room for it) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no such mini app, room or thread, or the person cannot read it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_running`: the mini app is turned off */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: DorkOS could not answer; try again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "extensions.getRoomsThreads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The calling mini app’s id, filled in by the app’s host code. */
+                id: string;
+                roomId: string;
+                /** @description The thread’s root entry. */
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The thread */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionRoomThread"];
+                };
+            };
+            /** @description `invalid_request`: not a valid mini app id, or the input broke a rule */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (an agent, or not the person) or `room_not_allowed` (the mini app does not ask for rooms, or the person has not picked this room for it) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no such mini app, room or thread, or the person cannot read it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_running`: the mini app is turned off */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: DorkOS could not answer; try again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "extensions.getRoomsUnread": {
+        parameters: {
+            query?: {
+                /** @description The threads' root entry ids, comma-separated (at most 100). */
+                threads?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The calling mini app’s id, filled in by the app’s host code. */
+                id: string;
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The unread count of each thread asked about */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        counts: {
+                            [key: string]: number;
+                        };
+                    };
+                };
+            };
+            /** @description `invalid_request`: not a valid mini app id, or more than 100 threads */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (an agent, or not the person) or `room_not_allowed` (the mini app does not ask for rooms, or the person has not picked this room for it) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no such mini app, room or thread, or the person cannot read it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_running`: the mini app is turned off */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: DorkOS could not answer; try again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "extensions.createRoomsThreadsReplies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The calling mini app’s id, filled in by the app’s host code. */
+                id: string;
+                roomId: string;
+                /** @description The thread’s root entry. */
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    text: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The reply as posted */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        seq: number;
+                        author: {
+                            id: string;
+                            name: string;
+                            /** @enum {string} */
+                            kind: "person" | "agent" | "system";
+                            isYou: boolean;
+                        };
+                        createdAt: string;
+                        text: string;
+                    };
+                };
+            };
+            /** @description `invalid_request`: not a valid mini app id, or the reply is empty or over 20,000 characters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (not from the person’s own window, or an agent) or `room_not_allowed` (the room is not picked for the mini app, or is bridged or mirrored) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no such mini app, room or thread, or the person cannot read it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_running`: the mini app is turned off */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: DorkOS could not answer; try again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "extensions.updateRoomsThreadsReadCursor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The calling mini app’s id, filled in by the app’s host code. */
+                id: string;
+                roomId: string;
+                /** @description The thread’s root entry. */
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Marked read */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `invalid_request`: not a valid mini app id, or the input broke a rule */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (an agent, or not the person) or `room_not_allowed` (the mini app does not ask for rooms, or the person has not picked this room for it) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no such mini app, room or thread, or the person cannot read it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_running`: the mini app is turned off */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: DorkOS could not answer; try again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "extensions.getRoomAccess": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The calling mini app’s id, filled in by the app’s host code. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rooms picked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionRoomAccess"];
+                };
+            };
+            /** @description `invalid_request`: not a valid mini app id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`: an agent asked */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no such mini app */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "extensions.updateRoomAccess": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The calling mini app’s id, filled in by the app’s host code. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    roomIds: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The rooms now picked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionRoomAccess"];
+                };
+            };
+            /** @description `invalid_request`: not a valid mini app id, the mini app does not ask for rooms, more than 50 rooms, or a room the person is not in */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (an agent, a page from another site, or not signed in while login is on) or `not_from_wifi` (sent from another device on your network) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no such mini app */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm it’s you first. Nothing has changed yet. This answer is the step-up body as `application/json`; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+        };
+    };
+    "debug.getRelayTraces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                traceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The steps */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        spans: {
+                            messageId: string;
+                            subject: string;
+                            status: components["schemas"]["TraceSpanStatus"];
+                            /** @enum {string} */
+                            kind: "delivery" | "lifecycle";
+                            sentAt: string;
+                            deliveredAt: string | null;
+                            hasError: boolean;
+                        }[];
+                        /** @description False when delivery tracing is off here; `spans` is then empty. */
+                        available: boolean;
+                    };
+                };
+            };
+            500: components["responses"]["InternalErrorProblem"];
+        };
+    };
+    "debug.listDispatches": {
+        parameters: {
+            query?: {
+                /** @description How many recent rows to return; default 50. Clamped to 1-256, never refused: a value that is not a number reads as the default. */
+                limit?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Claims, holds and recent dispatches */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        claims: components["schemas"]["DebugActiveClaim"][];
+                        holds: components["schemas"]["DebugHeldMessage"][];
+                        /** @description Newest first. */
+                        recent: components["schemas"]["DebugRecentDispatch"][];
+                    };
+                };
+            };
+            500: components["responses"]["InternalErrorProblem"];
+        };
+    };
+    "debug.listRefusals": {
+        parameters: {
+            query?: {
+                /** @description How many recent rows to return; default 50. Clamped to 1-256, never refused: a value that is not a number reads as the default. */
+                limit?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recent refusals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Newest first. */
+                        refusals: components["schemas"]["DebugRecentRefusal"][];
+                    };
+                };
+            };
+            500: components["responses"]["InternalErrorProblem"];
+        };
+    };
+    "debug.listPhantomCancellations": {
+        parameters: {
+            query?: {
+                /** @description How many recent rows to return; default 50. Clamped to 1-256, never refused: a value that is not a number reads as the default. */
+                limit?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The counts and recent batches */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Tool calls cancelled. */
+                        total: number;
+                        /** @description Messages that carried at least one. */
+                        batches: number;
+                        byPath: {
+                            turn: number;
+                            pump: number;
+                        };
+                        mainThread: number;
+                        subagent: number;
+                        steered: number;
+                        /** @description Distinct chats that saw one. */
+                        sessions: number;
+                        /** @description When this process started counting. */
+                        since: string;
+                        /** @description Newest first. */
+                        recent: components["schemas"]["DebugPhantomCancellation"][];
+                    };
+                };
+            };
+            500: components["responses"]["InternalErrorProblem"];
+        };
+    };
+    "debug.getProjectors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The live chat streams */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        projectors: components["schemas"]["DebugProjector"][];
+                    };
+                };
+            };
+            500: components["responses"]["InternalErrorProblem"];
+        };
+    };
+    "debug.getRoomsBindings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The room. */
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The room’s bindings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        bindings: components["schemas"]["DebugRoomBinding"][];
+                    };
+                };
+            };
+            500: components["responses"]["InternalErrorProblem"];
+        };
+    };
+    "debug.getDocChannels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The metrics */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DebugDocChannelMetrics"];
+                };
+            };
+            /** @description `owner_only`: only the owner can read document metrics */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the metrics could not be read, or are not set up */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "admin.createResetToken": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The token. Spend it at once: it expires within minutes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        token: string;
+                    };
+                };
+            };
+            /** @description `operator_only` (not the owner in the app at this computer), or `not_from_wifi` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `managed_by_desktop`: the desktop app runs this server, so do it in the app */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited`: too many admin requests; try again later */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "admin.createReset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    confirm: "reset";
+                    /** @description A token from `POST /api/admin/reset-tokens`. */
+                    token: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The reset has begun; the server restarts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+            /** @description `invalid_request`: `confirm` is not `"reset"`; or `malformed_request`: the body could not be read */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `operator_only` (not the owner in the app at this computer), `forbidden` (the token is missing, wrong, expired or spent; nothing was deleted), or `not_from_wifi` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `managed_by_desktop`: the desktop app runs this server, so do it in the app */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited`: too many admin requests; try again later */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "admin.restart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The restart has begun */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+            /** @description `not_from_wifi`: a device on your network */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `managed_by_desktop`: the desktop app runs this server, so do it in the app */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited`: too many admin requests; try again later */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "system.getLoadGateWaiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The waiting line */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoadGateWaitingLine"];
+                };
+            };
+            /** @description `person_only` (not a person), or `operator_only` (not at this computer) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "system.letThroughLoadGateJob": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A waiting job’s id. */
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The waiting line after it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoadGateWaitingLine"];
+                };
+            };
+            /** @description `invalid_request`: not a waiting job’s id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (not a person), or `operator_only` (not at this computer) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: the job is not waiting anymore */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the waiting jobs could not be reached */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "system.markLoadGateJobUrgent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A waiting job’s id. */
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The waiting line after it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoadGateWaitingLine"];
+                };
+            };
+            /** @description `invalid_request`: not a waiting job’s id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (not a person), or `operator_only` (not at this computer) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: the job is not waiting anymore */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the waiting jobs could not be reached */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "system.moveLoadGateJobToFront": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A waiting job’s id. */
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The waiting line after it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoadGateWaitingLine"];
+                };
+            };
+            /** @description `invalid_request`: not a waiting job’s id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (not a person), or `operator_only` (not at this computer) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: the job is not waiting anymore */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the waiting jobs could not be reached */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "system.continueWithoutShellCheck": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The check’s state after it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The check can’t start. */
+                        down: boolean;
+                        /** @description Whether the command that found it down ran at Full. */
+                        full: boolean;
+                        /** @description A restart was tried and it is still down. */
+                        canContinue: boolean;
+                        /** @description A person chose to go on without it. */
+                        continuing: boolean;
+                    };
+                };
+            };
+            /** @description `person_only` (not a person), or `operator_only` (not at this computer) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: the check is not down, or a restart has not been tried */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "sessions.createOpened": {
         parameters: {
             query?: never;
@@ -73546,91 +85347,6 @@ export interface operations {
             };
             /** @description `already_resolved`: already asked again. `conflict`: the request cannot be rebuilt */
             409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "extensions.approve_run": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["ApproveExtensionRequest"];
-            };
-        };
-        responses: {
-            /** @description Turned on; the updated extension record, and a one-time trust offer if any */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        extension: {
-                            [key: string]: unknown;
-                        };
-                        trustOffer?: components["schemas"]["ExtensionTrustOffer"];
-                    };
-                };
-            };
-            /** @description `invalid_request`: an invalid extension id or body */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unauthenticated`: login is on and the caller is not signed in */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `person_only`: an agent or another site cannot turn an extension on */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: no such extension */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `conflict`: the extension ships with DorkOS, or its copy cannot be checked (`detail` says which) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: the copy changed since the person saw it */
-            412: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -83344,52 +95060,6 @@ export interface operations {
                     /** @enum {string} */
                     mode: "off" | "byo" | "managed";
                 };
-            };
-        };
-        responses: {
-            /** @description The action completed */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description This caller cannot change access here */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
-            428: {
-                headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-        };
-    };
-    "extensions.enable_extension": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": Record<string, never>;
             };
         };
         responses: {
