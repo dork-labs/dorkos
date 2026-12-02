@@ -10272,6 +10272,1217 @@
         "x-stability": "internal"
       }
     },
+    "/api/agent-instructions": {
+      "get": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Read what every agent is told",
+        "description": "Only a person can read this view. An agent, an approval token, or with login on anything but a signed-in browser, is refused. The blocks the prompt builders write, in model order, as a template with `{{variable}}` tokens, for one runtime, place and level. `runtime` defaults to Claude Code. Each block says how many agents override it. Agents read the template through their own tool, without those counts.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "claude-code",
+                "codex",
+                "opencode",
+                "doe"
+              ]
+            },
+            "required": false,
+            "name": "runtime",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "direct",
+                "room",
+                "task"
+              ],
+              "default": "direct"
+            },
+            "required": false,
+            "name": "place",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ask",
+                "act",
+                "autonomy"
+              ],
+              "default": "act"
+            },
+            "required": false,
+            "name": "level",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The template",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentInstructionsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: `runtime`, `place` or `level` is not one listed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: login is on and no one is signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only`: the caller is not a person in a browser",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "agentInstructions.get",
+        "x-stability": "internal"
+      }
+    },
+    "/api/runtimes/doe/credential": {
+      "post": {
+        "tags": [
+          "Runtimes"
+        ],
+        "summary": "Save the DorkOS model’s API key and settings",
+        "description": "Only at this computer. Only the owner. Saves the key, bound to the endpoint in `inference`, and the settings with it. The answer never carries the key. An Anthropic subscription token is refused: it cannot run DorkOS agents.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "inference": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "type": "string",
+                        "enum": [
+                          "api-key",
+                          "local",
+                          "dorkos-credits"
+                        ]
+                      },
+                      "provider": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "protocol": {
+                        "type": "string",
+                        "enum": [
+                          "anthropic-messages",
+                          "openai-chat-completions",
+                          "openai-responses"
+                        ]
+                      },
+                      "endpoint": {
+                        "type": "string",
+                        "format": "uri"
+                      },
+                      "model": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "contextWindow": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0
+                      },
+                      "maxOutputTokens": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0
+                      },
+                      "credentialRef": {
+                        "type": "string",
+                        "pattern": "^(?:keychain|env|file):.+"
+                      },
+                      "credentialEndpoint": {
+                        "type": "string",
+                        "format": "uri"
+                      }
+                    },
+                    "required": [
+                      "source",
+                      "provider",
+                      "protocol",
+                      "endpoint",
+                      "model",
+                      "contextWindow",
+                      "maxOutputTokens"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "secret": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "inference",
+                  "secret"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "hasKey": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "hasKey"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: no key, a subscription token, a source other than an API key, or settings that fail their checks",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`operator_only`: not at this computer, or a caller the front-door bar turns away (an agent, an API key, a program); `owner_only`: signed in, but not the owner; `person_only`: no person; `not_from_wifi`: a network sign-in, refused before the route",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalErrorProblem"
+          }
+        },
+        "operationId": "runtimes.createDoeCredential",
+        "x-stability": "internal"
+      }
+    },
+    "/api/runtimes/doe/credits-models": {
+      "get": {
+        "tags": [
+          "Runtimes"
+        ],
+        "summary": "List the models DorkOS credits offer",
+        "description": "Only at this computer. The models credits can run in one wire format, and the credits endpoint for it, or `null` when no credits link serves that format. Names and limits only.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "anthropic-messages",
+                "openai-chat-completions",
+                "openai-responses"
+              ]
+            },
+            "required": true,
+            "name": "protocol",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The credits models for that format",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoeCreditsCatalog"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: no `protocol`, or one not listed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`operator_only`: not at this computer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the credits models could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "runtimes.getDoeCreditsModels",
+        "x-stability": "internal"
+      }
+    },
+    "/api/runtimes/doe/inference": {
+      "put": {
+        "tags": [
+          "Runtimes"
+        ],
+        "summary": "Change the DorkOS model’s settings",
+        "description": "Only at this computer. Only the owner. Saves the model settings without a key. A saved key stays when the source is still an API key at the same endpoint; a key reference sent here is refused.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DoeInferenceMetadata"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the model, endpoint or token limits fail their checks",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`operator_only`: not at this computer, or a caller the front-door bar turns away (an agent, an API key, a program); `owner_only`: signed in, but not the owner; `person_only`: no person; `not_from_wifi`: a network sign-in, refused before the route",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "runtimes.updateDoeInference",
+        "x-stability": "internal"
+      },
+      "get": {
+        "operationId": "runtimes.doe_model_setup",
+        "tags": [
+          "Runtimes"
+        ],
+        "summary": "Read the DorkOS model setup",
+        "description": "The saved DorkOS model setup without its key reference, whether a key is saved, and the format DorkOS picks a credits model in when nothing is set. Only at this computer.",
+        "responses": {
+          "200": {
+            "description": "Read the DorkOS model setup result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoeInferenceStatus"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/runtimes/opencode/ollama": {
+      "get": {
+        "tags": [
+          "Runtimes"
+        ],
+        "summary": "Find Ollama on this computer",
+        "description": "Only at this computer. Whether Ollama is running, the models it has, each with an estimate of how well it runs here, and how DorkOS could install Ollama. A short check: an absent or stuck Ollama answers `running: false` quickly. No sign-in.",
+        "responses": {
+          "200": {
+            "description": "What DorkOS found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "running": {
+                      "type": "boolean",
+                      "description": "Whether Ollama answered the short check."
+                    },
+                    "models": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "size": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "name"
+                        ]
+                      }
+                    },
+                    "installed": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "sizeBytes": {
+                            "type": "number"
+                          },
+                          "assessment": {
+                            "$ref": "#/components/schemas/OllamaModelAssessment"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "sizeBytes",
+                          "assessment"
+                        ]
+                      }
+                    },
+                    "installMethod": {
+                      "type": "string",
+                      "enum": [
+                        "brew",
+                        "winget",
+                        "manual"
+                      ],
+                      "description": "How DorkOS can install Ollama here without a password; `manual` means it can’t."
+                    }
+                  },
+                  "required": [
+                    "running",
+                    "models",
+                    "installed",
+                    "installMethod"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`operator_only`: not at this computer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "runtimes.getOpencodeOllama",
+        "x-stability": "internal"
+      }
+    },
+    "/api/runtimes/opencode/ollama/models": {
+      "get": {
+        "tags": [
+          "Runtimes"
+        ],
+        "summary": "List the coding models DorkOS suggests for Ollama",
+        "description": "Only at this computer. A short, fixed list of coding models, each with an estimate of how well it runs on this computer’s memory. An estimate, not a benchmark.",
+        "responses": {
+          "200": {
+            "description": "The suggested models, and this computer’s memory",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "hardware": {
+                      "type": "object",
+                      "properties": {
+                        "totalRamBytes": {
+                          "type": "number"
+                        },
+                        "vramBytes": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "unifiedMemory": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "totalRamBytes",
+                        "vramBytes",
+                        "unifiedMemory"
+                      ]
+                    },
+                    "models": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OllamaModelAssessment"
+                      }
+                    }
+                  },
+                  "required": [
+                    "hardware",
+                    "models"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`operator_only`: not at this computer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "runtimes.getOpencodeOllamaModels",
+        "x-stability": "internal"
+      }
+    },
+    "/api/runtimes/opencode/provider/credential/checks": {
+      "post": {
+        "tags": [
+          "Runtimes"
+        ],
+        "summary": "Try a key for OpenCode’s service",
+        "description": "Only at this computer. Tries the key against the service it is for, the same check a save runs, and saves nothing. Leave `secret` out to try the saved key, which is only ever sent to the address it was saved for. A key that is not accepted is a `200` with `ok: false`. The answer never carries the key.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "providerId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "secret": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "baseURL": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "providerId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Whether the service accepted the key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialCheckResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: no service named, a service DorkOS can’t pass a key to, or no key sent and none saved",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`operator_only`: not at this computer; `not_from_wifi`: a network sign-in, refused before the route",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalErrorProblem"
+          }
+        },
+        "operationId": "runtimes.createOpencodeProviderCredentialChecks",
+        "x-stability": "internal"
+      }
+    },
+    "/api/runtimes/{type}/credential/checks": {
+      "post": {
+        "tags": [
+          "Runtimes"
+        ],
+        "summary": "Try a runtime’s own key",
+        "description": "Only at this computer. Tries Claude Code’s key against Anthropic, or Codex’s against OpenAI, and saves nothing. Leave `secret` out to try the saved key; only Claude Code has one DorkOS can try. A key that is not accepted is a `200` with `ok: false`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The runtime: `claude-code` or `codex`."
+            },
+            "required": true,
+            "description": "The runtime: `claude-code` or `codex`.",
+            "name": "type",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "secret": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Whether the service accepted the key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialCheckResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the key is not a string, the runtime has no key of its own, or no key sent and none saved",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`operator_only`: not at this computer; `not_from_wifi`: a network sign-in, refused before the route",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalErrorProblem"
+          }
+        },
+        "operationId": "runtimes.createCredentialChecks",
+        "x-stability": "internal"
+      }
+    },
+    "/api/feedback": {
+      "post": {
+        "tags": [
+          "Feedback"
+        ],
+        "summary": "Send a report to the DorkOS team",
+        "description": "Sends what the person wrote: general feedback, a bug or an idea. Only a person sends one; pressing Send is their consent. Who sent it comes from who is signed in, never from the body, and not at all when `anonymous` is set. DorkOS itself adds the chat or room excerpt and the server log a bug asked for. The body may be up to 2 MB, for an attached screenshot. A report that could not be delivered is still a `200`, with `ok: false`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "feedback",
+                      "bug",
+                      "idea"
+                    ]
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "contact": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 254
+                  },
+                  "route": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "sessionId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "roomId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "roomThroughSeq": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "diagnostics": {
+                    "type": "object",
+                    "properties": {
+                      "clientReport": {
+                        "type": "object",
+                        "properties": {
+                          "version": {
+                            "type": "string",
+                            "maxLength": 64
+                          },
+                          "platform": {
+                            "type": "string",
+                            "maxLength": 64
+                          },
+                          "runtimes": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "maxLength": 64
+                            },
+                            "maxItems": 16
+                          },
+                          "flags": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "anyOf": [
+                                {
+                                  "type": "boolean"
+                                },
+                                {
+                                  "type": "string",
+                                  "maxLength": 64
+                                }
+                              ]
+                            }
+                          },
+                          "viewport": {
+                            "type": "object",
+                            "properties": {
+                              "width": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100000
+                              },
+                              "height": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100000
+                              },
+                              "devicePixelRatio": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 100
+                              }
+                            },
+                            "required": [
+                              "width",
+                              "height",
+                              "devicePixelRatio"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "browser": {
+                            "type": "string",
+                            "maxLength": 300
+                          },
+                          "shell": {
+                            "type": "string",
+                            "enum": [
+                              "desktop-app",
+                              "browser"
+                            ]
+                          },
+                          "theme": {
+                            "type": "string",
+                            "enum": [
+                              "light",
+                              "dark"
+                            ]
+                          },
+                          "locale": {
+                            "type": "string",
+                            "maxLength": 64
+                          },
+                          "timezone": {
+                            "type": "string",
+                            "maxLength": 64
+                          }
+                        },
+                        "required": [
+                          "version",
+                          "platform",
+                          "runtimes",
+                          "flags"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "breadcrumbs": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "console_error",
+                                "console_warn",
+                                "query_error",
+                                "sse_disconnect"
+                              ]
+                            },
+                            "message": {
+                              "type": "string",
+                              "maxLength": 300
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "kind",
+                            "message"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 50
+                      },
+                      "serverLogExcerpt": {
+                        "type": "string",
+                        "maxLength": 8000
+                      },
+                      "shellLogExcerpt": {
+                        "type": "string",
+                        "maxLength": 8000
+                      }
+                    },
+                    "required": [
+                      "clientReport"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "transcriptExcerpt": {
+                    "type": "string",
+                    "maxLength": 20000
+                  },
+                  "screenshot": {
+                    "type": "object",
+                    "properties": {
+                      "dataUrl": {
+                        "type": "string",
+                        "maxLength": 850000,
+                        "pattern": "^data:image\\/(webp|png|jpeg);base64,"
+                      }
+                    },
+                    "required": [
+                      "dataUrl"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "element": {
+                    "type": "object",
+                    "properties": {
+                      "selector": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 240
+                      },
+                      "slot": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      "testId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      }
+                    },
+                    "required": [
+                      "selector"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "includeServerLogs": {
+                    "type": "boolean"
+                  },
+                  "includeTranscript": {
+                    "type": "boolean"
+                  },
+                  "anonymous": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "message"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Whether the report reached the DorkOS team",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the report fails its checks",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only`: an agent token came with the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`request_too_large`: the body is over 2 MB",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "feedback.create",
+        "x-stability": "internal"
+      }
+    },
+    "/api/feedback/mine": {
+      "get": {
+        "tags": [
+          "Feedback"
+        ],
+        "summary": "List the reports this install sent",
+        "description": "This install’s own reports and where each stands, newest first, read from the DorkOS feedback site for the app. The site answers at most 200.",
+        "responses": {
+          "200": {
+            "description": "This install’s reports",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FeedbackListItem"
+                  }
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`upstream_unavailable`: the feedback site could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "feedback.getMine",
+        "x-stability": "internal"
+      }
+    },
+    "/api/feedback/room-transcript": {
+      "get": {
+        "tags": [
+          "Feedback"
+        ],
+        "summary": "Preview the room excerpt a report would attach",
+        "description": "The room’s latest messages as a report sent now would attach them, read as the caller and cleaned the same way. `throughSeq` is the newest message shown; a report sends it back so nothing that lands later goes unseen. A room the caller cannot see answers like an empty one: empty `text` and `throughSeq: null`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "required": true,
+            "name": "roomId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The excerpt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    },
+                    "throughSeq": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "text",
+                    "throughSeq"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: no `roomId`, or one over 128 characters",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "feedback.getRoomTranscript",
+        "x-stability": "internal"
+      }
+    },
     "/api/sessions/{sessionId}/opened": {
       "post": {
         "tags": [
@@ -18171,129 +19382,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/OpenCodeDirectSetup"
-                }
-              }
-            }
-          },
-          "202": {
-            "description": "A person must allow the call first; nothing ran",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The capability refused because of the state it met, such as `conflict`",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "`precondition_failed`: something changed since the caller looked",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: something went wrong running it",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "`signin_unreachable`: the remote server did not answer",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "internal"
-      }
-    },
-    "/api/runtimes/doe/inference": {
-      "get": {
-        "operationId": "runtimes.doe_model_setup",
-        "tags": [
-          "Runtimes"
-        ],
-        "summary": "Read the DorkOS model setup",
-        "description": "The saved DorkOS model setup without its key reference, whether a key is saved, and the format DorkOS picks a credits model in when nothing is set. Only at this computer.",
-        "responses": {
-          "200": {
-            "description": "Read the DorkOS model setup result",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DoeInferenceStatus"
                 }
               }
             }
@@ -26500,6 +27588,268 @@
           "code"
         ]
       },
+      "DoeCreditsCatalog": {
+        "type": "object",
+        "properties": {
+          "endpoint": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "displayName": {
+                  "type": "string"
+                },
+                "contextWindow": {
+                  "type": "number"
+                },
+                "maxOutputTokens": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "id",
+                "displayName",
+                "contextWindow",
+                "maxOutputTokens"
+              ]
+            }
+          }
+        },
+        "required": [
+          "endpoint",
+          "models"
+        ]
+      },
+      "DoeInferenceMetadata": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "api-key",
+              "local",
+              "dorkos-credits"
+            ]
+          },
+          "provider": {
+            "type": "string",
+            "minLength": 1
+          },
+          "protocol": {
+            "type": "string",
+            "enum": [
+              "anthropic-messages",
+              "openai-chat-completions",
+              "openai-responses"
+            ]
+          },
+          "endpoint": {
+            "type": "string",
+            "format": "uri"
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1
+          },
+          "contextWindow": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "maxOutputTokens": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          }
+        },
+        "required": [
+          "source",
+          "provider",
+          "protocol",
+          "endpoint",
+          "model",
+          "contextWindow",
+          "maxOutputTokens"
+        ],
+        "additionalProperties": false
+      },
+      "OllamaModelAssessment": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "The Ollama tag to pull, such as `qwen2.5-coder:7b`."
+              },
+              "label": {
+                "type": "string"
+              },
+              "paramsB": {
+                "type": "number",
+                "description": "About how many billion parameters."
+              },
+              "downloadBytes": {
+                "type": "number"
+              },
+              "sizeLabel": {
+                "type": "string"
+              },
+              "minMemoryBytes": {
+                "type": "number",
+                "description": "About how much memory it needs to run."
+              },
+              "note": {
+                "type": "string"
+              },
+              "tier": {
+                "$ref": "#/components/schemas/ModelTier"
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "paramsB",
+              "downloadBytes",
+              "sizeLabel",
+              "minMemoryBytes",
+              "note"
+            ]
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "runs-well",
+              "may-be-slow",
+              "too-large"
+            ]
+          },
+          "explanation": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "verdict",
+          "explanation"
+        ]
+      },
+      "ModelTier": {
+        "type": "string",
+        "enum": [
+          "frontier",
+          "solid-coder",
+          "quick-helper"
+        ]
+      },
+      "CredentialCheckResult": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "ok": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              }
+            },
+            "required": [
+              "ok"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "ok": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "rejected",
+                  "unreachable",
+                  "unexpected"
+                ]
+              },
+              "message": {
+                "type": "string",
+                "description": "One line a person can act on. It never holds the key."
+              }
+            },
+            "required": [
+              "ok",
+              "reason",
+              "message"
+            ]
+          }
+        ]
+      },
+      "FeedbackListItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The report’s id, also its public tracking page’s."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "feedback",
+              "bug",
+              "idea"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "description": "The words the reporter sent."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "received",
+              "triaged",
+              "in_progress",
+              "shipped",
+              "closed"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When it arrived, ISO 8601."
+          },
+          "shippedVersion": {
+            "type": "string",
+            "description": "The DorkOS version it shipped in, once `status` is `shipped`."
+          },
+          "hasScreenshot": {
+            "type": "boolean"
+          },
+          "hasTranscript": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "message",
+          "status",
+          "createdAt",
+          "hasScreenshot",
+          "hasTranscript"
+        ]
+      },
       "SessionTriggerResponse": {
         "type": "object",
         "properties": {
@@ -28955,7 +30305,14 @@
         "type": "object",
         "properties": {
           "inference": {
-            "$ref": "#/components/schemas/DoeInferenceMetadata"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DoeInferenceMetadata"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "hasKey": {
             "type": "boolean"
@@ -28978,60 +30335,6 @@
           "hasKey",
           "autoProtocol"
         ]
-      },
-      "DoeInferenceMetadata": {
-        "type": [
-          "object",
-          "null"
-        ],
-        "properties": {
-          "source": {
-            "type": "string",
-            "enum": [
-              "api-key",
-              "local",
-              "dorkos-credits"
-            ]
-          },
-          "provider": {
-            "type": "string",
-            "minLength": 1
-          },
-          "protocol": {
-            "type": "string",
-            "enum": [
-              "anthropic-messages",
-              "openai-chat-completions",
-              "openai-responses"
-            ]
-          },
-          "endpoint": {
-            "type": "string",
-            "format": "uri"
-          },
-          "model": {
-            "type": "string",
-            "minLength": 1
-          },
-          "contextWindow": {
-            "type": "integer",
-            "exclusiveMinimum": 0
-          },
-          "maxOutputTokens": {
-            "type": "integer",
-            "exclusiveMinimum": 0
-          }
-        },
-        "required": [
-          "source",
-          "provider",
-          "protocol",
-          "endpoint",
-          "model",
-          "contextWindow",
-          "maxOutputTokens"
-        ],
-        "additionalProperties": false
       },
       "GitStatusResponse": {
         "type": "object",

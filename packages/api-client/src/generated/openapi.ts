@@ -979,6 +979,174 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agents/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the agent a folder belongs to
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     The agent whose home a folder resolves to (its home, or a checkout of its repo), with its SOUL.md, NOPE.md, MEMORY.md and HEARTBEAT.md, or null when no agent lives there.
+         */
+        get: operations["agent.current"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change the agent a folder belongs to
+         * @description Changes the agent whose folder `path` names, and answers the agent as written. A checkout of its repo changes the agent itself, never the branch’s copy. An agent may not change its runtime, model or effort here; it asks a person instead. From a network sign-in, the agent’s instructions, persona and conventions stay as they are.
+         */
+        patch: operations["agents.updateCurrent"];
+        trace?: never;
+    };
+    "/api/agents/lookups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look up the agents in several folders
+         * @description Answers, for each folder sent, the agent registered there, or `null` when there is none or DorkOS may not read it. One call for many folders, so a folder picker does not ask once per row. It reads only; it changes nothing.
+         */
+        post: operations["agents.createLookups"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agents/{agentId}/instructions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read what one agent will be told
+         * @description Only a person can read this view. An agent, an approval token, or with login on anything but a signed-in browser, is refused. The same blocks as the template, filled in for this agent where they can be. `runtime` defaults to the agent’s own, or Claude Code when the view cannot show it.
+         */
+        get: operations["agents.getInstructions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mesh/agents/{id}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the agents one agent may reach
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Every other registered agent in a namespace this one may reach, by the namespace rules, in registry order, in one list. Another agent reads them without their private fields, except its own.
+         */
+        get: operations["mesh.getAgentsAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mesh/agents/{id}/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one agent’s health
+         * @description Whether the agent is active, inactive, stale or unreachable, and when it was last seen. It carries no private fields, so every caller reads the same answer.
+         */
+        get: operations["mesh.getAgentsHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mesh/agents/{id}/heartbeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say an agent is alive
+         * @description Marks the agent seen now, under `event` (`heartbeat` when left out). A body that is not this shape counts as a plain heartbeat; it is never refused. When the agent’s health changes, the Activity feed says so as DorkOS, not as the caller. A network sign-in may send it.
+         */
+        post: operations["mesh.createAgentsHeartbeat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connectors/agent-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List agents’ requests for an app
+         * @description Only the owner of this DorkOS, in the app. An agent, an approval token or a program is refused, and so, with login on, is anyone signed in who is not the owner. Newest first, a page at a time: pass `nextCursor` back as `cursor` until it is null. `state` keeps the requests still waiting on someone (`pending`) or the ones settled (`resolved`); `sessionId` keeps one chat’s. A request answered while paging with `state` can repeat or be missed.
+         */
+        get: operations["connectors.listAgentRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connectors/agent-requests/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one agent’s request for an app
+         * @description Only the owner of this DorkOS, in the app. An agent, an approval token or a program is refused, and so, with login on, is anyone signed in who is not the owner. One request and where it stands. Its shape depends on `status`: a `granted` request also names the account and what access it got. A request that has run out is marked `expired` as it is read.
+         */
+        get: operations["connectors.getAgentRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -5408,28 +5576,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/agents/current": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read the agent a folder belongs to
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     The agent whose home a folder resolves to (its home, or a checkout of its repo), with its SOUL.md, NOPE.md, MEMORY.md and HEARTBEAT.md, or null when no agent lives there.
-         */
-        get: operations["agent.current"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/links/target": {
         parameters: {
             query?: never;
@@ -8402,6 +8548,230 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agent-instructions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read what every agent is told
+         * @description Only a person can read this view. An agent, an approval token, or with login on anything but a signed-in browser, is refused. The blocks the prompt builders write, in model order, as a template with `{{variable}}` tokens, for one runtime, place and level. `runtime` defaults to Claude Code. Each block says how many agents override it. Agents read the template through their own tool, without those counts.
+         */
+        get: operations["agentInstructions.get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runtimes/doe/credential": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save the DorkOS model’s API key and settings
+         * @description Only at this computer. Only the owner. Saves the key, bound to the endpoint in `inference`, and the settings with it. The answer never carries the key. An Anthropic subscription token is refused: it cannot run DorkOS agents.
+         */
+        post: operations["runtimes.createDoeCredential"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runtimes/doe/credits-models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the models DorkOS credits offer
+         * @description Only at this computer. The models credits can run in one wire format, and the credits endpoint for it, or `null` when no credits link serves that format. Names and limits only.
+         */
+        get: operations["runtimes.getDoeCreditsModels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runtimes/doe/inference": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the DorkOS model setup
+         * @description The saved DorkOS model setup without its key reference, whether a key is saved, and the format DorkOS picks a credits model in when nothing is set. Only at this computer.
+         */
+        get: operations["runtimes.doe_model_setup"];
+        /**
+         * Change the DorkOS model’s settings
+         * @description Only at this computer. Only the owner. Saves the model settings without a key. A saved key stays when the source is still an API key at the same endpoint; a key reference sent here is refused.
+         */
+        put: operations["runtimes.updateDoeInference"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runtimes/opencode/ollama": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find Ollama on this computer
+         * @description Only at this computer. Whether Ollama is running, the models it has, each with an estimate of how well it runs here, and how DorkOS could install Ollama. A short check: an absent or stuck Ollama answers `running: false` quickly. No sign-in.
+         */
+        get: operations["runtimes.getOpencodeOllama"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runtimes/opencode/ollama/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the coding models DorkOS suggests for Ollama
+         * @description Only at this computer. A short, fixed list of coding models, each with an estimate of how well it runs on this computer’s memory. An estimate, not a benchmark.
+         */
+        get: operations["runtimes.getOpencodeOllamaModels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runtimes/opencode/provider/credential/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try a key for OpenCode’s service
+         * @description Only at this computer. Tries the key against the service it is for, the same check a save runs, and saves nothing. Leave `secret` out to try the saved key, which is only ever sent to the address it was saved for. A key that is not accepted is a `200` with `ok: false`. The answer never carries the key.
+         */
+        post: operations["runtimes.createOpencodeProviderCredentialChecks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runtimes/{type}/credential/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try a runtime’s own key
+         * @description Only at this computer. Tries Claude Code’s key against Anthropic, or Codex’s against OpenAI, and saves nothing. Leave `secret` out to try the saved key; only Claude Code has one DorkOS can try. A key that is not accepted is a `200` with `ok: false`.
+         */
+        post: operations["runtimes.createCredentialChecks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a report to the DorkOS team
+         * @description Sends what the person wrote: general feedback, a bug or an idea. Only a person sends one; pressing Send is their consent. Who sent it comes from who is signed in, never from the body, and not at all when `anonymous` is set. DorkOS itself adds the chat or room excerpt and the server log a bug asked for. The body may be up to 2 MB, for an attached screenshot. A report that could not be delivered is still a `200`, with `ok: false`.
+         */
+        post: operations["feedback.create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/feedback/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the reports this install sent
+         * @description This install’s own reports and where each stands, newest first, read from the DorkOS feedback site for the app. The site answers at most 200.
+         */
+        get: operations["feedback.getMine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/feedback/room-transcript": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview the room excerpt a report would attach
+         * @description The room’s latest messages as a report sent now would attach them, read as the caller and cleaned the same way. `throughSeq` is the newest message shown; a report sends it back so nothing that lands later goes unseen. A room the caller cannot see answers like an empty one: empty `text` and `throughSeq: null`.
+         */
+        get: operations["feedback.getRoomTranscript"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/{sessionId}/opened": {
         parameters: {
             query?: never;
@@ -9442,26 +9812,6 @@ export interface paths {
          * @description The service OpenCode was pointed at with your own key, its address, and whether a key is saved (its last four characters only). Only at this computer.
          */
         get: operations["runtimes.opencode_key_setup"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/runtimes/doe/inference": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read the DorkOS model setup
-         * @description The saved DorkOS model setup without its key reference, whether a key is saved, and the format DorkOS picks a credits model in when nothing is set. Only at this computer.
-         */
-        get: operations["runtimes.doe_model_setup"];
         put?: never;
         post?: never;
         delete?: never;
@@ -11606,6 +11956,482 @@ export interface components {
             /** @enum {string} */
             mode?: "off" | "byo" | "managed";
         };
+        AgentManifest: {
+            /** @description ULID assigned at registration (DOR-5604) */
+            id: string;
+            /** @description The id this agent had before DorkOS gave it a ULID. Only DorkOS writes it. */
+            localNames?: string[];
+            name: string;
+            /**
+             * @description Human-readable display name. Falls back to name (slug) when absent.
+             * @example My Cool Agent
+             */
+            displayName?: string;
+            /** @default  */
+            description: string;
+            runtime: components["schemas"]["AgentRuntime"];
+            /** @default [] */
+            capabilities: string[];
+            behavior?: components["schemas"]["AgentBehavior"];
+            namespace?: string;
+            /** Format: date-time */
+            registeredAt: string;
+            registeredBy: string;
+            /**
+             * @description System prompt persona text injected into Claude sessions
+             * @example You are backend-bot, an expert in REST API design...
+             */
+            persona?: string;
+            /**
+             * @description Whether persona text is injected into system prompt
+             * @default true
+             */
+            personaEnabled: boolean;
+            traits?: components["schemas"]["Traits"];
+            conventions?: components["schemas"]["Conventions"];
+            /**
+             * @description CSS color override for visual identity (e.g., "#6366f1")
+             * @example #6366f1
+             */
+            color?: string;
+            /**
+             * @description Emoji override for visual identity
+             * @example 🤖
+             */
+            icon?: string;
+            /**
+             * @description System agents are auto-managed and cannot be deleted
+             * @default false
+             */
+            isSystem: boolean;
+            /**
+             * @description Model new sessions for this agent start on, in its own runtime's id space. Absent = inherit the server default.
+             * @example opus
+             */
+            model?: string;
+            /**
+             * @description Reasoning effort new sessions for this agent start at. Absent = inherit the server default.
+             * @example high
+             * @enum {string}
+             */
+            effort?: "none" | "minimal" | "low" | "medium" | "high" | "max" | "xhigh";
+            /**
+             * @description Claude Code account new sessions for this agent run and bill on, as a registry id (runtimes.claudeCode.accounts[].id). Absent = inherit the server default. Operator-only: agents cannot set this on themselves or on each other.
+             * @example acme-corp
+             */
+            account?: string;
+            permissions?: components["schemas"]["AgentPermissions"];
+            /** @default [] */
+            mcpServers: components["schemas"]["ManagedMcpServer"][];
+            /**
+             * @description Where this agent works. Absent, or unreadable, means its own folder. 'managed' gives it a private checkout of a repository; 'none' means it uses whatever folder the session is opened in.
+             * @example {
+             *       "mode": "home"
+             *     }
+             */
+            workspace?: {
+                /** @enum {string} */
+                mode: "home" | "managed" | "none";
+                /** @description Repository or directory the checkout is made from ('managed' only). */
+                source?: string;
+                /** @enum {string} */
+                provider?: "worktree" | "clone";
+            };
+            /**
+             * @description Account id this agent reports to: a mesh agent id, or a person’s account id. Absent or null = whoever created it, then the owner.
+             * @example 01HZY8Q0V6S3W1A2B3C4D5E6F7
+             */
+            reportsTo?: string;
+            /**
+             * @description Set true when this agent reads mail, web pages or another app’s text. Every turn it runs is then treated as having read outside words. Only a person can set it back to false.
+             * @example true
+             */
+            readsOutsideText?: boolean;
+            /**
+             * @description Account that created this agent (a person’s account id, or the creating agent’s mesh id). Written once at creation; null when unknown.
+             * @example install:9f1c2d3e
+             */
+            createdBy?: string;
+        };
+        /**
+         * @default {
+         *       "responseMode": "always"
+         *     }
+         */
+        AgentBehavior: {
+            /**
+             * @default always
+             * @enum {string}
+             */
+            responseMode: "always" | "engaged" | "direct-only" | "mention-only" | "silent";
+            escalationThreshold?: number;
+        };
+        Traits: {
+            /** @default 3 */
+            verbosity: number;
+            /** @default 3 */
+            autonomy: number;
+            /** @default 3 */
+            chaos: number;
+            /** @default 3 */
+            creativity: number;
+            /** @default 3 */
+            humor: number;
+            /** @default 3 */
+            spice: number;
+        };
+        Conventions: {
+            /** @default true */
+            soul: boolean;
+            /** @default true */
+            nope: boolean;
+            /** @default true */
+            memory: boolean;
+            /** @default true */
+            dorkosKnowledge: boolean;
+        };
+        AgentPermissions: {
+            areas?: {
+                [key: string]: components["schemas"]["PermissionState"];
+            };
+            actions?: {
+                [key: string]: components["schemas"]["PermissionState"];
+            };
+            filesAndCommands?: components["schemas"]["PermissionStop"];
+        };
+        /** @enum {string} */
+        PermissionState: "blocked" | "ask" | "allowed";
+        /** @enum {string} */
+        PermissionStop: "ask" | "act" | "autonomy";
+        ManagedMcpServer: {
+            name: string;
+            /** @default false */
+            enabled: boolean;
+            connection: {
+                /** @enum {string} */
+                transport: "stdio";
+                command: string;
+                /** @default [] */
+                args: string[];
+                /** @default {} */
+                env: {
+                    [key: string]: string;
+                };
+            } | {
+                /** @enum {string} */
+                transport: "http";
+                /** Format: uri */
+                url: string;
+                /** @default {} */
+                headers: {
+                    [key: string]: string;
+                };
+                /** @enum {string} */
+                authKind?: "oauth2";
+            } | {
+                /** @enum {string} */
+                transport: "sse";
+                /** Format: uri */
+                url: string;
+                /** @default {} */
+                headers: {
+                    [key: string]: string;
+                };
+                /** @enum {string} */
+                authKind?: "oauth2";
+            };
+            /** Format: date-time */
+            addedAt: string;
+            addedBy: string;
+        };
+        UpdateAgentRequest: {
+            name?: string;
+            /**
+             * @description Human-readable display name. Falls back to name (slug) when absent.
+             * @example My Cool Agent
+             */
+            displayName?: string;
+            /** @description Defaults to `""`. */
+            description?: string;
+            runtime?: components["schemas"]["AgentRuntime"];
+            /** @description Defaults to `[]`. */
+            capabilities?: string[];
+            behavior?: components["schemas"]["AgentBehavior"];
+            namespace?: string;
+            /**
+             * @description System prompt persona text injected into Claude sessions
+             * @example You are backend-bot, an expert in REST API design...
+             */
+            persona?: string;
+            /** @description Whether persona text is injected into system prompt. Defaults to `true`. */
+            personaEnabled?: boolean;
+            traits?: components["schemas"]["Traits"];
+            conventions?: components["schemas"]["Conventions"];
+            color?: string | null;
+            icon?: string | null;
+            model?: string | null;
+            /** @enum {string|null} */
+            effort?: "none" | "minimal" | "low" | "medium" | "high" | "max" | "xhigh" | null;
+            account?: string | null;
+            reportsTo?: string | null;
+            readsOutsideText?: boolean;
+        };
+        ResolveAgentsResponse: {
+            agents: {
+                [key: string]: components["schemas"]["AgentManifest"] | null;
+            };
+        };
+        ResolveAgentsRequest: {
+            paths: string[];
+        };
+        AgentInstructionsView: {
+            /** @enum {string} */
+            mode: "template" | "preview";
+            /** @enum {string} */
+            runtime: "claude-code" | "codex" | "opencode" | "doe";
+            /** @enum {string} */
+            place: "direct" | "room" | "task";
+            /** @enum {string} */
+            level: "ask" | "act" | "autonomy";
+            agentId: string | null;
+            runtimeNotes: string[];
+            levelNote: string;
+            blocks: {
+                id: string;
+                title: string;
+                /** @enum {string} */
+                layer: "session" | "turn";
+                source: string;
+                /** @enum {string} */
+                condition: "always" | "agent" | "setting" | "rooms" | "tasks" | "connection" | "state";
+                conditionNote: string;
+                locked: boolean;
+                editIn: string | null;
+                /** @enum {string} */
+                delivery: "every-turn" | "once";
+                text: string | null;
+                variables: string[];
+                tokens: number;
+                overrideCount?: number;
+            }[];
+            notIncluded: {
+                id: string;
+                title: string;
+                /** @enum {string} */
+                layer: "session" | "turn";
+                source: string;
+                /** @enum {string} */
+                condition: "always" | "agent" | "setting" | "rooms" | "tasks" | "connection" | "state";
+                conditionNote: string;
+                locked: boolean;
+                editIn: string | null;
+                /** @enum {string} */
+                delivery: "every-turn" | "once";
+                text: string | null;
+                variables: string[];
+                tokens: number;
+                overrideCount?: number;
+            }[];
+            variables: {
+                id: string;
+                label: string;
+                fillable: boolean;
+            }[];
+            tokens: number;
+        };
+        AgentHealth: {
+            agentId: string;
+            name: string;
+            status: components["schemas"]["AgentHealthStatus"];
+            lastSeenAt: string | null;
+            lastSeenEvent: string | null;
+            registeredAt: string;
+            runtime: components["schemas"]["AgentRuntime"];
+            capabilities: string[];
+        };
+        /** @enum {string} */
+        AgentHealthStatus: "active" | "inactive" | "stale" | "unreachable";
+        HeartbeatRequest: {
+            /** @description Defaults to `"heartbeat"`. */
+            event?: string;
+        };
+        ConnectorAgentRequestOwnerItem: {
+            requestId: string;
+            serviceSlug: string;
+            reason: string;
+            /** @enum {string} */
+            access: "read" | "read-write";
+            requestedEvents: string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            note: string;
+            /** @enum {string} */
+            status: "awaiting_owner";
+            agent: {
+                id: string;
+                displayName: string;
+            };
+            /** @description The chat whose turn asked. */
+            sessionId: string;
+            /** @description The room whose turn asked, when a room’s agent asked. */
+            roomId?: string;
+            approvedBy?: components["schemas"]["ConnectorAgentApproval"];
+        } | {
+            requestId: string;
+            serviceSlug: string;
+            reason: string;
+            /** @enum {string} */
+            access: "read" | "read-write";
+            requestedEvents: string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            note: string;
+            /** @enum {string} */
+            status: "access_pending";
+            agent: {
+                id: string;
+                displayName: string;
+            };
+            /** @description The chat whose turn asked. */
+            sessionId: string;
+            /** @description The room whose turn asked, when a room’s agent asked. */
+            roomId?: string;
+            approvedBy?: components["schemas"]["ConnectorAgentApproval"];
+        } | {
+            requestId: string;
+            serviceSlug: string;
+            reason: string;
+            /** @enum {string} */
+            access: "read" | "read-write";
+            requestedEvents: string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            note: string;
+            /** @enum {string} */
+            status: "granted";
+            connectionId: string;
+            grantedOperationRevisionIds: string[];
+            grantedEvents: string[];
+            notGranted: ("read" | "write")[];
+            agent: {
+                id: string;
+                displayName: string;
+            };
+            /** @description The chat whose turn asked. */
+            sessionId: string;
+            /** @description The room whose turn asked, when a room’s agent asked. */
+            roomId?: string;
+            approvedBy?: components["schemas"]["ConnectorAgentApproval"];
+        } | {
+            requestId: string;
+            serviceSlug: string;
+            reason: string;
+            /** @enum {string} */
+            access: "read" | "read-write";
+            requestedEvents: string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            note: string;
+            /** @enum {string} */
+            status: "denied";
+            agent: {
+                id: string;
+                displayName: string;
+            };
+            /** @description The chat whose turn asked. */
+            sessionId: string;
+            /** @description The room whose turn asked, when a room’s agent asked. */
+            roomId?: string;
+            approvedBy?: components["schemas"]["ConnectorAgentApproval"];
+        } | {
+            requestId: string;
+            serviceSlug: string;
+            reason: string;
+            /** @enum {string} */
+            access: "read" | "read-write";
+            requestedEvents: string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            note: string;
+            /** @enum {string} */
+            status: "expired";
+            agent: {
+                id: string;
+                displayName: string;
+            };
+            /** @description The chat whose turn asked. */
+            sessionId: string;
+            /** @description The room whose turn asked, when a room’s agent asked. */
+            roomId?: string;
+            approvedBy?: components["schemas"]["ConnectorAgentApproval"];
+        } | {
+            requestId: string;
+            serviceSlug: string;
+            reason: string;
+            /** @enum {string} */
+            access: "read" | "read-write";
+            requestedEvents: string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            note: string;
+            /** @enum {string} */
+            status: "authentication_failed";
+            agent: {
+                id: string;
+                displayName: string;
+            };
+            /** @description The chat whose turn asked. */
+            sessionId: string;
+            /** @description The room whose turn asked, when a room’s agent asked. */
+            roomId?: string;
+            approvedBy?: components["schemas"]["ConnectorAgentApproval"];
+        } | {
+            requestId: string;
+            serviceSlug: string;
+            reason: string;
+            /** @enum {string} */
+            access: "read" | "read-write";
+            requestedEvents: string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            note: string;
+            /** @enum {string} */
+            status: "target_deleted";
+            agent: {
+                id: string;
+                displayName: string;
+            };
+            /** @description The chat whose turn asked. */
+            sessionId: string;
+            /** @description The room whose turn asked, when a room’s agent asked. */
+            roomId?: string;
+            approvedBy?: components["schemas"]["ConnectorAgentApproval"];
+        };
+        /** @description Another agent that approved it for reading, when one did. */
+        ConnectorAgentApproval: {
+            agentId: string;
+            displayName: string | null;
+            color?: string;
+            icon?: string;
+            /** Format: date-time */
+            approvedAt: string;
+            /** Format: date-time */
+            undoneAt?: string;
+        };
         HealthResponse: {
             status: string;
             version: string;
@@ -13449,226 +14275,6 @@ export interface components {
             ttl: number;
             callBudgetRemaining: number;
         };
-        AgentManifest: {
-            /** @description ULID assigned at registration (DOR-5604) */
-            id: string;
-            /** @description The id this agent had before DorkOS gave it a ULID. Only DorkOS writes it. */
-            localNames?: string[];
-            name: string;
-            /**
-             * @description Human-readable display name. Falls back to name (slug) when absent.
-             * @example My Cool Agent
-             */
-            displayName?: string;
-            /** @default  */
-            description: string;
-            runtime: components["schemas"]["AgentRuntime"];
-            /** @default [] */
-            capabilities: string[];
-            behavior?: components["schemas"]["AgentBehavior"];
-            namespace?: string;
-            /** Format: date-time */
-            registeredAt: string;
-            registeredBy: string;
-            /**
-             * @description System prompt persona text injected into Claude sessions
-             * @example You are backend-bot, an expert in REST API design...
-             */
-            persona?: string;
-            /**
-             * @description Whether persona text is injected into system prompt
-             * @default true
-             */
-            personaEnabled: boolean;
-            traits?: components["schemas"]["Traits"];
-            conventions?: components["schemas"]["Conventions"];
-            /**
-             * @description CSS color override for visual identity (e.g., "#6366f1")
-             * @example #6366f1
-             */
-            color?: string;
-            /**
-             * @description Emoji override for visual identity
-             * @example 🤖
-             */
-            icon?: string;
-            /**
-             * @description System agents are auto-managed and cannot be deleted
-             * @default false
-             */
-            isSystem: boolean;
-            /**
-             * @description Model new sessions for this agent start on, in its own runtime's id space. Absent = inherit the server default.
-             * @example opus
-             */
-            model?: string;
-            /**
-             * @description Reasoning effort new sessions for this agent start at. Absent = inherit the server default.
-             * @example high
-             * @enum {string}
-             */
-            effort?: "none" | "minimal" | "low" | "medium" | "high" | "max" | "xhigh";
-            /**
-             * @description Claude Code account new sessions for this agent run and bill on, as a registry id (runtimes.claudeCode.accounts[].id). Absent = inherit the server default. Operator-only: agents cannot set this on themselves or on each other.
-             * @example acme-corp
-             */
-            account?: string;
-            permissions?: components["schemas"]["AgentPermissions"];
-            /** @default [] */
-            mcpServers: components["schemas"]["ManagedMcpServer"][];
-            /**
-             * @description Where this agent works. Absent, or unreadable, means its own folder. 'managed' gives it a private checkout of a repository; 'none' means it uses whatever folder the session is opened in.
-             * @example {
-             *       "mode": "home"
-             *     }
-             */
-            workspace?: {
-                /** @enum {string} */
-                mode: "home" | "managed" | "none";
-                /** @description Repository or directory the checkout is made from ('managed' only). */
-                source?: string;
-                /** @enum {string} */
-                provider?: "worktree" | "clone";
-            };
-            /**
-             * @description Account id this agent reports to: a mesh agent id, or a person’s account id. Absent or null = whoever created it, then the owner.
-             * @example 01HZY8Q0V6S3W1A2B3C4D5E6F7
-             */
-            reportsTo?: string;
-            /**
-             * @description Set true when this agent reads mail, web pages or another app’s text. Every turn it runs is then treated as having read outside words. Only a person can set it back to false.
-             * @example true
-             */
-            readsOutsideText?: boolean;
-            /**
-             * @description Account that created this agent (a person’s account id, or the creating agent’s mesh id). Written once at creation; null when unknown.
-             * @example install:9f1c2d3e
-             */
-            createdBy?: string;
-        };
-        /**
-         * @default {
-         *       "responseMode": "always"
-         *     }
-         */
-        AgentBehavior: {
-            /**
-             * @default always
-             * @enum {string}
-             */
-            responseMode: "always" | "engaged" | "direct-only" | "mention-only" | "silent";
-            escalationThreshold?: number;
-        };
-        Traits: {
-            /** @default 3 */
-            verbosity: number;
-            /** @default 3 */
-            autonomy: number;
-            /** @default 3 */
-            chaos: number;
-            /** @default 3 */
-            creativity: number;
-            /** @default 3 */
-            humor: number;
-            /** @default 3 */
-            spice: number;
-        };
-        Conventions: {
-            /** @default true */
-            soul: boolean;
-            /** @default true */
-            nope: boolean;
-            /** @default true */
-            memory: boolean;
-            /** @default true */
-            dorkosKnowledge: boolean;
-        };
-        AgentPermissions: {
-            areas?: {
-                [key: string]: components["schemas"]["PermissionState"];
-            };
-            actions?: {
-                [key: string]: components["schemas"]["PermissionState"];
-            };
-            filesAndCommands?: components["schemas"]["PermissionStop"];
-        };
-        /** @enum {string} */
-        PermissionState: "blocked" | "ask" | "allowed";
-        /** @enum {string} */
-        PermissionStop: "ask" | "act" | "autonomy";
-        ManagedMcpServer: {
-            name: string;
-            /** @default false */
-            enabled: boolean;
-            connection: {
-                /** @enum {string} */
-                transport: "stdio";
-                command: string;
-                /** @default [] */
-                args: string[];
-                /** @default {} */
-                env: {
-                    [key: string]: string;
-                };
-            } | {
-                /** @enum {string} */
-                transport: "http";
-                /** Format: uri */
-                url: string;
-                /** @default {} */
-                headers: {
-                    [key: string]: string;
-                };
-                /** @enum {string} */
-                authKind?: "oauth2";
-            } | {
-                /** @enum {string} */
-                transport: "sse";
-                /** Format: uri */
-                url: string;
-                /** @default {} */
-                headers: {
-                    [key: string]: string;
-                };
-                /** @enum {string} */
-                authKind?: "oauth2";
-            };
-            /** Format: date-time */
-            addedAt: string;
-            addedBy: string;
-        };
-        UpdateAgentRequest: {
-            name?: string;
-            /**
-             * @description Human-readable display name. Falls back to name (slug) when absent.
-             * @example My Cool Agent
-             */
-            displayName?: string;
-            /** @description Defaults to `""`. */
-            description?: string;
-            runtime?: components["schemas"]["AgentRuntime"];
-            /** @description Defaults to `[]`. */
-            capabilities?: string[];
-            behavior?: components["schemas"]["AgentBehavior"];
-            namespace?: string;
-            /**
-             * @description System prompt persona text injected into Claude sessions
-             * @example You are backend-bot, an expert in REST API design...
-             */
-            persona?: string;
-            /** @description Whether persona text is injected into system prompt. Defaults to `true`. */
-            personaEnabled?: boolean;
-            traits?: components["schemas"]["Traits"];
-            conventions?: components["schemas"]["Conventions"];
-            color?: string | null;
-            icon?: string | null;
-            model?: string | null;
-            /** @enum {string|null} */
-            effort?: "none" | "minimal" | "low" | "medium" | "high" | "max" | "xhigh" | null;
-            account?: string | null;
-            reportsTo?: string | null;
-            readsOutsideText?: boolean;
-        };
         ApplyShapeResult: {
             ok: boolean;
             applied: {
@@ -15222,11 +15828,6 @@ export interface components {
             /** @default null */
             lastSeenEvent: string | null;
         };
-        /**
-         * @default stale
-         * @enum {string}
-         */
-        AgentHealthStatus: "active" | "inactive" | "stale" | "unreachable";
         CrossNamespaceRule: {
             sourceNamespace: string;
             targetNamespace: string;
@@ -16162,6 +16763,74 @@ export interface components {
             code: string;
             options?: unknown;
         };
+        DoeCreditsCatalog: {
+            endpoint: string | null;
+            models: {
+                id: string;
+                displayName: string;
+                contextWindow: number;
+                maxOutputTokens: number;
+            }[];
+        };
+        DoeInferenceMetadata: {
+            /** @enum {string} */
+            source: "api-key" | "local" | "dorkos-credits";
+            provider: string;
+            /** @enum {string} */
+            protocol: "anthropic-messages" | "openai-chat-completions" | "openai-responses";
+            /** Format: uri */
+            endpoint: string;
+            model: string;
+            contextWindow: number;
+            maxOutputTokens: number;
+        };
+        OllamaModelAssessment: {
+            model: {
+                /** @description The Ollama tag to pull, such as `qwen2.5-coder:7b`. */
+                id: string;
+                label: string;
+                /** @description About how many billion parameters. */
+                paramsB: number;
+                downloadBytes: number;
+                sizeLabel: string;
+                /** @description About how much memory it needs to run. */
+                minMemoryBytes: number;
+                note: string;
+                tier?: components["schemas"]["ModelTier"];
+            };
+            /** @enum {string} */
+            verdict: "runs-well" | "may-be-slow" | "too-large";
+            explanation: string;
+        };
+        /** @enum {string} */
+        ModelTier: "frontier" | "solid-coder" | "quick-helper";
+        CredentialCheckResult: {
+            /** @enum {boolean} */
+            ok: true;
+        } | {
+            /** @enum {boolean} */
+            ok: false;
+            /** @enum {string} */
+            reason: "rejected" | "unreachable" | "unexpected";
+            /** @description One line a person can act on. It never holds the key. */
+            message: string;
+        };
+        FeedbackListItem: {
+            /** @description The report’s id, also its public tracking page’s. */
+            id: string;
+            /** @enum {string} */
+            kind: "feedback" | "bug" | "idea";
+            /** @description The words the reporter sent. */
+            message: string;
+            /** @enum {string} */
+            status: "received" | "triaged" | "in_progress" | "shipped" | "closed";
+            /** @description When it arrived, ISO 8601. */
+            createdAt: string;
+            /** @description The DorkOS version it shipped in, once `status` is `shipped`. */
+            shippedVersion?: string;
+            hasScreenshot: boolean;
+            hasTranscript: boolean;
+        };
         SessionTriggerResponse: {
             /** @description Canonical session id; differs from the request id for a new session */
             sessionId: string;
@@ -16717,23 +17386,11 @@ export interface components {
             key: components["schemas"]["SavedKeyState"];
         };
         DoeInferenceStatus: {
-            inference: components["schemas"]["DoeInferenceMetadata"];
+            inference: components["schemas"]["DoeInferenceMetadata"] | null;
             hasKey: boolean;
             /** @enum {string|null} */
             autoProtocol: "anthropic-messages" | "openai-chat-completions" | "openai-responses" | null;
         };
-        DoeInferenceMetadata: {
-            /** @enum {string} */
-            source: "api-key" | "local" | "dorkos-credits";
-            provider: string;
-            /** @enum {string} */
-            protocol: "anthropic-messages" | "openai-chat-completions" | "openai-responses";
-            /** Format: uri */
-            endpoint: string;
-            model: string;
-            contextWindow: number;
-            maxOutputTokens: number;
-        } | null;
         GitStatusResponse: {
             /** @description Current branch name or HEAD SHA if detached */
             branch: string;
@@ -21350,6 +22007,697 @@ export interface operations {
                 };
             };
             /** @description `temporarily_unavailable`: too many live connections are open. Try again soon. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "agent.current": {
+        parameters: {
+            query: {
+                /** @description A folder of the agent: its home, or a checkout of its repo. */
+                path: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the agent a folder belongs to result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description ULID assigned at registration (DOR-5604) */
+                        id: string;
+                        /** @description The id this agent had before DorkOS gave it a ULID. Only DorkOS writes it. */
+                        localNames?: string[];
+                        name: string;
+                        /**
+                         * @description Human-readable display name. Falls back to name (slug) when absent.
+                         * @example My Cool Agent
+                         */
+                        displayName?: string;
+                        /** @default  */
+                        description: string;
+                        runtime: components["schemas"]["AgentRuntime"];
+                        /** @default [] */
+                        capabilities: string[];
+                        behavior?: components["schemas"]["AgentBehavior"];
+                        namespace?: string;
+                        /** Format: date-time */
+                        registeredAt: string;
+                        registeredBy: string;
+                        /**
+                         * @description System prompt persona text injected into Claude sessions
+                         * @example You are backend-bot, an expert in REST API design...
+                         */
+                        persona?: string;
+                        /**
+                         * @description Whether persona text is injected into system prompt
+                         * @default true
+                         */
+                        personaEnabled: boolean;
+                        traits?: components["schemas"]["Traits"];
+                        conventions?: components["schemas"]["Conventions"];
+                        /**
+                         * @description CSS color override for visual identity (e.g., "#6366f1")
+                         * @example #6366f1
+                         */
+                        color?: string;
+                        /**
+                         * @description Emoji override for visual identity
+                         * @example 🤖
+                         */
+                        icon?: string;
+                        /**
+                         * @description System agents are auto-managed and cannot be deleted
+                         * @default false
+                         */
+                        isSystem: boolean;
+                        /**
+                         * @description Model new sessions for this agent start on, in its own runtime's id space. Absent = inherit the server default.
+                         * @example opus
+                         */
+                        model?: string;
+                        /**
+                         * @description Reasoning effort new sessions for this agent start at. Absent = inherit the server default.
+                         * @example high
+                         * @enum {string}
+                         */
+                        effort?: "none" | "minimal" | "low" | "medium" | "high" | "max" | "xhigh";
+                        /**
+                         * @description Claude Code account new sessions for this agent run and bill on, as a registry id (runtimes.claudeCode.accounts[].id). Absent = inherit the server default. Operator-only: agents cannot set this on themselves or on each other.
+                         * @example acme-corp
+                         */
+                        account?: string;
+                        permissions?: components["schemas"]["AgentPermissions"];
+                        /** @default [] */
+                        mcpServers: components["schemas"]["ManagedMcpServer"][];
+                        /**
+                         * @description Where this agent works. Absent, or unreadable, means its own folder. 'managed' gives it a private checkout of a repository; 'none' means it uses whatever folder the session is opened in.
+                         * @example {
+                         *       "mode": "home"
+                         *     }
+                         */
+                        workspace?: {
+                            /** @enum {string} */
+                            mode: "home" | "managed" | "none";
+                            /** @description Repository or directory the checkout is made from ('managed' only). */
+                            source?: string;
+                            /** @enum {string} */
+                            provider?: "worktree" | "clone";
+                        };
+                        /**
+                         * @description Account id this agent reports to: a mesh agent id, or a person’s account id. Absent or null = whoever created it, then the owner.
+                         * @example 01HZY8Q0V6S3W1A2B3C4D5E6F7
+                         */
+                        reportsTo?: string;
+                        /**
+                         * @description Set true when this agent reads mail, web pages or another app’s text. Every turn it runs is then treated as having read outside words. Only a person can set it back to false.
+                         * @example true
+                         */
+                        readsOutsideText?: boolean;
+                        /**
+                         * @description Account that created this agent (a person’s account id, or the creating agent’s mesh id). Written once at creation; null when unknown.
+                         * @example install:9f1c2d3e
+                         */
+                        createdBy?: string;
+                        soulContent?: string | null;
+                        nopeContent?: string | null;
+                        memoryContent?: string | null;
+                        heartbeatContent?: string | null;
+                    } | null;
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "agents.updateCurrent": {
+        parameters: {
+            query: {
+                /** @description A folder of the agent: its home, or a checkout of its repo. */
+                path: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["UpdateAgentRequest"];
+            };
+        };
+        responses: {
+            /** @description The agent as written */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentManifest"];
+                };
+            };
+            /** @description `invalid_request`: no `path`, a path with a character paths can’t hold, a body that fails its checks (`issues` lists each field), or a model the runtime does not offer; `reports_to_cycle`: someone would report to themselves */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `outside_boundary`: the folder is outside the ones DorkOS may use; `forbidden`: DorkOS may not read the folder, or the change names a system agent’s `displayName`, `description` or `isSystem`; `operator_only`: a field only a person may change; `needs_approval`: an agent named `runtime`, `model` or `effort`; `not_from_wifi`: a network sign-in changed what the agent is told */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no agent is registered in that folder */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            500: components["responses"]["InternalErrorProblem"];
+        };
+    };
+    "agents.createLookups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveAgentsRequest"];
+            };
+        };
+        responses: {
+            /** @description Each folder sent, with its agent or `null` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResolveAgentsResponse"];
+                };
+            };
+            /** @description `invalid_request`: no folders, more than 100, or an empty one */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            500: components["responses"]["InternalErrorProblem"];
+        };
+    };
+    "agents.getInstructions": {
+        parameters: {
+            query?: {
+                runtime?: "claude-code" | "codex" | "opencode" | "doe";
+                place?: "direct" | "room" | "task";
+                level?: "ask" | "act" | "autonomy";
+            };
+            header?: never;
+            path: {
+                /** @description The agent’s id. */
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What this agent will be told */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentInstructionsView"];
+                };
+            };
+            /** @description `invalid_request`: `runtime`, `place` or `level` is not one listed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unauthenticated`: login is on and no one is signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`: the caller is not a person in a browser */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no agent with that id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "mesh.getAgentsAccess": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The agent’s id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The agents it may reach */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        agents: {
+                            /** @description ULID assigned at registration (DOR-5604) */
+                            id: string;
+                            /** @description The id this agent had before DorkOS gave it a ULID. Only DorkOS writes it. */
+                            localNames?: string[];
+                            name: string;
+                            /**
+                             * @description Human-readable display name. Falls back to name (slug) when absent.
+                             * @example My Cool Agent
+                             */
+                            displayName?: string;
+                            /** @default  */
+                            description: string;
+                            runtime: components["schemas"]["AgentRuntime"];
+                            /** @default [] */
+                            capabilities: string[];
+                            behavior?: components["schemas"]["AgentBehavior"];
+                            namespace?: string;
+                            /** Format: date-time */
+                            registeredAt: string;
+                            registeredBy: string;
+                            /**
+                             * @description System prompt persona text injected into Claude sessions
+                             * @example You are backend-bot, an expert in REST API design...
+                             */
+                            persona?: string;
+                            /**
+                             * @description Whether persona text is injected into system prompt
+                             * @default true
+                             */
+                            personaEnabled: boolean;
+                            traits?: components["schemas"]["Traits"];
+                            conventions?: components["schemas"]["Conventions"];
+                            /**
+                             * @description CSS color override for visual identity (e.g., "#6366f1")
+                             * @example #6366f1
+                             */
+                            color?: string;
+                            /**
+                             * @description Emoji override for visual identity
+                             * @example 🤖
+                             */
+                            icon?: string;
+                            /**
+                             * @description System agents are auto-managed and cannot be deleted
+                             * @default false
+                             */
+                            isSystem: boolean;
+                            /**
+                             * @description Model new sessions for this agent start on, in its own runtime's id space. Absent = inherit the server default.
+                             * @example opus
+                             */
+                            model?: string;
+                            /**
+                             * @description Reasoning effort new sessions for this agent start at. Absent = inherit the server default.
+                             * @example high
+                             * @enum {string}
+                             */
+                            effort?: "none" | "minimal" | "low" | "medium" | "high" | "max" | "xhigh";
+                            /**
+                             * @description Claude Code account new sessions for this agent run and bill on, as a registry id (runtimes.claudeCode.accounts[].id). Absent = inherit the server default. Operator-only: agents cannot set this on themselves or on each other.
+                             * @example acme-corp
+                             */
+                            account?: string;
+                            permissions?: components["schemas"]["AgentPermissions"];
+                            /** @default [] */
+                            mcpServers: components["schemas"]["ManagedMcpServer"][];
+                            /**
+                             * @description Where this agent works. Absent, or unreadable, means its own folder. 'managed' gives it a private checkout of a repository; 'none' means it uses whatever folder the session is opened in.
+                             * @example {
+                             *       "mode": "home"
+                             *     }
+                             */
+                            workspace?: {
+                                /** @enum {string} */
+                                mode: "home" | "managed" | "none";
+                                /** @description Repository or directory the checkout is made from ('managed' only). */
+                                source?: string;
+                                /** @enum {string} */
+                                provider?: "worktree" | "clone";
+                            };
+                            /**
+                             * @description Account id this agent reports to: a mesh agent id, or a person’s account id. Absent or null = whoever created it, then the owner.
+                             * @example 01HZY8Q0V6S3W1A2B3C4D5E6F7
+                             */
+                            reportsTo?: string;
+                            /**
+                             * @description Set true when this agent reads mail, web pages or another app’s text. Every turn it runs is then treated as having read outside words. Only a person can set it back to false.
+                             * @example true
+                             */
+                            readsOutsideText?: boolean;
+                            /**
+                             * @description Account that created this agent (a person’s account id, or the creating agent’s mesh id). Written once at creation; null when unknown.
+                             * @example install:9f1c2d3e
+                             */
+                            createdBy?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description `not_found`: no agent with that id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "mesh.getAgentsHealth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The agent’s id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The agent’s health */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentHealth"];
+                };
+            };
+            /** @description `not_found`: no agent with that id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "mesh.createAgentsHeartbeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The agent’s id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["HeartbeatRequest"];
+            };
+        };
+        responses: {
+            /** @description Seen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
+            };
+            /** @description `not_found`: no agent with that id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "connectors.listAgentRequests": {
+        parameters: {
+            query?: {
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+                state?: "pending" | "resolved";
+                sessionId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of requests */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        requests: components["schemas"]["ConnectorAgentRequestOwnerItem"][];
+                        /** @description Pass as `cursor` for the next page; null on the last one. */
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description `invalid_request`: a query field not listed or out of range, or a cursor this list did not give */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unauthenticated`: DorkOS couldn’t confirm who owns this account */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `origin_not_allowed`: a page DorkOS does not serve; `person_only`: an agent, an approval token or a program, or with login on no one signed in; `owner_only`: signed in, but not the owner */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: agent identity is off, or connected apps didn’t start */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "connectors.getAgentRequests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorAgentRequestOwnerItem"];
+                };
+            };
+            /** @description `unauthenticated`: DorkOS couldn’t confirm who owns this account */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `origin_not_allowed`: a page DorkOS does not serve; `person_only`: an agent, an approval token or a program, or with login on no one signed in; `owner_only`: signed in, but not the owner */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no such request, or it is not yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: agent identity is off, or connected apps didn’t start */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -53331,219 +54679,6 @@ export interface operations {
             };
         };
     };
-    "agent.current": {
-        parameters: {
-            query: {
-                /** @description A folder of the agent: its home, or a checkout of its repo. */
-                path: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Read the agent a folder belongs to result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @description ULID assigned at registration (DOR-5604) */
-                        id: string;
-                        /** @description The id this agent had before DorkOS gave it a ULID. Only DorkOS writes it. */
-                        localNames?: string[];
-                        name: string;
-                        /**
-                         * @description Human-readable display name. Falls back to name (slug) when absent.
-                         * @example My Cool Agent
-                         */
-                        displayName?: string;
-                        /** @default  */
-                        description: string;
-                        runtime: components["schemas"]["AgentRuntime"];
-                        /** @default [] */
-                        capabilities: string[];
-                        behavior?: components["schemas"]["AgentBehavior"];
-                        namespace?: string;
-                        /** Format: date-time */
-                        registeredAt: string;
-                        registeredBy: string;
-                        /**
-                         * @description System prompt persona text injected into Claude sessions
-                         * @example You are backend-bot, an expert in REST API design...
-                         */
-                        persona?: string;
-                        /**
-                         * @description Whether persona text is injected into system prompt
-                         * @default true
-                         */
-                        personaEnabled: boolean;
-                        traits?: components["schemas"]["Traits"];
-                        conventions?: components["schemas"]["Conventions"];
-                        /**
-                         * @description CSS color override for visual identity (e.g., "#6366f1")
-                         * @example #6366f1
-                         */
-                        color?: string;
-                        /**
-                         * @description Emoji override for visual identity
-                         * @example 🤖
-                         */
-                        icon?: string;
-                        /**
-                         * @description System agents are auto-managed and cannot be deleted
-                         * @default false
-                         */
-                        isSystem: boolean;
-                        /**
-                         * @description Model new sessions for this agent start on, in its own runtime's id space. Absent = inherit the server default.
-                         * @example opus
-                         */
-                        model?: string;
-                        /**
-                         * @description Reasoning effort new sessions for this agent start at. Absent = inherit the server default.
-                         * @example high
-                         * @enum {string}
-                         */
-                        effort?: "none" | "minimal" | "low" | "medium" | "high" | "max" | "xhigh";
-                        /**
-                         * @description Claude Code account new sessions for this agent run and bill on, as a registry id (runtimes.claudeCode.accounts[].id). Absent = inherit the server default. Operator-only: agents cannot set this on themselves or on each other.
-                         * @example acme-corp
-                         */
-                        account?: string;
-                        permissions?: components["schemas"]["AgentPermissions"];
-                        /** @default [] */
-                        mcpServers: components["schemas"]["ManagedMcpServer"][];
-                        /**
-                         * @description Where this agent works. Absent, or unreadable, means its own folder. 'managed' gives it a private checkout of a repository; 'none' means it uses whatever folder the session is opened in.
-                         * @example {
-                         *       "mode": "home"
-                         *     }
-                         */
-                        workspace?: {
-                            /** @enum {string} */
-                            mode: "home" | "managed" | "none";
-                            /** @description Repository or directory the checkout is made from ('managed' only). */
-                            source?: string;
-                            /** @enum {string} */
-                            provider?: "worktree" | "clone";
-                        };
-                        /**
-                         * @description Account id this agent reports to: a mesh agent id, or a person’s account id. Absent or null = whoever created it, then the owner.
-                         * @example 01HZY8Q0V6S3W1A2B3C4D5E6F7
-                         */
-                        reportsTo?: string;
-                        /**
-                         * @description Set true when this agent reads mail, web pages or another app’s text. Every turn it runs is then treated as having read outside words. Only a person can set it back to false.
-                         * @example true
-                         */
-                        readsOutsideText?: boolean;
-                        /**
-                         * @description Account that created this agent (a person’s account id, or the creating agent’s mesh id). Written once at creation; null when unknown.
-                         * @example install:9f1c2d3e
-                         */
-                        createdBy?: string;
-                        soulContent?: string | null;
-                        nopeContent?: string | null;
-                        memoryContent?: string | null;
-                        heartbeatContent?: string | null;
-                    } | null;
-                };
-            };
-            /** @description A person must allow the call first; nothing ran */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
-                };
-            };
-            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The capability refused because of the state it met, such as `conflict` */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: something changed since the caller looked */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `internal_error`: something went wrong running it */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `signin_unreachable`: the remote server did not answer */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "link.resolve": {
         parameters: {
             query: {
@@ -69010,6 +70145,672 @@ export interface operations {
             };
         };
     };
+    "agentInstructions.get": {
+        parameters: {
+            query?: {
+                runtime?: "claude-code" | "codex" | "opencode" | "doe";
+                place?: "direct" | "room" | "task";
+                level?: "ask" | "act" | "autonomy";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The template */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentInstructionsView"];
+                };
+            };
+            /** @description `invalid_request`: `runtime`, `place` or `level` is not one listed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unauthenticated`: login is on and no one is signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`: the caller is not a person in a browser */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "runtimes.createDoeCredential": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    inference: {
+                        /** @enum {string} */
+                        source: "api-key" | "local" | "dorkos-credits";
+                        provider: string;
+                        /** @enum {string} */
+                        protocol: "anthropic-messages" | "openai-chat-completions" | "openai-responses";
+                        /** Format: uri */
+                        endpoint: string;
+                        model: string;
+                        contextWindow: number;
+                        maxOutputTokens: number;
+                        credentialRef?: string;
+                        /** Format: uri */
+                        credentialEndpoint?: string;
+                    };
+                    secret: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                        /** @enum {boolean} */
+                        hasKey: true;
+                    };
+                };
+            };
+            /** @description `invalid_request`: no key, a subscription token, a source other than an API key, or settings that fail their checks */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `operator_only`: not at this computer, or a caller the front-door bar turns away (an agent, an API key, a program); `owner_only`: signed in, but not the owner; `person_only`: no person; `not_from_wifi`: a network sign-in, refused before the route */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            500: components["responses"]["InternalErrorProblem"];
+        };
+    };
+    "runtimes.getDoeCreditsModels": {
+        parameters: {
+            query: {
+                protocol: "anthropic-messages" | "openai-chat-completions" | "openai-responses";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The credits models for that format */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DoeCreditsCatalog"];
+                };
+            };
+            /** @description `invalid_request`: no `protocol`, or one not listed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `operator_only`: not at this computer */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the credits models could not be read */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "runtimes.doe_model_setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the DorkOS model setup result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DoeInferenceStatus"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "runtimes.updateDoeInference": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DoeInferenceMetadata"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                    };
+                };
+            };
+            /** @description `invalid_request`: the model, endpoint or token limits fail their checks */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `operator_only`: not at this computer, or a caller the front-door bar turns away (an agent, an API key, a program); `owner_only`: signed in, but not the owner; `person_only`: no person; `not_from_wifi`: a network sign-in, refused before the route */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "runtimes.getOpencodeOllama": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What DorkOS found */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Whether Ollama answered the short check. */
+                        running: boolean;
+                        models: {
+                            name: string;
+                            size?: number;
+                        }[];
+                        installed: {
+                            id: string;
+                            sizeBytes: number;
+                            assessment: components["schemas"]["OllamaModelAssessment"];
+                        }[];
+                        /**
+                         * @description How DorkOS can install Ollama here without a password; `manual` means it can’t.
+                         * @enum {string}
+                         */
+                        installMethod: "brew" | "winget" | "manual";
+                    };
+                };
+            };
+            /** @description `operator_only`: not at this computer */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "runtimes.getOpencodeOllamaModels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The suggested models, and this computer’s memory */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        hardware: {
+                            totalRamBytes: number;
+                            vramBytes: number | null;
+                            unifiedMemory: boolean;
+                        };
+                        models: components["schemas"]["OllamaModelAssessment"][];
+                    };
+                };
+            };
+            /** @description `operator_only`: not at this computer */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "runtimes.createOpencodeProviderCredentialChecks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    providerId: string;
+                    secret?: string;
+                    baseURL?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Whether the service accepted the key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CredentialCheckResult"];
+                };
+            };
+            /** @description `invalid_request`: no service named, a service DorkOS can’t pass a key to, or no key sent and none saved */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `operator_only`: not at this computer; `not_from_wifi`: a network sign-in, refused before the route */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            500: components["responses"]["InternalErrorProblem"];
+        };
+    };
+    "runtimes.createCredentialChecks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The runtime: `claude-code` or `codex`. */
+                type: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    secret?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Whether the service accepted the key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CredentialCheckResult"];
+                };
+            };
+            /** @description `invalid_request`: the key is not a string, the runtime has no key of its own, or no key sent and none saved */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `operator_only`: not at this computer; `not_from_wifi`: a network sign-in, refused before the route */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            500: components["responses"]["InternalErrorProblem"];
+        };
+    };
+    "feedback.create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "feedback" | "bug" | "idea";
+                    message: string;
+                    contact?: string;
+                    route?: string;
+                    sessionId?: string;
+                    roomId?: string;
+                    roomThroughSeq?: number;
+                    diagnostics?: {
+                        clientReport: {
+                            version: string;
+                            platform: string;
+                            runtimes: string[];
+                            flags: {
+                                [key: string]: boolean | string;
+                            };
+                            viewport?: {
+                                width: number;
+                                height: number;
+                                devicePixelRatio: number;
+                            };
+                            browser?: string;
+                            /** @enum {string} */
+                            shell?: "desktop-app" | "browser";
+                            /** @enum {string} */
+                            theme?: "light" | "dark";
+                            locale?: string;
+                            timezone?: string;
+                        };
+                        breadcrumbs?: {
+                            /** Format: date-time */
+                            at: string;
+                            /** @enum {string} */
+                            kind: "console_error" | "console_warn" | "query_error" | "sse_disconnect";
+                            message: string;
+                        }[];
+                        serverLogExcerpt?: string;
+                        shellLogExcerpt?: string;
+                    };
+                    transcriptExcerpt?: string;
+                    screenshot?: {
+                        dataUrl: string;
+                    };
+                    element?: {
+                        selector: string;
+                        slot?: string;
+                        testId?: string;
+                        label?: string;
+                    };
+                    includeServerLogs?: boolean;
+                    includeTranscript?: boolean;
+                    anonymous?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Whether the report reached the DorkOS team */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                    };
+                };
+            };
+            /** @description `invalid_request`: the report fails its checks */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`: an agent token came with the request */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: the body is over 2 MB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "feedback.getMine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description This install’s reports */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackListItem"][];
+                };
+            };
+            /** @description `upstream_unavailable`: the feedback site could not be read */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "feedback.getRoomTranscript": {
+        parameters: {
+            query: {
+                roomId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The excerpt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        text: string;
+                        throughSeq: number | null;
+                    };
+                };
+            };
+            /** @description `invalid_request`: no `roomId`, or one over 128 characters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "sessions.createOpened": {
         parameters: {
             query?: never;
@@ -74307,116 +76108,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OpenCodeDirectSetup"];
-                };
-            };
-            /** @description A person must allow the call first; nothing ran */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
-                };
-            };
-            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The capability refused because of the state it met, such as `conflict` */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: something changed since the caller looked */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `internal_error`: something went wrong running it */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `signin_unreachable`: the remote server did not answer */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "runtimes.doe_model_setup": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Read the DorkOS model setup result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DoeInferenceStatus"];
                 };
             };
             /** @description A person must allow the call first; nothing ran */
