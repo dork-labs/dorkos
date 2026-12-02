@@ -64,7 +64,7 @@ static DWORD verify_record(HANDLE record, DWORD *length) {
 }
 
 static DWORD read_record(HANDLE record, BYTE *bytes, DWORD *length) {
-  DWORD size, count = 0;
+  DWORD size = 0, count = 0;
   *length = 0;
   DWORD error = verify_record(record, &size);
   if (error != ERROR_SUCCESS) return error;
@@ -117,7 +117,7 @@ static DWORD publish_record(HANDLE directory, DorkosRecord *record, BOOL replace
   HANDLE stage, previous = INVALID_HANDLE_VALUE;
   DWORD error = pending_record(directory, record->name, &stage);
   if (error != ERROR_SUCCESS) return error;
-  DWORD size, written = 0;
+  DWORD size = 0, written = 0;
   error = dorkos_set_inbox_record_owner(stage);
   if (error == ERROR_SUCCESS) error = verify_record(stage, &size);
   if (error == ERROR_SUCCESS && size != 0) error = ERROR_INVALID_DATA;
@@ -152,7 +152,7 @@ static DWORD remove_reply(HANDLE directory, DorkosRecord *record) {
   if (error != ERROR_SUCCESS) return error;
   error = open_record(directory, record->name, DELETE, FILE_SHARE_READ, FILE_OPEN, &file);
   if (error == ERROR_SUCCESS) {
-    DWORD size;
+    DWORD size = 0;
     error = verify_record(file, &size);
     if (error == ERROR_SUCCESS && size == 0) error = ERROR_INVALID_DATA;
     if (error == ERROR_SUCCESS) error = delete_record(file);
