@@ -129,6 +129,7 @@ export {
   useSessionToolActivity,
   selectSessionActivity,
   useSessionContextReading,
+  useSessionBackgroundJobs,
   useSessionRekeyTarget,
 } from './model/stream/session-list-store';
 export type { SessionContextReading } from './model/stream/session-list-store';
