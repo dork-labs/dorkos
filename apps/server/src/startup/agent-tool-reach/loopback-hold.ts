@@ -23,7 +23,6 @@
  * @module startup/agent-tool-reach/loopback-hold
  */
 import type { InSessionSurface } from '../../services/core/capabilities/mcp-projection.js';
-import type { InSessionCapabilityHold } from '../../services/runtimes/claude-code/mcp-tools/capability-mcp-tools.js';
 import type {
   RuntimeToolCaller,
   ServerPrincipalProof,
@@ -44,7 +43,7 @@ export type LoopbackHoldOf = (
  */
 export function loopbackHold(
   principals: { resolveToolTurn(principal: ServerPrincipalProof): Promise<RuntimeToolCaller> },
-  approvals: InSessionCapabilityHold['approvals']
+  approvals: NonNullable<InSessionSurface['approvals']>
 ): LoopbackHoldOf {
   return async (caller, signal) => {
     let toolTurn: RuntimeToolCaller;
