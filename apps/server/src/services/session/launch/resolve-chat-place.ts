@@ -172,6 +172,13 @@ export async function resolveChatPlace(
 /** A first-write source observed by the ordinary authenticated message route. */
 export type ChatBirthSource = PersonChatBinding | { roomSeat: RoomSeatBirthWriteContext };
 
+/** The room seat a first-write source opens, or nothing when it is a person's chat. */
+export function roomSeatOf(
+  source: ChatBirthSource | undefined
+): RoomSeatBirthWriteContext | undefined {
+  return source && 'roomSeat' in source ? source.roomSeat : undefined;
+}
+
 /** Where a chat that has run before stands and as whom. */
 export interface HeldChatPlace {
   /** The chat's recorded folder; absent leaves it to the runtime. */
