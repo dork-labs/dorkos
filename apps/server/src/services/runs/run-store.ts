@@ -57,16 +57,8 @@ import {
 
 export { isUniqueViolation } from './run-rows.js';
 export { IllegalRunTransitionError, isUndecided } from './run-types.js';
-export type {
-  LostBackgroundWork,
-  NewRun,
-  RestartDecision,
-  RunEndingDetail,
-  RunPatch,
-  RunStopRequest,
-  RunStoreOptions,
-  TurnRun,
-} from './run-types.js';
+// The record's types, from where they are defined.
+export type * from './run-types.js';
 
 /** How long a live run's lease lasts after each renewal (§4.1, §7.1). */
 export const RUN_LEASE_MS = 60_000;
@@ -436,16 +428,24 @@ export class RunStore {
   }
 
   /**
-   * The live runs of an origin, for a domain that rebuilds what it holds for
-   * them after a restart (a room's slots, T10b): `starting`, `started` or
-   * `running`, whoever owns them.
-   *
-   * @param kind - The origin's kind.
+   * The room runs whose place a restart must keep (a room's slots, T10b and
+   * T10b-2): live ones, whoever owns them; ones a restart cut, undecided or
+   * decided `continued` (the caller keeps a continued one only while its
+   * continuation is still to be made); and continuations not started yet.
    */
-  liveRunsOfOrigin(kind: string): TurnRun[] {
-    const live = inArray(turnRuns.status, ['starting', 'started', 'running']);
-    const ofKind = sql`json_extract(${turnRuns.originJson}, '$.kind') = ${kind}`;
-    return this.db.select().from(turnRuns).where(and(live, ofKind)).all().map(toRun);
+  roomRunsKeepingPlaces(): TurnRun[] {
+    const cut = inArray(turnRuns.ending, ['process_died', 'shutdown']);
+    const open = or(
+      isNull(turnRuns.recoveryDecidedAt),
+      sql`json_extract(${turnRuns.endingDetail}, '$.restart') = 'continued'`
+    );
+    const keeping = or(
+      inArray(turnRuns.status, ['starting', 'started', 'running']),
+      and(eq(turnRuns.status, 'ended'), cut, open),
+      and(eq(turnRuns.status, 'queued'), isNotNull(turnRuns.continuesRunId))
+    );
+    const ofRoom = sql`json_extract(${turnRuns.originJson}, '$.kind') = 'room'`;
+    return this.db.select().from(turnRuns).where(and(ofRoom, keeping)).all().map(toRun);
   }
 
   /**
