@@ -1205,6 +1205,12 @@
       "terms": ["connection"],
       "contains": "That connection doesn’t exist.",
       "reason": "The chat route writes (A1 ruling R6, DOR-4978): a Telegram, Slack or webhook hookup is a connection, the Connections-domain noun the app uses, not network health."
+    },
+    {
+      "path": "apps/server/src/services/relay/chat-routes/chat-route-words.ts",
+      "terms": ["connection"],
+      "contains": "A chat route keeps its connection and chat kind.",
+      "reason": "The chat route writes (A1 ruling R6, DOR-4978): a Telegram, Slack or webhook hookup is a connection, the Connections-domain noun the app uses, not network health."
     }
   ]
 }

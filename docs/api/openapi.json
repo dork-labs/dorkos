@@ -74864,7 +74864,7 @@
             }
           },
           "400": {
-            "description": "`invalid_request`: an unknown connection or agent, a move sent with other changes, a channel with no single chat, or a connection or chat kind sent for a stored route.",
+            "description": "`invalid_request`: an unknown connection or agent, a move sent with other changes, a channel with no single chat, or a field only a new route sets, sent for a stored one.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -97415,7 +97415,7 @@
             }
           },
           "400": {
-            "description": "`invalid_request`: an unknown connection or agent, a move sent with other changes, a channel with no single chat, or a connection or chat kind sent for a stored route.",
+            "description": "`invalid_request`: an unknown connection or agent, a move sent with other changes, a channel with no single chat, or a field only a new route sets, sent for a stored one.",
             "content": {
               "application/problem+json": {
                 "schema": {

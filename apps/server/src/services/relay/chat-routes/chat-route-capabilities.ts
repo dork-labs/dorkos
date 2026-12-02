@@ -162,7 +162,7 @@ const WRITE_ERRORS = {
   400: {
     description:
       '`invalid_request`: an unknown connection or agent, a move sent with other changes, ' +
-      'a channel with no single chat, or a connection or chat kind sent for a stored route.',
+      'a channel with no single chat, or a field only a new route sets, sent for a stored one.',
   },
   403: {
     description: `\`chat_route_widens\`: the change widens the route; send it to ${WIDEN_PATH}.`,

@@ -300,7 +300,16 @@ export async function updateChatRoute(
           roomId: existing.roomId,
           updatedAt: existing.updatedAt,
         }));
-    if (Object.keys(updates).length > 0) await write(sinceBridge);
+    // A widening change is never applied in part: when the route moved while its channel was
+    // being made, the channel is turned back off before the refusal goes out.
+    if (Object.keys(updates).length > 0) {
+      try {
+        await write(sinceBridge);
+      } catch (err) {
+        await lifecycle.unbridge(existing.id, { requested: true });
+        throw err;
+      }
+    }
     updated = store.getById(existing.id);
   } else if (bridgingOff && existing && lifecycle) {
     // The route must still be the one judged before its room is archived.

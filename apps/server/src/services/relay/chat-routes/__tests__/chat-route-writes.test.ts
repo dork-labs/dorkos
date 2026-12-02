@@ -233,7 +233,7 @@ describe('turning a chat route into a room channel and back', () => {
     expect(store.getById(id)?.bridge).toBe('off');
   });
 
-  it('writes the change’s other fields after the room only while the route is unchanged', async () => {
+  it('leaves nothing behind when the route moved while its channel was being made', async () => {
     const changedMeanwhile = writes({
       getBridgeLifecycle: () =>
         lifecycle(() => store.update(id, { label: 'Changed' }).then(() => undefined)),
@@ -244,7 +244,8 @@ describe('turning a chat route into a room channel and back', () => {
         updateChatRoute(changedMeanwhile, id, { bridge: 'room', canInitiate: true }, {}, unchanged)
       )
     ).toBe('RELAY_CHAT_ROUTE_CHANGED');
-    expect(store.getById(id)?.canInitiate).toBe(false);
+    // Nothing is left behind: the channel is off again, and no field of the change landed.
+    expect(store.getById(id)).toMatchObject({ canInitiate: false, bridge: 'off', roomId: null });
   });
 
   it('writes the change’s other fields after the room when nothing moved', async () => {

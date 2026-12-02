@@ -1,6 +1,7 @@
 ---
 covers:
   - 'fix(server): chat route sweep follow-ups from #4974'
+  - 'fix(server): a refused chat route change leaves its channel off'
 ---
 
 ### Fixed
