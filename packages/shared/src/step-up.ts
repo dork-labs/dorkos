@@ -71,7 +71,7 @@ export const STEP_UP_ACTION_KINDS = [
   'remote-access.mode',
   /** Open the own tunnel. */
   'tunnel.start',
-  /** Open Wi-Fi access. */
+  /** Open network access. */
   'lan-access.enable',
   /** Reveal the local MCP credential. */
   'mcp-token.reveal',

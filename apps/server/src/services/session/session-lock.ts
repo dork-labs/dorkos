@@ -1,4 +1,4 @@
-import type { SseResponse } from '@dorkos/shared/agent-runtime';
+import type { LockHolder } from '@dorkos/shared/agent-runtime';
 import { SESSIONS } from '../../config/constants.js';
 import { logger } from '../../lib/logger.js';
 
@@ -36,7 +36,7 @@ export function runtimeLockHolder(sessionKey: string): string {
  * detached-turn holder ({@link import('./trigger-turn').DetachedTurnLifecycle})
  * only reports liveness while the turn is streaming events or parked on a person.
  *
- * Structural, not required: `SseResponse` holders that cannot vouch for
+ * Structural, not required: `LockHolder` holders that cannot vouch for
  * themselves (a plain HTTP response) keep the acquisition-time TTL.
  */
 export interface LockActivity {
@@ -45,7 +45,7 @@ export interface LockActivity {
 }
 
 /** Whether a lock holder can answer {@link LockActivity.lastActivityAt}. */
-function hasLockActivity(res: SseResponse): res is SseResponse & LockActivity {
+function hasLockActivity(res: LockHolder): res is LockHolder & LockActivity {
   return typeof (res as Partial<LockActivity>).lastActivityAt === 'function';
 }
 
@@ -114,7 +114,7 @@ export class SessionLockManager {
    * @returns True when the lock was acquired; false when the session is already
    *   locked and that lock is still live, whoever holds it.
    */
-  acquireLock(sessionId: string, clientId: string, res: SseResponse, token?: symbol): boolean {
+  acquireLock(sessionId: string, clientId: string, res: LockHolder, token?: symbol): boolean {
     // The runtime holder is RESERVED (spec `warm-process-lifecycle` D6). A turn
     // the agent started on its own holds the session under `runtime:<key>`, and
     // whoever reads a lock's holder is entitled to take that name at face value:
@@ -147,12 +147,12 @@ export class SessionLockManager {
    * @param token - Per-acquisition identity, threaded into {@link releaseLock}
    * @returns True when the lock was taken
    */
-  acquireRuntimeLock(sessionKey: string, res: SseResponse, token?: symbol): boolean {
+  acquireRuntimeLock(sessionKey: string, res: LockHolder, token?: symbol): boolean {
     return this.claim(sessionKey, runtimeLockHolder(sessionKey), res, token);
   }
 
   /** Take the lock, with no question about who is allowed to ask. */
-  private claim(sessionId: string, clientId: string, res: SseResponse, token?: symbol): boolean {
+  private claim(sessionId: string, clientId: string, res: LockHolder, token?: symbol): boolean {
     const existing = this.locks.get(sessionId);
     if (existing) {
       if (!this.isExpired(existing)) return false;

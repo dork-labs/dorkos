@@ -86,7 +86,7 @@ export interface UseResolvedFrame {
  * {@link WORKBENCH_SANDBOX_EXTERNAL} on the grounds that its source is someone
  * else's origin; when the source is in fact this app's own address (an agent
  * opened `localhost:<our port>`, the tunnel address the page came from, or this
- * server's own tunnel, Wi-Fi or hub address from a local page), that premise
+ * server's own tunnel, network or hub address from a local page), that premise
  * fails, so the frame gets the opaque-origin sandbox and no bridge.
  *
  * @param frame - What the cascade settled on.

@@ -10,8 +10,8 @@
  *
  * It compares the stored route with the route as it would be after the
  * change, field by field ({@link CHAT_ROUTE_FIELD_RULES}). A new route is
- * compared with the narrowest new route ({@link NEW_CHAT_ROUTE}): the
- * defaults a route gets when nothing more is asked for.
+ * compared with the default new route ({@link NEW_CHAT_ROUTE}): the defaults
+ * a route gets when nothing more is asked for.
  *
  * **It fails closed.** A field the table does not know, including one added
  * to chat routes later, widens whenever its value changes, until someone
@@ -94,8 +94,11 @@ export const CHAT_ROUTE_FIELD_RULES = {
 } as const satisfies Record<keyof AdapterBinding, Judge>;
 
 /**
- * The narrowest new route: what a route created with nothing more than its
- * connection and agent gets. A new route is judged against this.
+ * The default new route: what a route created with nothing more than its
+ * connection and agent gets. A new route is judged against this. It is not the
+ * narrowest route: it receives and replies on every chat. Who may message the
+ * agent at all is the connection's own setting (its DM rule, group reply mode
+ * and channel rules, DOR-5617), held by `routes/relay-adapter-grants.ts`.
  */
 export const NEW_CHAT_ROUTE: Readonly<Record<string, unknown>> = Object.freeze({
   permissionMode: 'default',
@@ -166,7 +169,7 @@ export function updateWidens(
 }
 
 /**
- * The fields a new route widens, judged against the narrowest new route.
+ * The fields a new route widens, judged against the default new route.
  * Its connection and agent are the route's own, so they are not a change.
  *
  * @param request - The new route as asked for.

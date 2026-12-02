@@ -315,7 +315,7 @@ export function useSessionStatus(
         // flight, that value is still pending and must survive this rollback.
         console.error('[useSessionStatus] updateSession failed for session', sessionId, err);
         clearOverrides(sessionId, applied);
-        // Refused for where this device is, such as raising a mode from Wi-Fi
+        // Refused for where this device is, such as raising a mode from the network
         // (DOR-3037): by design, so said calmly rather than reverted in silence.
         const away = awayFromTheComputerSentence(err);
         if (away) toast(away);

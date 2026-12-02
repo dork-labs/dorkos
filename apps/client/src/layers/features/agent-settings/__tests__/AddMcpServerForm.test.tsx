@@ -115,7 +115,7 @@ describe('AddMcpServerForm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
   }
 
-  it('says a Wi-Fi refusal plainly and calmly, not as an error (DOR-2969)', async () => {
+  it('says a network refusal plainly and calmly, not as an error (DOR-2969)', async () => {
     const sentence = 'Do this at this computer.';
     const transport = createMockTransport({
       addAgentMcpServer: vi
@@ -130,7 +130,7 @@ describe('AddMcpServerForm', () => {
     expect(screen.queryByText(/not_from_wifi/)).toBeNull();
   });
 
-  it('on Wi-Fi says no up front and never sends the add (DOR-2969)', async () => {
+  it('on the network says no up front and never sends the add (DOR-2969)', async () => {
     const add = vi.fn();
     const transport = createMockTransport({
       addAgentMcpServer: add,

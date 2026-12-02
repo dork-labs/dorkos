@@ -2,7 +2,7 @@
 import { expect, it, vi } from 'vitest';
 import { RequiredSessionIdentityError } from '../../../../lib/replay/required-session-identity-error.js';
 import { createCanonicalRekey } from '../canonical-rekey.js';
-import type { SseResponse } from '@dorkos/shared/agent-runtime';
+import type { LockHolder } from '@dorkos/shared/agent-runtime';
 
 it('does not turn a refused canonical adoption into a successful final response', () => {
   const refusal = new RequiredSessionIdentityError(new Error('required owner refused'));
@@ -17,7 +17,7 @@ it('does not turn a refused canonical adoption into a successful final response'
   const step = createCanonicalRekey({
     sessionId: 'original',
     clientId: 'caller',
-    holder: {} as SseResponse,
+    holder: {} as LockHolder,
     lockToken: Symbol('original-owner'),
     turnKey: () => key,
     onTurnKey: (next) => {

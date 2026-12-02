@@ -42,7 +42,7 @@ export function RemoteAccessTab() {
 
   // The switch sits on top and closes every way in at once (DOR-3650). While it
   // is off the ways in below are hidden: none of them can let a device in.
-  // Wi-Fi access sits under the tunnel: another way in, for devices on the same
+  // Network access sits under the tunnel: another way in, for devices on the same
   // network, that needs no tunnel (DOR-2930).
   // The switch waits for the config, so it never shows a guess; the ways in
   // show unless the config says it is off.

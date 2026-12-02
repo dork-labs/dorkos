@@ -118,5 +118,5 @@ export const SEAT = {
   agentPath: '/agents/ana',
   sessionId: 'old-seat',
 };
-/** A move after a limit, in a room with nobody from outside. */
-export const OPTS = { alreadyPosted: false, hideAccounts: false };
+/** A turn that ran into a limit before it posted anything. */
+export const OPTS = { alreadyPosted: false };

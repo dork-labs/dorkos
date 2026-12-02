@@ -1,7 +1,7 @@
 /**
- * What the owner does at the computer DorkOS runs on about Wi-Fi devices
+ * What the owner does at the computer DorkOS runs on about network devices
  * (DOR-4744): approve or decline a device asking to sign in, and let one
- * Wi-Fi device run agents, or stop it.
+ * network device run agents, or stop it.
  *
  * Approving and turning "run agents" on each take a fresh passkey check the
  * person does in this browser, never a password: the server answers the first
@@ -17,7 +17,7 @@ import { useTransport } from '@/layers/shared/model';
 import { withPasskeyCheck } from '../lib/passkey-ceremony';
 import { ownerFactorsKey } from './use-owner-factors';
 
-/** TanStack Query key for the waiting Wi-Fi sign-ins. */
+/** TanStack Query key for the waiting network sign-ins. */
 export const wifiSignInRequestsKey = ['devices', 'wifi-sign-in-requests'] as const;
 
 /** How often the waiting list is read again while it is on screen. */
@@ -29,7 +29,7 @@ export interface ShownCode {
   readonly expiresAt: string;
 }
 
-/** What the devices section reads and does about Wi-Fi devices. */
+/** What the devices section reads and does about network devices. */
 export interface DeviceTrust {
   /** Devices waiting to sign in, newest first. */
   readonly requests: readonly WifiSignInRequest[];
@@ -53,7 +53,7 @@ export interface DeviceTrust {
   approve(id: string): Promise<void>;
   /** Decline one request. */
   decline(id: string): Promise<void>;
-  /** Let one Wi-Fi device run agents, or stop it. */
+  /** Let one network device run agents, or stop it. */
   setRunsAgents(deviceId: string, on: boolean): Promise<void>;
 }
 
@@ -69,7 +69,7 @@ function sentenceOf(error: unknown): string {
 }
 
 /**
- * Approve Wi-Fi devices and choose which may run agents.
+ * Approve network devices and choose which may run agents.
  *
  * @param enabled - Whether to read the waiting list: only at this computer.
  */

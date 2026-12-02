@@ -3,6 +3,7 @@ import type { MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import type { CapabilityHoldSession } from '../../../core/capabilities/capability-approval-hold.js';
 import type { RuntimeToolTurnFacts } from '../../../core/connections-lease/index.js';
+import { endToolsOnLeaseLoss } from '../../connectors/open-connector-turn.js';
 
 /** Batch delivery into the transport's existing single-consumer event queue. */
 export type CodexToolEventDelivery = (events: StreamEvent[]) => void;
@@ -59,6 +60,9 @@ export class CodexToolTurnContext {
     this.closed = true;
     this.setDelivery(undefined);
   }
+
+  /** The binding's lease was lost mid-turn: end the tools, so a held call ends (C10-5c). */
+  readonly leaseLost = endToolsOnLeaseLoss('[CodexRuntime]', () => this.close());
 }
 
 /**

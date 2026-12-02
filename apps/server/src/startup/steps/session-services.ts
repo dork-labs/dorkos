@@ -109,6 +109,7 @@ import {
   DeclaredReaders,
   setDeclaredReaders,
 } from '../../services/core/turn-power/declared-readers.js';
+import { continueOnAccount } from '../../services/session/fleet/continue-on-runtime.js';
 import type { OpenConfigAndDatabaseResult } from './config-and-database.js';
 import { requireOutboxLeases, type WireCoreStoresResult } from './core-stores.js';
 import type { ClaimDataDirectoryResult } from './data-directory.js';
@@ -172,6 +173,8 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
       accountFacts: readTurnAccountFacts,
       // A stored or inherited API key bills every launch per token: then no move is safe.
       billsPerToken: () => predictLaunchBillsPerToken(),
+      // An agent's chat whose account is out goes on in a new chat (DOR-5190, `continue`).
+      continueChat: ({ sessionId, why, resetsAt }) => continueOnAccount(sessionId, why, resetsAt),
       // "Stop all background work" reaches the chat's own runtime (DOR-3844).
       runtimeOf: (sessionId) => runtimeRegistry.resolveForSession(sessionId),
     })

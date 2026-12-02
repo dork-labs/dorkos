@@ -71,7 +71,7 @@ const routes = [
   ['POST', '/viewer/take-over'],
   ['POST', '/viewer/input'],
   ['POST', '/viewer/hand-back'],
-  ['POST', '/viewer/copy'],
+  ['POST', '/viewer/copies'],
   ['POST', '/viewer/paste'],
   ['POST', '/viewer/files'],
   ['DELETE', '/viewer'],

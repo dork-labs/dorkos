@@ -24,7 +24,7 @@
 # things and they are all this file does:
 #
 #   at commit  prettier on staged files, Drizzle migrations, a directory-size
-#              check, and lint of the affected packages
+#              check, and ESLint on the staged files
 #   at push    a formatting check on the changed files, and a validity check
 #              on the changelog fragments the push carries
 #
@@ -44,12 +44,12 @@
 # in `--no-verify`, which loses the cheap checks along with the expensive one.
 #
 # Two answers, and they are separate. The expensive gate left the push path
-# entirely (see `pre-push:`). The one gate that remains expensive is `lint` at
-# commit time, so it holds one of a small number of machine-wide slots
-# (`scripts/heavy-run-lock.sh`), which stops several agents running a full
-# affected sweep at the same moment. Both the slot waits and every hook's load,
-# memory and swap are recorded in the local timings, so what this machine is
-# doing to these numbers is a figure in the daily report and not a feeling.
+# entirely (see `pre-push:`). `lint` at commit time holds one of a small
+# number of machine-wide slots (`scripts/heavy-run-lock.sh`), and since
+# DOR-5629 it lints only the staged files rather than every affected package.
+# Both the slot waits and every hook's load, memory and swap are recorded in
+# the local timings, so what this machine is doing to these numbers is a
+# figure in the daily report and not a feeling.
 #
 # NOTHING HERE TYPECHECKS, either (ci/ledger/260919-175506-*). Typecheck left
 # `pre-commit` on 2026-09-24, on the time-wrap's records for the week to that
@@ -97,70 +97,49 @@ pre-commit:
         bash scripts/check-dir-size.sh
       fail_text: 'Directory has too many files — split into subdirectories.'
     lint:
-      # AFFECTED-ONLY, on purpose (DOR-833). This command and a typecheck beside
-      # it were a bare `pnpm lint` / `pnpm typecheck`, walking every package
-      # in the workspace on every commit — including commits that touch only
-      # docs, a spec, a changelog fragment or this file. That cost 23 minutes
-      # (lint 481s + typecheck 898s) on 2026-07-27 with five agent sessions
-      # sharing the box; agents stalled mid-commit and burned turns polling a
-      # gate that could not finish.
+      # STAGED FILES ONLY (DOR-5629). ESLint runs on the staged lintable files,
+      # each from its own package directory with that package's config and lint
+      # targets, one package after another, with a content cache in
+      # node_modules/.cache/eslint/. scripts/staged-lint-check.mjs carries the
+      # details: how a file finds its config, what it skips (deleted files,
+      # files outside a package's lint targets, packages with no lint script)
+      # and why there is no `--max-warnings`. Files outside apps/ and packages/
+      # lint against the root config, as `pnpm lint:root` does in CI. A commit
+      # that stages no lintable file skips this command (the `glob`).
       #
-      # `--affected` is the mode `pnpm check verify` and the pre-push gate below both
-      # already use: turbo diffs against a base ref and runs the changed
-      # packages AND everything that imports them, so a one-line edit in
-      # packages/relay still pulls in server, client, mesh and the rest.
-      # Only the flag is precedent, though — neither of those two pins a base,
-      # so both inherit the staleness described below and scope far less than
-      # they read as scoping.
+      # WHY NOT THE AFFECTED PACKAGES ANY MORE. Until DOR-5629 this ran `turbo
+      # lint --affected` against origin/main: every changed package plus
+      # everything that imports it, so a one-line edit in packages/relay still
+      # linted server, client, mesh and the rest. In the time-wrap's records
+      # for Nov 10-16 that was about 300 commits a day (96-746), a pre-commit
+      # median of 42-84 s and a p90 of 96-203 s, with ESLint processes of
+      # 1-3.6 GB each; on Dec 2 two commit hooks running it beside the heavy
+      # job in the app line grew swap by 4 GB. A dependent breaking because of
+      # this change is what the required `lint` check catches: it lints every
+      # package in full on the PR and in the merge queue (the cloud does the
+      # checking), so nothing that fails lint can merge. The commit hook only
+      # has to catch the mistakes in the files being committed, in seconds.
       #
-      # Measured 2026-09-02, cold turbo cache, both variants interleaved so the
-      # machine's load hit them equally, best of the repeats:
-      #   * commit touching only root files (this one, or any docs/spec commit)
-      #     — 369s before, 1s after, at load ~210.
-      #   * one-line commit in packages/cli — 115s before (lint 58 + typecheck
-      #     57), 103s after (62 + 41), at load 26-128. Scoping does little for
-      #     a package whose dependency closure is most of the repo; the win is
-      #     concentrated in commits that touch few packages or none.
-      # On a fully warm cache both variants replay in about a second, so this
-      # changes nothing for the second commit in a row.
+      # EARLIER HISTORY, kept for the numbers. Before DOR-833 this was a bare
+      # `pnpm lint` over every package (481 s on 2026-07-27, with typecheck
+      # beside it at 898 s). Affected-only measured 2026-09-02: 369 s -> 1 s
+      # for a root-files commit, 115 s -> 103 s for a one-line packages/cli
+      # commit. TURBO_SCM_BASE was pinned to origin/main because the local
+      # `main` trails by dozens of commits (24 packages affected vs 11).
+      # Typecheck left on 2026-09-24 (ci/ledger/260919-175506-*). The week to
+      # 2026-09-24 measured this command at p90 140 s, worst 1485 s.
       #
-      # TURBO_SCM_BASE is set because turbo's default base is the LOCAL `main`
-      # branch, and here that ref only moves when a human pulls while every
-      # worktree branch is cut straight from `origin/main` — so it sits dozens
-      # of commits behind and the diff against it sweeps in everybody else's
-      # merges. Measured the same day with one staged line in packages/relay:
-      # against local `main` turbo called all 24 packages affected, i.e. no
-      # scoping at all; against `origin/main` it called 11. The `main` fallback
-      # covers a clone with no `origin` remote.
-      #
-      # Uncommitted files count as changed, so the staged edit this hook exists
-      # to gate is always in scope. A file you changed but did not stage is in
-      # scope too — over-inclusive, which is the safe direction for a gate.
-      #
-      # No `dotenv --` wrapper (the old bare `pnpm typecheck` beside it had
-      # one): lint declares no `env` in turbo.json, so nothing about it depends
-      # on .env, and `pnpm check verify` already runs it without one.
-      #
-      # The whole tree is still checked before anything lands: `lint` is a
-      # required merge-queue check and runs unscoped there, so a break that only
-      # appears once two branches combine is caught by the queue rather than by
-      # this hook.
-      #
-      # UNDER THE MACHINE-WIDE SLOT CAP (DOR-2160). With the test gate gone from
-      # `pre-push` and typecheck gone from here (ci/ledger/260919-175506-*),
-      # this is the one heavy local command left: affected-only made it cheap
-      # for a docs commit and left it expensive for a code one, measured p90
-      # 140 s and worst 1485 s over the week to 2026-09-24. Those are the runs
-      # that collide with other agents' suites, and the cap is what stops too
-      # many of them being in flight at once. It never refuses: waiting is
+      # UNDER THE MACHINE-WIDE SLOT CAP (DOR-2160), still. One ESLint process
+      # on a few files is light, but it still holds one of the host's heavy
+      # slots, so a burst of commits from several agents queues instead of
+      # piling onto a machine that is already running a heavy job. Waiting is
       # bounded, and a wait that runs out runs the command anyway, loudly
-      # (scripts/heavy-run-lock.sh). Nothing here is time-bounded — a commit is
-      # cheap to retry, and nothing downstream repeats lint for you until the PR
-      # — so the cap is the whole of the change.
+      # (scripts/heavy-run-lock.sh).
+      glob: '*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'
       run: |
         [ -r packages/ci-steward/bin/time-wrap.sh ] && . packages/ci-steward/bin/time-wrap.sh && ci_steward_time_wrap pre-commit lint
-        TURBO_SCM_BASE="$(git rev-parse --verify --quiet origin/main || echo main)" bash scripts/heavy-run-lock.sh pnpm exec turbo lint --affected
-      fail_text: 'Lint failed — see the errors above, or turbo could not resolve the diff base / is not installed.'
+        bash scripts/heavy-run-lock.sh node scripts/staged-lint-check.mjs {staged_files}
+      fail_text: 'Lint failed — fix the errors above and commit again (scripts/staged-lint-check.mjs --help).'
 
 pre-push:
   # Push checks formatting, fragments, the ratchets (`pnpm ratchet`), copy a

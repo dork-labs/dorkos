@@ -62,8 +62,8 @@ export const COMPUTER_STATUS_MAX_RUNTIMES = 16;
 /** A ULID, as a computer's boot and a run are named. */
 const UlidSchema = z.string().regex(AGENT_ID_PATTERN);
 
-/** A runtime's type, such as `claude-code`. */
-const RuntimeTypeSchema = z
+/** A runtime's type on a computer, such as `claude-code`: what its status and its reads name. */
+export const RuntimeTypeSchema = z
   .string()
   .min(1)
   .max(32)

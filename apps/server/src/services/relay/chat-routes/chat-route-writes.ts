@@ -289,10 +289,31 @@ export async function updateChatRoute(
     } catch (err) {
       bridgeRefused(err);
     }
-    // The lifecycle set `bridge`/`roomId`; the change's other fields go on top.
-    if (Object.keys(updates).length > 0) await write();
+    // The lifecycle set `bridge`/`roomId`; the change's other fields go on top, and only
+    // while the route is still the one judged, apart from what the bridge itself set.
+    const sinceBridge: ChatRouteGuard | undefined =
+      guard &&
+      ((current) =>
+        guard({
+          ...current,
+          bridge: existing.bridge,
+          roomId: existing.roomId,
+          updatedAt: existing.updatedAt,
+        }));
+    // A widening change is never applied in part: when the route moved while its channel was
+    // being made, the channel is turned back off before the refusal goes out.
+    if (Object.keys(updates).length > 0) {
+      try {
+        await write(sinceBridge);
+      } catch (err) {
+        await lifecycle.unbridge(existing.id, { requested: true });
+        throw err;
+      }
+    }
     updated = store.getById(existing.id);
   } else if (bridgingOff && existing && lifecycle) {
+    // The route must still be the one judged before its room is archived.
+    if (guard && !guard(existing)) refuseChatRoute('RELAY_CHAT_ROUTE_CHANGED');
     // A person or agent asked: while the owner account can't be read, the one named refusal.
     try {
       await lifecycle.unbridge(existing.id, { requested: true });

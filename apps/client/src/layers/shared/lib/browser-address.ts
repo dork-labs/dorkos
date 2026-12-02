@@ -62,9 +62,9 @@ export interface PageAddress {
  * `allow-same-origin`, or opening it in the Agent browser, would hand the page
  * the app's own powers.
  *
- * Three shapes count. The page's exact origin, which a tunnel or Wi-Fi address
+ * Three shapes count. The page's exact origin, which a tunnel or network address
  * reaches as an external target. Any of the server's own other addresses
- * (`ownOrigins`: its tunnel, Wi-Fi and hub origins, from the server's config),
+ * (`ownOrigins`: its tunnel, network and hub origins, from the server's config),
  * which a page open on `localhost` would otherwise read as a stranger's (DOR-4132).
  * And, while the page is on a loopback name, any loopback name on the page's own
  * port: `127.0.0.1:4242` is a different origin string from `localhost:4242` but

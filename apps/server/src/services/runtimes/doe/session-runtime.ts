@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { SessionOpts, SseResponse } from '@dorkos/shared/agent-runtime';
+import type { SessionOpts, LockHolder } from '@dorkos/shared/agent-runtime';
 import type { Session, HistoryMessage, TaskItem } from '@dorkos/shared/types';
 import type {
   SessionSnapshot,
@@ -147,7 +147,7 @@ export class DoeSessionRuntime {
     return this.sessions.subscribe();
   }
   /** Use the shared token-matched session lock semantics. */
-  acquireLock(id: string, client: string, res: SseResponse, token?: symbol): boolean {
+  acquireLock(id: string, client: string, res: LockHolder, token?: symbol): boolean {
     return this.locks.acquireLock(id, client, res, token);
   }
   /** Release only the matching holder and acquisition. */

@@ -377,6 +377,13 @@ export interface RoomTurnResult extends RoomTurnReply {
    * owes the room the same guarantee — resolve or reject, always, eventually.
    */
   late?: Promise<LateRoomReply>;
+  /**
+   * The seat's chat was on an account that could not take the turn, so the
+   * turn went on in a new chat on another account (DOR-5190, admission's
+   * `continue`): the chat it left, the new one, the accounts and why. The room
+   * says it once and keeps the seat on the new chat.
+   */
+  continued?: NonNullable<Extract<HandOverNowAnswer, { kind: 'handed' }>['continued']>;
 }
 
 /** The seam between a room and the turn machinery. */

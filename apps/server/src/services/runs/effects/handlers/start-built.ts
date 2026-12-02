@@ -31,7 +31,7 @@
  * @module services/runs/effects/handlers/start-built
  */
 import type { HandOverResult } from '../../../session/turn-port/index.js';
-import { admit } from '../../admission.js';
+import { admit, type AccountVerdict } from '../../admission.js';
 import type { TurnRun } from '../../run-store.js';
 import type { TurnEffect } from '../effect-store.js';
 import { startPayloadOf, type StartPayload } from '../start-payload.js';
@@ -41,7 +41,15 @@ import {
   type EffectAnswer,
   type EffectContext,
 } from '../worker.js';
-import { endOrWait, requestOf, type StartTurnDeps } from './start-turn.js';
+import {
+  accountFactsOf,
+  accountVerdictOf,
+  continueRunElsewhere,
+  endOrWait,
+  goOnAccount,
+  requestOf,
+  type StartTurnDeps,
+} from './start-turn.js';
 
 /**
  * Let a built run go: admission, the slot, the build, the hand-over.
@@ -105,6 +113,15 @@ export async function handOverBuilt(
   // continuation copies (T10b-2, §5): an external author's turn says so on the run.
   const origin = JSON.stringify(built.input.origin);
   if (JSON.stringify(now.origin) !== origin) deps.runs.annotate(run.id, { originJson: origin });
+  const builtStart = startPayloadOf(built.input);
+  const account = await builtAccount(deps, now, builtStart, ctx.now());
+  if ('refuse' in account) {
+    letGo();
+    deps.port.handed(run, undefined);
+    deps.starts.cancel(run.id, account.refuse, { account: account.account });
+    return { kind: 'done' };
+  }
+  const handing = account.run;
   let result: HandOverResult;
   try {
     const computer = deps.computer();
@@ -112,11 +129,13 @@ export async function handOverBuilt(
     const { docEvents } = built.input;
     const request = {
       ...requestOf(
-        now,
+        handing,
         built.input.origin,
         built.input.content,
-        startPayloadOf(built.input),
-        verdict,
+        account.seedContext !== undefined
+          ? { ...builtStart, seedContext: account.seedContext }
+          : builtStart,
+        { ...verdict, ...account.go },
         built.input.room?.context
       ),
       ...(docEvents ? { docEvents } : {}),
@@ -160,6 +179,44 @@ export async function handOverBuilt(
   deps.starts.cancel(run.id, answer.refused);
   deps.port.handed(run, result);
   return { kind: 'done' };
+}
+
+/**
+ * The account step for a built run (DOR-5190), once its turn is built and
+ * before the hand-over: the account it goes on, written once; a pinned run
+ * refused; and a room seat on an account that cannot take the turn carried on
+ * in a new chat made now, where it is handed over. A built run never waits for
+ * an account: with none to move to it goes where its caller pointed it, and its
+ * room says what the turn met.
+ */
+async function builtAccount(
+  deps: StartTurnDeps,
+  run: TurnRun,
+  start: StartPayload,
+  now: number
+): Promise<
+  | { run: TurnRun; go: { accountRef?: string }; seedContext?: string }
+  | Extract<AccountVerdict, { refuse: unknown }>
+> {
+  if (run.origin === null) return { run, go: {} };
+  const facts = await accountFactsOf(deps, run, start);
+  const verdict = accountVerdictOf(deps, { ...run, origin: run.origin }, start, facts, now);
+  if ('refuse' in verdict) return verdict;
+  if ('continueIn' in verdict) {
+    const moved = await continueRunElsewhere(deps, run, verdict.continueIn);
+    return moved
+      ? {
+          run: moved.run,
+          go: { accountRef: verdict.continueIn.to.id },
+          ...(moved.seedContext !== undefined ? { seedContext: moved.seedContext } : {}),
+        }
+      : { run, go: {} };
+  }
+  if ('wait' in verdict) {
+    return { run, go: start.accountHint !== undefined ? { accountRef: start.accountHint } : {} };
+  }
+  goOnAccount(deps, run, verdict);
+  return { run, go: verdict.accountRef !== undefined ? { accountRef: verdict.accountRef } : {} };
 }
 
 /** Kept in a run's `ending_detail` when nobody can know whether its turn ran (§7.3). */

@@ -10,7 +10,7 @@
  * mutation's variables only while the request is out: each mutation is reset
  * the moment it settles and kept for no time after (`gcTime: 0`), so the
  * mutation cache drops it, password and all. Read only at this
- * computer and never over Wi-Fi, where the server refuses every passkey route
+ * computer and never over the network, where the server refuses every passkey route
  * anyway.
  *
  * @module features/web-access/model/use-approval-passkeys
@@ -54,7 +54,7 @@ function sentenceOf(error: unknown): string {
 /**
  * Read and change the approvals passkeys.
  *
- * @param enabled - Whether to read them: linked, at this computer, not over Wi-Fi.
+ * @param enabled - Whether to read them: linked, at this computer, not over the network.
  */
 export function useApprovalPasskeys(enabled: boolean): ApprovalPasskeys {
   const transport = useTransport();

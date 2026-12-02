@@ -21,7 +21,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { mockInterruptReceipt } from '@dorkos/test-utils';
-import type { RuntimeCapabilities, SseResponse } from '@dorkos/shared/agent-runtime';
+import type { RuntimeCapabilities, LockHolder } from '@dorkos/shared/agent-runtime';
 import { COMMAND_INTENT_REQUEST_TIMEOUT_MS } from '@dorkos/shared/command-intents';
 
 // The neutral context bag is assembled from the real filesystem (git status);
@@ -46,7 +46,7 @@ const QUEUE_WAIT_MS = 30;
 
 let lockManager: SessionLockManager;
 /** The lifecycle each successful acquisition installed, newest last. */
-let holders: Array<SseResponse & Partial<LockActivity>>;
+let holders: Array<LockHolder & Partial<LockActivity>>;
 
 /** A promise plus the function that resolves it. */
 function gate(): { wait: Promise<void>; open: () => void } {

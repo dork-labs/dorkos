@@ -30,7 +30,7 @@ const authRequiredListeners = new Set<Listener>();
 /**
  * How the server said to sign in: this DorkOS's own form, a DorkOS account
  * (`signInWith: 'dorkos'` on the `401`, a person's own DorkOS in the cloud),
- * or, over Wi-Fi, a one-time code from the computer DorkOS runs on
+ * or, over the network, a one-time code from the computer DorkOS runs on
  * (`signInWith: 'wifi-code'`, DOR-4744).
  */
 export type SignInWith = 'password' | 'dorkos' | 'wifi-code';

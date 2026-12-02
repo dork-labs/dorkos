@@ -90,6 +90,26 @@ export async function openTurnOrSkip(
 }
 
 /**
+ * What a turn does when its binding's lease is lost mid-turn (revoked, expired,
+ * a new owner): log it and end the turn's tool lifetime, as Doe aborts its turn.
+ * A DorkOS tool call held for a person's yes then ends, hands its delivery claim
+ * back, and a later yes runs nothing past the listener's bearer check (spec
+ * `computer-side-starts-alone` §5.1, C10-5c; Security's H1).
+ *
+ * @param label - The runtime's log prefix.
+ * @param endTools - Ends the turn's tool lifetime (its tool-turn context's `close`).
+ */
+export function endToolsOnLeaseLoss(
+  label: string,
+  endTools: () => void
+): (loss: ConnectorLeaseLoss) => void {
+  return (loss) => {
+    logger.warn(`${label} Connections lease lost; its tools end`, loss);
+    endTools();
+  };
+}
+
+/**
  * Start the lease supervisor that keeps an opened binding alive for its turn.
  *
  * @param tools - The server's connector runtime tools.

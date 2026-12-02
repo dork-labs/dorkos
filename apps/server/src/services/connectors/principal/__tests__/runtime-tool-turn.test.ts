@@ -113,6 +113,18 @@ describe('live runtime tool caller', () => {
     );
   });
 
+  // Whether anybody is there to answer decides if a DorkOS tool holds (C10-5b):
+  // a fact that does not say so plainly is no fact.
+  it.each([
+    ['missing', undefined],
+    ['not a boolean', 'false'],
+  ])('refuses facts whose unattended is %s', async (_case, unattended) => {
+    const f = await fixture();
+    const caller = await f.service.resolveToolTurn(f.principal);
+    f.facts = { ...f.facts!, unattended } as unknown as typeof f.facts;
+    expect(() => caller.read()).toThrow(RuntimeToolContextUnavailableError);
+  });
+
   it('refuses a connection-only owner without eagerly reading tools during open', async () => {
     const f = await fixture();
     const opened = await f.service.openTurn(f.input, { isCurrent: () => true });

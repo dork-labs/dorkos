@@ -1,8 +1,6 @@
 {
   "waits-to-move-count": 0,
   "no-operation": {
-    "browser-viewer-methods.ts#closeBrowserViewer": "DELETE /browser-viewers/*",
-    "browser-viewer-methods.ts#subscribeBrowserViewer": "POST /browser-viewers",
     "cloud-methods.ts#cancelHostedCommunityMove": "POST /cloud/communities/moves/*/cancel",
     "cloud-methods.ts#checkHostedCommunityMoveRoom": "GET /cloud/communities/moves/room",
     "cloud-methods.ts#dismissCloudCreditsNotice": "POST /cloud/credits/notices/dismiss",
@@ -138,6 +136,8 @@
     "browser-viewer-controls.ts#pasteBrowserViewerText": "asks for no cache, with its own viewer headers and timeout",
     "browser-viewer-controls.ts#sendBrowserViewerInput": "asks for no cache, with its own viewer headers and timeout",
     "browser-viewer-controls.ts#takeBrowserViewerControl": "asks for no cache, with its own viewer headers and timeout",
+    "browser-viewer-methods.ts#closeBrowserViewer": "asks for no cache, with its own viewer headers and timeout",
+    "browser-viewer-methods.ts#subscribeBrowserViewer": "asks for no cache, with its own viewer headers and timeout",
     "canvas-doc-methods.ts#getCanvasEventReceipt": "sends its own generation header and runs with no timeout",
     "canvas-doc-methods.ts#ingestCanvasEvent": "sends its own generation header and runs with no timeout",
     "cloud-methods.ts#getHostedCommunityClaimLink": "asks the browser not to cache the answer",

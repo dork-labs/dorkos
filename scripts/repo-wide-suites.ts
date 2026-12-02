@@ -58,6 +58,8 @@ export const REPO_WIDE_SUITES = [
   '__tests__/check-test-ratio.test.ts',
   // Reads apps/server/src/services and the turn port's baseline (DOR-5232).
   '__tests__/check-turn-port-boundary.test.ts',
+  // Imports check-vocab-gate.ts, which reads ci/space-server.env as it loads (DOR-5598).
+  '__tests__/check-vocab-gate-code-prose.test.ts',
   '__tests__/check-vocab-gate-voice.test.ts',
   '__tests__/check-vocab-gate.test.ts',
   '__tests__/ci-apt-resilience.test.ts',
@@ -184,6 +186,7 @@ export const HERMETIC_SUITES = [
   '__tests__/scripts-block-not-versions.test.ts',
   '__tests__/shell-suite-parity.test.ts',
   '__tests__/space-runtime-packages.test.ts',
+  '__tests__/staged-lint-check.test.ts',
   '__tests__/turbo-affected-base-pinned.test.ts',
   '__tests__/turbo-build-cache-restore.test.ts',
   '__tests__/unit-shard-workdivision.test.ts',

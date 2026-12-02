@@ -244,8 +244,8 @@ export interface PermissionModeDescriptor {
   native?: string;
 }
 
-/** Minimal response interface for session locking — only needs close event detection. */
-export interface SseResponse {
+/** Whoever holds a session lock, whatever carries it: the lock ends when it closes (DOR-2346). */
+export interface LockHolder {
   on(event: 'close', cb: () => void): void;
 }
 
@@ -1370,7 +1370,7 @@ export interface MessageOpts extends SessionSettings {
    */
   continuationHold?: true;
   /**
-   * A mark this turn carries, apart from any ceiling: a spin-off's Wi-Fi hold
+   * A mark this turn carries, apart from any ceiling: a spin-off's network hold
    * reaching the room seat it reports to (DOR-3561), or, with DOR-3858's boot
    * flag on, a message from someone other than the owner in a bound chat or a
    * room. Recorded on the turn's level, so every raise gate refuses the
@@ -2400,13 +2400,13 @@ export interface AgentRuntime {
    *
    * @param sessionId - Session to lock
    * @param clientId - Identifying string for the lock holder
-   * @param res - SSE response to release the lock when the connection closes
+   * @param res - The holder; the lock is released when it closes, whatever carries it
    * @param token - Optional per-acquisition identity. When threaded into
    *   {@link releaseLock}, release is token-matched so a stale releaser from a
    *   superseded same-client turn cannot drop a newer lock.
    * @returns true if the lock was acquired, false if already held by another client
    */
-  acquireLock(sessionId: string, clientId: string, res: SseResponse, token?: symbol): boolean;
+  acquireLock(sessionId: string, clientId: string, res: LockHolder, token?: symbol): boolean;
 
   /**
    * Take a session for a turn the AGENT started, under the reserved
@@ -2430,7 +2430,7 @@ export interface AgentRuntime {
    * @param token - Per-acquisition identity, threaded into {@link releaseLock}
    * @returns True when the lock was taken
    */
-  acquireRuntimeLock?(sessionKey: string, res: SseResponse, token?: symbol): boolean;
+  acquireRuntimeLock?(sessionKey: string, res: LockHolder, token?: symbol): boolean;
 
   /**
    * Release the lock held by a specific client. No-op if not locked by that

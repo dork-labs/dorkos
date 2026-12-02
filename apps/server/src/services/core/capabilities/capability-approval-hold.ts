@@ -300,12 +300,17 @@ export async function awaitCapabilityApproval(
   const claimed = hold.approvals.claimVerdictDelivery(payload.approvalId);
 
   let outcome: ApprovalDecisionOutcome = 'timeout';
+  let owed = false;
   try {
     outcome = await hold.approvals.awaitDecision(payload.approvalId, {
       timeoutMs: capMs,
       ...(hold.signal ? { signal: hold.signal } : {}),
     });
-    return outcome;
+    // The answer landed, but the call already ended (a stop, a lost binding):
+    // nothing may resume past it, so the answer is still owed. The caller gets
+    // the poll payload and the claim goes back (C10-5c; Security's H1).
+    owed = (outcome === 'granted' || outcome === 'denied') && hold.signal?.aborted === true;
+    return owed ? 'timeout' : outcome;
   } finally {
     // An ending this call REPORTS is delivered by its own return value, so the
     // claim stays spent. Only `timeout` leaves the answer still owed: the window
@@ -318,7 +323,7 @@ export async function awaitCapabilityApproval(
     // and dropped the notice, and no second broadcast was ever coming — so
     // releasing invited a delivery nothing would trigger, while the caller went
     // on to report the ending itself.
-    if (claimed && outcome === 'timeout') {
+    if (claimed && (outcome === 'timeout' || owed)) {
       hold.approvals.releaseVerdictDelivery(payload.approvalId);
     }
     if (emitted) pushHoldResolved(hold.session, payload.approvalId, outcome);

@@ -22,7 +22,6 @@ import { nameForAgents } from './room-context.js';
 import { configManager } from '../core/config-manager.js';
 import { readOperatorDisplayName } from '../core/config/operator-display-name.js';
 import { readOperatorTimeZone } from '../core/config/operator-time-zone.js';
-import { runtimeRegistry } from '../core/runtime-registry.js';
 import { watchRoomAwaiting } from './awaiting/room-awaiting.js';
 import type { ReadCursorService } from '../core/read-cursor-service.js';
 import { roomReadCursors } from './service/room-audience.js';
@@ -69,7 +68,7 @@ import { getRoomSeatMover } from './reseat/create-seat-mover.js';
 import { roomOutsidersReader } from './reseat/room-outsiders.js';
 import { clearStaleReceipts } from './receipts/turn-receipts.js';
 import { lastPersonSignalAt, WelcomeBackGreeter } from './welcome-back/greeter.js';
-import { createSessionWorkSource } from './welcome-back/work-source.js';
+import { createSessionWorkSource, type RecentChats } from './welcome-back/work-source.js';
 import { setRoomSeatRoutes } from '../session/chat-messages/chat-message-current.js';
 
 /** The wired rooms subsystem. */
@@ -447,6 +446,11 @@ export function createRoomSubsystem(opts: {
   runtimePrincipalCurrent?: (proof: ServerPrincipalProof) => boolean;
   mirrorAccess?: RoomMirrorAccess;
   mirrorWrites?: RoomMirrorWritePolicy;
+  /**
+   * The newest chats in some agents' folders, read through the runtimes' own
+   * list reads (welcome back). The server's startup hands it in; absent, none.
+   */
+  recentChats?: RecentChats;
   createMirrorRuntime?: (deps: {
     store: RoomStore;
     authors: AuthorRegistry;
@@ -709,9 +713,8 @@ export function createRoomSubsystem(opts: {
     work: createSessionWorkSource({
       store,
       authors,
-      // Read per call: a runtime registered after boot (an OpenCode sidecar
-      // that came up late) has sessions that count too.
-      runtimes: () => runtimeRegistry.listRuntimes(),
+      // Handed in at startup: a chat list read, not turn code. None, no news.
+      recentChats: opts.recentChats ?? (() => Promise.resolve([])),
     }),
     // The ordinary guarded path, deliberately — a welcome-back line is a post
     // like any other, so membership, the cascade stamp and the turn budget

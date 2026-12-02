@@ -434,6 +434,11 @@ for (const [match, miss] of [
     'apps/server/src/lib/secret-store/extension-secrets.ts',
     'apps/server/src/lib/secret-store-notes/extension-secrets.ts',
   ],
+  // The one rule for what widens a chat route (DOR-4978, A1 ruling R6).
+  [
+    'apps/server/src/lib/relay/chat-route-widening.ts',
+    'apps/server/src/lib/relayx/chat-route-widening.ts',
+  ],
   // C5 (DOR-5457): visibility homes. Whose browser an agent may use, and who sees which chats.
   [
     'apps/server/src/services/core/browser-registry/owner/owner-scope-resolver.ts',

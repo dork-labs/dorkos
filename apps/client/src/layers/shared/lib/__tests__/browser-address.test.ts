@@ -285,7 +285,7 @@ describe('isThisAppsAddress', () => {
     expect(isThisAppsAddress('http://localhost.:5173/', local)).toBe(false);
   });
 
-  it('knows this server’s own tunnel, Wi-Fi and hub addresses from a local page', () => {
+  it('knows this server’s own tunnel, network and hub addresses from a local page', () => {
     for (const src of [
       'https://box.tail.ts.net/api/health',
       'http://192.168.1.20:4242/',

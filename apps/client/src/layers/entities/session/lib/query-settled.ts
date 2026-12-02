@@ -25,7 +25,7 @@
  * ## `paused` counts as SETTLED, and that is a decision
  *
  * A paused query resumes only when the BROWSER changes its mind about the
- * network — and this server is not on the internet. Dropped wifi is not a
+ * network — and this server is not on the internet. A dropped network is not a
  * reason to stop asking localhost, which is the ruling `entities/config`'s
  * `useConfig` already made for itself in so many words. So a paused query is
  * not "about to answer": it is waiting on a signal that has nothing to do with

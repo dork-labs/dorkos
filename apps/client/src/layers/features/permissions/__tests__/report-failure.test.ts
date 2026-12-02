@@ -8,7 +8,7 @@ import { reportPermissionFailure } from '../lib/report-failure';
 afterEach(() => vi.clearAllMocks());
 
 describe('reportPermissionFailure', () => {
-  it('adds no red toast for a Wi-Fi refusal, which the app already says calmly (DOR-3037)', () => {
+  it('adds no red toast for a network refusal, which the app already says calmly (DOR-3037)', () => {
     const refusal = Object.assign(new Error('Raising permissions works only at this computer.'), {
       status: 403,
       code: 'not_from_wifi',

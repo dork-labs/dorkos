@@ -68,6 +68,7 @@ import {
   NO_ACCOUNT_LEDGER,
   type ResolvedAccountFactsQuestion,
   type TurnAccountFacts,
+  type ContinueChatRequest,
 } from '@dorkos/shared/turn-account';
 import { chatClientId } from '@dorkos/shared/chat-client-id';
 import { parseDorkReference } from '@dorkos/shared/dork-ref';
@@ -133,6 +134,12 @@ export interface ComputerTurnPortDeps {
    * subscription, so without the check nothing moves.
    */
   billsPerToken?: () => boolean;
+  /**
+   * Make the new chat an agent's run goes on in when its chat's account is out
+   * (DOR-5190, `continueOnAccount` in `session/fleet`); startup wires it.
+   * Without it nothing continues elsewhere.
+   */
+  continueChat?: (request: ContinueChatRequest) => Promise<string>;
   /** The runtime a chat runs on; without it "Stop all background work" is `unsupported`. */
   runtimeOf?: (sessionId: string) => Promise<Pick<AgentRuntime, 'stopBackgroundWork'>>;
 }
@@ -429,9 +436,10 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
       try {
         // A start that names no runtime or folder runs where its chat or agent does.
         const agentPath =
-          question.agentId !== undefined
+          question.agentPath ??
+          (question.agentId !== undefined
             ? deps.meshCore()?.getProjectPath(question.agentId)
-            : undefined;
+            : undefined);
         const cwd = question.cwd ?? agentPath;
         const runtime =
           question.runtime ??
@@ -442,6 +450,15 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
         return await deps.accountFacts({ ...question, cwd, runtime }, liveRunsOn);
       } catch {
         return NO_ACCOUNT_LEDGER;
+      }
+    },
+    async continueChat(request) {
+      if (!deps.continueChat) return { refused: 'not_supported' };
+      try {
+        return { sessionId: await deps.continueChat(request) };
+      } catch (err) {
+        const code = (err as { code?: unknown }).code;
+        return { refused: typeof code === 'string' ? code : 'not_started' };
       }
     },
   };

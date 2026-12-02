@@ -62,6 +62,12 @@
       "reason": "Names Wi-Fi as one of the networks the access switch covers, beside a wired cable and a VPN such as Tailscale (DOR-5135). It is the real wireless network, not the old name for the feature."
     },
     {
+      "path": "apps/client/src/layers/features/settings/ui/lan-access/LanAccessSection.tsx",
+      "terms": ["wi-fi"],
+      "contains": "(Wi-Fi, a wired cable, or a VPN such as Tailscale)",
+      "reason": "The section's TSDoc names Wi-Fi as one of the networks the access switch covers, beside a wired cable and a VPN (DOR-5598). It is the real wireless network, not the old name for the feature."
+    },
+    {
       "path": "apps/client/src/layers/features/dashboard-sidebar/ui/SidebarSearchPill.tsx",
       "terms": ["conversation"],
       "contains": "Find a conversation",
@@ -1204,6 +1210,12 @@
       "path": "apps/server/src/services/relay/chat-routes/chat-route-words.ts",
       "terms": ["connection"],
       "contains": "That connection doesn’t exist.",
+      "reason": "The chat route writes (A1 ruling R6, DOR-4978): a Telegram, Slack or webhook hookup is a connection, the Connections-domain noun the app uses, not network health."
+    },
+    {
+      "path": "apps/server/src/services/relay/chat-routes/chat-route-words.ts",
+      "terms": ["connection"],
+      "contains": "A chat route keeps its connection and chat kind.",
       "reason": "The chat route writes (A1 ruling R6, DOR-4978): a Telegram, Slack or webhook hookup is a connection, the Connections-domain noun the app uses, not network health."
     }
   ]

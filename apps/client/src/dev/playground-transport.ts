@@ -332,7 +332,7 @@ export function createPlaygroundTransport(): Transport {
       if (prop === 'getRemoteAccessReport') {
         return async () => playgroundRemoteReport;
       }
-      // Wi-Fi access is a switch the playground can flip too; `null` is not a
+      // Network access is a switch the playground can flip too; `null` is not a
       // status, and the card reads its addresses off one.
       if (prop === 'getLanAccess' || prop === 'setLanAccess') {
         return async (enabled?: boolean) => ({
