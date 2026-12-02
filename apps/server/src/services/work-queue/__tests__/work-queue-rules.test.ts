@@ -17,6 +17,7 @@ vi.mock('../../../lib/logger.js', () => ({
 }));
 vi.mock('../../runtimes/claude-code/accounts/account-login-metadata.js', () => ({
   mayAutoPickClaudeRoot: () => true,
+  claudeRootBillsOwnPlan: () => true,
 }));
 
 /** An account's usage at one share of its weekly window. */
