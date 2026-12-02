@@ -138,10 +138,11 @@ export function isMainAccount(
  * nearly out, and not the main sign-in unless `mainForAgents` allows it.
  *
  * @param row - The ranked account.
- * @param mainForAgents - Whether the main sign-in may be picked; `true` for a
+ * @param mainForAgents - Whether the main sign-in may be picked: `true` for a
  *   person's own choice, the person's setting for an agent's or DorkOS's.
+ *   Required, so no caller reaches the main sign-in by leaving it out.
  */
-export function canTakeWork(row: RankedAccount, mainForAgents = true): boolean {
+export function canTakeWork(row: RankedAccount, mainForAgents: boolean): boolean {
   // Sign-in is judged where the pick is made (a person may choose a signed-out
   // account, nothing picks one on its own), so it is left out of the room here.
   const { signedOut: _signedOut, ...signedIn } = row;
@@ -191,8 +192,9 @@ function usableAgainAt(usage: AccountUsage): string | null {
  * @param seat.runtime - The seat's runtime; a move never crosses runtimes.
  * @param seat.currentAccountId - The account the seat runs on now, or `null` when unknown.
  * @param opts.keptOut - `true` only when a person named the one account in `ranking`.
- * @param opts.mainForAgents - Whether the main sign-in may be picked: `true` (the default) for a
- *   person's own move, the person's `runtimes.agentsUseMainSignIn` for an agent's or DorkOS's.
+ * @param opts.mainForAgents - Whether the main sign-in may be picked: `true` for a person's own
+ *   move, the person's `runtimes.agentsUseMainSignIn` for an agent's or DorkOS's. Required, so
+ *   no caller reaches the main sign-in by leaving it out.
  * @returns The account to move to; or, when none qualifies, the earliest time
  *   any account the move could use (the seat's own included) is usable again,
  *   `null` when no reset time is known.
@@ -203,14 +205,14 @@ export function pickReseatAccount(
   opts: {
     keptOut?: boolean;
     signinHealthy?: (root: string) => boolean;
-    mainForAgents?: boolean;
-  } = {}
+    mainForAgents: boolean;
+  }
 ): ReseatPick {
   const candidates = reseatCandidates(ranking, seat.runtime, opts);
   const account = candidates.find(
     (row) =>
       row.id !== seat.currentAccountId &&
-      canTakeWork(row, opts.mainForAgents ?? true) &&
+      canTakeWork(row, opts.mainForAgents) &&
       (opts.keptOut === true || mayAutoPick(row))
   );
   if (account) return { kind: 'move', account };
