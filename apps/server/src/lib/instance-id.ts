@@ -69,23 +69,52 @@ export async function getOrCreateInstanceId(dorkHome: string): Promise<string> {
 }
 
 let creationAllowed = true;
+let unusable = false;
 let processOnlyId: string | undefined;
 
 /**
  * Stop {@link getOrCreateInstanceId} making the file for the rest of this run:
  * the agent id fold calls it when agents were folded with an id that is now
- * missing, so nothing mints a different salt (DOR-5604).
+ * missing or unreadable, so nothing mints a different salt (DOR-5604).
  */
 export function forbidInstanceIdCreation(): void {
   creationAllowed = false;
+  unusable = true;
 }
 
 /**
- * Whether this run found the id missing after agents were folded from it, so
- * the fold is off and connections owned by the old id are paused (DOR-5604).
+ * Whether this run has no usable id: it is missing or can't be read, and it
+ * could not be made, so the agent id fold is off and connections owned by the
+ * id are paused (DOR-5604).
  */
-export function instanceIdMissing(): boolean {
-  return !creationAllowed;
+export function instanceIdUnusable(): boolean {
+  return unusable;
+}
+
+/**
+ * Write a new id over a file that is empty or unreadable, or make a missing
+ * one: the repair the agent id fold runs at boot, and only while no agent has
+ * been folded from the old id, so a new id moves nobody (DOR-5604). A file
+ * that still can't be made (a folder in its place, say) marks the id unusable.
+ *
+ * @param dorkHome - The resolved dorkHome path.
+ * @returns The id now on disk, or `undefined` when none could be written.
+ */
+export async function repairInstanceId(dorkHome: string): Promise<string | undefined> {
+  const found = await readInstanceId(dorkHome);
+  if (found) return found;
+  const filePath = path.join(dorkHome, INSTANCE_ID_FILENAME);
+  const tmp = `${filePath}.${process.pid}.tmp`;
+  try {
+    await fs.mkdir(dorkHome, { recursive: true });
+    await fs.writeFile(tmp, randomUUID(), 'utf8');
+    await fs.rename(tmp, filePath);
+  } catch {
+    await fs.rm(tmp, { force: true }).catch(() => {});
+  }
+  const written = await readInstanceId(dorkHome);
+  if (!written) unusable = true;
+  return written;
 }
 
 /**
@@ -107,5 +136,6 @@ export async function readInstanceId(dorkHome: string): Promise<string | undefin
 /** Let {@link getOrCreateInstanceId} make the file again, and forget this run's id. For tests only. */
 export function resetInstanceIdCreationForTests(): void {
   creationAllowed = true;
+  unusable = false;
   processOnlyId = undefined;
 }

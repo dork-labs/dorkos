@@ -255,6 +255,31 @@ describe('the install id', () => {
     expect(agentIdFoldConfigured()).toBe(false);
     expect(readdirSync(path.join(home, INSTANCE_ID_FILENAME))).toEqual([]);
     expect(db.$client.prepare('SELECT id FROM agents').all()).toEqual([{ id: OLD }]);
+    // The fold is off for want of a usable id, so the person is told (round 4 S-b).
+    expect(installIdMissingNotice()).toEqual({ file: INSTANCE_ID_FILENAME });
+  });
+
+  it('writes an empty id afresh while no agent was folded from it, and says nothing (S-b)', async () => {
+    const { db, home } = world();
+    installAgentIdFold(undefined);
+    writeFileSync(path.join(home, INSTANCE_ID_FILENAME), '');
+    insertAgent(db, OLD, path.join(home, 'support'));
+
+    expect((await foldAgentIdsOnBoot(undefined, { db, dorkHome: home })).folded).toHaveLength(1);
+    expect(readFileSync(path.join(home, INSTANCE_ID_FILENAME), 'utf-8')).not.toBe('');
+    expect(installIdMissingNotice()).toBeUndefined();
+  });
+
+  it('never writes over an empty id once an agent was folded from it, and says so (S-b)', async () => {
+    const { db, home } = world();
+    insertAgent(db, world().fold.newId, path.join(home, 'support'));
+    installAgentIdFold(undefined);
+    writeFileSync(path.join(home, INSTANCE_ID_FILENAME), '');
+
+    expect((await foldAgentIdsOnBoot(undefined, { db, dorkHome: home })).folded).toEqual([]);
+    await getOrCreateInstanceId(home);
+    expect(readFileSync(path.join(home, INSTANCE_ID_FILENAME), 'utf-8')).toBe('');
+    expect(installIdMissingNotice()).toEqual({ file: INSTANCE_ID_FILENAME });
   });
 });
 

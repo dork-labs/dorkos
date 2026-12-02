@@ -43,7 +43,7 @@ function rows() {
 }
 
 describe('the missing install id notice', () => {
-  it('tells the person once which file to put back', async () => {
+  it('tells the person once which file to restore', async () => {
     forbidInstanceIdCreation();
 
     raiseInstallIdMissing();
@@ -54,9 +54,11 @@ describe('the missing install id notice', () => {
 
     expect(rows()).toHaveLength(1);
     expect(rows()[0]!.title).toBe(
-      'Some agents and connections are paused: a DorkOS file is missing.'
+      'Some agents and connections are paused: a DorkOS file is missing or can’t be read.'
     );
-    expect(rows()[0]!.body).toContain(INSTANCE_ID_FILENAME);
+    expect(rows()[0]!.body).toBe(
+      `Restore ${INSTANCE_ID_FILENAME} to the DorkOS data folder, then restart. No backup? Ask for help.`
+    );
   });
 
   it('says nothing while the id is there', async () => {

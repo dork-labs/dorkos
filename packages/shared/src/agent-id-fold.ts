@@ -36,6 +36,17 @@ let foldOnThisInstall: ((id: string) => string) | undefined;
 /** Old names that are still an agent's own id: a fold that could not happen. */
 let liveOldNames: ReadonlySet<string> = new Set();
 
+/** Bumped whenever what the fold answers changes, so a cache of its answers can tell. */
+let generation = 0;
+
+/**
+ * Which version of the fold's answers is current: it changes when the fold is
+ * installed or the live old names change, so a cache keyed by it stays true.
+ */
+export function agentIdFoldGeneration(): number {
+  return generation;
+}
+
 /**
  * Install the fold. Called once by `configureAgentIdFold`; `undefined` removes
  * it (tests only).
@@ -45,6 +56,7 @@ let liveOldNames: ReadonlySet<string> = new Set();
 export function installAgentIdFold(fold: ((id: string) => string) | undefined): void {
   foldOnThisInstall = fold;
   liveOldNames = new Set();
+  generation += 1;
 }
 
 /**
@@ -57,6 +69,7 @@ export function installAgentIdFold(fold: ((id: string) => string) | undefined): 
  */
 export function keepLiveOldNames(names: Iterable<string>): void {
   liveOldNames = new Set(names);
+  generation += 1;
 }
 
 /** Whether the fold has been installed. */

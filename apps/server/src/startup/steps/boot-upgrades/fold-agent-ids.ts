@@ -42,8 +42,8 @@ import { logger } from '../../../lib/logger.js';
 import { configManager } from '../../../services/core/config-manager.js';
 import {
   forbidInstanceIdCreation,
-  getOrCreateInstanceId,
   readInstanceId,
+  repairInstanceId,
 } from '../../../lib/instance-id.js';
 import { configureAgentIdFold } from '../../../lib/identity/agent-id-fold.js';
 import { appendAuditRow } from '../../../services/audit/audit-append.js';
@@ -111,11 +111,12 @@ export async function foldAgentIdsOnBoot(
 }
 
 /**
- * The install id the fold is salted with. A first start, with no folded agent
- * yet, makes it (never over one that is there). Once an agent's id was folded
- * from it, a missing id is never made again: a new one would fold the same
- * file to another agent, so the fold stays off and nothing else makes one
- * this run either (S-c).
+ * The install id the fold is salted with. While no agent has been folded from
+ * it, a missing, empty or unreadable id is written afresh, as it always was:
+ * a new id moves nobody. Once an agent's id was folded from it, an unusable id
+ * is never made again: a new one would fold the same file to another agent, so
+ * the fold stays off, nothing else makes one this run either (S-c), and the
+ * person is told.
  */
 async function installIdForFold(db: Db, dorkHome: string): Promise<string | undefined> {
   const found = await readInstanceId(dorkHome);
@@ -127,8 +128,7 @@ async function installIdForFold(db: Db, dorkHome: string): Promise<string | unde
     forbidInstanceIdCreation();
     return undefined;
   }
-  await getOrCreateInstanceId(dorkHome);
-  return readInstanceId(dorkHome);
+  return repairInstanceId(dorkHome);
 }
 
 /**

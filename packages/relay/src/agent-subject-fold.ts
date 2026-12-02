@@ -7,10 +7,19 @@
  * @module relay/agent-subject-fold
  */
 import { AGENT_ID_PATTERN } from '@dorkos/shared/dork-ref';
-import { agentIdFoldConfigured, foldAgentId, namesAgent } from '@dorkos/shared/agent-id-fold';
+import {
+  agentIdFoldConfigured,
+  agentIdFoldGeneration,
+  foldAgentId,
+  namesAgent,
+} from '@dorkos/shared/agent-id-fold';
 import { matchesPattern } from './subject-matcher.js';
 
 const AGENT_PREFIX = 'relay.agent.';
+
+/** Each rule pattern's folded form, for the fold generation in {@link cachedAt}. */
+const cache = new Map<string, string | null>();
+let cachedAt = -1;
 
 /**
  * The pattern with its last token folded, when it names an agent by an old
@@ -19,10 +28,22 @@ const AGENT_PREFIX = 'relay.agent.';
  */
 function foldedPattern(pattern: string): string | null {
   if (!pattern.startsWith(AGENT_PREFIX) || !agentIdFoldConfigured()) return null;
+  // One hash per rule pattern, not per message: kept while the fold's answers stand.
+  const now = agentIdFoldGeneration();
+  if (cachedAt !== now) {
+    cache.clear();
+    cachedAt = now;
+  }
+  const cached = cache.get(pattern);
+  if (cached !== undefined) return cached;
   const last = pattern.slice(pattern.lastIndexOf('.') + 1);
-  if (last === '*' || last === '>' || AGENT_ID_PATTERN.test(last)) return null;
-  const id = foldAgentId(last);
-  return id && namesAgent(last, id) ? pattern.slice(0, pattern.length - last.length) + id : null;
+  let result: string | null = null;
+  if (last !== '*' && last !== '>' && !AGENT_ID_PATTERN.test(last)) {
+    const id = foldAgentId(last);
+    if (id && namesAgent(last, id)) result = pattern.slice(0, pattern.length - last.length) + id;
+  }
+  cache.set(pattern, result);
+  return result;
 }
 
 /**
