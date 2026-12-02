@@ -225,7 +225,7 @@ export function createCanvasDocRouteControlRoutes(
       if (Object.keys(readQuery(c)).length) throw new z.ZodError([]);
       const id = IdSchema.parse(c.req.param('id'));
       const { controls: service, actor } = controls();
-      return c.json(await service.list(id, actor(honoRequestFacts(c))));
+      return c.json(await service.list(id, actor(honoRequestFacts(c), 'read')));
     } catch (error) {
       return failure(c, error);
     }
@@ -239,7 +239,13 @@ export function createCanvasDocRouteControlRoutes(
       const { id, routeId } = params(c);
       const { controls: service, actor } = controls();
       return c.json(
-        await service.review(id, routeId, readJsonBody(c), actor(honoRequestFacts(c)), person)
+        await service.review(
+          id,
+          routeId,
+          readJsonBody(c),
+          actor(honoRequestFacts(c), 'write'),
+          person
+        )
       );
     } catch (error) {
       return failure(c, error);
@@ -280,7 +286,7 @@ export function createCanvasDocRouteControlRoutes(
               id,
               routeId,
               body,
-              actor(who),
+              actor(who, 'write'),
               decided.decision
             );
             auditAllow(decided.decision, id, route, approvalId);
@@ -306,7 +312,7 @@ export function createCanvasDocRouteControlRoutes(
         id,
         routeId,
         readJsonBody(c, { emptyAs: {} }),
-        actor(honoRequestFacts(c)),
+        actor(honoRequestFacts(c), 'write'),
         person
       );
       auditTurnOff(person, id, route, {
