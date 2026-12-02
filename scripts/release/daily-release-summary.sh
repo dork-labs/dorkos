@@ -1,9 +1,10 @@
 # shellcheck shell=bash
 # daily-release-summary.sh — the daily release's step summary (DOR-5123).
-# Sourced by scripts/daily-release.sh for its `summary` subcommand, never run
-# on its own: it uses that file's `err`.
+# Sourced by scripts/daily-release.sh for `summary` and `step-outputs`, never
+# run on its own: it uses that file's `err`, NODE and TOOLS.
 #
 #   scripts/daily-release.sh summary <state.json>
+#   scripts/daily-release.sh step-outputs
 #
 # Renders the step summary from the state the plan job assembled:
 # {live, decision, pick, plan, planExit, planError}. planExit is
@@ -87,4 +88,49 @@ summary() {
         end)
       + (if $s.live then [] else ["", "Writes are off until the repository variable `DAILY_RELEASE_LIVE` is `on` (design build order row 11)."] end)
     | .[]' "$f" || err "could not render the summary"
+}
+
+# step_outputs: the plan job's last step ("Write the step summary"). Goes live
+# only when DAILY_RELEASE_LIVE (LIVE_VAR) is on and this is no rehearsal,
+# renders the summary into GITHUB_STEP_SUMMARY (and the log), and prints the
+# job's outputs: step, version, p, previous, rollback, live, and day (today,
+# UTC: the day a dispatched cut's slot marker names). From the env: DECISION,
+# PICK, P, PLAN_EXIT, VERSION, PREVIOUS, ROLLBACK, LIVE_VAR, REHEARSE and
+# RUNNER_TEMP, which holds the plan step's plan.json and plan.err.
+step_outputs() {
+  local live=false probe plan=null perr='' step version
+  if [ "${LIVE_VAR:-}" = on ]; then
+    # Refuse to go live before the release commit can be written.
+    probe=$("$NODE" "$TOOLS/scripts/release/release-commit.ts" --commit 2>&1 || true)
+    if grep -q 'not wired' <<<"$probe"; then
+      echo "::error::DAILY_RELEASE_LIVE is on, but release-commit.ts --commit is not wired yet. Nothing was written." >&2
+      exit 1
+    fi
+    live=true
+  fi
+  # A rehearsal never goes live, whatever DAILY_RELEASE_LIVE says.
+  [ "${REHEARSE:-}" != true ] || live=false
+  [ "${PLAN_EXIT:-}" = 0 ] && plan=$(cat "$RUNNER_TEMP/plan.json")
+  [ -f "$RUNNER_TEMP/plan.err" ] && perr=$(head -c 500 "$RUNNER_TEMP/plan.err")
+  jq -n --argjson live "$live" --arg decision "${DECISION:-}" --arg pick "${PICK:-}" \
+    --argjson plan "$plan" --arg exit "${PLAN_EXIT:-}" --arg err "$perr" \
+    '{live: $live, decision: $decision, pick: $pick, plan: $plan,
+      planExit: (if $exit == "" then null else ($exit | tonumber) end), planError: $err}' \
+    >"$RUNNER_TEMP/state.json" || err "could not assemble the state"
+  summary "$RUNNER_TEMP/state.json" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}" >&2
+  step=$(tr '[:upper:]' '[:lower:]' <<<"${DECISION%% *}" | sed 's/^resume$/cut/')
+  version=${DECISION#* }
+  if [ "$step" = cut ] || [ "$step" = rollback ]; then
+    [ "${PLAN_EXIT:-}" = 0 ] && [ -n "${P:-}" ] || step=none
+    version=${VERSION:-}
+  fi
+  [ "$step" = rollback ] && [ -n "${ROLLBACK:-}" ] || ROLLBACK=''
+  case "$step" in cut | rollback | tag | publish | surfaces | homebrew | backmerge | rebackmerge) ;; *) step=none version='' ;; esac
+  echo "step=$step"
+  echo "version=$version"
+  echo "p=${P:-}"
+  echo "previous=${PREVIOUS:-}"
+  echo "rollback=$ROLLBACK"
+  echo "live=$live"
+  echo "day=$(date -u +%F)"
 }

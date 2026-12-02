@@ -33,21 +33,31 @@ version_at() {
   "$GH" api "repos/$REPO/contents/VERSION?ref=$1" --jq '.content | @base64d | gsub("\\s"; "")'
 }
 
-previous_facts() {
-  local v raw newest parents tip at before
-  PREV='' PREV_WHY=''
-  if ! v=$("$NPM" view "$PACKAGE" dist-tags.latest 2>/dev/null) || ! [[ "$v" =~ $SEMVER ]]; then
+# npm_and_tags: NPM_LATEST, npm's latest dorkos (X.Y.Z); TAG_REFS, every
+# refs/tags/v* ref; NEWEST_TAG, the highest vX.Y.Z tag without its v, or
+# nothing. Returns 1 with PREV_WHY naming the read that failed. The dispatch
+# inputs read the same two (scripts/release/daily-release-inputs.sh).
+NPM_LATEST='' TAG_REFS='' NEWEST_TAG=''
+npm_and_tags() {
+  if ! NPM_LATEST=$("$NPM" view "$PACKAGE" dist-tags.latest 2>/dev/null) || ! [[ "$NPM_LATEST" =~ $SEMVER ]]; then
     PREV_WHY='npm latest'
     return 1
   fi
-  PREV=$v
-  # Every vX.Y.Z tag: v<latest> must be one, and none may be newer.
-  if ! raw=$("$GH" api --paginate "repos/$REPO/git/matching-refs/tags/v" --jq '.[].ref') ||
-    ! newest=$(jq -rRs --arg re "$SEMVER" '[split("\n")[] | ltrimstr("refs/tags/v") | select(test($re))]
-      | sort_by(split(".") | map(tonumber)) | last // ""' <<<"$raw"); then
+  if ! TAG_REFS=$("$GH" api --paginate "repos/$REPO/git/matching-refs/tags/v" --jq '.[].ref') ||
+    ! NEWEST_TAG=$(jq -rRs --arg re "$SEMVER" '[split("\n")[] | ltrimstr("refs/tags/v") | select(test($re))]
+      | sort_by(split(".") | map(tonumber)) | last // ""' <<<"$TAG_REFS"); then
     PREV_WHY='tags'
     return 1
   fi
+}
+
+previous_facts() {
+  local v raw newest parents tip at before
+  PREV='' PREV_WHY=''
+  npm_and_tags || return 1
+  v=$NPM_LATEST raw=$TAG_REFS newest=$NEWEST_TAG
+  PREV=$v
+  # Every vX.Y.Z tag: v<latest> must be one, and none may be newer.
   if ! grep -qxF "refs/tags/v$v" <<<"$raw"; then
     PREV_WHY="npm's latest dorkos is $v, but there is no tag v$v"
     return 0

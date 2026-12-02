@@ -292,8 +292,9 @@ check 'hold, cut and advance run past a skipped due' 3 \
   "$(for j in hold cut advance; do key "$(job $j)" if | tr -d '\n' | grep -c "!cancelled() && needs.plan.result == 'success'"; done | paste -sd+ - | bc)"
 # slot-done never runs on a rehearsal (t1g), whatever due says.
 check 'slot-done skips on a rehearsal' "    if: >-
-      !cancelled() && !inputs.rehearse && needs.due.outputs.due == 'true' &&
-      needs.plan.result == 'success' && needs.cut.result != 'failure' && needs.advance.result != 'failure'" "$(key "$(job slot-done)" if)"
+      !cancelled() && !inputs.rehearse && needs.plan.result == 'success' &&
+      ((needs.due.outputs.due == 'true' && needs.cut.result != 'failure' && needs.advance.result != 'failure') ||
+      (github.event_name == 'workflow_dispatch' && needs.plan.outputs.step == 'cut' && needs.cut.result == 'success'))" "$(key "$(job slot-done)" if)"
 check 'inputs.rehearse: the four skips, the rehearse job, the run group and two env lines' 8 "$(count 'inputs\.rehearse' "$(grep -v '^ *#' "$wf")")"
 check 'a rehearsal run has its own run group' $'concurrency:\n  group: daily-release${{ inputs.rehearse && \'-rehearsal\' || \'\' }}\n  cancel-in-progress: false' \
   "$(awk '/^concurrency:$/ {on = 1} on && /^$/ {exit} on' "$wf")"
@@ -343,7 +344,7 @@ check 'no expression inside any run in the workflow' 0 "$(exprs <"$wf")"
 step_run() { awk -v n="      - name: $1" '$0 == n {s = 1; next} s && /^      - / {exit}
   s && /^        run: \|/ {on = 1; next} on && $0 != "" && !/^          / {exit} on {sub(/^          /, ""); print}' "$wf"; }
 mkdir -p "$tmp/planjob/tools/scripts/release" "$tmp/bin"
-printf '#!/usr/bin/env bash\necho "$1" >>"%s/called"\n[ "$1" = decide ] && echo "NONE nothing"\n[ "$1" = summary ] && echo S\nexit 0\n' "$tmp" \
+printf '#!/usr/bin/env bash\ncase "$1" in inputs* | step-outputs) exec bash %s "$@" ;; esac\necho "$1" >>"%s/called"\n[ "$1" = decide ] && echo "NONE nothing"\nexit 0\n' "$SCRIPT" "$tmp" \
   >"$tmp/planjob/tools/scripts/daily-release.sh"
 printf '#!/usr/bin/env bash\necho "usage: release-commit.ts" >&2\nexit 2\n' >"$tmp/bin/node"
 chmod +x "$tmp/bin/node"
@@ -365,7 +366,7 @@ check 'decide: no rehearsal (a cron run): unchanged' '0 facts' "$(decide '' adva
 live() { # <REHEARSE> <LIVE_VAR>: the live output of the summary step
   local rehearse=$1 live_var=$2
   : >"$tmp/o"
-  (cd "$tmp/planjob" && PATH="$tmp/bin:$PATH" REHEARSE=$rehearse LIVE_VAR=$live_var DECISION='NONE nothing' PICK='' P='' PLAN_EXIT='' \
+  (cd "$tmp/planjob" && NODE=$tmp/bin/node REHEARSE=$rehearse LIVE_VAR=$live_var DECISION='NONE nothing' PICK='' P='' PLAN_EXIT='' \
     VERSION='' PREVIOUS=0.141.0 ROLLBACK='' RUNNER_TEMP=$tmp GITHUB_OUTPUT=$tmp/o GITHUB_STEP_SUMMARY=$tmp/s \
     bash "$tmp/summary.sh" >/dev/null 2>&1)
   echo "$? $(sed -n 's/^live=//p' "$tmp/o")"
@@ -373,7 +374,7 @@ live() { # <REHEARSE> <LIVE_VAR>: the live output of the summary step
 check 'plan: DAILY_RELEASE_LIVE=on goes live' '0 true' "$(live false on)"
 check 'plan: a cron run (no inputs) with LIVE on goes live' '0 true' "$(live '' on)"
 check 'plan: a rehearsal with DAILY_RELEASE_LIVE=on stays dry (cut, hold and advance skip)' '0 false' "$(live true on)"
-check 'plan: the live=false line, pinned' '          [ "${REHEARSE:-}" != true ] || live=false' "$(grep -F '|| live=false' "$wf")"
+check 'plan: the live=false line, pinned' '  [ "${REHEARSE:-}" != true ] || live=false' "$(grep -F '|| live=false' "$repo_root/scripts/release/daily-release-summary.sh")"
 
 echo "daily-release rehearsal fixtures: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
