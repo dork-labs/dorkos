@@ -21,19 +21,24 @@ GB=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee # a merge group's base
 QH=ffffffffffffffffffffffffffffffffffffffff # a merge group's head
 NOTES=apps/server/src/services/session/new-since/agent-release-notes.ts
 
-# gh stub. Contents come from $FAKE_TREES/<ref>/<path>: `object` answers
-# "<type>\t<blob>\t<path>", `raw` the bytes, and a missing path is a 404.
+# gh stub. Commits are folders, $FAKE_TREES/<ref>/<path>. git/trees/<ref> and
+# <ref>%3A<folder> answer "<name>\t<mode>\t<type>\t<sha>" per entry (a symlink is
+# 120000, its blob the link text), git/blobs/<sha> the bytes, and a missing
+# commit or folder is a 404. The contents API answers as GitHub does: `raw`
+# follows a symlink, and `object` calls a symlink to a regular file a 'file'
+# with the link's own blob.
 #   FAKE_FILES     the PR's files, "<status>\t<file>\t<previous>" per line
 #   FAKE_AUTHOR, FAKE_TYPE, FAKE_HEAD_REPO, FAKE_HEAD_REF, FAKE_HEAD_SHA,
 #   FAKE_CHANGED   what pulls/<n> answers
 #   FAKE_TAG_REF   what git/ref/tags/v<V> answers ("" is a 404)
 #   FAKE_COMMITS   the merge group's total_commits (compare/<GB>...)
 #   FAKE_GROUPING  main's merge queue grouping_strategy (rules/branches/main)
-#   FAKE_PARENTS, FAKE_PARENT, FAKE_TITLE  what commits/<group head> answers:
-#                  its parent count, first parent and title
+#   FAKE_PARENTS, FAKE_PARENT, FAKE_TITLE, FAKE_GROUP_FILES  what
+#                  commits/<group head> answers: its parent count, first
+#                  parent, title and files (FAKE_FILES unless set)
 #   FAKE_FAIL      a read that answers HTTP 502: files, pull, tag, mergebase
-#                  (any other compare), compare, rules, commit, or
-#                  contents:<path>@<ref>
+#                  (any other compare), compare, rules, commit, blob,
+#                  tree:<ref> or tree:<ref>:<folder>, or contents:<path>@<ref>
 cat >"$tmp/gh" <<'EOF'
 #!/usr/bin/env bash
 printf 'gh %s\n' "$*" >>"$GH_LOG"
@@ -64,13 +69,41 @@ case $url in
     f=$FAKE_TREES/$ref/$path
     [ -e "$f" ] || [ -L "$f" ] || nf
     case $accept in
-      *object*) t=file; [ ! -L "$f" ] || t=symlink
-        printf '%s\t%s\t%s\n' "$t" "$(git hash-object --no-filters "$f")" "$path" ;;
+      *object*) if [ -L "$f" ]; then
+          t=symlink; [ ! -f "$f" ] || t=file
+          printf '%s\t%s\t%s\n' "$t" "$(printf '%s' "$(readlink "$f")" | git hash-object --stdin)" "$path"
+        else printf 'file\t%s\t%s\n' "$(git hash-object --no-filters "$f")" "$path"; fi ;;
       *raw*) cat "$f" ;;
       *) echo "stub gh: no media type for $url" >&2; exit 1 ;;
     esac ;;
   */rules/branches/*) down rules; [ -z "${FAKE_GROUPING-ALLGREEN}" ] || printf '%s\n' "${FAKE_GROUPING-ALLGREEN}" ;;
-  */commits/*) down commit; printf '%s\t%s\t%s\n' "${FAKE_PARENTS:-1}" "${FAKE_PARENT:-$GB}" "${FAKE_TITLE:-chore(release): v1.3.0 (#31)}" ;;
+  */commits/*)
+    down commit
+    jq -n --arg n "${FAKE_PARENTS:-1}" --arg p "${FAKE_PARENT:-$GB}" --arg f "${FAKE_GROUP_FILES-$FAKE_FILES}" \
+      --arg t "${FAKE_TITLE:-chore(release): v1.3.0 (#31)}" '{parents: [range($n | tonumber) | {sha: $p}],
+        commit: {message: ($t + "\n\n* body")}, files: [$f | split("\n")[] | select(length > 0) | split("\t")
+        | {status: .[0], filename: .[1]} + (if (.[2] // "") != "" then {previous_filename: .[2]} else {} end)]}' ;;
+  */git/trees/*)
+    t=${url##*/git/trees/} dir=''
+    ref=${t%%%3A*}
+    [ "$ref" = "$t" ] || { dir=${t#*%3A}; dir=${dir//%2F//}; }
+    down "tree:$ref${dir:+:$dir}"
+    d=$FAKE_TREES/$ref${dir:+/$dir}
+    [ -d "$FAKE_TREES/$ref" ] && [ -d "$d" ] && [ ! -L "$d" ] || nf
+    for e in "$d"/*; do
+      [ -e "$e" ] || [ -L "$e" ] || continue
+      if [ -L "$e" ]; then m='120000 blob' sha=$(printf '%s' "$(readlink "$e")" | git hash-object --stdin)
+      elif [ -d "$e" ]; then m='040000 tree' sha=$(printf '%s' "$e" | git hash-object --stdin)
+      else m='100644 blob'; [ ! -x "$e" ] || m='100755 blob'; sha=$(git hash-object --no-filters "$e"); fi
+      printf '%s\t%s\t%s\t%s\n' "${e##*/}" "${m% *}" "${m#* }" "$sha"
+    done ;;
+  */git/blobs/*)
+    down blob
+    find "$FAKE_TREES" -type f | sort >"$FAKE_TREES.list"
+    f=$(git hash-object --no-filters --stdin-paths <"$FAKE_TREES.list" | paste - "$FAKE_TREES.list" |
+      awk -v s="${url##*/}" '$1 == s { print $2; exit }')
+    [ -n "$f" ] || nf
+    cat "$f" ;;
   */git/ref/tags/*) down tag; [ -n "$FAKE_TAG_REF" ] || nf; printf '%s\n' "$FAKE_TAG_REF" ;;
   */git/tags/*) down tag; printf 'commit\t%s\n' "$TG" ;;
   */compare/"$GB"...*) down compare; echo "${FAKE_COMMITS:-1}" ;;
@@ -154,7 +187,7 @@ fresh() {
   export FAKE_HEAD_REF=release-backmerge/v1.3.0 FAKE_HEAD_SHA=$HD FAKE_TAG_REF=$'tag\t'$AT
   export PR_BASE_REF=main PR_AUTHOR='dorkos-merge-tail[bot]' PR_AUTHOR_TYPE=Bot
   export PR_HEAD_REPO=made-up/repo PR_HEAD_REF=release-backmerge/v1.3.0 PR_HEAD_SHA=$HD
-  unset FAKE_CHANGED FAKE_FAIL FAKE_NPM FAKE_COMMITS FAKE_GROUPING FAKE_PARENTS FAKE_PARENT FAKE_TITLE
+  unset FAKE_CHANGED FAKE_FAIL FAKE_NPM FAKE_COMMITS FAKE_GROUPING FAKE_PARENTS FAKE_PARENT FAKE_TITLE FAKE_GROUP_FILES
   export MERGE_FREEZE=
 }
 

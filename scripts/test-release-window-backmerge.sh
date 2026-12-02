@@ -20,7 +20,10 @@ run pr 31
 check 'the back-merge, proven, passes' 0 "$rc"
 check 'it says what it proved' yes "$(has "$out" "is the merge-tail app's back-merge of v1.3.0")"
 check 'it peels the annotated tag' yes "$(has "$(cat "$GH_LOG")" "git/tags/$AT")"
-check 'it reads files at the tag commit' yes "$(has "$(cat "$GH_LOG")" "CHANGELOG.md?ref=$TG")"
+check 'it reads files at the tag commit' yes "$(has "$(cat "$GH_LOG")" "git/trees/$TG")"
+check 'it reads each file'"'"'s bytes as its tree entry'"'"'s blob' yes "$(has "$(cat "$GH_LOG")" "git/blobs/")"
+check 'it reads no file through the contents API but VERSION for (c)' no \
+  "$(grep -F contents/ "$GH_LOG" | grep -vF 'contents/VERSION?ref=' >/dev/null && echo yes || echo no)"
 check 'it asks npm for the branch version' yes "$(has "$(cat "$GH_LOG")" 'registry.npmjs.org/dorkos/1.3.0')"
 check 'it makes no write call' no "$(grep -qE -- '-X|--method|-f |--field|--input' "$GH_LOG" && echo yes || echo no)"
 check 'it never reads main (no rule 3 for the back-merge)' no "$(has "$(cat "$GH_LOG")" 'ref=main')"
@@ -64,8 +67,8 @@ refused '(a) a fork head' "another repository's branch"
 fresh
 PR_HEAD_REPO='' run pr 31
 refused '(a) a head repository that is gone' "another repository's branch"
-check '(a) refuses having read only VERSION'"'"'s blob' no \
-  "$(grep -F contents/ "$GH_LOG" | grep -vF 'contents/VERSION?ref=' >/dev/null && echo yes || echo no)"
+check '(a) refuses having read only VERSION'"'"'s tree entry' no \
+  "$(grep -E 'contents/|git/blobs/|%3A' "$GH_LOG" >/dev/null && echo yes || echo no)"
 
 # --- (b) only release files ---
 fresh
@@ -192,7 +195,11 @@ fresh
 rm "$FAKE_TREES/$HD/docs/changelog.mdx"
 ln -s ../CHANGELOG.md "$FAKE_TREES/$HD/docs/changelog.mdx"
 run pr 31
-refused '(d) a symlink in place of a release file' "GitHub calls it 'symlink'"
+refused '(d) a symlink in place of a release file' "is not a regular file (its tree entry is '120000 blob"
+fresh
+mv "$FAKE_TREES/$HD/package.json" "$FAKE_TREES/$HD/root.json" && ln -s root.json "$FAKE_TREES/$HD/package.json"
+run pr 31
+refused '(b) a manifest read through a link' "package.json at ${HD:0:12} is not a regular file (its tree entry is '120000 blob"
 fresh
 FAKE_TAG_REF='' run pr 31
 refused '(d) no tag for the version' 'there is no tag v1.3.0'
@@ -204,7 +211,7 @@ PR_HEAD_SHA=$QH run pr 31
 refused 'a head that moved after the event' 'head moved after this run started'
 
 # --- an API read failure refuses, with its own reason (exit 2) ---
-for f in files pull tag mergebase "contents:CHANGELOG.md@$TG" "contents:package.json@$MB" "contents:$NOTES@$HD"; do
+for f in files pull tag mergebase blob "tree:$TG" "tree:$MB" "tree:$HD:${NOTES%/*}"; do
   fresh
   FAKE_FAIL=$f run pr 31
   check "a failed read ($f) is exit 2" 2 "$rc"
@@ -216,8 +223,11 @@ fresh
 FAKE_FAIL=mergebase run pr 31
 check 'a failed merge-base read names it' yes "$(has "$out" 'merge base with main (compare API)')"
 fresh
-FAKE_FAIL="contents:CHANGELOG.md@$TG" run pr 31
-check 'a failed contents read names the file and the ref' yes "$(has "$out" "could not read CHANGELOG.md at ${TG:0:12}")"
+FAKE_FAIL="tree:$TG" run pr 31
+check 'a failed tree read names the file and the ref' yes "$(has "$out" "could not read the git tree for VERSION at ${TG:0:12}")"
+fresh
+FAKE_FAIL=blob run pr 31
+check 'a failed blob read names it' yes "$(has "$out" "(git/blobs API)")"
 fresh
 FAKE_NPM_CODE=503 run pr 31
 check 'an npm outage is exit 2' 2 "$rc"
@@ -234,8 +244,8 @@ check 'a PR that does not change VERSION skips rule 2' 0 "$rc"
 check 'and reads main for rule 3, not the PR' yes "$(has "$(cat "$GH_LOG")" 'contents/VERSION?ref=main')"
 FAKE_FILES=$'modified\tsrc/a.ts\t' PR_AUTHOR=someone run pr 32
 check 'an ordinary PR passes as before' 0 "$rc"
-check 'it reads VERSION'"'"'s blob at the merge base' yes "$(has "$(cat "$GH_LOG")" "contents/VERSION?ref=$MB")"
-check 'and at the head' yes "$(has "$(cat "$GH_LOG")" "contents/VERSION?ref=$HD")"
+check 'it reads VERSION'"'"'s tree entry at the merge base' yes "$(has "$(cat "$GH_LOG")" "git/trees/$MB ")"
+check 'and at the head' yes "$(has "$(cat "$GH_LOG")" "git/trees/$HD ")"
 check 'it reads neither pulls/<n> nor its files' no "$(has "$(cat "$GH_LOG")" 'repos/made-up/repo/pulls/32')"
 
 fresh
@@ -296,7 +306,7 @@ fresh
 put "$GB" VERSION $'1.2.3\n'
 FAKE_COMMITS=1 qrun
 check 'a VERSION-changing group of one, proven, passes' 0 "$rc"
-check 'it proves the PR in the queue too' yes "$(has "$(cat "$GH_LOG")" "CHANGELOG.md?ref=$TG")"
+check 'it proves the PR in the queue too' yes "$(has "$(cat "$GH_LOG")" "git/trees/$TG")"
 check 'it checks the group is alone' yes "$(has "$(cat "$GH_LOG")" "compare/$GB...$QH")"
 fresh
 put "$GB" VERSION $'1.2.3\n'
