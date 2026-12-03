@@ -252,9 +252,8 @@ export class RoomPosting {
        */
       callerSessionId?: string;
       /**
-       * The caller presented a verified agent identity but no session (Codex
-       * and OpenCode over the external server). Its post is read like an own
-       * agent's with an unknown level (DOR-3107), not as a stranger's.
+       * A verified agent made the call. An external call can carry this
+       * identity even when it has no verified chat (DOR-3107).
        */
       callerAgentVerified?: boolean;
     },
@@ -303,7 +302,20 @@ export class RoomPosting {
       room.kind === 'dm' && directChatHoldApplies(author?.kind ?? 'unknown')
         ? 'runtime-default'
         : (known ?? { marks: unknownLevelMarks(vouching, author?.naturalKey) });
-    const { callerSessionId: _caller, callerAgentVerified: _verified, ...rest } = input;
+    const { callerSessionId, callerAgentVerified, ...rest } = input;
+    // A tool reply can beat the first stream frame and onSessionBound. Use
+    // the verified chat only if it already occupies this exact seat. This
+    // supplies the entry's backlink without binding the claim early.
+    let replySession = turn?.sessionId;
+    if (
+      turn &&
+      replySession === undefined &&
+      callerAgentVerified &&
+      callerSessionId &&
+      this.store.getRoomSession(roomId, input.authorId) === callerSessionId
+    ) {
+      replySession = callerSessionId;
+    }
     const replyTo = this.threadForToolPost(roomId, input.replyTo, turn?.entryId);
     const postInput = { ...rest, ...(replyTo !== undefined ? { replyTo } : {}) };
     const entry: PostedEntry = this.post(
@@ -311,24 +323,12 @@ export class RoomPosting {
       viewer,
       {
         ...postInput,
-        // **What a tool post has never carried, and now must** (spec
-        // `tool-only-room-replies` §D8). The turn-text path passes both; a tool
-        // post passed neither, so `sessionId` fell to `null` and the "answers
-        // this" pointer was simply absent. That was survivable while a deliberate
-        // post was rare. Under the flip it is EVERY agent reply in the product:
-        // the room would stop drawing the pointer, and no entry could be traced
-        // back to the session that wrote it.
-        //
-        // Both facts are in hand at write time — the live claim knows the entry it
-        // is answering, and the `(room, agent)` binding is the session that turn
-        // runs on — so they are filled from there rather than trusted from the
-        // caller. Only for a post made INSIDE a turn: a post with no claim behind
-        // it is answering nothing and belongs to no session here.
+        // Only an in-turn post gets answer and chat links (tool-only-room-replies §D8).
         ...(turn !== undefined
           ? {
               // A turn about a room's start answers no entry, so it names none (DOR-4619).
               ...(isRoomStartAnchor(turn.entryId) ? {} : { answersEntryId: turn.entryId }),
-              ...(turn.sessionId !== undefined ? { sessionId: turn.sessionId } : {}),
+              ...(replySession !== undefined ? { sessionId: replySession } : {}),
             }
           : {}),
       },
