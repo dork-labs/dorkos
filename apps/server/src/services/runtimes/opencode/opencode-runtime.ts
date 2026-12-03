@@ -227,7 +227,7 @@ export class OpenCodeRuntime implements AgentRuntime {
   private meshCore: AgentRegistryPort | undefined;
   private readonly commandInputs?: OpenCodeCommandInputReceipts;
 
-  constructor(options: OpenCodeRuntimeOptions) {
+  constructor(private readonly options: OpenCodeRuntimeOptions) {
     this.type = options.runtimeId ?? 'opencode';
     this.runsOnCredits = options.runsOnCredits ?? openCodeRunsOnCredits;
     this.modelDirectory = options.modelDirectory ?? DEFAULT_CWD;
@@ -727,8 +727,8 @@ export class OpenCodeRuntime implements AgentRuntime {
         command
       );
       const { queue, ctx } = tap;
-      subscription = tap.subscription;
-      commandRequest = tap.request;
+      ({ subscription, request: commandRequest } = tap);
+      ctx.onHelperTool = this.options.helperTools?.(sessionId, opts);
 
       turn.phase = 'running';
       connectorRevokeReason = 'runtime_failed';

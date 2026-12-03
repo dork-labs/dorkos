@@ -41,7 +41,7 @@ A tool line names what the tool acted on, not its whole input or output. A web a
 
 A tool can still be running when a reply ends, such as a long command left going in the background. It gets a "began" line then. If DorkOS later sees it finish, a second line says how it went. A tool stopped by an interrupt, or one that finishes while DorkOS is restarting, may never get that second line.
 
-Helpers are the smaller agents an agent can start for part of a job. In DorkOS and Claude Code, every tool a helper uses is recorded too, marked as a helper's. In Codex and OpenCode, the record shows that a helper started, but not each tool it used. Those runtimes don't share that detail with DorkOS yet.
+Helpers are the smaller agents an agent can start for part of a job. The record marks tools that helpers use in DorkOS and Claude Code. When OpenCode runs directly on the computer running DorkOS, completed and failed calls also appear while the helper task is active. For Codex, the record shows when a helper starts.
 
 Chats you start with `claude` or `codex` outside DorkOS never pass through it, so their tools are not recorded.
 

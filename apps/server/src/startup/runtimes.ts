@@ -13,6 +13,7 @@ import { claimReplayIsolation } from '../lib/replay/isolation.js';
 import { reconcileMountTargets } from '../services/runtimes/codex/policy/reconcile-mount-targets.js';
 import { registerComputerRuntime } from './computers.js';
 import { composeOpenCodeSidecarOwnership } from './runtimes/opencode-sidecar.js';
+import { openCodeHelperTools } from './runtimes/opencode-helper-tools.js';
 import { setLiveTaskProbe } from '../services/session/projector/running-tasks.js';
 import type { AgentRuntimeLike } from '@dorkos/relay';
 import type { Db } from '@dorkos/db';
@@ -268,6 +269,7 @@ export async function registerRuntimes(deps: RuntimeStartupDeps): Promise<Regist
           });
           const openCodeRuntime = new OpenCodeRuntime({
             provider: openCodeServerManager,
+            helperTools: openCodeHelperTools,
             // Durable sessionId <-> OpenCode-session-id map on the shared Drizzle
             // handle, so DorkOS-facing ids survive a server restart (DOR-251).
             sessionMap: new OpenCodeSessionMap(db),

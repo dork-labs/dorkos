@@ -10,9 +10,10 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import { agents, auditEvents, type Db } from '@dorkos/db';
 import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
+import { onTestFinished } from 'vitest';
 import { AuditLog } from '../audit-log.js';
 import { AccountIds } from '../account-ids.js';
-import { initAuditTrail } from '../audit-trail.js';
+import { initAuditTrail, resetAuditTrail } from '../audit-trail.js';
 import { recordToolUse, resetRecordedToolCalls } from '../record-tool-use.js';
 import { setAgentHomeRegistry } from '../../core/agent-identity/agent-home.js';
 
@@ -44,6 +45,17 @@ export function setUpAuditTrail(): Db {
   initAuditTrail({
     log: new AuditLog(db),
     accounts: new AccountIds({ db, installId: 'inst-1', readOwnerAccount: () => null }),
+  });
+  return db;
+}
+
+/** Set up an audit trail that releases the database and agent registry when this test ends. */
+export function setUpScopedAuditTrail(): Db {
+  const db = setUpAuditTrail();
+  onTestFinished(() => {
+    resetAuditTrail();
+    setAgentHomeRegistry(undefined);
+    db.$client.close();
   });
   return db;
 }
