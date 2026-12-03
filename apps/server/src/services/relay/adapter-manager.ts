@@ -173,7 +173,7 @@ export interface ActivityEmitter {
 }
 
 /** Dependencies for constructing runtime adapters. */
-export interface AdapterManagerDeps {
+export interface AdapterManagerDeps extends Pick<BindingSubsystemDeps, 'db'> {
   /**
    * Map from runtime type (e.g., `'claude-code'`, `'test-mode'`) to a runtime
    * instance satisfying the minimal `AgentRuntimeLike` contract.
@@ -441,12 +441,11 @@ export class AdapterManager {
    * answers nobody (see {@link BindingSubsystem.init}).
    */
   private async initBindingSubsystem(): Promise<void> {
-    if (!this.deps.relayCore || !this.deps.meshCore) {
-      logger.info('[AdapterManager] no relayCore or meshCore, skipping binding subsystem');
-      return;
-    }
+    if (!this.deps.relayCore || !this.deps.meshCore)
+      return logger.info('[AdapterManager] no relayCore or meshCore, skipping binding subsystem');
 
     this.bindingSubsystem = await BindingSubsystem.init({
+      db: this.deps.db,
       relayCore: this.deps.relayCore,
       meshCore: this.deps.meshCore,
       agentRuntimes: this.agentRuntimes,

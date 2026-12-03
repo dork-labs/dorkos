@@ -254,6 +254,7 @@
       "pulseSchedules",
       "pushSubscriptions",
       "readCursors",
+      "relayBindingSessionMap",
       "relayDeliveryReceipts",
       "relayIndex",
       "relayReceiptObserverOwner",

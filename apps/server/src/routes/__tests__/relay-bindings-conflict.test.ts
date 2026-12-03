@@ -11,7 +11,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { RelayCore } from '@dorkos/relay';
@@ -40,10 +40,7 @@ describe('POST/PATCH /bindings conflict + POST /bindings/:id/move', () => {
   let bindingStore: BindingStore;
   let bindingRouter: BindingRouter;
 
-  beforeEach(async () => {
-    tmpDir = mkdtempSync(join(tmpdir(), 'dorkos-binding-conflict-'));
-    bindingStore = new BindingStore(tmpDir);
-    await bindingStore.init();
+  async function startRouter() {
     bindingRouter = new BindingRouter({
       bindingStore,
       relayCore: createMockRelayCore(),
@@ -52,13 +49,20 @@ describe('POST/PATCH /bindings conflict + POST /bindings/:id/move', () => {
       relayDir: tmpDir,
     });
     await bindingRouter.init();
+  }
+
+  beforeEach(async () => {
+    tmpDir = mkdtempSync(join(tmpdir(), 'dorkos-binding-conflict-'));
+    bindingStore = new BindingStore(tmpDir);
+    await bindingStore.init();
+    await startRouter();
 
     const adapterManager = {
       listAdapters: vi.fn().mockReturnValue([]),
       getAdapter: vi.fn().mockReturnValue({ id: 'tg-bot' }),
       getCatalog: vi.fn().mockReturnValue([]),
       getBindingStore: vi.fn().mockReturnValue(bindingStore),
-      getBindingRouter: vi.fn().mockReturnValue(bindingRouter),
+      getBindingRouter: vi.fn(() => bindingRouter),
       getMeshCore: vi.fn().mockReturnValue({ getProjectPath: () => '/proj/agent-a' }),
     } as unknown as AdapterManager;
 
@@ -120,17 +124,14 @@ describe('POST/PATCH /bindings conflict + POST /bindings/:id/move', () => {
       .send({ adapterId: 'tg-bot', agentId: 'agent-a', chatId: '123' });
     const bindingId = created.body.binding.id as string;
 
-    // Force a session mapping to exist for this binding (as a real inbound
-    // message would create), so we can assert it's gone after the move.
-    await bindingRouter.testBinding(bindingId); // sanity: binding resolves
-    const sessionMapPrivate = bindingRouter as unknown as {
-      sessionMap: Map<string, { sessionId: string; lastActivityAt: number }>;
-    };
-    sessionMapPrivate.sessionMap.set(`${bindingId}:chat:123`, {
-      sessionId: 'stale-session',
-      lastActivityAt: Date.now(),
-    });
-    expect(bindingRouter.getSessionsByBinding(bindingId)).toHaveLength(1);
+    // Reopen a mapping written by the previous router layout.
+    await bindingRouter.shutdown();
+    const sessionsFile = join(tmpDir, 'sessions.json');
+    writeFileSync(sessionsFile, JSON.stringify([[`${bindingId}:chat:123`, 'stale-session']]));
+    await startRouter();
+    expect(bindingRouter.getSessionsByBinding(bindingId)).toMatchObject([
+      { sessionId: 'stale-session' },
+    ]);
 
     const moved = await request(fixtureServer)
       .post('/api/relay/bindings/widenings')
@@ -140,6 +141,7 @@ describe('POST/PATCH /bindings conflict + POST /bindings/:id/move', () => {
     expect(bindingStore.getAll()).toHaveLength(1); // still one row, same id
 
     expect(bindingRouter.getSessionsByBinding(bindingId)).toHaveLength(0);
+    expect(JSON.parse(readFileSync(sessionsFile, 'utf8'))).toEqual([]);
   });
 
   it('move on an unknown binding id 404s', async () => {

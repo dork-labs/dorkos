@@ -1,6 +1,6 @@
 import { writeSessionSettings } from './runtime-seam/save-session-settings.js';
 import type { PersonDraftWitness } from './runtime-seam/person-draft-settings.js';
-import { bindSessionWrite } from './runtime-seam/bind-session-write.js';
+import { bindSessionWrite, type BindingBirth } from './runtime-seam/bind-session-write.js';
 import { writeNativeSession } from './runtime-seam/native-session-write.js';
 import {
   snapshotSessionBirth,
@@ -328,11 +328,12 @@ export class RuntimeRegistry {
     runtime: string,
     origin: TurnOrigin,
     agentPath?: string,
-    birth?: SessionBirthWriteContext,
+    birth?: BindingBirth,
     draft?: PersonDraftWitness
   ): Promise<boolean> {
     const db = this.requireDb('persistSessionRuntime');
-    const [preparedBirth, preparedDraft] = [snapshotSessionBirth(birth), structuredClone(draft)];
+    const preparedBirth = birth?.kind === 'relay-binding' ? birth : snapshotSessionBirth(birth);
+    const preparedDraft = structuredClone(draft);
     const required = this.requiredLaunches().forSession(sessionId);
     if (required && required.destinationSessionId !== sessionId)
       throw new RequiredSessionIdentityError('Recovery alias requires its canonical chat.');
@@ -342,10 +343,9 @@ export class RuntimeRegistry {
     // Read unconditionally rather than only for a row that turns out to be new:
     // the INSERT is what decides that, and it cannot await mid-statement.
     const agent = await readAgentExecutionDefaults(agentPath);
-    // Asked once, here, and handed down to both branches of the statement —
-    // they honour different halves of the same answer.
     const seedPolicy = permissionSeedForOrigin(origin);
     const seed = this.seedForNewRow(runtime, { agent, seedPolicy });
+    const configuredMode = seedPolicy === 'configured-stop' ? seed.permissionMode : undefined;
     return bindSessionWrite(
       db,
       sessionId,
@@ -353,10 +353,7 @@ export class RuntimeRegistry {
       origin,
       agentPath,
       seed,
-      this.claimedPermissionMode(
-        runtime,
-        seedPolicy === 'configured-stop' ? seed.permissionMode : undefined
-      ),
+      this.claimedPermissionMode(runtime, configuredMode),
       required?.id,
       preparedBirth,
       preparedDraft

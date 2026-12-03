@@ -175,6 +175,7 @@ export async function startRelayAdapters(
           [relayAgentRuntime.type, runtimeRegistry.get(relayAgentRuntime.type)],
         ]),
         traceStore,
+        db,
         taskStore: taskStore,
         // A scheduled run that took the relay path is the ordinary case once an
         // adapter is connected, and until DOR-1580 it was the case where

@@ -11,19 +11,16 @@
  * outgoing subject. No adapter class is referenced by name in dispatch logic —
  * adding a new runtime adapter does not require changes to this file.
  *
- * Persists the session map to `{relayDir}/sessions.json` for recovery
- * across restarts.
+ * Persists the local session map alongside its runtime ownership for recovery.
  *
  * @module services/relay/binding-router
  */
 import { join as pathJoin } from 'node:path';
-import { readFile } from 'node:fs/promises';
-import { writeFileAtomic } from '@dorkos/shared/atomic-write';
+import type { Db } from '@dorkos/db';
 import type { RelayEnvelope } from '@dorkos/shared/relay-schemas';
 import type { AdapterBinding } from '@dorkos/shared/relay-schemas';
 import type { BindingTestResult } from '@dorkos/shared/relay-schemas';
 import type { RelayFlowEvent } from '@dorkos/shared/relay-schemas';
-import type { StandardPayload } from '@dorkos/shared/relay-schemas';
 import type { PermissionMode } from '@dorkos/shared/schemas';
 import type {
   ChatNoticeReason,
@@ -37,10 +34,10 @@ import { runtimeSessionSubject, legacyAgentSubject } from '@dorkos/relay';
 import { isDispatchId, newDispatchId } from '../../lib/identity/dispatch-id.js';
 import { logError, logger } from '../../lib/logger.js';
 import { currentDispatchId, runInDispatch } from '../../lib/dispatch-context.js';
-import { describeSession, parseSessionEntry, type SessionRecord } from './binding-session-map.js';
+import { BindingSessions, describeSession, type PrepareRelayBirth } from './binding-session-map.js';
 import { recordDispatchEnd, recordDispatchStart } from '../observability/dispatch-buffers.js';
 import { logRefusal, type Refusal } from '../observability/refusals.js';
-import type { BindingStore } from './binding-store.js';
+import { sameInboundBinding, type BindingStore } from './binding-store.js';
 import type { AdapterMeshCoreLike } from './adapter-manager.js';
 import { parseHumanSubject } from './human-subject.js';
 import {
@@ -57,7 +54,7 @@ import { assertOwnDesk, deskBindingFor, DeskNotOwnError } from '../core/agent-id
 /**
  * Whether an inbound envelope's `content` is the empty string.
  *
- * Only recognizes the exact empty-string shape {@link StandardPayload}
+ * Only recognizes the exact empty-string shape that the standard Relay payload
  * produces for a captionless media message — a payload with no `content`
  * field at all (any non-`StandardPayload` shape a test or a future producer
  * might publish) is left alone, so this cannot widen to "any payload missing
@@ -82,8 +79,14 @@ export interface AgentSessionCreator {
    * @param agentPath - The binding's agent's home, as Mesh lists it. The chat
    *   records this as its agent, and its manifest is read from here, never from
    *   `cwd` (DOR-5055).
+   * @param prepareBirth - Owner of a genuinely new sticky chat when durable storage is wired.
    */
-  createSession(cwd: string, mode: PermissionMode, agentPath: string): Promise<{ id: string }>;
+  createSession(
+    cwd: string,
+    mode: PermissionMode,
+    agentPath: string,
+    prepareBirth?: PrepareRelayBirth
+  ): Promise<{ id: string }>;
 }
 
 /** Minimal interface for RelayCore publish and subscription. */
@@ -114,6 +117,8 @@ export interface BindingRouterDeps {
   agentManager: AgentSessionCreator;
   meshCore: AdapterMeshCoreLike;
   relayDir: string;
+  /** The installation DB owning the sticky session map and runtime metadata. */
+  db?: Db;
   /**
    * Optional runtime-type resolver. When provided, dispatch subjects are
    * scoped to the session's runtime type (`relay.agent.<runtimeType>.<sessionId>`).
@@ -271,12 +276,9 @@ export class BindingRouter {
   private static readonly UNCLAIMED_BROADCAST_WINDOW_MS = 60_000;
 
   /** Maps `bindingId:(chat|user):id` to the session that serves it. */
-  private sessionMap: Map<string, SessionRecord> = new Map();
+  private readonly sessions: BindingSessions;
   /** When session activity was last flushed to disk. */
   private lastActivitySaveAt = 0;
-  /** In-flight session creation promises, keyed the same as sessionMap. */
-  private inFlight = new Map<string, Promise<string>>();
-  private readonly sessionMapPath: string;
   private unsubscribe?: Unsubscribe;
   /** Guards against concurrent shutdown calls corrupting session data. */
   private isShutdown = false;
@@ -293,13 +295,17 @@ export class BindingRouter {
   }) => Promise<Pick<ResolvedCwd, 'cwd' | 'rung' | 'degraded'>>;
 
   constructor(private readonly deps: BindingRouterDeps) {
-    this.sessionMapPath = pathJoin(deps.relayDir, 'sessions.json');
+    this.sessions = new BindingSessions(
+      pathJoin(deps.relayDir, 'sessions.json'),
+      deps.db,
+      BindingRouter.MAX_SESSIONS
+    );
     this.resolveCwd = deps.resolveCwd ?? ((req) => resolveSessionCwd(req));
   }
 
   /** Load persisted session map, subscribe to inbound messages. */
   async init(): Promise<void> {
-    await this.loadSessionMap();
+    await this.sessions.load((id) => this.currentGeneration(id));
     // Use `>` wildcard to match one-or-more remaining tokens.
     // `relay.human.*` only matches 3-token subjects, but adapter subjects
     // like `relay.human.telegram.123456` have 4+ tokens.
@@ -308,7 +314,7 @@ export class BindingRouter {
       this.handleInbound.bind(this)
     );
     logger.info('[BindingSubsystem] BindingRouter loaded persisted sessions', {
-      sessions: this.sessionMap.size,
+      sessions: this.sessions.entries.size,
     });
   }
 
@@ -320,16 +326,16 @@ export class BindingRouter {
    */
   async cleanupOrphanedSessions(activeBindingIds: Set<string>): Promise<number> {
     let removed = 0;
-    for (const [key] of this.sessionMap) {
+    for (const [key] of this.sessions.entries) {
       const bindingId = key.split(':')[0];
       if (!activeBindingIds.has(bindingId)) {
-        this.sessionMap.delete(key);
+        this.sessions.entries.delete(key);
         removed++;
       }
     }
     if (removed > 0) {
       try {
-        await this.saveSessionMap();
+        await this.sessions.save();
       } catch (err) {
         logger.warn(
           'BindingRouter: failed to persist session map after cleanup, will retry on next write',
@@ -342,7 +348,7 @@ export class BindingRouter {
   }
 
   /**
-   * Remove every session mapping for ONE binding — called after
+   * Remove the old generation's session mappings for ONE binding — called after
    * `BindingStore.moveToAgent` (connection-scoping spec §Part 2 Move
    * semantics). Unlike {@link cleanupOrphanedSessions}, the binding still
    * exists; its sessions are stale because they were created in the OLD
@@ -354,24 +360,12 @@ export class BindingRouter {
    * @returns Number of session entries removed.
    */
   async clearSessionsForBinding(bindingId: string): Promise<number> {
-    let removed = 0;
-    for (const [key] of this.sessionMap) {
-      if (key.startsWith(`${bindingId}:`)) {
-        this.sessionMap.delete(key);
-        removed++;
-      }
-    }
-    if (removed > 0) {
-      try {
-        await this.saveSessionMap();
-      } catch (err) {
-        logger.warn(
-          'BindingRouter: failed to persist session map after a binding move, will retry on next write',
-          err
-        );
-      }
+    const removed = await this.sessions.clearEarlierSessions(
+      bindingId,
+      this.currentGeneration(bindingId)
+    );
+    if (removed > 0)
       logger.info(`Cleared ${removed} session mapping(s) for moved binding ${bindingId}`);
-    }
     return removed;
   }
 
@@ -435,8 +429,10 @@ export class BindingRouter {
    */
   getSessionsByBinding(bindingId: string): BindingSessionEntry[] {
     const results: BindingSessionEntry[] = [];
-    for (const [key, record] of this.sessionMap) {
-      if (key.startsWith(`${bindingId}:`)) results.push(describeSession(key, record));
+    const generation = this.currentGeneration(bindingId);
+    for (const [key, record] of this.sessions.entries) {
+      if (key.startsWith(`${bindingId}:`) && (!generation || record.generation === generation))
+        results.push(describeSession(key, record));
     }
     return results;
   }
@@ -448,8 +444,11 @@ export class BindingRouter {
    */
   getAllSessions(): Array<BindingSessionEntry & { bindingId: string }> {
     const results: Array<BindingSessionEntry & { bindingId: string }> = [];
-    for (const [key, record] of this.sessionMap) {
-      results.push({ bindingId: key.split(':')[0] ?? 'unknown', ...describeSession(key, record) });
+    for (const [key, record] of this.sessions.entries) {
+      const bindingId = key.split(':')[0] ?? 'unknown';
+      const generation = this.currentGeneration(bindingId);
+      if (!generation || record.generation === generation)
+        results.push({ bindingId, ...describeSession(key, record) });
     }
     return results;
   }
@@ -490,18 +489,26 @@ export class BindingRouter {
     chatId: string
   ): Promise<{ sessionId: string } | undefined> {
     const key = `${bindingId}:chat:${chatId}`;
-    const matches = [...this.sessionMap.keys()].filter((k) => k === key);
-    if (matches.length !== 1) return undefined;
-    const record = this.sessionMap.get(key);
+    await this.sessions.pending(key)?.catch(() => undefined);
+    const record = this.sessions.entries.get(key);
     if (!record) return undefined;
-    this.sessionMap.delete(key);
-    this.inFlight.delete(key);
+    this.sessions.entries.delete(key);
     try {
-      await this.saveSessionMap();
+      await this.sessions.save();
     } catch (err) {
       logger.warn('BindingRouter: failed to persist sessionMap after taking a bridged chat', err);
     }
+    if (this.deps.db && record.generation !== this.currentGeneration(bindingId)) return undefined;
     return { sessionId: record.sessionId };
+  }
+
+  /** Hold the private chat key until the bridge has finished adopting and flipping the binding. */
+  async withChatSessionHandoff<T>(
+    bindingId: string,
+    chatId: string,
+    work: () => Promise<T>
+  ): Promise<T> {
+    return this.sessions.withHandoff(bindingId, chatId, work);
   }
 
   /**
@@ -577,7 +584,14 @@ export class BindingRouter {
           // manually bound that same chat to an agent, and that manual
           // binding has to win. Bound chats also never pay the extra SQLite
           // hit `isBlocked` would otherwise cost on every single message.
-          const binding = this.deps.bindingStore.resolve(adapterId, chatId, channelType);
+          let binding = this.deps.bindingStore.resolve(adapterId, chatId, channelType);
+          let handoff = binding && chatId && this.sessions.handoff(binding.id, chatId);
+          while (handoff) {
+            await handoff;
+            binding = this.deps.bindingStore.resolve(adapterId, chatId, channelType);
+            const next = binding && chatId && this.sessions.handoff(binding.id, chatId);
+            handoff = next === handoff ? undefined : next;
+          }
           if (!binding) {
             // A resolve() miss might still mean "the chat's binding exists but
             // is paused" — that case gets the told `binding_paused` refusal
@@ -716,6 +730,25 @@ export class BindingRouter {
           // is this", not "where does it work", and `@botusername` addressing
           // keys on identity. Asked BEFORE the session is resolved, so a refused
           // folder never gets a session created in it either.
+          const generation = this.currentGeneration(binding.id);
+          const chosen = binding;
+          const assertCurrent = (agentPath = projectPath, requireSaved = false) => {
+            const { bindingStore, meshCore } = this.deps;
+            if (
+              this.isShutdown ||
+              this.currentGeneration(chosen.id) !== generation ||
+              meshCore.getProjectPath(chosen.agentId) !== projectPath ||
+              agentPath !== projectPath ||
+              !sameInboundBinding(chosen, bindingStore.resolve(adapterId, chatId, channelType))
+            )
+              throw new Error('Relay chat routing changed before dispatch.');
+            if (
+              requireSaved &&
+              generation &&
+              !bindingStore.hasSavedSessionGeneration(chosen.id, generation)
+            )
+              throw new Error('Relay chat route has not been saved.');
+          };
           const placement = await this.resolveCwd({ agentPath: projectPath });
           const dispatchCwd = placement.cwd;
           // **The desk guard** (spec `agent-home-desk` §3.4, DOR-2356): a turn
@@ -731,8 +764,19 @@ export class BindingRouter {
           }
 
           let sessionId: string;
+          let dispatchSubject: string;
           try {
-            sessionId = await this.resolveSession(binding, chatId, envelope);
+            sessionId = await this.resolveSession(
+              binding,
+              chatId,
+              envelope,
+              generation,
+              assertCurrent
+            );
+            dispatchSubject = await this.buildDispatchSubject(sessionId);
+            const handoff = chatId && this.sessions.handoff(binding.id, chatId);
+            if (handoff) await handoff;
+            assertCurrent();
           } catch (err) {
             // A session that cannot be created is the one refusal that used to
             // reach only the catch-all below, where it became a log line with no
@@ -772,8 +816,6 @@ export class BindingRouter {
                 }
               : envelope.payload;
 
-          const dispatchSubject = await this.buildDispatchSubject(sessionId);
-
           const { deliveredTo, rejected } = await this.deps.relayCore.publish(
             dispatchSubject,
             enrichedPayload,
@@ -806,7 +848,7 @@ export class BindingRouter {
               direction: 'inbound',
               at: new Date().toISOString(),
             });
-            this.touchSession(binding, chatId, envelope);
+            this.touchSession(binding, chatId, envelope, sessionId);
             logger.info(
               `BindingRouter: dispatched ${envelope.subject} → ${dispatchSubject} ` +
                 `(binding=${binding.id}, projectPath=${projectPath})`
@@ -1026,11 +1068,19 @@ export class BindingRouter {
   private async resolveSession(
     binding: AdapterBinding,
     chatId: string | undefined,
-    envelope: RelayEnvelope
+    envelope: RelayEnvelope,
+    generation: string | undefined,
+    assertCurrent: (agentPath?: string, requireSaved?: boolean) => void
   ): Promise<string> {
+    const handoff = chatId && this.sessions.handoff(binding.id, chatId);
+    if (handoff) await handoff;
     const key = this.sessionKeyFor(binding, chatId, envelope);
-    if (!key) return this.createNewSession(binding);
-    return this.getOrCreateSession(key, binding);
+    if (key)
+      return this.sessions.getOrCreate(key, generation, assertCurrent, (prepareBirth) =>
+        this.createNewSession(binding, prepareBirth)
+      );
+    assertCurrent();
+    return this.createNewSession(binding);
   }
 
   /**
@@ -1078,16 +1128,18 @@ export class BindingRouter {
    * @param binding - The binding the message routed through.
    * @param chatId - The chat the message came from.
    * @param envelope - The inbound envelope.
+   * @param sessionId - The session that actually received the message.
    */
   private touchSession(
     binding: AdapterBinding,
     chatId: string | undefined,
-    envelope: RelayEnvelope
+    envelope: RelayEnvelope,
+    sessionId: string
   ): void {
     const key = this.sessionKeyFor(binding, chatId, envelope);
     if (!key) return;
-    const record = this.sessionMap.get(key);
-    if (!record) return;
+    const record = this.sessions.entries.get(key);
+    if (record?.sessionId !== sessionId) return;
     const now = Date.now();
     record.lastActivityAt = now;
 
@@ -1097,64 +1149,19 @@ export class BindingRouter {
     // of the field.
     if (now - this.lastActivitySaveAt < BindingRouter.ACTIVITY_SAVE_THROTTLE_MS) return;
     this.lastActivitySaveAt = now;
-    void this.saveSessionMap().catch((err: unknown) => {
+    void this.sessions.save().catch((err: unknown) => {
       logger.warn('BindingRouter: failed to persist session activity', err);
     });
   }
 
-  private async getOrCreateSession(key: string, binding: AdapterBinding): Promise<string> {
-    const existing = this.sessionMap.get(key);
-    if (existing) {
-      // Refresh LRU position so active sessions are not evicted
-      this.sessionMap.delete(key);
-      this.sessionMap.set(key, existing);
-      return existing.sessionId;
-    }
-
-    // Deduplicate concurrent session creation for the same key
-    const pending = this.inFlight.get(key);
-    if (pending) return pending;
-
-    const promise = (async () => {
-      try {
-        const sessionId = await this.createNewSession(binding);
-        this.sessionMap.set(key, { sessionId, lastActivityAt: Date.now() });
-        this.evictOldestSessions();
-        try {
-          await this.saveSessionMap();
-        } catch (err) {
-          logger.warn(
-            'BindingRouter: failed to persist session map, will retry on next write',
-            err
-          );
-        }
-        return sessionId;
-      } finally {
-        this.inFlight.delete(key);
-      }
-    })();
-
-    this.inFlight.set(key, promise);
-    return promise;
+  private currentGeneration(bindingId: string): string | undefined {
+    return this.deps.db ? this.deps.bindingStore.sessionGeneration(bindingId) : undefined;
   }
 
-  /**
-   * Evict oldest session map entries when size exceeds MAX_SESSIONS.
-   *
-   * Uses Map insertion order as a proxy for LRU — oldest entries are evicted first.
-   */
-  private evictOldestSessions(): void {
-    const excess = this.sessionMap.size - BindingRouter.MAX_SESSIONS;
-    if (excess <= 0) return;
-    const keys = this.sessionMap.keys();
-    for (let i = 0; i < excess; i++) {
-      const { value } = keys.next();
-      if (value) this.sessionMap.delete(value);
-    }
-    logger.info(`BindingRouter: evicted ${excess} oldest session mapping(s)`);
-  }
-
-  private async createNewSession(binding: AdapterBinding): Promise<string> {
+  private async createNewSession(
+    binding: AdapterBinding,
+    prepareBirth?: PrepareRelayBirth
+  ): Promise<string> {
     const projectPath = this.deps.meshCore.getProjectPath(binding.agentId);
     if (!projectPath) {
       throw new Error(`Agent '${binding.agentId}' not found in mesh registry`);
@@ -1171,51 +1178,12 @@ export class BindingRouter {
       cwd,
     });
     const { agentManager } = this.deps;
-    return (await agentManager.createSession(cwd, binding.permissionMode, projectPath)).id;
-  }
-
-  private async loadSessionMap(): Promise<void> {
-    try {
-      const raw = await readFile(this.sessionMapPath, 'utf-8');
-      const parsed: unknown = JSON.parse(raw);
-
-      // Validate shape: must be an array of [string, string] tuples
-      if (!Array.isArray(parsed)) {
-        logger.warn('BindingRouter: sessionMap is not an array, starting fresh');
-        this.sessionMap = new Map();
-        return;
-      }
-
-      const valid: Array<[string, SessionRecord]> = [];
-      for (const entry of parsed) {
-        const record = parseSessionEntry(entry);
-        if (record) valid.push(record);
-      }
-
-      if (valid.length < parsed.length) {
-        logger.warn(
-          `BindingRouter: discarded ${parsed.length - valid.length} malformed sessionMap entries`
-        );
-      }
-
-      this.sessionMap = new Map(valid);
-    } catch (err) {
-      const code = (err as NodeJS.ErrnoException).code;
-      if (code === 'ENOENT') {
-        logger.debug('BindingRouter: no sessions.json found, starting with empty session map');
-      } else {
-        logger.warn('BindingRouter: failed to load sessions.json, starting fresh', err);
-      }
-      this.sessionMap = new Map();
-    }
-  }
-
-  /** Atomic write of the session map, serialized against every in-process writer of this path. */
-  private saveSessionMap(): Promise<void> {
-    return writeFileAtomic(
-      this.sessionMapPath,
-      JSON.stringify(Array.from(this.sessionMap.entries()))
-    );
+    const args = [cwd, binding.permissionMode, projectPath] as const;
+    return (
+      await (prepareBirth
+        ? agentManager.createSession(...args, prepareBirth)
+        : agentManager.createSession(...args))
+    ).id;
   }
 
   /** Save session map, unsubscribe, and clear state. Idempotent — safe to call multiple times. */
@@ -1224,10 +1192,10 @@ export class BindingRouter {
     this.isShutdown = true;
     this.unsubscribe?.();
     try {
-      await this.saveSessionMap();
+      await this.sessions.save();
     } catch (err) {
       logger.warn('BindingRouter: failed to persist session map on shutdown', err);
     }
-    this.sessionMap.clear();
+    this.sessions.entries.clear();
   }
 }

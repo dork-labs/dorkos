@@ -1,5 +1,13 @@
 /** Synchronous runtime binding with current durable birth and required-identity checks. */
-import { and, eq, isNull, sessionDraftSources, sessionMetadata, type Db } from '@dorkos/db';
+import {
+  and,
+  eq,
+  isNull,
+  sessionDraftSources,
+  sessionMetadata,
+  type Db,
+  type DbTransaction,
+} from '@dorkos/db';
 import {
   assertPersonDraftSource,
   readDraftSource,
@@ -52,6 +60,19 @@ function assertBindingSource(
   }
 }
 
+/** First-write transaction port for the owner of a genuinely new sticky Relay chat. */
+export interface RelayBindingBirth {
+  readonly kind: 'relay-binding';
+  commitOwner(
+    tx: DbTransaction,
+    identity: { sessionId: string; runtime: string; agentPath?: string }
+  ): void;
+  publish(): void;
+}
+
+/** Birth evidence from an admitted owner at the runtime metadata write. */
+export type BindingBirth = SessionBirthWriteContext | RelayBindingBirth;
+
 /** Seeds are prepared by the registry before SQL; the transaction retains the original INSERT/CLAIM. */
 export function bindSessionWrite(
   db: Db,
@@ -62,11 +83,15 @@ export function bindSessionWrite(
   seed: Partial<typeof sessionMetadata.$inferInsert>,
   claimMode: SettingsUpdate,
   expectedRequiredId: string | undefined,
-  birth: SessionBirthWriteContext | undefined,
+  context: BindingBirth | undefined,
   draft?: PersonDraftWitness
 ): boolean {
+  const relayBirth = context?.kind === 'relay-binding' ? context : undefined;
+  const birth = context?.kind === 'relay-binding' ? undefined : context;
   assertBindingSource(runtime, origin, agentPath, birth);
-  return withSessionBirthWrite(db, sessionId, birth, (tx, insertBirth) => {
+  if (relayBirth && (origin.kind !== 'relay-binding' || !agentPath || draft))
+    throw new SessionBirthWriteError('source');
+  const bound = withSessionBirthWrite(db, sessionId, birth, (tx, insertBirth) => {
     const storedDraft = readDraftSource(tx, sessionId);
     if (draft) {
       if (
@@ -106,6 +131,15 @@ export function bindSessionWrite(
       throw new RequiredSessionIdentityError('Recovery identity changed before binding.');
     if (currentRequired && currentRequired.runtime !== runtime)
       throw new Error('Recovery runtime cannot change.');
+    if (relayBirth) {
+      const prior = tx
+        .select({ sessionId: sessionMetadata.sessionId })
+        .from(sessionMetadata)
+        .where(eq(sessionMetadata.sessionId, sessionId))
+        .get();
+      if (prior || currentRequired) throw new SessionBirthWriteError('metadata');
+      relayBirth.commitOwner(tx, { sessionId, runtime, agentPath });
+    }
     const result = tx
       .insert(sessionMetadata)
       .values({
@@ -119,6 +153,7 @@ export function bindSessionWrite(
         createdAt: new Date().toISOString(),
         ...seed,
         ...insertBirth,
+        ...(relayBirth ? { modelLaunchState: 'pending-v1' as const } : {}),
       })
       .onConflictDoUpdate({
         target: sessionMetadata.sessionId,
@@ -147,6 +182,7 @@ export function bindSessionWrite(
         setWhere: isNull(sessionMetadata.runtime),
       })
       .run();
+    if (relayBirth && result.changes !== 1) throw new SessionBirthWriteError('write');
     // better-sqlite3 RunResult: `changes` is the number of rows actually written
     // — 1 for a fresh insert, 1 for a claim, and 0 when `setWhere` refused an
     // already-bound row. That is exactly "this call bound the session".
@@ -161,4 +197,6 @@ export function bindSessionWrite(
     }
     return result.changes > 0;
   });
+  if (relayBirth) relayBirth.publish();
+  return bound;
 }
