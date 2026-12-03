@@ -35,9 +35,13 @@ import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import { heldBoundFor } from '../../core/turn-power/continuation-hold.js';
 import { CarryOverError } from './carry-over-error.js';
 import { startCarriedTurn, type CarryOverTurns } from './carry-over-launch.js';
-import { carrySessionMarks } from '../../core/turn-power/seat-marks.js';
+import { carryAccountMoveMarks } from '../../core/turn-power/seat-marks.js';
 import type { RoomSessionPlacePort } from '../../workspace/room-session-place.js';
-import { getStartWorkService, type StartReservation } from '../../extensions/start-work.js';
+import {
+  getStartWorkService,
+  StartWorkInputError,
+  type StartReservation,
+} from '../../extensions/start-work.js';
 import { gatherCarryOverSummary, runGitForSummary } from './carry-over-summary.js';
 import { readChatHistory, transcriptPointer } from './chat-history-source.js';
 import {
@@ -306,7 +310,7 @@ async function pointAtNewSession(
  * @throws {CarryOverError} When the new session could not start.
  */
 export async function carryOverSession(request: CarryOverRequest): Promise<string> {
-  const { source, targetAccountId, by, launch } = request;
+  const { source, targetAccountId } = request;
   const cwd = cwdOf(source);
   if (!cwd) {
     throw new CarryOverError(
@@ -319,60 +323,27 @@ export async function carryOverSession(request: CarryOverRequest): Promise<strin
   // target, a person, the advisor or the automatic handoff, it must be an
   // account that may work in this folder's project. Callers check first; this
   // is the last word before anything is written.
-  const targetRuntimeName = request.targetRuntime ?? SOURCE_RUNTIME;
   assertAccountEligible(
     configManager,
-    targetRuntimeName,
+    request.targetRuntime ?? SOURCE_RUNTIME,
     targetAccountId,
     await projectOfFolder(cwd)
   );
-  const settings = (await runtimeRegistry.getSessionSettings(source.sessionId)) ?? {};
-  const sourceRuntime = await runtimeRegistry
-    .getSessionRuntimeType(source.sessionId)
-    .catch(() => SOURCE_RUNTIME);
-  const targetRuntime = request.targetRuntime ?? sourceRuntime;
-  const crossRuntime = targetRuntime !== sourceRuntime;
-  const capabilities = runtimeRegistry.getAllCapabilities();
-  const newId = randomUUID();
-  // A chat an extension started (or one started from its chats) stays one
-  // across the move (spec `flow-multiproject` §7.7): the new chat records the
-  // limited one as its starter and keeps its reason and origin extension, so
-  // it keeps its first line, its folded prompt and its chain. A move replaces
-  // one chat with one and adds no work, so the extension's limits never refuse
-  // it and the hour does not count it; the successor counts as running.
-  const claimed = getStartWorkService()?.reserveFromChat({
-    sessionId: newId,
-    parentSessionId: source.sessionId,
-    carry: true,
-  });
-  const reservation: StartReservation | null = claimed?.ok ? claimed.reservation : null;
+  const launched: CarriedLaunch = { cwd, reservation: null };
   try {
-    return await launchCarriedSession(request, {
-      cwd,
-      settings,
-      sourceRuntime,
-      targetRuntime,
-      crossRuntime,
-      capabilities,
-      newId,
-      reservation,
-    });
+    return await launchCarriedSession(request, launched);
   } catch (err) {
-    reservation?.cancel();
+    launched.onNotStarted?.();
     throw err;
   }
 }
 
-/** Everything {@link carryOverSession} resolved before the send. */
+/** The launch folder and the provisional ownership held before handover. */
 interface CarriedLaunch {
   cwd: string;
-  settings: Awaited<ReturnType<typeof runtimeRegistry.getSessionSettings>> & object;
-  sourceRuntime: string;
-  targetRuntime: string;
-  crossRuntime: boolean;
-  capabilities: ReturnType<typeof runtimeRegistry.getAllCapabilities>;
-  newId: string;
   reservation: StartReservation | null;
+  onNotStarted?: () => void;
+  forgetCarriedWords?: () => void;
 }
 
 /** The send, and everything after it, for {@link carryOverSession}. */
@@ -381,16 +352,14 @@ async function launchCarriedSession(
   launched: CarriedLaunch
 ): Promise<string> {
   const { source, targetAccountId, by, launch } = request;
-  const {
-    cwd,
-    settings,
-    sourceRuntime,
-    targetRuntime,
-    crossRuntime,
-    capabilities,
-    newId,
-    reservation,
-  } = launched;
+  const { cwd } = launched;
+  const settings = (await runtimeRegistry.getSessionSettings(source.sessionId)) ?? {};
+  const sourceRuntime = await runtimeRegistry
+    .getSessionRuntimeType(source.sessionId)
+    .catch(() => SOURCE_RUNTIME);
+  const targetRuntime = request.targetRuntime ?? sourceRuntime;
+  const capabilities = runtimeRegistry.getAllCapabilities();
+  const crossRuntime = targetRuntime !== sourceRuntime;
   // Before the send: the row is the new session's power, and the
   // `account-handoff` origin claims it without adding the operator's stop.
   // Across runtimes the target picks its own model and effort defaults (the
@@ -415,7 +384,48 @@ async function launchCarriedSession(
       'That runtime has no permission level as safe as this chat’s.'
     );
   }
-  await runtimeRegistry.saveSessionSettings(newId, carried);
+  // An extension chain keeps its starter, reason and folded prompt across the move
+  // (flow-multiproject §7.7). The successor counts as running, never as extra work
+  // against the extension's hourly limit. Save its starter with the fresh row.
+  const newId = randomUUID();
+  try {
+    await runtimeRegistry.saveSessionSettings(newId, carried, {
+      kind: 'limit-move-birth',
+      sessionId: newId,
+      source: {
+        sessionId: source.sessionId,
+        since: source.limit.since,
+        accountId: source.limit.accountId,
+        plan: source.planJson,
+        claimedBy: source.claimedBy,
+      },
+      reserveStarter(discardPending) {
+        const claimed = getStartWorkService()?.reserveFromChat({
+          sessionId: newId,
+          parentSessionId: source.sessionId,
+          carry: true,
+        });
+        if (claimed?.ok) launched.reservation = claimed.reservation;
+        launched.onNotStarted = () => {
+          try {
+            if (!discardPending()) return;
+            launched.forgetCarriedWords?.();
+            launched.reservation?.cancel();
+          } catch {
+            logger.warn('[carry-over] could not discard an unstarted chat', { sessionId: newId });
+          }
+        };
+      },
+    });
+  } catch (err) {
+    if (err instanceof Error && 'reason' in err && err.reason === 'write') throw err;
+    if (
+      err instanceof StartWorkInputError ||
+      (err instanceof Error && 'code' in err && err.code === 'SESSION_BIRTH_CONTEXT_UNAVAILABLE')
+    )
+      throw new CarryOverError(409, 'MOVE_CHANGED', 'This chat changed. Try the move again.');
+    throw err;
+  }
   const { seedContext, prompt } = await seedFor(source, cwd, targetAccountId);
   const agent = await verifiedAgent(source.sessionId, launch.meshCore);
   // Nobody is watching a move the advisor's plan made: it runs unattended, like
@@ -423,7 +433,7 @@ async function launchCarriedSession(
   const automatic = by === 'advisor';
   // The seed carries the old chat's words, strangers' included, so the new chat starts with every
   // mark the old one carried, as a moved room seat does (DOR-3204, Security).
-  carrySessionMarks(source.sessionId, newId);
+  launched.forgetCarriedWords = carryAccountMoveMarks(source.sessionId, newId);
   // Held to the default when asked from the network, or, for the advisor's own move,
   // when the chat's latest turn was (DOR-3037): nobody asked, and the seed
   // carries that turn's words on. A person's own continue here runs as asked.
@@ -432,8 +442,12 @@ async function launchCarriedSession(
   // A chat that only carried outside words on moves marked, at its own level (DOR-3390).
   const ceiling =
     launch.permissionCeiling ?? (automatic ? heldBoundFor(source.sessionId) : undefined);
+  // Past this point only the launch path can distinguish refusal from a lost receipt.
+  const onNotStarted = launched.onNotStarted;
+  launched.onNotStarted = undefined;
   const newSessionId = await startCarriedTurn({
     newId,
+    onNotStarted,
     byPerson: !automatic,
     prompt,
     seedContext,
@@ -445,7 +459,7 @@ async function launchCarriedSession(
       : {}),
     ...(agent ? { agent } : {}),
     ...(ceiling !== undefined ? { permissionCeiling: ceiling } : {}),
-    reservation,
+    reservation: launched.reservation,
     launch,
   });
   // The new session is running: from here on nothing may reject, or a caller

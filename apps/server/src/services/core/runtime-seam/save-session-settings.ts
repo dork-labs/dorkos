@@ -1,30 +1,52 @@
 /** Explicit settings writes and their optional scoped synchronous publication edge. */
-import { sessionMetadata, type Db, type DbTransaction } from '@dorkos/db';
+import { isDeepStrictEqual } from 'node:util';
+import {
+  chatLinks,
+  eq,
+  sessionLimits,
+  sessionMetadata,
+  type Db,
+  type DbTransaction,
+  type SessionLimitRow,
+} from '@dorkos/db';
 import type { SessionSettings } from '@dorkos/shared/types';
 import { readDraftSource, updatePersonDraftSettings } from './person-draft-settings.js';
 import { pickSettings } from './session-metadata-columns.js';
 import { PreparedSettingsWriteError, preparedSettingsWrite } from './prepared-settings-write.js';
-import { withSessionBirthWrite, type SessionBirthWriteContext } from './session-birth-write.js';
+import {
+  assertFreshSessionBirthKey,
+  SessionBirthWriteError,
+  withSessionBirthWrite,
+  type SessionBirthWriteContext,
+} from './session-birth-write.js';
 
-function upsertSettings(
+/** A limit move owns a fresh UUID, but points the source at it only after launch. */
+export interface LimitMoveBirth {
+  kind: 'limit-move-birth';
+  sessionId: string;
+  source: Pick<SessionLimitRow, 'sessionId' | 'since' | 'accountId' | 'plan' | 'claimedBy'>;
+  /** Inherit any starter on this same local database connection. */
+  reserveStarter(discardPending: () => boolean): undefined;
+}
+
+function writeSettingsRow(
   tx: DbTransaction,
   sessionId: string,
   patch: ReturnType<typeof pickSettings>,
-  birth: { readonly modelLaunchState?: 'pending-v1' }
+  birth: { readonly modelLaunchState?: 'pending-v1' },
+  conflict: 'update' | 'reject' = 'update'
 ) {
   if (readDraftSource(tx, sessionId)) throw new PreparedSettingsWriteError();
-  return tx
-    .insert(sessionMetadata)
-    .values({
-      sessionId,
-      // The first turn, rather than its saved settings, binds the runtime.
-      runtime: null,
-      createdAt: new Date().toISOString(),
-      ...patch,
-      ...birth,
-    })
-    .onConflictDoUpdate({ target: sessionMetadata.sessionId, set: patch })
-    .run();
+  const insert = tx.insert(sessionMetadata).values({
+    sessionId,
+    // The first turn, rather than its saved settings, binds the runtime.
+    runtime: null,
+    createdAt: new Date().toISOString(),
+    ...patch,
+    ...birth,
+  });
+  if (conflict === 'reject') return insert.run();
+  return insert.onConflictDoUpdate({ target: sessionMetadata.sessionId, set: patch }).run();
 }
 
 /** Write the settings the owner carried into a fresh destination under its link transaction. */
@@ -35,7 +57,88 @@ export function writeContinuationSettings(
 ): void {
   const patch = pickSettings(settings);
   if (Object.keys(patch).length === 0) return;
-  upsertSettings(tx, sessionId, patch, { modelLaunchState: 'pending-v1' });
+  writeSettingsRow(tx, sessionId, patch, { modelLaunchState: 'pending-v1' });
+}
+
+/** Only the unchanged insert can be taken back. Never follow a rekey or undo a later claim. */
+function discardLimitMove(db: Db, inserted: typeof sessionMetadata.$inferSelect): boolean {
+  const id = inserted.sessionId;
+  try {
+    return withSessionBirthWrite(db, id, undefined, (tx) => {
+      assertFreshSessionBirthKey(tx, id);
+      const current = tx
+        .select()
+        .from(sessionMetadata)
+        .where(eq(sessionMetadata.sessionId, id))
+        .get();
+      if (
+        !isDeepStrictEqual(current, inserted) ||
+        readDraftSource(tx, id) ||
+        tx.select().from(chatLinks).where(eq(chatLinks.toSessionId, id)).get()
+      )
+        return false;
+      return (
+        tx.delete(sessionMetadata).where(eq(sessionMetadata.sessionId, id)).run().changes === 1
+      );
+    });
+  } catch (error) {
+    if (error instanceof SessionBirthWriteError) return false;
+    throw error;
+  }
+}
+
+/**
+ * The successor has no durable link yet. Check the episode and write even an
+ * empty carry now, before gathering the seed. The first turn still claims the
+ * runtime and account-handoff origin. An existing destination is never claimed here.
+ */
+function writeLimitMoveSettings(
+  db: Db,
+  sessionId: string,
+  patch: ReturnType<typeof pickSettings>,
+  birth: LimitMoveBirth
+): void {
+  withSessionBirthWrite(db, sessionId, undefined, (tx) => {
+    const { source } = birth;
+    const episode = tx
+      .select()
+      .from(sessionLimits)
+      .where(eq(sessionLimits.sessionId, source.sessionId))
+      .get();
+    if (
+      sessionId !== birth.sessionId ||
+      sessionId === source.sessionId ||
+      !episode ||
+      episode.since !== source.since ||
+      episode.accountId !== source.accountId ||
+      episode.plan !== source.plan ||
+      episode.claimedBy !== source.claimedBy ||
+      episode.state === 'moved'
+    )
+      throw new SessionBirthWriteError('source');
+    assertFreshSessionBirthKey(tx, sessionId);
+    if (
+      tx.select().from(sessionMetadata).where(eq(sessionMetadata.sessionId, sessionId)).get() ||
+      tx.select().from(chatLinks).where(eq(chatLinks.toSessionId, sessionId)).get()
+    )
+      throw new SessionBirthWriteError('metadata');
+    const result = writeSettingsRow(
+      tx,
+      sessionId,
+      patch,
+      { modelLaunchState: 'pending-v1' },
+      'reject'
+    );
+    if (result.changes !== 1) throw new SessionBirthWriteError('write');
+    const inserted = tx
+      .select()
+      .from(sessionMetadata)
+      .where(eq(sessionMetadata.sessionId, sessionId))
+      .get();
+    if (!inserted || inserted.runtime !== null || inserted.modelLaunchState !== 'pending-v1')
+      throw new SessionBirthWriteError('write');
+    birth.reserveStarter(() => discardLimitMove(db, inserted));
+  });
 }
 
 /** Persist the explicit patch, then publish a scoped owner only after its standalone commit. */
@@ -43,9 +146,11 @@ export function writeSessionSettings(
   db: Db,
   sessionId: string,
   settings: SessionSettings,
-  birth?: SessionBirthWriteContext
+  birth?: SessionBirthWriteContext | LimitMoveBirth
 ): void {
   const patch = pickSettings(settings);
+  if (birth?.kind === 'limit-move-birth')
+    return writeLimitMoveSettings(db, sessionId, patch, birth);
   if (Object.keys(patch).length === 0) return;
   const prepared = preparedSettingsWrite(sessionId, birth);
   try {
@@ -71,7 +176,7 @@ export function writeSessionSettings(
         source,
         (tx, insertBirth) => {
           prepared?.assertCurrent();
-          const result = upsertSettings(tx, sessionId, patch, insertBirth);
+          const result = writeSettingsRow(tx, sessionId, patch, insertBirth);
           if (roomSeatSettings) {
             if (result.changes !== 1) throw new PreparedSettingsWriteError();
             prepared.assertCurrent();

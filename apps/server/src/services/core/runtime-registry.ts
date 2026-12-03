@@ -1,4 +1,4 @@
-import { writeSessionSettings } from './runtime-seam/save-session-settings.js';
+import { writeSessionSettings, type LimitMoveBirth } from './runtime-seam/save-session-settings.js';
 import type { PersonDraftWitness } from './runtime-seam/person-draft-settings.js';
 import { bindSessionWrite, snapshotBindingBirth } from './runtime-seam/bind-session-write.js';
 import type { BindingBirth } from './runtime-seam/bind-session-write.js';
@@ -752,7 +752,7 @@ export class RuntimeRegistry {
   async saveSessionSettings(
     sessionId: string,
     settings: SessionSettings,
-    birth?: SessionBirthWriteContext
+    birth?: SessionBirthWriteContext | LimitMoveBirth
   ): Promise<void> {
     writeSessionSettings(this.requireDb('saveSessionSettings'), sessionId, settings, birth);
   }

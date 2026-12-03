@@ -8,6 +8,7 @@
  * @module services/core/turn-power/seat-marks
  */
 import type { DbTransaction } from '@dorkos/db';
+import { forgetRoomTurnWords } from './outside-words.js';
 import { carryTurnLevel } from './turn-levels.js';
 import { chatHoldsOutsideText } from './chat-outside-words.js';
 import { writeMovedChatHold } from './continuation-hold.js';
@@ -20,6 +21,15 @@ import { writeMovedChatHold } from './continuation-hold.js';
  */
 export function carrySessionMarks(from: string, to: string): void {
   carryTurnLevel(from, to);
+}
+
+/**
+ * Copy marks to a newly minted account move. Only after conclusively discarding
+ * that unstarted destination may the owner release its durable outside-words note.
+ */
+export function carryAccountMoveMarks(from: string, to: string): () => void {
+  carrySessionMarks(from, to);
+  return () => forgetRoomTurnWords(to);
 }
 
 /**
