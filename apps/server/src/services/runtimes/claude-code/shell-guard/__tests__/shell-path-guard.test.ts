@@ -11,6 +11,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { HookInput } from '@anthropic-ai/claude-agent-sdk';
 import type { ShellChecker } from '../guard-host.js';
+import { readCommand } from '../shell-command.js';
 import {
   checkShellCommand,
   commandReachesProtectedRead,
@@ -110,17 +111,6 @@ beforeAll(() => {
   touch(path.join(dorkHome, 'relay', 'adapters.json'));
   touch(path.join(home, '.config', 'gh', 'hosts.yml'));
   touch(path.join(home, 'Library', 'Application Support', 'DorkOS', 'Network', 'Cookies'));
-  touch(
-    path.join(
-      home,
-      'Library',
-      'Application Support',
-      'DorkOS',
-      'Local Storage',
-      'leveldb',
-      '000003.log'
-    )
-  );
   touch(path.join(dorkHome, 'browser', 'storage-state.json'));
   touch(path.join(dorkHome, 'browser-profiles', 'p1', 'Default', 'Cookies'));
   symlinkSync(
@@ -137,6 +127,7 @@ beforeAll(() => {
     env: { HOME: home, DORK_HOME: dorkHome },
     agentHomes: () => [agent, other],
   };
+  touch(desktopLog());
 });
 
 afterAll(() => {
@@ -499,12 +490,16 @@ describe('a command too big to read (Security, #3487)', () => {
     expect(shellWriteVerdict(`rm ${setup}/${pattern}`, withHome)).toBe(fits ? 'writes' : 'none');
   });
 
-  it('asks about a long `cd` chain, and refuses a write after one, quickly', async () => {
+  it('bounds work on a long `cd` chain, asks about a read and refuses a write', async () => {
     const chain = Array.from({ length: 4_000 }, (_, i) => `cd d${i}`).join(' && ');
-    const started = Date.now();
+    // Measure both verdicts on this thread. The guard host tests its own wall-clock timeout.
+    const started = process.threadCpuUsage();
     expect(await commandReachesProtectedRead(`${chain} && cat notes.md`, roots)).toBe(true);
     expect(shellWriteVerdict(`${chain} && echo x > y`, roots)).toBe('unreadable');
-    expect(Date.now() - started).toBeLessThan(200);
+    const { user, system } = process.threadCpuUsage(started);
+    expect(user + system).toBeLessThan(200_000);
+    const folders = readCommand(chain, roots).segments.map(({ cwd }) => cwd);
+    expect(new Set(folders).size).toBeLessThanOrEqual(64);
   });
 
   it('leaves a few `cd`s alone', async () => {
