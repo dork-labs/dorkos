@@ -161,6 +161,48 @@ export class ChatLinkStore {
   }
 
   /**
+   * The newest automatic move made from this chat, started or not (DOR-5190):
+   * where an agent's work sent to it goes on.
+   *
+   * @param fromSessionId - The chat the work moved from.
+   */
+  newestAccountMoveFrom(fromSessionId: string): ChatLinkRow | undefined {
+    return this.db
+      .select()
+      .from(chatLinks)
+      .where(and(eq(chatLinks.fromSessionId, fromSessionId), eq(chatLinks.why, 'account_out')))
+      .orderBy(desc(chatLinks.createdAt))
+      .limit(1)
+      .get();
+  }
+
+  /**
+   * The chat a chat's automatic moves lead to, following each chat's newest
+   * `account_out` link forward (DOR-5190). A person's own move (`why = 'person'`)
+   * is never followed: the old chat stays theirs to write in. Refused when the
+   * links lead back to a chat already passed, or past `maxHops`.
+   *
+   * @param sessionId - The chat a run was sent to.
+   * @param maxHops - How many moves it follows at most.
+   * @returns The landing chat and how many moves led there, or the refusal.
+   */
+  followAccountMoves(
+    sessionId: string,
+    maxHops: number
+  ): { sessionId: string; hops: number } | { refused: 'link_loop' | 'too_many_hops' } {
+    const passed = new Set([sessionId]);
+    let at = sessionId;
+    for (let hops = 0; ; hops++) {
+      const next = this.newestAccountMoveFrom(at)?.toSessionId;
+      if (next === undefined) return { sessionId: at, hops };
+      if (passed.has(next)) return { refused: 'link_loop' };
+      if (hops === maxHops) return { refused: 'too_many_hops' };
+      passed.add(next);
+      at = next;
+    }
+  }
+
+  /**
    * The link that makes `sessionId` a new chat, if it is one.
    *
    * @param sessionId - The chat.

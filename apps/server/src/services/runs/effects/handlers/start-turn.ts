@@ -44,6 +44,7 @@ import {
 import {
   ACCOUNT_RETRY_MS,
   ACCOUNT_WAIT_ENDED,
+  CHAT_ALREADY_MOVED,
   NO_ACCOUNT_LEDGER,
   type TurnAccountFacts,
 } from '@dorkos/shared/turn-account';
@@ -65,6 +66,7 @@ import type { TurnEffect } from '../effect-store.js';
 import { StartPayloadSchema, type StartPayload } from '../start-payload.js';
 import type { RoomHold } from '../../room-hold.js';
 import { handOverBuilt } from './start-built.js';
+import { followMovedChat } from './follow-moved-chat.js';
 import { busyRetriesOf, type StartTurns } from '../start-turns.js';
 import {
   EFFECT_MAX_ATTEMPTS,
@@ -175,6 +177,10 @@ async function handOver(
   if (start.success && deps.port.builds(run)) {
     return handOverBuilt(deps, run, effect, ctx, start.data);
   }
+  // Sent to a chat whose work went on elsewhere: it follows, and the next pass hands it over there.
+  const followed = await followMovedChat(deps, run);
+  if (followed === 'refused') return { kind: 'done' };
+  if (followed !== 'stay') return goAgainNow(effect, ctx);
   const words = deps.port.wordsOf(run);
   // A room turn's context is kept in this process with its words (T10).
   const context = start.success && start.data.room ? deps.port.roomContextOf(run.id) : undefined;
@@ -295,17 +301,20 @@ type ContinueMove = Extract<AccountVerdict, { continueIn: unknown }>['continueIn
  * built run's.
  *
  * @returns The run as it now stands in the new chat, with the seed its start
- *   now carries, or `undefined` when no new chat was made.
+ *   now carries; `already_moved` when another run moved the chat on while
+ *   this one asked, so it follows that move instead (`followMovedChat`); or
+ *   `undefined` when no new chat was made.
  */
 export async function continueRunElsewhere(
   deps: Pick<StartTurnDeps, 'computer' | 'starts' | 'runs' | 'port'>,
   run: TurnRun,
   move: ContinueMove
-): Promise<{ run: TurnRun; seedContext?: string } | undefined> {
+): Promise<{ run: TurnRun; seedContext?: string } | 'already_moved' | undefined> {
   const face = deps.computer();
   const made = face?.continueChat
     ? await face.continueChat({ sessionId: run.sessionId, why: move.why, resetsAt: move.resetsAt })
     : { refused: 'not_supported' };
+  if ('refused' in made && made.refused === CHAT_ALREADY_MOVED) return 'already_moved';
   if (!('sessionId' in made)) return undefined;
   const moved = deps.starts.continueIn(run.id, made.sessionId, move);
   if (!moved) return undefined;
@@ -341,7 +350,9 @@ export function continueRefusedWait(
 /**
  * The worker's `continue`: once the run moved, it is handed over on the next
  * pass, in the new chat, where it is never moved again; a computer that makes
- * no new chat leaves it waiting for an account.
+ * no new chat leaves it waiting for an account. When another run moved the
+ * chat on meanwhile, the run looks again soon, with the busy backoff, and
+ * follows that move: never a wait for the account's reset.
  */
 async function continueElsewhere(
   deps: StartTurnDeps,
@@ -351,13 +362,17 @@ async function continueElsewhere(
   move: ContinueMove,
   start: StartPayload
 ): Promise<EffectAnswer> {
-  if (await continueRunElsewhere(deps, run, move)) {
-    const outcome = { busyRetries: busyRetriesOf(effect), failures: failuresOf(effect) };
-    return { kind: 'wait', retryAt: ctx.now(), outcome };
-  }
+  const went = await continueRunElsewhere(deps, run, move);
+  if (went !== undefined && went !== 'already_moved') return goAgainNow(effect, ctx);
   const wait = continueRefusedWait(move, ctx.now());
   waitForAccount(deps.runs, deps.starts, run, wait, ctx.now());
-  return endOrWait(deps, run, effect, ctx, wait, start);
+  return endOrWait(deps, run, effect, ctx, went ? { wait: wait.wait } : wait, start);
+}
+
+/** Look at a run that moved chats again on the worker's next pass, counting nothing. */
+function goAgainNow(effect: TurnEffect, ctx: EffectContext): EffectAnswer {
+  const outcome = { busyRetries: busyRetriesOf(effect), failures: failuresOf(effect) };
+  return { kind: 'wait', retryAt: ctx.now(), outcome };
 }
 
 /**

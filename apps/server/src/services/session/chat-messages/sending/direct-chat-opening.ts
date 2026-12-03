@@ -65,7 +65,9 @@ export function openingChatAgent(
 /**
  * Register chat messaging with a space face: its receipts as the words of its
  * waiting runs, and a watcher that fails the receipt of a message cancelled
- * because the new chat it joined never opened.
+ * because the new chat it joined never opened, and points a receipt at the
+ * chat its run followed a moved chat to (DOR-5190), so the agent there can
+ * answer it by id.
  *
  * @param port - The space face.
  * @param deps - The store, and how a sender's windows hear of it.
@@ -77,6 +79,7 @@ export function attachChatRuns(
 ): () => void {
   const unregister = port.registerSource(CHAT_MESSAGE_SOURCE, chatMessageWords(deps.store));
   const unwatch = port.watch((run) => {
+    if (run.endingDetail.sentTo !== undefined) followReceipts(deps, run);
     if (run.status !== 'cancelled' || run.endingDetail.cancelledBecause !== CHAT_NOT_OPENED) return;
     for (const row of deps.store.listByQueueMessage(run.id)) {
       if (row.status !== 'queued') continue;
@@ -88,4 +91,16 @@ export function attachChatRuns(
     unregister();
     unwatch();
   };
+}
+
+/** Point the receipts a followed run carries at the chat it runs in now. */
+function followReceipts(
+  deps: { store: ChatMessageStore; emitActivity: (sessionId: string) => void },
+  run: TurnRun
+): void {
+  for (const row of deps.store.listByQueueMessage(run.id)) {
+    if (row.toSessionId === run.sessionId) continue;
+    deps.store.update(row.id, { toSessionId: run.sessionId });
+    deps.emitActivity(row.fromSessionId);
+  }
 }

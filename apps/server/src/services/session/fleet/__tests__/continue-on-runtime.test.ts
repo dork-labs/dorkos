@@ -221,13 +221,28 @@ describe('continueOnAccount', () => {
     expect(runtimes['claude-code']!.sendMessage).not.toHaveBeenCalled();
   });
 
-  it('makes no second chat while the first has not started, and a new one once it has', async () => {
+  it('never makes a second chat: the unstarted one is used again, and a started one refuses', async () => {
     const first = await continueOnAccount(source, 'signed-out', null);
     expect(await continueOnAccount(source, 'out', null)).toBe(first);
     expect(db.select().from(chatLinks).all()).toHaveLength(1);
 
-    // The first chat's run took its seed: it started, so a later move is a new chat.
+    // The first chat's run took its seed: work sent to the old chat now follows
+    // the move (`followChat`), so the old chat is never forked again.
     new ChatLinkStore(db).takeSeed(first, 'run-1');
-    expect(await continueOnAccount(source, 'out', null)).not.toBe(first);
+    await expect(continueOnAccount(source, 'out', null)).rejects.toMatchObject({
+      code: 'ALREADY_MOVED',
+    });
+    expect(db.select().from(chatLinks).all()).toHaveLength(1);
+  });
+
+  it('makes one chat for two runs that ask at once: the second waits for the first’s', async () => {
+    // Purpose: fails if the check for an earlier move and its save are apart,
+    // so two runs reading the old chat's history together each fork it.
+    const [first, second] = await Promise.all([
+      continueOnAccount(source, 'out', null),
+      continueOnAccount(source, 'out', null),
+    ]);
+    expect(second).toBe(first);
+    expect(db.select().from(chatLinks).all()).toHaveLength(1);
   });
 });

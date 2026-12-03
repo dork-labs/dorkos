@@ -111,6 +111,10 @@ import {
   setDeclaredReaders,
 } from '../../services/core/turn-power/declared-readers.js';
 import { continueOnAccount } from '../../services/session/fleet/continue-on-runtime.js';
+import { getChatLinkStore } from '../../services/session/fleet/chat-link-store.js';
+import { followMovedChat } from '../../services/session/turn-port/follow-moved-chat.js';
+import { describeSessionFor } from '../../services/extensions/agent-send/agent-send-defaults.js';
+import { isChatSendable } from '../../services/session/chat-messages/chat-target.js';
 import type { OpenConfigAndDatabaseResult } from './config-and-database.js';
 import { requireOutboxLeases, type WireCoreStoresResult } from './core-stores.js';
 import type { ClaimDataDirectoryResult } from './data-directory.js';
@@ -176,6 +180,13 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
       billsPerToken: () => predictLaunchBillsPerToken(),
       // An agent's chat whose account is out goes on in a new chat (DOR-5190, `continue`).
       continueChat: ({ sessionId, why, resetsAt }) => continueOnAccount(sessionId, why, resetsAt),
+      // A run sent to a chat that already moved runs where the move went, bounded.
+      followChat: (request) =>
+        followMovedChat(request, {
+          links: getChatLinkStore,
+          describe: describeSessionFor(() => refs.roomSessionPlacePort),
+          isChatSendable,
+        }),
       // "Stop all background work" reaches the chat's own runtime (DOR-3844).
       runtimeOf: (sessionId) => runtimeRegistry.resolveForSession(sessionId),
     })

@@ -73,6 +73,12 @@ export interface RunEndingDetail {
     to: { id: string; label: string | null };
     why: 'out' | 'nearly-out' | 'signed-out';
   };
+  /**
+   * The chat the run was sent to, when that chat's work had already gone on in
+   * a new chat because its account was out and the run followed it there
+   * (DOR-5190, `followChat`).
+   */
+  sentTo?: string;
   /** A private message's attempt whose outcome nobody can know (§4.7). */
   outcomeUnknown?: true;
   /** What recovery decided follows the run after a restart (§7.3), with its line. */
