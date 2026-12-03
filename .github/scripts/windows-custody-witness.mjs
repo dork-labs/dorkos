@@ -289,12 +289,34 @@ async function stockVitestWitness(temporary, evidence, sourceCommit) {
       receipt.source !== sourceCommit ||
       receipt.manifestSha256 !== manifestSha256 ||
       receipt.arch !== process.arch ||
-      receipt.node !== process.version ||
-      !expected.delete(receipt.entry + ':' + receipt.mode)
+      receipt.node !== process.version
     )
-      throw new Error('Unexpected stock Windows Vitest receipt');
+      throw new Error('Unexpected stock Windows Vitest receipt identity');
+
+    if (receipt.status === 'unavailable') {
+      const rootCases = ['root:declined', 'root:scope', 'root:main'];
+      if (
+        process.arch !== 'ia32' ||
+        process.version !== 'v22.23.3' ||
+        receipt.entry !== 'root' ||
+        receipt.mode !== 'declined' ||
+        receipt.reason !== 'lightningcss-win32-ia32-binding' ||
+        receipt.result?.code !== 1 ||
+        receipt.result?.signal !== null ||
+        !Array.isArray(receipt.events) ||
+        receipt.events.length !== 0 ||
+        !rootCases.every((key) => expected.has(key))
+      )
+        throw new Error('Unexpected stock Windows Vitest unavailable receipt');
+      for (const key of rootCases) expected.delete(key);
+    } else if (
+      receipt.status !== 'passed' ||
+      !expected.delete(receipt.entry + ':' + receipt.mode)
+    ) {
+      throw new Error('Unexpected stock Windows Vitest case receipt');
+    }
   }
-  if (expected.size > 0) throw new Error('Stock Windows Vitest did not record all six cases');
+  if (expected.size > 0) throw new Error('Stock Windows Vitest did not record all eligible cases');
 }
 
 async function main() {

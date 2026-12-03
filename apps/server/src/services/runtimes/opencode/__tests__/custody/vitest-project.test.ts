@@ -74,23 +74,26 @@ it.runIf(windowsProof !== undefined)(
       loadInboxes: () => loadWindowsVitestProofInboxes(windowsProof),
       connect: (reply, owner) => connectWindowsVitestProofWorker(windowsProof, reply, owner),
     });
+    const identity = { pid: process.pid, parentPid: process.ppid };
+    const hold = windowsProof.holdWorkerMs;
     try {
-      if (windowsProof.holdWorkerMs !== undefined) {
-        // The external observer can corroborate this worker and its bounded hold.
-        const pid = process.pid;
-        const parentPid = process.ppid;
-        const stopAt = Date.now() + windowsProof.holdWorkerMs;
+      if (hold !== undefined) {
+        // The outside observer correlates each milestone with the exact held worker.
+        const stopAt = Date.now() + hold;
         process.once('exit', (code) =>
-          writeWorkerProof('worker-exit', { pid, parentPid, code, completedAt: Date.now() })
+          writeWorkerProof('worker-exit', { ...identity, code, completedAt: Date.now() })
         );
-        writeWorkerProof('worker-held', { pid, parentPid, stopAt });
+        writeWorkerProof('worker-held', { ...identity, stopAt });
         const cell = new Int32Array(new SharedArrayBuffer(4));
         Atomics.wait(cell, 0, 0, Math.max(0, stopAt - Date.now()));
+        writeWorkerProof('worker-resumed', { ...identity, completedAt: Date.now() });
       }
       // The observer sees scope EOF even before request cancellation can retire the main.
       await worker.channel.close();
     } finally {
       await worker.close();
+      if (hold !== undefined)
+        writeWorkerProof('worker-cleaned', { ...identity, completedAt: Date.now() });
     }
   }
 );

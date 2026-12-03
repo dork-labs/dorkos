@@ -14,8 +14,10 @@ field-changes: []
 DOR-4500 needs stock root and direct server Vitest evidence with the
 source-built Windows inbox. A separate label on a same-repository draft
 runs the existing inbox receipt first on each Windows Node architecture,
-then requires all six stock runner observations on the same commit and addon.
-Partial receipts and bounded runner logs remain available when a case fails.
+then requires each eligible stock case on the same commit and addon. The exact
+ia32 root lightningcss failure is recorded separately and direct server cases
+still run. Each case retains its observed owner events and worker milestones
+even if a later milestone fails.
 
 The optional job uses the existing workflow path filter. The guarded process
 jobs and required checks do not change. Remove the optional job if it starts
