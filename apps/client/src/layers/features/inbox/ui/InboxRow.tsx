@@ -289,7 +289,12 @@ export function InboxRow({ notification, agent, onOpen, index }: InboxRowProps) 
     // The app's full name and restart status are the point of this notice.
     notification.kind === 'extension.stopped' ||
     // The agent's reason is the point of a changed promise (DOR-3034).
-    notification.kind === 'todo.changed';
+    notification.kind === 'todo.changed' ||
+    // Which file to restore, or the held agents' folders, one a line (DOR-5632).
+    notification.kind === 'install.id_missing';
+  // Its folders are an agent's own text: every space shows, so two that differ
+  // only in spacing never look alike (DOR-5632).
+  const keepsSpaces = notification.kind === 'install.id_missing';
   const isScheduleCreation =
     readsInFull && notification.actions?.some((action) => action.id === 'pause') === true;
   const refusalTitle =
@@ -384,7 +389,9 @@ export function InboxRow({ notification, agent, onOpen, index }: InboxRowProps) 
             className={cn(
               'text-muted-foreground block text-xs',
               readsInFull
-                ? 'break-words whitespace-pre-line'
+                ? keepsSpaces
+                  ? 'break-words whitespace-pre-wrap'
+                  : 'break-words whitespace-pre-line'
                 : twoLineBody
                   ? 'line-clamp-2 sm:line-clamp-none sm:truncate'
                   : 'truncate'

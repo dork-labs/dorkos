@@ -151,6 +151,7 @@ beforeEach(async () => {
   const personSet = new PersonSetPermissions({
     file: path.join(await tempDir('person-set-'), 'person-set.json'),
     logger: { warn: () => {} },
+    defaults: () => narrowingContext(fakeConfig, composeCapabilityRegistryForDocs()),
   });
   personSet.seed(new Map());
   service = createPermissionService({

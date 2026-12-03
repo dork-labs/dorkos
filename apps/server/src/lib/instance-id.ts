@@ -74,18 +74,28 @@ let processOnlyId: string | undefined;
 
 /**
  * Stop {@link getOrCreateInstanceId} making the file for the rest of this run:
- * the agent id fold calls it when agents were folded with an id that is now
- * missing or unreadable, so nothing mints a different salt (DOR-5604).
+ * the agent id fold calls it whenever an agent was folded with this install's
+ * id, so a file that goes missing while the server runs is never written
+ * afresh with a different salt (DOR-5604, DOR-5632).
  */
 export function forbidInstanceIdCreation(): void {
+  creationAllowed = false;
+}
+
+/**
+ * Mark this run's id unusable, and make no new one: the agent id fold calls it
+ * when agents were folded with an id that is now missing, unreadable, or not
+ * the one they were folded with (DOR-5604, DOR-5632).
+ */
+export function markInstanceIdUnusable(): void {
   creationAllowed = false;
   unusable = true;
 }
 
 /**
- * Whether this run has no usable id: it is missing or can't be read, and it
- * could not be made, so the agent id fold is off and connections owned by the
- * id are paused (DOR-5604).
+ * Whether this run has no usable id: it is missing, can't be read or is not
+ * the one agents were folded with, and none could be made, so the agent id
+ * fold is off and connections owned by the id are paused (DOR-5604).
  */
 export function instanceIdUnusable(): boolean {
   return unusable;

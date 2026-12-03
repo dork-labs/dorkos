@@ -13,7 +13,13 @@
  * throws when it cannot read or write, so the fold is tried again next boot.
  * A store marked `permission` is one whose loss would WIDEN the agent: when its
  * move fails, the boot step holds the agent pending in memory for this run. A
- * failed move anywhere else can only narrow, so it is logged and retried.
+ * failed move anywhere else can only narrow, so it is logged and retried. A
+ * store marked `grants` gives the agent something; with no install id to check
+ * a fold against, it moves only on a fold its own folder backs (DOR-5632, P3).
+ * A move not checked against the install id is carry-only for every store that
+ * limits the agent: the entry is copied under the new id and the old one kept.
+ * A store marked `grants` only ever runs on a fold the install id or the
+ * agent's own folder backs, and its mover may move outright.
  *
  * @module startup/steps/boot-upgrades/agent-id-fold/stores
  */
@@ -39,6 +45,12 @@ export interface AgentIdStore {
   readonly move?: Mover;
   /** Its loss would widen the agent: when its move fails, the agent is held in memory. */
   readonly permission?: boolean;
+  /**
+   * It grants the agent something (a grant, a secret, an approval, its mail or
+   * chats): moved only on a fold the install id or its own folder backs
+   * (DOR-5632, P3), where its mover may move outright.
+   */
+  readonly grants?: boolean;
 }
 
 /** Read a JSON file, `undefined` when it is absent; any other failure throws. */
@@ -54,18 +66,30 @@ async function readJson(file: string): Promise<unknown> {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** Swap a key of `record`, keeping a value already under the new id. */
+/**
+ * Swap a key of `record`, keeping a value already under the new id. A
+ * carry-only move adds the new key and keeps the old one.
+ */
 function moveKey(record: Record<string, unknown>, fold: FoldedAgentId): boolean {
   if (!(fold.oldId in record)) return false;
   const value = record[fold.oldId];
+  if (fold.carryOnly) {
+    if (fold.newId in record) return false;
+    record[fold.newId] = value;
+    return true;
+  }
   delete record[fold.oldId];
   if (!(fold.newId in record)) record[fold.newId] = value;
   return true;
 }
 
-/** Swap every element equal to the old id in a list, keeping each once. */
+/**
+ * Swap every element equal to the old id in a list, keeping each once. A
+ * carry-only move adds the new id and keeps the old one.
+ */
 function moveInList(list: unknown[], fold: FoldedAgentId): unknown[] | undefined {
   if (!list.includes(fold.oldId)) return undefined;
+  if (fold.carryOnly) return list.includes(fold.newId) ? undefined : [...list, fold.newId];
   return [...new Set(list.map((item) => (item === fold.oldId ? fold.newId : item)))];
 }
 
@@ -196,8 +220,10 @@ const moveDeclaredReaders: Mover = async (ctx, fold) => {
         continue;
       }
       if (!Array.isArray(parsed) || parsed[0] !== fold.oldId) continue;
-      raw.taskNames[JSON.stringify([fold.newId, parsed[1]])] = raw.taskNames[key];
-      delete raw.taskNames[key];
+      const moved = JSON.stringify([fold.newId, parsed[1]]);
+      if (fold.carryOnly && moved in raw.taskNames) continue;
+      raw.taskNames[moved] = raw.taskNames[key];
+      if (!fold.carryOnly) delete raw.taskNames[key];
       changed = true;
     }
   }
@@ -315,12 +341,15 @@ const moveConfig: Mover = async (ctx, fold) => {
 
 const NOT_KEYED = 'not keyed by agent id' as const;
 const notKeyed = (why: string): AgentIdStore => ({ outcome: NOT_KEYED, why });
-const moved = (why: string, move: Mover, permission = false): AgentIdStore => ({
-  outcome: 'moved',
-  why,
-  move,
-  ...(permission ? { permission } : {}),
-});
+const moved = (
+  why: string,
+  move: Mover,
+  flags: { permission?: true; grants?: true } = {}
+): AgentIdStore => ({ outcome: 'moved', why, move, ...flags });
+/** A store that grants the agent something (P3). */
+const GRANTS = { grants: true } as const;
+/** A store whose loss would widen the agent. */
+const PERMISSION = { permission: true } as const;
 
 /**
  * Every JSON file name the server's source names, by what the fold does with it.
@@ -332,23 +361,34 @@ export const AGENT_ID_STORES: Readonly<Record<string, AgentIdStore>> = {
     outcome: 'moved',
     why: "written back with the folded id, and other agents' reportsTo/createdBy patched (by the fold step itself)",
   },
-  'relay/mailboxes/<subject>': moved('mail moves to the folded subject, owner kept', moveMailboxes),
+  'relay/mailboxes/<subject>': moved(
+    'mail moves to the folded subject, owner kept',
+    moveMailboxes,
+    GRANTS
+  ),
+  // Its allow rules grant, and its deny rules read through the fold meanwhile.
   'relay/access-rules.json': moved(
     'rules naming the old subject point at the folded one',
     moveAccessRules,
-    true
+    { ...PERMISSION, ...GRANTS }
   ),
-  'agent-sessions.json': moved("the agent's Relay session moves", moveRelaySessions),
-  'bindings.json': moved('chat bindings naming the old id point at the folded one', moveBindings),
+  'agent-sessions.json': moved("the agent's Relay session moves", moveRelaySessions, GRANTS),
+  'bindings.json': moved(
+    'chat bindings naming the old id point at the folded one',
+    moveBindings,
+    GRANTS
+  ),
+  // A floor can loosen an agent past the defaults: it moves only on a trusted
+  // fold, and reads through any other one at no looser than the defaults.
   'person-set-agent-permissions.json': moved(
     "a person's floor for the agent's settings",
     keyedFile(['permissions', 'person-set-agent-permissions.json'], ['agents']),
-    true
+    { ...PERMISSION, ...GRANTS }
   ),
   'pending-arrivals.json': moved(
     'an agent still waiting for its screen stays waiting',
     movePendingArrivals,
-    true
+    PERMISSION
   ),
   'observed-agent-permissions.json': moved(
     'the last-seen settings an outside edit is told against; read through the fold meanwhile',
@@ -361,24 +401,31 @@ export const AGENT_ID_STORES: Readonly<Record<string, AgentIdStore>> = {
   'declared-outside-readers.json': moved(
     'an agent that said it reads outside text stays marked',
     moveDeclaredReaders,
-    true
+    PERMISSION
   ),
   'agent-seen-versions.json': moved(
     "what's new the agent has been told",
     keyedFile(['state', 'agent-seen-versions.json'])
   ),
-  'agent-dms.json': moved('whether the agent takes direct messages in a space', moveAgentDms),
+  'agent-dms.json': moved(
+    'whether the agent takes direct messages in a space',
+    moveAgentDms,
+    GRANTS
+  ),
   'extension-secrets/mcp-oauth.json': moved(
     "the agent's MCP sign-ins, keyed <agentId>:<server>; a failed move only signs it out",
-    moveMcpSignIns
+    moveMcpSignIns,
+    GRANTS
   ),
   'browser-profiles/agent-<id>': moved(
     "the agent's own browser profile folder",
-    moveOwnBrowserFolder
+    moveOwnBrowserFolder,
+    GRANTS
   ),
   'config.json': moved(
     'the keys in AGENT_ID_CONFIG_KEYS; a failed move only asks a person again',
-    moveConfig
+    moveConfig,
+    GRANTS
   ),
 
   // Kept, with the reason.

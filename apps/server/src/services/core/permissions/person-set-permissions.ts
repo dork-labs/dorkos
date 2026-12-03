@@ -22,7 +22,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { AgentPermissions } from '@dorkos/shared/permissions';
-import { dropOldNames, readThroughFold } from '@dorkos/shared/agent-id-fold';
+import { dropOldNames, readThroughFoldWithTrust } from '@dorkos/shared/agent-id-fold';
+import { narrowArrivedPermissions, type NarrowingContext } from './arrival-narrowing.js';
 
 /** Where the record lives, and where to report a failure. */
 export interface PersonSetPermissionsDeps {
@@ -30,6 +31,10 @@ export interface PersonSetPermissionsDeps {
   file: string;
   /** Where read and write failures are reported. */
   logger: { warn: (...args: unknown[]) => void };
+  /** The live defaults an entry that may only narrow is held to (DOR-5632). */
+  defaults: () => NarrowingContext;
+  /** Agents the boot fold holds at the defaults (DOR-5632, P2). */
+  held?: (agentId: string) => boolean;
 }
 
 /** The file's shape: each agent's person-set settings, by agent id. */
@@ -105,12 +110,19 @@ export class PersonSetPermissions {
    * defaults. Also `undefined` for every agent while the record is unseeded or
    * broken, which is the fail-closed answer.
    *
+   * An entry read under an old name through a fold that may not grant, or for
+   * an agent the boot fold holds, applies only where it is stricter than the
+   * defaults (DOR-5632): it still limits the agent, and never loosens it.
+   *
    * @param agentId - The agent.
    */
   get(agentId: string): AgentPermissions | undefined {
     if (!this.isSeeded()) return undefined;
     // An entry still under an agent's old name applies to it (DOR-5604).
-    return readThroughFold(this.agents, agentId);
+    const found = readThroughFoldWithTrust(this.agents, agentId);
+    if (!found) return undefined;
+    if (found.trusted && this.deps.held?.(agentId) !== true) return found.value;
+    return narrowArrivedPermissions(found.value, this.deps.defaults()).kept;
   }
 
   /**
