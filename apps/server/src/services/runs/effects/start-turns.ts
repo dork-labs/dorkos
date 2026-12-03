@@ -41,7 +41,7 @@ import { workNotStartedNotice } from './work-not-started.js';
 import { restartNotice } from './restart-notices.js';
 import { cutAtRunEnd, cutWordsAtRow } from './composer-words.js';
 import { RUN_ENDS } from '../run-turn-stream.js';
-import { continueRunInChat, type ContinuedRun } from './move-waiting-run.js';
+import { continueRunInChat, followRunToChat, type ContinuedRun } from './move-waiting-run.js';
 import { RUNS } from '../../../config/constants.js';
 
 const LIVE: ReadonlySet<RunStatus> = new Set(['starting', 'started', 'running']);
@@ -343,6 +343,29 @@ export class StartTurns implements HandedStarts {
       runId,
       chatKey,
       move
+    );
+  }
+
+  /**
+   * An agent's waiting run sent to a chat whose work already went on elsewhere
+   * follows it there (DOR-5190, `followChat`): it and its start move to the
+   * chat the moves led to, with a seed that chat still holds, and its account
+   * is decided there. Refused for a run that started.
+   *
+   * @param runId - The run, `queued`.
+   * @param chatKey - The chat the moves led to.
+   * @returns The run as it was, or `undefined` when it did not move.
+   */
+  followTo(runId: string, chatKey: string): TurnRun | undefined {
+    const port = this.port();
+    return followRunToChat(
+      {
+        runs: this.runs,
+        effects: this.effects,
+        ...(port ? { port, takeSeed: (sessionId, run) => port.takeMovedSeed(sessionId, run) } : {}),
+      },
+      runId,
+      chatKey
     );
   }
 

@@ -49,6 +49,7 @@ import {
   type RunSlots,
 } from './effects/handlers/start-turn.js';
 import { StartPayloadSchema } from './effects/start-payload.js';
+import { followMovedChat } from './effects/handlers/follow-moved-chat.js';
 import type { StartTurns } from './effects/start-turns.js';
 import type { RunStore, TurnRun } from './run-store.js';
 import { chatRunsOf } from './run-view.js';
@@ -93,20 +94,26 @@ export async function handOverNow(
     ...opts,
     handOverAt: deps.now() + HAND_OVER_NOW_GRACE_MS,
   });
-  return letGoNow(deps, input, saved, false);
+  return letGoNow(deps, input, saved, {});
 }
 
 /**
- * Admission and the hand-over for a saved run; once more in its new chat when
- * admission carried its work on there (`continue`), and never a second time.
+ * Admission and the hand-over for a saved run; once more in the chat it went
+ * to when it followed its chat's move there, or admission carried its work on
+ * in a new chat (`continue`), each at most once. A run whose chat another run
+ * moved on while it asked follows that move, once more.
  */
 async function letGoNow(
   deps: HandOverNowDeps,
   input: StartTurnInput,
   saved: { runId: string; queuePosition: number },
-  movedOnce: boolean
+  moved: { followed?: true; continued?: true; refollowed?: true }
 ): Promise<HandOverNowAnswer> {
   const { runId } = saved;
+  // Sent to a chat whose work went on elsewhere: it follows first, once (DOR-5190).
+  const followed = moved.followed ? 'stay' : await followMovedChat(deps, deps.runs.get(runId)!);
+  if (followed === 'refused') return { kind: 'refused', runId, reason: 'chat_moved' };
+  if (followed !== 'stay') return letGoNow(deps, input, saved, { ...moved, followed: true });
   const run = deps.runs.get(runId)!;
   const start = StartPayloadSchema.parse(deps.effects.openStartOf(runId)?.payload);
   const command = start.chatBox?.packageCommand;
@@ -137,6 +144,7 @@ async function letGoNow(
       runId,
       ...(view?.waitReason ? { waitReason: view.waitReason } : {}),
       queuePosition: shown?.queuePosition ?? saved.queuePosition,
+      ...followedOf(run),
     };
   };
   // Read before admission, so nothing awaits between its answer and the slots' claim.
@@ -174,8 +182,15 @@ async function letGoNow(
   // hand-over goes on there; a run already moved once is never moved again.
   if ('continueIn' in verdict) {
     if (replacesDraft) return waiting('account_out');
-    const moved = movedOnce ? undefined : await continueRunElsewhere(deps, run, verdict.continueIn);
-    if (moved) return letGoNow(deps, input, saved, true);
+    const went = moved.continued
+      ? undefined
+      : await continueRunElsewhere(deps, run, verdict.continueIn);
+    if (went === 'already_moved' && !moved.refollowed) {
+      return letGoNow(deps, input, saved, { refollowed: true });
+    }
+    if (went && went !== 'already_moved') {
+      return letGoNow(deps, input, saved, { ...moved, followed: true, continued: true });
+    }
     waitForAccount(
       deps.runs,
       deps.starts,
@@ -226,6 +241,7 @@ async function letGoNow(
       runId,
       ...(handed.receipt ? { receipt: handed.receipt } : {}),
       ...continuedOf(run),
+      ...followedOf(run),
     };
   }
   deps.slots.release(runId);
@@ -251,6 +267,11 @@ function toWorker(deps: Pick<HandOverNowDeps, 'effects' | 'now'>, runId: string)
   if (deps.effects.openStartOf(runId)?.state === 'pending') {
     deps.effects.reopenStartOf(runId, deps.now());
   }
+}
+
+/** The chat a run runs in, for its caller, when it followed its chat's move there. */
+function followedOf(run: Pick<TurnRun, 'sessionId' | 'endingDetail'>): { sessionId?: string } {
+  return run.endingDetail.sentTo !== undefined ? { sessionId: run.sessionId } : {};
 }
 
 /**
