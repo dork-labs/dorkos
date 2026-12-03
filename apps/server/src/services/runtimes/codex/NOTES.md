@@ -4,6 +4,14 @@ Verification of the permission/sandbox/approval mapping against `@openai/codex-s
 (pinned; bundles CLI `@openai/codex@0.142.5`). Consumed by tasks 2.4 (event mapper) and
 2.5 (facade). Written 2026-07-02.
 
+## Current file protections
+
+Both transport settings now run the app-server. File-change approvals use the shared
+protected list and the current turn's roots. DorkOS declines edits it cannot check.
+Native reads depend on the sandbox profile, including at Full access. Its protected
+paths cover the folders DorkOS names. Files elsewhere may still be readable (DOR-3790).
+The SDK findings below describe the older exec transport.
+
 ## Evidence basis
 
 No system `codex` install exists on this machine, but the SDK vendors the exact pinned CLI

@@ -9,6 +9,7 @@ import type { SessionSettings } from '@dorkos/shared/types';
 import { PROTECTED_PATHS } from '../../../core/protected-paths/protected-paths.js';
 import {
   isProtectedPath,
+  protectedPathTest,
   type ProtectedPathRoots,
 } from '../../../core/protected-paths/protected-path-check.js';
 import { turnProtectedRoots } from '../../shared/policy/turn-protected-roots.js';
@@ -31,6 +32,17 @@ export function codexPermissionProfile(settings: Pick<SessionSettings, 'permissi
 export interface CodexFilePolicy {
   roots: ProtectedPathRoots;
   writable: readonly string[];
+}
+
+/** A write must respect both read and write restrictions. Resolve paths afresh at answer time. */
+export function allowsFileApproval(roots: ProtectedPathRoots, paths: readonly string[]): boolean {
+  try {
+    const noRead = protectedPathTest(roots, 'read');
+    const noWrite = protectedPathTest(roots, 'write');
+    return paths.every((path) => !noRead(path) && !noWrite(path));
+  } catch {
+    return false;
+  }
 }
 
 /** Render the shared protected list in Codex's absolute path/glob spelling. */

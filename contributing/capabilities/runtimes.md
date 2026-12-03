@@ -293,7 +293,7 @@ Every cell that is not `yes`, `no` or `n/a`, planned work first.
 | ID | Runtime | Status | Ticket | Why |
 | --- | --- | --- | --- | --- |
 | RT-LIFE-03 | opencode | planned | DOR-2717 | Nothing delivers work that finishes after an OpenCode turn. |
-| RT-GRD-01 | codex | planned | DOR-3597 | The sandbox denies protected paths only under the folders DorkOS names (DOR-3790), and file-change approvals are not checked against the list. |
+| RT-GRD-01 | codex | planned | DOR-3597 | File approvals check the shared list. Native reads are protected only under the folders DorkOS names (DOR-3790). |
 | RT-GRD-01 | opencode | planned | DOR-4445 | Its file tools refuse the protected list; its shell is not checked against it. |
 | RT-GRD-01 | doe | planned | DOR-4445 | Its file tools refuse the protected list; its shell is not checked against it. |
 | RT-GRD-02 | codex | planned | DOR-3598 | Its own `.codex/` and `.agents/` setup is not held below Full. |

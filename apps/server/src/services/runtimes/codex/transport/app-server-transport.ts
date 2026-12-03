@@ -82,6 +82,7 @@ import {
   CodexServerRequestBroker,
   logRefusedServerRequest,
   mapServerRequest,
+  requestTurnView,
   type ServerRequestTurnView,
 } from '../app-server/server-requests.js';
 import { CodexHeavyAsks, requestTurn, type HeavyAskDeps } from '../app-server/load-gate-hold.js';
@@ -533,10 +534,7 @@ export class AppServerCodexTransport implements CodexTransport {
         : {}),
     };
     turn.deliver = queue.deliveryBefore(sink, early);
-    turn.view = {
-      inputOf: (itemId) => mapper.inputOf(itemId),
-      runningMcpCalls: (server) => mapper.runningMcpCalls(server),
-    };
+    turn.view = requestTurnView(mapper, loadInput.tools.filePolicy?.roots);
     turn.helpers = () => mapper.runningAgentCount;
     (turn as { abandon: () => void }).abandon = () => {
       turn.abandoned = true;
