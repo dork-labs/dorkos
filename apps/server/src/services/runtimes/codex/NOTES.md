@@ -501,8 +501,28 @@ here):
   `thread not found: <id>`; `thread/read` says `thread not loaded: <id>`. Both classify as
   `thread-not-found`.
 
-**Open (live, T21):** whether the parent connection receives a spawned helper agent's own item
-events (protocol risk 11), and whether interrupting a helper's running turn through
-`thread/read {includeTurns}` + `turn/interrupt` stops it. Helper agents are tracked and woken on
-their parent's `subAgentActivity`, unproven against a real model, so the matrix cell
-`RT-LIFE-03` is `partial` for Codex.
+### DOR-2519 — helper lifecycle on Codex 0.163.0 (2026-11-20)
+
+The November 20 macOS app-server witness used an isolated Codex home and scripted loopback
+responses. The parent thread's `subAgentActivity` produced one `background_task_started` and
+one `background_task_done` with `completed` status and the same helper thread ID. The parent
+returned its own reply and one `done` event. The browser witness is pending.
+
+The live chat folds `subagent_update` by task ID. The scripted runtime conformance case covers
+the helper's start and completion. DOR-2519 tracks the native browser check through completion
+and reload, along with helper history in imported Codex chats.
+
+The app-server client logs one fingerprint per unknown thread item type, with a fixed cap
+per connection.
+
+**Open (live, T21).** Verify whether the parent connection receives a spawned helper's own item
+events (protocol risk 11) and whether `thread/read {includeTurns}` followed by `turn/interrupt`
+stops the helper. The wake path for a helper that outlives the parent turn uses the parent's
+`subAgentActivity`. It still needs a real-model witness, so `RT-LIFE-03` remains `partial` for Codex.
+
+**Configured roles.** The pinned upstream loader discovers role files, validates their metadata
+and merges definitions in layer order. The app-server's `config/read` can expose raw role
+declarations. An effective role catalog is unavailable through the pinned protocol, and DorkOS's
+Codex `getSupportedSubagents()` currently returns an empty list.
+[Native role loader](https://github.com/openai/codex/blob/83086188ae0614bd882818ff1aa23f3194962012/codex-rs/agent-roles/src/loader.rs#L23-L116) ·
+[Config read implementation](https://github.com/openai/codex/blob/83086188ae0614bd882818ff1aa23f3194962012/codex-rs/app-server/src/config_manager_service.rs#L119-L176)

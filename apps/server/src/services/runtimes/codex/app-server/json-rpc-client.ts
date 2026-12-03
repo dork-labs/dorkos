@@ -25,11 +25,13 @@
  *
  * @module services/runtimes/codex/app-server/json-rpc-client
  */
+import { createHash } from 'node:crypto';
 import type { Readable, Writable } from 'node:stream';
 import { redactTokens, redactUrlQueries } from '@dorkos/shared/error-report';
 import { logger } from '../../../../lib/logger.js';
 import {
   SERVER_NOTIFICATION_METHODS,
+  THREAD_ITEM_TYPES,
   refusalFor,
   type ClientMethod,
   type ClientMethodMap,
@@ -59,6 +61,9 @@ const DEFAULT_TIMEOUTS: Partial<Record<ClientMethod, number>> = {
 const FALLBACK_TIMEOUT_MS = 30_000;
 
 const KNOWN_NOTIFICATIONS = new Set<string>(SERVER_NOTIFICATION_METHODS);
+const KNOWN_ITEM_TYPES = new Set<string>(THREAD_ITEM_TYPES);
+const ITEM_TYPE_NAME = /^[a-z][a-zA-Z0-9]{0,63}$/;
+const MAX_LOGGED_UNKNOWN_ITEM_TYPES = 32;
 
 /** The three pipes of a spawned app-server. */
 export interface CodexRpcStreams {
@@ -139,6 +144,7 @@ export class CodexJsonRpcClient {
   private closeReason: CodexClientClose | undefined;
   private readonly loggedUnknown = new Set<string>();
   private readonly loggedInvalid = new Set<string>();
+  private readonly loggedUnknownItems = new Set<string>();
   /** Counters, for diagnostics and tests. */
   readonly stats = { lateResponses: 0, unknownNotifications: 0, invalidNotifications: 0 };
 
@@ -456,6 +462,11 @@ export class CodexJsonRpcClient {
       }
       return;
     }
+    if (notification.method === 'item/started' || notification.method === 'item/completed') {
+      // The schema validates the shape while leaving type open to newer Codex versions.
+      const { item } = notification.params as { item: { type: string } };
+      if (!KNOWN_ITEM_TYPES.has(item.type)) this.logUnknownItemType(item.type);
+    }
     const threadId = (notification.params as { threadId?: unknown } | null | undefined)?.threadId;
     if (typeof threadId === 'string') {
       for (const subscriber of [...(this.threadSubscribers.get(threadId) ?? [])]) {
@@ -464,6 +475,22 @@ export class CodexJsonRpcClient {
       return;
     }
     for (const listener of [...this.processSubscribers]) listener(notification);
+  }
+
+  private logUnknownItemType(type: string): void {
+    const label = ITEM_TYPE_NAME.test(type)
+      ? createHash('sha256').update(type).digest('hex').slice(0, 16)
+      : '[invalid type name]';
+    if (this.loggedUnknownItems.has(label)) return;
+    const itemType =
+      this.loggedUnknownItems.size < MAX_LOGGED_UNKNOWN_ITEM_TYPES
+        ? label
+        : '[additional item types]';
+    if (this.loggedUnknownItems.has(itemType)) return;
+    this.loggedUnknownItems.add(itemType);
+    logger.warn('[CodexAppServer] ignoring unknown thread item type', {
+      itemTypeFingerprint: itemType,
+    });
   }
 
   /** Answer one server request exactly once, whatever the handler does. */
