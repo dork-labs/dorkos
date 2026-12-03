@@ -88,7 +88,8 @@ async function boot(p: Paths, ids: Ids, options: BootOptions = {}) {
   const { setRoomService } = await import('../../../rooms/index.js');
   const { roomsDomain } = await import('../../../rooms/room-capabilities.js');
   const { RoomSeatMover } = await import('../../../rooms/reseat/seat-mover.js');
-  const { failedSeatCandidate } = await import('../../../rooms/reseat/failed-seat-candidate.js');
+  const { failedSeatCandidate } =
+    await import('../../../../startup/accounts/room-failed-seat-candidate.js');
   const { SessionEventStore } = await import('../../../session/session-event-store.js');
   const { setSessionEventStore, disposeProjector } =
     await import('../../../session/session-state-projector.js');
@@ -155,10 +156,7 @@ async function boot(p: Paths, ids: Ids, options: BootOptions = {}) {
   runtimeRegistry.register(runtime);
   runtime.setSessionSettings(runtimeRegistry);
   // The production runner, starting its turns through the turn port's room launch (T10a).
-  const productionRunner = directRoomRunner({
-    waitMs: () => 10000,
-    ceilingMs: () => 15000,
-  });
+  const productionRunner = directRoomRunner({ waitMs: () => 10000, ceilingMs: () => 15000 });
   const runner = Object.assign(productionRunner, { turns: [], interrupted: [] }, roomVoice());
   const h = createRoomHarness({
     db: database,

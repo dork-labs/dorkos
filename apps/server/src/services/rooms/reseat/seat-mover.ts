@@ -37,8 +37,11 @@
  *
  * @module services/rooms/reseat/seat-mover
  */
-import { replaceRoomSeat, type SeatReplacementPlan } from './seat-replacement.js';
-import type { FailedSeatCandidate } from './failed-seat-candidate.js';
+import {
+  replaceRoomSeat,
+  type FailedSeatCandidate,
+  type SeatReplacementPlan,
+} from './seat-replacement.js';
 import type { RequiredRoomLaunchStore } from './required-launch-store.js';
 import type { AccountUsage } from '@dorkos/shared/account-usage';
 import type { DeclaredPermissionModes } from '@dorkos/shared/permission-semantics';
