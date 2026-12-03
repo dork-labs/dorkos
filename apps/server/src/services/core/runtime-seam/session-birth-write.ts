@@ -92,6 +92,20 @@ export type SessionBirthWriteContext = {
   | ContinuationBirthWriteContext
 );
 
+/** Refuse a fresh birth at an alias or an ID already attached to a runtime session. */
+export function assertFreshSessionBirthKey(tx: DbTransaction, sessionId: string): void {
+  if (
+    primaryOf(sessionId) !== sessionId ||
+    queueKeyOf(sessionId) !== sessionId ||
+    tx
+      .select({ id: sessionNativeBindings.sessionId })
+      .from(sessionNativeBindings)
+      .where(eq(sessionNativeBindings.sessionId, sessionId))
+      .get()
+  )
+    throw new SessionBirthWriteError('metadata');
+}
+
 /** Copy prepared facts before an await, retaining trusted synchronous owner readers. */
 export function snapshotSessionBirth(context: SessionBirthWriteContext | undefined) {
   if (context?.kind === 'continuation-link') return { ...context };

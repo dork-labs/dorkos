@@ -1,9 +1,9 @@
 import { writeSessionSettings } from './runtime-seam/save-session-settings.js';
 import type { PersonDraftWitness } from './runtime-seam/person-draft-settings.js';
-import { bindSessionWrite, type BindingBirth } from './runtime-seam/bind-session-write.js';
+import { bindSessionWrite, snapshotBindingBirth } from './runtime-seam/bind-session-write.js';
+import type { BindingBirth } from './runtime-seam/bind-session-write.js';
 import { writeNativeSession } from './runtime-seam/native-session-write.js';
 import {
-  snapshotSessionBirth,
   withSessionBirthWrite,
   type SessionBirthWriteContext,
 } from './runtime-seam/session-birth-write.js';
@@ -332,7 +332,7 @@ export class RuntimeRegistry {
     draft?: PersonDraftWitness
   ): Promise<boolean> {
     const db = this.requireDb('persistSessionRuntime');
-    const preparedBirth = birth?.kind === 'relay-binding' ? birth : snapshotSessionBirth(birth);
+    const preparedBirth = snapshotBindingBirth(birth);
     const preparedDraft = structuredClone(draft);
     const required = this.requiredLaunches().forSession(sessionId);
     if (required && required.destinationSessionId !== sessionId)

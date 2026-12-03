@@ -1,5 +1,12 @@
 /** Where a notification's events go (its one chat) and how the newest one went, for its owner. */
-import type { Db } from '@dorkos/db';
+import {
+  and,
+  connectorEventSubscriptions,
+  eq,
+  isNull,
+  type Db,
+  type DbTransaction,
+} from '@dorkos/db';
 import type {
   ConnectionEventDeliveryProblem,
   ConnectionEventLastDelivery,
@@ -70,15 +77,23 @@ export function readChatSession(db: Db, subscriptionId: string): string | undefi
   return row?.session_id ?? undefined;
 }
 
-/**
- * Remember the one chat a notification posts into, so its next event joins it.
- *
- * @param db - The DorkOS database.
- * @param subscriptionId - The notification.
- * @param sessionId - The chat it now posts into.
- */
-export function keepChatSession(db: Db, subscriptionId: string, sessionId: string): void {
-  db.$client
-    .prepare('UPDATE connector_event_subscriptions SET session_id = ? WHERE id = ?')
-    .run(sessionId, subscriptionId);
+/** Keep a fresh notification chat only if the observed predecessor still owns the slot. */
+export function keepChatSession(
+  tx: DbTransaction,
+  subscriptionId: string,
+  sessionId: string,
+  previous: string | undefined
+): boolean {
+  const kept = connectorEventSubscriptions.sessionId;
+  const { changes } = tx
+    .update(connectorEventSubscriptions)
+    .set({ sessionId })
+    .where(
+      and(
+        eq(connectorEventSubscriptions.id, subscriptionId),
+        previous === undefined ? isNull(kept) : eq(kept, previous)
+      )
+    )
+    .run();
+  return changes === 1;
 }
