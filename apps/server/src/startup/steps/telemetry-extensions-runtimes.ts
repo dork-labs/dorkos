@@ -111,7 +111,9 @@ export async function startTelemetryExtensionsAndRuntimes(
 
   // Initialize directory boundary (must happen before app creation)
   const boundaryConfig = env.DORKOS_BOUNDARY;
-  const resolvedBoundary = await initBoundary(boundaryConfig);
+  const resolvedBoundary = await initBoundary(boundaryConfig, (checkout) =>
+    refs.managedWorkspaces?.isReadyCheckout(checkout)
+  );
   logger.info(`[Boundary] Directory boundary: ${resolvedBoundary}`);
 
   // Env kill switches (DOR-312) fold into every channel's consent: DO_NOT_TRACK
