@@ -132,6 +132,38 @@ export interface ContinueChatRequest {
 /** The computer's answer: the new chat, or why none was made (a code). */
 export type ContinueChatAnswer = { sessionId: string } | { refused: string };
 
+/**
+ * The refusal code for a chat whose work already went on in a new chat, often
+ * because another run moved it on while this one asked: the run follows that
+ * move (`FollowChatRequest`) rather than wait for the account (DOR-5190).
+ */
+export const CHAT_ALREADY_MOVED = 'ALREADY_MOVED';
+
+/**
+ * How many automatic moves a run follows from the chat it was sent to: a chat
+ * whose account ran out more often than this in a row is refused rather than
+ * followed further (DOR-5190).
+ */
+export const MOVED_CHAT_MAX_HOPS = 5;
+
+/** The computer is asked where an agent's run sent to a chat should run (DOR-5190). */
+export interface FollowChatRequest {
+  /** The chat the run was sent to. */
+  sessionId: string;
+  /** What started the run: the landing chat must be one it may write into. */
+  originKind: string;
+}
+
+/**
+ * Where the run goes: the chat its sent-to chat's automatic moves lead to
+ * (`hops` 0 when it never moved), or why it goes nowhere: the moves lead in a
+ * circle, run past {@link MOVED_CHAT_MAX_HOPS}, or end in a chat the run may
+ * not write into.
+ */
+export type FollowChatAnswer =
+  | { sessionId: string; hops: number }
+  | { refused: 'link_loop' | 'too_many_hops' | 'not_addressable' };
+
 /** Why a run waiting for an account ended: no account had room in time (DOR-5190). */
 export const ACCOUNT_WAIT_ENDED = 'account_out_expired';
 

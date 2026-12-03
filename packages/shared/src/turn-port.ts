@@ -1043,6 +1043,10 @@ export type TurnStartRequest = z.infer<typeof TurnStartRequestSchema>;
  *   is placed on a computer that runs another (`COMPUTER_RUNTIME_MISMATCH` in
  *   `launch-session.ts`). Asking again cannot change that, so it is a refusal,
  *   not a failure retried with backoff.
+ * - `chat_moved`: an agent's run was sent to a chat whose work already went on
+ *   in a new chat because its account was out, and the moves cannot be
+ *   followed: they lead in a circle, too far, or to a chat the run may not
+ *   write into (DOR-5190). Admission's own refusal, never the computer's.
  *
  * Every reason but `already_held` and `chat_busy` cancels the run, with the
  * reason kept in `ending_detail`. None is ever carried as `ended` with
@@ -1065,6 +1069,7 @@ export const RefusalReasonSchema = z.enum([
   'account_not_allowed',
   'runtime_mismatch',
   'package_command_unavailable',
+  'chat_moved',
 ]);
 
 /** Why a start was refused. See {@link RefusalReasonSchema}. */

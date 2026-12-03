@@ -24,7 +24,7 @@ import {
   resolveBlockedAreasFor,
 } from '../../shared/permission-tool-filter.js';
 import { OPENCODE_DORKOS_TOOL_PREFIX } from '../../../core/tool-names/tool-names.js';
-import { renderRelayDiagnostics } from '../../shared/tools/relay-diagnostics.js';
+import { renderRelayToolGuidance } from '../../shared/tools/relay-tool-guidance.js';
 import { joinFitted, type ContextPart } from '../../../session/context-window/context-fit.js';
 import { renderSkippedSkillLines } from './skipped-skills.js';
 
@@ -78,7 +78,7 @@ export async function buildOpenCodeTurnContext(
  * @param roomTurn - Whether this turn answers a room.
  * @param source - Where the facts are read from; only the context viewer
  *   passes one (`shared/source/agent-context-source.ts`).
- * @param relayDiagnostics - The delivery tools listed by this turn's DorkOS entry.
+ * @param offeredRelayTools - The Relay tools listed by this turn's DorkOS entry.
  */
 export async function buildOpenCodeTurnParts(
   cwd: string,
@@ -86,7 +86,7 @@ export async function buildOpenCodeTurnParts(
   agentPath: AgentHome | undefined,
   roomTurn = false,
   source?: AgentContextSource,
-  relayDiagnostics?: ReadonlySet<string>
+  offeredRelayTools?: ReadonlySet<string>
 ): Promise<ContextPart[]> {
   const append = await buildAgentContextAppend(
     agentPath,
@@ -109,14 +109,14 @@ export async function buildOpenCodeTurnParts(
   // Read at the ANCHORED agent (DOR-2091): a room worktree reads as its agent,
   // and a refused turn as nobody — never the directory's own agent.
   const blocked = renderBlockedAreaLines(await resolveBlockedAreasFor(agentPath));
-  const diagnostics = renderRelayDiagnostics('opencode', relayDiagnostics);
+  const relayGuidance = renderRelayToolGuidance('opencode', offeredRelayTools);
   return [
     ...neutral,
     {
       block: roomTurn ? null : 'room_tools',
       text: buildRoomToolsBlock(OPENCODE_DORKOS_TOOL_PREFIX),
     },
-    ...(diagnostics ? [{ block: null, text: diagnostics }] : []),
+    ...(relayGuidance ? [{ block: null, text: relayGuidance }] : []),
     ...(blocked ? [{ block: null, text: blocked }] : []),
   ];
 }

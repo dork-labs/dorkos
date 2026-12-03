@@ -4,7 +4,11 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { DeliveryMetricsSchema } from '@dorkos/shared/relay-schemas';
+import {
+  DeliveryMetricsSchema,
+  RELAY_MESSAGE_TOOL_NAMES,
+  RELAY_TRACE_TOOL_NAMES,
+} from '@dorkos/shared/relay-schemas';
 import { capabilitiesDomain } from '../../../core/self-description/capabilities-domain.js';
 import {
   listCapabilitiesInputSchema,
@@ -14,7 +18,6 @@ import {
   LOOPBACK_HIDDEN_TOOL_NAMES,
   loopbackHiddenToolNames,
 } from '../../../../startup/agent-tool-reach/loopback-hidden-tools.js';
-import { RELAY_TRACE_TOOL_NAMES } from '@dorkos/shared/relay-schemas';
 import { dorkosToolNameFor } from '../../../core/tool-names/tool-names.js';
 import { testHome } from '../../../core/agent-identity/__tests__/agent-home-fixture.js';
 import { buildCodexAgentContext } from '../../codex/agent-context.js';
@@ -34,8 +37,16 @@ import {
   WITNESS_DELIVERY,
   type NativeToolsWitness,
 } from './native-tools-witness.fixture.js';
+import { WITNESS_RELAY_MESSAGE } from './relay-messaging-witness.fixture.js';
 
 const CLIENT_ID = { name: 'runtime-tools-witness', version: '1' };
+const [listEndpoints, notifyUser] = RELAY_MESSAGE_TOOL_NAMES;
+const note = { message: WITNESS_RELAY_MESSAGE.text };
+const noteDelivery = {
+  subject: WITNESS_RELAY_MESSAGE.subject,
+  payload: WITNESS_RELAY_MESSAGE.text,
+  from: WITNESS_RELAY_MESSAGE.from,
+};
 const CATALOG_INPUT = { domain: 'capabilities', detail: 'full' };
 const CATALOG_INPUT_SCHEMA = z.toJSONSchema(listCapabilitiesInputSchema.strict(), {
   target: 'draft-7',
@@ -96,7 +107,7 @@ function expectExposure(
   } else {
     expect(names.filter((name) => loopbackHiddenToolNames(audience).includes(name))).toEqual([]);
     expect(names.filter((name) => LOOPBACK_HIDDEN_TOOL_NAMES.includes(name)).sort()).toEqual(
-      withRelay ? [...RELAY_TRACE_TOOL_NAMES].sort() : []
+      withRelay ? [...RELAY_TRACE_TOOL_NAMES, ...RELAY_MESSAGE_TOOL_NAMES].sort() : []
     );
   }
 }
@@ -123,11 +134,40 @@ function expectMetrics(result: unknown) {
   expect(answer.structuredContent.failedCount).toBe(1);
 }
 
+function toolAnswer(result: unknown) {
+  const response = z
+    .object({ isError: z.boolean().optional(), content: z.array(z.object({ text: z.string() })) })
+    .parse(result);
+  const payload: unknown = JSON.parse(response.content[0]!.text);
+  return { isError: response.isError, payload };
+}
+
+function expectEndpoints(result: unknown) {
+  const answer = toolAnswer(result);
+  expect(answer.isError).not.toBe(true);
+  expect(answer.payload).toMatchObject({
+    count: 1,
+    endpoints: [{ subject: WITNESS_RELAY_MESSAGE.endpoint, type: 'persistent' }],
+  });
+  expect(answer.payload).not.toHaveProperty('endpoints.0.owner');
+}
+
+function expectNote(result: unknown, fixture: NativeToolsWitness) {
+  const answer = toolAnswer(result);
+  expect(answer.isError).not.toBe(true);
+  expect(answer.payload).toMatchObject({
+    sent: true,
+    subject: WITNESS_RELAY_MESSAGE.subject,
+    deliveredTo: 1,
+  });
+  expect(fixture.deliveries).toEqual([noteDelivery]);
+}
+
 function codexPrompt(fixture: NativeToolsWitness) {
   const injection = {
     url: fixture.injection.agentToolsUrl,
     headers: fixture.injection.headers,
-    relayDiagnostics: fixture.injection.relayDiagnostics,
+    offeredRelayTools: fixture.injection.offeredRelayTools,
   };
   return buildCodexAgentContext('', injection, testHome(fixture.home));
 }
@@ -193,7 +233,7 @@ async function openCodeEntry(fixture: NativeToolsWitness): Promise<WitnessEntry>
         client: sidecar.sdk,
         ocSessionId: session.id,
         managed: result,
-        relayDiagnostics: fixture.injection.relayDiagnostics,
+        offeredRelayTools: fixture.injection.offeredRelayTools,
         plan: OPENCODE_OWN_PLAN,
         publishToolTurn: () => {},
       },
@@ -268,7 +308,7 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
         }
       })();
       const { url, headers, prompt } = entry;
-      for (const name of RELAY_TRACE_TOOL_NAMES)
+      for (const name of [...RELAY_TRACE_TOOL_NAMES, ...RELAY_MESSAGE_TOOL_NAMES])
         expect(prompt).toContain(dorkosToolNameFor(runtime, name));
       if (runtime === 'codex') expect(fixture.threadListed()).toBe(false);
       await client.connect(
@@ -288,6 +328,8 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
         })
       );
       expectMetrics(await client.callTool({ name: 'relay_get_metrics', arguments: {} }));
+      expectEndpoints(await client.callTool({ name: listEndpoints, arguments: {} }));
+      expectNote(await client.callTool({ name: notifyUser, arguments: note }), fixture);
       expect((await client.callTool({ name: 'session_start', arguments: {} })).isError).toBe(true);
       // Same client and binding, now without a live run to authorize the call.
       fixture.endRun();
@@ -297,6 +339,8 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
       expect((await client.callTool({ name: 'relay_get_metrics', arguments: {} })).isError).toBe(
         true
       );
+      expect((await client.callTool({ name: notifyUser, arguments: note })).isError).toBe(true);
+      expect(fixture.deliveries).toEqual([noteDelivery]);
     } finally {
       try {
         await client.close();
@@ -326,6 +370,10 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
           );
         expect(tools.some(({ name }) => name === 'relay_get_trace')).toBe(false);
         expect(prompt).not.toContain('mcp__dorkos__relay_get_trace');
+        if (state === 'off') {
+          for (const name of RELAY_MESSAGE_TOOL_NAMES)
+            expect(prompt).not.toContain(dorkosToolNameFor('codex', name));
+        }
         expect(tools.some(({ name }) => name === 'relay_get_metrics')).toBe(
           state === 'trace-blocked'
         );
@@ -338,6 +386,38 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
             })
           ).isError
         ).toBe(true);
+      } finally {
+        try {
+          await client.close();
+        } finally {
+          await fixture.dispose();
+        }
+      }
+    }
+  );
+
+  it.each(['chat-off', 'notify-blocked', 'initiation-refused'] as const)(
+    'keeps the current notification decision when %s',
+    async (state) => {
+      const fixture = await nativeToolsWitness('codex', state);
+      const client = new Client(CLIENT_ID);
+      try {
+        const prompt = await codexPrompt(fixture);
+        const { url, headers } = await codexEntry(fixture);
+        await client.connect(
+          new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers } })
+        );
+        const { tools } = await client.listTools();
+        expect(tools.map(({ name }) => name)).toContain(listEndpoints);
+        expect(prompt).toContain(dorkosToolNameFor('codex', listEndpoints));
+        const notificationListed = state === 'initiation-refused';
+        expect(tools.some(({ name }) => name === notifyUser)).toBe(notificationListed);
+        expect(prompt.includes(dorkosToolNameFor('codex', notifyUser))).toBe(notificationListed);
+        const result = await client.callTool({ name: notifyUser, arguments: note });
+        expect(result.isError).toBe(true);
+        if (notificationListed)
+          expect(toolAnswer(result).payload).toMatchObject({ code: 'INITIATE_NOT_ALLOWED' });
+        expect(fixture.deliveries).toEqual([]);
       } finally {
         try {
           await client.close();
@@ -363,7 +443,8 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
         expect(assembly.roomToolsPosture).toBe(true);
         expectExposure([...assembly.trustedHostToolNames], 'doe');
         const prompt = await assembly.resources.load();
-        for (const name of RELAY_TRACE_TOOL_NAMES) expect(prompt).toContain(name);
+        for (const name of [...RELAY_TRACE_TOOL_NAMES, ...RELAY_MESSAGE_TOOL_NAMES])
+          expect(prompt).toContain(dorkosToolNameFor('doe', name));
         const catalog = assembly.registry
           .search('list_capabilities')
           .find((tool) => tool.name === 'list_capabilities');
@@ -387,8 +468,16 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
           .find((tool) => tool.name === 'relay_get_metrics');
         expectTrace(await trace!.execute({ messageId: WITNESS_DELIVERY.messageId }, context));
         expectMetrics(await metrics!.execute({}, context));
+        const endpoints = assembly.registry
+          .search(listEndpoints)
+          .find(({ name }) => name === listEndpoints);
+        const notify = assembly.registry.search(notifyUser).find(({ name }) => name === notifyUser);
+        expectEndpoints(await endpoints!.execute({}, context));
+        expectNote(await notify!.execute(note, context), fixture);
         fixture.endRun();
         expect((await catalog!.execute(CATALOG_INPUT, context)).isError).toBe(true);
+        expect((await notify!.execute(note, context)).isError).toBe(true);
+        expect(fixture.deliveries).toEqual([noteDelivery]);
       } finally {
         await assembly.dispose();
       }

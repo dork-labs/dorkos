@@ -22,7 +22,7 @@ import { turnProtectedRoots } from '../shared/policy/turn-protected-roots.js';
 import { assembleDoeMcp } from './mcp.js';
 import { assembleDoeResources } from './resources.js';
 import { buildDoeContextParts } from './context.js';
-import { RELAY_TRACE_TOOL_NAMES } from '@dorkos/shared/relay-schemas';
+import { RELAY_PROMPT_TOOL_NAMES } from '../shared/tools/relay-tool-guidance.js';
 import { DORKOS_MCP_SERVER_NAME } from '../../core/tool-names/tool-names.js';
 import {
   chooseTrims,
@@ -87,8 +87,8 @@ export async function assembleDoeHost(options: DoeHostOptions) {
       plainTextRoomReply: options.plainTextRoomReply,
       hostConnected: mcp.hostConnected,
       agentToAgent,
-      relayDiagnostics: new Set(
-        RELAY_TRACE_TOOL_NAMES.filter((name) => mcp.names.has(`${DORKOS_MCP_SERVER_NAME}:${name}`))
+      offeredRelayTools: new Set(
+        RELAY_PROMPT_TOOL_NAMES.filter((name) => mcp.names.has(`${DORKOS_MCP_SERVER_NAME}:${name}`))
       ),
     });
     // DorkOS's share is its text plus its always-loaded tool descriptions; on a

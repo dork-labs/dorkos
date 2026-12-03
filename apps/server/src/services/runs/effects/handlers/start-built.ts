@@ -204,7 +204,8 @@ async function builtAccount(
   if ('refuse' in verdict) return verdict;
   if ('continueIn' in verdict) {
     const moved = await continueRunElsewhere(deps, run, verdict.continueIn);
-    return moved
+    // A room re-points its own seat when the seat's chat moved; a built run never follows.
+    return moved && moved !== 'already_moved'
       ? {
           run: moved.run,
           go: { accountRef: verdict.continueIn.to.id },

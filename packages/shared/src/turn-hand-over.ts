@@ -88,6 +88,11 @@ export type HandOverNowAnswer =
         to: { id: string; label: string | null };
         why: 'out' | 'nearly-out' | 'signed-out';
       };
+      /**
+       * The chat the run runs in, when it was sent to a chat whose work had
+       * already gone on in a new chat and followed it there (DOR-5190).
+       */
+      sessionId?: string;
     }
   | {
       kind: 'waiting';
@@ -96,5 +101,7 @@ export type HandOverNowAnswer =
       waitReason?: WaitReason;
       /** Its 1-based place among its chat's waiting runs. */
       queuePosition: number;
+      /** The chat it waits in, when it followed its chat's move there (DOR-5190). */
+      sessionId?: string;
     }
   | { kind: 'refused'; runId: string; reason: RefusalReason; refusal?: HandOverRefusal };

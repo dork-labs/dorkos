@@ -19,7 +19,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { runtimeDisplayName } from '@dorkos/shared/agent-runtime';
-import type { AccountLeaveReason } from '@dorkos/shared/turn-account';
+import { CHAT_ALREADY_MOVED, type AccountLeaveReason } from '@dorkos/shared/turn-account';
 import type { HistoryMessage } from '@dorkos/shared/types';
 import type {
   ChatLinksResponse,
@@ -326,28 +326,60 @@ async function forkChat(
   return newId;
 }
 
+/** The automatic moves being made now, by the chat they move from. */
+const movingOn = new Map<string, Promise<string>>();
+
 /**
  * An agent's chat whose account is out goes on in a new chat on the same
  * runtime, for admission's `continue` (DOR-5190): the new chat and its link
  * (`account_out`), with the old chat's summary saved as its seed, which the
  * moved run takes for its first turn. Starts no turn. A move this chat already
  * made that has not started yet is used again, so a retry or a restart never
- * makes a second chat. The summary names no account and no account folder: it
- * may be read where outsiders can (Security Must 7).
+ * makes a second chat. A chat whose move already started is never moved
+ * again: work sent to it follows the move (`followChat`). One move per chat at
+ * a time: a second caller waits for the first's move, then asks again, so two
+ * runs at once never fork the chat twice. The summary names no account and no
+ * account folder: it may be read where outsiders can (Security Must 7).
  *
  * @param sessionId - The chat whose account is out.
  * @param why - Why its account cannot take the turn.
  * @param resetsAt - When that account is usable again, or `null` when unknown.
  * @returns The new chat's id.
- * @throws {CarryOverError} When the chat has not started here, or its record cannot be read.
+ * @throws {CarryOverError} When the chat has not started here, already moved,
+ *   or its record cannot be read.
  */
 export async function continueOnAccount(
   sessionId: string,
   why: AccountLeaveReason,
   resetsAt: string | null
 ): Promise<string> {
-  const pending = getChatLinkStore()?.unstartedMoveFrom(sessionId);
+  const earlier = movingOn.get(sessionId);
+  if (earlier) {
+    // Its move is used again, or refused as made; its failure is the first caller's.
+    await earlier.catch(() => undefined);
+    return continueOnAccount(sessionId, why, resetsAt);
+  }
+  const moving = moveOnAccount(sessionId, why, resetsAt);
+  movingOn.set(sessionId, moving);
+  try {
+    return await moving;
+  } finally {
+    if (movingOn.get(sessionId) === moving) movingOn.delete(sessionId);
+  }
+}
+
+/** {@link continueOnAccount}'s one move, with no other move of the chat under way. */
+async function moveOnAccount(
+  sessionId: string,
+  why: AccountLeaveReason,
+  resetsAt: string | null
+): Promise<string> {
+  const links = getChatLinkStore();
+  const pending = links?.unstartedMoveFrom(sessionId);
   if (pending) return pending.toSessionId;
+  if (links?.newestAccountMoveFrom(sessionId)) {
+    throw new CarryOverError(409, CHAT_ALREADY_MOVED, 'This chat already went on in another chat.');
+  }
   const source = await sourceChat(sessionId);
   if (!summaryReadsHistoryOf(source.runtime)) {
     throw new CarryOverError(409, 'HISTORY_UNREADABLE', REFUSALS.history_unreadable);

@@ -118,6 +118,15 @@ export function chatTurnInput(input: ChatHandOverInput): StartTurnInput {
 }
 
 /**
+ * Why a message to a chat whose work went on elsewhere was not sent. It never
+ * says to send to the agent's id: that reaches the DM chat the sender keeps
+ * with the agent, which may be this very chat.
+ */
+const CHAT_MOVED =
+  'That chat went on in another chat this message can’t reach, so it wasn’t sent. ' +
+  'Pick another chat.';
+
+/**
  * Hand a chat message's turn over now.
  *
  * @param turns - The port, as startup handed it.
@@ -147,13 +156,15 @@ export async function handOverChatMessage(
   if (answer.kind === 'refused') {
     throw new ChatMessageError(
       'NOT_ALLOWED',
-      answer.refusal?.message ?? 'The chat could not take the message.'
+      answer.refusal?.message ??
+        (answer.reason === 'chat_moved' ? CHAT_MOVED : 'The chat could not take the message.')
     );
   }
   if (answer.kind === 'waiting') {
     return {
       kind: 'waiting',
-      chatId: input.sessionId,
+      // The chat it went to, when it followed its chat's move (DOR-5190).
+      chatId: answer.sessionId ?? input.sessionId,
       queuePosition: answer.queuePosition,
       ...(answer.waitReason ? { waitReason: answer.waitReason } : {}),
     };
@@ -161,7 +172,7 @@ export async function handOverChatMessage(
   const receipt = answer.receipt;
   return {
     kind: 'handed',
-    chatId: receipt?.canonicalId ?? input.sessionId,
+    chatId: receipt?.canonicalId ?? answer.sessionId ?? input.sessionId,
     queued: receipt?.queued ?? true,
     ...(receipt ? { queuePosition: receipt.queuePosition } : {}),
   };

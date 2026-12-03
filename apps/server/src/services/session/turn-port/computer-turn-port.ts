@@ -69,6 +69,8 @@ import {
   type ResolvedAccountFactsQuestion,
   type TurnAccountFacts,
   type ContinueChatRequest,
+  type FollowChatAnswer,
+  type FollowChatRequest,
 } from '@dorkos/shared/turn-account';
 import { chatClientId } from '@dorkos/shared/chat-client-id';
 import { parseDorkReference } from '@dorkos/shared/dork-ref';
@@ -140,6 +142,8 @@ export interface ComputerTurnPortDeps {
    * Without it nothing continues elsewhere.
    */
   continueChat?: (request: ContinueChatRequest) => Promise<string>;
+  /** Follow a chat's automatic moves (`followMovedChat`); startup wires it. */
+  followChat?: (request: FollowChatRequest) => Promise<FollowChatAnswer>;
   /** The runtime a chat runs on; without it "Stop all background work" is `unsupported`. */
   runtimeOf?: (sessionId: string) => Promise<Pick<AgentRuntime, 'stopBackgroundWork'>>;
 }
@@ -463,5 +467,6 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
         return { refused: typeof code === 'string' ? code : 'not_started' };
       }
     },
+    ...(deps.followChat ? { followChat: deps.followChat } : {}),
   };
 }

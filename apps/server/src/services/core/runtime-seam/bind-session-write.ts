@@ -17,7 +17,7 @@ import { RequiredSessionIdentityError } from '../../../lib/replay/required-sessi
 import { RequiredRoomLaunchStore } from '../../rooms/reseat/required-launch-store.js';
 import type { TurnOrigin } from '../../session/origin/turn-origin.js';
 import {
-  withSessionBirthWrite,
+  withBindingBirthWrite,
   SessionBirthWriteError,
   type SessionBirthWriteContext,
 } from './session-birth-write.js';
@@ -47,6 +47,9 @@ function assertBindingSource(
       (origin.kind !== 'interactive' && origin.kind !== 'session-relay') ||
       (birth.kind === 'person-agent' && agentPath !== birth.recordedRegisteredPath)
     )
+      throw new SessionBirthWriteError('source');
+  } else if (birth.kind === 'computer-mint') {
+    if (runtime !== 'computer-local' || origin.kind !== 'interactive' || agentPath !== birth.anchor)
       throw new SessionBirthWriteError('source');
   } else if (birth.kind === 'room-seat') {
     const expectedOrigin = birth.delivery === 'person-http' ? 'interactive' : 'room';
@@ -91,7 +94,9 @@ export function bindSessionWrite(
   assertBindingSource(runtime, origin, agentPath, birth);
   if (relayBirth && (origin.kind !== 'relay-binding' || !agentPath || draft))
     throw new SessionBirthWriteError('source');
-  const bound = withSessionBirthWrite(db, sessionId, birth, (tx, insertBirth) => {
+  if (birth?.kind === 'computer-mint' && expectedRequiredId !== undefined)
+    throw new SessionBirthWriteError('metadata');
+  const bound = withBindingBirthWrite(db, sessionId, birth, (tx, insertBirth) => {
     const storedDraft = readDraftSource(tx, sessionId);
     if (draft) {
       if (
