@@ -261,6 +261,8 @@ export interface InstallOwnershipContext {
    * the record holds every file as installed (DOR-2318: `skillRef` schedules).
    */
   prepareStaged?: (stagingDir: string) => Promise<void>;
+  /** Told the record the install wrote into its staged tree (DOR-4015). */
+  onRecorded?: (record: InstalledFiles) => void;
 }
 
 /**
