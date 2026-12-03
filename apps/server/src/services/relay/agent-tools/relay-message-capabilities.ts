@@ -20,10 +20,11 @@
  *   as its preset had it, below the `destructive` tier.
  * - **The local token.** `relay_list_endpoints` and `binding_list` need the
  *   local token on the login-off `/mcp` server (`GUARDED_READ_ONLY_TOOL_NAMES`).
- * - **Who calls them where.** `relay_notify_user` and `binding_list_sessions`
- *   stay on Claude Code's in-session server only; the other four are on the
- *   external `/mcp` server too. The loopback listener hides all six from
- *   Codex, OpenCode and Doe until C12e and C12h.
+ * - **Who calls them where.** `relay_notify_user` is in-session only, including
+ *   the native runtime listener for Codex, OpenCode and Doe. That listener shows
+ *   both messaging tools and holds the chat route tools until C12h.
+ *   `binding_list_sessions` is in-session only. The other four are also on
+ *   external `/mcp`.
  * - **Where they run.** The relay tools only while Relay runs, the chat route
  *   tools only while the chat-connection manager runs, and `relay_notify_user`
  *   only while both do: the conditions each handler already refused without.
@@ -42,7 +43,11 @@ import {
 } from '../../core/capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../../core/capabilities/registry.js';
 import type { ChatRouteRemovedRecorder } from './binding-tools.js';
-import { AdapterBindingSchema, type CreateBindingRequest } from '@dorkos/shared/relay-schemas';
+import {
+  AdapterBindingSchema,
+  RELAY_MESSAGE_TOOL_NAMES,
+  type CreateBindingRequest,
+} from '@dorkos/shared/relay-schemas';
 import { createChatRoute } from '../chat-routes/chat-route-writes.js';
 import { chatRouteCallerOf, chatRouteWriteDeps } from '../chat-routes/chat-route-capabilities.js';
 import { WIDEN_PATH } from '../chat-routes/chat-route-words.js';
@@ -77,8 +82,7 @@ import {
   createBindingListSessionsHandler,
 } from './binding-tools.js';
 
-/** The two relay messaging tools' MCP names, which the loopback listener hides until C12e. */
-export const RELAY_MESSAGE_TOOL_NAMES = ['relay_list_endpoints', 'relay_notify_user'] as const;
+const [LIST_ENDPOINTS, NOTIFY_USER] = RELAY_MESSAGE_TOOL_NAMES;
 
 /** The four chat route tools' MCP names, which the loopback listener hides until C12h. */
 export const BINDING_TOOL_NAMES = [
@@ -149,9 +153,9 @@ async function runTool(
   if (!tools) throw new CapabilityToolError({ error: NOTHING_WIRED });
   const args = input as never;
   switch (name) {
-    case 'relay_list_endpoints':
+    case LIST_ENDPOINTS:
       return unwrapMcpEnvelope(await createRelayListEndpointsHandler(tools)());
-    case 'relay_notify_user': {
+    case NOTIFY_USER: {
       // The verified agent's home and the session's folder, from the registry, never the input.
       const identity = senderIdentityOf(tools, context.identity?.agentPath, context.cwd);
       const sessionId = context.sessionId;
@@ -212,8 +216,8 @@ export const relayMessageAgentToolsDomain: CapabilityDomain = {
       input: z.object({}),
       output: z.unknown(),
       // Needs the local token on the login-off `/mcp` server (`GUARDED_READ_ONLY_TOOL_NAMES`).
-      surfaces: { mcp: surfaceOf('relay_list_endpoints', BOTH, { idempotentHint: true }) },
-      invoke: (deps, input, context) => runTool(deps, 'relay_list_endpoints', input, context),
+      surfaces: { mcp: surfaceOf(LIST_ENDPOINTS, BOTH, { idempotentHint: true }) },
+      invoke: (deps, input, context) => runTool(deps, LIST_ENDPOINTS, input, context),
     }),
     defineCapability({
       id: 'relay.notify_user',
@@ -228,8 +232,8 @@ export const relayMessageAgentToolsDomain: CapabilityDomain = {
       requires: ['relay', 'chat-connections'],
       input: z.object(NOTIFY_USER_INPUT),
       output: z.unknown(),
-      surfaces: { mcp: surfaceOf('relay_notify_user', IN_SESSION_ONLY) },
-      invoke: (deps, input, context) => runTool(deps, 'relay_notify_user', input, context),
+      surfaces: { mcp: surfaceOf(NOTIFY_USER, IN_SESSION_ONLY) },
+      invoke: (deps, input, context) => runTool(deps, NOTIFY_USER, input, context),
     }),
     defineCapability({
       id: 'relay.list_bindings',

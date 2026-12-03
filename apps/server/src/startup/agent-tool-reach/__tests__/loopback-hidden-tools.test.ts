@@ -10,17 +10,14 @@ import { describe, expect, it } from 'vitest';
 import { TASKS_AGENT_TOOL_NAMES } from '../../../services/tasks/agent-tools/task-agent-capabilities.js';
 import { CORE_AGENT_TOOL_NAMES } from '../../../services/core/operator/agent-tools/core-agent-capabilities.js';
 import { RELAY_SETTINGS_TOOL_NAMES } from '../../../services/relay/agent-tools/relay-settings-capabilities.js';
-import { TRACE_TOOL_NAMES } from '../../../services/relay/agent-tools/trace-capabilities.js';
+import { RELAY_MESSAGE_TOOL_NAMES, RELAY_TRACE_TOOL_NAMES } from '@dorkos/shared/relay-schemas';
 import { MESH_AGENT_TOOL_NAMES } from '../../../services/mesh/agent-tools/mesh-agent-capabilities.js';
 import {
   ACCOUNT_TOOL_NAMES,
   CREATE_AGENT_TOOL_NAMES,
 } from '../../../services/core/operator/agent-tools/account-agent-capabilities.js';
 import { EXTENSION_BUILDER_TOOL_NAMES } from '../../../services/extensions/builder-tools/builder-tool-capabilities.js';
-import {
-  BINDING_TOOL_NAMES,
-  RELAY_MESSAGE_TOOL_NAMES,
-} from '../../../services/relay/agent-tools/relay-message-capabilities.js';
+import { BINDING_TOOL_NAMES } from '../../../services/relay/agent-tools/relay-message-capabilities.js';
 import { START_SPIN_OFF_TOOL_NAMES } from '../../../services/core/operator/agent-tools/start-spin-off-capability.js';
 import { USAGE_BREAKDOWN_TOOL_NAMES } from '../../../services/core/operator/agent-tools/usage-breakdown-capability.js';
 import { LOOPBACK_HIDDEN_TOOL_NAMES, loopbackHiddenToolNames } from '../loopback-hidden-tools.js';
@@ -31,7 +28,7 @@ describe('the tools hidden from the loopback runtimes', () => {
       TASKS_AGENT_TOOL_NAMES,
       CORE_AGENT_TOOL_NAMES,
       RELAY_SETTINGS_TOOL_NAMES,
-      TRACE_TOOL_NAMES,
+      RELAY_TRACE_TOOL_NAMES,
       MESH_AGENT_TOOL_NAMES,
       ACCOUNT_TOOL_NAMES,
       // Not converted, born a capability (DOR-3590), and hidden with the account tools.
@@ -46,14 +43,18 @@ describe('the tools hidden from the loopback runtimes', () => {
     expect([...LOOPBACK_HIDDEN_TOOL_NAMES].sort()).toEqual(groups.flat().sort());
   });
 
-  it.each(['codex', 'opencode', 'doe'])('shows only the trace group on %s (C12g)', (runtime) => {
-    expect(loopbackHiddenToolNames(runtime)).toEqual(
-      LOOPBACK_HIDDEN_TOOL_NAMES.filter((name) => !TRACE_TOOL_NAMES.some((trace) => trace === name))
-    );
-  });
+  it.each(['codex', 'opencode', 'doe'])(
+    'shows only the messaging and trace groups on %s',
+    (runtime) => {
+      const visible = [...RELAY_MESSAGE_TOOL_NAMES, ...RELAY_TRACE_TOOL_NAMES];
+      expect(loopbackHiddenToolNames(runtime)).toEqual(
+        LOOPBACK_HIDDEN_TOOL_NAMES.filter((name) => !visible.some((tool) => tool === name))
+      );
+    }
+  );
 
   it.each(['computer-local', 'claude-code', undefined])(
-    'keeps the trace tools hidden on %s',
+    'keeps the messaging and trace tools hidden on %s',
     (runtime) => {
       expect(loopbackHiddenToolNames(runtime)).toEqual(LOOPBACK_HIDDEN_TOOL_NAMES);
     }
