@@ -174,10 +174,9 @@ locator that was pointing at the wrong thing.
 - **A subagent's description is on screen twice while it runs** — in its
   transcript block and in the background task bar — so a bare `getByText` is a
   strict-mode violation. Scope it to `[data-testid="subagent-block"]`.
-- **Subagent blocks are DROPPED, not collapsed, when the turn ends.** The rebuild
-  from history removes settled sub-agent parts the way it removes finished tool
-  calls. Assert `toHaveCount(0)`; `data-status="complete"` exists only in the
-  window before the rebuild.
+- **Check settled helper cards after a reload.** Wait for the turn to finish
+  before reloading. Chats that read event-log history restore the cards with
+  `data-status="complete"`.
 - **The todos reducer discards the id you send on a `create`** and assigns its own
   `String(nextId++)` counter (`use-task-state.ts`), then looks an `update` up by
   the id the event carries. A fixture whose tasks are not numbered `'1'`, `'2'`,

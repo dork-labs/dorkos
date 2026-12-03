@@ -5,7 +5,7 @@
  * Backs four rows of `contributing/capabilities/chat.md`:
  *
  * - **C-10** — Stop stops a running turn, and the UI settles honestly.
- * - **R-05** — subagent blocks appear while running and clear when done.
+ * - **R-05** — subagent cards show running status and remain in saved chat history.
  * - **R-06** — the todos pill's counts and statuses advance.
  * - **R-07** — the background task bar for async agents.
  *
@@ -202,7 +202,7 @@ export function registerLiveTurnVisibilityTests(deps: LiveTurnVisibilityDeps): v
   });
 
   test.describe('subagents and the background task bar (R-05, R-07)', () => {
-    test('R-05, R-07: blocks and the task bar are visible while the sub-agents run, and settle when done', async ({
+    test('R-05, R-07: completed helper cards stay in chat history after reload', async ({
       page,
       request,
     }) => {
@@ -229,22 +229,22 @@ export function registerLiveTurnVisibilityTests(deps: LiveTurnVisibilityDeps): v
       await releaseStep(request, sessionId); // progress beats
       await releaseStep(request, sessionId); // completions
 
-      // R-05, the other half — the blocks CLEAR, and they clear completely: when
-      // the turn ends the message is rebuilt from history and the settled
-      // sub-agent parts are dropped rather than left collapsed, exactly as a
-      // finished tool call is (the shipped auto-hide default). So the honest
-      // assertion is a count of zero.
-      //
-      // NOT `data-status="complete"` on each block, which is what this reached
-      // for first: that state exists only in the window between the completions
-      // landing and the rebuild, so asserting it is racing the turn closing —
-      // green on a fast machine, red on a slow one, for no product reason.
       await expect(transcript(page)).toContainText('FANOUT-SETTLED', {
         timeout: SERVER_ROUND_TRIP_MS,
       });
-      await expect(blocks).toHaveCount(0, { timeout: SERVER_ROUND_TRIP_MS });
-      // And the bar, which exists only while work is live, goes away.
+      await chatPage.waitForTurnToEnd(SERVER_ROUND_TRIP_MS);
+      const completed = blocks.and(page.locator('[data-status="complete"]'));
+      await expect(completed).toHaveCount(2, { timeout: SERVER_ROUND_TRIP_MS });
       await expect(taskBar).toBeHidden({ timeout: SERVER_ROUND_TRIP_MS });
+
+      // A reload displays the saved transcript without the previous live stream.
+      await page.reload();
+      await expect(transcript(page)).toContainText('FANOUT-SETTLED', {
+        timeout: SERVER_ROUND_TRIP_MS,
+      });
+      await expect(blocks).toHaveCount(2);
+      await expect(completed).toHaveCount(2);
+      await expect(completed.first()).toContainText('Audit the server for unused exports');
     });
   });
 
