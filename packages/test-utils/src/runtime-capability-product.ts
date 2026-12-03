@@ -32,9 +32,6 @@ function unverified(reason: string): MatrixCell {
 
 const ROOM_REPLY_UNVERIFIED = unverified('The browser cases drive scripted test-mode replies.');
 const NAMED_TASK_UNVERIFIED = unverified('The scheduler cases use Codex as the named runtime.');
-const RELAY_TARGET_UNVERIFIED = unverified(
-  'The target-manifest delivery cases register Claude Code and Codex.'
-);
 const EXTENSION_LIST_UNVERIFIED = unverified(
   'The extension tool-listing case exercises the Claude Code transport.'
 );
@@ -128,9 +125,17 @@ export const PRODUCT_RUNTIME_CAPABILITIES: readonly RuntimeCapability[] = [
         RELAY_DELIVERY,
         'answers a codex agent on codex, not on the default runtime'
       ),
-      opencode: RELAY_TARGET_UNVERIFIED,
-      doe: RELAY_TARGET_UNVERIFIED,
-      'test-mode': RELAY_TARGET_UNVERIFIED,
+      opencode: tested(
+        'U',
+        RELAY_DELIVERY,
+        'answers an opencode agent on opencode despite the Claude Code default'
+      ),
+      doe: tested(
+        'U',
+        RELAY_DELIVERY,
+        'answers a doe agent on doe despite the Claude Code default'
+      ),
+      'test-mode': unverified('The target-manifest delivery cases do not register Test Mode.'),
     },
   },
   {

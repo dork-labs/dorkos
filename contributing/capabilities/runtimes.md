@@ -22,8 +22,8 @@ An `L` reference names a passing case in a JSON receipt under `contributing/capa
 | --- | --- | --- | --- | --- | --- | --- |
 | claude-code | 46 | 2 | 4 | 0 | 0 | 2 |
 | codex | 37 | 2 | 5 | 2 | 7 | 1 |
-| opencode | 31 | 2 | 6 | 3 | 9 | 3 |
-| doe | 35 | 1 | 4 | 2 | 11 | 1 |
+| opencode | 32 | 2 | 5 | 3 | 9 | 3 |
+| doe | 36 | 1 | 3 | 2 | 11 | 1 |
 | test-mode | 28 | 0 | 10 | 0 | 0 | 16 |
 
 ## Sessions
@@ -241,11 +241,13 @@ An `L` reference names a passing case in a JSON receipt under `contributing/capa
 
 | ID | Capability | claude-code | codex | opencode | doe | test-mode |
 | --- | --- | --- | --- | --- | --- | --- |
-| RT-RELAY-01 | Deliver to the target agent’s runtime | yes (U) | yes (U) | unverified | unverified | unverified |
+| RT-RELAY-01 | Deliver to the target agent’s runtime | yes (U) | yes (U) | yes (U) | yes (U) | unverified |
 
 - **RT-RELAY-01** An agent message reaches the registered runtime named by the target’s manifest and starts one turn there.
   - claude-code. U [answers a claude-code agent on claude-code](../../apps/server/src/services/relay/__tests__/agent-subject-target-runtime.integration.test.ts)
   - codex. U [answers a codex agent on codex, not on the default runtime](../../apps/server/src/services/relay/__tests__/agent-subject-target-runtime.integration.test.ts)
+  - opencode. U [answers an opencode agent on opencode despite the Claude Code default](../../apps/server/src/services/relay/__tests__/agent-subject-target-runtime.integration.test.ts)
+  - doe. U [answers a doe agent on doe despite the Claude Code default](../../apps/server/src/services/relay/__tests__/agent-subject-target-runtime.integration.test.ts)
 
 ## Extension tools
 
@@ -324,9 +326,7 @@ Every cell that is not `yes`, `no` or `n/a`, planned work first.
 | RT-TASK-01 | opencode | unverified |  | The scheduler cases use Codex as the named runtime. |
 | RT-TASK-01 | doe | unverified |  | The scheduler cases use Codex as the named runtime. |
 | RT-TASK-01 | test-mode | unverified |  | The scheduler cases use Codex as the named runtime. |
-| RT-RELAY-01 | opencode | unverified |  | The target-manifest delivery cases register Claude Code and Codex. |
-| RT-RELAY-01 | doe | unverified |  | The target-manifest delivery cases register Claude Code and Codex. |
-| RT-RELAY-01 | test-mode | unverified |  | The target-manifest delivery cases register Claude Code and Codex. |
+| RT-RELAY-01 | test-mode | unverified |  | The target-manifest delivery cases do not register Test Mode. |
 | RT-EXT-01 | codex | unverified |  | The extension tool-listing case exercises the Claude Code transport. |
 | RT-EXT-01 | opencode | unverified |  | The extension tool-listing case exercises the Claude Code transport. |
 | RT-EXT-01 | doe | unverified |  | The extension tool-listing case exercises the Claude Code transport. |
