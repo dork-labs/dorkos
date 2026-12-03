@@ -530,21 +530,23 @@ export function reconstructHistoryFromEvents(
           ],
         });
         break;
+      case 'opencode_helpers_off':
       case 'project_addons_off':
-        // A project's own OpenCode add-ons kept off (DOR-4404), placed like the
-        // substitution notice above, so a log-backed reopen keeps it too.
+        // Keep OpenCode's lasting notices in place when the chat is reopened.
         messages.push({
-          id: `project-addons-off-${event.seq}`,
+          id: `${event.type.replaceAll('_', '-')}-${event.seq}`,
           role: 'assistant',
           content: '',
           ...stamp(savedAt(event)),
           parts: [
-            {
-              type: 'project_addons_off',
-              plugins: event.plugins,
-              tools: event.tools,
-              mcpServers: event.mcpServers,
-            },
+            event.type === 'opencode_helpers_off'
+              ? { type: event.type }
+              : {
+                  type: event.type,
+                  plugins: event.plugins,
+                  tools: event.tools,
+                  mcpServers: event.mcpServers,
+                },
           ],
         });
         break;

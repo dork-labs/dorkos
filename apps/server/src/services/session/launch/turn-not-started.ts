@@ -102,6 +102,7 @@ const QUIET: ReadonlySet<StreamEvent['type']> = new Set<StreamEvent['type']>([
   'api_retry',
   'model_substituted',
   'project_addons_off',
+  'opencode_helpers_off',
   'context_usage',
   'session_status',
   'session_state_changed',

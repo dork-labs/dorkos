@@ -12653,7 +12653,7 @@ export interface components {
             role: "user" | "assistant";
             content: string;
             toolCalls?: components["schemas"]["HistoryToolCall"][];
-            parts?: (components["schemas"]["TextPart"] | components["schemas"]["ImagePart"] | components["schemas"]["ToolCallPart"] | components["schemas"]["BackgroundTaskPart"] | components["schemas"]["ThinkingPart"] | components["schemas"]["ErrorPart"] | components["schemas"]["ElicitationPart"] | components["schemas"]["CapabilityApprovalPart"] | components["schemas"]["McpSigninPart"] | components["schemas"]["MemoryRecallPart"] | components["schemas"]["PermissionDeniedPart"] | components["schemas"]["ModelSubstitutedPart"] | components["schemas"]["ProjectAddonsOffPart"] | components["schemas"]["WorkLeftRunningPart"] | components["schemas"]["CompactBoundaryPart"])[];
+            parts?: (components["schemas"]["TextPart"] | components["schemas"]["ImagePart"] | components["schemas"]["ToolCallPart"] | components["schemas"]["BackgroundTaskPart"] | components["schemas"]["ThinkingPart"] | components["schemas"]["ErrorPart"] | components["schemas"]["ElicitationPart"] | components["schemas"]["CapabilityApprovalPart"] | components["schemas"]["McpSigninPart"] | components["schemas"]["MemoryRecallPart"] | components["schemas"]["PermissionDeniedPart"] | components["schemas"]["ModelSubstitutedPart"] | components["schemas"]["ProjectAddonsOffPart"] | components["schemas"]["OpenCodeHelpersOffPart"] | components["schemas"]["WorkLeftRunningPart"] | components["schemas"]["CompactBoundaryPart"])[];
             timestamp?: string;
             messageType?: components["schemas"]["MessageType"];
             compactMetadata?: components["schemas"]["CompactMetadata"];
@@ -13036,6 +13036,13 @@ export interface components {
             tools: number;
             mcpServers: number;
         };
+        OpenCodeHelpersOffPart: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "opencode_helpers_off";
+        };
         WorkLeftRunningPart: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -13374,6 +13381,10 @@ export interface components {
             plugins: number;
             tools: number;
             mcpServers: number;
+        } | {
+            seq: number;
+            /** @enum {string} */
+            type: "opencode_helpers_off";
         } | {
             seq: number;
             /** @enum {string} */
@@ -23578,6 +23589,10 @@ export interface operations {
                         plugins: number;
                         tools: number;
                         mcpServers: number;
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "opencode_helpers_off";
                     } | {
                         seq: number;
                         /** @enum {string} */
@@ -64322,6 +64337,10 @@ export interface operations {
                         plugins: number;
                         tools: number;
                         mcpServers: number;
+                    } | {
+                        seq: number;
+                        /** @enum {string} */
+                        type: "opencode_helpers_off";
                     } | {
                         seq: number;
                         /** @enum {string} */

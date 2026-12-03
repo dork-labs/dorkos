@@ -15,8 +15,8 @@ interface ProjectAddonsNoticeDeps {
  * it shows in the chat with DorkOS's own counts, as a muted system row, and is
  * still there after the conversation is reopened.
  *
- * Test-mode's `project-addons-off` scenario sends the same event the OpenCode
- * runtime sends, then an ordinary reply.
+ * Test-mode's `project-addons-off` scenario sends both OpenCode notices, then
+ * an ordinary reply.
  *
  * @param deps - The test-mode API base URL and the seeded agent directory.
  */
@@ -39,13 +39,19 @@ export function registerProjectAddonsNoticeTests(deps: ProjectAddonsNoticeDeps):
     );
     await expect(notice).toContainText('DorkOS doesn’t run a project’s code without your yes.');
     await expect(notice.getByRole('button')).toHaveCount(0);
+    const helpers = page.getByText('Helpers are off because one uses different approval rules.', {
+      exact: true,
+    });
+    await expect(helpers).toBeVisible();
     // The ordinary reply still arrives after it.
     await expect(
       page.getByTestId('transcript-feed').getByText('Echo: Summarise the readme')
     ).toBeVisible({ timeout: 10_000 });
 
-    // Reopened, the notice is still there, once.
+    await chatPage.waitForTurnToEnd(10_000);
+    // Both notices stay in the saved chat.
     await page.reload();
     await expect(page.getByTestId('project-addons-off-row')).toHaveCount(1, { timeout: 10_000 });
+    await expect(helpers).toHaveCount(1);
   });
 }

@@ -56,7 +56,10 @@ interface PromptDependencies {
   getConnectorRuntimeTools: () => ConnectorRuntimeTools | undefined;
 }
 
-/** Send the fully prepared native prompt with live tool facts at its synchronous handoff. */
+/**
+ * Send the fully prepared native prompt with live tool facts at its synchronous handoff.
+ * Only ordinary prompts confirmed by the sidecar can report a helper restriction.
+ */
 export async function dispatchOpenCodePrompt(
   { sessionId, content, cwd, forAgent, settings, opts }: PromptTurn,
   {
@@ -76,7 +79,7 @@ export async function dispatchOpenCodePrompt(
     getMeshCore,
     getConnectorRuntimeTools,
   }: PromptDependencies
-): Promise<void> {
+): Promise<boolean | void> {
   const { dorkosApplied, connectorApplied } = managed;
   // Build the prompt only after the leased MCP reconcile, so the room
   // verbs describe what this exact turn can actually call.
@@ -115,9 +118,9 @@ export async function dispatchOpenCodePrompt(
   const at = await sessionDirectoryOf(directoryByOcId, client, ocSessionId);
   // A project's opencode.json must not switch DorkOS's asks off (DOR-4394),
   // and the model is told whenever its session refuses helpers (DOR-4447).
-  const asked = await keepDorkosAsks(client, ocSessionId, at, turnOpts);
+  const checked = await keepDorkosAsks(client, ocSessionId, at, turnOpts);
   const window = await contextWindows.lookup(client, at, model?.providerID, model?.modelID);
-  const body = openCodeTurnBody(content, asked, agentContext, window, model, at);
+  const body = openCodeTurnBody(content, checked.options, agentContext, window, model, at);
   const selection = opts?.packageCommand;
   const attachments = selection?.attachments;
   if (command && attachments?.length) {
@@ -158,4 +161,5 @@ export async function dispatchOpenCodePrompt(
   if (prompted.error !== undefined)
     throw new Error(`OpenCode session.promptAsync failed: ${JSON.stringify(prompted.error)}`);
   accessContext?.commit();
+  return checked.explainHelpersOff;
 }
