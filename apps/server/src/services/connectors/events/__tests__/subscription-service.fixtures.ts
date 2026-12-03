@@ -79,16 +79,21 @@ export interface Fixture {
   readonly registry: { resolveProviderInstance: () => ConnectorProvider };
 }
 
-/** A fresh database with one provider, one connection and one discovered event, and the services over it. */
-export function fixture(): Fixture {
+function openFixtureDb(): Db {
   const dir = mkdtempSync(join(tmpdir(), 'dork-event-consent-'));
   const db = createDb(join(dir, 'db.sqlite'));
   runMigrations(db);
-  const accounts = new ConnectionStore({ db });
   disposers.push(() => {
     db.$client.close();
     rmSync(dir, { recursive: true, force: true });
   });
+  return db;
+}
+
+/** Seed the given test database, or open a fresh one, with a provider, connection and discovered event. */
+export function fixture(database?: Db): Fixture {
+  const db = database ?? openFixtureDb();
+  const accounts = new ConnectionStore({ db });
   db.insert(connectorProviderInstances)
     .values({
       id: 'provider-one',
