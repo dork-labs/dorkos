@@ -13,6 +13,8 @@
  *     merged by toolCallId, `tool_progress` appended) emits one assistant
  *     message per turn, only once the turn closes with `turn_end` — the open
  *     turn's events are delivered separately as `inProgressTurn`.
+ *   - `subagent_update` keeps a helper card in its original position.
+ *     Progress and completion can arrive even after the starting turn closes.
  *   - `question_prompt` attaches its questions to the tool call that raised it,
  *     and the `interaction_resolved` that retires it attaches how it ended, so
  *     a reopened transcript still shows what was asked and what became of it.
@@ -23,7 +25,7 @@
  *     boundary's from its own), so a rebuilt snapshot yields stable ids across
  *     reconnects.
  *
- * Deliberate simplifications vs Claude's JSONL history: a clean turn carries no
+ * Deliberate simplifications vs Claude's JSONL history: a plain turn carries no
  * `parts` array (all turn text concatenates ahead of the tool list, so
  * text/tool interleaving order is lost), `thinking_delta` is dropped, and
  * `progressOutput` is kept alongside the terminal `result`. A FAILED turn (one
@@ -43,6 +45,7 @@ import {
 } from '@dorkos/shared/session-stream';
 import { timingPayload } from './turn-stream/timing-events.js';
 import type {
+  BackgroundTaskPart,
   ErrorPart,
   HistoryMessage,
   HistoryToolCall,
@@ -68,6 +71,8 @@ type ApprovalReceipt = Pick<
   | 'questionOutcome'
 >;
 
+type Positioned<T> = { at: number; item: T };
+
 /** Accumulator for one turn while folding the event stream. */
 interface TurnAccumulator {
   /** The turn's `turn_start` seq — the deterministic id base. */
@@ -76,6 +81,10 @@ interface TurnAccumulator {
   text: string;
   /** Tool calls merged by toolCallId, in first-seen order. */
   tools: Map<string, HistoryToolCall>;
+  /** Text offsets at first appearance. Updates keep the same item and position. */
+  positions: Positioned<HistoryToolCall | BackgroundTaskPart | ImagePart>[];
+  /** One card per helper id in this reply, even if it starts again. */
+  helpers: Map<string, Positioned<BackgroundTaskPart>>;
   /** Typed turn errors, in arrival order. */
   errors: ErrorSessionEvent[];
   /**
@@ -106,6 +115,7 @@ function toolEntry(turn: TurnAccumulator, toolCallId: string, toolName: string):
   if (!entry) {
     entry = { toolCallId, toolName, status: 'complete' };
     turn.tools.set(toolCallId, entry);
+    turn.positions.push({ at: turn.text.length, item: entry });
   }
   return entry;
 }
@@ -255,56 +265,109 @@ function toErrorPart(error: ErrorSessionEvent): ErrorPart {
 }
 
 /**
- * Build the `parts` array for a turn that needs one: the concatenated text
- * (when non-empty), one `tool_call` part per merged tool, one `image` part per
- * picture the turn produced, then one `error` part per accumulated error.
- *
- * Called for a turn that FAILED or that produced an IMAGE. A turn with neither
- * stays `parts`-less, so its reconstruction is byte-identical to the pre-error
- * fold — the client's `mapHistoryMessage` uses `parts` exclusively when
- * present, which is also why everything the turn holds has to be rebuilt here
- * rather than only the new thing: emitting parts for an image-bearing turn and
- * forgetting its text would delete the text.
+ * Only starts name a task's kind or start time. Progress also says 'running',
+ * so it can update a live helper but must never create or reopen a card.
+ */
+function foldHelper(
+  turn: TurnAccumulator | null,
+  running: Map<string, BackgroundTaskPart>,
+  event: Extract<SessionEvent, { type: 'subagent_update' }>
+): void {
+  const { taskId, taskType, startedAt, status } = event;
+  // In older starts, a command is still evidence of a shell without a kind.
+  const kind = taskType ?? (event.command !== undefined ? 'bash' : undefined);
+  if (kind !== undefined && kind !== 'agent') {
+    running.delete(taskId);
+    return;
+  }
+  let part = running.get(taskId);
+  if (!part) {
+    const start = status === 'running' && (taskType === 'agent' || startedAt !== undefined);
+    if (!turn || !start) return;
+    part = {
+      type: 'background_task',
+      taskId,
+      taskType: 'agent',
+      startedAt: startedAt ?? 0,
+      status,
+    };
+    // A new lifetime within one reply uses the original position and key,
+    // without inheriting the previous run's progress or summary.
+    const position = turn.helpers.get(taskId);
+    if (position) position.item = part;
+    else {
+      const first = { at: turn.text.length, item: part };
+      turn.helpers.set(taskId, first);
+      turn.positions.push(first);
+    }
+    running.set(taskId, part);
+  }
+  part.status = status;
+  if (status !== 'running') running.delete(taskId);
+  if (event.description !== undefined) part.description = event.description;
+  if (event.ambient !== undefined) part.ambient = event.ambient;
+  if (event.toolUses !== undefined) part.toolUses = event.toolUses;
+  if (event.lastToolName !== undefined) part.lastToolName = event.lastToolName;
+  if (event.summary !== undefined) part.summary = event.summary;
+}
+
+/** Project the fully merged call, including receipts applied at turn end. */
+function toToolPart(tool: HistoryToolCall): MessagePart {
+  return {
+    type: 'tool_call',
+    ...timingPayload(tool),
+    toolCallId: tool.toolCallId,
+    toolName: tool.toolName,
+    status: tool.status,
+    ...(tool.input !== undefined ? { input: tool.input } : {}),
+    ...(tool.result !== undefined ? { result: tool.result } : {}),
+    ...(tool.progressOutput !== undefined ? { progressOutput: tool.progressOutput } : {}),
+    // Same reason as the approval receipt below: a part list is what the
+    // client renders from when present, so a question that lived only on
+    // `toolCalls` would lose both its options and its ending on a failed turn.
+    ...(tool.questions !== undefined
+      ? {
+          interactiveType: 'question' as const,
+          questions: tool.questions,
+          answers: tool.answers,
+          questionOutcome: tool.questionOutcome,
+        }
+      : {}),
+    // A part list is what the client renders from when present, so a receipt
+    // that lived only on `toolCalls` would vanish on a failed turn.
+    // `interactiveType` is what marks the part as a permission prompt at all.
+    ...(tool.approvalOutcome !== undefined
+      ? {
+          interactiveType: 'approval' as const,
+          approvalOutcome: tool.approvalOutcome,
+          approvalResolvedAt: tool.approvalResolvedAt,
+          approvalStartedAt: tool.approvalStartedAt,
+          approvalReasonGiven: tool.approvalReasonGiven,
+        }
+      : {}),
+  };
+}
+
+/**
+ * The client renders parts exclusively when present. Include the entire reply,
+ * keeping a helper where it appeared among text, tools and images. Turns with
+ * no helpers retain their historical text, tools, images, errors ordering.
  */
 function buildTurnParts(turn: TurnAccumulator): MessagePart[] {
   const parts: MessagePart[] = [];
-  if (turn.text.length > 0) parts.push({ type: 'text', text: turn.text });
-  for (const tool of turn.tools.values()) {
-    parts.push({
-      type: 'tool_call',
-      ...timingPayload(tool),
-      toolCallId: tool.toolCallId,
-      toolName: tool.toolName,
-      status: tool.status,
-      ...(tool.input !== undefined ? { input: tool.input } : {}),
-      ...(tool.result !== undefined ? { result: tool.result } : {}),
-      ...(tool.progressOutput !== undefined ? { progressOutput: tool.progressOutput } : {}),
-      // Same reason as the approval receipt below: a part list is what the
-      // client renders from when present, so a question that lived only on
-      // `toolCalls` would lose both its options and its ending on a failed turn.
-      ...(tool.questions !== undefined
-        ? {
-            interactiveType: 'question' as const,
-            questions: tool.questions,
-            answers: tool.answers,
-            questionOutcome: tool.questionOutcome,
-          }
-        : {}),
-      // A part list is what the client renders from when present, so a receipt
-      // that lived only on `toolCalls` would vanish on a failed turn.
-      // `interactiveType` is what marks the part as a permission prompt at all.
-      ...(tool.approvalOutcome !== undefined
-        ? {
-            interactiveType: 'approval' as const,
-            approvalOutcome: tool.approvalOutcome,
-            approvalResolvedAt: tool.approvalResolvedAt,
-            approvalStartedAt: tool.approvalStartedAt,
-            approvalReasonGiven: tool.approvalReasonGiven,
-          }
-        : {}),
-    });
+  if (turn.helpers.size) {
+    let from = 0;
+    for (const { item, at } of turn.positions) {
+      if (at > from) parts.push({ type: 'text', text: turn.text.slice(from, at) });
+      parts.push('type' in item ? item : toToolPart(item));
+      from = at;
+    }
+    if (from < turn.text.length) parts.push({ type: 'text', text: turn.text.slice(from) });
+  } else {
+    if (turn.text.length > 0) parts.push({ type: 'text', text: turn.text });
+    for (const tool of turn.tools.values()) parts.push(toToolPart(tool));
+    for (const image of turn.images) parts.push(image);
   }
-  for (const image of turn.images) parts.push(image);
   for (const error of turn.errors) parts.push(toErrorPart(error));
   return parts;
 }
@@ -339,6 +402,9 @@ export function reconstructHistoryFromEvents(
   // {@link applyLateReceipts}. Last writer wins, which is what an id reused
   // across turns needs: only the most recent row could still be open.
   const lateReceipts = new Map<string, ApprovalReceipt>();
+  // A warm helper may finish in a later turn. Keep its original card by
+  // reference until the terminal update, even after emitting its message.
+  const runningHelpers = new Map<string, BackgroundTaskPart>();
 
   for (const event of events) {
     switch (event.type) {
@@ -347,6 +413,8 @@ export function reconstructHistoryFromEvents(
           seq: event.seq,
           text: '',
           tools: new Map(),
+          helpers: new Map(),
+          positions: [],
           errors: [],
           images: [],
           receipts: new Map(),
@@ -373,6 +441,9 @@ export function reconstructHistoryFromEvents(
         // its true position (the fold already concatenates a turn's text, so
         // exact interleaving with the assistant output is not represented).
         messages.push({ id: `steer-${event.messageId}`, role: 'user', content: event.content });
+        break;
+      case 'subagent_update':
+        foldHelper(turn, runningHelpers, event);
         break;
       case 'text_delta':
         if (turn) turn.text += event.text;
@@ -552,14 +623,16 @@ export function reconstructHistoryFromEvents(
         // A reference, exactly as it rode the stream — the bytes are behind the
         // URL and this loader never touches them.
         if (turn) {
-          turn.images.push({
+          const image: ImagePart = {
             type: 'image',
             attachmentId: event.attachmentId,
             url: event.url,
             mediaType: event.mediaType,
             size: event.size,
             ...(event.alt !== undefined ? { alt: event.alt } : {}),
-          });
+          };
+          turn.images.push(image);
+          turn.positions.push({ at: turn.text.length, item: image });
         }
         break;
       case 'interaction_resolved': {
@@ -596,27 +669,17 @@ export function reconstructHistoryFromEvents(
         if (!turn) break;
         applyReceipts(turn);
         markUnresolvedQuestions(turn);
-        // An errors-only turn still emits an assistant message: the failure IS
-        // the turn's output, and dropping it would make a failed turn vanish
-        // from a log-backed runtime's history.
-        // An images-only turn emits an assistant message for the same reason an
-        // errors-only one does: the picture IS the turn's output, and a turn
-        // that produced nothing but an image would otherwise vanish.
-        if (
-          turn.text.length > 0 ||
-          turn.tools.size > 0 ||
-          turn.errors.length > 0 ||
-          turn.images.length > 0
-        ) {
+        // A picture, a background card or an error can be the entire reply.
+        const needsParts =
+          turn.errors.length > 0 || turn.images.length > 0 || turn.helpers.size > 0;
+        if (turn.text.length > 0 || turn.tools.size > 0 || needsParts) {
           messages.push({
             id: `assistant-${turn.seq}`,
             role: 'assistant',
             content: turn.text,
             ...stamp(savedAt(event)),
             ...(turn.tools.size > 0 ? { toolCalls: [...turn.tools.values()] } : {}),
-            ...(turn.errors.length > 0 || turn.images.length > 0
-              ? { parts: buildTurnParts(turn) }
-              : {}),
+            ...(needsParts ? { parts: buildTurnParts(turn) } : {}),
           });
         }
         turn = null;
