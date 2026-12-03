@@ -193,6 +193,14 @@ interface OpenCodeSubagentRun {
  * through wherever this shape is asked for.
  */
 export interface OpenCodeSubagentState {
+  /** Observe finished child calls on a live turn. History replay has no observer. */
+  onHelperTool?: (call: {
+    helperId: string;
+    toolCallId: string;
+    name: string;
+    input: Record<string, unknown>;
+    failed: boolean;
+  }) => void;
   /** Live subagent runs by `task` tool callID (the DorkOS background-task id). */
   readonly subagentRuns: Map<string, OpenCodeSubagentRun>;
   /**
@@ -431,7 +439,18 @@ export function mapSubagentChildToolPart(
   if (part.state.status === 'pending') return [];
 
   const run = state.subagentRuns.get(taskId);
-  if (run === undefined || run.ended || run.toolCallIds.has(part.callID)) return [];
+  if (run === undefined || run.ended) return [];
+  // The running snapshot already counted as progress. Its result still belongs to the audit.
+  if (part.state.status === 'completed' || part.state.status === 'error') {
+    state.onHelperTool?.({
+      helperId: part.sessionID,
+      toolCallId: part.callID,
+      name: part.tool,
+      input: part.state.input,
+      failed: part.state.status === 'error',
+    });
+  }
+  if (run.toolCallIds.has(part.callID)) return [];
   run.toolCallIds.add(part.callID);
 
   return [
