@@ -42,6 +42,9 @@ import {
 import { setRoomTurnDoor } from '../turn-door/door.js';
 import { runRoomFilesStep } from '../turn-door/room-files.js';
 import { RoomTurnAnswers } from '../turn-answers/turn-answers.js';
+import { AuthorRegistry } from '../author-registry.js';
+import { RoomStore } from '../room-store.js';
+import { roomSessionPlace } from '../repo/room-turn-place.js';
 
 // What startup registers (DOR-4928): unregistered, the place rule refuses every folder.
 registerClaudeCodeFacts();
@@ -59,6 +62,7 @@ export type RealTurnScript = (content: string) => AsyncGenerator<StreamEvent>;
 /** The wired world a test drives. */
 export interface RealDoor {
   db: Db;
+  place: ReturnType<typeof roomSessionPlace>;
   runtime: FakeAgentRuntime;
   record: RunRecord;
   /** What the next turns do; replaced per test. */
@@ -116,6 +120,13 @@ export function useRealRoomTurnDoor(): RealDoor {
     runtimeRegistry.setDb(world.db);
     runtimeRegistry.register(world.runtime);
     runtimeRegistry.setDefault(world.runtime.type);
+    const store = new RoomStore(world.db);
+    world.place = roomSessionPlace({
+      bindings: store.sessionLedger,
+      authors: new AuthorRegistry(world.db),
+      seatBirth: store.roomSeatBirth.bind(store),
+      worktrees: () => null,
+    });
     const computer = createComputerTurnPort({
       meshCore: () => ({
         getProjectPath: (id: string) => [ANA, BO].find((agent) => agent.id === id)?.home,
@@ -125,8 +136,12 @@ export function useRealRoomTurnDoor(): RealDoor {
             { id: BO.id, name: 'bo', projectPath: BO.home },
           ] as never,
       }),
-      roomSessionPlace: () => undefined,
-      roomLaunch: { runtimes: runtimeRegistry, runtimeTypeOf: resolveTurnRuntimeType },
+      roomSessionPlace: () => world.place,
+      roomLaunch: {
+        runtimes: runtimeRegistry,
+        runtimeTypeOf: resolveTurnRuntimeType,
+        pendingSeatBirth: (id) => world.place.pendingSeatBirth?.(id),
+      },
     });
     const install = (epoch: string, now?: () => number, continuesCut = false): void => {
       installRunRecord(world.db, {

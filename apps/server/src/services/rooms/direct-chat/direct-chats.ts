@@ -236,7 +236,7 @@ export class DirectChats {
   private seat(roomId: string, agent: AuthorRecord): DirectChat {
     const sessionId =
       this.deps.store.getRoomSession(roomId, agent.id) ??
-      this.deps.store.bindRoomSession(roomId, agent.id, this.mintSessionId(), this.now());
+      this.deps.store.bindRoomSession(roomId, agent.id, this.mintSessionId(), this.now(), 'minted');
     return {
       roomId,
       sessionId,

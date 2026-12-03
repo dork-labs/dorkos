@@ -169,11 +169,13 @@ export async function askAside(
   try {
     // The room's own session for this agent, exactly as a trigger binds it —
     // an offer is part of the same conversation, not a thread of its own.
+    const existing = self.deps.store.getRoomSession(room.id, authorId);
     sessionId = self.deps.store.bindRoomSession(
       room.id,
       authorId,
-      self.deps.store.getRoomSession(room.id, authorId) ?? randomUUID(),
-      new Date().toISOString()
+      existing ?? randomUUID(),
+      new Date().toISOString(),
+      existing === null ? 'minted' : undefined
     );
   } catch (err) {
     logger.warn('[rooms] could not bind a session for a welcome-back offer', {
