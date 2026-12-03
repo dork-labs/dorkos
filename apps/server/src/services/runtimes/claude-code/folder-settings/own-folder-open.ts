@@ -51,9 +51,13 @@ import {
 } from '../../../session/resolution/resolve-session-defaults.js';
 import { writeDenyRules } from '../messaging/directory-grants.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../runtime-constants.js';
+import {
+  linksOutsideHome,
+  resolveOwnFolderOpen as resolveSetup,
+} from '../../shared/policy/own-folder.js';
 import { ownExtensionsWritable } from './agent-extensions-deny.js';
 import { selfGrantDenyRules } from './apply-folder-allows.js';
-import { linksOutsideHome, noteOwnFolderChanges } from './own-folder-watch.js';
+import { CLAUDE_SETUP, noteOwnFolderChanges } from './own-folder-watch.js';
 
 /** Claude Code's Full autonomy mode. */
 const FULL_MODE = 'bypassPermissions';
@@ -79,26 +83,20 @@ export interface OwnFolderTurn {
  * @param turn - Who the turn is for, its mode and its marks.
  */
 export async function resolveOwnFolderOpen(turn: OwnFolderTurn): Promise<boolean> {
-  const { home } = turn;
-  if (!home || turn.turnMode !== FULL_MODE) return false;
-  if (ownExtensionsWritable(turn.session, turn.sessionId, home) === undefined) return false;
-  if (marksHold(marksOf(turn.sessionId, home))) return false;
-  try {
-    // The agent's own stop only: a preset's or the global Full is not a person's choice for it.
-    const { filesAndCommands } = await readAgentExecutionDefaults(home);
-    if (filesAndCommands !== 'autonomy') return false;
-    const mode = resolveUnattendedPermissionMode({
-      capabilities: 'capabilities' in turn ? turn.capabilities : CLAUDE_CODE_CAPABILITIES,
-      agent: { filesAndCommands },
-    });
-    return mode === FULL_MODE;
-  } catch (err) {
-    logger.warn("[OwnFolder] Could not read the agent's level; its folder stays closed", {
-      home,
-      error: err instanceof Error ? err.message : String(err),
-    });
-    return false;
-  }
+  return resolveSetup({
+    home: turn.home,
+    turnMode: turn.turnMode,
+    fullMode: FULL_MODE,
+    held: (home) =>
+      ownExtensionsWritable(turn.session, turn.sessionId, home) === undefined ||
+      marksHold(marksOf(turn.sessionId, home)),
+    readDefaults: readAgentExecutionDefaults,
+    agentMode: (filesAndCommands) =>
+      resolveUnattendedPermissionMode({
+        capabilities: 'capabilities' in turn ? turn.capabilities : CLAUDE_CODE_CAPABILITIES,
+        agent: { filesAndCommands },
+      }),
+  });
 }
 
 /**
@@ -216,7 +214,7 @@ export async function openFolderDenyRules(
   const rules = [...base];
   const resolved = path.resolve(home);
   const real = await realpath(resolved).catch(() => resolved);
-  for (const { link, target, folder } of await linksOutsideHome(home)) {
+  for (const { link, target, folder } of await linksOutsideHome(home, CLAUDE_SETUP)) {
     const kind = folder ? 'folder' : 'file';
     const spellings = new Set([link, target]);
     if (real !== resolved && link.startsWith(`${resolved}${path.sep}`)) {
