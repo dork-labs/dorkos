@@ -26,9 +26,17 @@ import {
   isAutonomyStop,
 } from '@dorkos/shared/permission-semantics';
 import { PermissionModeSchema, type PermissionModeId } from '@dorkos/shared/schemas';
+import {
+  CLAUDE_AUTO_MODE_ID,
+  CLAUDE_AUTO_FALLBACK_MODE_ID,
+  isClaudePersonOnlyMode as isPersonOnlyMode,
+} from '@dorkos/shared/permissions';
+import type { McpToolSession } from './mcp-tools/types.js';
 import { CLAUDE_CODE_CAPABILITIES, NEVER_ASK_MODE_ID } from './runtime-constants.js';
 import { ownLevelBounds } from '../../core/turn-power/full-autonomy.js';
 import { resolveApprovalDecision } from '../shared/policy/approvals.js';
+
+export { isPersonOnlyMode };
 
 /**
  * The mode this turn runs at: the session's own mode (or, for a chat that
@@ -79,17 +87,6 @@ export function setChosenMode(
  */
 export function clampClaudeMode(mode: string, ceiling: TurnPermissionCeiling): string {
   return clampModeToCeiling(CLAUDE_CODE_CAPABILITIES.permissionModes, mode, ceiling);
-}
-
-/**
- * Whether a mode is one only a person picks, on the trust dial: "Never ask". An
- * agent cannot name it for a chat it starts, and an "Always allow" click does not
- * adopt it (a click that allowed one call is not a choice to refuse the rest).
- *
- * @param mode - A mode id.
- */
-export function isPersonOnlyMode(mode: string | undefined): boolean {
-  return mode === NEVER_ASK_MODE_ID;
 }
 
 /**
@@ -395,4 +392,54 @@ export function sessionScopedMode(suggestions: PermissionUpdate[]): PermissionMo
     if (update.type === 'setMode' && update.destination === SESSION_SCOPED) mode = update.mode;
   }
   return mode;
+}
+
+/**
+ * The mode a live Claude Code session's turn REALLY runs at, read at call time.
+ *
+ * Its stored `permissionMode` can say Auto while the turn runs at Default: the
+ * launcher coerces Auto down for a model that cannot do it, per query, without
+ * rewriting the session's choice (`messaging/launch-resolver.ts`). Auto counts
+ * only when the launcher confirmed it for the session's current model; anything
+ * else — a model it could not vouch for, a model changed since — reads as
+ * Default. Fails closed.
+ *
+ * @param session - The live session, or undefined when there is none.
+ */
+export function runningPermissionMode(
+  session:
+    | Pick<
+        McpToolSession,
+        | 'permissionMode'
+        | 'model'
+        | 'autoModeConfirmedFor'
+        | 'turnPermissionCeiling'
+        | 'turnLevelMode'
+        | 'backgroundPermissionCeiling'
+      >
+    | undefined
+): string | undefined {
+  // The turn's ceiling first: a chat a stranger's message woke runs below its
+  // own level for that turn, and must start nothing above it (spec
+  // `trusted-by-default-flip` §4).
+  const mode = session
+    ? gatePermissionMode({
+        permissionMode: session.permissionMode,
+        // The agent's level a chat that follows its agent up runs at (DOR-3175).
+        ...(session.turnLevelMode !== undefined ? { turnLevelMode: session.turnLevelMode } : {}),
+        ...(session.turnPermissionCeiling !== undefined
+          ? { turnPermissionCeiling: session.turnPermissionCeiling }
+          : {}),
+        // And background work an earlier ceilinged turn left running, which can
+        // call `session_start` too (`warm-ceiling.ts`).
+        ...(session.backgroundPermissionCeiling !== undefined
+          ? { backgroundPermissionCeiling: session.backgroundPermissionCeiling }
+          : {}),
+      })
+    : undefined;
+  if (mode !== CLAUDE_AUTO_MODE_ID) return mode;
+  const confirmed =
+    session?.autoModeConfirmedFor !== undefined &&
+    session.autoModeConfirmedFor === (session.model ?? '');
+  return confirmed ? mode : CLAUDE_AUTO_FALLBACK_MODE_ID;
 }

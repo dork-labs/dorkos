@@ -133,8 +133,8 @@ vi.mock('../../../../observability/dispatch-buffers.js', async (importOriginal) 
 const startFacts = vi.hoisted(() => ({
   value: { personSetStop: null as string | null, fullUnnamedAllowed: true },
 }));
-vi.mock('../session-start-facts.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../session-start-facts.js')>()),
+vi.mock('../../../../session/chat-messages/spin-off/facts.js', async (read) => ({
+  ...(await read<typeof import('../../../../session/chat-messages/spin-off/facts.js')>()),
   startLevelFacts: async () => startFacts.value,
 }));
 vi.mock('../../../../session/message-dispatcher.js', () => ({
@@ -202,7 +202,7 @@ import {
   resetSessionVisibility,
 } from '../../../../audit/session-visibility.js';
 import { SessionStore } from '../../sessions/session-store.js';
-import { UNKNOWN_CALLER_MESSAGE, createSessionStartHandler } from '../session-tools.js';
+import { createSessionStartHandler } from '../../../../../startup/agent-tool-reach/session-start.js';
 import { installSpinOffPort } from './session-tools-port.fixture.js';
 import { externalStart, inSessionStart } from './session-start-capability.fixture.js';
 import { registerClaudeCodeFacts } from '../../../../../startup/register-claude-code-facts.js';
@@ -456,16 +456,15 @@ describe('session_start', () => {
     });
 
     it('a caller with no agent identity', async () => {
-      const noCaller = createSessionStartHandler(makeDeps(), () => undefined);
-      expect(await expectRefused(BASE, noCaller)).toMatchObject({
-        error: UNKNOWN_CALLER_MESSAGE,
-        code: 'UNKNOWN_CALLER',
-      });
-      // The external server with no agent token passes a resolver that names nobody,
-      // and a handler built with none at all refuses the same way.
-      expect(await expectRefused(BASE, createSessionStartHandler(makeDeps()))).toMatchObject({
-        code: 'UNKNOWN_CALLER',
-      });
+      // An external server with no agent token names nobody. An absent resolver refuses too.
+      for (const resolver of [() => undefined, undefined]) {
+        const handler = createSessionStartHandler(makeDeps(), resolver);
+        expect(await expectRefused(BASE, handler)).toMatchObject({
+          error:
+            'Only a registered agent can start a session, and DorkOS could not tell which agent is asking.',
+          code: 'UNKNOWN_CALLER',
+        });
+      }
     });
 
     it('a caller Mesh has not registered', async () => {

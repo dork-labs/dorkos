@@ -1,10 +1,9 @@
 /** The first message's sender stamp, using the same store as later chat messages. */
+import type { StartServices } from './start-services.js';
 import { logError, logger } from '../../../../lib/logger.js';
-import { runtimeRegistry } from '../../../core/runtime-registry.js';
-import { forgetRoomTurnWords } from '../../../core/turn-power/outside-words.js';
-import type { ChatCaller } from '../../../session/chat-messages/chat-message-service.js';
-import { getChatMessageService } from '../../../session/chat-messages/chat-message-current.js';
-import { getWorkClaims } from '../../../session/claims/work-claim-current.js';
+import type { ChatCaller } from '../chat-message-service.js';
+import { getChatMessageService } from '../chat-message-current.js';
+import { getWorkClaims } from '../../claims/work-claim-current.js';
 
 /** Stamp before launch, and settle under the accepted canonical id or discard on refusal. */
 export async function stampStartMessage(
@@ -29,13 +28,16 @@ export async function stampStartMessage(
  * by this tool a moment ago, so nothing else can hold it; a failure to delete is
  * logged, never thrown over the refusal the caller is about to get.
  */
-export async function discardUnstartedSession(sessionId: string): Promise<void> {
+export async function discardUnstartedSession(
+  services: StartServices,
+  sessionId: string
+): Promise<void> {
   // Work it claimed goes back, so the agent's other chats can take it (DOR-4019).
   getWorkClaims()?.releaseSession(sessionId, 'the chat never started');
   // The outside-words note `session_start` wrote before the launch, which nothing will read again.
-  forgetRoomTurnWords(sessionId);
+  services.forgetRoomTurnWords(sessionId);
   try {
-    await runtimeRegistry.discardSessionSettings(sessionId);
+    await services.runtimeRegistry.discardSessionSettings(sessionId);
   } catch (err) {
     logger.warn('[session_start] could not remove the settings of a session that never started', {
       sessionId,

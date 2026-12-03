@@ -99,7 +99,7 @@ import {
 } from '../../../../core/agent-identity/__tests__/agent-home-fixture.js';
 import { checkClaudeLaunchAccount } from '../../launch-account-check.js';
 import type { AgentToolDeps } from '../../../../core/agent-tool-kit/agent-tool-kit.js';
-import { createSessionStartHandler } from '../session-tools.js';
+import { createSessionStartHandler } from '../../../../../startup/agent-tool-reach/session-start.js';
 import { installSpinOffPort } from './session-tools-port.fixture.js';
 import { registerClaudeCodeFacts } from '../../../../../startup/register-claude-code-facts.js';
 

@@ -9,8 +9,12 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
-import { runningPermissionMode } from '../mcp-tools/session-start-permission.js';
-import { bothCeilings, gatePermissionMode, heldToACeiling } from '../turn-permission.js';
+import {
+  bothCeilings,
+  gatePermissionMode,
+  heldToACeiling,
+  runningPermissionMode,
+} from '../turn-permission.js';
 import { carryCeiling } from '../warm-ceiling.js';
 
 const QUIET = { quietness: () => ({ quiet: true }) };
