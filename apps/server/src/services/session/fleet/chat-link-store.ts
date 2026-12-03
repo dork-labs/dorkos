@@ -18,11 +18,15 @@ import {
   eq,
   isNotNull,
   isNull,
+  sessionBirthAllocations,
+  sessionMetadata,
+  sessionNativeBindings,
   type ChatLinkRow,
   type Db,
   type DbTransaction,
 } from '@dorkos/db';
 import { SEED_CONTEXT_MAX_LENGTH } from '@dorkos/shared/schemas';
+import { primaryOf, queueKeyOf } from '../resolution/session-key-registry.js';
 
 /** A new chat's link, as the move writes it. */
 export type NewChatLink = Omit<ChatLinkRow, 'seed' | 'seedTakenBy'> & { seed: string | null };
@@ -70,16 +74,36 @@ export class ChatLinkStore {
   }
 
   /**
-   * Save a new chat's first row and its link in one transaction: a move with
-   * no link, or a link with no chat, cannot be left behind.
+   * Save a fresh destination's link and any carried settings or hold in one transaction.
+   * A clean move with no carried settings just saves the link.
    *
    * @param link - The link, with the seed when a person's move saves one.
-   * @param firstSave - Writes the new chat's first row on the same database.
+   * @param firstSave - Writes the new chat's settings and any carried hold in this transaction.
    */
-  saveMove(link: NewChatLink, firstSave: (db: Db) => void): void {
+  saveMove(link: NewChatLink, firstSave: (tx: DbTransaction) => void): void {
     this.db.transaction(
       (tx) => {
-        firstSave(this.db);
+        const id = link.toSessionId;
+        if (
+          id === link.fromSessionId ||
+          primaryOf(id) !== id ||
+          queueKeyOf(id) !== id ||
+          tx.select().from(sessionMetadata).where(eq(sessionMetadata.sessionId, id)).get() ||
+          tx
+            .select()
+            .from(sessionNativeBindings)
+            .where(eq(sessionNativeBindings.sessionId, id))
+            .get() ||
+          tx
+            .select()
+            .from(sessionBirthAllocations)
+            .where(eq(sessionBirthAllocations.sessionId, id))
+            .get() ||
+          tx.select().from(chatLinks).where(eq(chatLinks.toSessionId, id)).get()
+        ) {
+          throw new Error('The continuation destination already exists.');
+        }
+        firstSave(tx);
         this.insertWithin(tx, link);
       },
       { behavior: 'immediate' }

@@ -83,7 +83,7 @@ import {
 } from '../../services/session/fleet/continue-on-runtime.js';
 import { setRuntimeMove } from '../../services/core/runtime-doors/runtime-move-capabilities.js';
 import { carryMovedChatMarks } from '../../services/core/turn-power/seat-marks.js';
-import { writeSessionSettings } from '../../services/core/runtime-seam/save-session-settings.js';
+import { writeContinuationSettings } from '../../services/core/runtime-seam/save-session-settings.js';
 import { readableSessionIds } from '../../services/audit/session-visibility.js';
 import { readerFor } from '../../services/audit/audit-capabilities.js';
 import { auditTrail } from '../../services/audit/audit-trail.js';
@@ -217,7 +217,7 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   installRuntimeMove({
     carryMarks: carryMovedChatMarks,
     registry: runtimeRegistry,
-    writeSettings: writeSessionSettings,
+    writeSettings: writeContinuationSettings,
   });
   setRuntimeMove({
     // The session read guard's rule, as the turn controls fold it in.

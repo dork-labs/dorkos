@@ -7,6 +7,7 @@
  *
  * @module services/core/turn-power/seat-marks
  */
+import type { DbTransaction } from '@dorkos/db';
 import { carryTurnLevel } from './turn-levels.js';
 import { chatHoldsOutsideText } from './chat-outside-words.js';
 import { writeMovedChatHold } from './continuation-hold.js';
@@ -27,10 +28,11 @@ export function carrySessionMarks(from: string, to: string): void {
  * transaction that writes the move's link: if the hold cannot be written, it throws and nothing
  * of the move is kept.
  *
+ * @param tx - The move's transaction.
  * @param from - The chat it continues.
  * @param to - The new chat.
  */
-export function carryMovedChatMarks(from: string, to: string): void {
+export function carryMovedChatMarks(tx: DbTransaction, from: string, to: string): void {
   carryTurnLevel(from, to);
-  writeMovedChatHold(from, to, chatHoldsOutsideText(from));
+  writeMovedChatHold(tx, from, to, chatHoldsOutsideText(from));
 }

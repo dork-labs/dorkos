@@ -30,7 +30,14 @@ import {
  *
  * @module services/core/turn-power/continuation-hold
  */
-import { eq, sessionBirthAllocations, sessionMetadata, sql, type Db } from '@dorkos/db';
+import {
+  eq,
+  sessionBirthAllocations,
+  sessionMetadata,
+  sql,
+  type Db,
+  type DbTransaction,
+} from '@dorkos/db';
 import type { TurnPermissionBound } from '@dorkos/shared/agent-runtime';
 import { primaryOf, queueKeyOf } from '../../session/resolution/session-key-registry.js';
 import { logger } from '../../../lib/logger.js';
@@ -395,15 +402,20 @@ export function noteTurnHold(sessionId: string, held: boolean): void {
  * Start a chat that continues another one on another runtime (ADR 261130-135004) held as that
  * chat is: its summary carries the old chat's words on, so a turn in it nobody newly asked for is
  * marked until the owner's own clean send, as it would be in the old chat, and a restart keeps it.
- * Written on the hold store's database, so inside the caller's transaction when it holds one on
- * the same connection (the move's, beside its link). Unlike {@link noteTurnHold} it throws: a move
- * whose hold cannot be written is not made.
+ * Written in the move's transaction, beside its link. Unlike {@link noteTurnHold} it throws when
+ * the hold cannot be written, so the move rolls back.
  *
+ * @param tx - The move's transaction, which admitted this fresh destination.
  * @param fromId - The chat it continues.
  * @param toId - The new chat.
  * @param held - Whether the old chat holds words from outside (`chatHoldsOutsideText`).
  */
-export function writeMovedChatHold(fromId: string, toId: string, held: boolean): void {
+export function writeMovedChatHold(
+  tx: DbTransaction,
+  fromId: string,
+  toId: string,
+  held: boolean
+): void {
   const stranger = chatHeldStrangerWords(fromId);
   if (!held && !stranger) return;
   if (!db) throw new Error('The chat hold store is not wired.');
@@ -411,8 +423,14 @@ export function writeMovedChatHold(fromId: string, toId: string, held: boolean):
     lastTurnHeld: true,
     ...(stranger ? { bridgedSender: 'stranger' as const } : {}),
   };
-  db.insert(sessionMetadata)
-    .values({ sessionId: toId, runtime: null, createdAt: new Date().toISOString(), ...hold })
+  tx.insert(sessionMetadata)
+    .values({
+      sessionId: toId,
+      runtime: null,
+      createdAt: new Date().toISOString(),
+      modelLaunchState: 'pending-v1',
+      ...hold,
+    })
     .onConflictDoUpdate({ target: sessionMetadata.sessionId, set: hold })
     .run();
   written.delete(toId);
