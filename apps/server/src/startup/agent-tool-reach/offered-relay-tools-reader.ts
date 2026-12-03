@@ -5,23 +5,23 @@ import type {
   ConnectorRuntimePrincipalPort,
   ServerPrincipalProof,
 } from '../../services/core/connections-lease/index.js';
-import { RELAY_TRACE_TOOL_NAMES } from '@dorkos/shared/relay-schemas';
-import type { ReadRelayDiagnostics } from '../../services/runtimes/connector-tools.js';
+import { RELAY_PROMPT_TOOL_NAMES } from '../../services/runtimes/shared/tools/relay-tool-guidance.js';
+import type { ReadOfferedRelayTools } from '../../services/runtimes/connector-tools.js';
 
 const LIST_DEADLINE_MS = 1_000;
 const empty: ReadonlySet<string> = new Set();
 
 /**
- * Read the two prompt-only names through the listener's same current principal
+ * Read prompt tool names through the listener's current principal
  * resolver and projected MCP server. The linked client never sends HTTP.
  *
  * @param principals - The scoped principal resolver owned by this listener.
  * @param serverFor - The listener's exact agent tool server factory.
  */
-export function relayDiagnosticsReader(
+export function offeredRelayToolsReader(
   principals: Pick<ConnectorRuntimePrincipalPort, 'resolve'>,
   serverFor: (principal: ServerPrincipalProof) => Promise<McpServer | null>
-): ReadRelayDiagnostics {
+): ReadOfferedRelayTools {
   return async ({ bindingId, signal, ...turn }) => {
     if (signal.aborted) return empty;
     const bounded = AbortSignal.any([signal, AbortSignal.timeout(LIST_DEADLINE_MS)]);
@@ -53,7 +53,7 @@ export function relayDiagnosticsReader(
         ]);
         const { tools } = await client.listTools(undefined, options);
         const listed = new Set(tools.map(({ name }) => name));
-        return new Set(RELAY_TRACE_TOOL_NAMES.filter((name) => listed.has(name)));
+        return new Set(RELAY_PROMPT_TOOL_NAMES.filter((name) => listed.has(name)));
       } finally {
         await Promise.allSettled([client.close(), server.close()]);
       }

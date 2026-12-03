@@ -749,7 +749,7 @@ export class OpenCodeRuntime implements AgentRuntime {
           client,
           ocSessionId,
           managed: mcpResult,
-          relayDiagnostics: connectorInjection?.relayDiagnostics,
+          offeredRelayTools: connectorInjection?.offeredRelayTools,
           plan,
           command: commandRequest,
           publishToolTurn: onSend,

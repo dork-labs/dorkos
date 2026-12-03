@@ -11,7 +11,7 @@ import { registerClaudeCodeFacts } from '../../../../startup/register-claude-cod
 import { agentToolsServer } from '../../../../startup/agent-tool-reach/agent-tools-port.js';
 import { loopbackHiddenToolNames } from '../../../../startup/agent-tool-reach/loopback-hidden-tools.js';
 import { loopbackHold } from '../../../../startup/agent-tool-reach/loopback-hold.js';
-import { relayDiagnosticsReader } from '../../../../startup/agent-tool-reach/relay-diagnostics-reader.js';
+import { offeredRelayToolsReader } from '../../../../startup/agent-tool-reach/offered-relay-tools-reader.js';
 import { ApprovalService } from '../../../core/approvals/index.js';
 import {
   initAgentIdentityService,
@@ -40,6 +40,7 @@ import { createRunBindings } from '../../../runs/run-bindings.js';
 import { connectorInjectionForTurn } from '../../connectors/open-connector-turn.js';
 import { AgentIdentitySnapshotPrincipalPort } from '../agent-identity-snapshots.js';
 import { startConnectorRuntimeMcpListener } from '../listener.js';
+import { relayMessagingWitness } from './relay-messaging-witness.fixture.js';
 
 const AGENT_ID = '01HZY8X3K7Q4M2N6P9R5T1V0WB';
 const BOOT_EPOCH = '01HZY8X3K7Q4M2N6P9R5T1V0WC';
@@ -51,7 +52,13 @@ export const WITNESS_DELIVERY = { messageId: 'message-1', traceId: 'delivery-1' 
 /** One real, locally owned run and registry, using no model or runtime subprocess. */
 export async function nativeToolsWitness(
   runtime: ConnectorRuntime,
-  relay: 'running' | 'off' | 'trace-blocked' = 'running'
+  relay:
+    | 'running'
+    | 'off'
+    | 'trace-blocked'
+    | 'chat-off'
+    | 'notify-blocked'
+    | 'initiation-refused' = 'running'
 ) {
   const home = await realpath(await mkdtemp(path.join(tmpdir(), 'native-tools-witness-')));
   const db = createTestDb();
@@ -83,6 +90,7 @@ export async function nativeToolsWitness(
       status: 'failed',
       error: 'fixture-only-error',
     });
+    const messaging = relayMessagingWitness(home, AGENT_ID, relay !== 'initiation-refused');
     const registry = composeDorkOsCapabilityRegistry({
       logger: noopLogger,
       operatorDeps: {
@@ -90,11 +98,16 @@ export async function nativeToolsWitness(
         defaultCwd: home,
         dorkHome: home,
         traceStore,
+        ...messaging.deps,
       },
-      runningServices: () => new Set(relay === 'off' ? [] : ['relay']),
+      runningServices: () =>
+        new Set(
+          relay === 'off' ? [] : relay === 'chat-off' ? ['relay'] : ['relay', 'chat-connections']
+        ),
     });
     const actions: PermissionConfigInput['defaults']['actions'] = {};
     if (relay === 'trace-blocked') actions.relay_get_trace = 'blocked';
+    if (relay === 'notify-blocked') actions.relay_notify_user = 'blocked';
     initPermissionGate({
       readConfig: () => ({
         preset: 'trusted',
@@ -219,6 +232,7 @@ export async function nativeToolsWitness(
       signal: abort.signal,
       session,
       approvals,
+      deliveries: messaging.deliveries,
       mesh,
       registry,
       threadKey: thread?.key,
@@ -228,7 +242,7 @@ export async function nativeToolsWitness(
           principals,
           listenerUrl: listener.url,
           agentToolsUrl: listener.agentUrl,
-          readRelayDiagnostics: relayDiagnosticsReader(principals, agentServerFactory),
+          readOfferedRelayTools: offeredRelayToolsReader(principals, agentServerFactory),
           isConnectorCapabilityId: () => false,
         },
         binding,

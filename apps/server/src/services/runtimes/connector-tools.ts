@@ -61,7 +61,7 @@ export interface ConnectorAccessSnapshot {
 }
 
 /** Advisory names from the exact tool list of a current runtime binding. */
-export type ReadRelayDiagnostics = (
+export type ReadOfferedRelayTools = (
   input: ResolveConnectorTurnInput & {
     bindingId: string;
     expectedCanonicalCwd: string;
@@ -83,8 +83,8 @@ export interface ConnectorRuntimeTools {
   readonly listenerUrl: string;
   /** Loopback URL exposing the DorkOS capabilities declared for agent sessions. */
   readonly agentToolsUrl: string;
-  /** Read this turn’s advertised Relay diagnostics for its prompt. */
-  readonly readRelayDiagnostics?: ReadRelayDiagnostics;
+  /** Read the Relay tools offered to this turn for its prompt. */
+  readonly readOfferedRelayTools?: ReadOfferedRelayTools;
   /** Read scoped awareness from canonical state, without opening runtime authority. */
   readonly accessSnapshot?: (
     agentId: string,
@@ -105,7 +105,7 @@ export interface ConnectorRuntimeMcpInjection {
   /** Authenticated runtime headers fixed for this turn. */
   readonly headers: Record<string, string>;
   /** Advisory names bound to this turn. Never serialized to the runtime. */
-  readonly relayDiagnostics?: () => Promise<ReadonlySet<string>>;
+  readonly offeredRelayTools?: () => Promise<ReadonlySet<string>>;
 }
 
 /** Server-local structural contract implemented by supported concrete runtimes. */
