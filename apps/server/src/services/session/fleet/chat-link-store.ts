@@ -27,6 +27,7 @@ import {
 } from '@dorkos/db';
 import { SEED_CONTEXT_MAX_LENGTH } from '@dorkos/shared/schemas';
 import { primaryOf, queueKeyOf } from '../resolution/session-key-registry.js';
+import type { ContinuationBirthWriteContext } from '../../core/runtime-seam/session-birth-write.js';
 
 /** A new chat's link, as the move writes it. */
 export type NewChatLink = Omit<ChatLinkRow, 'seed' | 'seedTakenBy'> & { seed: string | null };
@@ -75,7 +76,7 @@ export class ChatLinkStore {
 
   /**
    * Save a fresh destination's link and any carried settings or hold in one transaction.
-   * A clean move with no carried settings just saves the link.
+   * A move with no first metadata insert keeps its birth reservation with the link.
    *
    * @param link - The link, with the seed when a person's move saves one.
    * @param firstSave - Writes the new chat's settings and any carried hold in this transaction.
@@ -105,9 +106,38 @@ export class ChatLinkStore {
         }
         firstSave(tx);
         this.insertWithin(tx, link);
+        if (!tx.select().from(sessionMetadata).where(eq(sessionMetadata.sessionId, id)).get()) {
+          tx.insert(sessionBirthAllocations)
+            .values({
+              sessionId: id,
+              createdAt: link.createdAt,
+              version: 1,
+              sourceKind: 'internal',
+              internalSource: { kind: 'server-mint', owner: 'carry-over', mintedSessionId: id },
+            })
+            .run();
+        }
       },
       { behavior: 'immediate' }
     );
+  }
+
+  /** Observe only the reservation minted by a new move; legacy links never acquire one. */
+  pendingBirth(sessionId: string): ContinuationBirthWriteContext | undefined {
+    const allocation = this.db
+      .select()
+      .from(sessionBirthAllocations)
+      .where(eq(sessionBirthAllocations.sessionId, sessionId))
+      .get();
+    const source = allocation?.internalSource;
+    if (
+      allocation?.sourceKind === 'internal' &&
+      source?.kind === 'server-mint' &&
+      source.owner === 'carry-over' &&
+      source.mintedSessionId === sessionId
+    ) {
+      return { kind: 'continuation-link', sessionId, allocationCreatedAt: allocation.createdAt };
+    }
   }
 
   /**

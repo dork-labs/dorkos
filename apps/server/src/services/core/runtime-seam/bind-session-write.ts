@@ -55,6 +55,9 @@ function assertBindingSource(
     const expectedOrigin = birth.delivery === 'person-http' ? 'interactive' : 'room';
     if (origin.kind !== expectedOrigin || agentPath !== birth.agentPath)
       throw new SessionBirthWriteError('source');
+  } else if (birth.kind === 'continuation-link') {
+    if (Boolean(birth.movedRoomRunIsCurrent) !== (origin.kind === 'room'))
+      throw new SessionBirthWriteError('source');
   } else if (
     origin.kind !== 'chat-message' ||
     (birth.targetAgent && agentPath !== birth.targetAgent.path)

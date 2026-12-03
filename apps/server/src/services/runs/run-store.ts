@@ -142,11 +142,11 @@ export class RunStore {
 
   /**
    * One run by id.
-   *
    * @param runId - The run.
+   * @param db - The current SQLite transaction when another owner is writing.
    */
-  get(runId: string): TurnRun | undefined {
-    const row = this.db.select().from(turnRuns).where(eq(turnRuns.id, runId)).get();
+  get(runId: string, db: Pick<Db, 'select'> = this.db): TurnRun | undefined {
+    const row = db.select().from(turnRuns).where(eq(turnRuns.id, runId)).get();
     return row ? toRun(row) : undefined;
   }
 
