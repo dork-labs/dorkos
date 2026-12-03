@@ -47,6 +47,7 @@ import {
   agentRuntimeCallerFacts,
 } from '../../services/runtimes/connector-mcp/index.js';
 import { agentScopedPrincipals } from '../agent-tool-reach/agent-scoped-principals.js';
+import { scheduleHistoryTurns } from '../agent-tool-reach/task-tool-reach.js';
 import { createConnectorRuntimeMcpServer } from '../../services/connectors/execution/runtime-mcp-server.js';
 import { resolveToolVisibilityFor } from '../../services/runtimes/shared/permission-tool-filter.js';
 import { compactionToolsHiddenFor } from '../../services/session/agent-compaction/compaction-capabilities.js';
@@ -229,6 +230,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       // The default agent's writer, on `/api/config/agents/defaultAgent` on every server (DOR-4978).
       defaultAgentDeps: { write: writeDefaultAgent },
       ...(refs.mcpToolDeps && { operatorDeps: refs.mcpToolDeps }),
+      ...(connectorRuntimePrincipals && scheduleHistoryTurns(connectorRuntimePrincipals)),
       ...(refs.marketplaceMcpDeps && { marketplaceDeps: refs.marketplaceMcpDeps }),
       // Ordinary MCP surfaces expose only provider-neutral discovery. Private
       // account management stays in owner routes, while exact operation calls
@@ -395,14 +397,13 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
   // tier gate REFUSES; unwired resolvers just leave the raw ids on the card, the
   // way they read before this existed. Nothing here may ever be able to block a
   // call — a card that cannot look up a name must still be a card.
+  // Both names come from the agent's own `agent.json`. The card also shows the id.
+  const agentName = (id: string) => {
+    const agent = refs.meshCore?.get(id);
+    return agent?.displayName ?? agent?.name;
+  };
   initApprovalSubjectResolvers({
-    // `displayName` falls back to the slug, exactly as every other agent surface
-    // resolves a name. Both come from the agent's own `agent.json`, so both are
-    // agent-editable — which is why the card shows the id beside the name.
-    agent: (id) => {
-      const agent = refs.meshCore?.get(id);
-      return agent ? (agent.displayName ?? agent.name) : undefined;
-    },
+    agent: agentName,
     task: (id) => {
       const task = refs.taskStore?.getTask(id);
       return task ? (task.displayName ?? task.name) : undefined;
@@ -415,10 +416,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       return room.kind === 'channel' && room.slug ? `#${room.slug}` : room.title;
     },
     // The agent that asked and the app, for one agent approving another's request.
-    agent_request: agentRequestSubjectName(db, (agentId) => {
-      const agent = refs.meshCore?.get(agentId);
-      return agent ? (agent.displayName ?? agent.name) : undefined;
-    }),
+    agent_request: agentRequestSubjectName(db, agentName),
   });
   initCapabilityTierGate({
     approvals: approvalService,

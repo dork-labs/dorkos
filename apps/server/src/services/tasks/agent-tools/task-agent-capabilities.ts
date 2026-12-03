@@ -36,7 +36,12 @@ import {
 } from '../../core/capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../../core/capabilities/registry.js';
 import type { AgentIdentity } from '../../core/agent-identity/agent-identity-service.js';
-import type { ToolCallEscalatorCall } from '../../core/capabilities/tool-call-escalation.js';
+import type {
+  ToolCallContext,
+  ToolCallEscalation,
+  ToolCallEscalatorCall,
+} from '../../core/capabilities/tool-call-escalation.js';
+import type { ServerPrincipalProof } from '../../core/connections-lease/index.js';
 import type { TurnMarks } from '../../core/turn-power/turn-marks.js';
 import {
   TASKS_OFF_ERROR,
@@ -166,6 +171,96 @@ async function runTool(
 }
 
 const escalatorsByStore = new WeakMap<object, AgentModeEscalators>();
+
+declare module '../../core/capabilities/capability-definition.js' {
+  interface CapabilityDeps {
+    /** Read through the current owner after each await. Only Full includes run summaries. */
+    scheduleHistoryTurn?: (
+      principal: ServerPrincipalProof
+    ) => Promise<() => 'full' | 'status' | 'ask' | 'refuse'>;
+  }
+}
+
+/**
+ * A forwarded permission request carries the same principal and identity as a direct call.
+ * Claude's SDK decides its own status reads and the external server has no chat.
+ */
+function nativeHistoryTurn(
+  deps: CapabilityDeps,
+  caller: Pick<ToolCallContext, 'serverPrincipal' | 'identity' | 'sessionId'>
+) {
+  const proof = caller.serverPrincipal;
+  if (proof?.claims.kind !== 'runtime' || proof.claims.runtime === 'claude-code') return;
+  if (
+    !deps.scheduleHistoryTurn ||
+    caller.identity?.inactive ||
+    caller.identity?.agentPath !== proof.claims.agentPath ||
+    caller.sessionId !== proof.claims.canonicalSessionId
+  ) {
+    throw new CapabilityToolError({
+      error: 'This chat has no active turn for reading schedule history.',
+    });
+  }
+  return deps.scheduleHistoryTurn(proof);
+}
+
+/** Raise this one marked read to the ordinary approval gate. Other Observe calls stay reads. */
+async function escalateHistory(
+  deps: CapabilityDeps,
+  call: ToolCallEscalatorCall
+): Promise<ToolCallEscalation | null> {
+  const scope = (await nativeHistoryTurn(deps, call.context))?.();
+  if (scope === 'refuse') {
+    return {
+      action: call.action,
+      permission: {
+        area: 'tasks',
+        state: 'blocked',
+        source: 'always-asks',
+        layer: 'floor',
+        keeperRefusal:
+          'Reading schedule history after outside messages needs approval in a watched chat.',
+      },
+    };
+  }
+  if (scope !== 'ask' || call.permission?.state === 'blocked') return null;
+  return {
+    action: { ...call.action, tier: 'act' },
+    permission: {
+      area: 'tasks',
+      state: 'ask',
+      source: 'always-asks',
+      layer: 'floor',
+      forOutsideWords: true,
+    },
+  };
+}
+
+/** A spent approval never substitutes for the live owner, its marks or its current mode. */
+async function readHistory(
+  deps: CapabilityDeps,
+  input: unknown,
+  context: CapabilityHandlerContext
+) {
+  const scope = (await nativeHistoryTurn(deps, context))?.();
+  if (scope === 'refuse' || (scope === 'ask' && context.approval?.via !== 'approval')) {
+    throw new CapabilityToolError({
+      error: 'Reading schedule history after outside messages needs approval.',
+    });
+  }
+  return runTool(
+    deps,
+    'tasks_get_run_history',
+    input,
+    scope
+      ? {
+          ...context,
+          mcpServer: 'in-session',
+          ...(scope !== 'full' && { narrowedReads: true as const }),
+        }
+      : context
+  );
+}
 
 /**
  * The two escalators over this registry's task store, or `undefined` with Tasks
@@ -307,7 +402,8 @@ export const tasksAgentToolsDomain: CapabilityDomain = {
           annotations: { idempotentHint: true },
         },
       },
-      invoke: (deps, input, context) => runTool(deps, 'tasks_get_run_history', input, context),
+      escalate: escalateHistory,
+      invoke: readHistory,
     }),
   ],
 };
