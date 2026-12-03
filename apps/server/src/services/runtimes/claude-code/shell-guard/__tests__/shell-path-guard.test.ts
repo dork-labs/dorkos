@@ -1074,6 +1074,8 @@ describe('commandWritesAgentSetup', () => {
     ['open with wt', () => `python3.12 -c "open('${other}/.mcp.json','wt')"`],
     ['a for list with an odd name', () => `for '*' in a; do :; done; rm '*' ${other}/.mcp.json`],
     ['a very long comment after it', () => `rm ${other}/.mcp.json # ${'x'.repeat(300_000)}`],
+    ['moving the folder above a home', () => `mv "${path.dirname(other)}" archive`],
+    ['removing the folder above a home', () => `rm -r "${path.dirname(other)}"`],
     ['removing the whole home', () => `rm -rf ${other}`],
     ['after a quote with an escape', () => `echo "a \\"b\\" c" && rm ${other}/.mcp.json`],
     ['after a comment with an apostrophe', () => `# don't\nrm ${other}/.mcp.json`],
@@ -1084,6 +1086,7 @@ describe('commandWritesAgentSetup', () => {
   it.each([
     ['cat', () => `cat ${other}/.claude/settings.json`],
     ['grep', () => `grep x ${other}/.claude/settings.json`],
+    ['moving notes into the folder above a home', () => `mv notes "${path.dirname(other)}"`],
     ['a copy out', () => `cp ${other}/.claude/settings.json /tmp/copy`],
     ['a commit message', () => `git commit -m "change ${other}/.claude/settings.json"`],
     ['a PR body', () => `gh pr create --body "see ${other}/.claude/settings.json"`],
@@ -1116,14 +1119,10 @@ describe('commandWritesAgentSetup', () => {
     expect(commandWritesAgentSetup(command(), roots)).toBe(false);
   });
 
-  it('lets an agent a person opened its own folder to write only its own', () => {
+  it('limits an opened home to its own editable setup and keeps its agent file with a person', () => {
     const open = { ...roots, openHome: agent };
     expect(commandWritesAgentSetup(`echo x > ${agent}/.claude/settings.json`, open)).toBe(false);
     expect(commandWritesAgentSetup(`echo x > ${other}/.claude/settings.json`, open)).toBe(true);
-  });
-
-  it('keeps an opened home’s agent file with a person', () => {
-    const open = { ...roots, openHome: agent };
     expect(commandWritesAgentSetup(`echo x > ${agent}/.dork/agent.json`, open)).toBe(true);
     expect(commandWritesAgentSetup(`rm ${agent}/.mcp.json`, open)).toBe(false);
   });

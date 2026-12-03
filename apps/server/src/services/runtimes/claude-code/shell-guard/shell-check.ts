@@ -582,16 +582,16 @@ export function shellWriteVerdict(command: string, roots: ShellGuardRoots): Shel
   };
   // What the command's earlier steps changed, for a path the disk can't resolve yet.
   const earlier = { changed: [] as string[], folderMoved: false };
-  const reaches = (target: string, whole: boolean): boolean => {
-    if (homes.some((home) => inHome(home, target, whole))) return true;
+  const reaches = (target: string, whole: boolean, wholeHome = whole): boolean => {
+    if (homes.some((home) => inHome(home, target, wholeHome))) return true;
     // A browser sign-in store: a planted cookie starts every later agent browser signed in.
     if (writesCookieStore(target, whole, cookieStores)) return true;
     if (listed?.reachesAfter(target, whole, earlier)) return true;
     // A home the registry hasn't noticed yet is still a home.
     return agentsFolders.some((agents) => {
-      if (!within(agents, target) || target === agents) return whole && within(target, agents);
+      if (!within(agents, target) || target === agents) return wholeHome && within(target, agents);
       const owner = path.relative(agents, target).split(path.sep)[0]!;
-      return inHome(path.join(agents, owner), target, whole);
+      return inHome(path.join(agents, owner), target, wholeHome);
     });
   };
   const { segments, resolve } = readCommand(command, startingFolder(roots, true));
@@ -601,25 +601,25 @@ export function shellWriteVerdict(command: string, roots: ShellGuardRoots): Shel
   const guarded = (name: string): boolean => namesSetup(name) || namesCookieStore(name);
   for (const [index, { segment, cwd, fromStart }] of segments.entries()) {
     const written = writtenWords(segment, segment.pipedFrom ?? segments[index - 1]?.segment);
-    earlier.folderMoved ||= ['cd', 'pushd', 'popd'].includes(commandOf(segment).verb);
+    const { verb } = commandOf(segment);
+    earlier.folderMoved ||= ['cd', 'pushd', 'popd'].includes(verb);
     if (namesDesktop && written.length > 0) return 'writes';
     // `dorkos browser login` saves the session every agent browser starts from, and `forget`
     // rewrites it: a person's commands, and a Full agent's, never one below Full (DOR-4136).
     if (!full && savesBrowserSession(segment)) return 'writes';
     for (const { word, whole: removes, pieces, sources, takes } of written) {
-      // With the list on, what a move or `git rm -r` takes counts as a whole removal (DOR-5249).
       const whole = removes || (takes === true && listed !== null);
-      // Removing a whole folder can reach a home by any name, so nothing narrows that one.
+      // A move takes every home below its source, even without the DOR-5249 list.
+      const wholeHome = whole || (takes === true && verb === 'mv');
       const keep = (name: string) => guarded(name) || listed?.mayName(name, cwd) === true;
-      const options = { pieces, writingFrom: cwd, ...(whole ? {} : { keep }) };
-      const resolved = resolve(word, options);
+      const resolved = resolve(word, { pieces, writingFrom: cwd, ...(wholeHome ? {} : { keep }) });
       if (resolved === null) return 'unreadable';
-      const targets = resolved.paths;
       // A call whose folder isn't known: a word relative to it names no folder this can check,
       // decided from the word itself and the `cd`s before it (Security F2).
       if (roots.start === null && fromStart && (resolved.relative || pieces)) return 'unreadable';
-      for (const target of targets) {
-        if (reaches(target, whole) || reaches(realLocation(target), whole)) return 'writes';
+      for (const target of resolved.paths) {
+        if (reaches(target, whole, wholeHome) || reaches(realLocation(target), whole, wholeHome))
+          return 'writes';
         // A name `mktemp` makes can spell any name its folder holds: judged as the whole folder.
         const made = target.indexOf(MADE_NAME);
         const folder = path.dirname(target.slice(0, made + 1));
@@ -632,9 +632,8 @@ export function shellWriteVerdict(command: string, roots: ShellGuardRoots): Shel
           const from = resolve(source, { pieces: false, writingFrom: cwd })?.paths ?? null;
           if (from === null) return 'unreadable';
           for (const one of from) {
-            for (const name of namesLanding(one, source)) {
-              if (reaches(path.join(target, name), false)) return 'writes';
-            }
+            if (namesLanding(one, source).some((name) => reaches(path.join(target, name), false)))
+              return 'writes';
           }
         }
       }
