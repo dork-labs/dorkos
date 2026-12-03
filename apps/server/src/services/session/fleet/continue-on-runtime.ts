@@ -22,12 +22,13 @@ import { runtimeDisplayName } from '@dorkos/shared/agent-runtime';
 import { CHAT_ALREADY_MOVED, type AccountLeaveReason } from '@dorkos/shared/turn-account';
 import type { HistoryMessage } from '@dorkos/shared/types';
 import type {
+  ChatLinkAccounts,
   ChatLinksResponse,
   RuntimeMoveTarget,
   RuntimeMoveUnavailable,
 } from '@dorkos/shared/chat-links';
 import { validateBoundaryOrDorkHome } from '../../../lib/boundary.js';
-import type { DbTransaction } from '@dorkos/db';
+import type { ChatLinkRow, DbTransaction } from '@dorkos/db';
 import type { SessionSettings } from '@dorkos/shared/schemas';
 import type { RuntimeRegistry } from '../../core/runtime-registry.js';
 import { resolveSessionCwdOrNull } from '../resolution/resolve-read-cwd.js';
@@ -399,16 +400,38 @@ async function moveOnAccount(
 }
 
 /**
+ * The accounts an automatic move left and went on, by the chat it made and the
+ * chat it left, read from the space side's run record (wired at startup), or
+ * `undefined` when no run says.
+ */
+export type AccountMoveReader = (
+  newChatId: string,
+  fromChatId: string
+) => ChatLinkAccounts | undefined;
+
+/**
  * What a chat's links say, for its "Continued on" and "Continued from" lines:
- * the chat it continues and the newest chat that continues it, each by id and
- * runtime, with whether the other chat is gone.
+ * the chat it continues and the newest chat that continues it, each by id,
+ * runtime and why, with whether the other chat is gone. A move because an
+ * account was out (DOR-5190) keeps the runtime, so it also names the accounts
+ * when the run record has them.
  *
  * @param sessionId - The chat.
+ * @param accountsOf - Reads an account move's accounts by the chat it made.
  */
-export async function chatLinks(sessionId: string): Promise<ChatLinksResponse> {
+export async function chatLinks(
+  sessionId: string,
+  accountsOf: AccountMoveReader = () => undefined
+): Promise<ChatLinksResponse> {
   const lines = getChatLinkStore()?.linesFor(sessionId) ?? {};
   const from = lines.continuedFrom;
   const on = lines.continuedOn;
+  /** The accounts of an account move the link records; nothing for a person's move. */
+  const accounts = (link: ChatLinkRow) => {
+    const read =
+      link.why === 'account_out' ? accountsOf(link.toSessionId, link.fromSessionId) : undefined;
+    return read ? { accounts: read } : {};
+  };
   return {
     ...(from
       ? {
@@ -416,6 +439,8 @@ export async function chatLinks(sessionId: string): Promise<ChatLinksResponse> {
             sessionId: from.fromSessionId,
             runtime: from.fromRuntime,
             at: from.createdAt,
+            why: from.why,
+            ...accounts(from),
             gone: !(await chatStillThere(from.fromSessionId)),
           },
         }
@@ -426,6 +451,8 @@ export async function chatLinks(sessionId: string): Promise<ChatLinksResponse> {
             sessionId: on.link.toSessionId,
             runtime: on.link.toRuntime,
             at: on.link.createdAt,
+            why: on.link.why,
+            ...accounts(on.link),
             more: on.more,
           },
         }

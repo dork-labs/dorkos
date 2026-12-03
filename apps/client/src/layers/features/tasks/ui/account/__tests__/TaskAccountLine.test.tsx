@@ -128,7 +128,7 @@ describe('runAccountMoveLine', () => {
           reason: 'limited',
         })
       )
-    ).toBe('Ran on claude5: Claude4 was out of usage.');
+    ).toBe('Ran on claude5: Claude4 ran out of usage.');
     expect(
       runAccountMoveLine(
         run({

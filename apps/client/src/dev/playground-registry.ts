@@ -78,6 +78,7 @@ export { SIDEBAR_BOOT_SECTIONS } from './sections/sidebar-boot-sections';
 export { MARKDOWN_SECTIONS } from './sections/content/markdown-sections';
 export { ONE_BAR_SECTIONS } from './sections/one-bar-sections';
 export { IMAGE_LIGHTBOX_SECTIONS } from './sections/content/image-lightbox-sections';
+export { CHAT_LINK_SECTIONS } from './sections/content/chat-link-sections';
 
 import { MARKDOWN_SECTIONS as markdown } from './sections/content/markdown-sections';
 
@@ -108,6 +109,7 @@ import { SIDEBAR_MODEL_SECTIONS as sidebarModel } from './sections/sidebar-model
 import { SIDEBAR_BOOT_SECTIONS as sidebarBoot } from './sections/sidebar-boot-sections';
 import { ONE_BAR_SECTIONS as oneBar } from './sections/one-bar-sections';
 import { IMAGE_LIGHTBOX_SECTIONS as imageLightbox } from './sections/content/image-lightbox-sections';
+import { CHAT_LINK_SECTIONS as chatLink } from './sections/content/chat-link-sections';
 
 /**
  * Full playground registry combining all page-level section arrays.
@@ -142,4 +144,5 @@ export const PLAYGROUND_REGISTRY: PlaygroundSection[] = [
   ...oneBar,
   ...markdown,
   ...imageLightbox,
+  ...chatLink,
 ];

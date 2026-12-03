@@ -6,9 +6,8 @@ import { useModels, useSessionId } from '@/layers/entities/session';
 import { useSessionAccount } from '@/layers/features/status';
 import { AccountDot } from '@/layers/shared/ui';
 import { formatResetTime, limitSubject } from '@/layers/shared/lib';
-import { useNow } from '@/layers/shared/model';
+import { useAccountNamer, useNow } from '@/layers/shared/model';
 import { episodeFor, isEpisodeOf, switchedModels } from '../lib/limit-marker';
-import { useAccountNamer } from '../model/use-account-namer';
 import { useLimitHistory } from '../model/use-limit-history';
 
 /** The marker's small icon per resolution (Q10): an arrow for a move, a clock for a resume. */

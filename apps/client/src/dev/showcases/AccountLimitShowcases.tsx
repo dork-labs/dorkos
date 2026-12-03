@@ -79,7 +79,7 @@ function onAcct3(limit: SessionLimitView): LimitBannerAccount {
 }
 
 /** Five registered Claude accounts, as `GET /api/config` would report them. */
-const ACCOUNTS_CONFIG = {
+export const ACCOUNTS_CONFIG = {
   claudeCode: {
     resolvedAccount: claudeUsage(1).path,
     inherited: false,

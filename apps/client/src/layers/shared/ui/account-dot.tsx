@@ -68,3 +68,28 @@ export function AccountDot({
     </Tooltip>
   );
 }
+
+/** Props for {@link AccountName}. */
+export interface AccountNameProps {
+  /** The account as the app names it (`useAccountNamer`). */
+  account: { name: string; color: string | null };
+  /** Whether its dot shows: only where `useAccountIdentityGate` is open. */
+  showDot: boolean;
+}
+
+/**
+ * An account's dot and name inside a sentence. The name is printed, so the
+ * dot is not read.
+ */
+export function AccountName({ account, showDot }: AccountNameProps) {
+  return (
+    <>
+      {showDot && account.color && (
+        <span aria-hidden className="mr-1 inline-flex align-middle">
+          <AccountDot color={account.color} name={account.name} tooltip={false} />
+        </span>
+      )}
+      {account.name}
+    </>
+  );
+}

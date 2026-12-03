@@ -1,12 +1,14 @@
 /**
  * Names and colors a Claude account by its registry id, the one way the
- * banner and the transcript marker name the accounts a limit involves.
+ * out-of-usage banner, its transcript marker and a chat's "Continued" lines
+ * name the accounts a limit involves.
  *
- * @module features/continue-on-account/model/use-account-namer
+ * @module shared/model/server-config/use-account-namer
  */
 import { IMPLICIT_ACCOUNT_ID } from '@dorkos/shared/account-usage';
-import { accountIdentity } from '@/layers/shared/lib';
-import { useAccountUsageRecord, useClaudeAccounts } from '@/layers/shared/model';
+import { accountIdentity } from '@/layers/shared/lib/claude-accounts';
+import { useAccountUsageRecord } from './use-account-usage';
+import { useClaudeAccounts } from './use-claude-accounts';
 
 /** An account as a sentence names it, with its dot. */
 export interface NamedAccount {
