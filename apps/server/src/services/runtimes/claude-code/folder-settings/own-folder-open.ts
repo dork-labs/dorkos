@@ -24,7 +24,9 @@
  * set (Security M2 on #3319). So does every link in the open parts that leads
  * outside the home, and the file behind it (M1): a person's shared rule linked
  * in stays theirs. When any of those can't be named in a rule, the folder stays
- * closed. Those are guarded against file tools only.
+ * closed. Those are guarded against file tools only. The one thing left out of
+ * the set is a folder the turn was granted to write: a room member's own copy
+ * of the room's files (DOR-5640).
  *
  * Every change to the open files is logged (`own-folder-watch.ts`), and a later
  * drop below Full puts what the agent wrote back behind a person: its hooks and
@@ -38,7 +40,7 @@
 import type { Options, PermissionMode } from '@anthropic-ai/claude-agent-sdk';
 import { realpath } from 'node:fs/promises';
 import path from 'node:path';
-import type { RuntimeCapabilities } from '@dorkos/shared/agent-runtime';
+import type { DirectoryGrant, RuntimeCapabilities } from '@dorkos/shared/agent-runtime';
 import { logger } from '../../../../lib/logger.js';
 import { resolveDorkHome } from '../../../../lib/dork-home.js';
 import { marksOf } from '../../../core/turn-power/turn-levels.js';
@@ -144,11 +146,17 @@ export interface OwnFolderLaunch {
  * and tell the agent what it may edit ({@link appendOwnFolderBlock}).
  *
  * @param sdkOptions - The launch options, mutated when the folder is open.
- * @param turn - The turn, its Claude Code account folder, and what to call its agent in the log.
+ * @param turn - The turn, its Claude Code account folder, what to call its agent in the log, and
+ *   its folder grants.
  */
 export async function prepareOwnFolder(
   sdkOptions: Options,
-  turn: OwnFolderTurn & { accountRoot: string; agentName?: string | null | undefined }
+  turn: OwnFolderTurn & {
+    accountRoot: string;
+    agentName?: string | null | undefined;
+    /** Required, so a launch that leaves its grants out fails to build (DOR-5640). */
+    grants: readonly DirectoryGrant[] | undefined;
+  }
 ): Promise<OwnFolderLaunch> {
   const closed = (): OwnFolderLaunch => ({
     open: false,
@@ -156,7 +164,12 @@ export async function prepareOwnFolder(
     atTurnEnd: async () => {},
   });
   if (!turn.home || !(await resolveOwnFolderOpen(turn))) return closed();
-  const deny = await openFolderDenyRules(turn.home, resolveDorkHome(), turn.accountRoot);
+  const deny = await openFolderDenyRules(
+    turn.home,
+    resolveDorkHome(),
+    turn.accountRoot,
+    turn.grants
+  );
   if (!deny) {
     logger.warn(
       "[OwnFolder] A path it must keep can't be named in a rule; the folder stays closed",
@@ -190,13 +203,15 @@ export async function prepareOwnFolder(
  * @param home - The agent home.
  * @param dorkHome - DorkOS's data folder.
  * @param accountRoot - The launch's Claude Code account folder.
+ * @param grants - The turn's folder grants: a `write` one stays writable (DOR-5640).
  */
 export async function openFolderDenyRules(
   home: string,
   dorkHome: string,
-  accountRoot: string
+  accountRoot: string,
+  grants?: readonly DirectoryGrant[]
 ): Promise<string[] | undefined> {
-  const base = selfGrantDenyRules({ home, dorkHome, accountRoot, ownFolderOpen: true });
+  const base = selfGrantDenyRules({ home, dorkHome, accountRoot, ownFolderOpen: true, grants });
   if (!base) return undefined;
   const rules = [...base];
   const resolved = path.resolve(home);

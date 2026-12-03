@@ -7,6 +7,7 @@
  * @module services/runtimes/claude-code/folder-settings/launch-folder-allows
  */
 import type { Options } from '@anthropic-ai/claude-agent-sdk';
+import type { DirectoryGrant } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { logger } from '../../../../lib/logger.js';
 import { notify } from '../../../notifications/notification-service.js';
@@ -39,6 +40,11 @@ export interface FolderAllowsLaunch extends FolderAllowsTurn {
   chat: object;
   /** Whether the turn may write its own folder setup (DOR-3483). */
   ownFolderOpen?: boolean;
+  /**
+   * The turn's folder grants: a `write` one stays writable beside the list (DOR-5640). Required,
+   * so a launch that leaves them out fails to build.
+   */
+  grants: readonly DirectoryGrant[] | undefined;
 }
 
 /**
@@ -59,6 +65,7 @@ function applyTaskApprovedAllow(launch: FolderAllowsLaunch): void {
         dorkHome: launch.dorkHome,
         accountRoot: launch.accountRoot,
         ownFolderOpen: launch.ownFolderOpen === true,
+        grants: launch.grants,
       })
     : undefined;
   if (!deny) {
@@ -97,6 +104,7 @@ export async function applyFolderAllowsToLaunch(
           dorkHome: launch.dorkHome,
           accountRoot: launch.accountRoot,
           ownFolderOpen: launch.ownFolderOpen === true,
+          grants: launch.grants,
         })
       : undefined;
     if (!deny) {
