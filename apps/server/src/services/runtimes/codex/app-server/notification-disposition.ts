@@ -64,7 +64,7 @@ export const NOTIFICATION_DISPOSITION: Record<ServerNotificationMethod, Notifica
   'item/commandExecution/outputDelta': 'turn',
   'item/commandExecution/terminalInteraction': 'turn',
   'item/fileChange/outputDelta': 'ignored',
-  'item/fileChange/patchUpdated': 'ignored',
+  'item/fileChange/patchUpdated': 'turn',
   'serverRequest/resolved': 'thread',
   'item/mcpToolCall/progress': 'turn',
   'mcpServer/oauthLogin/completed': 'ignored',
