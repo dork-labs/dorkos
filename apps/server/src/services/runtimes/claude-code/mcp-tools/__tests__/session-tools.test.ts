@@ -768,12 +768,12 @@ describe('session_start', () => {
   it('writes the granted mode on the settings row with the model and effort, before the send', async () => {
     await asScout()({ ...BASE, permissionMode: 'plan', model: 'claude-opus', effort: 'high' });
     const save = vi.mocked(runtimeRegistry.saveSessionSettings);
-    const [sessionId, settings] = save.mock.calls[0]!;
+    const [sessionId, settings, birth] = save.mock.calls[0]!;
+    expect(birth).toMatchObject({ kind: 'chat-start', sessionId });
     expect(settings).toEqual({ permissionMode: 'plan', model: 'claude-opus', effort: 'high' });
-    expect(vi.mocked(dispatchMessage).mock.calls[0]![0].sessionId).toBe(sessionId);
-    expect(save.mock.invocationCallOrder[0]).toBeLessThan(
-      vi.mocked(dispatchMessage).mock.invocationCallOrder[0]!
-    );
+    const dispatched = vi.mocked(dispatchMessage).mock;
+    expect(dispatched.calls[0]![0].sessionId).toBe(sessionId);
+    expect(save.mock.invocationCallOrder[0]).toBeLessThan(dispatched.invocationCallOrder[0]!);
     // Only the row: no runtime is handed an in-memory session for the new id.
     expect(claude.updateSession).not.toHaveBeenCalled();
   });

@@ -21,6 +21,7 @@ import {
 } from '@dorkos/db';
 import { chatClientId } from '@dorkos/shared/chat-client-id';
 import type { RoomSeatSource } from '@dorkos/shared/turn-chat-box';
+import type { ChatStartBirth } from '../../session/origin/chat-start-birth.js';
 import { primaryOf, queueKeyOf } from '../../session/resolution/session-key-registry.js';
 
 /** The exact pending source for a newly inserted room seat (`RoomSeatSource`). */
@@ -61,6 +62,7 @@ export type SessionBirthWriteContext = {
   allocationCreatedAt: string;
 } & (
   | RecoveryBirthContext
+  | ChatStartBirth
   | ComputerMintBirthContext
   | TaskRunBirthWriteContext
   | {
@@ -108,14 +110,15 @@ export function assertFreshSessionBirthKey(tx: DbTransaction, sessionId: string)
 
 /** Copy prepared facts before an await, retaining trusted synchronous owner readers. */
 export function snapshotSessionBirth(context: SessionBirthWriteContext | undefined) {
-  if (context?.kind === 'continuation-link') return { ...context };
+  if (context?.kind === 'continuation-link' || context?.kind === 'chat-start')
+    return { ...context };
   return context?.kind === 'task-run' || context?.kind === 'computer-mint'
     ? { ...context }
     : structuredClone(context);
 }
 
 type InsertBirthFields = { readonly modelLaunchState?: 'pending-v1' };
-type BirthWritePurpose = 'room-seat-settings' | 'computer-mint-binding';
+type BirthWritePurpose = 'room-seat-settings' | 'computer-mint-binding' | 'chat-start-settings';
 type SyncWrite<T> = (
   tx: DbTransaction,
   insertBirth: InsertBirthFields
@@ -230,6 +233,15 @@ function assertSource(
   }
   if (allocation.sourceKind !== 'internal') throw new SessionBirthWriteError('source');
   const source = allocation.internalSource;
+  if (context.kind === 'chat-start') {
+    assertFreshSessionBirthKey(tx, sessionId);
+    if (
+      context.sessionId !== sessionId ||
+      context.sourceIsCurrent(tx, sessionId, allocation) !== true
+    )
+      throw new SessionBirthWriteError('source');
+    return;
+  }
   if (context.kind === 'computer-mint') {
     const agent = tx.select().from(agents).where(eq(agents.id, context.agentId)).get();
     if (
@@ -381,6 +393,12 @@ function writeWithin<T>(
       })
       .run();
   }
+  const start = prepared?.kind === 'chat-start' ? prepared : undefined;
+  if (Boolean(start) !== (purpose === 'chat-start-settings'))
+    throw new SessionBirthWriteError('source');
+  // A start without a recorded parent has no earlier start row. Its first
+  // settings INSERT owns the mint and consumption in this one transaction.
+  start?.mintAtFirstSettings?.(tx);
   const roomSeat = prepared?.kind === 'room-seat' ? prepared : undefined;
   const retainRoomSeat = purpose === 'room-seat-settings';
   if (retainRoomSeat && roomSeat?.delivery !== 'person-http')
@@ -410,7 +428,7 @@ function writeWithin<T>(
     .from(sessionMetadata)
     .where(eq(sessionMetadata.sessionId, sessionId))
     .get();
-  if (before && !(roomSeat && isRoomSeatDraft(before)))
+  if (before && !(roomSeat && isPendingUnbound(before)))
     throw new SessionBirthWriteError('metadata');
   const source = assertSource(tx, sessionId, allocation, prepared);
   const result = runSync(write, tx, { modelLaunchState: 'pending-v1' });
@@ -430,7 +448,7 @@ function writeWithin<T>(
   if (!isDeepStrictEqual(source, assertSource(tx, sessionId, allocation, prepared)))
     throw new SessionBirthWriteError('source');
   if (retainRoomSeat) {
-    if (!isRoomSeatDraft(after)) throw new SessionBirthWriteError('write');
+    if (!isPendingUnbound(after)) throw new SessionBirthWriteError('write');
     return result;
   }
   if (roomSeat && (after.runtime === null || after.agentPath !== roomSeat.agentPath))
@@ -438,6 +456,12 @@ function writeWithin<T>(
   if (
     computerMint &&
     (after.runtime !== 'computer-local' || after.agentPath !== computerMint.anchor)
+  )
+    throw new SessionBirthWriteError('write');
+  if (
+    start &&
+    (!isPendingUnbound(after) ||
+      (start.permissionMode !== null && after.permissionMode !== start.permissionMode))
   )
     throw new SessionBirthWriteError('write');
   if (prepared?.kind === 'task-run' && after.runtime !== prepared.runtime)
@@ -454,7 +478,7 @@ function writeWithin<T>(
   return result;
 }
 
-function isRoomSeatDraft(row: typeof sessionMetadata.$inferSelect): boolean {
+function isPendingUnbound(row: typeof sessionMetadata.$inferSelect): boolean {
   return (
     row.runtime === null &&
     row.modelLaunchState === 'pending-v1' &&

@@ -61,6 +61,7 @@ function assertBindingSource(
     if (Boolean(birth.movedRoomRunIsCurrent) !== (origin.kind === 'room'))
       throw new SessionBirthWriteError('source');
   } else if (
+    birth.kind !== 'chat-message' ||
     origin.kind !== 'chat-message' ||
     (birth.targetAgent && agentPath !== birth.targetAgent.path)
   ) {

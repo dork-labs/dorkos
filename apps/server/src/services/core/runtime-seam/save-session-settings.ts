@@ -78,7 +78,11 @@ export function writeSessionSettings(
           }
           return result;
         },
-        roomSeatSettings ? 'room-seat-settings' : undefined
+        roomSeatSettings
+          ? 'room-seat-settings'
+          : source?.kind === 'chat-start'
+            ? 'chat-start-settings'
+            : undefined
       );
     }
     prepared?.committed();
