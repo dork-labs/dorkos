@@ -135,6 +135,39 @@ export function startConnectorLease(
 }
 
 /**
+ * Compose the runtime endpoints and bind prompt discovery to this exact turn.
+ *
+ * @param tools - The server's connector runtime tools.
+ * @param binding - The current binding created by the canonical principal port.
+ * @param request - The runtime, canonical directory and cancellation signal.
+ */
+export function connectorInjectionForTurn(
+  tools: ConnectorRuntimeTools,
+  binding: OpenConnectorTurnResult,
+  { runtime, cwd, signal }: Pick<OpenConnectorTurnRequest, 'runtime' | 'cwd' | 'signal'>
+): ConnectorRuntimeMcpInjection {
+  const { readRelayDiagnostics } = tools;
+  let listed: Promise<ReadonlySet<string>> | undefined;
+  return {
+    url: tools.listenerUrl,
+    agentToolsUrl: tools.agentToolsUrl,
+    headers: connectorRuntimeHeaders({ bearer: binding.bearer, runtime, canonicalCwd: cwd }),
+    ...(readRelayDiagnostics && {
+      relayDiagnostics: () =>
+        signal.aborted
+          ? Promise.resolve(new Set<string>())
+          : (listed ??= readRelayDiagnostics({
+              bearer: binding.bearer,
+              bindingId: binding.bindingId,
+              expectedRuntime: runtime,
+              expectedCanonicalCwd: cwd,
+              signal,
+            })),
+    }),
+  };
+}
+
+/**
  * Open the binding, its lease and its MCP injection, or return `null` when the
  * chat has no recorded agent ({@link openTurnOrSkip}).
  *
@@ -154,11 +187,7 @@ export async function openConnectorTurn(
   if (!binding) return null;
   try {
     const supervisor = startConnectorLease(tools, binding, request);
-    const injection: ConnectorRuntimeMcpInjection = {
-      url: tools.listenerUrl,
-      agentToolsUrl: tools.agentToolsUrl,
-      headers: connectorRuntimeHeaders({ bearer: binding.bearer, runtime, canonicalCwd: cwd }),
-    };
+    const injection = connectorInjectionForTurn(tools, binding, request);
     return { binding, supervisor, injection };
   } catch (err) {
     // The runtime never saw this binding, so it cannot revoke it.

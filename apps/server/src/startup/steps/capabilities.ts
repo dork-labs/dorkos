@@ -7,9 +7,11 @@
  *
  * @module startup/steps/capabilities
  */
-import { LOOPBACK_HIDDEN_TOOL_NAMES } from '../agent-tool-reach/loopback-hidden-tools.js';
+import { loopbackHiddenToolNames } from '../agent-tool-reach/loopback-hidden-tools.js';
 import { agentToolsServer } from '../agent-tool-reach/agent-tools-port.js';
 import { loopbackHold } from '../agent-tool-reach/loopback-hold.js';
+import { relayDiagnosticsReader } from '../agent-tool-reach/relay-diagnostics-reader.js';
+import type { ServerPrincipalProof } from '../../services/core/connections-lease/index.js';
 import { initAgentRaiseCards } from '../../services/core/approvals/agent-raise/agent-raise-cards.js';
 import { mcpCapabilityDepsOf } from './capability-wiring/mcp-capability-deps.js';
 import { routeDoorDeps } from './capability-wiring/route-door-deps.js';
@@ -452,53 +454,56 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
   });
   configureDocFrameSdkProbe(undefined);
   if (connectorRuntimePrincipals) {
-    const agentScopedRuntimePrincipals = agentScopedPrincipals(connectorRuntimePrincipals);
-    const loopbackToolHold = loopbackHold(agentScopedRuntimePrincipals, approvalService);
+    const scopedPrincipals = agentScopedPrincipals(connectorRuntimePrincipals);
+    const loopbackToolHold = loopbackHold(scopedPrincipals, approvalService);
+    const agentServerFactory = async (principal: ServerPrincipalProof) => {
+      const identity = await scopedPrincipals.identityFor(principal);
+      if (!identity) return null;
+      // What a Blocked permission hides from this agent (spec
+      // `agent-permissions` D15), read fresh for this turn.
+      // And what its level refuses (member-checks §7.4), for the facts its calls carry.
+      const visibility = await resolveToolVisibilityFor(
+        identity.agentPath,
+        { inactive: Boolean(identity.inactive) },
+        agentRuntimeCallerFacts(principal, identity)
+      );
+      // A runtime that cannot summarize on request is not offered the tool
+      // that asks it to (DOR-2732).
+      const claims = principal.claims;
+      const runtimeCaps =
+        claims.kind === 'runtime'
+          ? runtimeRegistry
+              .listRuntimes()
+              .find((runtime) => runtime.type === claims.runtime)
+              ?.getCapabilities()
+          : undefined;
+      // Converted tools stay off this listener until their C12 step (C9a, C9b).
+      const runtimeHidden = new Set([
+        ...loopbackHiddenToolNames(claims.kind === 'runtime' ? claims.runtime : undefined),
+        ...(runtimeCaps ? compactionToolsHiddenFor(runtimeCaps) : []),
+      ]);
+      const hidden = new Set([...visibility.hiddenToolNames, ...runtimeHidden]);
+      const wiring = { db, registry: refs.capabilityRegistry!, hold: loopbackToolHold };
+      return agentToolsServer(wiring, principal, identity, hidden, runtimeHidden);
+    };
     refs.connectorRuntimeMcpListener = await startConnectorRuntimeMcpListener({
-      principals: agentScopedRuntimePrincipals,
+      principals: scopedPrincipals,
       // Only the test runtime's server-run probes speak as Claude Code here.
       acceptInProcessRuntime: Boolean(env.DORKOS_TEST_RUNTIME),
       // A thread key's thread fetched its DorkOS tools (DOR-4384).
       onAgentToolsListed: (bearer) => connectorThreadKeys.noteToolsListed(bearer),
       serverFactory: (principal) =>
         createConnectorRuntimeMcpServer(refs.capabilityRegistry!, principal),
-      agentServerFactory: async (principal) => {
-        const identity = await agentScopedRuntimePrincipals.identityFor(principal);
-        if (!identity) return null;
-        // What a Blocked permission hides from this agent (spec
-        // `agent-permissions` D15), read fresh for this turn.
-        // And what its level refuses (member-checks §7.4), for the facts its calls carry.
-        const visibility = await resolveToolVisibilityFor(
-          identity.agentPath,
-          { inactive: Boolean(identity.inactive) },
-          agentRuntimeCallerFacts(principal, identity)
-        );
-        // A runtime that cannot summarize on request is not offered the tool
-        // that asks it to (DOR-2732).
-        const claims = principal.claims;
-        const runtimeCaps =
-          claims.kind === 'runtime'
-            ? runtimeRegistry
-                .listRuntimes()
-                .find((runtime) => runtime.type === claims.runtime)
-                ?.getCapabilities()
-            : undefined;
-        // Converted tools stay off this listener until their C12 step (C9a, C9b).
-        const runtimeHidden = new Set([
-          ...LOOPBACK_HIDDEN_TOOL_NAMES,
-          ...(runtimeCaps ? compactionToolsHiddenFor(runtimeCaps) : []),
-        ]);
-        const hidden = new Set([...visibility.hiddenToolNames, ...runtimeHidden]);
-        const wiring = { db, registry: refs.capabilityRegistry!, hold: loopbackToolHold };
-        return agentToolsServer(wiring, principal, identity, hidden, runtimeHidden);
-      },
+      agentServerFactory,
     });
+    const readRelayDiagnostics = relayDiagnosticsReader(scopedPrincipals, agentServerFactory);
     for (const runtime of runtimeRegistry.listRuntimes()) {
       connectorRuntimeConsumer(runtime)?.setConnectorRuntimeTools({
-        principals: agentScopedRuntimePrincipals,
+        principals: scopedPrincipals,
         threadKeys: connectorThreadKeys,
         listenerUrl: refs.connectorRuntimeMcpListener.url,
         agentToolsUrl: refs.connectorRuntimeMcpListener.agentUrl,
+        readRelayDiagnostics,
         isConnectorCapabilityId: isConnectorRuntimeCapabilityId,
         accessSnapshot: (agentId, sessionId) =>
           connectorAccess.accessSnapshot(connectorOwner, agentId, sessionId),
@@ -511,7 +516,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
         createDocFrameSdkProbe({
           enabled: true,
           tools: {
-            principals: agentScopedRuntimePrincipals,
+            principals: scopedPrincipals,
             listenerUrl: refs.connectorRuntimeMcpListener.url,
             agentToolsUrl: refs.connectorRuntimeMcpListener.agentUrl,
             isConnectorCapabilityId: isConnectorRuntimeCapabilityId,

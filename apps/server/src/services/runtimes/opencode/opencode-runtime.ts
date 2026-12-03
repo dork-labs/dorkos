@@ -128,7 +128,6 @@ import { captureOpenCodeMedia } from './events/media-capture.js';
 import { mapLiveOpenCodeTurn } from './events/model-wait-liveness.js';
 import type { SessionAttachmentStore } from '../../session/attachments/index.js';
 import {
-  connectorRuntimeHeaders,
   type ConnectorRuntimeMcpInjection,
   type ConnectorRuntimeTools,
 } from '../connector-tools.js';
@@ -157,7 +156,11 @@ import {
 } from '../../core/cloud/credits-models.js';
 import { creditsModelIdOf, creditsSelection } from './credits-mode.js';
 import type { ConnectorTurnLeaseSupervisorHandle } from '../connectors/connector-turn-lease-supervisor.js';
-import { openTurnOrSkip, startConnectorLease } from '../connectors/open-connector-turn.js';
+import {
+  connectorInjectionForTurn,
+  openTurnOrSkip,
+  startConnectorLease,
+} from '../connectors/open-connector-turn.js';
 
 import type { OpenCodeRuntimeOptions } from './runtime-options.js';
 export type { OpenCodeRuntimeOptions } from './runtime-options.js';
@@ -669,15 +672,11 @@ export class OpenCodeRuntime implements AgentRuntime {
       if (this.connectorRuntimeTools && opened) {
         turn.connectorBinding = opened;
         controller.signal.throwIfAborted();
-        connectorInjection = {
-          url: this.connectorRuntimeTools.listenerUrl,
-          agentToolsUrl: this.connectorRuntimeTools.agentToolsUrl,
-          headers: connectorRuntimeHeaders({
-            bearer: turn.connectorBinding.bearer,
-            runtime: this.type,
-            canonicalCwd: directory,
-          }),
-        };
+        connectorInjection = connectorInjectionForTurn(this.connectorRuntimeTools, opened, {
+          runtime: this.type,
+          cwd: directory,
+          signal: controller.signal,
+        });
       }
 
       // Registration and the lease use the sidecar's canonical directory. The
@@ -750,6 +749,7 @@ export class OpenCodeRuntime implements AgentRuntime {
           client,
           ocSessionId,
           managed: mcpResult,
+          relayDiagnostics: connectorInjection?.relayDiagnostics,
           plan,
           command: commandRequest,
           publishToolTurn: onSend,

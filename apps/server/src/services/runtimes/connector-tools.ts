@@ -12,6 +12,7 @@ import type {
   ConnectorRuntime,
   ConnectorRuntimePrincipalPort,
   ConnectorThreadKeyPort,
+  ResolveConnectorTurnInput,
 } from '../core/connections-lease/index.js';
 import type { ConnectorTurnLeaseSupervisorFactory } from './connectors/connector-turn-lease-supervisor.js';
 import { CONNECTOR_REQUEST_LIVE_HOLD_MS } from '../connectors/runtime-capability-scope.js';
@@ -59,6 +60,15 @@ export interface ConnectorAccessSnapshot {
   readonly revision: string;
 }
 
+/** Advisory names from the exact tool list of a current runtime binding. */
+export type ReadRelayDiagnostics = (
+  input: ResolveConnectorTurnInput & {
+    bindingId: string;
+    expectedCanonicalCwd: string;
+    signal: AbortSignal;
+  }
+) => Promise<ReadonlySet<string>>;
+
 /** Dependencies injected into a concrete runtime after the listener starts. */
 export interface ConnectorRuntimeTools {
   /** Server-owned turn binding lifecycle. */
@@ -73,6 +83,8 @@ export interface ConnectorRuntimeTools {
   readonly listenerUrl: string;
   /** Loopback URL exposing the DorkOS capabilities declared for agent sessions. */
   readonly agentToolsUrl: string;
+  /** Read this turn’s advertised Relay diagnostics for its prompt. */
+  readonly readRelayDiagnostics?: ReadRelayDiagnostics;
   /** Read scoped awareness from canonical state, without opening runtime authority. */
   readonly accessSnapshot?: (
     agentId: string,
@@ -92,6 +104,8 @@ export interface ConnectorRuntimeMcpInjection {
   readonly agentToolsUrl: string;
   /** Authenticated runtime headers fixed for this turn. */
   readonly headers: Record<string, string>;
+  /** Advisory names bound to this turn. Never serialized to the runtime. */
+  readonly relayDiagnostics?: () => Promise<ReadonlySet<string>>;
 }
 
 /** Server-local structural contract implemented by supported concrete runtimes. */

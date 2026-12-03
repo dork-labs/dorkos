@@ -23,6 +23,10 @@ import { assembleDoeMcp } from './mcp.js';
 import { assembleDoeResources } from './resources.js';
 import { buildDoeContextParts } from './context.js';
 import {
+  DORKOS_MCP_SERVER_NAME,
+  RELAY_TRACE_TOOL_NAMES,
+} from '../../core/tool-names/tool-names.js';
+import {
   chooseTrims,
   dorkosContextBudget,
   fitItemOf,
@@ -85,6 +89,9 @@ export async function assembleDoeHost(options: DoeHostOptions) {
       plainTextRoomReply: options.plainTextRoomReply,
       hostConnected: mcp.hostConnected,
       agentToAgent,
+      relayDiagnostics: new Set(
+        RELAY_TRACE_TOOL_NAMES.filter((name) => mcp.names.has(`${DORKOS_MCP_SERVER_NAME}:${name}`))
+      ),
     });
     // DorkOS's share is its text plus its always-loaded tool descriptions; on a
     // small window both are trimmed in one order (DOR-2839).

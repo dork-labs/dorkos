@@ -18,14 +18,14 @@
  * - **Where they run.** Only while Relay runs (`requires: ['relay']`): off,
  *   they are listed nowhere and a call answers one named refusal, as Claude
  *   Code's session left them out before.
- * - **Who is offered them.** Claude Code's in-session server and the external
- *   `/mcp` server; the loopback listener hides them from Codex, OpenCode and
- *   Doe ({@link TRACE_TOOL_NAMES}) until C12g.
+ * - **Who is offered them.** Claude Code, the external `/mcp` server and, after
+ *   C12g, Codex, OpenCode and Doe through the loopback tools port.
  *
  * @module services/relay/agent-tools/trace-capabilities
  */
 import { z } from 'zod';
 import { DeliveryMetricsSchema } from '@dorkos/shared/relay-schemas';
+import { RELAY_TRACE_TOOL_NAMES } from '../../core/tool-names/tool-names.js';
 import {
   CapabilityToolError,
   defineCapability,
@@ -40,8 +40,8 @@ import {
   traceToolHandlers,
 } from './trace-tools.js';
 
-/** The two tools' MCP names, which the loopback listener hides until C12g. */
-export const TRACE_TOOL_NAMES = ['relay_get_trace', 'relay_get_metrics'] as const;
+/** The trace group's MCP names. */
+export const TRACE_TOOL_NAMES = RELAY_TRACE_TOOL_NAMES;
 
 /** What a call answers when the registry was composed without the tool deps. */
 const NOTHING_WIRED = 'The DorkOS tools are still starting on this server.';

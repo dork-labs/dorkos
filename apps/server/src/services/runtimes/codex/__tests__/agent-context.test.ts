@@ -177,6 +177,40 @@ describe('what a Codex turn carries', () => {
     return runtime;
   }
 
+  it('names only the current binding’s advertised delivery tools in the SDK prompt', async () => {
+    const runtime = makeRuntime();
+    const readRelayDiagnostics = vi.fn(async () => new Set(['relay_get_metrics']));
+    runtime.setConnectorRuntimeTools({
+      listenerUrl: 'http://127.0.0.1:1/mcp',
+      agentToolsUrl: 'http://127.0.0.1:1/agent-mcp',
+      principals: {
+        openTurn: async () => ({
+          bindingId: 'fixture-binding',
+          bearer: 'fixture-bearer',
+          expiresAt: new Date(Date.now() + 60_000).toISOString(),
+          renewalPermit: {} as never,
+        }),
+        resolve: vi.fn(),
+        resolveToolTurn: vi.fn(),
+        renew: vi.fn(),
+        revoke: async () => {},
+      },
+      isConnectorCapabilityId: () => false,
+      readRelayDiagnostics,
+    });
+    await drain(runtime.sendMessage('s1', 'Check fixture delivery.', { cwd: agentDir }));
+
+    expect(readRelayDiagnostics).toHaveBeenCalledExactlyOnceWith({
+      bindingId: 'fixture-binding',
+      bearer: 'fixture-bearer',
+      expectedRuntime: 'codex',
+      expectedCanonicalCwd: agentDir,
+      signal: expect.any(AbortSignal),
+    });
+    expect(sdkMocks.prompts.at(-1)).toContain('mcp__dorkos__relay_get_metrics');
+    expect(sdkMocks.prompts.at(-1)).not.toContain('mcp__dorkos__relay_get_trace');
+  });
+
   it('injects the runtime-neutral DorkOS context into the prompt', async () => {
     const runtime = makeRuntime();
     await drain(runtime.sendMessage('s1', 'hello', { cwd: agentDir }));

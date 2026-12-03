@@ -43,6 +43,18 @@ const pairs = [
     'apps/server/src/services/runtimes/doe/approvals.ts',
     'apps/server/src/services/runtimes/doe/approvalsx.ts',
   ],
+  ...[
+    'connectors/open-connector-turn',
+    'codex/agent-context',
+    'codex/codex-runtime',
+    'opencode/messaging/turn-context',
+    'opencode/opencode-runtime',
+    'doe/context',
+    'doe/tools',
+  ].map((p) => [
+    `apps/server/src/services/runtimes/${p}.ts`,
+    `apps/server/src/services/runtimes/${p}x.ts`,
+  ]),
   ['apps/server/src/services/spaces/x.ts', 'apps/server/src/services/spacesx/x.ts'],
   ['apps/server/src/services/identity/x.ts', 'apps/server/src/services/identityx/x.ts'],
   ['apps/server/src/services/computers/x.ts', 'apps/server/src/services/computersx/x.ts'],
