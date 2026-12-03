@@ -124,6 +124,42 @@ describe('admitAccount', () => {
       ).toMatchObject({ refuse: 'account_pinned' });
     });
 
+    it('refuses a person’s own turn when its chat’s account is out, naming the account', () => {
+      // Never moved without the person, and never spent on an account that is out.
+      expect(
+        admitAccount(runOf('interactive'), { accountHint: 'meadow' }, openOn(OUT), NOW, KEPT)
+      ).toEqual({
+        refuse: 'account_out',
+        account: { id: 'meadow', name: 'meadow', why: 'out', until: OUT.usableAgainAt },
+      });
+    });
+
+    // 5-hour window out at 13:00, reset at 15:00, the person types at 16:00. Only
+    // the ledger reading the account out refuses; the weekly at 96% still has room.
+    it.each([
+      ['reads it fine', {}],
+      ['has not measured it', { room: 'unknown' as const }],
+      [
+        'reads it nearly out, its weekly reset days away',
+        { room: 'nearly-out' as const, usableAgainAt: '2026-12-05T09:00:00Z' },
+      ],
+    ])('lets a person’s own turn go after a limit once the ledger %s', (_, current) => {
+      expect(
+        admitAccount(runOf('interactive'), {}, openOn(current), NOW, KEPT, { afterLimit: true })
+      ).toEqual({ go: true });
+    });
+
+    it.each([
+      ['signed out (the runtime says so)', { room: 'signed-out' }],
+      ['only nearly out', { room: 'nearly-out' }],
+      // "Continue on another model" after a weekly Opus limit: its other models have room.
+      ['out on one model’s window only', { ...OUT, outOnOneModel: true }],
+    ] as const)('lets a person’s own turn go as before when its account is %s', (_, current) => {
+      expect(
+        admitAccount(runOf('interactive'), { accountHint: 'meadow' }, openOn(current), NOW, KEPT)
+      ).toEqual({ go: true, accountRef: 'meadow' });
+    });
+
     it('keeps a beat’s open chat on its account: its loop starts a fresh chat itself', () => {
       expect(admitAccount(runOf('heartbeat'), {}, openOn(OUT), NOW, KEPT)).toEqual({
         go: true,

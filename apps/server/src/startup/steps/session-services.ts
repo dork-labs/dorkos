@@ -114,6 +114,8 @@ import {
 import { continueOnAccount } from '../../services/session/fleet/continue-on-runtime.js';
 import { getChatLinkStore } from '../../services/session/fleet/chat-link-store.js';
 import { followMovedChat } from '../../services/session/turn-port/follow-moved-chat.js';
+import { recordChatAccountOut } from '../../services/session/turn-port/chat-account-out.js';
+import { outAccountOf } from '../accounts/out-account.js';
 import { describeSessionFor } from '../../services/extensions/agent-send/agent-send-defaults.js';
 import { isChatSendable } from '../../services/session/chat-messages/chat-target.js';
 import type { OpenConfigAndDatabaseResult } from './config-and-database.js';
@@ -190,6 +192,8 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
           describe: describeSessionFor(() => refs.roomSessionPlacePort),
           isChatSendable,
         }),
+      // A person's chat whose account is out gets the composer's continue choices.
+      chatAccountOut: (request) => recordChatAccountOut(request, outAccountOf),
       // "Stop all background work" reaches the chat's own runtime (DOR-3844).
       runtimeOf: (sessionId) => runtimeRegistry.resolveForSession(sessionId),
     })

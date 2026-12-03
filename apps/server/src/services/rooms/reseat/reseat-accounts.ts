@@ -23,7 +23,12 @@ import {
   IMPLICIT_ACCOUNT_ID,
   type AccountUsage,
 } from '@dorkos/shared/account-usage';
-import { mayPickAccount, type AccountFact, type AccountRoom } from '@dorkos/shared/turn-account';
+import {
+  mayPickAccount,
+  stopsOneModel,
+  type AccountFact,
+  type AccountRoom,
+} from '@dorkos/shared/turn-account';
 import { mayAutoPick, type RankedAccount } from '../../core/usage/account-ranking.js';
 import {
   claudeRootBillsOwnPlan,
@@ -242,6 +247,19 @@ export function accountRoomOf(row: RankedAccount): AccountRoom {
 }
 
 /**
+ * Whether an account is out only on windows that stop one model: every full
+ * window is a per-model one, and no account-wide cap (a spend cap, a credits
+ * or rate-limit signal, the 5-hour or weekly window) is reached.
+ */
+function outOnOneModel(usage: AccountUsage): boolean {
+  if (usage.state !== 'limited') return false;
+  const { spend } = usage;
+  if (spend !== null && spend.limitUsd !== null && spend.costUsd >= spend.limitUsd) return false;
+  const full = usage.windows.filter((w) => w.status === 'rejected' || (w.usedPct ?? 0) >= 100);
+  return full.length > 0 && full.every((w) => stopsOneModel(w.key));
+}
+
+/**
  * A ranked account as plain data for the turn account rule.
  *
  * @param row - The ranked account.
@@ -254,6 +272,7 @@ export function accountFactOf(row: RankedAccount, liveRuns: number): AccountFact
     main: isMainAccount(row),
     room: accountRoomOf(row),
     usableAgainAt: usableAgainAt(row.usage),
+    ...(outOnOneModel(row.usage) ? { outOnOneModel: true as const } : {}),
     liveRuns,
     // Credits and metered spend bill per token; a folder's own settings are
     // judged where candidates are read (`reseatCandidates`).

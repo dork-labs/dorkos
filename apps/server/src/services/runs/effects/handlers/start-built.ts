@@ -45,6 +45,7 @@ import {
   accountFactsOf,
   accountVerdictOf,
   continueRunElsewhere,
+  endOnAccount,
   endOrWait,
   goOnAccount,
   requestOf,
@@ -118,7 +119,7 @@ export async function handOverBuilt(
   if ('refuse' in account) {
     letGo();
     deps.port.handed(run, undefined);
-    deps.starts.cancel(run.id, account.refuse, { account: account.account });
+    await endOnAccount(deps, run, account);
     return { kind: 'done' };
   }
   const handing = account.run;
