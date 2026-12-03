@@ -3,6 +3,7 @@ import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { eq, roomSessions, sessionBirthAllocations, sessionMetadata } from '@dorkos/db';
+import type { StreamEvent } from '@dorkos/shared/types';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import request from '@dorkos/test-utils/supertest';
 import { honoGroupListener } from '../../../http/__tests__/hono-group-listener.js';
@@ -136,7 +137,7 @@ it('opens Direct on its own seat and hands its draft to a different fresh room s
   expect(opened.body.sessionId).toBe(caller);
   expect((await open()).body).toEqual(opened.body);
   world.runtime.withScenarios([
-    async function* () {
+    async function* (): AsyncGenerator<StreamEvent> {
       yield { type: 'text_delta', data: { text: 'The orchard update is ready.' } };
       yield { type: 'done', data: {} };
     },
