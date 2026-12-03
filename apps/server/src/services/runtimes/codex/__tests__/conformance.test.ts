@@ -273,11 +273,11 @@ import {
   appServerDispositionTurn,
   appServerApprovalTurn,
   appServerMediaTurn,
+  appServerStreamEventConformance,
   appServerSystemPromptAppendTurns,
   hangAppServerInterrupt,
   makeFailingAppServerRuntime,
   makeAppServerRuntime,
-  makeAutoCompactingAppServerRuntime,
   startConformanceRelay,
   stopAppServerConformance,
   warmAppServerSession,
@@ -869,7 +869,7 @@ runtimeConformance(
             appServerSystemPromptAppendTurns(runtime, sessionId, appends, projectDir),
           makeFailingRuntime: () => makeFailingAppServerRuntime('Simulated Codex turn failure'),
           // DOR-110: Codex summarizing on its own inside an ordinary turn.
-          makeCompactingRuntime: makeAutoCompactingAppServerRuntime,
+          ...appServerStreamEventConformance,
           // DOR-1656 on app-server: Codex reports a dead sign-in as
           // `codexErrorInfo: unauthorized` with the vendor's words; the person
           // must read DorkOS's sentence, the vendor's words kept in details.

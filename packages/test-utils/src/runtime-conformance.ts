@@ -3,6 +3,12 @@ import {
   type ApprovalTurnProbes,
 } from './runtime-conformance-approval.js';
 import { runtimeRestartConformance, type RestartCaseOpts } from './runtime-conformance-restart.js';
+import {
+  assertCompactionProgress,
+  assertOperationProgress,
+  runtimeSubagentConformance,
+  type SubagentTurnFixture,
+} from './runtime-conformance-stream-events.js';
 import { assertRuntimeTimingEvents } from './runtime-timing-conformance.js';
 /**
  * Shared AgentRuntime conformance suite — the behavioral gate every runtime
@@ -41,7 +47,6 @@ import { describeAuthError } from '@dorkos/shared/runtime-error-classification';
 import {
   CompactBoundaryEventSchema,
   ErrorEventSchema,
-  OperationProgressEventSchema,
   SessionImageEventSchema,
   SessionSchema,
   StreamEventSchema,
@@ -207,6 +212,8 @@ export interface RuntimeConformanceOpts extends RestartCaseOpts {
    * degradation, not a weakened assertion.
    */
   makeCompactingRuntime?: () => AgentRuntime;
+  /** A runtime scripted at its native boundary to run and complete a helper in its next turn. */
+  subagentTurn?: () => SubagentTurnFixture;
   /**
    * Drive a summary somebody ASKED for (DOR-2732): a session with a
    * conversation in it, then `executeCommandIntent(sessionId, 'compact')` with
@@ -845,27 +852,6 @@ const DISPOSITION_CAPABILITY_FLAGS = [
 const DELIVER_MODES = ['steer', 'stage'] as const;
 
 /**
- * Assert one `operation_progress` event satisfies the DOR-110 contract: it
- * parses against the shared schema and `percent` is present ONLY when the phase
- * is `determinate` (an indeterminate phase must carry no fraction).
- *
- * @param event - A StreamEvent whose `type` is `'operation_progress'`.
- */
-function assertOperationProgress(event: StreamEvent): void {
-  const parsed = OperationProgressEventSchema.safeParse(event.data);
-  expect(
-    parsed.success,
-    `malformed operation_progress: ${parsed.success ? '' : parsed.error.message}`
-  ).toBe(true);
-  if (parsed.success && !parsed.data.determinate) {
-    expect(
-      parsed.data.percent,
-      'an indeterminate operation must not report a percent'
-    ).toBeUndefined();
-  }
-}
-
-/**
  * Unique per-test session id so tests never observe each other's state.
  *
  * A real UUID, not a readable counter string — `SessionSchema.id` requires
@@ -1309,6 +1295,7 @@ export function runtimeConformance(
     makeFailingRuntime,
     authFailure,
     makeCompactingRuntime,
+    subagentTurn,
     compactIntentTurn,
     contextReadingTurn,
     contextReadingUnprovenReason,
@@ -2497,36 +2484,19 @@ export function runtimeConformance(
           runtime.ensureSession(sessionId, sessionOpts(runtime));
 
           const events = await drainTurn(runtime, sessionId);
-
-          const progress = events.filter((event) => event.type === 'operation_progress');
-          expect(
-            progress.length,
-            'a compacting turn must yield at least one operation_progress event'
-          ).toBeGreaterThan(0);
-
-          for (const event of progress) assertOperationProgress(event);
-
-          const compaction = progress.filter(
-            (event) => (event.data as { operation?: string }).operation === 'compaction'
-          );
-          expect(
-            compaction.length,
-            "a compacting turn must report operation 'compaction'"
-          ).toBeGreaterThan(0);
-
-          // Compaction must resolve — a `done` or `failed` phase always arrives so
-          // the client's progress treatment can never get stuck open.
-          const resolved = compaction.some((event) => {
-            const state = (event.data as { state?: string }).state;
-            return state === 'done' || state === 'failed';
-          });
-          expect(resolved, 'a compacting turn must resolve (done or failed)').toBe(true);
-
-          // The stream still ends on the terminal event, compaction notwithstanding.
-          expect(events[events.length - 1]!.type).toBe(TERMINAL_EVENT_TYPE);
+          assertCompactionProgress(events);
         });
       });
     }
+
+    runtimeSubagentConformance({
+      subagentTurn,
+      runTurn: (runtime) => {
+        const sessionId = nextSessionId();
+        runtime.ensureSession(sessionId, sessionOpts(runtime));
+        return drainTurn(runtime, sessionId);
+      },
+    });
 
     if (makeFailingRuntime) {
       describe('turn failure', () => {

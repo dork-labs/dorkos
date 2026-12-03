@@ -5,6 +5,7 @@ import {
 } from './turn-permission-conformance.js';
 import { claudeApprovalTurn } from './approval-conformance.js';
 import { claudeCodeRestartDriver } from './restart-continue-driver.js';
+import { claudeStreamEventConformance } from './stream-event-conformance.js';
 import {
   DOC_VISIBLE_TRIGGER,
   docBoundaryEntry,
@@ -953,16 +954,9 @@ runtimeConformance(
       hydratedHistory: (runtime, sessionId, content) =>
         seedAuthFailureHistory(runtime, sessionId, content),
     },
-    // One-shot compacting turn: the SDK stream carries a `status: 'compacting'`,
-    // a `compact_boundary`, and a resolving `compact_result: 'success'`, which the
-    // system-event-mapper maps to the `operation_progress` started→done contract
-    // (DOR-110). mockImplementationOnce applies to exactly the next query() call.
-    makeCompactingRuntime: () => {
-      mockedQuery.mockImplementationOnce(
-        () => wrapSdkQuery(sdkCompaction()) as unknown as ReturnType<typeof query>
-      );
-      return composedRuntime('/tmp/dorkos-conformance', '/projects/conformance');
-    },
+    ...claudeStreamEventConformance(mockedQuery, () =>
+      composedRuntime('/tmp/dorkos-conformance', '/projects/conformance')
+    ),
     // DOR-2732: a reply that says how full the conversation is — the request's
     // usage on the assistant message, the model's window on the result.
     contextReadingTurn: async () => {
