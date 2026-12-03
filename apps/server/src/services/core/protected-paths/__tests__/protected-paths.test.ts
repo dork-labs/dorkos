@@ -11,6 +11,7 @@ import {
   HOME_SELF_GRANT_PATHS,
   PERSON_ONLY_DATA_PATHS,
   PROJECT_PLUGIN_PATHS,
+  PROJECT_RUNTIME_CONFIG_PATHS,
   PROTECTED_PATHS,
   protectedPathGlob,
   type ProtectedPath,
@@ -42,6 +43,7 @@ describe('protected paths', () => {
       PERSON_ONLY_DATA_PATHS,
       DATA_GRANT_FILE_PATHS,
       PROJECT_PLUGIN_PATHS,
+      PROJECT_RUNTIME_CONFIG_PATHS,
       AGENT_HOME_SELF_GRANT_PATHS,
       HOME_SELF_GRANT_PATHS,
       HOME_PERSON_ONLY_PATHS,
@@ -220,6 +222,12 @@ describe('protected paths', () => {
       'marketplaces.json',
     ]);
     expect(globs(PROJECT_PLUGIN_PATHS)).toEqual(['.dork/plugins/**']);
+    expect(globs(PROJECT_RUNTIME_CONFIG_PATHS)).toEqual([
+      '.opencode/**',
+      'opencode.json',
+      'opencode.jsonc',
+      '.codex/config.toml',
+    ]);
     expect(globs(AGENT_HOME_SELF_GRANT_PATHS)).toEqual([
       '.claude/settings.json',
       '.claude/settings.local.json',

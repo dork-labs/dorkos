@@ -398,6 +398,14 @@ export const DATA_GRANT_FILE_PATHS = group('data', 'write', [
  */
 export const PROJECT_PLUGIN_PATHS = group('anywhere', 'write', [['.dork/plugins', 'folder']]);
 
+/** Project runtime configuration that only a person may change, including both OpenCode formats. */
+export const PROJECT_RUNTIME_CONFIG_PATHS = group('anywhere', 'write', [
+  ['.opencode', 'folder'],
+  ['opencode.json', 'file'],
+  ['opencode.jsonc', 'file'],
+  ['.codex/config.toml', 'file'],
+]);
+
 /**
  * The files in each agent home that grant power, kept from every agent's file
  * tools so one agent can't raise another's level, forge an approval or edit
@@ -444,6 +452,7 @@ export const PROTECTED_PATHS: readonly ProtectedPath[] = [
   ...PERSON_ONLY_DATA_PATHS,
   ...DATA_GRANT_FILE_PATHS,
   ...PROJECT_PLUGIN_PATHS,
+  ...PROJECT_RUNTIME_CONFIG_PATHS,
   ...AGENT_HOME_SELF_GRANT_PATHS,
   ...HOME_SELF_GRANT_PATHS,
   ...HOME_PERSON_ONLY_PATHS,
