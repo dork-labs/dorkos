@@ -26,7 +26,7 @@ export default function PrivacyPolicyPage() {
       <article className="space-y-8">
         <header className="space-y-2">
           <h1 className="text-charcoal font-mono text-3xl font-bold">Privacy Policy</h1>
-          <p className="text-warm-gray text-lg">Last updated: November 21, 2026</p>
+          <p className="text-warm-gray text-lg">Last updated: December 2, 2026</p>
           <p className="text-warm-gray leading-relaxed">
             DorkOS is made by {company.legalName}. When this page says “we,” that is who we mean.
           </p>
@@ -109,16 +109,37 @@ export default function PrivacyPolicyPage() {
             include (such as a picture or recent chat messages), and the same install id.
           </p>
           <p className="text-warm-gray leading-relaxed">
-            The first time you run DorkOS, it shows a notice explaining this and sends no usage data
-            on that first run. You can turn it off any time in three ways: run{' '}
+            Today all usage telemetry is off until you turn it on. The first time you run DorkOS, it
+            shows a notice that explains it, and nothing is sent unless you say yes. You can turn
+            the anonymous counts off any time in three ways: run{' '}
             <span className="font-mono">dorkos telemetry disable</span>, set the environment
-            variable <span className="font-mono">DO_NOT_TRACK=1</span>, or use the Privacy and Data
-            tab in settings. Crash reporting is a separate choice and stays off until you turn it
-            on. The{' '}
+            variable <span className="font-mono">DO_NOT_TRACK=1</span> (which turns off every
+            channel), or use the Privacy and Data tab in settings. Crash reports and AI run
+            summaries are separate choices, each off until you turn it on. AI run summaries have
+            their own switch in the Privacy and Data tab. The{' '}
             <Link href="/telemetry" className="text-charcoal hover:text-brand-orange underline">
               telemetry page
             </Link>{' '}
             shows the exact payload, word for word.
+          </p>
+          <p className="text-warm-gray leading-relaxed">
+            Coming soon, not yet in any release: the Mac app, the Windows alpha, npm and the
+            official Docker image will share the heartbeat, install counts and feature-usage data by
+            default, after telling you first. Builds from source stay off. In the EU, the EEA, the
+            UK and Switzerland, the app will ask first, and nothing sends until you choose. If this
+            install is linked to a DorkOS account, that data will be linked to your account while
+            sharing is on. If your settings already have account linking off (the default today), it
+            stays off, and the card shows it unchecked. A choice you already made is kept. If you
+            never answered, you will see the new notice or card first; outside the EU, EEA, UK and
+            Switzerland, sharing then starts. The off switches above always win. Crash reports and
+            AI run summaries stay off until you turn them on. The{' '}
+            <Link
+              href="/telemetry#coming-soon"
+              className="text-charcoal hover:text-brand-orange underline"
+            >
+              telemetry page
+            </Link>{' '}
+            has the details for each kind of install.
           </p>
         </section>
 

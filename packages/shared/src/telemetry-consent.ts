@@ -105,10 +105,11 @@ export interface Tier1GateConfig {
 }
 
 /**
- * Whether the notice-before-first-send gate is open for the Tier 1 opt-out
- * channels (heartbeat + install; ADR 260713-143958). Tier 1 defaults ON, but a
- * genuinely anonymous, opt-out channel may only send **after** the first-run
- * notice has been shown (the Homebrew ordering rule). The gate is open when the
+ * Whether the notice-before-first-send gate is open for the Tier 1 channels
+ * (heartbeat, install and usage; ADR 260713-143958). They default OFF and are
+ * opt-in (ADR 260727-182651); on top of that, none may send **before** the
+ * first-run notice has been shown (the Homebrew ordering rule), so this is a
+ * second gate, not the only one. The gate is open when the
  * user has explicitly decided (`userHasDecided === true`) OR the first-run notice
  * has already been recorded (`lastPromptedVersion !== null`).
  *
