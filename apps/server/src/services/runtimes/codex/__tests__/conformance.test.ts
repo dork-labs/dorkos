@@ -897,9 +897,8 @@ runtimeConformance(
 it.skipIf(LIVE)(
   'app-server credits: the token reaches only the credits endpoint, through the relay, never Codex',
   async () => {
-    const runtime = makeAppServerRuntime();
     const seen = await appServerCreditsTurn(
-      runtime,
+      makeAppServerRuntime(),
       { runsOn: 'credits', heldToken: CONFORMANCE_CREDITS_TOKEN },
       projectDir,
       arrangeCredits
@@ -907,8 +906,9 @@ it.skipIf(LIVE)(
     const handed = seen.handed as { spawns: unknown; received: unknown; upstream: unknown[] };
     expect(JSON.stringify(handed.spawns)).not.toContain(CONFORMANCE_CREDITS_TOKEN);
     expect(JSON.stringify(handed.received)).not.toContain(CONFORMANCE_CREDITS_TOKEN);
+    const url = `${CREDITS_TOKEN_FIXTURE.endpoints.openaiResponses}/responses`;
     expect(handed.upstream).toEqual([
-      expect.objectContaining({ authorization: `Bearer ${CONFORMANCE_CREDITS_TOKEN}` }),
+      expect.objectContaining({ url, authorization: `Bearer ${CONFORMANCE_CREDITS_TOKEN}` }),
     ]);
   }
 );
