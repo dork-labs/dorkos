@@ -1,4 +1,27 @@
+import { realpathSync } from 'node:fs';
 import path from 'path';
+
+/** Recognize configured aliases of a volume root as the server does. Leave narrow paths alone. */
+export function startupBoundary(configured = ''): string {
+  if (!configured) return configured;
+  try {
+    const canonical = realpathSync.native(configured);
+    if (canonical === path.parse(canonical).root) return canonical;
+  } catch {
+    // The server reports an unavailable boundary when it initializes.
+  }
+  return configured;
+}
+
+/** Keep a startup directory on the selected volume only when its root was explicitly set. */
+export function startupCwdFits(cwd: string, home: string, configured?: string): boolean {
+  const root = configured || home;
+  return (
+    cwd === root ||
+    cwd.startsWith(root + path.sep) ||
+    (Boolean(configured) && configured === path.parse(cwd).root)
+  );
+}
 
 /**
  * A startup notice about how a configured directory boundary relates to the
