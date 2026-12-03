@@ -1,5 +1,8 @@
-import { RuntimeRegistry } from '../../../core/runtime-registry.js';
-import { createTestDb } from '@dorkos/test-utils/db';
+import type { Db } from '@dorkos/db';
+import {
+  composeClaudeConformanceRuntime,
+  registerClaudeTurnPermissionConformance,
+} from './turn-permission-conformance.js';
 import { claudeApprovalTurn } from './approval-conformance.js';
 import { claudeCodeRestartDriver } from './restart-continue-driver.js';
 import {
@@ -519,7 +522,9 @@ async function seedAuthFailureHistory(
 
 /** Warm processes this file booted, closed after each case so none leaks. */
 let warmCli: FakeCli | undefined;
-const ownerDatabases = new Set<ReturnType<typeof createTestDb>>();
+const ownerDatabases = new Set<Db>();
+const composedRuntime = composeClaudeConformanceRuntime.bind(undefined, ownerDatabases);
+registerClaudeTurnPermissionConformance(ownerDatabases, mockedQuery);
 
 afterEach(() => {
   for (const process of warmCli?.processes ?? []) process.endStream();
@@ -567,34 +572,6 @@ describe('what claude-code says it does with media', () => {
     expect(runtime.getCapabilities().mediaOutput).toBe('attachments');
   });
 });
-
-/** App-backed conformance launches use a genuine private owner, as startup does. */
-function composedRuntime(
-  ...args: ConstructorParameters<typeof ClaudeCodeRuntime>
-): ClaudeCodeRuntime {
-  const runtime = new ClaudeCodeRuntime(...args);
-  const owner = new RuntimeRegistry();
-  const db = createTestDb();
-  owner.setDb(db);
-  ownerDatabases.add(db);
-  runtime.setSessionSettings(owner);
-  const configureSettings = runtime.setSessionSettings.bind(runtime);
-  // The shared alias test installs a recording port; retain this fixture's actual
-  // SQLite launch owner and native guard while forwarding its settings observations.
-  runtime.setSessionSettings = (port) => {
-    const composedPort = {
-      getSessionSettings: port.getSessionSettings.bind(port),
-      saveSessionSettings: port.saveSessionSettings.bind(port),
-      rekeySessionSettings: async (from: string, to: string, sdkOwner?: () => boolean) => {
-        await owner.rekeySessionSettings(from, to, sdkOwner);
-        await port.rekeySessionSettings(from, to);
-      },
-      requiredLaunches: () => owner.requiredLaunches(),
-    };
-    configureSettings(composedPort);
-  };
-  return runtime;
-}
 
 // The guards Claude Code declares, each proved by the code a real launch runs (DOR-3596).
 runtimeGuardConformance(

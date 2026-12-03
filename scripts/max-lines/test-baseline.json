@@ -217,7 +217,7 @@
     "apps/server/src/services/runs/__tests__/turn-port-door.test.ts": 843,
     "apps/server/src/services/runtimes/claude-code/__tests__/claude-code-runtime-interactive.test.ts": 534,
     "apps/server/src/services/runtimes/claude-code/__tests__/claude-code-runtime.test.ts": 1130,
-    "apps/server/src/services/runtimes/claude-code/__tests__/conformance.test.ts": 1184,
+    "apps/server/src/services/runtimes/claude-code/__tests__/conformance.test.ts": 1165,
     "apps/server/src/services/runtimes/claude-code/__tests__/durable-room-recovery-production-runner.test.ts": 704,
     "apps/server/src/services/runtimes/claude-code/__tests__/required-native-rebind.test.ts": 721,
     "apps/server/src/services/runtimes/claude-code/__tests__/room-failed-seat-recovery.integration.test.ts": 753,
