@@ -21,9 +21,9 @@ An `L` reference names a passing case in a JSON receipt under `contributing/capa
 | Runtime | yes | partial | unverified | planned | no | n/a |
 | --- | --- | --- | --- | --- | --- | --- |
 | claude-code | 46 | 2 | 4 | 0 | 0 | 2 |
-| codex | 37 | 2 | 5 | 2 | 7 | 1 |
-| opencode | 33 | 2 | 4 | 3 | 9 | 3 |
-| doe | 37 | 1 | 2 | 2 | 11 | 1 |
+| codex | 39 | 2 | 3 | 2 | 7 | 1 |
+| opencode | 35 | 2 | 2 | 3 | 9 | 3 |
+| doe | 39 | 1 | 0 | 2 | 11 | 1 |
 | test-mode | 28 | 0 | 10 | 0 | 0 | 16 |
 
 ## Sessions
@@ -218,7 +218,7 @@ An `L` reference names a passing case in a JSON receipt under `contributing/capa
 | ID | Capability | claude-code | codex | opencode | doe | test-mode |
 | --- | --- | --- | --- | --- | --- | --- |
 | RT-ROOM-01 | Carry room messages as context | yes (U) | yes (U) | yes (U) | partial (U) | unverified |
-| RT-ROOM-02 | Post one reply to the room | unverified | unverified | unverified | unverified | yes (E) |
+| RT-ROOM-02 | Post one reply to the room | unverified | yes (U) | yes (U) | yes (U) | yes (E) |
 
 - **RT-ROOM-01** A room turn receives member messages inside a labeled room context block.
   - claude-code. U [carries room context for Claude Code](../../apps/server/src/services/runtimes/shared/__tests__/room-context-runtime-neutrality.test.ts)
@@ -226,6 +226,9 @@ An `L` reference names a passing case in a JSON receipt under `contributing/capa
   - opencode. U [carries room context for OpenCode](../../apps/server/src/services/runtimes/shared/__tests__/room-context-runtime-neutrality.test.ts)
   - doe. U [carries neutral $kind context through its shared formatter](../../apps/server/src/services/runtimes/doe/__tests__/context.test.ts)
 - **RT-ROOM-02** A reply posted through the room capability appears once, and a quiet turn nobody asked for leaves the room unchanged.
+  - codex. U [posts one addressed Codex room reply and keeps an unaddressed turn private](../../apps/server/src/services/runtimes/codex/__tests__/tool-turn/room-timeline.test.ts)
+  - opencode. U [posts one addressed OpenCode room reply and keeps an unaddressed turn private](../../apps/server/src/services/runtimes/opencode/__tests__/tool-turn/room-timeline.test.ts)
+  - doe. U [persists exactly one addressed Doe room reply from the ordinary dispatcher](../../apps/server/src/services/runtimes/doe/__tests__/registered-room-dispatch.test.ts), U [settles an unaddressed Doe room turn privately and clears its working claim](../../apps/server/src/services/runtimes/doe/__tests__/registered-room-dispatch.test.ts)
   - test-mode. E [a tool-only reply lands once, and its own narration never reaches the room](../../apps/e2e/tests/rooms/room-tool-only-replies.spec.ts), E [nobody asked, so a quiet turn leaves the room unchanged and the pill clears](../../apps/e2e/tests/rooms/room-tool-only-replies.spec.ts)
 
 ## Scheduled tasks
@@ -255,10 +258,13 @@ An `L` reference names a passing case in a JSON receipt under `contributing/capa
 
 | ID | Capability | claude-code | codex | opencode | doe | test-mode |
 | --- | --- | --- | --- | --- | --- | --- |
-| RT-EXT-01 | List accepted extension tools | yes (U) | unverified | unverified | unverified | unverified |
+| RT-EXT-01 | List accepted extension tools | yes (U) | yes (U) | yes (U) | yes (U) | unverified |
 
 - **RT-EXT-01** The session tool list includes accepted extension tools alongside built-in tools and drops extension tools when unregistered.
   - claude-code. U [lists every core tool and the accepted extension tools, and never the refused one](../../apps/server/src/services/runtimes/claude-code/mcp-tools/__tests__/extension-tool-listing.test.ts)
+  - codex. U [keeps Codex built-in tools and lists an accepted extension until unregistration](../../apps/server/src/services/runtimes/codex/__tests__/tool-turn/extension-tool-listing.test.ts)
+  - opencode. U [keeps OpenCode built-in tools and lists an accepted extension until unregistration](../../apps/server/src/services/runtimes/opencode/__tests__/tool-turn/extension-tool-listing.test.ts)
+  - doe. U [keeps Doe built-ins and discovers only accepted extension tools until unregistration](../../apps/server/src/services/runtimes/doe/__tests__/extension-tool-listing.test.ts)
 
 ## Sleep and keep-awake
 
@@ -321,13 +327,7 @@ Every cell that is not `yes`, `no` or `n/a`, planned work first.
 | RT-MEDIA-01 | opencode | unverified |  | The composer sends the saved file path. How the agent receives the image needs a test. |
 | RT-ROOM-01 | test-mode | unverified |  | The browser room cases check delivery after the scripted turn. |
 | RT-ROOM-02 | claude-code | unverified |  | The browser cases drive scripted test-mode replies. |
-| RT-ROOM-02 | codex | unverified |  | The browser cases drive scripted test-mode replies. |
-| RT-ROOM-02 | opencode | unverified |  | The browser cases drive scripted test-mode replies. |
-| RT-ROOM-02 | doe | unverified |  | The browser cases drive scripted test-mode replies. |
 | RT-TASK-01 | claude-code | unverified |  | The scheduler cases name Codex, OpenCode and Doe. |
 | RT-TASK-01 | test-mode | unverified |  | The scheduler cases name Codex, OpenCode and Doe. |
 | RT-RELAY-01 | test-mode | unverified |  | The target-manifest delivery cases do not register Test Mode. |
-| RT-EXT-01 | codex | unverified |  | The extension tool-listing case exercises the Claude Code transport. |
-| RT-EXT-01 | opencode | unverified |  | The extension tool-listing case exercises the Claude Code transport. |
-| RT-EXT-01 | doe | unverified |  | The extension tool-listing case exercises the Claude Code transport. |
-| RT-EXT-01 | test-mode | unverified |  | The extension tool-listing case exercises the Claude Code transport. |
+| RT-EXT-01 | test-mode | unverified |  | Extension listing tests cover the native runtimes. |
