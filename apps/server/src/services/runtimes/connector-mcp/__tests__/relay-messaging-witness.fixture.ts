@@ -13,6 +13,8 @@ const from = 'relay.agent.witness.sender';
 
 /** Stable, made-up endpoint and recipient for the native runtime tool witness. */
 export const WITNESS_RELAY_MESSAGE = {
+  adapterId,
+  connectionName: 'Fixture chat connection',
   text: 'The fixture is ready.',
   subject: `relay.human.telegram.${adapterId}.${chatId}`,
   endpoint: 'relay.inbox.fixture-witness',
@@ -53,6 +55,14 @@ export function relayMessagingWitness(home: string, agentId: string, canInitiate
     noteBeatBypass: () => {},
     notifyAgentNote: () => {},
   };
+  let enabled = true;
+  const connectionChanges: string[] = [];
+  const snapshot = () => ({ config: { id: adapterId, type: 'telegram', enabled } });
+  const setEnabled = (id: string, next: boolean) => {
+    if (id !== adapterId) throw new Error('Unknown fixture connection');
+    connectionChanges.push(next ? 'enable' : 'disable');
+    enabled = next;
+  };
   const deps = {
     relayCore: {
       listEndpoints: () => [
@@ -78,12 +88,22 @@ export function relayMessagingWitness(home: string, agentId: string, canInitiate
         },
       ],
     },
-    adapterManager: { listAdapters: () => [{ config: { id: adapterId, type: 'telegram' } }] },
+    adapterManager: {
+      listAdapters: () => [snapshot()],
+      getAdapter: (id: string) => (id === adapterId ? snapshot() : undefined),
+      resolveAdapterName: (id: string) =>
+        id === adapterId ? WITNESS_RELAY_MESSAGE.connectionName : id,
+      enable: async (id: string) => setEnabled(id, true),
+      disable: async (id: string) => setEnabled(id, false),
+      reload: async () => {
+        connectionChanges.push('reload');
+      },
+    },
     meshCore: {
       getSubjectByPath: (path: string) => (path === home ? { agentId, subject: from } : undefined),
       get: (id: string) => (id === agentId ? { displayName: 'Witness agent' } : undefined),
     },
     relayReach,
   } as unknown as RelayDeps;
-  return { deps, deliveries };
+  return { deps, deliveries, connectionChanges };
 }

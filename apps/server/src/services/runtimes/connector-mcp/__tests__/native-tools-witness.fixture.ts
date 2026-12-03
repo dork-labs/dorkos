@@ -1,12 +1,19 @@
+import { randomUUID } from 'node:crypto';
 import { mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { AgentRegistryPort } from '@dorkos/shared/agent-runtime';
+import type { StreamEvent } from '@dorkos/shared/types';
+import {
+  initCapabilityTierGate,
+  resetCapabilityTierGate,
+} from '../../../core/capabilities/tier-enforcement.js';
 import { noopLogger } from '@dorkos/shared/logger';
 import type { PermissionConfigInput } from '@dorkos/shared/permissions';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { describeApprovalCapability } from '../../../../startup/describe-approval-capability.js';
 import { registerClaudeCodeFacts } from '../../../../startup/register-claude-code-facts.js';
 import { agentToolsServer } from '../../../../startup/agent-tool-reach/agent-tools-port.js';
 import { loopbackHiddenToolNames } from '../../../../startup/agent-tool-reach/loopback-hidden-tools.js';
@@ -44,7 +51,6 @@ import { relayMessagingWitness } from './relay-messaging-witness.fixture.js';
 
 const AGENT_ID = '01HZY8X3K7Q4M2N6P9R5T1V0WB';
 const BOOT_EPOCH = '01HZY8X3K7Q4M2N6P9R5T1V0WC';
-const CHAT_ID = 'a4da7d0a-5432-4e95-85b4-0eb4d09ecdaa';
 
 /** Synthetic delivery identifiers shared by the witness and its assertions. */
 export const WITNESS_DELIVERY = { messageId: 'message-1', traceId: 'delivery-1' } as const;
@@ -57,10 +63,11 @@ export async function nativeToolsWitness(
     | 'off'
     | 'trace-blocked'
     | 'chat-off'
-    | 'notify-blocked'
+    | 'actions-blocked'
     | 'initiation-refused' = 'running'
 ) {
   const home = await realpath(await mkdtemp(path.join(tmpdir(), 'native-tools-witness-')));
+  const chatId = randomUUID();
   const db = createTestDb();
   const abort = new AbortController();
   let closeListener: (() => Promise<void>) | undefined;
@@ -71,6 +78,7 @@ export async function nativeToolsWitness(
     } finally {
       uninstallRunRecord();
       resetAgentIdentityService();
+      resetCapabilityTierGate();
       resetPermissionGate();
       clearTestHomes();
       db.$client.close();
@@ -107,7 +115,10 @@ export async function nativeToolsWitness(
     });
     const actions: PermissionConfigInput['defaults']['actions'] = {};
     if (relay === 'trace-blocked') actions.relay_get_trace = 'blocked';
-    if (relay === 'notify-blocked') actions.relay_notify_user = 'blocked';
+    if (relay === 'actions-blocked') {
+      actions.relay_notify_user = 'blocked';
+      actions.relay_disable_adapter = 'blocked';
+    }
     initPermissionGate({
       readConfig: () => ({
         preset: 'trusted',
@@ -126,7 +137,7 @@ export async function nativeToolsWitness(
     };
     const store = installRunRecord(db, { epoch: BOOT_EPOCH, ownerHolds: () => true });
     const run = store.create({
-      chatKey: CHAT_ID,
+      chatKey: chatId,
       status: 'running',
       openedBy: 'caller',
       origin: null,
@@ -154,11 +165,12 @@ export async function nativeToolsWitness(
         if (!runBindings.link(fact)) throw new Error('The witness did not link to its live run');
       },
     });
-    const session = { cwd: home, sdkSessionId: CHAT_ID, eventQueue: [] };
+    const eventQueue: StreamEvent[] = [];
+    const session = { cwd: home, sdkSessionId: chatId, eventQueue };
     const binding = await principals.openTurn(
       {
         runtime,
-        canonicalSessionId: CHAT_ID,
+        canonicalSessionId: chatId,
         agentPath: home,
         canonicalCwd: home,
         signal: abort.signal,
@@ -175,7 +187,10 @@ export async function nativeToolsWitness(
         }),
       }
     );
-    const approvals = new ApprovalService(db);
+    const approvals = new ApprovalService(db, {
+      describeCapability: (capabilityId) => describeApprovalCapability(registry, capabilityId),
+    });
+    initCapabilityTierGate({ approvals });
     const hold = loopbackHold(principals, approvals);
     const runtimeHidden = new Set(loopbackHiddenToolNames(runtime));
     const agentServerFactory = async (principal: ServerPrincipalProof) => {
@@ -215,7 +230,7 @@ export async function nativeToolsWitness(
       runtime === 'codex'
         ? threadKeys.mint({
             runtime,
-            canonicalSessionId: CHAT_ID,
+            canonicalSessionId: chatId,
             canonicalCwd: home,
             processKey: 'witness-process',
           })
@@ -223,16 +238,17 @@ export async function nativeToolsWitness(
     if (thread) {
       threadKeys.attach(thread.keyId, {
         bindingId: binding.bindingId,
-        canonicalSessionId: CHAT_ID,
+        canonicalSessionId: chatId,
       });
     }
     return {
       home,
-      chatId: CHAT_ID,
+      chatId,
       signal: abort.signal,
       session,
       approvals,
       deliveries: messaging.deliveries,
+      connectionChanges: messaging.connectionChanges,
       mesh,
       registry,
       threadKey: thread?.key,

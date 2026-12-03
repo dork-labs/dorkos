@@ -41,10 +41,8 @@ import { noteRoomTurnWords } from '../../../core/turn-power/outside-words.js';
 import type { AgentIdentity } from '../../../core/agent-identity/index.js';
 import { createRelayToolReach } from '../../../../startup/agent-tool-reach/relay-tool-reach.js';
 import { adapterToolDefinitions } from '../adapter-tools.js';
-import {
-  RELAY_SETTINGS_TOOL_NAMES,
-  relaySettingsAgentToolsDomain,
-} from '../relay-settings-capabilities.js';
+import { RELAY_SETTINGS_TOOL_NAMES } from '../../../core/tool-names/tool-names.js';
+import { relaySettingsAgentToolsDomain } from '../relay-settings-capabilities.js';
 
 /** The hand table's rows, as they stood before C9b (the hand table, gone since C9b), and the presets. */
 const HAND_ROWS = {
