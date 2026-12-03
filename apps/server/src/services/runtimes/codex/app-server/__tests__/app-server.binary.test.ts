@@ -1102,10 +1102,10 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
 
   // The residual Security pinned on #3541: Codex scans from the app-server's
   // own folder (the Codex home) at Full, so a hidden folder under it is not
-  // skipped. That must stay a refused start with the sandbox copy, and the
+  // skipped. That must stay a refused start with the protected-file copy, and the
   // hidden file must never surface.
   it.skipIf(process.platform !== 'linux')(
-    'refuses Full with the sandbox copy when a hidden folder sits in the Codex home',
+    'refuses Full with the protected-file copy when a hidden folder sits in the Codex home',
     async () => {
       const turn = request('codex-home-hidden', undefined, {
         settings: { permissionMode: 'bypassPermissions', model: 'fake-model' },
@@ -1128,7 +1128,7 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
       expect(events[0]).toMatchObject({
         data: {
           code: 'codex_sandbox_unavailable',
-          message: expect.stringContaining('This computer blocks Codex’s sandbox.'),
+          message: expect.stringContaining('Codex couldn’t hide a protected file or folder.'),
         },
       });
       expect(bound).not.toHaveBeenCalled();
@@ -1142,7 +1142,7 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
 
   // DOR-3965, pinned: at Full, Codex 0.163 refuses any rg the user can change,
   // so its fallback walker ignores the hidden-folder skips and bwrap cannot
-  // build the backup's mask. The start must stay refused, with the sandbox
+  // build the backup's mask. The start must stay refused, with the protected-file
   // copy, and each place's backup must never surface.
   it.skipIf(process.platform !== 'linux').each([
     { place: 'the home .claude/backups', canary: 'CANARY-full-home-claude' },
@@ -1172,7 +1172,7 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
     expect(events[0]).toMatchObject({
       data: {
         code: 'codex_sandbox_unavailable',
-        message: expect.stringContaining('This computer blocks Codex’s sandbox.'),
+        message: expect.stringContaining('Codex couldn’t hide a protected file or folder.'),
         details: expect.stringContaining(backup),
       },
     });
