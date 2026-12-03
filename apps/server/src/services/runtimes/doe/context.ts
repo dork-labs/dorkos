@@ -74,9 +74,8 @@ function renderDoeContextBody(
  * The sentence naming the chat tools Doe really has loaded, or `''`.
  *
  * Doe reaches DorkOS only through the host MCP server, which carries the
- * capability tools. The chat tools are capabilities, so they arrive when the
- * host connected; `mesh_list` and `mesh_inspect` are hand-registered on Claude
- * Code and never reach Doe, so they are not named. `chat_send` and `chat_read`
+ * capability tools. The directory has its own guidance based on this turn's
+ * discovered tools. The chat tools `chat_send` and `chat_read`
  * load up front only for an agent session (`loadsAgentToAgentTools`), and a
  * tool the agent's permissions hide is not claimed at all.
  *
@@ -128,7 +127,7 @@ export async function buildDoeContextParts(options: DoeContextOptions): Promise<
     options.agentPath,
     options.cwd,
     options.source,
-    true // Doe loads the home's skills itself (`resources.ts`)
+    { homeSkills: false } // Doe loads the home's skills itself (`resources.ts`)
   );
   // The runtime listener builds Doe's list; this reads the same answer for the facts its
   // calls carry (the agent, as `createAgentRuntimeMcpServer` names it), so the chat tools

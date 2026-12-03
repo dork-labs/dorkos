@@ -1,6 +1,7 @@
 import { createRelayToolReach } from '../../../../startup/agent-tool-reach/relay-tool-reach.js';
 import type { AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
 import { BindingStore } from '../../../relay/binding-store.js';
+import { WITNESS_AGENT_ID } from './agent-directory-witness.fixture.js';
 import {
   deliverOverRelay,
   type RelayChannelPublisher,
@@ -9,7 +10,7 @@ import {
 const adapterId = 'fixture-telegram';
 const chatId = 'fixture-recipient';
 const stamp = '2026-11-01T00:00:00.000Z';
-const from = 'relay.agent.witness.sender';
+const from = `relay.agent.witness.${WITNESS_AGENT_ID}`;
 
 /** Stable, made-up endpoint and recipient for the native runtime tool witness. */
 export const WITNESS_RELAY_MESSAGE = {
@@ -30,7 +31,7 @@ export const WITNESS_ROUTE_CHATS = {
 
 type RelayDeps = Pick<
   AgentToolDeps,
-  'relayCore' | 'bindingStore' | 'bindingRouter' | 'adapterManager' | 'meshCore' | 'relayReach'
+  'relayCore' | 'bindingStore' | 'bindingRouter' | 'adapterManager' | 'relayReach'
 >;
 
 /** Real target selection and consent, ending at a publisher and inbox sink kept in memory. */
@@ -115,12 +116,6 @@ export async function relayMessagingWitness(home: string, agentId: string, canIn
       reload: async () => {
         connectionChanges.push('reload');
       },
-    },
-    meshCore: {
-      listWithPaths: () => [{ id: agentId, projectPath: home }],
-      getProjectPath: (id: string) => (id === agentId ? home : null),
-      getSubjectByPath: (path: string) => (path === home ? { agentId, subject: from } : undefined),
-      get: (id: string) => (id === agentId ? { displayName: 'Witness agent' } : undefined),
     },
     relayReach,
   } as unknown as RelayDeps;

@@ -18,6 +18,7 @@ import { loopbackHiddenToolNames } from '../../../../startup/agent-tool-reach/lo
 import {
   BINDING_TOOL_NAMES,
   dorkosToolNameFor,
+  MESH_AGENT_TOOL_NAMES,
   RELAY_SETTINGS_TOOL_NAMES,
   TASKS_AGENT_TOOL_NAMES,
 } from '../../../core/tool-names/tool-names.js';
@@ -50,12 +51,14 @@ import {
   toolAnswer,
 } from './relay-tool-answers.fixture.js';
 import { WITNESS_RELAY_MESSAGE } from './relay-messaging-witness.fixture.js';
+import { expectRoster } from './agent-directory-witness.fixture.js';
 
 const CLIENT_ID = { name: 'runtime-tools-witness', version: '1' };
 const [listEndpoints, notifyUser] = RELAY_MESSAGE_TOOL_NAMES;
 const chatConnectionNames = [...RELAY_SETTINGS_TOOL_NAMES, ...BINDING_TOOL_NAMES];
 const relayNames = [...RELAY_TRACE_TOOL_NAMES, ...RELAY_MESSAGE_TOOL_NAMES, ...chatConnectionNames];
-const promptedNames = [...relayNames, ...TASKS_AGENT_TOOL_NAMES];
+const sharedNames = [...TASKS_AGENT_TOOL_NAMES, ...MESH_AGENT_TOOL_NAMES];
+const promptedNames = [...relayNames, ...sharedNames];
 const note = { message: WITNESS_RELAY_MESSAGE.text };
 const CATALOG_INPUT = { domain: 'capabilities', detail: 'full' };
 const CATALOG_INPUT_SCHEMA = z.toJSONSchema(listCapabilitiesInputSchema.strict(), {
@@ -109,11 +112,10 @@ function expectExposure(
 ) {
   expect(new Set(names).size).toBe(names.length);
   expect(names).toContain('list_capabilities');
-  for (const name of TASKS_AGENT_TOOL_NAMES) expect(names).toContain(name);
+  for (const name of sharedNames) expect(names).toContain(name);
   if (audience === 'claude') {
     // A positive reference for the loopback boundary, on the same registry.
     expect(names).toContain('session_start');
-    expect(names).toContain('mesh_list');
   } else {
     expect(names.filter((name) => loopbackHiddenToolNames(audience).includes(name))).toEqual([]);
     expect(names.filter((name) => relayNames.some((relay) => relay === name)).sort()).toEqual(
@@ -264,6 +266,7 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
       );
       expectCatalogTool(tools);
       expectCatalog(await client.callTool({ name: 'list_capabilities', arguments: CATALOG_INPUT }));
+      expectRoster(toolAnswer(await client.callTool({ name: 'mesh_list', arguments: {} })).payload);
     } finally {
       await Promise.allSettled([client.close(), server.instance.close()]);
       await fixture.dispose();
@@ -302,6 +305,7 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
       expectCatalogTool(tools);
       expectCatalog(await client.callTool({ name: 'list_capabilities', arguments: CATALOG_INPUT }));
       const settings: SettingsCall = (name, args) => client.callTool({ name, arguments: args });
+      expectRoster(toolAnswer(await client.callTool({ name: 'mesh_list', arguments: {} })).payload);
       expect(
         toolAnswer(await client.callTool({ name: 'tasks_list', arguments: {} })).payload
       ).toMatchObject({ count: 0 });
@@ -412,6 +416,9 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
         expect(names.has('tasks_delete')).toBe(state !== 'actions-blocked');
         expect(prompt.includes('mcp__dorkos__tasks_delete')).toBe(state !== 'actions-blocked');
         expect(prompt).toContain('mcp__dorkos__tasks_list');
+        expect(names.has('mesh_list')).toBe(state !== 'actions-blocked');
+        expect(prompt.includes('mesh_list')).toBe(state !== 'actions-blocked');
+        expect(prompt).toContain('mcp__dorkos__mesh_inspect');
         const [, , disable] = RELAY_SETTINGS_TOOL_NAMES;
         const [, createRoute] = BINDING_TOOL_NAMES;
         const blocked = new Set<string>([disable, createRoute]);
@@ -484,6 +491,7 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
           return tool!.execute(args, context);
         };
         expect(toolAnswer(await settings('tasks_list', {})).payload).toMatchObject({ count: 0 });
+        expectRoster(toolAnswer(await settings('mesh_list', {})).payload);
         await expectConnectionSettings(fixture, settings);
         const trace = assembly.registry
           .search('relay_get_trace')
