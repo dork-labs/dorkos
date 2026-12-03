@@ -10,6 +10,8 @@ const ROOM_CONTEXT =
 const ROOM_REPLIES = 'apps/e2e/tests/rooms/room-tool-only-replies.spec.ts';
 const TASK_RUN =
   'apps/server/src/services/tasks/__tests__/task-scheduler/task-scheduler.runtimes.test.ts';
+const SCHEDULED_RUN =
+  'apps/server/src/services/tasks/__tests__/task-scheduler/task-scheduler.relay.test.ts';
 const RELAY_DELIVERY =
   'apps/server/src/services/relay/__tests__/agent-subject-target-runtime.integration.test.ts';
 const EXTENSION_LIST =
@@ -31,7 +33,7 @@ function unverified(reason: string): MatrixCell {
 }
 
 const ROOM_REPLY_UNVERIFIED = unverified('The browser cases drive scripted test-mode replies.');
-const NAMED_TASK_UNVERIFIED = unverified('The scheduler cases use Codex as the named runtime.');
+const NAMED_TASK_UNVERIFIED = unverified('The scheduler cases name Codex, OpenCode and Doe.');
 const EXTENSION_LIST_UNVERIFIED = unverified(
   'The extension tool-listing case exercises the Claude Code transport.'
 );
@@ -107,8 +109,12 @@ export const PRODUCT_RUNTIME_CAPABILITIES: readonly RuntimeCapability[] = [
         'runs on the runtime the task names, and stamps the resolved runtime and model',
         'fails the run loudly when the named runtime is not turned on, and starts no turn'
       ),
-      opencode: NAMED_TASK_UNVERIFIED,
-      doe: NAMED_TASK_UNVERIFIED,
+      opencode: tested(
+        'U',
+        SCHEDULED_RUN,
+        'runs a scheduled task only on OpenCode or records its absence'
+      ),
+      doe: tested('U', SCHEDULED_RUN, 'runs a scheduled task only on Doe or records its absence'),
       'test-mode': NAMED_TASK_UNVERIFIED,
     },
   },

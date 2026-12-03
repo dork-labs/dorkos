@@ -22,8 +22,8 @@ An `L` reference names a passing case in a JSON receipt under `contributing/capa
 | --- | --- | --- | --- | --- | --- | --- |
 | claude-code | 46 | 2 | 4 | 0 | 0 | 2 |
 | codex | 37 | 2 | 5 | 2 | 7 | 1 |
-| opencode | 32 | 2 | 5 | 3 | 9 | 3 |
-| doe | 36 | 1 | 3 | 2 | 11 | 1 |
+| opencode | 33 | 2 | 4 | 3 | 9 | 3 |
+| doe | 37 | 1 | 2 | 2 | 11 | 1 |
 | test-mode | 28 | 0 | 10 | 0 | 0 | 16 |
 
 ## Sessions
@@ -232,10 +232,12 @@ An `L` reference names a passing case in a JSON receipt under `contributing/capa
 
 | ID | Capability | claude-code | codex | opencode | doe | test-mode |
 | --- | --- | --- | --- | --- | --- | --- |
-| RT-TASK-01 | Run a task on its chosen runtime | unverified | yes (U) | unverified | unverified | unverified |
+| RT-TASK-01 | Run a task on its chosen runtime | unverified | yes (U) | yes (U) | yes (U) | unverified |
 
 - **RT-TASK-01** A scheduled run uses its named runtime and records a failure without starting a turn elsewhere when that runtime is disabled.
   - codex. U [runs on the runtime the task names, and stamps the resolved runtime and model](../../apps/server/src/services/tasks/__tests__/task-scheduler/task-scheduler.runtimes.test.ts), U [fails the run loudly when the named runtime is not turned on, and starts no turn](../../apps/server/src/services/tasks/__tests__/task-scheduler/task-scheduler.runtimes.test.ts)
+  - opencode. U [runs a scheduled task only on OpenCode or records its absence](../../apps/server/src/services/tasks/__tests__/task-scheduler/task-scheduler.relay.test.ts)
+  - doe. U [runs a scheduled task only on Doe or records its absence](../../apps/server/src/services/tasks/__tests__/task-scheduler/task-scheduler.relay.test.ts)
 
 ## Relay
 
@@ -322,10 +324,8 @@ Every cell that is not `yes`, `no` or `n/a`, planned work first.
 | RT-ROOM-02 | codex | unverified |  | The browser cases drive scripted test-mode replies. |
 | RT-ROOM-02 | opencode | unverified |  | The browser cases drive scripted test-mode replies. |
 | RT-ROOM-02 | doe | unverified |  | The browser cases drive scripted test-mode replies. |
-| RT-TASK-01 | claude-code | unverified |  | The scheduler cases use Codex as the named runtime. |
-| RT-TASK-01 | opencode | unverified |  | The scheduler cases use Codex as the named runtime. |
-| RT-TASK-01 | doe | unverified |  | The scheduler cases use Codex as the named runtime. |
-| RT-TASK-01 | test-mode | unverified |  | The scheduler cases use Codex as the named runtime. |
+| RT-TASK-01 | claude-code | unverified |  | The scheduler cases name Codex, OpenCode and Doe. |
+| RT-TASK-01 | test-mode | unverified |  | The scheduler cases name Codex, OpenCode and Doe. |
 | RT-RELAY-01 | test-mode | unverified |  | The target-manifest delivery cases do not register Test Mode. |
 | RT-EXT-01 | codex | unverified |  | The extension tool-listing case exercises the Claude Code transport. |
 | RT-EXT-01 | opencode | unverified |  | The extension tool-listing case exercises the Claude Code transport. |
