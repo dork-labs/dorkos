@@ -237,7 +237,7 @@
     "apps/server/src/services/runtimes/codex/__tests__/conformance.test.ts": 738,
     "apps/server/src/services/runtimes/codex/__tests__/dorkos-tools-injection.test.ts": 702,
     "apps/server/src/services/runtimes/codex/__tests__/fake-app-server.ts": 684,
-    "apps/server/src/services/runtimes/codex/app-server/__tests__/app-server-transport.test.ts": 1113,
+    "apps/server/src/services/runtimes/codex/app-server/__tests__/app-server-transport.test.ts": 1103,
     "apps/server/src/services/runtimes/codex/app-server/__tests__/app-server.binary.test.ts": 2073,
     "apps/server/src/services/runtimes/codex/app-server/__tests__/default-permissions.binary.test.ts": 845,
     "apps/server/src/services/runtimes/codex/app-server/__tests__/thread-loader.test.ts": 534,
