@@ -12,6 +12,8 @@ import type { FetchPackageOptions } from '../../package-fetcher.js';
 
 vi.mock('node:fs/promises', () => ({
   access: vi.fn(),
+  // No links in these fake paths (the link case is relative-path-tree.test.ts).
+  realpath: vi.fn(async (p: string) => p),
 }));
 
 import { access } from 'node:fs/promises';

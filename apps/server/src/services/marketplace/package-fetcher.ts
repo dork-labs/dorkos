@@ -55,6 +55,7 @@ import { gitResolver } from './source-resolvers/git.js';
 import { npmResolver } from './source-resolvers/npm.js';
 import { assertSafeGitRemote } from './sources/source-url-policy.js';
 import { validateBoundary } from '../../lib/boundary.js';
+import { assertPackageInTree } from './lib/package-paths.js';
 import {
   GitRefNotFoundError,
   GitRemoteUnreachableError,
@@ -248,9 +249,10 @@ export class PackageFetcher {
       ref: commitSha,
       subpath: sourceKey.subpath,
     });
-    return sourceKey.subpath === ''
-      ? fetched
-      : { ...fetched, path: path.join(fetched.path, sourceKey.subpath) };
+    if (sourceKey.subpath === '') return fetched;
+    const packagePath = path.join(fetched.path, sourceKey.subpath);
+    await assertPackageInTree(fetched.path, packagePath);
+    return { ...fetched, path: packagePath };
   }
 
   /**

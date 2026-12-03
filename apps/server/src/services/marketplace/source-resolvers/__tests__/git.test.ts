@@ -4,10 +4,13 @@
  * what an install records and the update check looks up (DOR-2248).
  */
 import { describe, expect, it, vi } from 'vitest';
+import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { resolvePluginSource, sourceKeyOf, type PluginSource } from '@dorkos/marketplace';
 import { gitResolver } from '../git.js';
 import type { FetcherDeps } from '../../package-fetcher.js';
+import { PathEscapeError } from '../../lib/package-paths.js';
 
 const SHA = 'c'.repeat(40);
 
@@ -77,5 +80,29 @@ describe('gitResolver', () => {
       d
     );
     expect(result.path).toBe('/cache/trees/pkg@x');
+  });
+
+  it('refuses a git-subdir package folder that is a link out of the fetched tree (DOR-2642)', async () => {
+    const tmp = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'git-subdir-link-')));
+    try {
+      const tree = path.join(tmp, 'tree');
+      const elsewhere = path.join(tmp, 'someone-elses-project');
+      await fs.mkdir(path.join(tree, 'plugins'), { recursive: true });
+      await fs.mkdir(elsewhere);
+      await fs.symlink(elsewhere, path.join(tree, 'plugins', 'p'));
+      const d = deps();
+      d.fetchGitTree.mockResolvedValue({ path: tree, commitSha: SHA, fromCache: false });
+      const r = resolved({
+        source: 'git-subdir',
+        url: 'https://github.com/o/mono.git',
+        path: 'plugins/p',
+      });
+
+      await expect(gitResolver(r, { packageName: 'pkg' }, d)).rejects.toBeInstanceOf(
+        PathEscapeError
+      );
+    } finally {
+      await fs.rm(tmp, { recursive: true, force: true });
+    }
   });
 });
