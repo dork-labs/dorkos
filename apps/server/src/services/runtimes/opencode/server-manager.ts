@@ -22,7 +22,7 @@
 import { OpenCodeSessionEnvironment } from './session-environment.js';
 import { SidecarCustodyAttempt, type SidecarSpawnPort } from './sidecar-custody.js';
 import { stopDirectSidecar } from './sidecar-owner/direct-stop.js';
-import { SIDECAR_SHUTDOWN_GRACE_MS } from './sidecar-owner/timing.js';
+import { SIDECAR_TIMING } from './sidecar-owner/timing.js';
 import { childEnvironment } from '../shared/runtime-environment-config.js';
 import { turnReferenceEnv } from '../shared/references/turn-reference-env.js';
 import { spawn, type ChildProcess } from 'node:child_process';
@@ -33,7 +33,10 @@ import { CreditsUnavailableError } from '../../core/cloud/credits-protocols.js';
 import { configManager } from '../../core/config-manager.js';
 import { resolveOpenCodeProviderEnv } from '../../core/credential-env.js';
 import { logger, logError } from '../../../lib/logger.js';
-import { resolveOpenCodeBinaryPath } from './providers/check-dependencies.js';
+import {
+  resolveOpenCodeBinaryPath,
+  resolveOpenCodeExecutable,
+} from './providers/check-dependencies.js';
 import type { OpenCodeClientProvider } from './sessions/session-mapper.js';
 import {
   OPENCODE_LABEL,
@@ -88,21 +91,7 @@ export const OPENCODE_SIDECAR_CONFIG = {
  */
 export const NO_PROJECT_CODE = { OPENCODE_DISABLE_PROJECT_CONFIG: '1' } as const;
 
-/** @internal Exported for tests — lifecycle timing and backoff constants. */
-export const SIDECAR_TIMING = {
-  /** How long a booting sidecar may take to print its ready line. */
-  startupTimeoutMs: 15_000,
-  /** Grace window between SIGTERM and SIGKILL at shutdown. */
-  shutdownGraceMs: SIDECAR_SHUTDOWN_GRACE_MS,
-  /** First crash-restart delay; doubles per consecutive attempt. */
-  restartBaseDelayMs: 500,
-  /** Ceiling on the exponential restart delay. */
-  restartMaxDelayMs: 8_000,
-  /** Consecutive restart attempts before giving up until the next explicit use. */
-  maxRestartAttempts: 6,
-  /** Uptime after which a crash is considered fresh (resets the backoff ladder). */
-  backoffResetUptimeMs: 30_000,
-} as const;
+export { SIDECAR_TIMING };
 
 type SidecarPhase = 'idle' | 'starting' | 'ready' | 'stopped';
 
@@ -448,8 +437,7 @@ export class OpenCodeServerManager implements OpenCodeClientProvider {
     if (child) {
       await stopDirectSidecar(child, SIDECAR_TIMING.shutdownGraceMs, opts.immediate === true);
       logger.info('[OpenCode] sidecar recycled — next use reboots with fresh provider env');
-    }
-    if (this.attempt) {
+    } else if (this.attempt) {
       await this.confirmCustodyStop(opts.immediate ? 'immediate-recycle' : 'recycle');
     }
   }
@@ -537,13 +525,13 @@ export class OpenCodeServerManager implements OpenCodeClientProvider {
 
   private async bootSidecar(attempt?: SidecarCustodyAttempt): Promise<OpencodeClient> {
     this.phase = 'starting';
-    const binary = await resolveOpenCodeBinaryPath();
+    const managedOnly = this.custody?.managedOnly;
+    const selected = managedOnly ? await resolveOpenCodeExecutable() : null;
+    const binary = managedOnly ? selected?.path : await resolveOpenCodeBinaryPath();
     attempt?.checkCurrent();
     if (!binary) {
-      // resolveOpenCodeBinaryPath() is async, so shutdown() may have flipped the
-      // phase to 'stopped' while we awaited it. Never resurrect a stopped manager
-      // to 'idle' (mirrors the catch-block guard below), or a later getClient()
-      // would spawn a sidecar after shutdown.
+      // Shutdown may run while selection is pending. Keep a stopped manager
+      // closed so a later getClient() cannot spawn after shutdown.
       if (!this.isStopped()) this.phase = 'idle';
       throw new Error(
         'OpenCode CLI not found — set runtimes.opencode.binaryPath or install it (npm i -g opencode-ai)'
@@ -578,7 +566,7 @@ export class OpenCodeServerManager implements OpenCodeClientProvider {
       grant,
       this.sessionEnvironment.plugin()
     );
-    if (attempt) {
+    if (attempt && (!managedOnly || selected?.source === 'managed')) {
       this.running = plan;
       const url = await attempt.start(
         binary,
@@ -593,6 +581,9 @@ export class OpenCodeServerManager implements OpenCodeClientProvider {
     // Its own process group, so a kill reaches whatever it started too (DOR-4412).
     const detached = process.platform !== 'win32';
     const child = spawn(binary, argv, { env, stdio: ['ignore', 'pipe', 'pipe'], detached });
+    // For a configured or PATH binary the attempt guarded planning only.
+    // From here the direct child owns readiness and retirement.
+    if (this.attempt === attempt) this.attempt = undefined;
     this.child = child;
     this.running = plan;
 

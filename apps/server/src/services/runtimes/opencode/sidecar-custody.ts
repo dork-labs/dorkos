@@ -2,6 +2,8 @@ import { SIDECAR_JOIN_MS } from './sidecar-owner/timing.js';
 
 /** Structural subset of the private injected run port. Production needs no test package. */
 export interface SidecarSpawnPort {
+  /** Own only the executable selected by DorkOS's managed install. */
+  readonly managedOnly?: true;
   start(
     request: {
       executable: string;

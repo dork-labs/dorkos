@@ -9,6 +9,7 @@ import { openCodeCreditsFingerprint } from '../credits-sidecar.js';
 import {
   checkOpenCodeDependencies,
   resolveOpenCodeBinaryPath,
+  resolveOpenCodeExecutable,
 } from '../providers/check-dependencies.js';
 import {
   OPENCODE_PACKAGE_VERSION,
@@ -16,6 +17,7 @@ import {
   resolveProvisionedOpenCodePackageJsonPath,
 } from '../providers/provision.js';
 import { OpenCodeServerManager } from '../server-manager.js';
+import type { SidecarSpawnPort } from '../sidecar-custody.js';
 
 vi.mock('node:child_process', async (original) => ({
   ...(await original<typeof import('node:child_process')>()),
@@ -30,6 +32,12 @@ let config: ReturnType<typeof initConfigManager>;
 let binary: string;
 let shim: string;
 let onPath: string;
+
+const planSidecar = async () => ({
+  mode: 'credits' as const,
+  fingerprint: openCodeCreditsFingerprint([]),
+  models: [],
+});
 
 function packageManifest(bin: string) {
   return {
@@ -113,11 +121,7 @@ it('hands the managed x64 executable to readiness probes and the ordinary sideca
   });
   const manager = new OpenCodeServerManager({
     runsOnCredits: () => true,
-    planSidecar: async () => ({
-      mode: 'credits',
-      fingerprint: openCodeCreditsFingerprint([]),
-      models: [],
-    }),
+    planSidecar,
   });
   try {
     await expect(manager.getClient(home)).rejects.toBe(stop);
@@ -131,9 +135,87 @@ it('hands the managed x64 executable to readiness probes and the ordinary sideca
   }
 });
 
+it('binds a managed-only port to the selected source, even if the setting changes during planning', async () => {
+  prepareLayout('x64');
+  const stopAndJoin = vi.fn(async () => ({ kind: 'cleaned-owned' as const }));
+  const start = vi.fn<SidecarSpawnPort['start']>().mockResolvedValue({
+    pid: 731,
+    spawn: Promise.resolve({ kind: 'spawned', pid: 731 }),
+    exit: new Promise(() => {}),
+    close: new Promise(() => {}),
+    stdout: {
+      read: vi
+        .fn()
+        .mockResolvedValueOnce({
+          kind: 'bytes',
+          frame: new TextEncoder().encode('opencode server listening on http://127.0.0.1:4096\n'),
+        })
+        .mockResolvedValue({ kind: 'eof' }),
+    },
+    stopAndJoin,
+  });
+  const direct = new Error('Stop at direct spawn');
+  vi.mocked(spawn).mockImplementation(() => {
+    throw direct;
+  });
+  const manager = new OpenCodeServerManager({
+    custody: { managedOnly: true, start },
+    runsOnCredits: () => true,
+    planSidecar: vi.fn(planSidecar).mockImplementationOnce(async () => {
+      config.setDot('runtimes.opencode.binaryPath', binary);
+      return planSidecar();
+    }),
+  });
+  try {
+    await manager.getClient(home);
+    expect(start.mock.calls[0]?.[0].executable).toBe(binary);
+    expect(spawn).not.toHaveBeenCalled();
+    await manager.recycle();
+    expect(stopAndJoin).toHaveBeenCalledExactlyOnceWith('recycle', expect.any(Number));
+    await expect(manager.getClient(home)).rejects.toBe(direct);
+    expect(vi.mocked(spawn).mock.calls[0]?.[0]).toBe(binary);
+    config.setDot('runtimes.opencode.binaryPath', path.join(home, 'absent.exe'));
+    await expect(manager.getClient(home)).rejects.toThrow('OpenCode CLI not found');
+    expect(execFile).not.toHaveBeenCalled();
+    expect(spawn).toHaveBeenCalledTimes(1);
+    config.setDot('runtimes.opencode.binaryPath', null);
+    rmSync(shim);
+    await expect(manager.getClient(home)).rejects.toBe(direct);
+    expect(vi.mocked(spawn).mock.calls[1]?.[0]).toBe(onPath);
+    expect(start).toHaveBeenCalledTimes(1);
+  } finally {
+    await manager.shutdown();
+  }
+});
+
+it.each(['shutdown', 'recycle'] as const)('cancels a pending selection on %s', async (retire) => {
+  prepareLayout('x64');
+  const start = vi.fn<SidecarSpawnPort['start']>();
+  const manager = new OpenCodeServerManager({
+    custody: { managedOnly: true, start },
+    runsOnCredits: () => true,
+    planSidecar,
+  });
+  try {
+    const pending = expect(manager.getClient(home)).rejects.toThrow('startup was cancelled');
+    await manager[retire]();
+    await pending;
+    expect(start).not.toHaveBeenCalled();
+    expect(spawn).not.toHaveBeenCalled();
+  } finally {
+    await manager.shutdown();
+  }
+});
+
 it('selects the ARM64 copy and preserves precedence for a configured binary', async () => {
   prepareLayout('arm64');
   await expect(resolveOpenCodeBinaryPath()).resolves.toBe(binary);
+  await expect(resolveOpenCodeExecutable()).resolves.toEqual({ path: binary, source: 'managed' });
+  config.setDot('runtimes.opencode.binaryPath', binary);
+  await expect(resolveOpenCodeExecutable()).resolves.toEqual({
+    path: binary,
+    source: 'configured',
+  });
   const configured = path.join(home, 'configured.exe');
   config.setDot('runtimes.opencode.binaryPath', configured);
   await expect(resolveOpenCodeBinaryPath()).resolves.toBeNull();
@@ -179,7 +261,7 @@ it('reinstalls the pinned wrapper before selecting the refreshed native executab
 it('uses PATH for a managed executable truncated after its PE32+ magic', async () => {
   prepareLayout('x64');
   truncateSync(binary, 90);
-  await expect(resolveOpenCodeBinaryPath()).resolves.toBe(onPath);
+  await expect(resolveOpenCodeExecutable()).resolves.toEqual({ path: onPath, source: 'path' });
   expect(spawn).not.toHaveBeenCalled();
 });
 
