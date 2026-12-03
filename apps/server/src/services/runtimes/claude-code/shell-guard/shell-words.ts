@@ -9,6 +9,7 @@
  *
  * @module services/runtimes/claude-code/shell-guard/shell-words
  */
+import { KNOWN_OUTPUT } from './known-outputs.js';
 import {
   arithmeticAt,
   arithmeticWithin,
@@ -50,39 +51,6 @@ export interface WordFacts {
    * that `(` as a syntax error; zsh as a filter on the glob's matches.
    */
   qualifier?: string;
-}
-
-/**
- * The `date` formats whose output can't steer a path: one `+FMT` of these codes and `-_:` only,
- * at least one code, no flags, widths or `E`/`O` forms. Their output is digits, `:`, `+` and `-`,
- * never empty, never a `/`, a `.`, a space or a letter.
- */
-const DATE_FORMAT = String.raw`(?<quote>['"]?)\+(?=[^'"\s)]*%)(?:%[YCyGgmdjHMSsuwUWVFTRz%]|[-_:])+\k<quote>`;
-
-/**
- * A `$(…)` whose output this reads without running it: `date` with a {@link DATE_FORMAT}, or
- * `mktemp`/`mktemp -d` with no template, which names a new file in the temp folder. Whether the
- * command shadows either is the reader's to judge (`word-exactness.ts`).
- */
-export const KNOWN_OUTPUT = new RegExp(
-  String.raw`\$\((?:(?<mktemp>mktemp(?: -d)?)|(?:/bin/)?date ${DATE_FORMAT})\)`,
-  'y'
-);
-
-/**
- * Put stand-ins for every {@link KNOWN_OUTPUT} in a word: a digit for `date`, and a file in the
- * temp folder for `mktemp`, so the path it names lands where the real one does.
- *
- * @param word - A word.
- * @param tempFolder - The temp folder `mktemp` uses.
- */
-export function withKnownOutputs(word: string, tempFolder: string): string {
-  if (!word.includes('$(')) return word;
-  const every = new RegExp(KNOWN_OUTPUT.source, 'g');
-  return word.replace(every, (...found: unknown[]) => {
-    const groups = found.at(-1) as { mktemp?: string };
-    return groups.mktemp ? `${tempFolder.replace(/\/+$/, '')}/tmp.XXXXXXXXXX` : '0';
-  });
 }
 
 /** The most brace alternatives one word opens into before it counts as too much to check. */
