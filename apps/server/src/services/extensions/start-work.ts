@@ -594,6 +594,8 @@ export class StartWorkService {
     /** The scheduled thing behind the calling chat, stamped on the new one (DOR-3703, ME). */
     scheduledOrigin?: 'run' | 'heartbeat' | null;
   }): { ok: true; reservation: StartReservation | null } | { ok: false; error: StartWorkError } {
+    if (opts.carry && this.deps.store.get(opts.sessionId))
+      throw new StartWorkInputError('The account move destination already has a starter.');
     const parent = this.deps.store.get(opts.parentSessionId);
     // A run's or a beat's own chat has no row of its own, so a carry-over asks what
     // it was: the new chat is the same work, and counts as it did (DOR-3703, MUST-F).

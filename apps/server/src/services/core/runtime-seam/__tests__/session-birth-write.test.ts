@@ -6,10 +6,13 @@ import {
   eq,
   roomSessions,
   sessionBirthAllocations,
+  sessionLimits,
   sessionLocations,
   sessionMetadata,
   type Db,
 } from '@dorkos/db';
+import { SessionStartedByStore } from '../../../session/origin/session-started-by-store.js';
+import { writeSessionSettings } from '../save-session-settings.js';
 import {
   SessionBirthWriteError,
   withinSessionBirthWrite,
@@ -38,6 +41,59 @@ beforeEach(() => {
 afterEach(() => db.$client.close());
 
 describe('synchronous session birth transfer', () => {
+  it('requires the same limit episode and rolls back the successor if starter recording fails', () => {
+    const source = {
+      sessionId: 'limited',
+      since: stamp,
+      accountId: 'first',
+      plan: JSON.stringify({ mode: 'ask' }),
+      claimedBy: null,
+    };
+    db.insert(sessionLimits)
+      .values({
+        ...source,
+        scope: 'account',
+        window: 'seven_day',
+        state: 'limited',
+        updatedAt: stamp,
+      })
+      .run();
+    const starts = new SessionStartedByStore(db);
+    const move = (since: string) =>
+      writeSessionSettings(
+        db,
+        sessionId,
+        {},
+        {
+          kind: 'account-handoff',
+          sessionId,
+          source: { ...source, since },
+          reserveStarter() {
+            expect(metadata()).toMatchObject({ runtime: null, modelLaunchState: 'pending-v1' });
+            starts.insert({
+              sessionId,
+              kind: 'chat',
+              carried: true,
+              extensionId: null,
+              originExtensionId: null,
+              startedBySessionId: source.sessionId,
+              reason: null,
+              createdAt: stamp,
+            });
+            expect(starts.get(sessionId)?.carried).toBe(true);
+            throw new Error('starter unavailable');
+          },
+        }
+      );
+    expect(() => move('earlier')).toThrow(SessionBirthWriteError);
+    expect(() => move(stamp)).toThrow('starter unavailable');
+    expect(starts.get(sessionId)).toBeNull();
+    expect(metadata()).toBeUndefined();
+    writeSessionSettings(db, sessionId, { model: 'existing' });
+    expect(() => move(stamp)).toThrow(SessionBirthWriteError);
+    expect(metadata()).toMatchObject({ model: 'existing', modelLaunchState: null });
+  });
+
   it('preserves a no-allocation insert and its original return value', () => {
     expect(withSessionBirthWrite(db, sessionId, undefined, insertMetadata)).toBe(1);
     expect(metadata()).toMatchObject({

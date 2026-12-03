@@ -14,7 +14,7 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
-import type { Db } from '@dorkos/db';
+import { eq, sessionMetadata as chats, type Db } from '@dorkos/db';
 import type { AccountUsage } from '@dorkos/shared/account-usage';
 import type { AccountAdvisor } from '@dorkos/extension-api/server';
 import type { HistoryMessage } from '@dorkos/shared/types';
@@ -236,13 +236,9 @@ async function limitedSession(
   await planNewLimit(id, SINCE);
 }
 
-function plan(id: string) {
-  return store.get(id)?.limit.plan;
-}
-
-function state(id: string) {
-  return store.get(id)?.limit.state;
-}
+const plan = (id: string) => store.get(id)?.limit.plan;
+const state = (id: string) => store.get(id)?.limit.state;
+const metadata = (id: string) => db.select().from(chats).where(eq(chats.sessionId, id)).get();
 
 /** How the session's past limits ended (spec claude-account-ui §7.1), as `[resolution, toSessionId, toAccountId, modelFrom, modelTo]`. */
 function endings(id: string) {
@@ -372,6 +368,7 @@ describe('without an advisor', () => {
     expect(dispatchSessionMessage).toHaveBeenCalledTimes(1);
     const call = vi.mocked(dispatchSessionMessage).mock.calls[0]![0];
     expect(call.origin).toEqual({ kind: 'account-handoff' });
+    expect(metadata(call.sessionId)?.modelLaunchState).toBe('pending-v1');
     expect(call.request).toMatchObject({
       content: CARRY_OVER_PROMPT,
       cwd: '/work/project',
@@ -854,6 +851,8 @@ describe('core’s automatic handoff', () => {
     expect(dispatchSessionMessage).toHaveBeenCalledTimes(1);
     const call = vi.mocked(dispatchSessionMessage).mock.calls[0]![0];
     expect(call.origin).toEqual({ kind: 'account-handoff' });
+    await runtimeRegistry.persistSessionRuntime(call.sessionId, 'claude-code', call.origin);
+    expect(metadata(call.sessionId)?.modelLaunchState).toBe('pending-v1');
     expect(call.request).toMatchObject({
       account: 'spare',
       seedContext: 'From HANDOFF.md',
