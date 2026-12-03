@@ -1,6 +1,9 @@
 /** Opt-in stock Windows Vitest proof. Neither owner receives launch data. */
 import { randomBytes } from 'node:crypto';
+import { once } from 'node:events';
+import { createConnection } from 'node:net';
 import { isAbsolute } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
 import { loadWindowsInboxAddon } from '@dorkos/test-utils/run-custody/windows-inbox-artifact';
 import { createCustodySetup } from '../global-setup.js';
 import type { ConnectionDescriptor } from '../metadata.js';
@@ -94,5 +97,37 @@ export async function connectWindowsVitestProofWorker(
     await owner.close();
     throw new Error('Windows Vitest worker fixture did not connect');
   }
-  return owner;
+  return { ...owner, endpointId: reply.endpointId };
+}
+
+/** This exact fixture worker acknowledges its retained wait handle before its hold. */
+export async function confirmWindowsVitestWorkerObserver(
+  endpointId: string,
+  deadline: number,
+  owner: AbortSignal
+) {
+  if (!/^[a-f0-9]{32}$/.test(endpointId)) throw new Error('Invalid worker observer endpoint');
+  const signal = AbortSignal.any([owner, AbortSignal.timeout(Math.max(0, deadline - Date.now()))]);
+  const pipe = String.raw`\\.\pipe\dorkos-run-custody-${endpointId}-scope`;
+  while (true) {
+    signal.throwIfAborted();
+    const socket = createConnection(pipe);
+    let connected = false;
+    try {
+      await once(socket, 'connect', { signal });
+      connected = true;
+      const answer = once(socket, 'data', { signal });
+      socket.write(Buffer.of(1));
+      const [bytes]: unknown[] = await answer;
+      if (!Buffer.isBuffer(bytes) || bytes.length !== 1 || bytes[0] !== 2)
+        throw new Error('The Windows Vitest worker observer did not acknowledge the handle');
+      return;
+    } catch (error) {
+      if (connected || !(error instanceof Error && 'code' in error && error.code === 'ENOENT'))
+        throw error;
+    } finally {
+      socket.destroy();
+    }
+    await wait(25, undefined, { signal });
+  }
 }

@@ -5,6 +5,7 @@ import { stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import {
+  confirmWindowsVitestWorkerObserver,
   connectWindowsVitestProofWorker,
   loadWindowsVitestProofInboxes,
   windowsVitestProofSelection,
@@ -66,11 +67,12 @@ it.runIf(windowsProof !== undefined)(
   { timeout: 40_000 },
   async ({ signal }) => {
     if (!windowsProof) throw new Error('Expected a selected Windows Vitest custody proof');
+    const deadline = Date.now() + 15_000;
     const worker = await acquireWorkerCustody({
       admitted: true,
       provided: inject('openCodeCustody'),
       signal,
-      deadline: Date.now() + 15_000,
+      deadline,
       loadInboxes: () => loadWindowsVitestProofInboxes(windowsProof),
       connect: (reply, owner) => connectWindowsVitestProofWorker(windowsProof, reply, owner),
     });
@@ -78,7 +80,9 @@ it.runIf(windowsProof !== undefined)(
     const hold = windowsProof.holdWorkerMs;
     try {
       if (hold !== undefined) {
-        // The outside observer correlates each milestone with the exact held worker.
+        // The outside observer retains the exact live worker before starting the hold.
+        writeWorkerProof('worker-observing', { ...identity, deadline });
+        await confirmWindowsVitestWorkerObserver(worker.channel.endpointId, deadline, signal);
         const stopAt = Date.now() + hold;
         process.once('exit', (code) =>
           writeWorkerProof('worker-exit', { ...identity, code, completedAt: Date.now() })

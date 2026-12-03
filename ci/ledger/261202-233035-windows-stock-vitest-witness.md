@@ -16,8 +16,10 @@ source-built Windows inbox. A separate label on a same-repository draft
 runs the existing inbox receipt first on each Windows Node architecture,
 then requires each eligible stock case on the same commit and addon. The exact
 ia32 root lightningcss failure is recorded separately and direct server cases
-still run. Each case retains its observed owner events and worker milestones
-even if a later milestone fails.
+still run. Forced-main cases use a source-built fixture-only observer to
+retain a read-only worker handle before the held worker acknowledges it. The
+job retains the observer's build digests and requires exact terminal evidence
+with both channel closes. Partial observations remain available on failure.
 
 The optional job uses the existing workflow path filter. The guarded process
 jobs and required checks do not change. Remove the optional job if it starts

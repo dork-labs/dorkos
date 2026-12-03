@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { execFileSync, spawn } from 'node:child_process';
 import console from 'node:console';
+import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -59,9 +60,9 @@ function fixtureEnvironment(root) {
   return environment;
 }
 
-function ownedRunner(cwd, args, environment) {
+function ownedRunner(cwd, args, environment, executable = process.execPath) {
   const log = { stdout: Buffer.alloc(0), stderr: Buffer.alloc(0) };
-  const child = spawn(process.execPath, args, {
+  const child = spawn(executable, args, {
     cwd,
     env: environment,
     shell: false,
@@ -146,7 +147,33 @@ export function isIa32RootBindingUnavailable(stderr) {
   );
 }
 
-async function observeWorkerAfterMain(root, observation, scope, stopAt) {
+/** Decode only the bounded transcript for this already-correlated worker. */
+export function workerObserverFacts(stdout, pid, architecture) {
+  const lines = stdout.split(/\r?\n/);
+  const partial = lines.pop();
+  assert.ok(lines.length <= 2 && lines.every((line) => line.length <= 64) && partial.length <= 64);
+  if (!lines.length) return {};
+  assert.equal(lines[0], `held ${pid} ${architecture}`);
+  const held = { pid, architecture };
+  if (lines.length === 1) return { held };
+  assert.equal(partial, '');
+  const terminal = /^terminal ([1-9]\d{0,9}) (\d{1,10})$/.exec(lines[1]);
+  assert.ok(terminal && Number(terminal[1]) === pid && Number(terminal[2]) <= 0xffffffff);
+  return { held, terminal: { pid, code: Number(terminal[2]) } };
+}
+
+function readWorkerMarker(root, runner, filename, deadline) {
+  return until(
+    () => {
+      if (runner.exit()) throw new Error('Fixture main exited before the worker hold');
+      return receipt(root, filename);
+    },
+    deadline,
+    filename
+  );
+}
+
+async function observeWorkerAfterMain(root, observation, scope, stopAt, terminalObserver) {
   const milestones = [
     ['workerResumed', 'worker-resumed.json'],
     ['workerCleaned', 'worker-cleaned.json'],
@@ -162,6 +189,22 @@ async function observeWorkerAfterMain(root, observation, scope, stopAt) {
         assert.ok(Number.isSafeInteger(marker.completedAt) && marker.completedAt >= stopAt);
         observation[key] = marker;
       }
+      if (terminalObserver) {
+        const { terminal } = workerObserverFacts(
+          terminalObserver.log.stdout.toString(),
+          scope.pid,
+          process.arch
+        );
+        if (terminal && !observation.workerTerminal)
+          observation.workerTerminal = { ...terminal, observedAt: Date.now() };
+        const exit = terminalObserver.exit();
+        if (exit) assert.deepEqual(exit, { code: 0, signal: null });
+        if (terminalObserver.closed()) {
+          assert.ok(observation.workerTerminal, 'Missing exact native worker terminal state');
+          return (observation.events.length > 3 && exit !== undefined) || undefined;
+        }
+        return undefined;
+      }
       return (
         (observation.events.length > 3 && milestones.every(([key]) => observation[key])) ||
         undefined
@@ -170,14 +213,29 @@ async function observeWorkerAfterMain(root, observation, scope, stopAt) {
     stopAt + 8_000,
     'worker scope close and lifecycle'
   );
+  if (terminalObserver) {
+    assert.ok(observation.workerTerminal.observedAt < stopAt);
+    assert.ok(observation.events[3].observedAt < stopAt);
+    observation.workerOutcome = 'stock-worker-co-exited';
+    return;
+  }
   const { workerResumed, workerCleaned, workerExit } = observation;
   assert.ok(Number.isInteger(workerExit.code));
   assert.ok(workerResumed.completedAt <= workerCleaned.completedAt);
   assert.ok(workerCleaned.completedAt <= workerExit.completedAt);
+  observation.workerOutcome = 'independent-worker-exit';
 }
 
 /** Own a single fixture process and join the exact observer facts for its selected case. */
-export async function runOwnerCase({ cwd, args, mode, entry, directory, manifestSha256 }) {
+export async function runOwnerCase({
+  cwd,
+  args,
+  mode,
+  entry,
+  directory,
+  manifestSha256,
+  terminalExecutable,
+}) {
   assert.ok(['declined', 'main', 'scope'].includes(mode));
   const root = await mkdtemp(join(tmpdir(), 'dorkos-vitest-owners-'));
   const deadline = Date.now() + 90_000;
@@ -186,6 +244,7 @@ export async function runOwnerCase({ cwd, args, mode, entry, directory, manifest
   const observation = { mode, testName, events };
   let observer;
   let runner;
+  let terminalObserver;
   let completed = false;
   try {
     observer = await startFixtureObserver((fact) => {
@@ -211,16 +270,52 @@ export async function runOwnerCase({ cwd, args, mode, entry, directory, manifest
     );
     observation.mainPid = runner.child.pid;
     if (mode === 'main') {
-      const workerHeld = await until(
-        async () => {
-          const exit = runner.exit();
-          if (exit) throw new Error('Fixture main exited before the worker hold');
-          return receipt(root, 'worker-held.json');
-        },
-        deadline,
-        'the worker hold'
+      let holdAdmissionDeadline = deadline;
+      if (terminalExecutable) {
+        const current = await readWorkerMarker(root, runner, 'worker-observing.json', deadline);
+        const { scope } = connectedOwners(events, runner.child.pid);
+        sameWorker(current, scope);
+        assert.equal(events.length, 2, 'Both owners must still be connected');
+        const remaining = current.deadline - Date.now();
+        assert.ok(Number.isSafeInteger(remaining) && remaining > 0 && remaining <= 15_000);
+        terminalObserver = ownedRunner(
+          cwd,
+          [scope.endpointId, String(scope.pid), String(remaining)],
+          environment,
+          terminalExecutable
+        );
+        holdAdmissionDeadline = current.deadline;
+        observation.workerHandle = await until(
+          () => {
+            const facts = workerObserverFacts(
+              terminalObserver.log.stdout.toString(),
+              scope.pid,
+              process.arch
+            );
+            assert.ok(
+              !terminalObserver.exit() && !facts.terminal,
+              'Fixture worker ended before main'
+            );
+            return facts.held;
+          },
+          holdAdmissionDeadline,
+          'the exact retained live worker'
+        );
+      }
+      const workerHeld = await readWorkerMarker(
+        root,
+        runner,
+        'worker-held.json',
+        holdAdmissionDeadline
       );
       const { scope } = connectedOwners(events, runner.child.pid);
+      if (terminalObserver)
+        assert.ok(
+          !terminalObserver.exit() &&
+            !workerObserverFacts(terminalObserver.log.stdout.toString(), scope.pid, process.arch)
+              .terminal,
+          'Fixture worker ended before main'
+        );
       sameWorker(workerHeld, scope);
       observation.workerHeld = workerHeld;
       assert.equal(events.length, 2, 'Both owners must still be connected');
@@ -231,7 +326,7 @@ export async function runOwnerCase({ cwd, args, mode, entry, directory, manifest
       const firstClose = await until(() => events[2], stopAt, 'main close while scope is held');
       assert.equal(firstClose.role, 'main');
       assert.ok(firstClose.observedAt < stopAt);
-      await observeWorkerAfterMain(root, observation, scope, stopAt);
+      await observeWorkerAfterMain(root, observation, scope, stopAt, terminalObserver);
     }
 
     const result = await until(() => runner.exit(), deadline, 'the owned Vitest exit');
@@ -286,21 +381,27 @@ export async function runOwnerCase({ cwd, args, mode, entry, directory, manifest
       failure: error.message,
     };
   } finally {
-    if (runner && !runner.closed()) {
-      if (runner.child.exitCode === null && runner.child.signalCode === null) runner.child.kill();
-      await until(() => runner.closed(), Date.now() + 4_000, 'fixture stdio cleanup').catch(
-        () => undefined
-      );
-    }
+    const cleanupDeadline = Date.now() + 4_000;
+    const processes = { Vitest: runner, 'Worker observer': terminalObserver };
+    await Promise.all(
+      Object.values(processes).map(async (owned) => {
+        if (!owned || owned.closed()) return;
+        if (owned.child.exitCode === null && owned.child.signalCode === null) owned.child.kill();
+        await until(() => owned.closed(), cleanupDeadline, 'fixture stdio cleanup').catch(
+          () => undefined
+        );
+      })
+    );
     await observer?.close();
     if (completed) {
       await rm(root, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
     } else {
-      if (runner) {
-        for (const [name, bytes] of Object.entries(runner.log)) {
-          await writeFile(join(root, name + '.log'), bytes, { flag: 'wx' });
+      for (const [label, owned] of Object.entries(processes)) {
+        if (!owned) continue;
+        for (const [name, bytes] of Object.entries(owned.log)) {
+          await writeFile(join(root, `${label}-${name}.log`), bytes, { flag: 'wx' });
           if (bytes.length > 0)
-            console.error(`Vitest ${name}: ${JSON.stringify(bytes.toString())}`);
+            console.error(`${label} ${name}: ${JSON.stringify(bytes.toString())}`);
         }
       }
       console.error(`Windows Vitest fixture evidence retained at ${root}`);
@@ -309,16 +410,22 @@ export async function runOwnerCase({ cwd, args, mode, entry, directory, manifest
 }
 
 async function main() {
-  const [directory, manifestSha256] = process.argv.slice(2);
+  const [directory, manifestSha256, terminalExecutable, terminalSha256, ...remaining] =
+    process.argv.slice(2);
   if (
     process.platform !== 'win32' ||
     !directory ||
     !isAbsolute(directory) ||
-    !/^[a-f0-9]{64}$/.test(manifestSha256)
+    !/^[a-f0-9]{64}$/.test(manifestSha256) ||
+    !terminalExecutable ||
+    !isAbsolute(terminalExecutable) ||
+    !/^[a-f0-9]{64}$/.test(terminalSha256) ||
+    remaining.length !== 0
   )
-    throw new Error(
-      'Windows Vitest proof requires an absolute prepared directory and its manifest digest'
-    );
+    throw new Error('Windows Vitest proof requires the prepared inbox and worker observer digests');
+  const terminalBytes = await readFile(terminalExecutable);
+  if (createHash('sha256').update(terminalBytes).digest('hex') !== terminalSha256)
+    throw new Error('The Windows Vitest worker observer does not match its build digest');
   const server = fileURLToPath(new URL('../../../../../../../', import.meta.url));
   const root = join(server, '..', '..');
   const require = createRequire(import.meta.url);
@@ -348,6 +455,7 @@ async function main() {
           args: [...sharedArgs, ...entryArgs],
           directory,
           manifestSha256,
+          terminalExecutable,
         });
       } catch (error) {
         result = { status: 'failed', mode, failure: error.message };
@@ -357,6 +465,7 @@ async function main() {
           version: 1,
           source,
           manifestSha256,
+          terminalSha256,
           node: process.version,
           arch: process.arch,
           entry,
