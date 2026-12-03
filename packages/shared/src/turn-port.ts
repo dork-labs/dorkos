@@ -1161,11 +1161,11 @@ export const RunFactSchema = z.discriminatedUnion('kind', [
     runId: RunIdSchema,
     sessionId: SessionIdSchema,
     openedBy: z.enum(['caller', 'runtime']),
-    /** The agent, by its Mesh id, when the chat has one. */
+    /** The agent, by its Mesh id; from another computer, kept by `synced-agents.ts` (W11). */
     agentId: RelayAgentIdSchema.optional(),
     /**
-     * The agent whose home the turn's folder belongs to, as this computer
-     * resolved it (§3.4.1). For labels and grouping only; never `agentId`.
+     * The agent whose home the turn's folder belongs to, as this computer resolved it (§3.4.1),
+     * kept like `agentId`. For labels and grouping only; never `agentId`.
      */
     folderAgentId: RelayAgentIdSchema.optional(),
     runtime: z.string().min(1),

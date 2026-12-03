@@ -160,6 +160,7 @@ describe('protected paths', () => {
     expect(globs(PERSON_ONLY_DATA_PATHS)).toEqual([
       'permissions/**',
       'session-relay/**',
+      'agent-computer/synced/**',
       'hub-relay/**',
       'extension-snapshots/**',
       'cache/extensions/**',

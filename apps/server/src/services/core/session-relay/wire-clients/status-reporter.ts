@@ -7,8 +7,9 @@
  * by more than one round.
  *
  * What goes in it comes from a {@link ComputerReportSource}, which startup
- * builds from this computer's own facts. Today only the boot and the runtimes
- * have sources; the other lists stay empty until the steps that build them.
+ * builds from this computer's own facts. Today the boot, the runtimes and the
+ * agents' facts (W11) have sources; the other lists stay empty until the steps
+ * that build them.
  *
  * @module services/core/session-relay/wire-clients/status-reporter
  */

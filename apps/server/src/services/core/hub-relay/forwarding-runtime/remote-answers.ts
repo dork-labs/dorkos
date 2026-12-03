@@ -17,7 +17,7 @@
  *   only to name it back to the same computer.
  * - **No agent, room or run id from a computer reaches a decision** (R5): none
  *   is taken, so none is handed on. From step W11 an agent's id counts only for
- *   an agent synced to that computer.
+ *   an agent synced to that computer (`agent-sync/synced-agents.ts`).
  * - **A snapshot's status, asks, queue, canvas and runs are the home's**:
  *   idle, none, none, none and unset, until the steps that build them on the
  *   home (W14, W15); the durable stream adds the canvas and the runs itself.

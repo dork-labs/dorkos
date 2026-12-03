@@ -76,6 +76,7 @@ import {
 import { recordCodexTrustedFoldersOnBoot } from './startup/steps/codex-trusted-folders.js';
 import { applyDmViewUpgradeOnBoot } from './startup/steps/boot-upgrades/apply-dm-view-upgrade.js';
 import { startSecretFileScanOnBoot } from './startup/steps/secret-file-scan.js';
+import { watchPlacedAgentChanges } from './startup/space-computers.js';
 import { wireCoreStores } from './startup/steps/core-stores.js';
 import { wireSessionServices } from './startup/steps/session-services.js';
 import { startTelemetryExtensionsAndRuntimes } from './startup/steps/telemetry-extensions-runtimes.js';
@@ -328,6 +329,8 @@ async function start() {
   applyDmViewUpgradeOnBoot(refs, { dorkHome, db });
   // Secret-looking files in agent folders, told to the person (DOR-3292). Background.
   startSecretFileScanOnBoot(refs);
+  // A placed agent's new facts reach its computer (W11).
+  watchPlacedAgentChanges(refs.meshCore);
   const { deps, activityService, telemetryConfig, telemetryEnv, tier1SendGate, telemetryDebug } =
     upToCoreRoutes;
 

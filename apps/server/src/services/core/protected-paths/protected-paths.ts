@@ -265,6 +265,9 @@ export const AGENT_FOLDER_SECRET_PATHS = group(
  *   rewrite it could raise its own level.
  * - `session-relay/` holds the pins that say which hub and which keys this
  *   computer trusts (and, with B4, `approval-keys.json`).
+ * - `agent-computer/synced/` holds an agent computer's copies of its agents'
+ *   facts, as its home synced them (`session-relay/agent-sync/`, W11).
+ *   Only the server writes them, from its home's put.
  * - `hub-relay/` holds the computers this server links: each one's role, its key,
  *   its secret's hash and the id of its record (`hub-relay/computer-store.ts`). An
  *   agent that could rewrite it could make a computer an agent computer, or let
@@ -305,6 +308,7 @@ export const PERSON_ONLY_DATA_PATHS: readonly ProtectedPath[] = [
   ...group('data', 'write', [
     ['permissions', 'folder'],
     ['session-relay', 'folder'],
+    ['agent-computer/synced', 'folder'],
     ['hub-relay', 'folder'],
     ['extension-snapshots', 'folder'],
     ['cache/extensions', 'folder'],

@@ -41,4 +41,16 @@ describe('computerReport', () => {
     expect(runs.runtimes).toEqual([{ type: 'claude-code' }, { type: 'codex' }]);
     expect(ComputerStatusRunsSchema.safeParse(runs).success).toBe(true);
   });
+
+  it('reports the version of each agent’s facts it holds, read fresh for each status (W11)', () => {
+    let held = [{ agentId: '01KJXYKJYW4N8QGQ5W4GB6YA01', version: 2 }];
+    const report = computerReport({
+      bootId: () => BOOT,
+      runtimeTypes: () => [],
+      facts: () => ({ facts: held, factsMore: false }),
+    });
+    expect(report.runs().facts).toEqual(held);
+    held = [];
+    expect(report.runs()).toMatchObject({ facts: [], factsMore: false });
+  });
 });
