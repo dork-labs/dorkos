@@ -16,6 +16,7 @@ import { RELATIVE_PATH_SENTINEL_SHA, type ResolvedSourceDescriptor } from '@dork
 import type { FetchedPackage, FetchPackageOptions } from '../package-fetcher.js';
 import { PackageNotFoundError } from '../errors.js';
 import { assertLocalSourceAllowed } from '../sources/local-source.js';
+import { assertPackageInTree } from '../lib/package-paths.js';
 
 /**
  * Resolve a relative-path plugin source against an already-cloned
@@ -27,6 +28,7 @@ import { assertLocalSourceAllowed } from '../sources/local-source.js';
  * @returns A {@link FetchedPackage} pointing at the joined directory.
  * @throws {PackageNotFoundError} when the joined path does not exist on disk.
  * @throws {BoundaryError} when DorkOS may not read that folder (DOR-2138).
+ * @throws {PathEscapeError} when it is a link out of the marketplace's folder.
  */
 export async function relativePathResolver(
   resolved: Extract<ResolvedSourceDescriptor, { type: 'relative-path' }>,
@@ -36,6 +38,8 @@ export async function relativePathResolver(
   opts: FetchPackageOptions
 ): Promise<FetchedPackage> {
   const fullPath = path.join(resolved.marketplaceRoot, resolved.path);
+  // A linked package folder must not lead out of its marketplace (DOR-2642).
+  await assertPackageInTree(resolved.marketplaceRoot, fullPath);
   try {
     await access(fullPath);
   } catch {

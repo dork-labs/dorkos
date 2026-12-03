@@ -29,8 +29,10 @@
  *
  * @module services/marketplace/lib/package-paths
  */
+import { realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { PackageNameSchema } from '@dorkos/marketplace';
+import { isWithinDirectory } from '@dorkos/shared/paths';
 
 /**
  * Base class for every refusal in this module, so a caller that only wants to
@@ -165,4 +167,31 @@ export function assertContainedIn(root: string, candidate: string): string {
     throw new PathEscapeError(root, candidate);
   }
   return candidate;
+}
+
+/**
+ * Assert that a package folder found in a fetched tree (a marketplace clone,
+ * or a repository a `git-subdir` source names) is that tree or inside it once
+ * links are followed (DOR-2642). Validation and the install card read the
+ * package where it was fetched, so a folder that is a link out of the tree
+ * would have them read someone else's files.
+ *
+ * A folder that does not exist passes: the caller reports it missing.
+ *
+ * @param tree - The fetched tree.
+ * @param packagePath - The package folder in it.
+ * @returns `packagePath`, unchanged.
+ * @throws {PathEscapeError} When the folder leads outside the tree.
+ */
+export async function assertPackageInTree(tree: string, packagePath: string): Promise<string> {
+  let real: string;
+  let realTree: string;
+  try {
+    [real, realTree] = await Promise.all([realpath(packagePath), realpath(tree)]);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return packagePath;
+    throw err;
+  }
+  if (!isWithinDirectory(real, realTree)) throw new PathEscapeError(tree, packagePath);
+  return packagePath;
 }
