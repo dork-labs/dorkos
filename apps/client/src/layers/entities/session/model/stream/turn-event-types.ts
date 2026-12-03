@@ -65,6 +65,7 @@ export const TURN_EVENT_TYPES: ReadonlySet<SessionEvent['type']> = new Set([
   'model_substituted',
   // A project's own OpenCode add-ons kept off, said once per chat (DOR-4404).
   'project_addons_off',
+  'opencode_helpers_off',
   // A staged-context receipt (spec `persistent-session-runtime` §2.5, task 4.2).
   // Staging is only ever offered while a turn is open, so it rides that turn like
   // a steer does — but the projection renders it as a QUIET note, not a bubble:

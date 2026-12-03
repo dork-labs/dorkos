@@ -1,6 +1,7 @@
 /** Script only the OpenCode SDK/network edge; runtime authority remains real. */
 import { vi } from 'vitest';
 import type { GlobalEvent, OpencodeClient } from '@opencode-ai/sdk';
+import type { OpenCodeAgentRules } from '../../messaging/session-rules.js';
 import { TurnEventQueue } from '../../events/global-event-hub.js';
 import {
   globalEvent,
@@ -27,7 +28,7 @@ export function scriptedSidecar(directory: string) {
         return { stream: queue };
       }),
     },
-    app: { agents: vi.fn(async () => ({ data: [] })) },
+    app: { agents: vi.fn(async () => ({ data: [] as OpenCodeAgentRules[] })) },
     session: {
       create: vi.fn(async () => {
         const session = sessionInfo('ses_owned' + (sessions.size + 1), directory);
@@ -36,7 +37,7 @@ export function scriptedSidecar(directory: string) {
       }),
       get: vi.fn(async ({ path }: { path: { id: string } }) => ({ data: sessions.get(path.id) })),
       list: vi.fn(async () => ({ data: [...sessions.values()] })),
-      messages: vi.fn(async () => ({ data: [] })),
+      messages: vi.fn(async () => ({ data: [] as unknown[] })),
       update: vi.fn(async ({ path }: { path: { id: string } }) => ({
         data: sessions.get(path.id),
       })),

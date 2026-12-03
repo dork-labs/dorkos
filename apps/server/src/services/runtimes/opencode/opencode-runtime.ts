@@ -117,7 +117,7 @@ import { readOpenCodeTurnMode, type OpenCodeTurnOptions } from './messaging/turn
 import { validatedGrants } from './messaging/directory-grants.js';
 import { ProjectPluginsRefusedError } from './messaging/project-plugin-guard.js';
 import { ProjectPluginRecheck, killNow } from './messaging/project-plugin-recheck.js';
-import { projectAddonsNotice } from './messaging/project-addons-notice.js';
+import { projectAddonsNotice, helpersOffNotice } from './messaging/project-addons-notice.js';
 import { discoverOpenCodeModels } from './model-discovery.js';
 import { OpenCodeContextWindows } from './providers/context-windows.js';
 import { turnProtectedRoots } from '../shared/policy/turn-protected-roots.js';
@@ -553,7 +553,8 @@ export class OpenCodeRuntime implements AgentRuntime {
    * @param cwd - Working directory used to resolve the client and session.
    * @param title - Optional title used only when a new OpenCode session is created.
    * @param trigger - Fires after MCP registration and gets its actual result.
-   *   The prompt callback publishes live facts when its native request starts.
+   *   The prompt publishes live facts when its native request starts and returns
+   *   true if the accepted turn should explain why helpers are off.
    * @param opts - Marks a model prompt that receives connector runtime tools,
    *   and names the agent a room turn is for (DOR-2091).
    */
@@ -561,7 +562,7 @@ export class OpenCodeRuntime implements AgentRuntime {
     sessionId: string,
     cwd: string,
     title: string | undefined,
-    trigger: (dispatch: PromptDispatch) => Promise<void>,
+    trigger: (dispatch: PromptDispatch) => Promise<boolean | void>,
     opts?: OpenCodeTurnOptions
   ): AsyncGenerator<StreamEvent> {
     // A project's own plugins would run in the shared sidecar, flag or not
@@ -744,17 +745,17 @@ export class OpenCodeRuntime implements AgentRuntime {
             toolTurn.attach((event) => queue.push(event));
         }
       );
-      await pluginTurn.sent(
-        trigger({
-          client,
-          ocSessionId,
-          managed: mcpResult,
-          offeredAgentTools: connectorInjection?.offeredAgentTools,
-          plan,
-          command: commandRequest,
-          publishToolTurn: onSend,
-        })
-      );
+      const dispatch = {
+        client,
+        ocSessionId,
+        managed: mcpResult,
+        offeredAgentTools: connectorInjection?.offeredAgentTools,
+        plan,
+        command: commandRequest,
+        publishToolTurn: onSend,
+      };
+      const helpersOff = await pluginTurn.sent(trigger(dispatch));
+      if (helpersOff) yield* helpersOffNotice(sessionId);
 
       const routing: ApprovalRouting = {
         ...opts,

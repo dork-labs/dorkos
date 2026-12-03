@@ -284,6 +284,7 @@ export const StreamEventTypeSchema = z
     'permission_denied',
     'model_substituted',
     'project_addons_off',
+    'opencode_helpers_off',
     'work_left_running',
     'work_left_ended',
     'interaction_cancelled',
@@ -3352,6 +3353,7 @@ export const StreamEventSchema = z
       McpSigninRequiredEventSchema,
       McpSigninResolvedEventSchema,
       SessionImageEventSchema,
+      z.strictObject({}), // opencode_helpers_off carries no native data
     ]),
   })
   .openapi('StreamEvent');
@@ -3875,6 +3877,7 @@ export const MessagePartSchema = z.discriminatedUnion('type', [
   PermissionDeniedPartSchema,
   ModelSubstitutedPartSchema,
   ProjectAddonsOffPartSchema,
+  z.object({ type: z.literal('opencode_helpers_off') }).openapi('OpenCodeHelpersOffPart'),
   WorkLeftRunningPartSchema,
   CompactBoundaryPartSchema,
 ]);

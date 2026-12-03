@@ -28,6 +28,31 @@ describe('SessionEventStore', () => {
     store = new SessionEventStore(db);
   });
 
+  it('records the OpenCode helper notice eagerly and replays it with the reply', () => {
+    const projector = new SessionStateProjector('s1');
+    projector.enablePersistence(store);
+    const started = { type: 'turn_start', userMessage: 'Hello' } as const;
+    projector.ingest(started);
+    projector.ingest({ type: 'opencode_helpers_off' });
+    expect(store.readOpenCodeNotices('s1')).toHaveLength(1);
+    expect(store.readOpenCodeNotices('different-chat')).toEqual([]);
+
+    const text = { type: 'text_delta', text: 'Hi' } as const;
+    projector.ingest(text);
+    projector.ingest({ type: 'turn_end' });
+    const history = reconstructHistoryFromEvents(store.readAll('s1'));
+    expect(history).toEqual([
+      { id: 'user-1', role: 'user', content: 'Hello' },
+      {
+        id: 'opencode-helpers-off-2',
+        role: 'assistant',
+        content: '',
+        parts: [{ type: 'opencode_helpers_off' }],
+      },
+      { id: 'assistant-1', role: 'assistant', content: 'Hi' },
+    ]);
+  });
+
   it('round-trips a turn: readAll returns the events in seq order', () => {
     store.appendTurn('s1', turn(1, 'hello'));
 

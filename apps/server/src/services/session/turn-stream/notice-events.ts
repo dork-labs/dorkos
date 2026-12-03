@@ -36,6 +36,7 @@ function toWorkLeftTasks(raw: unknown): RawOf<'work_left_running'>['tasks'] {
 export const NOTICE_EVENT_TYPES: ReadonlySet<string> = new Set([
   'model_substituted',
   'project_addons_off',
+  'opencode_helpers_off',
   'work_left_running',
   'work_left_ended',
 ]);
@@ -68,6 +69,8 @@ export function toNoticeEvent(event: StreamEvent): RawSessionEvent | null {
       };
       return running.tasks.length > 0 ? running : null;
     }
+    case 'opencode_helpers_off':
+      return { type: 'opencode_helpers_off' };
     case 'project_addons_off': {
       // Counts only (DOR-4404): nothing a project wrote reaches the record.
       const count = (value: unknown): number =>

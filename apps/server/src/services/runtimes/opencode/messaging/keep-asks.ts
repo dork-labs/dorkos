@@ -14,7 +14,7 @@ import type { OpencodeClient } from '@opencode-ai/sdk';
 import type { MessageOpts } from '@dorkos/shared/agent-runtime';
 import { unwrap } from '../sessions/session-mapper.js';
 import { resolveOpenCodeDataDir } from '../opencode-data-dir.js';
-import { HELPERS_REFUSED_NOTE, refusesTask, sessionRulesToAdd } from './session-rules.js';
+import { HELPERS_REFUSED_NOTE, planSessionRules, refusesTask } from './session-rules.js';
 
 const RuleSchema = z.object({
   permission: z.string(),
@@ -41,22 +41,26 @@ const AgentsSchema = z.array(
  * @param ocSessionId - The OpenCode session about to take a turn.
  * @param directory - The session's directory, which decides the project's agents.
  * @param opts - The turn's options.
- * @returns The turn's options, with {@link HELPERS_REFUSED_NOTE} added to its
- *   system text while the session refuses `task`.
+ * @returns The prompt options and whether the current rule decision explains
+ *   the helper restriction to the person.
  */
 export async function keepDorkosAsks(
   client: OpencodeClient,
   ocSessionId: string,
   directory: string,
   opts?: MessageOpts
-): Promise<MessageOpts | undefined> {
+): Promise<{ options: MessageOpts | undefined; explainHelpersOff: boolean }> {
   const [session, agents] = await Promise.all([
     client.session.get({ path: { id: ocSessionId } }),
     client.app.agents({ query: { directory } }),
   ]);
   const rules = SessionRulesSchema.parse(unwrap(session, 'session.get')).permission ?? [];
   const resolved = AgentsSchema.parse(unwrap(agents, 'app.agents'));
-  const added = sessionRulesToAdd(rules, resolved, resolveOpenCodeDataDir());
+  const { added, requiresHelperRestriction } = planSessionRules(
+    rules,
+    resolved,
+    resolveOpenCodeDataDir()
+  );
   if (added.length > 0) {
     // The v1 body type has no `permission`; the sidecar takes it (pinned 1.19.3).
     unwrap(
@@ -67,7 +71,10 @@ export async function keepDorkosAsks(
       'session.update'
     );
   }
-  if (!refusesTask([...rules, ...added])) return opts;
+  if (!refusesTask([...rules, ...added])) return { options: opts, explainHelpersOff: false };
   const append = [opts?.systemPromptAppend, HELPERS_REFUSED_NOTE].filter(Boolean).join('\n\n');
-  return { ...opts, systemPromptAppend: append };
+  return {
+    options: { ...opts, systemPromptAppend: append },
+    explainHelpersOff: requiresHelperRestriction,
+  };
 }

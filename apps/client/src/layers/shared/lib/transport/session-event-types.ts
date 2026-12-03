@@ -56,6 +56,7 @@ export const SESSION_EVENT_TYPES = [
   // a silent switch, so a frame dropped here would be exactly one.
   'model_substituted',
   'project_addons_off',
+  'opencode_helpers_off',
   'model_request',
   // Background commands a Stop could not end, and each one's later end
   // (DOR-3285). A dropped frame would hide work still running on the computer.
