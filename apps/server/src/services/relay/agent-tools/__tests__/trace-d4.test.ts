@@ -4,8 +4,8 @@
  * search hint, audit name, tier, area and annotations; `relay_get_trace` needs
  * the local token and `relay_get_metrics`, counts only, does not; its
  * listed input gains nothing; an extra argument is still dropped;
- * `relay_get_metrics` still answers structured content; the loopback runtimes
- * are not offered them; and they run only while Relay runs (`requires`). Then
+ * `relay_get_metrics` still answers structured content; both tools run only
+ * while Relay runs (`requires`). Then
  * Security's term 2: a stored old-name setting decides each call as the hand
  * gate did, on both servers.
  *

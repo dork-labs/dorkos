@@ -142,6 +142,7 @@ let gatePathEntries = #"""
 ^apps/server/src/services/runtimes/connector-mcp/
 ^apps/server/src/services/runtimes/opencode/mcp/
 ^apps/server/src/services/runtimes/doe/mcp\.ts$
+^apps/server/src/services/runtimes/(codex/(agent-context|codex-runtime)|opencode/(messaging/turn-context|opencode-runtime)|doe/(context|tools)|connectors/open-connector-turn)\.ts$
 ^apps/server/src/services/runtimes/shared/dorkos-mcp-injection\.ts$
 ^apps/server/src/services/runtimes/connector-tools\.ts$
 ^apps/server/src/startup/computer-mcp-bridge\.ts$

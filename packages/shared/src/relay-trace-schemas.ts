@@ -8,6 +8,9 @@ import { extendZodWithOpenApiOnce } from './zod-openapi.js';
 
 extendZodWithOpenApiOnce();
 
+/** The registered MCP names for Relay delivery diagnostics. */
+export const RELAY_TRACE_TOOL_NAMES = ['relay_get_trace', 'relay_get_metrics'] as const;
+
 // === Reliability Configuration ===
 
 export const RateLimitConfigSchema = z

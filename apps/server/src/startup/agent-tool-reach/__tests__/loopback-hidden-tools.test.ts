@@ -23,7 +23,7 @@ import {
 } from '../../../services/relay/agent-tools/relay-message-capabilities.js';
 import { START_SPIN_OFF_TOOL_NAMES } from '../../../services/core/operator/agent-tools/start-spin-off-capability.js';
 import { USAGE_BREAKDOWN_TOOL_NAMES } from '../../../services/core/operator/agent-tools/usage-breakdown-capability.js';
-import { LOOPBACK_HIDDEN_TOOL_NAMES } from '../loopback-hidden-tools.js';
+import { LOOPBACK_HIDDEN_TOOL_NAMES, loopbackHiddenToolNames } from '../loopback-hidden-tools.js';
 
 describe('the tools hidden from the loopback runtimes', () => {
   it('holds every converted group, and nothing else', () => {
@@ -46,11 +46,24 @@ describe('the tools hidden from the loopback runtimes', () => {
     expect([...LOOPBACK_HIDDEN_TOOL_NAMES].sort()).toEqual(groups.flat().sort());
   });
 
+  it.each(['codex', 'opencode', 'doe'])('shows only the trace group on %s (C12g)', (runtime) => {
+    expect(loopbackHiddenToolNames(runtime)).toEqual(
+      LOOPBACK_HIDDEN_TOOL_NAMES.filter((name) => !TRACE_TOOL_NAMES.some((trace) => trace === name))
+    );
+  });
+
+  it.each(['computer-local', 'claude-code', undefined])(
+    'keeps the trace tools hidden on %s',
+    (runtime) => {
+      expect(loopbackHiddenToolNames(runtime)).toEqual(LOOPBACK_HIDDEN_TOOL_NAMES);
+    }
+  );
+
   it('is handed to the loopback listener before boot builds the agent server', () => {
     const source = fs.readFileSync(new URL('../../steps/capabilities.ts', import.meta.url), 'utf8');
-    const hidden = source.slice(source.indexOf('agentServerFactory'));
-    expect(hidden.indexOf('...LOOPBACK_HIDDEN_TOOL_NAMES')).toBeGreaterThan(-1);
-    expect(hidden.indexOf('...LOOPBACK_HIDDEN_TOOL_NAMES')).toBeLessThan(
+    const hidden = source.slice(source.indexOf('const agentServerFactory'));
+    expect(hidden.indexOf('...loopbackHiddenToolNames(')).toBeGreaterThan(-1);
+    expect(hidden.indexOf('...loopbackHiddenToolNames(')).toBeLessThan(
       hidden.indexOf('agentToolsServer(')
     );
   });

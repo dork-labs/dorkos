@@ -10,7 +10,7 @@
 import { TASKS_AGENT_TOOL_NAMES } from '../../services/tasks/agent-tools/task-agent-capabilities.js';
 import { CORE_AGENT_TOOL_NAMES } from '../../services/core/operator/agent-tools/core-agent-capabilities.js';
 import { RELAY_SETTINGS_TOOL_NAMES } from '../../services/relay/agent-tools/relay-settings-capabilities.js';
-import { TRACE_TOOL_NAMES } from '../../services/relay/agent-tools/trace-capabilities.js';
+import { RELAY_TRACE_TOOL_NAMES } from '@dorkos/shared/relay-schemas';
 import { MESH_AGENT_TOOL_NAMES } from '../../services/mesh/agent-tools/mesh-agent-capabilities.js';
 import {
   ACCOUNT_TOOL_NAMES,
@@ -25,15 +25,14 @@ import {
 import { START_SPIN_OFF_TOOL_NAMES } from '../../services/core/operator/agent-tools/start-spin-off-capability.js';
 
 /** Tool names hidden from the loopback runtimes until each group's C12 step. */
-export const LOOPBACK_HIDDEN_TOOL_NAMES: readonly string[] = [
+const CONVERTED_TOOLS_STILL_HIDDEN: readonly string[] = [
   // The tasks tools until C12d (C9a).
   ...TASKS_AGENT_TOOL_NAMES,
   // The four core tools until C12a.
   ...CORE_AGENT_TOOL_NAMES,
   // The four chat-connection tools until C12f.
   ...RELAY_SETTINGS_TOOL_NAMES,
-  // The two trace tools until C12g.
-  ...TRACE_TOOL_NAMES,
+
   // The eight agent directory tools until C12i.
   ...MESH_AGENT_TOOL_NAMES,
   // The three account tools until C12b.
@@ -50,3 +49,16 @@ export const LOOPBACK_HIDDEN_TOOL_NAMES: readonly string[] = [
   // `session_start` until C12c.
   ...START_SPIN_OFF_TOOL_NAMES,
 ];
+
+/** The hidden list for loopback clients outside the C12g runtime rollout. */
+export const LOOPBACK_HIDDEN_TOOL_NAMES: readonly string[] = [
+  ...CONVERTED_TOOLS_STILL_HIDDEN,
+  ...RELAY_TRACE_TOOL_NAMES,
+];
+
+/** Keep the trace group hidden unless this runtime has reached C12g. */
+export function loopbackHiddenToolNames(runtime: string | undefined): readonly string[] {
+  return runtime === 'codex' || runtime === 'opencode' || runtime === 'doe'
+    ? CONVERTED_TOOLS_STILL_HIDDEN
+    : LOOPBACK_HIDDEN_TOOL_NAMES;
+}

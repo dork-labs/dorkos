@@ -10,6 +10,8 @@
  */
 import type { AgentHome } from '@dorkos/shared/agent-facts';
 import { buildRoomToolsBlock } from '../shared/room-tools-context.js';
+import type { DorkosMcpInjection } from '../shared/dorkos-mcp-injection.js';
+import { renderRelayDiagnostics } from '../shared/tools/relay-diagnostics.js';
 import {
   renderBlockedAreaLines,
   resolveBlockedAreasFor,
@@ -68,12 +70,13 @@ If you need GitHub, use the GitHub tools DorkOS gives you when the person has co
  * @param selection - What the context gate selected of the neutral append, and
  *   whether it carries the stable half, which the GitHub CLI notice rides with;
  *   a plain string (the context viewer's template) counts as carrying it.
- * @param dorkosTools - Whether this turn carries the DorkOS tools.
+ * @param dorkosTools - The live DorkOS entry, or a boolean for a preview
+ *   without turn-specific discovery.
  * @param agentPath - The agent's home, or `undefined`.
  */
 export async function buildCodexAgentContext(
   selection: string | { text: string; carriesStable: boolean },
-  dorkosTools: boolean,
+  dorkosTools: DorkosMcpInjection | boolean | null,
   agentPath: AgentHome | undefined
 ): Promise<string> {
   const { text: neutralText, carriesStable } =
@@ -85,6 +88,10 @@ export async function buildCodexAgentContext(
     github,
     buildRoomToolsBlock(CODEX_DORKOS_TOOL_PREFIX),
     buildBrowserToolsBlock(CODEX_DORKOS_TOOL_PREFIX),
+    renderRelayDiagnostics(
+      'codex',
+      typeof dorkosTools === 'object' ? await dorkosTools.relayDiagnostics?.() : undefined
+    ),
     renderBlockedAreaLines(await resolveBlockedAreasFor(agentPath)),
   ]
     .filter(Boolean)

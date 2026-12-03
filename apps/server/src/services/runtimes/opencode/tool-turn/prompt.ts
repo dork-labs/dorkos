@@ -9,7 +9,7 @@ import type { SessionSettings } from '@dorkos/shared/types';
 import { homeOf } from '@dorkos/shared/agent-facts';
 import { logger } from '../../../../lib/logger.js';
 import { runtimeFacts } from '../../agent-facts.js';
-import type { ConnectorRuntimeTools } from '../../connector-tools.js';
+import type { ConnectorRuntimeMcpInjection, ConnectorRuntimeTools } from '../../connector-tools.js';
 import type { AccountsAccessContext } from '../../shared/accounts-access-context.js';
 import { creditsPromptModel } from '../credits-mode.js';
 import type { OpenCodeSidecarPlan } from '../credits-sidecar.js';
@@ -41,6 +41,8 @@ export interface PromptDispatch {
   client: OpencodeClient;
   ocSessionId: string;
   managed: EnsureManagedResult;
+  /** Advisory names from the bound tool list, read only for a managed DorkOS entry. */
+  relayDiagnostics?: ConnectorRuntimeMcpInjection['relayDiagnostics'];
   plan: OpenCodeSidecarPlan;
   publishToolTurn: () => void;
 }
@@ -57,7 +59,15 @@ interface PromptDependencies {
 /** Send the fully prepared native prompt with live tool facts at its synchronous handoff. */
 export async function dispatchOpenCodePrompt(
   { sessionId, content, cwd, forAgent, settings, opts }: PromptTurn,
-  { client, ocSessionId, managed, plan, publishToolTurn, command }: PromptDispatch,
+  {
+    client,
+    ocSessionId,
+    managed,
+    relayDiagnostics,
+    plan,
+    publishToolTurn,
+    command,
+  }: PromptDispatch,
   {
     commandInputs,
     directoryByOcId,
@@ -77,7 +87,9 @@ export async function dispatchOpenCodePrompt(
     cwd,
     dorkosApplied,
     agentPath,
-    !!opts?.roomTurn
+    !!opts?.roomTurn,
+    undefined,
+    dorkosApplied ? await relayDiagnostics?.() : undefined
   );
   // On credits the prompt always names the credits provider: the
   // session's model when it is a credits model, else the default one.

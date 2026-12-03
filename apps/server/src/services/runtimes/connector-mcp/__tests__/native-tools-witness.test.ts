@@ -2,22 +2,38 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import { DeliveryMetricsSchema } from '@dorkos/shared/relay-schemas';
 import { capabilitiesDomain } from '../../../core/self-description/capabilities-domain.js';
 import {
   listCapabilitiesInputSchema,
   listCapabilitiesResultSchema,
 } from '../../../core/self-description/catalog-projection.js';
-import { LOOPBACK_HIDDEN_TOOL_NAMES } from '../../../../startup/agent-tool-reach/loopback-hidden-tools.js';
+import {
+  LOOPBACK_HIDDEN_TOOL_NAMES,
+  loopbackHiddenToolNames,
+} from '../../../../startup/agent-tool-reach/loopback-hidden-tools.js';
+import { RELAY_TRACE_TOOL_NAMES } from '@dorkos/shared/relay-schemas';
+import { dorkosToolNameFor } from '../../../core/tool-names/tool-names.js';
+import { testHome } from '../../../core/agent-identity/__tests__/agent-home-fixture.js';
+import { buildCodexAgentContext } from '../../codex/agent-context.js';
+import { AccountsAccessContext } from '../../shared/accounts-access-context.js';
+import { OPENCODE_OWN_PLAN } from '../../opencode/credits-sidecar.js';
+import { OpenCodeContextWindows } from '../../opencode/providers/context-windows.js';
+import { dispatchOpenCodePrompt } from '../../opencode/tool-turn/prompt.js';
 import { createDorkOsToolServer } from '../../claude-code/mcp-tools/index.js';
 import { TranscriptReader } from '../../claude-code/sessions/transcript-reader.js';
 import { resolveCodexLaunchTools } from '../../codex/mcp-server-config.js';
 import { buildLoadOverrides } from '../../codex/policy/load-overrides.js';
-import { assembleDoeMcp } from '../../doe/mcp.js';
+import { assembleDoeHost } from '../../doe/tools.js';
 import { scriptedSidecar } from '../../opencode/__tests__/tool-turn/sidecar.js';
 import { OpenCodeMcpManager } from '../../opencode/mcp/mcp-manager.js';
-import { nativeToolsWitness, type NativeToolsWitness } from './native-tools-witness.fixture.js';
+import {
+  nativeToolsWitness,
+  WITNESS_DELIVERY,
+  type NativeToolsWitness,
+} from './native-tools-witness.fixture.js';
 
 const CLIENT_ID = { name: 'runtime-tools-witness', version: '1' };
 const CATALOG_INPUT = { domain: 'capabilities', detail: 'full' };
@@ -55,29 +71,75 @@ interface ListedTool {
   inputSchema: unknown;
 }
 
-/** Check the common catalog contract and the groups still hidden on loopback. */
-function expectExposure(tools: readonly ListedTool[], audience: 'claude' | 'loopback') {
-  const names = tools.map(({ name }) => name);
-  expect(new Set(names).size).toBe(names.length);
-  expect(names).toContain('list_capabilities');
+/** Check the same catalog definition across the native runtime tool transports. */
+function expectCatalogTool(tools: readonly ListedTool[]) {
   const definition = capabilitiesDomain.capabilities.find(({ id }) => id === 'capabilities.list');
   expect(definition).toBeDefined();
   const catalog = tools.find(({ name }) => name === 'list_capabilities');
   expect(catalog?.description).toBe(definition?.description);
   expect(catalog?.inputSchema).toEqual(CATALOG_INPUT_SCHEMA);
+}
+
+/** Check the catalog and the groups whose loopback exposure is pending. */
+function expectExposure(
+  names: string[],
+  audience: 'claude' | 'codex' | 'opencode' | 'doe',
+  withRelay = true
+) {
+  expect(new Set(names).size).toBe(names.length);
+  expect(names).toContain('list_capabilities');
   if (audience === 'claude') {
     // A positive reference for the loopback boundary, on the same registry.
     expect(names).toContain('session_start');
     expect(names).toContain('tasks_list');
     expect(names).toContain('mesh_list');
   } else {
-    expect(LOOPBACK_HIDDEN_TOOL_NAMES.length).toBeGreaterThan(0);
-    expect(names.filter((name) => LOOPBACK_HIDDEN_TOOL_NAMES.includes(name))).toEqual([]);
+    expect(names.filter((name) => loopbackHiddenToolNames(audience).includes(name))).toEqual([]);
+    expect(names.filter((name) => LOOPBACK_HIDDEN_TOOL_NAMES.includes(name)).sort()).toEqual(
+      withRelay ? [...RELAY_TRACE_TOOL_NAMES].sort() : []
+    );
   }
 }
 
+function expectTrace(result: unknown) {
+  const answer = z
+    .object({
+      isError: z.boolean().optional(),
+      content: z.array(z.object({ text: z.string() })),
+    })
+    .parse(result);
+  expect(answer.isError).not.toBe(true);
+  expect(JSON.parse(answer.content[0]!.text)).toMatchObject({
+    traceId: WITNESS_DELIVERY.traceId,
+    spans: [{ messageId: WITNESS_DELIVERY.messageId, subject: 'relay.agent.fixture-only-subject' }],
+  });
+}
+
+function expectMetrics(result: unknown) {
+  const answer = z
+    .object({ isError: z.boolean().optional(), structuredContent: DeliveryMetricsSchema.strict() })
+    .parse(result);
+  expect(answer.isError).not.toBe(true);
+  expect(answer.structuredContent.failedCount).toBe(1);
+}
+
+function codexPrompt(fixture: NativeToolsWitness) {
+  const injection = {
+    url: fixture.injection.agentToolsUrl,
+    headers: fixture.injection.headers,
+    relayDiagnostics: fixture.injection.relayDiagnostics,
+  };
+  return buildCodexAgentContext('', injection, testHome(fixture.home));
+}
+
+interface WitnessEntry {
+  url: string;
+  headers: Record<string, string>;
+  prompt?: string;
+}
+
 /** Read the actual Codex JSON-RPC thread-load config and its bound thread key. */
-async function codexEntry(fixture: NativeToolsWitness) {
+async function codexEntry(fixture: NativeToolsWitness): Promise<WitnessEntry> {
   const tools = await resolveCodexLaunchTools(
     fixture.home,
     fixture.home,
@@ -105,7 +167,7 @@ async function codexEntry(fixture: NativeToolsWitness) {
 }
 
 /** Read the actual OpenCode MCP registration at the scripted SDK edge. */
-async function openCodeEntry(fixture: NativeToolsWitness) {
+async function openCodeEntry(fixture: NativeToolsWitness): Promise<WitnessEntry> {
   const sidecar = scriptedSidecar(fixture.home);
   const manager = new OpenCodeMcpManager({
     peekClient: () => sidecar.sdk,
@@ -116,7 +178,37 @@ async function openCodeEntry(fixture: NativeToolsWitness) {
     const result = await manager.ensureManaged(sidecar.sdk, fixture.home, fixture.injection);
     expect(result.dorkosApplied).toBe(true);
     const added = sidecar.client.mcp.add.mock.calls.find(([call]) => call.body.name === 'dorkos');
-    return z.object({ config: httpEntrySchema }).parse(added?.[0].body).config;
+    const config = z.object({ config: httpEntrySchema }).parse(added?.[0].body).config;
+    const { data: session } = await sidecar.client.session.create();
+    await dispatchOpenCodePrompt(
+      {
+        sessionId: fixture.chatId,
+        content: 'Check a fixture delivery.',
+        cwd: fixture.home,
+        forAgent: undefined,
+        settings: { permissionMode: 'default' },
+        opts: undefined,
+      },
+      {
+        client: sidecar.sdk,
+        ocSessionId: session.id,
+        managed: result,
+        relayDiagnostics: fixture.injection.relayDiagnostics,
+        plan: OPENCODE_OWN_PLAN,
+        publishToolTurn: () => {},
+      },
+      {
+        directoryByOcId: new Map([[session.id, fixture.home]]),
+        contextWindows: new OpenCodeContextWindows(),
+        accountsAccess: new AccountsAccessContext(),
+        getMeshCore: () => fixture.mesh,
+        getConnectorRuntimeTools: () => undefined,
+      }
+    );
+    const sent: unknown[] | undefined = sidecar.client.session.promptAsync.mock.calls.at(-1);
+    const prompt = z.object({ body: z.object({ system: z.string() }) }).parse(sent?.[0])
+      .body.system;
+    return { ...config, prompt };
   } finally {
     sidecar.end();
   }
@@ -144,7 +236,12 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
         server.instance.connect(serverTransport),
         client.connect(clientTransport),
       ]);
-      expectExposure((await client.listTools()).tools, 'claude');
+      const { tools } = await client.listTools();
+      expectExposure(
+        tools.map(({ name }) => name),
+        'claude'
+      );
+      expectCatalogTool(tools);
       expectCatalog(await client.callTool({ name: 'list_capabilities', arguments: CATALOG_INPUT }));
     } finally {
       await Promise.allSettled([client.close(), server.instance.close()]);
@@ -159,18 +256,47 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
     const fixture = await nativeToolsWitness(runtime);
     const client = new Client(CLIENT_ID);
     try {
-      const { url, headers } = await entryOf(fixture);
+      const http = vi.spyOn(globalThis, 'fetch');
+      const entry = await (async () => {
+        try {
+          const built = await entryOf(fixture);
+          const prompt = runtime === 'codex' ? await codexPrompt(fixture) : built.prompt;
+          expect(http).not.toHaveBeenCalled();
+          return { ...built, prompt };
+        } finally {
+          http.mockRestore();
+        }
+      })();
+      const { url, headers, prompt } = entry;
+      for (const name of RELAY_TRACE_TOOL_NAMES)
+        expect(prompt).toContain(dorkosToolNameFor(runtime, name));
+      if (runtime === 'codex') expect(fixture.threadListed()).toBe(false);
       await client.connect(
         new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers } })
       );
-      expectExposure((await client.listTools()).tools, 'loopback');
+      const { tools } = await client.listTools();
+      expectExposure(
+        tools.map(({ name }) => name),
+        runtime
+      );
+      expectCatalogTool(tools);
       expectCatalog(await client.callTool({ name: 'list_capabilities', arguments: CATALOG_INPUT }));
+      expectTrace(
+        await client.callTool({
+          name: 'relay_get_trace',
+          arguments: { messageId: WITNESS_DELIVERY.messageId },
+        })
+      );
+      expectMetrics(await client.callTool({ name: 'relay_get_metrics', arguments: {} }));
       expect((await client.callTool({ name: 'session_start', arguments: {} })).isError).toBe(true);
       // Same client and binding, now without a live run to authorize the call.
       fixture.endRun();
       expect(
         (await client.callTool({ name: 'list_capabilities', arguments: CATALOG_INPUT })).isError
       ).toBe(true);
+      expect((await client.callTool({ name: 'relay_get_metrics', arguments: {} })).isError).toBe(
+        true
+      );
     } finally {
       try {
         await client.close();
@@ -180,26 +306,71 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
     }
   });
 
+  it.each(['off', 'trace-blocked'] as const)(
+    'omits unlisted trace guidance while Relay is %s',
+    async (state) => {
+      const fixture = await nativeToolsWitness('codex', state);
+      const client = new Client(CLIENT_ID);
+      try {
+        const prompt = await codexPrompt(fixture);
+        const { url, headers } = await codexEntry(fixture);
+        await client.connect(
+          new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers } })
+        );
+        const { tools } = await client.listTools();
+        if (state === 'off')
+          expectExposure(
+            tools.map(({ name }) => name),
+            'codex',
+            false
+          );
+        expect(tools.some(({ name }) => name === 'relay_get_trace')).toBe(false);
+        expect(prompt).not.toContain('mcp__dorkos__relay_get_trace');
+        expect(tools.some(({ name }) => name === 'relay_get_metrics')).toBe(
+          state === 'trace-blocked'
+        );
+        expect(prompt.includes('mcp__dorkos__relay_get_metrics')).toBe(state === 'trace-blocked');
+        expect(
+          (
+            await client.callTool({
+              name: 'relay_get_trace',
+              arguments: { messageId: WITNESS_DELIVERY.messageId },
+            })
+          ).isError
+        ).toBe(true);
+      } finally {
+        try {
+          await client.close();
+        } finally {
+          await fixture.dispose();
+        }
+      }
+    }
+  );
+
   it('Doe discovers and executes the real host tool over the listener', async () => {
     const fixture = await nativeToolsWitness('doe');
     try {
-      const assembly = await assembleDoeMcp({
-        agentPath: fixture.home,
+      const assembly = await assembleDoeHost({
+        cwd: fixture.home,
+        sessionId: fixture.chatId,
+        agentPath: testHome(fixture.home),
+        mesh: fixture.mesh,
         connectorInjection: fixture.injection,
         signal: fixture.signal,
       });
       try {
-        expect(assembly.hostConnected).toBe(true);
-        expectExposure(
-          assembly.tools.map(({ name, description, schema }) => ({
-            name,
-            description,
-            inputSchema: schema,
-          })),
-          'loopback'
-        );
-        const catalog = assembly.tools.find((tool) => tool.name === 'list_capabilities');
+        expect(assembly.roomToolsPosture).toBe(true);
+        expectExposure([...assembly.trustedHostToolNames], 'doe');
+        const prompt = await assembly.resources.load();
+        for (const name of RELAY_TRACE_TOOL_NAMES) expect(prompt).toContain(name);
+        const catalog = assembly.registry
+          .search('list_capabilities')
+          .find((tool) => tool.name === 'list_capabilities');
         expect(catalog).toBeDefined();
+        expectCatalogTool([
+          { name: catalog!.name, description: catalog!.description, inputSchema: catalog!.schema },
+        ]);
         const context = {
           sessionId: fixture.chatId,
           workingDirectory: fixture.home,
@@ -208,6 +379,14 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
           emit: () => {},
         };
         expectCatalog(await catalog!.execute(CATALOG_INPUT, context));
+        const trace = assembly.registry
+          .search('relay_get_trace')
+          .find((tool) => tool.name === 'relay_get_trace');
+        const metrics = assembly.registry
+          .search('relay_get_metrics')
+          .find((tool) => tool.name === 'relay_get_metrics');
+        expectTrace(await trace!.execute({ messageId: WITNESS_DELIVERY.messageId }, context));
+        expectMetrics(await metrics!.execute({}, context));
         fixture.endRun();
         expect((await catalog!.execute(CATALOG_INPUT, context)).isError).toBe(true);
       } finally {
