@@ -19,11 +19,14 @@ const ownerCase =
   'opens a separate disposable owner channel through the stock Windows Vitest broker';
 const observedFile = 'src/services/runtimes/opencode/__tests__/custody/vitest-project.test.ts';
 
+const pollMs = 25;
+const holdWorkerMs = 12_000;
+
 async function until(check, deadline, description) {
   while (Date.now() < deadline) {
     const value = await check();
     if (value !== undefined) return value;
-    await wait(25);
+    await wait(pollMs);
   }
   throw new Error(`Timed out waiting for ${description}`);
 }
@@ -174,6 +177,43 @@ function readWorkerMarker(root, runner, filename, deadline) {
   );
 }
 
+/** End this fixture's main only while the matching worker and both observed owners are held. */
+export async function stopHeldMain(observation, runner, observer, admissionDeadline) {
+  const { events, workerHeld } = observation;
+  const { stopAt } = workerHeld;
+  const timing = { receivedAt: Date.now(), admissionDeadline };
+  observation.holdTiming = timing;
+  assert.ok(Number.isSafeInteger(stopAt), 'Invalid worker hold deadline');
+  const startAt = stopAt - holdWorkerMs;
+  // Separate Windows processes can timestamp the same instant differently.
+  // Allow one ordinary poll, never extend the hold or the observer's admission.
+  if (startAt > timing.receivedAt) {
+    assert.ok(startAt - timing.receivedAt <= pollMs, 'Worker clock leads by more than one poll');
+    assert.ok(
+      timing.receivedAt + pollMs < Math.min(admissionDeadline, stopAt),
+      'No time to recheck the worker hold'
+    );
+    await wait(pollMs);
+  }
+  // No await between these fresh observations and ending the owned main.
+  assert.ok(!runner.exit(), 'Fixture main already exited');
+  assert.equal(events.length, 2, 'Both owners must still be connected');
+  const { scope } = connectedOwners(events, runner.child.pid);
+  sameWorker(workerHeld, scope);
+  if (observer) {
+    const facts = workerObserverFacts(observer.log.stdout.toString(), scope.pid, process.arch);
+    assert.ok(!observer.exit() && !facts.terminal, 'Fixture worker ended before main');
+    assert.ok(facts.held, 'Missing live worker handle');
+    assert.deepEqual(facts.held, observation.workerHandle);
+  }
+  const now = Date.now();
+  timing.checkedAt = now;
+  assert.ok(now >= timing.receivedAt && now >= startAt, 'Worker hold has not begun on this clock');
+  assert.ok(now < stopAt && now < admissionDeadline, 'Worker hold or admission expired');
+  assert.equal(runner.child.kill(), true, 'Could not end the owned fixture main');
+  return scope;
+}
+
 async function observeWorkerAfterMain(root, observation, scope, stopAt, terminalObserver) {
   const milestones = [
     ['workerResumed', 'worker-resumed.json'],
@@ -253,7 +293,6 @@ export async function runOwnerCase({
         runner !== undefined && runner.child.exitCode === null && runner.child.signalCode === null;
       events.push({ ...fact, mainAlive, observedAt: Date.now() });
     });
-    const holdWorkerMs = mode === 'main' ? 12_000 : undefined;
     const reportPath = join(root, 'vitest-report.json');
     const environment = {
       ...fixtureEnvironment(root),
@@ -261,7 +300,7 @@ export async function runOwnerCase({
         directory,
         manifestSha256,
         observerPort: observer.port,
-        holdWorkerMs,
+        holdWorkerMs: mode === 'main' ? holdWorkerMs : undefined,
       }),
     };
     runner = ownedRunner(
@@ -309,21 +348,14 @@ export async function runOwnerCase({
         'worker-held.json',
         holdAdmissionDeadline
       );
-      const { scope } = connectedOwners(events, runner.child.pid);
-      if (terminalObserver)
-        assert.ok(
-          !terminalObserver.exit() &&
-            !workerObserverFacts(terminalObserver.log.stdout.toString(), scope.pid, process.arch)
-              .terminal,
-          'Fixture worker ended before main'
-        );
-      sameWorker(workerHeld, scope);
       observation.workerHeld = workerHeld;
-      assert.equal(events.length, 2, 'Both owners must still be connected');
+      const scope = await stopHeldMain(
+        observation,
+        runner,
+        terminalObserver,
+        holdAdmissionDeadline
+      );
       const { stopAt } = workerHeld;
-      assert.ok(Number.isSafeInteger(stopAt));
-      assert.ok(stopAt > Date.now() && stopAt <= Date.now() + holdWorkerMs);
-      assert.equal(runner.child.kill(), true, 'Could not end the owned fixture main');
       const firstClose = await until(() => events[2], stopAt, 'main close while scope is held');
       assert.equal(firstClose.role, 'main');
       assert.ok(firstClose.observedAt < stopAt);
