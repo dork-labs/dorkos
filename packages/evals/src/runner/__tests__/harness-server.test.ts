@@ -13,6 +13,7 @@
  */
 import { describe, it, expect, afterEach } from 'vitest';
 import http from 'node:http';
+import { existsSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { randomUUID } from 'node:crypto';
 import { createSandbox, type Sandbox } from '../sandbox.js';
@@ -24,6 +25,7 @@ import {
 } from '../harness-server.js';
 import type { IsolationLauncher, ServerExit, ServerLaunchSpec } from '../isolation/index.js';
 import { driveTurn } from '../drive.js';
+import { ownEvalServer } from '../eval-server.js';
 
 // The env-restoration test necessarily reads and writes process.env directly to
 // assert the harness's own env bookkeeping; the app's env.ts indirection does
@@ -188,9 +190,68 @@ describe('startChildProcessServer (isolation seam)', () => {
     expect(spec?.env.ANTHROPIC_API_KEY).toBe('sk-test');
     expect(spec?.env.ANTHROPIC_MODEL).toBe(DEFAULT_CHEAP_MODEL);
 
-    await booted.dispose();
+    const stopped = booted.dispose();
+    expect(booted.dispose()).toBe(stopped);
+    await stopped;
     expect(fake.killed()).toBe(true);
   });
+
+  it('stops a server interrupted during a pending health request', async () => {
+    const controller = new AbortController();
+    const s = http.createServer((_req, res) => {
+      controller.abort();
+      res.end();
+    });
+    scratchServers.push(s);
+    await new Promise<void>((resolve) => s.listen(0, '127.0.0.1', resolve));
+    const fake = fakeLaunched(`http://127.0.0.1:${(s.address() as AddressInfo).port}`);
+    const boot = startChildProcessServer({
+      dorkHome: '/tmp/sandbox-dork',
+      signal: controller.signal,
+      launcher: fake.launcher,
+    });
+
+    await expect(boot).rejects.toMatchObject({ name: 'AbortError' });
+    expect(fake.killed()).toBe(true);
+  });
+
+  it.each([false, true])(
+    'joins a pending boot before sandbox cleanup (stop failed: %s)',
+    async (stopFailed) => {
+      const home = (sandbox = await createSandbox());
+      const fake = fakeLaunched(await startHealthyServer());
+      let stopping: Promise<void> | undefined;
+      let stops = 0;
+      let sandboxPresentAtStop = false;
+      const owner = ownEvalServer(home, (signal) =>
+        startChildProcessServer({
+          dorkHome: home.dorkHome,
+          signal,
+          launcher: {
+            id: 'child-process',
+            async launch(spec) {
+              const child = await fake.launcher.launch(spec);
+              stopping = owner.interrupt();
+              return {
+                ...child,
+                async kill() {
+                  stops++;
+                  await child.kill();
+                  sandboxPresentAtStop = existsSync(home.dorkHome);
+                  if (stopFailed) throw new Error('Stop unconfirmed');
+                },
+              };
+            },
+          },
+        })
+      );
+      await expect(owner.ready).rejects.toThrow(stopFailed ? 'Stop unconfirmed' : /aborted/i);
+      await Promise.all([stopping, owner.finish(true)]);
+      expect(stops).toBe(1);
+      expect(sandboxPresentAtStop).toBe(true);
+      expect(existsSync(home.dorkHome)).toBe(stopFailed);
+    }
+  );
 
   it('passes an explicit model through as ANTHROPIC_MODEL', async () => {
     const baseUrl = await startHealthyServer();
