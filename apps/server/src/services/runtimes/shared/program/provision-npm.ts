@@ -139,13 +139,15 @@ async function runNpmInstall(
   const spec = target.spec();
   onProgress?.({ stage: 'starting', message: `Installing ${spec}…` });
 
-  const env = childEnvironment(target.runtime, 'provision');
   const args = ['install', '--prefix', dir, '--no-audit', '--no-fund', '--loglevel=error', spec];
   let command = 'npm';
   if (process.platform === 'win32') {
     // Node cannot spawn npm.cmd directly. Use npm's JavaScript entry with its own Node.
     const hostNode = process.versions.electron ? null : process.execPath;
-    const installation = await resolveWindowsNpm(hostNode, env);
+    const installation = await resolveWindowsNpm(
+      hostNode,
+      childEnvironment(target.runtime, 'provision')
+    );
     if (!installation) {
       const error = 'Install Node.js with npm, then try again.';
       onProgress?.({ stage: 'error', message: error });
@@ -158,7 +160,10 @@ async function runNpmInstall(
   let detail: string;
   try {
     await mkdir(dir, { recursive: true });
-    const child = spawn(command, args, { env, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(command, args, {
+      env: childEnvironment(target.runtime, 'provision'),
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
     let stderr = '';
     child.stdout?.on('data', (chunk: Buffer) => {
       onProgress?.({ stage: 'installing', message: chunk.toString() });
