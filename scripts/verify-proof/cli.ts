@@ -24,7 +24,7 @@ import type { PreopenStep } from './preopen.ts';
 export type ProofLevel = 'full' | 'preopen';
 
 /**
- * How many turbo runs each gate makes, every one with `--summarize`: `check:verify:turbo`
+ * How many summarized turbo verification runs each gate makes: `check:verify:turbo`
  * has the typecheck-and-lint step and the test step, and preopen has only the first
  * (`check:preopen:turbo`). A proof records the number its completion check judged,
  * and a check accepts only this one, so changing a value voids every proof recorded
@@ -430,8 +430,19 @@ if (isMain()) {
     // and quotes each one so the shell never expands the glob.
     process.exitCode = await runGate(
       'full',
-      (runner, globs) =>
-        runner.pnpm(['run', 'check:verify:turbo', ...globs.map((glob) => `--exclude=${glob}`)]),
+      async (runner, globs) => {
+        const { scriptsBuildArgs } = await import('./scripts-build.ts');
+        const build = scriptsBuildArgs(git(process.cwd(), 'rev-parse', '--show-toplevel'));
+        if (build) {
+          const status = await runner.pnpm(build);
+          if (status !== 0) return status;
+        }
+        return runner.pnpm([
+          'run',
+          'check:verify:turbo',
+          ...globs.map((glob) => `--exclude=${glob}`),
+        ]);
+      },
       excluded
     );
   } else if (command === 'run-preopen') {

@@ -64,7 +64,7 @@ Use `pnpm test -- --run` for full runs, not bare `pnpm vitest run`: bare vitest 
 
 **Gotchas:**
 
-- Outside a running `pnpm dev`, rebuild `@dorkos/shared` by hand if imports look stale (`pnpm --filter @dorkos/shared build`). Stale dists cause false type errors.
+- `pnpm check preopen` and `pnpm check verify` build missing harness outputs and their dependencies before the full scripts suite. If an existing `@dorkos/shared` build looks stale outside `pnpm dev`, rebuild it with `pnpm heavy pnpm --filter @dorkos/shared build`.
 - A typecheck error starting with `TS6053` on a `@dorkos/typescript-config` extends means `node_modules` is stale: run `pnpm install`.
 - Ports: dev uses 6xxx (from `.env`), production defaults to 4xxx, tests pin 4242/4241.
 

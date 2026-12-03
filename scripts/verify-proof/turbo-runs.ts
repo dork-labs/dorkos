@@ -8,7 +8,7 @@ import path from 'node:path';
  * tasks down, prints its summary and returns the run's result, and a task it
  * cancelled is not a failure, so the run can exit 0 with tasks that never
  * finished: one `pnpm verify` stopped with TERM printed "29 successful, 35 total"
- * and exited 0, and a proof was recorded for it. So each turbo step in a gate runs
+ * and exited 0, and a proof was recorded for it. So each turbo verification step runs
  * with `--summarize`, which writes the run's own counts to
  * `.turbo/runs/<id>.json`, and a proof is recorded only when every one of them
  * shows a run where each task that started also finished, and none failed. Every
@@ -115,10 +115,10 @@ export interface TurboRunsWatch {
 }
 
 /**
- * Start watching for the run summaries a gate's turbo steps write.
+ * Start watching for the run summaries a gate's turbo verification steps write.
  *
  * @param root - The repository root, where turbo writes `.turbo/runs/`.
- * @param expected - How many turbo runs the gate makes, each with `--summarize`.
+ * @param expected - How many summarized turbo verification runs the gate makes.
  * @returns The check to make after the gate exits 0, and the clean-up after it.
  */
 export function watchTurboRuns(root: string, expected: number): TurboRunsWatch {
