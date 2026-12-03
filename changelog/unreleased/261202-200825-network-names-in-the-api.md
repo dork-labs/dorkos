@@ -2,6 +2,7 @@
 covers:
   - 'feat(api): say network in refusals and sign-in paths (DOR-5598)'
   - 'feat(server): the network route is "lan" (DOR-5598)'
+  - 'fix(server): cards and audit rows stored before the network rename still read (DOR-5598)'
 ---
 
 ### Changed

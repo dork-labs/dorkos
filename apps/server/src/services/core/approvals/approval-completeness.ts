@@ -4,11 +4,15 @@ import {
   APPROVAL_DETAIL_MAX_LENGTH,
   APPROVAL_DETAIL_STORED_MAX_LENGTH,
   APPROVAL_FULL_DETAIL_MAX_LENGTH,
-  ApprovalServiceActionSchema,
 } from '@dorkos/shared/approval-schemas';
 import type { ApprovalRow } from './approval-card.js';
 import type { ApprovalRequestInput } from './approval-request-input.js';
-import { clampForStorage, storableSummary, storableDetail } from './approval-storable.js';
+import {
+  clampForStorage,
+  parseStoredServiceAction,
+  storableSummary,
+  storableDetail,
+} from './approval-storable.js';
 import { redactSecretsInText, quoteSummaryValue } from './approval-summary.js';
 import {
   HOOK_CARD_PRESENTATION,
@@ -92,9 +96,9 @@ export function storablePackageRequest(input: ApprovalRequestInput): string | nu
  */
 function hidesARecipient(serviceAction: string | null | undefined): boolean {
   if (!serviceAction) return false;
-  const parsed = ApprovalServiceActionSchema.safeParse(JSON.parse(serviceAction));
-  if (!parsed.success) return true;
-  return parsed.data.recipientsCut !== undefined || parsed.data.recipientsShortened !== undefined;
+  const parsed = parseStoredServiceAction(serviceAction);
+  if (!parsed) return true;
+  return parsed.recipientsCut !== undefined || parsed.recipientsShortened !== undefined;
 }
 
 /** Rebuild from full input at every read, grant and token retry; never infer from ellipses. */

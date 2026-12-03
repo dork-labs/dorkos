@@ -12,6 +12,7 @@ import { ApprovalServiceActionSchema } from '@dorkos/shared/approval-schemas';
 import { PROBLEM_CODE_LIST } from '@dorkos/shared/problem';
 
 import { AuditLog } from '../../../../audit/audit-log.js';
+import { cannotAllowCard } from '../../../approvals/approval-completeness.js';
 import { withServiceAction } from '../../../approvals/approval-storable.js';
 
 const ACTION = {
@@ -36,6 +37,21 @@ describe('the network names', () => {
       JSON.stringify({ ...ACTION, keptCardBecause: EARLIER })
     );
     expect(serviceAction).toEqual({ ...ACTION, keptCardBecause: 'network-open' });
+  });
+
+  it('lets a card stored with the earlier word, still waiting at the update, be allowed', () => {
+    const waiting = {
+      capabilityId: 'connectors.execute_write',
+      inputHash: 'h',
+      packageRequest: null,
+      summary: 's',
+      detail: null,
+      serviceAction: JSON.stringify({ ...ACTION, keptCardBecause: EARLIER }),
+    };
+    expect(cannotAllowCard(waiting)).toBe(false);
+    expect(cannotAllowCard({ ...waiting, serviceAction: '{"keptCardBecause":"elsewhere"}' })).toBe(
+      true
+    );
   });
 
   it('never takes the earlier word anywhere but a stored card', () => {
