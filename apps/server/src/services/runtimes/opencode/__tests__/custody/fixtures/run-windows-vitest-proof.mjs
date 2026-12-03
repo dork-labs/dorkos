@@ -40,7 +40,8 @@ async function receipt(root, filename) {
   return JSON.parse(bytes);
 }
 
-function fixtureEnvironment(root) {
+/** Supply only the throwaway profile and the Windows tools needed by the fixture. */
+export function fixtureEnvironment(root) {
   const environment = {
     PATH: [
       dirname(process.execPath),

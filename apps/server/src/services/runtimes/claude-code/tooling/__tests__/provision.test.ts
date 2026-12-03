@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { EventEmitter } from 'node:events';
 import { spawn } from 'node:child_process';
@@ -14,10 +15,11 @@ import {
 // MOCK the spawned installer — never run a real npm install in CI.
 vi.mock('node:child_process', () => ({ spawn: vi.fn() }));
 vi.mock('node:fs', () => ({ existsSync: vi.fn(), readFileSync: vi.fn() }));
-vi.mock('node:fs/promises', () => ({
-  mkdir: vi.fn(async () => undefined),
-  rm: vi.fn(async () => undefined),
-}));
+vi.mock('node:fs/promises', async () => {
+  const { provisionFiles } =
+    await import('../../../shared/program/__tests__/provision-files.fixture.js');
+  return provisionFiles();
+});
 vi.mock('../../../../../lib/dork-home.js', () => ({ resolveDorkHome: () => '/dork-home-test' }));
 vi.mock('../../../../../lib/logger.js', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
@@ -88,7 +90,11 @@ describe('provisionClaudeCode', () => {
     expect(result.binaryPath).toBe(resolveProvisionedClaudePath());
     // Installed into a dork-home-scoped location, never os.homedir().
     expect(vi.mocked(spawn).mock.calls[0][1]).toEqual(
-      expect.arrayContaining(['install', '--prefix', '/dork-home-test/runtimes/claude-code'])
+      expect.arrayContaining([
+        'install',
+        '--prefix',
+        path.join('/dork-home-test', 'runtimes', 'claude-code'),
+      ])
     );
     // The install spec targets this platform's Claude Code binary package, pinned
     // to the SDK version the server depends on.
@@ -130,7 +136,7 @@ describe('provisionClaudeCode', () => {
   it('resolves the provisioned binary inside the scoped install, or null when absent', () => {
     vi.mocked(existsSync).mockReturnValue(true);
     vi.mocked(readFileSync).mockReturnValue(JSON.stringify({ version: CLAUDE_SDK_VERSION }));
-    expect(resolveProvisionedClaudePath()).toMatch(
+    expect(resolveProvisionedClaudePath()?.split(path.sep).join('/')).toMatch(
       /^\/dork-home-test\/runtimes\/claude-code\/node_modules\/@anthropic-ai\/claude-agent-sdk-.+\/claude(\.exe)?$/
     );
 
@@ -161,7 +167,9 @@ describe('resolveProvisionedClaudePath — the version gate', () => {
   it('returns the binary when the installed version matches the pin', () => {
     vi.mocked(readFileSync).mockReturnValue(JSON.stringify({ version: CLAUDE_SDK_VERSION }));
 
-    expect(resolveProvisionedClaudePath()).toContain('/runtimes/claude-code/node_modules/');
+    expect(resolveProvisionedClaudePath()).toContain(
+      path.join('runtimes', 'claude-code', 'node_modules')
+    );
   });
 
   it('refuses a binary left behind by an earlier pin', () => {
