@@ -173,8 +173,8 @@ export class CodexThreadLoader {
    * @param input - The turn's load inputs.
    */
   async ensureLoaded(input: ThreadLoadInput): Promise<LoadedThread> {
+    const desired = await this.fingerprintOf(input);
     const records = this.recordsFor(input.process);
-    const desired = this.fingerprintOf(input);
     const credentials = credentialsOf(input.tools);
 
     const existingId = this.loadedThreadFor(input);
@@ -258,6 +258,7 @@ export class CodexThreadLoader {
     }
     const threadId = input.boundThreadId;
     if (threadId === undefined) return 'empty';
+    const fingerprint = await this.fingerprintOf(input);
     const load: LoadToken = {};
     try {
       const { params } = await this.overrides(input, undefined, load);
@@ -272,7 +273,7 @@ export class CodexThreadLoader {
     }
     records.set(threadId, {
       sessionId: input.sessionId,
-      fingerprint: this.fingerprintOf(input),
+      fingerprint,
       compactionOnly: true,
       credentials: credentialsOf(input.tools),
       keyId: undefined,
@@ -337,6 +338,7 @@ export class CodexThreadLoader {
    * @param threadId - The loaded thread to reload.
    */
   async reload(input: ThreadLoadInput, threadId: string): Promise<LoadedThread> {
+    const fingerprint = await this.fingerprintOf(input);
     const records = this.recordsFor(input.process);
     const old = records.get(threadId);
     // The DB binding to replace: the old thread if it was bound, else whatever
@@ -363,19 +365,14 @@ export class CodexThreadLoader {
       forgetLoadToken(load);
       if (!isCodexRpcError(err, 'no-rollout')) throw err;
       retire();
-      const fresh = await this.start(
-        input,
-        records,
-        this.fingerprintOf(input),
-        credentialsOf(input.tools),
-        replaces
-      );
+      const credentials = credentialsOf(input.tools);
+      const fresh = await this.start(input, records, fingerprint, credentials, replaces);
       return { ...fresh, retired: threadId };
     }
     retire();
     records.set(forked, {
       sessionId: input.sessionId,
-      fingerprint: this.fingerprintOf(input),
+      fingerprint,
       credentials: credentialsOf(input.tools),
       keyId: key?.keyId,
       agentTokenEnv: load.env,
@@ -647,7 +644,7 @@ export class CodexThreadLoader {
       load.env = agentTokenEnv;
       processStarted(agentTokenEnv, input.sessionId);
     }
-    const params = buildLoadOverrides(
+    const params = await buildLoadOverrides(
       { ...input, tools: { ...input.tools, agentTokenEnv } },
       {
         threadKey,
@@ -680,7 +677,7 @@ export class CodexThreadLoader {
    */
   // The rendered literal refusals depend on which parents exist. A disk change
   // that changes that profile must reload a bound thread just like a config edit.
-  private fingerprintOf(input: ThreadLoadInput): string {
+  private async fingerprintOf(input: ThreadLoadInput): Promise<string> {
     const placeholder = (record: Record<string, unknown>, value: string) =>
       Object.fromEntries(Object.keys(record).map((name) => [name, value]));
     const managedServers = Object.fromEntries(
@@ -696,7 +693,7 @@ export class CodexThreadLoader {
     );
     const identity =
       Object.keys(input.tools.agentTokenEnv).length > 0 || input.tools.mintAgentToken !== undefined;
-    const shape = buildLoadOverrides(
+    const shape = await buildLoadOverrides(
       {
         ...input,
         tools: {

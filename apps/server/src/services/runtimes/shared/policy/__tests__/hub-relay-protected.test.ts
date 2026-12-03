@@ -140,8 +140,12 @@ describe('hub-relay/ is person-only, like session-relay/', () => {
     expect(answer).toMatchObject({ hookSpecificOutput: { permissionDecision: 'deny' } });
   });
 
-  it.each(LEVELS)('is read-only in Codex’s profile at %s', (permissionMode) => {
-    const config = codexProtectedConfig(desk, { roots: roots(), writable: [] }, { permissionMode });
+  it.each(LEVELS)('is read-only in Codex’s profile at %s', async (permissionMode) => {
+    const config = await codexProtectedConfig(
+      desk,
+      { roots: roots(), writable: [] },
+      { permissionMode }
+    );
     const profiles = config.permissions as Record<string, { filesystem: Record<string, string> }>;
     const files = profiles[codexPermissionProfile({ permissionMode })]!.filesystem;
     expect(files[path.join(data, 'hub-relay')]).toBe('read');

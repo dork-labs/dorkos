@@ -85,7 +85,7 @@ describe.skipIf(rg === null || !fs.existsSync(rg ?? ''))('the exclusions with Co
     ['the file helper at /', () => '/'],
     ['a command in an unrelated folder', () => '/usr'],
     ['a command in a project below home', () => path.join(home, 'code', 'some-repo')],
-  ])('skips only the hidden folder from %s', (_label, cwd) => {
+  ])('skips only the hidden folder from %s', async (_label, cwd) => {
     const hidden = path.join(home, '.claude', 'backups', '.claude.json.backup.1');
     const others = [
       path.join(home, '.claude.json'),
@@ -95,7 +95,7 @@ describe.skipIf(rg === null || !fs.existsSync(rg ?? ''))('the exclusions with Co
     ];
     // Without the skip, Codex masks the file inside the hidden folder: DOR-3949.
     expect(masked(profile(), cwd())).toContain(hidden);
-    const files = masked(keepScansOutOfHiddenFolders(profile(), [], 'linux'), cwd());
+    const files = masked(await keepScansOutOfHiddenFolders(profile(), [], 'linux'), cwd());
     expect(files).not.toContain(hidden);
     for (const other of others) expect(files).toContain(other);
   });
@@ -105,8 +105,8 @@ describe.skipIf(rg === null || !fs.existsSync(rg ?? ''))('the exclusions with Co
     ['a folder above home', () => root],
   ])(
     'still masks the hidden file when rg runs from %s, so that command fails closed',
-    (_label, cwd) => {
-      const files = masked(keepScansOutOfHiddenFolders(profile(), [], 'linux'), cwd());
+    async (_label, cwd) => {
+      const files = masked(await keepScansOutOfHiddenFolders(profile(), [], 'linux'), cwd());
       expect(files).toContain(path.join(home, '.claude', 'backups', '.claude.json.backup.1'));
     }
   );
@@ -122,16 +122,16 @@ describe.skipIf(rg === null || !fs.existsSync(rg ?? ''))('the exclusions with Co
       fs.writeFileSync(copy, '{}');
     });
 
-    it('adds no exclusion and drops no mask', () => {
-      expect(keepScansOutOfHiddenFolders(profile(), [], 'linux')).toEqual(profile());
+    it('adds no exclusion and drops no mask', async () => {
+      expect(await keepScansOutOfHiddenFolders(profile(), [], 'linux')).toEqual(profile());
     });
 
     it.each([
       ['the copy’s own folder', () => path.join(home, 'chain')],
       ['the file helper at /', () => '/'],
       ['a command in a project below home', () => path.join(home, 'code', 'some-repo')],
-    ])('keeps the copy masked from %s', (_label, cwd) => {
-      const files = masked(keepScansOutOfHiddenFolders(profile(), [], 'linux'), cwd());
+    ])('keeps the copy masked from %s', async (_label, cwd) => {
+      const files = masked(await keepScansOutOfHiddenFolders(profile(), [], 'linux'), cwd());
       expect(files).toContain(copy);
       expect(files).toContain(path.join(home, '.claude', 'backups', '.claude.json.backup.1'));
     });
