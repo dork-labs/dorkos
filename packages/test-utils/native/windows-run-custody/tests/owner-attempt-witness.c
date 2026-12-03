@@ -280,7 +280,29 @@ static int report_architecture(void) {
   return printf("%u %u\n", (unsigned int)process, (unsigned int)native) < 0 ? 1 : 0;
 }
 
+/* The launcher supplies only its own live subject. Keep the same read-only
+   process handle across the subject's post-hold echo and ordinary exit. */
+static int observe_subject(void) {
+  DWORD pid;
+  if (!read_bootstrap(GetStdHandle(STD_INPUT_HANDLE), (BYTE *)&pid, (DWORD)sizeof(pid)) ||
+      pid == 0 || pid == GetCurrentProcessId())
+    return 1;
+  HANDLE process = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+  if (process == NULL) return failure("Retain live fixture");
+  DWORD code;
+  BOOL complete = GetProcessId(process) == pid &&
+                  WaitForSingleObject(process, 0) == WAIT_TIMEOUT &&
+                  printf("held %lu\n", (unsigned long)pid) > 0 && fflush(stdout) == 0 &&
+                  WaitForSingleObject(process, JOIN_MS) == WAIT_OBJECT_0 &&
+                  GetExitCodeProcess(process, &code) &&
+                  printf("terminal %lu %lu\n", (unsigned long)pid, (unsigned long)code) > 0 &&
+                  fflush(stdout) == 0;
+  if (!CloseHandle(process)) return failure("Close retained fixture handle");
+  return complete ? 0 : 1;
+}
+
 int wmain(int argc, WCHAR **argv) {
+  if (argc == 2 && wcscmp(argv[1], L"--observe-subject") == 0) return observe_subject();
   if (argc == 2 && wcscmp(argv[1], L"--report-architecture") == 0)
     return report_architecture();
   if (argc == 2 && wcscmp(argv[1], L"--inert-subject") == 0) return CHILD_EXIT;

@@ -41,6 +41,18 @@ function validRecords() {
         cleanupError: 0,
         code: outcome === 'completed' ? 37 : 1223,
       };
+      if (scenario === 'normal-stdio-exit') {
+        observation.singleProcess = {
+          target: { pid: 91 },
+          ownerPid: 93,
+          confirmed: ['main', 'scope'],
+          channelsClosed: true,
+          stdoutClosed: true,
+          ordinary: 'finished',
+          terminal: { ...observation.terminal, error: 0 },
+          observer: { pid: 94, heldPid: 91, echoAfterHold: true, code: 37, exit: [0, null] },
+        };
+      }
     } else {
       observation.fixtureExit = [0, null];
       observation.markers = ['closed'];
@@ -82,6 +94,24 @@ test('actual architecture facts distinguish native machines from ia32 process-on
     ['arm64', '24.19.0', ''],
   ])
     assert.throws(() => readWitnessArchitecture(arch, version, facts), /architecture/);
+});
+
+test('normal exit needs both owner arrangements and independent proof of the same target', () => {
+  for (const change of [
+    (row) => delete row.singleProcess,
+    (row) => (row.ownerExits = []),
+    (row) => (row.singleProcess.confirmed = ['main', 'main']),
+    (row) => (row.singleProcess.channelsClosed = false),
+    (row) => (row.singleProcess.observer.heldPid = 95),
+    (row) => delete row.singleProcess.observer.echoAfterHold,
+    (row) => (row.singleProcess.observer.pid = row.singleProcess.ownerPid),
+    (row) => (row.singleProcess.observer.code = 1223),
+    (row) => (row.singleProcess.terminal.joined = false),
+  ]) {
+    const events = validRecords();
+    change(events.find((row) => row.payload?.observation.singleProcess).payload.observation);
+    assert.equal(summarizeWitnessEvents(events, 0, null).passedAll, false);
+  }
 });
 
 test('all eleven cases need a genuine result, corresponding native observation and clean runner exit', () => {
