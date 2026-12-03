@@ -23,7 +23,12 @@ import {
 import { EXTENSION_BUILDER_TOOL_NAMES } from '../../../services/extensions/builder-tools/builder-tool-capabilities.js';
 import { START_SPIN_OFF_TOOL_NAMES } from '../../../services/core/operator/agent-tools/start-spin-off-capability.js';
 import { USAGE_BREAKDOWN_TOOL_NAMES } from '../../../services/core/operator/agent-tools/usage-breakdown-capability.js';
-import { LOOPBACK_HIDDEN_TOOL_NAMES, loopbackHiddenToolNames } from '../loopback-hidden-tools.js';
+import type { ServerPrincipalProof } from '../../../services/core/connections-lease/index.js';
+import {
+  LOOPBACK_HIDDEN_TOOL_NAMES,
+  loopbackHiddenToolNames,
+  runtimeHiddenToolNames,
+} from '../loopback-hidden-tools.js';
 
 describe('the tools hidden from the loopback runtimes', () => {
   beforeEach(() => setTasksEnabled(true));
@@ -75,9 +80,14 @@ describe('the tools hidden from the loopback runtimes', () => {
   it('is handed to the loopback listener before boot builds the agent server', () => {
     const source = fs.readFileSync(new URL('../../steps/capabilities.ts', import.meta.url), 'utf8');
     const hidden = source.slice(source.indexOf('const agentServerFactory'));
-    expect(hidden.indexOf('...loopbackHiddenToolNames(')).toBeGreaterThan(-1);
-    expect(hidden.indexOf('...loopbackHiddenToolNames(')).toBeLessThan(
+    expect(hidden.indexOf('runtimeHiddenToolNames(')).toBeGreaterThan(-1);
+    expect(hidden.indexOf('runtimeHiddenToolNames(')).toBeLessThan(
       hidden.indexOf('agentToolsServer(')
     );
+  });
+
+  it("is the runtime's whole converted list when no runtime is registered for it", () => {
+    const claims = { kind: 'runtime', runtime: 'codex' } as ServerPrincipalProof['claims'];
+    expect(runtimeHiddenToolNames(claims, [])).toEqual(new Set(loopbackHiddenToolNames('codex')));
   });
 });
