@@ -71,10 +71,29 @@ const OPENCODE_SCRATCH: OpenCodeRule = {
   action: 'allow',
 };
 
-/** OpenCode's wildcard match on a permission name: `*` stands for anything. */
-function matchesKey(rulePermission: string, key: string): boolean {
+/** OpenCode's permission wildcard: `*` stands for anything. */
+function wildcard(rulePermission: string, flags = ''): RegExp {
   const pattern = rulePermission.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
-  return new RegExp(`^${pattern}$`).test(key);
+  return new RegExp(`^${pattern}$`, flags);
+}
+
+function matchesKey(rulePermission: string, key: string): boolean {
+  return wildcard(rulePermission).test(key);
+}
+
+// Search is a single ask for the root. Use the sidecar's last matching read
+// rule for each entry, including the example-file exception. The flags
+// follow OpenCode 1.19.3's Wildcard.match for these star-only patterns.
+const readRules = DORKOS_SESSION_RULES.filter((rule) => rule.permission === 'read')
+  .reverse()
+  .map(({ pattern, action }) => ({
+    match: wildcard(pattern, process.platform === 'win32' ? 'is' : 's'),
+    action,
+  }));
+
+/** Whether an entry in a search is refused by OpenCode's managed read rules. */
+export function nativeReadDenied(target: string): boolean {
+  return readRules.find(({ match }) => match.test(target))?.action === 'deny';
 }
 
 /** The index of the last rule `test` accepts, or -1. */
