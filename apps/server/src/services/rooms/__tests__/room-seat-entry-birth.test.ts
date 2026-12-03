@@ -1,0 +1,205 @@
+/** The first real turn on a seat opened by Direct, a handoff, or a welcome-back offer. */
+import { mkdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { eq, roomSessions, sessionBirthAllocations, sessionMetadata } from '@dorkos/db';
+import { swappableServer } from '@dorkos/test-utils/listening-server';
+import request from '@dorkos/test-utils/supertest';
+import { honoGroupListener } from '../../../http/__tests__/hono-group-listener.js';
+import { createDirectChatRoutes } from '../../../routes/direct-chats.js';
+import { createSessionRoutes } from '../../../routes/sessions.js';
+import { initConfigManager } from '../../core/config-manager.js';
+import { handOverTurn, setRoomSlotSeat, turnPort } from '../../runs/index.js';
+import {
+  createAgentLookup,
+  createRoomSubsystem,
+  setRoomService,
+  type RoomSubsystem,
+} from '../index.js';
+import { wireDirectChats } from '../direct-chat/index.js';
+import { decodeHandoffEnvelope } from '../handoff/handoff-envelope.js';
+import { ANA, REAL_ROOT, useRealRoomTurnDoor } from './room-real-door.fixture.js';
+import { postAs, viewerOf } from './room-viewers.js';
+
+const world = useRealRoomTurnDoor();
+const target = swappableServer();
+let rooms: RoomSubsystem;
+let disconnect: () => void;
+
+beforeAll(() => {
+  const home = join(REAL_ROOT, 'owner');
+  const dorkHome = join(home, '.dork');
+  mkdirSync(dorkHome, { recursive: true });
+  vi.stubEnv('HOME', home);
+  vi.stubEnv('USERPROFILE', home);
+  vi.stubEnv('DORK_HOME', dorkHome);
+  vi.stubEnv('DORKOS_TEST_RUNTIME', 'true');
+  vi.stubEnv('CLAUDE_CONFIG_DIR', join(home, '.claude'));
+  initConfigManager(dorkHome);
+});
+afterAll(() => {
+  vi.unstubAllEnvs();
+  rmSync(REAL_ROOT, { recursive: true, force: true });
+});
+
+beforeEach(() => {
+  rooms = createRoomSubsystem({ db: world.db });
+  setRoomService(rooms.service);
+  const line = rooms.service.connectTurnLine(world.record.line);
+  setRoomSlotSeat(line.slots);
+  disconnect = line.disconnect;
+});
+afterEach(() => {
+  rooms.service.dispose();
+  disconnect();
+});
+
+function newChannel() {
+  const viewer = viewerOf(rooms.service, rooms.authors.localHuman().id);
+  return rooms.service.createRoom(
+    { kind: 'channel', title: 'Orchard', agentPaths: [ANA.home], members: [] },
+    viewer
+  );
+}
+
+function allocation(id: string) {
+  return world.db
+    .select()
+    .from(sessionBirthAllocations)
+    .where(eq(sessionBirthAllocations.sessionId, id))
+    .get();
+}
+
+function metadata(id: string) {
+  return world.db.select().from(sessionMetadata).where(eq(sessionMetadata.sessionId, id)).get();
+}
+
+function pendingSeat(roomId: string, authorId: string) {
+  const id = rooms.store.getRoomSession(roomId, authorId);
+  if (id === null) throw new Error('Expected the new room seat');
+  const seat = world.db.select().from(roomSessions).where(eq(roomSessions.sessionId, id)).get();
+  expect(seat).toBeDefined();
+  expect(allocation(id)).toMatchObject({
+    sessionId: id,
+    sourceKind: 'internal',
+    createdAt: seat!.createdAt,
+    internalSource: {
+      kind: 'room-seat',
+      roomId,
+      authorId,
+      boundSessionId: id,
+      seatCreatedAt: seat!.createdAt,
+    },
+  });
+  expect(metadata(id)).toBeUndefined();
+  return id;
+}
+
+function expectBound(id: string, origin: 'interactive' | 'room') {
+  expect(metadata(id)).toMatchObject({
+    sessionId: id,
+    runtime: world.runtime.type,
+    agentPath: ANA.home,
+    launchOrigin: origin,
+    modelLaunchState: 'pending-v1',
+  });
+  expect(allocation(id)).toBeUndefined();
+  expect(world.runtime.sendMessage.mock.calls.filter(([sentId]) => sentId === id)).toHaveLength(1);
+}
+
+it('opens Direct on its own seat and hands its draft to a different fresh room seat', async () => {
+  const { authors, store, service } = rooms;
+  const agents = createAgentLookup(world.db);
+  wireDirectChats({ authors, store, rooms: service, turns: world.record.port });
+  const server = target.mount(
+    honoGroupListener([
+      {
+        path: '/api/direct-chats',
+        routes: createDirectChatRoutes(() => ({
+          getByPath: (path) => agents.byPath(path) ?? undefined,
+        })),
+      },
+      {
+        path: '/api/sessions',
+        routes: createSessionRoutes({
+          roomSessionPlace: world.place,
+          turns: { handOver: handOverTurn, port: turnPort },
+        }),
+      },
+    ])
+  );
+  const open = () => request(server).post('/api/direct-chats').send({ agentPath: ANA.home });
+  const opened = await open();
+  expect(opened.status).toBe(200);
+  const author = authors.resolveAgent(ANA.home, 'Ana');
+  const caller = pendingSeat(opened.body.roomId, author.id);
+  expect(opened.body.sessionId).toBe(caller);
+  expect((await open()).body).toEqual(opened.body);
+  world.runtime.withScenarios([
+    async function* () {
+      yield { type: 'text_delta', data: { text: 'The orchard update is ready.' } };
+      yield { type: 'done', data: {} };
+    },
+    world.script,
+  ]);
+  const sent = await request(server).post(`/api/sessions/${caller}/messages`).send({
+    content: 'Prepare an orchard update',
+    create: true,
+    cwd: ANA.home,
+  });
+  expect(sent.status).toBe(202);
+  expect(sent.body.sessionId).toBe(caller);
+  await vi.waitFor(() => expect(world.record.port.list(caller)[0]?.ending).toBe('completed'));
+  expectBound(caller, 'interactive');
+
+  const channel = newChannel();
+  service.handoffs.initializeDurable(() => {});
+  const accepted = service.handoffs.handOff({
+    callerSessionId: caller,
+    author,
+    roomId: channel.id,
+    text: 'The orchard is ready.',
+    verbatim: false,
+  });
+  let seat: string;
+  try {
+    seat = pendingSeat(channel.id, author.id);
+    const receipt = await accepted;
+    expect(receipt).toMatchObject({ handedOff: true, handoffId: expect.any(String) });
+    const stored = store.handoffOutbox.readOwned(String(receipt.handoffId), author.id);
+    expect(decodeHandoffEnvelope(stored!.envelopeJson)).toMatchObject({
+      source: { callerSessionId: caller },
+      seat: { roomId: channel.id, authorId: author.id, sessionId: seat, canonicalSessionId: seat },
+    });
+  } finally {
+    await service.handoffs.idle();
+  }
+  expect(seat).not.toBe(caller);
+  expectBound(seat, 'room');
+  expectBound(caller, 'interactive');
+  expect(world.runtime.sendMessage).toHaveBeenCalledTimes(2);
+});
+
+it('uses the new seat for the welcome-back offer after the agent posts its status', async () => {
+  const channel = newChannel();
+  const author = rooms.authors.resolveAgent(ANA.home, 'Ana');
+  const entry = postAs(rooms.service, channel.id, {
+    authorId: author.id,
+    text: 'I sorted the orchard notes.',
+  });
+  expect(rooms.store.getRoomSession(channel.id, author.id)).toBeNull();
+  const offer = rooms.service.askAside({
+    roomId: channel.id,
+    authorId: author.id,
+    aboutEntryId: entry.id,
+    prompt: 'Is there a next step?',
+  });
+  let seat: string;
+  try {
+    seat = pendingSeat(channel.id, author.id);
+  } finally {
+    await offer;
+  }
+  expectBound(seat, 'room');
+  expect(world.runtime.sendMessage).toHaveBeenCalledTimes(1);
+});
