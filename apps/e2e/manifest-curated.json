@@ -185,7 +185,7 @@
         "releaseStep POLLS the step route: it answers released:false until the scenario has actually reached the barrier, and firing a step blind drops it, leaving the turn waiting on a barrier nobody releases again.",
         "The Stop case uses a scenario with NO self-ending path, so 'the turn stopped' is a claim about Stop rather than about elapsed time; its text past the barrier is unreachable unless the turn kept running.",
         "A turn BLOCKED on an approval offers no Stop at all \u2014 the card replaces the composer. The runtime handles the interrupt correctly (unit-pinned); the UI has no affordance, so the spec pins that instead. See GOTCHAS.",
-        "Subagent blocks are DROPPED on settle, not collapsed \u2014 assert toHaveCount(0); data-status='complete' exists only briefly before the history rebuild. And a subagent's description is on screen twice while running (block + task bar), so scope getByText to the block.",
+        "After the turn ends, reload the chat and check the same completed subagent cards in the saved transcript. The description appears both in the card and in the task bar while running, so scope the assertion to the card.",
         "The todos fixture must number tasks '1','2','3': the client's reducer discards the id on a create and assigns its own counter, so updates with any other id are silently dropped and the count never moves.",
         "Negative assertions use toHaveCount(0), not not.toContainText: an interrupted turn can leave no history, the transcript unmounts for the empty state, and not.toContainText then errors on a missing element.",
         "Stability: --repeat-each=3 --workers=1, 36/36 across both modules; full chromium-mock project 45/45."
