@@ -19,7 +19,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { links } from '@dorkos/shared/links';
+// Release Publish loads this checkout with plain Node before its dependencies are built.
+import { links } from '../../../shared/src/links.ts';
 
 /** The gate script, from the same checkout as this file. */
 export const RELEASE_GATE_SCRIPT = fileURLToPath(
@@ -69,7 +70,7 @@ export function releaseGateEnv(
 }
 
 /**
- * The first uncommitted change to the gate script or this folder in the
+ * The first uncommitted change to the gate or its repository pin in the
  * checkout at `root`, or an empty string when there is none. The gate that runs
  * must be the one that was committed and reviewed.
  *
@@ -85,6 +86,7 @@ export function uncommittedGateChange(root: string): string {
         '--',
         'scripts/release-gate.sh',
         'packages/cli/scripts/release-gate',
+        'packages/shared/src/links.ts',
       ],
       { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }
     )
