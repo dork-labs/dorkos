@@ -8,6 +8,10 @@
 import type { CanvasChannelDocEventsContext } from '@dorkos/shared/canvas-channel-schemas';
 import type { ProtectedHandoffCarry } from '@dorkos/shared/turn-start-carries';
 import type { AdditionalContext } from '@dorkos/shared/additional-context';
+import type { AgentRuntime, TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
+import { resolveCeilingLevel } from '@dorkos/shared/permission-semantics';
+import { withKeptCeiling } from '../message-dispatcher/carried-limits.js';
+import type { DispatchSessionMessageOpts } from './launch-session.js';
 import { appendDocEventsContext } from '../context-assembler.js';
 import type { TriggerTurnOpts } from '../trigger-turn.js';
 import { joinProtectedHandoffCarry } from './dispatch-options.js';
@@ -41,6 +45,26 @@ export interface ProtectedTurnOpts {
  */
 export function isProtectedTurn(opts: Pick<TriggerTurnOpts, 'protectedTurn'>): boolean {
   return opts.protectedTurn !== undefined;
+}
+
+/**
+ * A notification's approval grants at most the receiving runtime's default.
+ * Keep that as a concrete owner bound. The chosen-level check sets stranger
+ * holds aside, and the notification already carries its own outsider mark.
+ */
+export function launchPermissionLimit(
+  opts: Pick<DispatchSessionMessageOpts, 'turnOptions' | 'origin' | 'permissionCeiling'>,
+  runtime: AgentRuntime
+): { permissionCeiling?: TurnPermissionCeiling } {
+  const ceiling = opts.permissionCeiling;
+  if (!opts.turnOptions?.protectedTurn || opts.origin.kind !== 'connector-event') {
+    return ceiling === undefined ? {} : { permissionCeiling: ceiling };
+  }
+  if (Array.isArray(ceiling) && ceiling.length === 0) {
+    throw new Error('Empty current ceiling is unsupported for service notifications.');
+  }
+  const bound = resolveCeilingLevel(runtime.getCapabilities().permissionModes, 'runtime-default');
+  return { permissionCeiling: withKeptCeiling(ceiling, bound) };
 }
 
 /**

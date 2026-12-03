@@ -145,7 +145,6 @@ async function fixture(destination: 'room' | 'channel' = 'room') {
     resolve: async () => undefined,
     bind: async () => {},
     current: () => false,
-    holdsSeedMode: () => true,
   };
   const sessions = new ConnectorEventSessionSourceAdapter(
     subscriptions,

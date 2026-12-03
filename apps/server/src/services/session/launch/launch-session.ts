@@ -57,6 +57,7 @@ import {
   type LaunchPlaceRefusalCode,
   type SessionLauncher,
 } from './launch-caller.js';
+import { launchPermissionLimit } from './protected-launch.js';
 import { chooseRuntimeForNewSession } from './launch-runtime.js';
 import { auditLaunched, auditRefusedLaunch } from './launch-audit.js';
 import {
@@ -137,7 +138,7 @@ export interface DispatchSessionMessageOpts {
   runId?: string;
   wordsAtSource?: true;
   /**
-   * The loosest level this first turn may run at. Passed straight through;
+   * The loosest level this turn may use. A protected notification also keeps its default cap.
    * `MessageOpts.permissionCeiling` is the authority on what it means. Sent by
    * `session_start` when the calling turn read an outsider's words, so the new
    * session's turn is recorded as one that did (spec `trusted-by-default-flip`
@@ -734,9 +735,7 @@ async function launchSessionMessage(
       // until the native rungs land (P4). The receipt says which it was.
       ...(disposition ? { disposition } : {}),
       ...(unattended ? { unattended: true } : {}),
-      ...(opts.permissionCeiling !== undefined
-        ? { permissionCeiling: opts.permissionCeiling }
-        : {}),
+      ...launchPermissionLimit(opts, runtime),
       ...(opts.continuationHold ? { continuationHold: true as const } : {}),
       ...(opts.carriedMarks?.outsider === true
         ? { carriedMarks: { outsider: true as const } }
