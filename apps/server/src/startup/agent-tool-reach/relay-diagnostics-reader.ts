@@ -5,7 +5,7 @@ import type {
   ConnectorRuntimePrincipalPort,
   ServerPrincipalProof,
 } from '../../services/core/connections-lease/index.js';
-import { RELAY_TRACE_TOOL_NAMES } from '../../services/core/tool-names/tool-names.js';
+import { RELAY_TRACE_TOOL_NAMES } from '@dorkos/shared/relay-schemas';
 import type { ReadRelayDiagnostics } from '../../services/runtimes/connector-tools.js';
 
 const LIST_DEADLINE_MS = 1_000;

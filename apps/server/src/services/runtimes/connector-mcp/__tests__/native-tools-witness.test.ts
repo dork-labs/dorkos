@@ -14,7 +14,8 @@ import {
   LOOPBACK_HIDDEN_TOOL_NAMES,
   loopbackHiddenToolNames,
 } from '../../../../startup/agent-tool-reach/loopback-hidden-tools.js';
-import { dorkosToolNameFor, RELAY_TRACE_TOOL_NAMES } from '../../../core/tool-names/tool-names.js';
+import { RELAY_TRACE_TOOL_NAMES } from '@dorkos/shared/relay-schemas';
+import { dorkosToolNameFor } from '../../../core/tool-names/tool-names.js';
 import { testHome } from '../../../core/agent-identity/__tests__/agent-home-fixture.js';
 import { buildCodexAgentContext } from '../../codex/agent-context.js';
 import { AccountsAccessContext } from '../../shared/accounts-access-context.js';

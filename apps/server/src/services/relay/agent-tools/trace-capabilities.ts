@@ -24,8 +24,10 @@
  * @module services/relay/agent-tools/trace-capabilities
  */
 import { z } from 'zod';
-import { DeliveryMetricsSchema } from '@dorkos/shared/relay-schemas';
-import { RELAY_TRACE_TOOL_NAMES } from '../../core/tool-names/tool-names.js';
+import {
+  DeliveryMetricsSchema,
+  RELAY_TRACE_TOOL_NAMES as TRACE_TOOL_NAMES,
+} from '@dorkos/shared/relay-schemas';
 import {
   CapabilityToolError,
   defineCapability,
@@ -40,8 +42,9 @@ import {
   traceToolHandlers,
 } from './trace-tools.js';
 
-/** The trace group's MCP names. */
-export const TRACE_TOOL_NAMES = RELAY_TRACE_TOOL_NAMES;
+export { TRACE_TOOL_NAMES };
+
+const [GET_TRACE, GET_METRICS] = TRACE_TOOL_NAMES;
 
 /** What a call answers when the registry was composed without the tool deps. */
 const NOTHING_WIRED = 'The DorkOS tools are still starting on this server.';
@@ -63,7 +66,7 @@ async function runTool(
   if (!tools) throw new CapabilityToolError({ error: NOTHING_WIRED });
   const handlers = traceToolHandlers(tools);
   const envelope =
-    name === 'relay_get_trace'
+    name === GET_TRACE
       ? await handlers.relay_get_trace(input as { messageId: string })
       : await handlers.relay_get_metrics();
   return unwrapMcpEnvelope(envelope);
@@ -99,8 +102,8 @@ export const relayTraceAgentToolsDomain: CapabilityDomain = {
       input: z.object(GET_TRACE_INPUT),
       output: z.unknown(),
       // Needs the local token on the login-off `/mcp` server (`GUARDED_READ_ONLY_TOOL_NAMES`).
-      surfaces: { mcp: surfaceOf('relay_get_trace') },
-      invoke: (deps, input) => runTool(deps, 'relay_get_trace', input),
+      surfaces: { mcp: surfaceOf(GET_TRACE) },
+      invoke: (deps, input) => runTool(deps, GET_TRACE, input),
     }),
     defineCapability({
       id: 'relay.get_metrics',
@@ -115,10 +118,10 @@ export const relayTraceAgentToolsDomain: CapabilityDomain = {
       output: DeliveryMetricsSchema,
       surfaces: {
         // Tokenless on the login-off `/mcp` server, as the legacy list had it: counts only.
-        mcp: { ...surfaceOf('relay_get_metrics'), readOnlyCarveOut: true, structuredOutput: true },
+        mcp: { ...surfaceOf(GET_METRICS), readOnlyCarveOut: true, structuredOutput: true },
       },
       invoke: (deps, input) =>
-        runTool(deps, 'relay_get_metrics', input) as Promise<z.infer<typeof DeliveryMetricsSchema>>,
+        runTool(deps, GET_METRICS, input) as Promise<z.infer<typeof DeliveryMetricsSchema>>,
     }),
   ],
 };

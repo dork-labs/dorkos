@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(runtimes): expose Relay delivery tools across runtimes (DOR-5644)'
+  - 'fix(relay): keep tool names with their shared contract'
 ---
 
 ### Added

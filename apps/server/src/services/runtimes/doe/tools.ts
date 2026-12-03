@@ -22,10 +22,8 @@ import { turnProtectedRoots } from '../shared/policy/turn-protected-roots.js';
 import { assembleDoeMcp } from './mcp.js';
 import { assembleDoeResources } from './resources.js';
 import { buildDoeContextParts } from './context.js';
-import {
-  DORKOS_MCP_SERVER_NAME,
-  RELAY_TRACE_TOOL_NAMES,
-} from '../../core/tool-names/tool-names.js';
+import { RELAY_TRACE_TOOL_NAMES } from '@dorkos/shared/relay-schemas';
+import { DORKOS_MCP_SERVER_NAME } from '../../core/tool-names/tool-names.js';
 import {
   chooseTrims,
   dorkosContextBudget,

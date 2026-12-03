@@ -105,9 +105,6 @@ export function mcpToolNameFor(
   return `mcp__${clean(server)}__${clean(tool)}`;
 }
 
-/** The delivery diagnostics exposed together on the DorkOS tool server. */
-export const RELAY_TRACE_TOOL_NAMES = ['relay_get_trace', 'relay_get_metrics'] as const;
-
 /**
  * Spell a `dorkos` server tool the way one runtime's model has to call it; a
  * bare name in prose is a name the model cannot call (DOR-1292).

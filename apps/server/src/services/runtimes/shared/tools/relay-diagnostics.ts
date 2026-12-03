@@ -1,4 +1,5 @@
-import { dorkosToolNameFor, RELAY_TRACE_TOOL_NAMES } from '../../../core/tool-names/tool-names.js';
+import { RELAY_TRACE_TOOL_NAMES } from '@dorkos/shared/relay-schemas';
+import { dorkosToolNameFor } from '../../../core/tool-names/tool-names.js';
 
 type RelayDiagnosticsRuntime = 'codex' | 'opencode' | 'doe';
 const empty: ReadonlySet<string> = new Set();
