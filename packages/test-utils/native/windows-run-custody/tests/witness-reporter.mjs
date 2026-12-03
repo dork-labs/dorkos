@@ -65,6 +65,35 @@ export function readWitnessArchitecture(arch, nodeVersion, nativeOutput) {
   throw new Error('Windows fixture architecture does not support the requested witness coverage');
 }
 
+function provesSingleProcess(row) {
+  const observer = row?.observer;
+  const terminal = row?.terminal;
+  const participants = [row?.ownerPid, row?.target?.pid, observer?.pid];
+  return (
+    participants.every((pid) => Number.isSafeInteger(pid) && pid > 0) &&
+    new Set(participants).size === 3 &&
+    row.confirmed?.length === 2 &&
+    row.confirmed[0] === 'main' &&
+    row.confirmed[1] === 'scope' &&
+    row.channelsClosed === true &&
+    row.stdoutClosed === true &&
+    row.ordinary === 'finished' &&
+    terminal?.kind === 'terminal' &&
+    terminal.outcome === 'completed' &&
+    terminal.acquired === true &&
+    terminal.resumed === true &&
+    terminal.joined === true &&
+    terminal.error === 0 &&
+    terminal.cleanupError === 0 &&
+    terminal.code === 37 &&
+    observer.heldPid === row.target.pid &&
+    observer.echoAfterHold === true &&
+    observer.code === terminal.code &&
+    observer.exit?.[0] === 0 &&
+    observer.exit[1] === null
+  );
+}
+
 function provesObservation(name, observation) {
   if (!observation) return false;
   const [suite, scenario] = name.split(': ');
@@ -91,7 +120,9 @@ function provesObservation(name, observation) {
       terminal.cleanupError === 0 &&
       ownersJoined &&
       (scenario === 'normal-stdio-exit'
-        ? terminal.outcome === 'completed' && terminal.code === 37
+        ? terminal.outcome === 'completed' &&
+          terminal.code === 37 &&
+          provesSingleProcess(observation.singleProcess)
         : terminal.outcome === 'stopped' &&
           terminal.code === 1223 &&
           observation.ordinary === 'finished')
