@@ -3,17 +3,19 @@ import {
   BINDING_TOOL_NAMES,
   dorkosToolNameFor,
   RELAY_SETTINGS_TOOL_NAMES,
+  TASKS_AGENT_TOOL_NAMES,
 } from '../../../core/tool-names/tool-names.js';
 
-type RelayToolRuntime = 'codex' | 'opencode' | 'doe';
+type AgentToolRuntime = 'codex' | 'opencode' | 'doe';
 const empty: ReadonlySet<string> = new Set();
 
-/** Relay tool names eligible for prompt guidance, subject to the current turn's actual tool list. */
-export const RELAY_PROMPT_TOOL_NAMES = [
+/** DorkOS tool names eligible for prompt guidance, subject to the current turn's actual tool list. */
+export const AGENT_PROMPT_TOOL_NAMES = [
   ...RELAY_TRACE_TOOL_NAMES,
   ...RELAY_MESSAGE_TOOL_NAMES,
   ...RELAY_SETTINGS_TOOL_NAMES,
   ...BINDING_TOOL_NAMES,
+  ...TASKS_AGENT_TOOL_NAMES,
 ];
 
 const settingsGuidance = {
@@ -30,9 +32,18 @@ const routeGuidance = {
   binding_list_sessions: 'List active chats for a route',
 } satisfies Record<(typeof BINDING_TOOL_NAMES)[number], string>;
 
+const scheduleGuidance = {
+  tasks_list: 'List schedules',
+  tasks_create: 'Create a schedule',
+  tasks_update: 'Change a schedule',
+  tasks_delete: 'Delete a schedule',
+  tasks_get_run_history: 'Check recent schedule runs',
+} satisfies Record<(typeof TASKS_AGENT_TOOL_NAMES)[number], string>;
+
 function renderGroup(
-  tag: 'delivery_diagnostics' | 'relay_messaging' | 'chat_connections' | 'chat_routes',
-  runtime: RelayToolRuntime,
+  tag:
+    'delivery_diagnostics' | 'relay_messaging' | 'chat_connections' | 'chat_routes' | 'schedules',
+  runtime: AgentToolRuntime,
   lines: string[]
 ): string {
   if (lines.length === 0) return '';
@@ -41,12 +52,12 @@ function renderGroup(
 }
 
 /**
- * Name only the Relay tools actually offered to this turn by DorkOS.
+ * Name only the agent tools actually offered to this turn by DorkOS.
  * @param runtime - The runtime whose tool names the model will see.
  * @param listed - The registered names this turn can discover.
  */
-export function renderRelayToolGuidance(
-  runtime: RelayToolRuntime,
+export function renderAgentToolGuidance(
+  runtime: AgentToolRuntime,
   listed: ReadonlySet<string> = empty
 ): string {
   const [trace, metrics] = RELAY_TRACE_TOOL_NAMES;
@@ -73,17 +84,17 @@ export function renderRelayToolGuidance(
       `${dorkosToolNameFor(runtime, notify)} sends a note through a linked chat or a DorkOS direct message.`
     );
   }
-  const settings = RELAY_SETTINGS_TOOL_NAMES.filter((name) => listed.has(name)).map(
-    (name) => `${settingsGuidance[name]} with ${dorkosToolNameFor(runtime, name)}.`
-  );
-  const routes = BINDING_TOOL_NAMES.filter((name) => listed.has(name)).map(
-    (name) => `${routeGuidance[name]} with ${dorkosToolNameFor(runtime, name)}.`
-  );
+  function actions(guidance: Record<string, string>) {
+    return Object.entries(guidance)
+      .filter(([name]) => listed.has(name))
+      .map(([name, action]) => `${action} with ${dorkosToolNameFor(runtime, name)}.`);
+  }
   return [
     renderGroup('delivery_diagnostics', runtime, diagnostics),
     renderGroup('relay_messaging', runtime, messaging),
-    renderGroup('chat_connections', runtime, settings),
-    renderGroup('chat_routes', runtime, routes),
+    renderGroup('chat_connections', runtime, actions(settingsGuidance)),
+    renderGroup('chat_routes', runtime, actions(routeGuidance)),
+    renderGroup('schedules', runtime, actions(scheduleGuidance)),
   ]
     .filter(Boolean)
     .join('\n\n');

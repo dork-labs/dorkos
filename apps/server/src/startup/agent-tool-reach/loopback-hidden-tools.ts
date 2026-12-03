@@ -7,12 +7,13 @@
  *
  * @module startup/agent-tool-reach/loopback-hidden-tools
  */
-import { TASKS_AGENT_TOOL_NAMES } from '../../services/tasks/agent-tools/task-agent-capabilities.js';
+import { isTasksEnabled } from '../../services/tasks/task-state.js';
 import { CORE_AGENT_TOOL_NAMES } from '../../services/core/operator/agent-tools/core-agent-capabilities.js';
 import { RELAY_MESSAGE_TOOL_NAMES, RELAY_TRACE_TOOL_NAMES } from '@dorkos/shared/relay-schemas';
 import {
   BINDING_TOOL_NAMES,
   RELAY_SETTINGS_TOOL_NAMES,
+  TASKS_AGENT_TOOL_NAMES,
 } from '../../services/core/tool-names/tool-names.js';
 import { MESH_AGENT_TOOL_NAMES } from '../../services/mesh/agent-tools/mesh-agent-capabilities.js';
 import {
@@ -25,8 +26,6 @@ import { START_SPIN_OFF_TOOL_NAMES } from '../../services/core/operator/agent-to
 
 /** Tool names hidden from the loopback runtimes until each group's C12 step. */
 const CONVERTED_TOOLS_STILL_HIDDEN: readonly string[] = [
-  // The tasks tools until C12d (C9a).
-  ...TASKS_AGENT_TOOL_NAMES,
   // The four core tools until C12a.
   ...CORE_AGENT_TOOL_NAMES,
 
@@ -43,18 +42,20 @@ const CONVERTED_TOOLS_STILL_HIDDEN: readonly string[] = [
   ...START_SPIN_OFF_TOOL_NAMES,
 ];
 
-/** The hidden list for loopback clients outside the native Relay rollout. */
+const WITHOUT_SCHEDULES = [...CONVERTED_TOOLS_STILL_HIDDEN, ...TASKS_AGENT_TOOL_NAMES];
+
+/** The hidden list for loopback clients outside the native tool rollout. */
 export const LOOPBACK_HIDDEN_TOOL_NAMES: readonly string[] = [
-  ...CONVERTED_TOOLS_STILL_HIDDEN,
+  ...WITHOUT_SCHEDULES,
   ...RELAY_MESSAGE_TOOL_NAMES,
   ...RELAY_SETTINGS_TOOL_NAMES,
   ...RELAY_TRACE_TOOL_NAMES,
   ...BINDING_TOOL_NAMES,
 ];
 
-/** Show these Relay groups only to the three supported native runtimes. */
+/** Native chats get the Relay groups and, when its service is ready, Schedules. */
 export function loopbackHiddenToolNames(runtime: string | undefined): readonly string[] {
-  return runtime === 'codex' || runtime === 'opencode' || runtime === 'doe'
-    ? CONVERTED_TOOLS_STILL_HIDDEN
-    : LOOPBACK_HIDDEN_TOOL_NAMES;
+  if (runtime !== 'codex' && runtime !== 'opencode' && runtime !== 'doe')
+    return LOOPBACK_HIDDEN_TOOL_NAMES;
+  return isTasksEnabled() ? CONVERTED_TOOLS_STILL_HIDDEN : WITHOUT_SCHEDULES;
 }

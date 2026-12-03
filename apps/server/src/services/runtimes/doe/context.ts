@@ -4,7 +4,7 @@ import { CONTEXT_TAG } from '@dorkos/shared/additional-context';
 import type { MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { AgentHome } from '@dorkos/shared/agent-facts';
 import { buildAgentContextAppend } from '../shared/agent-context.js';
-import { renderRelayToolGuidance } from '../shared/tools/relay-tool-guidance.js';
+import { renderAgentToolGuidance } from '../shared/tools/agent-tool-guidance.js';
 import type { AgentContextSource } from '../shared/source/agent-context-source.js';
 import { buildRoomToolsBlock } from '../shared/room-tools-context.js';
 import { formatAccountsAccess } from '../shared/accounts-access-context.js';
@@ -108,8 +108,8 @@ export interface DoeContextOptions {
   plainTextRoomReply?: boolean;
   hostConnected: boolean;
   agentToAgent?: boolean;
-  /** The Relay tools discovered on this turn’s DorkOS MCP server. */
-  offeredRelayTools?: ReadonlySet<string>;
+  /** The DorkOS tools discovered on this turn’s DorkOS MCP server. */
+  offeredAgentTools?: ReadonlySet<string>;
   /** Where the facts are read from; only the context viewer passes one. */
   source?: AgentContextSource;
 }
@@ -172,7 +172,7 @@ export async function buildDoeContextParts(options: DoeContextOptions): Promise<
     },
     {
       block: 'dorkos_tool_schemas',
-      text: options.hostConnected ? renderRelayToolGuidance('doe', options.offeredRelayTools) : '',
+      text: options.hostConnected ? renderAgentToolGuidance('doe', options.offeredAgentTools) : '',
     },
     { block: null, text: options.opts?.systemPromptAppend ?? '' },
     ...(options.opts?.additionalContext ?? []).map((entry) => ({

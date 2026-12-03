@@ -42,7 +42,7 @@ export interface DorkosMcpInjection {
   /** Complete turn-bound runtime header set; never partial. */
   headers: Record<string, string>;
   /** In-process guidance derived from the current turn's tool list. */
-  offeredRelayTools?: ConnectorRuntimeMcpInjection['offeredRelayTools'];
+  offeredAgentTools?: ConnectorRuntimeMcpInjection['offeredAgentTools'];
 }
 
 /** Whether this instance would inject the `dorkos` server for a directory. */
@@ -104,6 +104,6 @@ export async function resolveDorkosMcpInjection(
   return {
     url: runtimeTools.agentToolsUrl,
     headers: runtimeTools.headers,
-    ...(runtimeTools.offeredRelayTools && { offeredRelayTools: runtimeTools.offeredRelayTools }),
+    ...(runtimeTools.offeredAgentTools && { offeredAgentTools: runtimeTools.offeredAgentTools }),
   };
 }

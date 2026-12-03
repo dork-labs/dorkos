@@ -146,17 +146,17 @@ export function connectorInjectionForTurn(
   binding: OpenConnectorTurnResult,
   { runtime, cwd, signal }: Pick<OpenConnectorTurnRequest, 'runtime' | 'cwd' | 'signal'>
 ): ConnectorRuntimeMcpInjection {
-  const { readOfferedRelayTools } = tools;
+  const { readOfferedAgentTools } = tools;
   let listed: Promise<ReadonlySet<string>> | undefined;
   return {
     url: tools.listenerUrl,
     agentToolsUrl: tools.agentToolsUrl,
     headers: connectorRuntimeHeaders({ bearer: binding.bearer, runtime, canonicalCwd: cwd }),
-    ...(readOfferedRelayTools && {
-      offeredRelayTools: () =>
+    ...(readOfferedAgentTools && {
+      offeredAgentTools: () =>
         signal.aborted
           ? Promise.resolve(new Set<string>())
-          : (listed ??= readOfferedRelayTools({
+          : (listed ??= readOfferedAgentTools({
               bearer: binding.bearer,
               bindingId: binding.bindingId,
               expectedRuntime: runtime,
