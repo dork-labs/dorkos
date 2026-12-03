@@ -27,7 +27,7 @@ import type {
   RuntimeMoveUnavailable,
 } from '@dorkos/shared/chat-links';
 import { validateBoundaryOrDorkHome } from '../../../lib/boundary.js';
-import type { Db } from '@dorkos/db';
+import type { DbTransaction } from '@dorkos/db';
 import type { SessionSettings } from '@dorkos/shared/schemas';
 import type { RuntimeRegistry } from '../../core/runtime-registry.js';
 import { resolveSessionCwdOrNull } from '../resolution/resolve-read-cwd.js';
@@ -154,7 +154,7 @@ export interface RuntimeMovePorts {
    * (`carryMovedChatMarks`). Called inside the move's transaction; throws when
    * the hold cannot be written.
    */
-  carryMarks: (from: string, to: string) => void;
+  carryMarks: (tx: DbTransaction, from: string, to: string) => void;
   /** This computer's runtimes and their session records (`runtimeRegistry`). */
   registry: Pick<
     RuntimeRegistry,
@@ -166,8 +166,8 @@ export interface RuntimeMovePorts {
     | 'listRuntimes'
     | 'resolveForSession'
   >;
-  /** Write a chat's settings row on `db` (`writeSessionSettings`). */
-  writeSettings: (db: Db, sessionId: string, settings: SessionSettings) => void;
+  /** Save the new chat's carried settings in the move's transaction (`writeContinuationSettings`). */
+  writeSettings: (tx: DbTransaction, sessionId: string, settings: SessionSettings) => void;
 }
 
 let ports: RuntimeMovePorts | undefined;
@@ -315,12 +315,12 @@ async function forkChat(
       createdBy: opts.by,
       seed,
     },
-    (db) => {
-      space.writeSettings(db, newId, settings);
+    (tx) => {
+      space.writeSettings(tx, newId, settings);
       // The seed carries the old chat's words, strangers' included: the new
       // chat starts with every mark the old one carries, and its saved hold,
       // with the link. If they cannot be carried, no link is kept.
-      space.carryMarks(sessionId, newId);
+      space.carryMarks(tx, sessionId, newId);
     }
   );
   return newId;

@@ -28,7 +28,12 @@ const SENDABLE: AddressFacts = {
   roomsWired: true,
 };
 
-function move(from: string, to: string, why: 'account_out' | 'person' = 'account_out'): void {
+function move(
+  from: string,
+  to: string,
+  why: 'account_out' | 'person' = 'account_out',
+  firstSave: Parameters<ChatLinkStore['saveMove']>[1] = () => {}
+): void {
   minute += 1;
   links.saveMove(
     {
@@ -41,7 +46,7 @@ function move(from: string, to: string, why: 'account_out' | 'person' = 'account
       createdBy: why === 'person' ? 'person-1' : null,
       seed: null,
     },
-    () => {}
+    firstSave
   );
 }
 
@@ -138,8 +143,9 @@ describe('through the facts startup hands it (`describeSessionFor`)', () => {
   let db: Db;
   let rooms: Pick<RoomSessionPlacePort, 'roomFor'> | undefined;
 
-  function chat(sessionId: string): void {
-    db.insert(sessionMetadata)
+  function chat(sessionId: string, writer: Pick<Db, 'insert'> = db): void {
+    writer
+      .insert(sessionMetadata)
       .values({
         sessionId,
         runtime: 'claude-code',
@@ -166,8 +172,7 @@ describe('through the facts startup hands it (`describeSessionFor`)', () => {
     links = new ChatLinkStore(db);
     runtimeRegistry.setDb(db);
     chat('chat-a');
-    chat('chat-b');
-    move('chat-a', 'chat-b');
+    move('chat-a', 'chat-b', 'account_out', (tx) => chat('chat-b', tx));
   });
 
   it('follows into a chat no room answers for', async () => {

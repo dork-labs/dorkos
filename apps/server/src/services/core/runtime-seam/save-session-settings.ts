@@ -1,10 +1,42 @@
 /** Explicit settings writes and their optional scoped synchronous publication edge. */
-import { sessionMetadata, type Db } from '@dorkos/db';
+import { sessionMetadata, type Db, type DbTransaction } from '@dorkos/db';
 import type { SessionSettings } from '@dorkos/shared/types';
 import { readDraftSource, updatePersonDraftSettings } from './person-draft-settings.js';
 import { pickSettings } from './session-metadata-columns.js';
 import { PreparedSettingsWriteError, preparedSettingsWrite } from './prepared-settings-write.js';
 import { withSessionBirthWrite, type SessionBirthWriteContext } from './session-birth-write.js';
+
+function upsertSettings(
+  tx: DbTransaction,
+  sessionId: string,
+  patch: ReturnType<typeof pickSettings>,
+  birth: { readonly modelLaunchState?: 'pending-v1' }
+) {
+  if (readDraftSource(tx, sessionId)) throw new PreparedSettingsWriteError();
+  return tx
+    .insert(sessionMetadata)
+    .values({
+      sessionId,
+      // The first turn, rather than its saved settings, binds the runtime.
+      runtime: null,
+      createdAt: new Date().toISOString(),
+      ...patch,
+      ...birth,
+    })
+    .onConflictDoUpdate({ target: sessionMetadata.sessionId, set: patch })
+    .run();
+}
+
+/** Write the settings the owner carried into a fresh destination under its link transaction. */
+export function writeContinuationSettings(
+  tx: DbTransaction,
+  sessionId: string,
+  settings: SessionSettings
+): void {
+  const patch = pickSettings(settings);
+  if (Object.keys(patch).length === 0) return;
+  upsertSettings(tx, sessionId, patch, { modelLaunchState: 'pending-v1' });
+}
 
 /** Persist the explicit patch, then publish a scoped owner only after its standalone commit. */
 export function writeSessionSettings(
@@ -39,20 +71,7 @@ export function writeSessionSettings(
         source,
         (tx, insertBirth) => {
           prepared?.assertCurrent();
-          if (readDraftSource(tx, sessionId)) throw new PreparedSettingsWriteError();
-          const result = tx
-            .insert(sessionMetadata)
-            .values({
-              sessionId,
-              // No owner: a preference chosen in a picker is not a binding.
-              runtime: null,
-              createdAt: new Date().toISOString(),
-              ...patch,
-              ...insertBirth,
-            })
-            // Update only the explicitly selected settings.
-            .onConflictDoUpdate({ target: sessionMetadata.sessionId, set: patch })
-            .run();
+          const result = upsertSettings(tx, sessionId, patch, insertBirth);
           if (roomSeatSettings) {
             if (result.changes !== 1) throw new PreparedSettingsWriteError();
             prepared.assertCurrent();
