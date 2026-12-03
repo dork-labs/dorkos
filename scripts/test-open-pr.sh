@@ -84,11 +84,13 @@ export OPEN_PR_TSX="$tmp/bin/tsx-minimal"
 export GH_LOG="$tmp/gh.log" GH_STATE="$tmp/gh-state"
 
 # --- the throwaway origin -----------------------------------------------------
+fragment=changelog/unreleased/261120-000001-seed.md
 git init -q --bare -b main "$tmp/origin.git"
 git clone -q "$tmp/origin.git" "$tmp/seed" 2>/dev/null
 (
   cd "$tmp/seed" || exit 1
-  mkdir -p apps/server/src/routes
+  mkdir -p apps/server/src/routes changelog/unreleased
+  echo "Existing release note" >"$fragment"
   echo seed >README.md
   echo 'export {};' >apps/server/src/routes/old.ts
   git add -A && git commit -qm 'chore: seed' && git push -q origin main
@@ -99,7 +101,7 @@ n=0
 work=""
 
 # branch <subject> <path>... : a fresh clone on topic branch `topic`, one
-# commit touching each path (a path `a=>b` renames a to b), pushed.
+# commit touching each path (`-a` deletes a, `a=>b` renames a to b), pushed.
 branch() {
   local subject=$1 path
   shift
@@ -111,6 +113,7 @@ branch() {
     git checkout -qb topic
     for path in "$@"; do
       case "$path" in
+        -*) git rm -q -- "${path#-}" ;;
         *=\>*)
           mkdir -p "$(dirname "${path#*=>}")"
           git mv "${path%%=>*}" "${path#*=>}"
@@ -180,25 +183,22 @@ open --extra-label review:deep
 check '--extra-label review:deep raises light' 'review:deep' "$(labels)"
 
 # --- skip-changelog ----------------------------------------------------------
-branch 'docs: guide' contributing/guide.md
-open
-check 'docs only takes skip-changelog' 'review:light,skip-changelog' "$(labels)"
+check_auto_labels() {
+  branch "${@:2}"
+  open
+  check "automatic labels for ${*:2}" "$1" "$(labels)"
+}
+check_auto_labels review:light,skip-changelog 'docs: guide' contributing/guide.md
+check_auto_labels review:deep,skip-changelog 'ci: tweak' .github/workflows/x.yml
+check_auto_labels review:light,skip-changelog 'test(server): cover' apps/server/src/services/widgets/__tests__/a.test.ts
+check_auto_labels review:light,skip-changelog 'chore(ci): ledger' ci/ledger/261120-000000-x.md
+check_auto_labels review:light,skip-changelog 'chore: repair existing fragment' "$fragment"
+check_auto_labels review:light 'docs: guide' contributing/guide.md changelog/unreleased/261120-000007-x.md
+check_auto_labels review:light 'docs: rename' contributing/guide.md "$fragment=>changelog/unreleased/261120-000007-x.md"
 
-branch 'ci: tweak' .github/workflows/x.yml
-open
-check 'CI only takes skip-changelog (and .github is deep)' 'review:deep,skip-changelog' "$(labels)"
-
-branch 'test(server): cover' apps/server/src/services/widgets/__tests__/a.test.ts
-open
-check 'tests only take skip-changelog' 'review:light,skip-changelog' "$(labels)"
-
-branch 'chore(ci): ledger' ci/ledger/261120-000000-x.md
-open
-check 'a ledger entry only takes skip-changelog' 'review:light,skip-changelog' "$(labels)"
-
-branch 'docs: guide' contributing/guide.md changelog/unreleased/261120-000007-x.md
-open
-check 'a fragment means no skip-changelog' 'review:light' "$(labels)"
+branch 'chore(release): compile changelog' VERSION CHANGELOG.md "-$fragment"
+open --extra-label skip-changelog
+check 'a release that consumes a fragment opens with skip-changelog' 'review:light,skip-changelog' "$(labels)"
 
 branch 'fix(ci): tweak' scripts/x.sh
 open
