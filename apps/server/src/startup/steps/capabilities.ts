@@ -47,7 +47,7 @@ import {
   agentRuntimeCallerFacts,
 } from '../../services/runtimes/connector-mcp/index.js';
 import { agentScopedPrincipals } from '../agent-tool-reach/agent-scoped-principals.js';
-import { scheduleHistoryTurns } from '../agent-tool-reach/task-tool-reach.js';
+import { nativeToolTurns } from '../agent-tool-reach/native-tool-turns.js';
 import { createConnectorRuntimeMcpServer } from '../../services/connectors/execution/runtime-mcp-server.js';
 import { resolveToolVisibilityFor } from '../../services/runtimes/shared/permission-tool-filter.js';
 import { compactionToolsHiddenFor } from '../../services/session/agent-compaction/compaction-capabilities.js';
@@ -230,7 +230,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       // The default agent's writer, on `/api/config/agents/defaultAgent` on every server (DOR-4978).
       defaultAgentDeps: { write: writeDefaultAgent },
       ...(refs.mcpToolDeps && { operatorDeps: refs.mcpToolDeps }),
-      ...(connectorRuntimePrincipals && scheduleHistoryTurns(connectorRuntimePrincipals)),
+      ...(connectorRuntimePrincipals && nativeToolTurns(connectorRuntimePrincipals)),
       ...(refs.marketplaceMcpDeps && { marketplaceDeps: refs.marketplaceMcpDeps }),
       // Ordinary MCP surfaces expose only provider-neutral discovery. Private
       // account management stays in owner routes, while exact operation calls

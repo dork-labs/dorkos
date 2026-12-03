@@ -93,22 +93,16 @@ const UNKNOWN_CALLER_MESSAGE =
  * In session, the session's identity anchor; on the external `/mcp` server, the
  * agent the request's token names. `undefined` when neither names one.
  *
- * The other three fields come from the chat the call is made from, in session
- * only, and only from server-bound state — never from the tool's input, a
- * header or a token:
+ * Chat fields come only from server-bound state.
  *
  * - `sessionId` is who the new chat says started it.
- * - `permissionMode` is that chat's LIVE mode, the ceiling of what it may
- *   start. Absent when the live session object has none; the stored row is
- *   asked next.
- * - `runtime` is the runtime that chat runs on, whose declared modes give the
- *   ceiling its meaning.
+ * - `permissionMode` is its live ceiling. Claude Code can fall back to its stored row.
+ * - `runtime` gives the mode its meaning.
  * - `neverAsks` is whether that chat is SET to "Never ask", which a stricter
  *   ceiling can hide from its live mode.
  *
- * Only the in-session server's own frozen facts (`sessionTurnFacts`) supply them; the external
- * server, `/invoke` and `dorkos call` produce none: no chat, so the caller is held to the agent's
- * own Files & commands stop, or to its runtime's `act` stop when it has none (Security S2).
+ * Native callers must retain the same current turn and mode until handover.
+ * The external server and operators without a chat keep the agent's own stop.
  */
 export type SessionStartCallerResolver = () =>
   | {
@@ -118,6 +112,8 @@ export type SessionStartCallerResolver = () =>
       runtime?: string;
       neverAsks?: boolean;
       chosenFull?: boolean;
+      /** Confirm the pinned turn still owns this decision just before effects. */
+      assertCurrent?: () => Promise<void>;
       /** Whether the gate decided the call on a permission other than Allowed (its own view). */
       raisedCard?: boolean;
       /** DorkOS starts this chat with nobody there: the work queue (DOR-3703, MUST-G). */
@@ -165,6 +161,7 @@ function callerOf(
 ):
   | (CallerAgent & {
       chat: CallingChat | null;
+      assertCurrent?: () => Promise<void>;
       raisedCard?: boolean;
       unattended: boolean;
       permissionCeiling?: import('@dorkos/shared/agent-runtime').TurnPermissionLevel;
@@ -189,6 +186,7 @@ function callerOf(
     ...(agent.displayName ? { displayName: agent.displayName } : {}),
     ...(resolved.raisedCard !== undefined ? { raisedCard: resolved.raisedCard } : {}),
     unattended: resolved.unattended === true,
+    assertCurrent: resolved.assertCurrent,
     permissionCeiling: resolved.permissionCeiling,
     chat: inChat
       ? {
@@ -354,6 +352,7 @@ function createSessionStartHandler(
       !parentTakesMessages &&
       getRoomSeatReports()?.holdsSeat(parentChatId) === true;
     const reportBack = args.reportBack !== 'off' && (parentTakesMessages || parentIsRoomSeat);
+    if (caller.assertCurrent) await caller.assertCurrent();
     const claimed = reserveChatStart(services, {
       sessionId,
       parentSessionId: parentChatId,
@@ -463,6 +462,7 @@ function createSessionStartHandler(
     // `trusted-by-default-flip` §4.7).
     let answer: Awaited<ReturnType<typeof startSpinOffTurn>>;
     try {
+      if (caller.assertCurrent) await caller.assertCurrent();
       answer = await startSpinOffTurn(
         {
           sessionId,
