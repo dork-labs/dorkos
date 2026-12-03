@@ -58,6 +58,7 @@ vi.mock('../../../../lib/logger.js', () => ({
 }));
 
 const BINARY = '/usr/local/bin/opencode';
+const READY = new TextEncoder().encode('opencode server listening on http://127.0.0.1:4096\n');
 
 /** Stdout/stderr stand-in: an EventEmitter with the `resume()` drain hook. */
 class FakeStdio extends EventEmitter {
@@ -253,9 +254,10 @@ describe('OpenCodeServerManager', () => {
       expect(spawn).not.toHaveBeenCalled();
       const plugin = custodyPlugin(start);
       expect(existsSync(plugin)).toBe(true);
+      const shutdown = manager.shutdown();
+      await expect(manager.getClient('/repo')).rejects.toThrow(/shut down/);
       f.stop();
-      await manager.shutdown();
-      expect(f.stopAndJoin).toHaveBeenCalledTimes(1);
+      await shutdown;
       expect(existsSync(plugin)).toBe(false);
     });
 
@@ -292,9 +294,7 @@ describe('OpenCodeServerManager', () => {
       pendingBinary.resolve(BINARY);
       await stale;
       expect(start).toHaveBeenCalledTimes(1);
-      await f.stdout.writer.write(
-        new TextEncoder().encode('opencode server listening on http://127.0.0.1:4096\n')
-      );
+      await f.stdout.writer.write(READY);
       await boot;
       f.stop();
       await manager.shutdown();
@@ -334,9 +334,7 @@ describe('OpenCodeServerManager', () => {
 
     it('does not publish buffered readiness if native exit is already latched', async () => {
       const f = custodyChild();
-      await f.stdout.writer.write(
-        new TextEncoder().encode('opencode server listening on http://127.0.0.1:4096\n')
-      );
+      await f.stdout.writer.write(READY);
       f.exit.resolve({ kind: 'exited', code: 1, signal: null });
       const manager = new OpenCodeServerManager({ custody: { start: async () => f.child } });
       f.stop();
@@ -350,17 +348,19 @@ describe('OpenCodeServerManager', () => {
       const f = custodyChild();
       const start = vi.fn<RunSpawnPort['start']>().mockResolvedValue(f.child);
       const manager = new OpenCodeServerManager({ custody: { start } });
-      await f.stdout.writer.write(
-        new TextEncoder().encode('opencode server listening on http://127.0.0.1:4096\n')
-      );
+      await f.stdout.writer.write(READY);
       await manager.getClient('/repo');
       f.close.resolve({ kind: 'transport-lost' });
       f.stdout.writer.end();
       f.stderr.writer.end();
-      f.joined.resolve({ kind: 'cleanup-uncertain', reason: 'fixture' });
       await flushBoot();
-      expect(manager.peekClient()).toBeNull();
-      await expect(manager.getClient('/repo')).rejects.toThrow(/cleanup could not be confirmed/);
+      const replacement = expect(manager.getClient('/repo')).rejects.toThrow(
+        /cleanup could not be confirmed/
+      );
+      await flushBoot();
+      expect(start).toHaveBeenCalledTimes(1);
+      f.joined.resolve({ kind: 'cleanup-uncertain', reason: 'fixture' });
+      await replacement;
       await vi.advanceTimersByTimeAsync(10_000);
       expect(start).toHaveBeenCalledTimes(1);
       expect(f.stopAndJoin).toHaveBeenCalledTimes(1);

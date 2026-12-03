@@ -17,7 +17,11 @@ export async function shutdownRuntimes(
     // Later index.ts cleanup still owns remote commands, observers and server authority.
     logger.warn('[Computer] shutdown stop unconfirmed', { reason: 'shutdown', code: 'stop-threw' });
   }
-  await openCodeServerManager.shutdown();
+  try {
+    await openCodeServerManager.shutdown();
+  } catch {
+    logger.warn('[OpenCode] sidecar shutdown could not be confirmed');
+  }
   await codexAppServerPool.shutdown(reason);
   await creditsRelay?.close();
   await shutdownSessionPumps();

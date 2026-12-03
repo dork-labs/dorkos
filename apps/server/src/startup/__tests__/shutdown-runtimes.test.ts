@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest';
 const order = vi.hoisted(() => [] as string[]);
 const stopCodex = vi.hoisted(() => vi.fn());
+const stopOpenCode = vi.hoisted(() => vi.fn());
 const warn = vi.hoisted(() => vi.fn());
 vi.mock('../computers.js', () => ({
   shutdownComputers: async () => {
@@ -13,6 +14,7 @@ vi.mock('../../services/runtimes/opencode/index.js', () => ({
   openCodeServerManager: {
     shutdown: async () => {
       order.push('opencode');
+      stopOpenCode();
     },
   },
 }));
@@ -48,4 +50,14 @@ it('continues host cleanup in existing order without exposing computer errors', 
 it('carries reset authority removal to the Codex pool', async () => {
   await shutdownRuntimes(null, 'authority');
   expect(stopCodex).toHaveBeenLastCalledWith('authority');
+});
+
+it('continues shutdown when the OpenCode owner cannot confirm retirement', async () => {
+  order.length = 0;
+  stopOpenCode.mockImplementationOnce(() => {
+    throw new Error('Synthetic retirement failure');
+  });
+  await expect(shutdownRuntimes(null)).resolves.toBeUndefined();
+  expect(order).toEqual(['computer', 'opencode', 'codex', 'pumps']);
+  expect(warn).toHaveBeenCalledWith('[OpenCode] sidecar shutdown could not be confirmed');
 });
