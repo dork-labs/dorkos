@@ -10,6 +10,7 @@
  */
 import { commandOf, withNested } from '../../claude-code/shell-guard/shell-command.js';
 import { expandVariables } from '../../claude-code/shell-guard/shell-expansion.js';
+import { FILLED } from '../../claude-code/shell-guard/shell-substitution.js';
 import { parseShell } from '../../claude-code/shell-guard/shell-words.js';
 import { expandTilde } from '../../../../lib/boundary.js';
 import { segmentFetches } from './shell-network-commands.js';
@@ -96,8 +97,9 @@ export function shellFileFetches(text: string, args: readonly string[]): boolean
           const word = expandVariables(opened, home, vars) ?? opened;
           words.push(word);
           const assigned = ASSIGNMENT.exec(word);
-          // Only a value written here: `X=$(…)` arrives empty, and stays unknown.
-          if (setting && assigned) vars[assigned[1]!] = assigned[2];
+          // Only a value written here: `X=$(…)` holds the output's stand-in, and stays unknown.
+          if (setting && assigned && assigned[2]!.includes(FILLED)) delete vars[assigned[1]!];
+          else if (setting && assigned) vars[assigned[1]!] = assigned[2];
           else setting = round === 0 && SETTERS.has(word);
         }
       }

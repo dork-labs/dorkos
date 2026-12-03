@@ -525,7 +525,7 @@ export function writtenWords(segment: ShellSegment, previous?: ShellSegment): Wr
       written.push(...words.map((word) => ({ ...plain(word), takes: taken.includes(word) })));
     }
   }
-  const outputFlags = OUTPUT_FLAGS[verb] ?? [];
+  const outputFlags = OUTPUT_FLAGS[verb === 'mv' ? 'cp' : verb] ?? [];
   args.forEach((arg, i) => {
     if (outputFlags.includes(args[i - 1] ?? '')) written.push(plain(arg));
     for (const flag of outputFlags) {
@@ -566,7 +566,7 @@ function namesLanding(source: string, word: string): string[] {
  * @param roots - This launch's folders.
  */
 export function shellWriteVerdict(command: string, roots: ShellGuardRoots): ShellWriteVerdict {
-  if (command.length > MAX_COMMAND) return 'unreadable';
+  if (command.length > MAX_COMMAND || /[\uE000-\uF8FF]/.test(command)) return 'unreadable';
   const full = roots.full === true;
   const cookieStores = cookieStoreRules(roots, spellings, full);
   const open = roots.openHome ? spellings(roots.openHome) : [];
