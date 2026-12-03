@@ -42,7 +42,11 @@ export interface ConnectorEventSessionTargetPort {
     agentId: string
   ): Promise<ConnectorEventSessionOrigin | undefined>;
   /** Persist only the fresh local UUID/runtime binding, never invoke a runtime or send content. */
-  bind(sessionId: string, origin: ConnectorEventSessionOrigin): Promise<void>;
+  bind(
+    sessionId: string,
+    origin: ConnectorEventSessionOrigin,
+    keepChat: (tx: DbTransaction) => boolean
+  ): Promise<void>;
   /** Synchronous current identity and exact persisted session binding check. */
   current(
     owner: ConnectorOwnerAuthority,
@@ -303,19 +307,29 @@ export class ConnectorEventSessionSourceAdapter implements PrivateSessionMessage
     // an event may only join a chat that still holds the seed, never one whose
     // mode the owner raised for their own turns.
     const kept = readChatSession(this.subscriptions.db, scope.subscriptionId);
-    const reuse =
-      kept !== undefined &&
-      this.target.current(owner, kept, origin) &&
-      this.target.holdsSeedMode(kept);
+    const reusable = (id: string) =>
+      this.target.current(owner, id, origin) && this.target.holdsSeedMode(id);
+    const reuse = kept !== undefined && reusable(kept);
     const sessionId = reuse ? kept : randomUUID();
-    if (!reuse) await this.target.bind(sessionId, origin);
-    const current = this.claimScope(this.row(ref.inboxId), ref, this.now());
-    if (
-      stableStringify(current) !== stableStringify(scope) ||
-      !this.target.current(owner, sessionId, origin)
-    )
+    const assertCurrent = () => {
+      const current = this.claimScope(this.row(ref.inboxId), ref, this.now());
+      if (stableStringify(current) !== stableStringify(scope) || !reusable(sessionId))
+        this.refuse('event_target_changed');
+    };
+    if (!reuse) {
+      // After registry defaults resolve, commit the still-current subscription
+      // and the new chat together. A competing preparation keeps its winner.
+      await this.target.bind(sessionId, origin, (tx) => {
+        if (kept !== undefined && reusable(kept)) this.refuse('event_target_changed');
+        if (!keepChatSession(tx, scope.subscriptionId, sessionId, kept))
+          this.refuse('event_target_changed');
+        assertCurrent();
+        return true;
+      });
+    }
+    assertCurrent();
+    if (readChatSession(this.subscriptions.db, scope.subscriptionId) !== sessionId)
       this.refuse('event_target_changed');
-    if (!reuse) keepChatSession(this.subscriptions.db, scope.subscriptionId, sessionId);
     this.targets.set(this.key(ref), {
       ref,
       sessionId,

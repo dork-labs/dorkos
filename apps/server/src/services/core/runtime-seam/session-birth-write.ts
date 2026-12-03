@@ -20,7 +20,7 @@ import {
 } from '@dorkos/db';
 import { chatClientId } from '@dorkos/shared/chat-client-id';
 import type { RoomSeatSource } from '@dorkos/shared/turn-chat-box';
-import { primaryOf } from '../../session/resolution/session-key-registry.js';
+import { primaryOf, queueKeyOf } from '../../session/resolution/session-key-registry.js';
 
 /** The exact pending source for a newly inserted room seat (`RoomSeatSource`). */
 export type RoomSeatBirthWriteContext = RoomSeatSource;
@@ -81,6 +81,20 @@ export type SessionBirthWriteContext = {
     }
   | RoomSeatBirthWriteContext
 );
+
+/** Refuse a fresh birth at an alias or an ID already attached to a runtime session. */
+export function assertFreshSessionBirthKey(tx: DbTransaction, sessionId: string): void {
+  if (
+    primaryOf(sessionId) !== sessionId ||
+    queueKeyOf(sessionId) !== sessionId ||
+    tx
+      .select({ id: sessionNativeBindings.sessionId })
+      .from(sessionNativeBindings)
+      .where(eq(sessionNativeBindings.sessionId, sessionId))
+      .get()
+  )
+    throw new SessionBirthWriteError('metadata');
+}
 
 /** Copy prepared facts before an await, retaining trusted synchronous owner readers. */
 export function snapshotSessionBirth(context: SessionBirthWriteContext | undefined) {
