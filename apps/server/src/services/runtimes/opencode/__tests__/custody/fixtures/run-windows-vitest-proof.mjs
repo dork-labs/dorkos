@@ -1,0 +1,301 @@
+/** Observe disposable owner connections from the stock Windows Vitest entry points. */
+import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
+import { execFileSync, spawn } from 'node:child_process';
+import console from 'node:console';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { delimiter, dirname, isAbsolute, join } from 'node:path';
+import process from 'node:process';
+import { setTimeout as wait } from 'node:timers/promises';
+import { fileURLToPath, pathToFileURL, URL } from 'node:url';
+import { startFixtureObserver } from './windows-vitest-owner.mjs';
+
+const gateCase = 'provides only cloneable custody metadata to the actual server project worker';
+const ownerCase =
+  'opens a separate disposable owner channel through the stock Windows Vitest broker';
+const observedFile = 'src/services/runtimes/opencode/__tests__/custody/vitest-project.test.ts';
+
+async function until(check, deadline, description) {
+  while (Date.now() < deadline) {
+    const value = await check();
+    if (value !== undefined) return value;
+    await wait(25);
+  }
+  throw new Error(`Timed out waiting for ${description}`);
+}
+
+async function receipt(root, filename) {
+  let bytes;
+  try {
+    bytes = await readFile(join(root, filename));
+  } catch (error) {
+    if (error.code === 'ENOENT') return undefined;
+    throw error;
+  }
+  assert.ok(bytes.length <= 64 * 1024, 'Fixture receipt exceeded its size bound');
+  return JSON.parse(bytes);
+}
+
+function fixtureEnvironment(root) {
+  const environment = {
+    PATH: [
+      dirname(process.execPath),
+      join(process.env.SystemRoot ?? 'C:\\Windows', 'System32'),
+    ].join(delimiter),
+    HOME: root,
+    USERPROFILE: root,
+    TEMP: root,
+    TMP: root,
+    TMPDIR: root,
+    DORK_HOME: join(root, '.dork'),
+    CLAUDE_CONFIG_DIR: join(root, '.claude'),
+    DORKOS_TEST_RUNTIME: 'true',
+  };
+  for (const name of ['SystemRoot', 'WINDIR', 'ComSpec', 'PATHEXT', 'SystemDrive'])
+    if (process.env[name] !== undefined) environment[name] = process.env[name];
+  return environment;
+}
+
+function ownedRunner(cwd, args, environment) {
+  const log = { stdout: Buffer.alloc(0), stderr: Buffer.alloc(0) };
+  const child = spawn(process.execPath, args, {
+    cwd,
+    env: environment,
+    shell: false,
+    windowsHide: true,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  for (const name of ['stdout', 'stderr']) {
+    child[name].on('data', (chunk) => {
+      const available = 32 * 1024 - log[name].length;
+      if (available > 0) log[name] = Buffer.concat([log[name], chunk.subarray(0, available)]);
+    });
+  }
+  let exit;
+  let closed = false;
+  let error;
+  child.once('error', (value) => {
+    error = value;
+  });
+  child.once('exit', (code, signal) => {
+    exit = { code, signal };
+  });
+  child.once('close', () => {
+    closed = true;
+  });
+  return {
+    child,
+    log,
+    exit() {
+      if (error) throw error;
+      return exit;
+    },
+    closed: () => (closed ? true : undefined),
+  };
+}
+
+function sameWorker(receipt, worker) {
+  assert.equal(receipt.pid, worker.pid);
+  assert.equal(receipt.parentPid, worker.parentPid);
+}
+
+function checkPass(report, testName) {
+  assert.ok(report, 'Missing Vitest case report');
+  assert.equal(report.success, true);
+  assert.equal(report.numPassedTests, 1);
+  const passed = report.testResults.flatMap((file) =>
+    file.assertionResults.filter((test) => test.status === 'passed').map((test) => test.title)
+  );
+  assert.deepEqual(passed, [testName]);
+}
+
+function connectedOwners(events, mainPid) {
+  const [main, scope] = events;
+  assert.equal(main?.kind, 'connected');
+  assert.equal(main?.role, 'main');
+  assert.equal(main.pid, mainPid);
+  assert.equal(scope?.kind, 'connected');
+  assert.equal(scope?.role, 'scope');
+  assert.equal(scope.parentPid, main.pid);
+  assert.notEqual(scope.pid, main.pid);
+  assert.equal(scope.endpointId, main.endpointId);
+  return { main, scope };
+}
+
+/** Own a single fixture process and join the exact observer facts for its selected case. */
+export async function runOwnerCase({ cwd, args, mode, directory, manifestSha256 }) {
+  assert.ok(['declined', 'main', 'scope'].includes(mode));
+  const root = await mkdtemp(join(tmpdir(), 'dorkos-vitest-owners-'));
+  const deadline = Date.now() + 90_000;
+  const events = [];
+  let observer;
+  let runner;
+  let completed = false;
+  try {
+    observer = await startFixtureObserver((fact) => {
+      const mainAlive =
+        runner !== undefined && runner.child.exitCode === null && runner.child.signalCode === null;
+      events.push({ ...fact, mainAlive, observedAt: Date.now() });
+    });
+    const holdWorkerMs = mode === 'main' ? 12_000 : undefined;
+    const reportPath = join(root, 'vitest-report.json');
+    const environment = {
+      ...fixtureEnvironment(root),
+      DORKOS_TEST_WINDOWS_VITEST_CUSTODY_PROOF: JSON.stringify({
+        directory,
+        manifestSha256,
+        observerPort: observer.port,
+        holdWorkerMs,
+      }),
+    };
+    const testName = mode === 'declined' ? gateCase : ownerCase;
+    runner = ownedRunner(
+      cwd,
+      [...args, `--testNamePattern=^${testName}$`, `--outputFile=${reportPath}`],
+      environment
+    );
+    let workerHeld;
+    let workerExit;
+    if (mode === 'main') {
+      workerHeld = await until(
+        async () => {
+          const exit = runner.exit();
+          if (exit) throw new Error('Fixture main exited before the worker hold');
+          return receipt(root, 'worker-held.json');
+        },
+        deadline,
+        'the worker hold'
+      );
+      const { scope } = connectedOwners(events, runner.child.pid);
+      sameWorker(workerHeld, scope);
+      assert.equal(events.length, 2, 'Both owners must still be connected');
+      const { stopAt } = workerHeld;
+      assert.ok(Number.isSafeInteger(stopAt));
+      assert.ok(stopAt > Date.now() && stopAt <= Date.now() + holdWorkerMs);
+      assert.equal(runner.child.kill(), true, 'Could not end the owned fixture main');
+      const firstClose = await until(() => events[2], stopAt, 'main close while scope is held');
+      assert.equal(firstClose.role, 'main');
+      assert.ok(firstClose.observedAt < stopAt);
+      workerExit = await until(
+        () => receipt(root, 'worker-exit.json'),
+        stopAt + 8_000,
+        'worker exit receipt'
+      );
+      sameWorker(workerExit, scope);
+      assert.ok(Number.isInteger(workerExit.code));
+      assert.ok(workerExit.completedAt >= stopAt);
+      await until(() => events[3], stopAt + 8_000, 'scope close');
+    }
+
+    const result = await until(() => runner.exit(), deadline, 'the owned Vitest exit');
+    await until(() => runner.closed(), deadline, 'the owned stdio close');
+    if (mode === 'main') {
+      assert.ok(result.code !== 0 || result.signal !== null);
+    } else {
+      assert.deepEqual(result, { code: 0, signal: null });
+      checkPass(await receipt(root, 'vitest-report.json'), testName);
+    }
+    const sequence = events.map(({ kind, role }) => `${kind}:${role}`);
+    if (mode === 'declined') {
+      assert.deepEqual(sequence, []);
+    } else {
+      const { main, scope } = connectedOwners(events, runner.child.pid);
+      const [, , firstClose, secondClose] = events;
+      assert.ok(events.every((fact) => fact.endpointId === main.endpointId));
+      assert.deepEqual(
+        sequence,
+        mode === 'main'
+          ? ['connected:main', 'connected:scope', 'closed:main', 'closed:scope']
+          : ['connected:main', 'connected:scope', 'closed:scope', 'closed:main']
+      );
+      assert.equal(firstClose.pid, mode === 'main' ? main.pid : scope.pid);
+      assert.equal(secondClose.pid, mode === 'main' ? scope.pid : main.pid);
+      if (mode === 'scope') assert.equal(firstClose.mainAlive, true);
+    }
+    completed = true;
+    return { mode, testName, mainPid: runner.child.pid, result, events, workerHeld, workerExit };
+  } finally {
+    if (runner && !runner.closed()) {
+      if (runner.child.exitCode === null && runner.child.signalCode === null) runner.child.kill();
+      await until(() => runner.closed(), Date.now() + 4_000, 'fixture stdio cleanup').catch(
+        () => undefined
+      );
+    }
+    await observer?.close();
+    if (completed) {
+      await rm(root, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+    } else {
+      if (runner) {
+        for (const [name, bytes] of Object.entries(runner.log)) {
+          await writeFile(join(root, name + '.log'), bytes, { flag: 'wx' });
+          if (bytes.length > 0)
+            console.error(`Vitest ${name}: ${JSON.stringify(bytes.toString())}`);
+        }
+      }
+      console.error(`Windows Vitest fixture evidence retained at ${root}`);
+    }
+  }
+}
+
+async function main() {
+  const [directory, manifestSha256] = process.argv.slice(2);
+  if (
+    process.platform !== 'win32' ||
+    !directory ||
+    !isAbsolute(directory) ||
+    !/^[a-f0-9]{64}$/.test(manifestSha256)
+  )
+    throw new Error(
+      'Windows Vitest proof requires an absolute prepared directory and its manifest digest'
+    );
+  const server = fileURLToPath(new URL('../../../../../../../', import.meta.url));
+  const root = join(server, '..', '..');
+  const require = createRequire(import.meta.url);
+  const vitest = join(dirname(require.resolve('vitest/package.json')), 'vitest.mjs');
+  const source = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+  execFileSync('git', ['diff', '--quiet', 'HEAD'], { cwd: root });
+  const sharedArgs = [
+    vitest,
+    'run',
+    '--pool=forks',
+    '--maxWorkers=1',
+    '--retry=0',
+    '--reporter=json',
+  ];
+  const failures = [];
+  for (const [entry, cwd, entryArgs] of [
+    ['root', root, ['--project=server', 'apps/server/' + observedFile]],
+    ['direct', server, ['--config=vitest.config.ts', observedFile]],
+  ]) {
+    try {
+      for (const mode of ['declined', 'main', 'scope']) {
+        const result = await runOwnerCase({
+          mode,
+          cwd,
+          args: [...sharedArgs, ...entryArgs],
+          directory,
+          manifestSha256,
+        });
+        console.log(
+          JSON.stringify({
+            version: 1,
+            source,
+            manifestSha256,
+            node: process.version,
+            arch: process.arch,
+            entry,
+            ...result,
+          })
+        );
+      }
+    } catch (error) {
+      failures.push(error);
+      console.error(`Stock Windows Vitest ${entry} failed: ${error.message}`);
+    }
+  }
+  if (failures.length) throw new AggregateError(failures, 'Stock Windows Vitest proof failed');
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) await main();

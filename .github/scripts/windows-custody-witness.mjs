@@ -259,6 +259,42 @@ async function inboxWitness(temporary, evidence) {
   await writeFile(join(evidence, 'receipt.json'), JSON.stringify(observed, null, 2) + '\n', {
     flag: 'wx',
   });
+  return prepared;
+}
+
+async function stockVitestWitness(temporary, evidence, sourceCommit) {
+  const { directory, manifestSha256 } = await inboxWitness(temporary, evidence);
+  const result = await child(
+    resolve(
+      'apps/server/src/services/runtimes/opencode/__tests__/custody/fixtures/run-windows-vitest-proof.mjs'
+    ),
+    [directory, manifestSha256],
+    evidence,
+    'stock-vitest'
+  );
+  if (result.error) {
+    process.stderr.write(result.stderr);
+    throw result.error;
+  }
+
+  const expected = new Set(
+    ['root', 'direct'].flatMap((entry) =>
+      ['declined', 'main', 'scope'].map((mode) => entry + ':' + mode)
+    )
+  );
+  for (const line of result.stdout.trim().split(/\r?\n/)) {
+    const receipt = JSON.parse(line);
+    if (
+      receipt.version !== 1 ||
+      receipt.source !== sourceCommit ||
+      receipt.manifestSha256 !== manifestSha256 ||
+      receipt.arch !== process.arch ||
+      receipt.node !== process.version ||
+      !expected.delete(receipt.entry + ':' + receipt.mode)
+    )
+      throw new Error('Unexpected stock Windows Vitest receipt');
+  }
+  if (expected.size > 0) throw new Error('Stock Windows Vitest did not record all six cases');
 }
 
 async function main() {
@@ -273,7 +309,8 @@ async function main() {
   if (
     remaining.length ||
     !Object.hasOwn(phases, phase) ||
-    (scope !== undefined && (scope !== 'inbox' || !['x64', 'ia32', 'arm64'].includes(phase)))
+    (scope !== undefined &&
+      (!['inbox', 'vitest'].includes(scope) || !['x64', 'ia32', 'arm64'].includes(phase)))
   ) {
     throw new Error('Choose one Windows custody proof phase');
   }
@@ -316,7 +353,8 @@ async function main() {
     { flag: 'wx' }
   );
 
-  if (scope === 'inbox') await inboxWitness(temporary, evidence);
+  if (scope === 'vitest') await stockVitestWitness(temporary, evidence, sourceCommit);
+  else if (scope === 'inbox') await inboxWitness(temporary, evidence);
   else if (phase === 'prepare') await prepare(evidence);
   else if (phase === 'companion') await prepareCompanion(handoff, evidence);
   else await witness(phase, handoff, evidence);
