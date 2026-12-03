@@ -58,6 +58,12 @@ const EXACT = [
   'N=; echo a > ${N:-${HOME}/nested}.txt',
   'cd sub && echo a > in-sub.txt',
   'echo a > "$(pwd)/here-pwd.txt"',
+  'echo a > $(basename /made/up/b1.txt)',
+  'echo a > "$(basename /made/up/b2/).txt"',
+  'F=/made/up/b3; echo a > "$(basename "$F").txt"',
+  'F=/made/up/b4; echo a > "sub/$(basename $F).txt"',
+  'B=$(basename "/made/up/b5"); echo a > $B.txt',
+  'for f in *.seed; do echo a > "sub/$(basename "$f").out"; done',
 ];
 
 /** Lines the reader must not claim to know, and why. */
@@ -72,6 +78,12 @@ const UNCLEAR: [string, string][] = [
   ['V=sub/; echo a > ${V%/}.txt', 'unmodelled-form'],
   ['cd sub; cd - >/dev/null; echo a > back.txt', 'unclear-folder'],
   ['f() { echo a > "$1"; }; f g.txt', 'unknown-name'],
+  ['echo a > "$(basename /made/up/b6.txt .txt)"', 'substitution'],
+  ['echo a > "$(basename -s .txt /made/up/b7.txt)"', 'substitution'],
+  ['echo a > "$(basename "$(echo b8)")"', 'substitution'],
+  ['basename() { echo b9; }; echo a > "$(basename /x/y)"', 'substitution'],
+  ['F=$(echo b10); echo a > "$(basename "$F")"', 'set-at-run-time'],
+  ['for f in *.seed; do B=$(basename "$f"); echo a > "sub/$B"; done', 'set-at-run-time'],
 ];
 
 let root = '';

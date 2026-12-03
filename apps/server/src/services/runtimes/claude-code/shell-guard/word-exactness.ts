@@ -12,7 +12,8 @@
  *
  * @module services/runtimes/claude-code/shell-guard/word-exactness
  */
-import { closingBrace, KNOWN_OUTPUT, type ShellSegment, type WordFacts } from './shell-words.js';
+import { KNOWN_OUTPUT, mktempPlace, PLAIN_VALUE } from './known-outputs.js';
+import { closingBrace, type ShellSegment, type WordFacts } from './shell-words.js';
 
 /**
  * Why a word isn't read exactly:
@@ -34,6 +35,8 @@ export interface NameState {
   why?: UnclearWhy;
   /** Whether the known value is empty: `maybe` for a list that holds an empty value. */
   empty?: 'yes' | 'no' | 'maybe';
+  /** Every value it can hold, when known: a list's, or the one it was given. */
+  values?: readonly string[];
 }
 
 /**
@@ -72,9 +75,9 @@ export function nameState(
   if (known.runTime.has(name)) return { why: 'set-at-run-time' };
   if (SHELL_OWNED.has(name)) return { why: 'unknown-name' };
   const list = known.lists.get(name);
-  if (list) return { empty: list.includes('') ? 'maybe' : 'no' };
+  if (list) return { empty: list.includes('') ? 'maybe' : 'no', values: list };
   const value = known.vars[name];
-  if (value !== undefined) return { empty: value === '' ? 'yes' : 'no' };
+  if (value !== undefined) return { empty: value === '' ? 'yes' : 'no', values: [value] };
   if (NUMBER_NAMES.has(name)) return { empty: 'no' };
   return { why: 'unknown-name' };
 }
@@ -85,10 +88,22 @@ export interface KnownOutputs {
   date: boolean;
   /** No `mktemp` of the command's own, and no `PATH` set by it. */
   mktemp: boolean;
+  /**
+   * No `TMPDIR` anywhere in the command, so `mktemp`'s temp folder is the same at every point: a
+   * loop, a `declare -n` or a subscript can set it in ways the reader doesn't follow.
+   */
+  tempFolder: boolean;
+  /** No `basename` of the command's own, and no `PATH` set by it. */
+  basename: boolean;
 }
 
 /** None: every `$(…)` is a substitution. */
-const NO_KNOWN_OUTPUTS: KnownOutputs = { date: false, mktemp: false };
+const NO_KNOWN_OUTPUTS: KnownOutputs = {
+  date: false,
+  mktemp: false,
+  tempFolder: false,
+  basename: false,
+};
 
 /**
  * Which known outputs a command leaves as the real programs' own.
@@ -103,7 +118,12 @@ export function knownOutputs(command: string, assigned: ReadonlySet<string>): Kn
     ).test(command);
   const path = assigned.has('PATH');
   const clock = assigned.has('TZ') || [...assigned].some((name) => name.startsWith('LC_'));
-  return { date: !own('date') && !path && !clock, mktemp: !own('mktemp') && !path };
+  return {
+    date: !own('date') && !path && !clock,
+    mktemp: !own('mktemp') && !path,
+    tempFolder: !/\bTMPDIR\b/.test(command),
+    basename: !own('basename') && !path,
+  };
 }
 
 /**
@@ -134,6 +154,41 @@ interface Judge {
   outputs: KnownOutputs;
 }
 
+/**
+ * Whether a {@link KNOWN_OUTPUT} is read without running it, or why its argument isn't. Names in
+ * a `mktemp` or `basename` argument must be exact, never `PWD`, which this reads only as the
+ * folder a word stands in, and hold only a {@link PLAIN_VALUE}: a loop's value is put into the
+ * `$(…)` as written, and a `-` first makes an option. A `mktemp` in the temp folder needs that
+ * folder known: `/tmp` when the shell's environment has none, never an empty one or one the
+ * command sets. A named folder can't be empty.
+ */
+function outputRead(
+  groups: Record<string, string | undefined>,
+  judge: Judge
+): boolean | UnclearWhy {
+  if (groups.date !== undefined) return judge.outputs.date;
+  const text = groups.mktemp ?? groups.base;
+  if (text === undefined) return false;
+  if (groups.mktemp !== undefined) {
+    const place = mktempPlace(groups.mktemp);
+    if (!judge.outputs.mktemp || place === null) return false;
+    const temp = judge.state('TMPDIR');
+    if (place.temp && !judge.outputs.tempFolder) return false;
+    if (place.temp && temp.why !== 'unknown-name' && temp.empty !== 'no') return temp.why ?? false;
+    for (const [, name] of (place.folder ?? '').matchAll(/\$\{?([A-Za-z_]\w*)/g)) {
+      const folder = judge.state(name!);
+      if (!folder.why && folder.empty !== 'no') return false;
+    }
+  } else if (!judge.outputs.basename) return false;
+  for (const [, name] of text.matchAll(/\$\{?([A-Za-z_]\w*)/g)) {
+    if (name === 'PWD') return false;
+    const { why, values } = judge.state(name!);
+    if (why) return why;
+    if (values?.some((value) => !PLAIN_VALUE.test(value))) return false;
+  }
+  return true;
+}
+
 /** {@link wordUnclear} over `word[from, to)`, `depth` defaults deep. */
 function scan(
   word: string,
@@ -160,14 +215,12 @@ function scan(
       }
       KNOWN_OUTPUT.lastIndex = at;
       const known = KNOWN_OUTPUT.exec(word);
-      // `mktemp` names a file in the temp folder, so that folder has to be known too.
-      const reads = known?.groups?.mktemp
-        ? judge.outputs.mktemp && !state('TMPDIR').why
-        : judge.outputs.date;
-      if (known && reads) {
-        at += known[0].length - 1;
+      const read = known ? outputRead(known.groups ?? {}, judge) : false;
+      if (read === true) {
+        at += known![0].length - 1;
         continue;
       }
+      if (read) return read;
       return 'substitution';
     }
     if (next === '{') {

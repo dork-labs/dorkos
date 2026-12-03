@@ -21,6 +21,7 @@ import {
 import { realLocation } from '../tool-gate/held-turn-reads.js';
 import { cookieStoreRules, namesCookieStore, writesCookieStore } from './cookie-store-writes.js';
 import { desktopDataTest } from './desktop-data.js';
+import { MADE_NAME } from './known-outputs.js';
 import { protectedWrites } from './protected-writes.js';
 import { scriptWrites, sqliteOpen } from './script-writes.js';
 import { startingFolder } from './call-folder.js';
@@ -619,6 +620,12 @@ export function shellWriteVerdict(command: string, roots: ShellGuardRoots): Shel
       if (roots.start === null && fromStart && (resolved.relative || pieces)) return 'unreadable';
       for (const target of targets) {
         if (reaches(target, whole) || reaches(realLocation(target), whole)) return 'writes';
+        // A name `mktemp` makes can spell any name its folder holds: judged as the whole folder.
+        const made = target.indexOf(MADE_NAME);
+        const folder = path.dirname(target.slice(0, made + 1));
+        if (made !== -1 && (reaches(folder, true) || reaches(realLocation(folder), true))) {
+          return 'writes';
+        }
         earlier.changed.push(target);
         if (!sources || !isFolder(target)) continue;
         for (const source of sources) {

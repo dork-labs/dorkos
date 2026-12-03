@@ -15,8 +15,8 @@ import {
   pathPieces,
   type ShellSegment,
   type WordFacts,
-  withKnownOutputs,
 } from './shell-words.js';
+import { withKnownOutputs } from './known-outputs.js';
 import {
   factsByWord,
   forList,
@@ -405,8 +405,11 @@ export function readCommand(
     )
   );
   const outputs = knownOutputs(command, assigned);
-  // `mktemp` makes its file in the temp folder; a stand-in there names the same folder.
-  const known = (text: string) => withKnownOutputs(text, vars.TMPDIR ?? '/tmp');
+  // `mktemp` makes its file in the temp folder, `/tmp` when none is set; a stand-in there names
+  // the same folder, which is read only when the command never sets `TMPDIR`. An argument gets
+  // its value as the command has it at that point.
+  const known = (text: string) =>
+    withKnownOutputs(text, vars.TMPDIR || '/tmp', (arg) => expandVariables(arg, where.home, vars));
   // Sticky: once part of the command couldn't be read, nothing about the rest can be trusted. A
   // `cd` that couldn't be opened used to mean "stayed put", which hid a write to a setup file.
   let unreadable = parsed.some((segment) => segment.unreadable);
@@ -433,11 +436,18 @@ export function readCommand(
       const assigned = /^([A-Za-z_]\w*)(\+?)=(.*)$/s.exec(word);
       if (!assigned) continue;
       const [, name, append, raw] = assigned as unknown as [string, string, string, string];
-      const value = expandVariables(known(raw), where.home, vars);
-      if (value === null) {
+      const stood = known(raw);
+      // An argument this can't put in (a loop's name, a space) leaves the name filled at run time.
+      if (stood === null) {
+        runTime.set(name, 'from-substitution');
+        continue;
+      }
+      const values = stood.map((one) => expandVariables(one, where.home, vars));
+      if (values.includes(null)) {
         unreadable = true;
         continue;
       }
+      const value = values[0]!;
       const before = vars[name];
       const own = shiftFacts(segment.wordFacts?.[at], name.length + append.length + 1);
       const why = wordUnclear(raw, own, state, outputs);
@@ -449,10 +459,11 @@ export function readCommand(
             ? 'from-unclear-value'
             : undefined;
       if (setter) runTime.set(name, setter);
-      else if (before !== undefined && before !== value) {
-        // A name given more than one exact value holds one of them at each use: it reads as the
-        // set of them, as a loop's list does.
-        reassigned.set(name, new Set([...(reassigned.get(name) ?? [before]), value]));
+      else if (values.length > 1 || (before !== undefined && before !== value)) {
+        // A name given more than one exact value, or a `$(…)` that can print more than one,
+        // holds one of them at each use: it reads as the set of them, as a loop's list does.
+        const earlier = reassigned.get(name) ?? (before === undefined ? [] : [before]);
+        reassigned.set(name, new Set([...earlier, ...(values as string[])]));
       }
       vars[name] = append ? `${before ?? ''}${value}` : value;
     }
@@ -464,7 +475,9 @@ export function readCommand(
   let folderUnclear = redefinesFolderMoves(command);
   // Nested `for` lists multiply, so what they would build is paid for BEFORE it is built, in bytes
   // as well as strings: 700 bytes once ran the server out of memory.
-  const open = (word: string): string[] | null => {
+  // `unclear`: the word is refused for its own reason, so a `basename` that can't be put in is
+  // left as written, not made unreadable.
+  const open = (word: string, unclear = false): string[] | null => {
     // Every `$NAME` as `${NAME}`, so a list's variable is found by its whole name only.
     let opened = [bracedVariables(word)];
     if (word.includes('$')) {
@@ -494,14 +507,18 @@ export function readCommand(
       if (braces === null) return null;
       for (const piece of braces) {
         if (!budget.spend(piece.length)) return null;
-        // Where the command stands is a relative path, so it follows the `cd`s below.
-        const named = expandVariables(
-          known(piece).replace(/(\$\(pwd\)|\$PWD|\$\{PWD\})\/?/g, './'),
-          where.home,
-          vars
-        );
-        if (named === null) return null;
-        results.push(named);
+        const stood = known(piece) ?? (unclear ? [piece] : null);
+        if (stood === null) return null;
+        for (const spelling of stood) {
+          // Where the command stands is a relative path, so it follows the `cd`s below.
+          const named = expandVariables(
+            spelling.replace(/(\$\(pwd\)|\$PWD|\$\{PWD\})\/?/g, './'),
+            where.home,
+            vars
+          );
+          if (named === null) return null;
+          results.push(named);
+        }
       }
     }
     return results;
@@ -557,7 +574,7 @@ export function readCommand(
       const spelled: string[] = [];
       // An empty word names no path (a redirect to an unquoted `$(…)` is kept empty).
       if (word === '') return { paths: [], ...(unclear ? { unclear } : {}) };
-      const words = open(keptLiteral(word, own));
+      const words = open(keptLiteral(word, own), unclear !== undefined);
       if (words === null) return null;
       const results = new Set<string>();
       for (const opened of words) {
