@@ -41,7 +41,8 @@ import { backgroundEndingWriter } from '../../services/session/chat-messages/sto
 import { backgroundEndingReport } from '../../services/session/turn-cutoff/background-ended.js';
 import { connectBackgroundEndingReporter } from '../../services/runtimes/shared/background/background-endings.js';
 import { setSpinOffTurnPort } from '../../services/session/chat-messages/startup/spin-off-startup.js';
-import { handOverTurn, turnPort } from '../../services/runs/index.js';
+import { getRunRecord, handOverTurn, turnPort } from '../../services/runs/index.js';
+import { continuedRoomRunIsCurrent } from '../../services/runs/effects/move-waiting-run.js';
 import { ChatMessageStore } from '../../services/session/chat-messages/chat-message-store.js';
 import { wireChatRowsPort } from '../space-views.js';
 import { wireTodos } from '../../services/todos/todo-wiring.js';
@@ -170,6 +171,8 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
         runtimeTypeOf: resolveTurnRuntimeType,
         // Read at call time: the room's binding port is wired later in boot.
         pendingSeatBirth: (sessionId) => refs.roomSessionPlacePort?.pendingSeatBirth?.(sessionId),
+        continuedRoomRunIsCurrent: (tx, request) =>
+          continuedRoomRunIsCurrent(tx, getRunRecord()?.store, request),
       },
       // The runtime a chat is bound to, never a default: a protected start's binding (T11b).
       boundRuntimeOf: (sessionId) =>

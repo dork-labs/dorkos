@@ -5,6 +5,7 @@ import {
   agents,
   and,
   authors,
+  chatLinks,
   chatMessages,
   eq,
   roomSessions,
@@ -20,10 +21,18 @@ import {
 } from '@dorkos/db';
 import { chatClientId } from '@dorkos/shared/chat-client-id';
 import type { RoomSeatSource } from '@dorkos/shared/turn-chat-box';
-import { primaryOf } from '../../session/resolution/session-key-registry.js';
+import { primaryOf, queueKeyOf } from '../../session/resolution/session-key-registry.js';
 
 /** The exact pending source for a newly inserted room seat (`RoomSeatSource`). */
 export type RoomSeatBirthWriteContext = RoomSeatSource;
+
+/** The exact saved move, with the room's durable run witness for an automatic room move. */
+export interface ContinuationBirthWriteContext {
+  kind: 'continuation-link';
+  sessionId: string;
+  allocationCreatedAt: string;
+  movedRoomRunIsCurrent?: (tx: DbTransaction) => boolean;
+}
 
 /** The exact scheduled run that reserved its own new chat. */
 export interface TaskRunBirthWriteContext {
@@ -80,10 +89,12 @@ export type SessionBirthWriteContext = {
       targetAgent?: { id: string; path: string };
     }
   | RoomSeatBirthWriteContext
+  | ContinuationBirthWriteContext
 );
 
 /** Copy prepared facts before an await, retaining trusted synchronous owner readers. */
 export function snapshotSessionBirth(context: SessionBirthWriteContext | undefined) {
+  if (context?.kind === 'continuation-link') return { ...context };
   return context?.kind === 'task-run' || context?.kind === 'computer-mint'
     ? { ...context }
     : structuredClone(context);
@@ -103,6 +114,28 @@ export class SessionBirthWriteError extends Error {
     super(`Session birth write refused: ${reason}`);
     this.name = 'SessionBirthWriteError';
   }
+}
+
+function assertContinuationLink(
+  tx: DbTransaction,
+  sessionId: string,
+  context: ContinuationBirthWriteContext
+): void {
+  if (
+    context.sessionId !== sessionId ||
+    primaryOf(sessionId) !== sessionId ||
+    queueKeyOf(sessionId) !== sessionId
+  )
+    throw new SessionBirthWriteError('source');
+  const link = tx.select().from(chatLinks).where(eq(chatLinks.toSessionId, sessionId)).get();
+  if (
+    !link ||
+    link.createdAt !== context.allocationCreatedAt ||
+    (link.why !== 'person' && link.why !== 'account_out') ||
+    (context.movedRoomRunIsCurrent &&
+      (link.why !== 'account_out' || context.movedRoomRunIsCurrent(tx) !== true))
+  )
+    throw new SessionBirthWriteError('source');
 }
 
 /** Re-read location, registration, receipt or seat generation through the caller's existing transaction. */
@@ -208,6 +241,16 @@ function assertSource(
       context.sourceIsCurrent(tx, context) !== true
     )
       throw new SessionBirthWriteError('source');
+    return;
+  }
+  if (context.kind === 'continuation-link') {
+    if (
+      source?.kind !== 'server-mint' ||
+      source.owner !== 'carry-over' ||
+      source.mintedSessionId !== sessionId
+    )
+      throw new SessionBirthWriteError('source');
+    assertContinuationLink(tx, sessionId, context);
     return;
   }
   if (context.kind === 'chat-message') {
@@ -334,6 +377,17 @@ function writeWithin<T>(
     .where(eq(sessionBirthAllocations.sessionId, sessionId))
     .get();
   if (!allocation) {
+    if (prepared?.kind === 'continuation-link') {
+      // Settings and binding can arrive together. Only the first stamps birth.
+      assertContinuationLink(tx, sessionId, prepared);
+      const row = tx
+        .select()
+        .from(sessionMetadata)
+        .where(eq(sessionMetadata.sessionId, sessionId))
+        .get();
+      if (!row?.modelLaunchState) throw new SessionBirthWriteError('context');
+      return runSync(write, tx, {});
+    }
     if (prepared) throw new SessionBirthWriteError('context');
     return runSync(write, tx, {});
   }

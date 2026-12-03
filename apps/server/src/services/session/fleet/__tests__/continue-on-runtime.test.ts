@@ -13,10 +13,21 @@ import { FakeAgentRuntime } from '@dorkos/test-utils';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { RuntimeCapabilities } from '@dorkos/shared/agent-runtime';
 import { initBoundary } from '../../../../lib/boundary.js';
+import { RequiredSessionIdentityError } from '../../../../lib/replay/required-session-identity-error.js';
 import { runtimeRegistry } from '../../../core/runtime-registry.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
 import { CODEX_CAPABILITIES } from '../../../runtimes/codex/runtime-constants.js';
-import { ChatLinkStore, setChatLinkStore } from '../chat-link-store.js';
+import { ChatLinkStore, rekeyChatLinksWithin, setChatLinkStore } from '../chat-link-store.js';
+import { launchBindingSourceArgs } from '../../launch/resolve-chat-place.js';
+import { RequiredLaunchWriteError } from '../../launch/prepare-turn-launch.js';
+import { ownerRow, type RoomLaunchDeps } from '../../turn-port/room-launch.js';
+import { moveDurableSessionIdentity } from '../../turn-identity/durable-rekey.js';
+import { EffectStore } from '../../../runs/effects/effect-store.js';
+import {
+  continueRunInChat,
+  continuedRoomRunIsCurrent,
+} from '../../../runs/effects/move-waiting-run.js';
+import { RunStore } from '../../../runs/run-store.js';
 import { noteTurnHold, setContinuationHoldDb } from '../../../core/turn-power/continuation-hold.js';
 import { resetHeldChatMarks, withHeldChatMark } from '../../../core/turn-power/held-chat-mark.js';
 import { carryMovedChatMarks } from '../../../core/turn-power/seat-marks.js';
@@ -305,16 +316,135 @@ describe('continueOnAccount', () => {
     expect(metadata(source)).toEqual(original);
   });
 
-  it('keeps a clean continuation with no carried settings as a saved link only', async () => {
+  it('reserves a link-only move and transfers its birth after the first run took its seed', async () => {
     useProductionHolds();
     clearCarriedSettings();
     const moved = await continueOnAccount(source, 'out', null);
-    const link = new ChatLinkStore(db).linkTo(moved);
+    const links = new ChatLinkStore(db);
+    const link = links.linkTo(moved);
     expect(link?.seed).toContain('Ship the invoice page');
     expect(metadata(moved)).toBeUndefined();
-    expect(db.select().from(sessionBirthAllocations).all()).toEqual([]);
+    expect(links.pendingBirth(moved)).toEqual({
+      kind: 'continuation-link',
+      sessionId: moved,
+      allocationCreatedAt: link?.createdAt,
+    });
     expect(await continueOnAccount(source, 'out', null)).toBe(moved);
-    expect(new ChatLinkStore(db).linkTo(moved)).toEqual(link);
+    expect(links.linkTo(moved)).toEqual(link);
+    const seed = links.takeSeed(moved, 'fixture-waiting-run');
+    expect(seed?.seedContext).toContain('Ship the invoice page');
+
+    await expect(
+      runtimeRegistry.persistSessionRuntime(moved, 'claude-code', { kind: 'interactive' })
+    ).rejects.toThrow('Session birth write refused');
+    const args = launchBindingSourceArgs(
+      { session: { bound: false, runtime: runtimes['claude-code']! } },
+      undefined,
+      undefined,
+      { sessionId: moved }
+    );
+    expect(
+      await runtimeRegistry.persistSessionRuntime(
+        moved,
+        'claude-code',
+        { kind: 'interactive' },
+        home,
+        ...args
+      )
+    ).toBe(true);
+    expect(metadata(moved)).toMatchObject({
+      runtime: 'claude-code',
+      modelLaunchState: 'pending-v1',
+    });
+    expect(links.pendingBirth(moved)).toBeUndefined();
+    expect(links.linkTo(moved)).toMatchObject({ seed: null, seedTakenBy: 'fixture-waiting-run' });
+  });
+
+  it('keeps a previously saved account move and its subsequent ordinary bind unmarked', async () => {
+    const links = new ChatLinkStore(db);
+    const toSessionId = 'fixture-legacy-link';
+    db.transaction((tx) =>
+      links.insertWithin(tx, {
+        toSessionId,
+        fromSessionId: source,
+        why: 'account_out',
+        fromRuntime: 'claude-code',
+        toRuntime: 'claude-code',
+        createdAt: '2026-11-19T00:00:00.000Z',
+        createdBy: null,
+        seed: 'prior seed',
+      })
+    );
+    expect(await continueOnAccount(source, 'out', null)).toBe(toSessionId);
+    expect(links.pendingBirth(toSessionId)).toBeUndefined();
+    await runtimeRegistry.persistSessionRuntime(toSessionId, 'claude-code', {
+      kind: 'interactive',
+    });
+    expect(metadata(toSessionId)?.modelLaunchState).toBeNull();
+    expect(links.linkTo(toSessionId)?.seed).toBe('prior seed');
+  });
+
+  it('uses the exact admitted room account move even when another run already took the seed', async () => {
+    useProductionHolds();
+    clearCarriedSettings();
+    const moved = await continueOnAccount(source, 'out', null);
+    const links = new ChatLinkStore(db);
+    expect(links.takeSeed(moved, 'earlier-local-run')).toBeDefined();
+    const expected = links.pendingBirth(moved);
+    const runs = new RunStore(db, { epoch: '01ARZ3NDEKTSV4RRFFQ69G5FAV' });
+    const effects = new EffectStore(db);
+    const origin = { kind: 'room', externalAuthor: false } as const;
+    const run = runs.create({ chatKey: source, status: 'queued', openedBy: 'caller', origin });
+    const sameMove = continueRunInChat(
+      { runs, effects, takeSeed: (id, runId) => links.takeSeed(id, runId) },
+      run.id,
+      moved,
+      {
+        from: { id: 'meadow', label: 'Meadow' },
+        to: { id: 'orchard', label: 'Orchard' },
+        why: 'out',
+      }
+    );
+    expect(sameMove).toMatchObject({ run: { id: run.id } });
+    expect(sameMove?.seedContext).toBeUndefined();
+
+    expect(() => moveDurableSessionIdentity(moved, 'fixture-native-alias', () => true)).toThrow(
+      RequiredSessionIdentityError
+    );
+    expect(() => moveDurableSessionIdentity('fixture-native-alias', moved, () => true)).toThrow(
+      RequiredSessionIdentityError
+    );
+    expect(() =>
+      moveDurableSessionIdentity(source, 'fixture-canonical-source', () => true)
+    ).not.toThrow();
+    db.transaction((tx) => rekeyChatLinksWithin(tx, source, 'fixture-canonical-source'));
+    expect(links.linkTo(moved)?.fromSessionId).toBe('fixture-canonical-source');
+
+    const deps: RoomLaunchDeps = {
+      runtimes: runtimeRegistry,
+      runtimeTypeOf: async () => 'claude-code',
+      continuedRoomRunIsCurrent: (tx, request) => continuedRoomRunIsCurrent(tx, runs, request),
+    };
+    const request = {
+      runId: run.id,
+      attempt: run.attempt,
+      sessionId: moved,
+      origin,
+      room: { roomId: 'fixture-room', authorId: 'fixture-author', agentPath: home, bound: true },
+    } as Parameters<typeof ownerRow>[1];
+    await expect(
+      ownerRow(deps, { ...request, accountRef: 'meadow' }, 'claude-code').record(moved, true)
+    ).rejects.toThrow(RequiredLaunchWriteError);
+    expect(metadata(moved)).toBeUndefined();
+    expect(links.pendingBirth(moved)).toEqual(expected);
+
+    await ownerRow(deps, { ...request, accountRef: 'orchard' }, 'claude-code').record(moved, true);
+    expect(metadata(moved)).toMatchObject({
+      runtime: 'claude-code',
+      modelLaunchState: 'pending-v1',
+    });
+    expect(links.pendingBirth(moved)).toBeUndefined();
+    expect(links.linkTo(moved)).toMatchObject({ seed: null, seedTakenBy: 'earlier-local-run' });
   });
 });
 

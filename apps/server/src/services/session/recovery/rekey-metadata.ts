@@ -144,7 +144,20 @@ export function rekeyRequiredSessionIdentity(
         const requirements = new RequiredRoomLaunchStore(tx);
         const required = requirements.forSession(from);
         const requiredTarget = requirements.forSession(to);
-        if (!required && !requiredTarget) return false;
+        if (!required && !requiredTarget) {
+          const endpoints = tx
+            .select({ source: sessionBirthAllocations.internalSource })
+            .from(sessionBirthAllocations)
+            .where(inArray(sessionBirthAllocations.sessionId, [from, to]))
+            .all();
+          if (
+            endpoints.some(
+              ({ source }) => source?.kind === 'server-mint' && source.owner === 'carry-over'
+            )
+          )
+            assertNoOutstandingRekeyBirth(tx, from, to);
+          return false;
+        }
         if (!required || (requiredTarget && requiredTarget.id !== required.id))
           throw new Error('Recovery alias requirements conflict.');
         // Pure synchronous observation of existing live owners, never a memory commit.
