@@ -5791,7 +5791,7 @@ export interface paths {
          * Read where a chat came from and where it went
          * @description **Preview.** This operation may change in any release.
          *
-         *     The chat this one continues (`continuedFrom`, with `gone` when that chat is no longer here), and the newest chat that continues this one (`continuedOn`, with `more` counting the others). Either is absent when there is none.
+         *     The chat this one continues (`continuedFrom`, with `gone` when that chat is no longer here), and the newest chat that continues this one (`continuedOn`, with `more` counting the others). Either is absent when there is none. Each says `why`: `person` for a person’s move to another runtime, `account_out` when its account was out. An `account_out` move keeps the runtime, so it adds `accounts`: the account left and the one taken, by registry id, and the reason.
          */
         get: operations["sessions.links"];
         put?: never;
@@ -16498,14 +16498,41 @@ export interface components {
                 sessionId: string;
                 runtime: string;
                 at: string;
+                /**
+                 * @description `person`: a person continued it on another runtime. `account_out`: its account was out.
+                 * @enum {string}
+                 */
+                why: "person" | "account_out";
+                accounts?: components["schemas"]["ChatLinkAccounts"];
                 gone: boolean;
             };
             continuedOn?: {
                 sessionId: string;
                 runtime: string;
                 at: string;
+                /**
+                 * @description `person`: a person continued it on another runtime. `account_out`: its account was out.
+                 * @enum {string}
+                 */
+                why: "person" | "account_out";
+                accounts?: components["schemas"]["ChatLinkAccounts"];
                 more: number;
             };
+        };
+        ChatLinkAccounts: {
+            /** @description The account the old chat ran on. */
+            from: string;
+            /** @description The account the new chat runs on. */
+            to: string;
+            /** @description The old account’s name when the move was made, for one since removed. */
+            fromLabel: string | null;
+            /** @description The new account’s name when the move was made, for one since removed. */
+            toLabel: string | null;
+            /**
+             * @description Why the old account could not take the turn.
+             * @enum {string}
+             */
+            reason: "out" | "nearly-out" | "signed-out";
         };
         SpaceComputer: {
             /** @description The computer’s id: a ULID its home made when it linked. */

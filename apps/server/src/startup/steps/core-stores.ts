@@ -82,6 +82,7 @@ import {
   runtimeMoveTargets,
 } from '../../services/session/fleet/continue-on-runtime.js';
 import { setRuntimeMove } from '../../services/core/runtime-doors/runtime-move-capabilities.js';
+import { accountMoveInto } from '../../services/runs/account-move-of.js';
 import { carryMovedChatMarks } from '../../services/core/turn-power/seat-marks.js';
 import { writeContinuationSettings } from '../../services/core/runtime-seam/save-session-settings.js';
 import { readableSessionIds } from '../../services/audit/session-visibility.js';
@@ -210,8 +211,7 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   // starts (spec `turns-survive-restarts` §6.1). Before anything can launch a turn.
   // Its outbox names a chat by the folder it runs in, when the emitter's own
   // naming did not travel with the notice.
-  // A person's move to another runtime saves its seed here (ADR 261130-135004);
-  // the port takes it with the new chat's first message.
+  // A move saves its seed here (ADR 261130-135004); its lines read the run record (DOR-5190).
   const chatLinks = new ChatLinkStore(db);
   setChatLinkStore(chatLinks);
   installRuntimeMove({
@@ -227,7 +227,7 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
       ),
     targets: runtimeMoveTargets,
     move: continueOnRuntime,
-    links: chatLinkLines,
+    links: (chatId) => chatLinkLines(chatId, accountMoveInto),
   });
   const runs = installRunRecord(db, {
     epoch: ulid(),

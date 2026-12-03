@@ -41,6 +41,7 @@ import {
   CHAT_UNATTENDED_ORIGINS,
 } from '../../session/chat-messages/chat-target.js';
 import { accountRuleDecides } from '../admission.js';
+import { accountMoveIn, accountMoveInto } from '../account-move-of.js';
 
 const EPOCH = '01BOOTEPOCHCONTINUECHAT000';
 const RESET = '2026-12-01T09:00:00.000Z';
@@ -185,6 +186,42 @@ describe('an agent’s run whose chat’s account is out', () => {
       sessionId: run.sessionId,
       accountRef: 'orchard',
       seedContext: 'SUMMARY OF THE OLD CHAT',
+    });
+  });
+
+  it('keeps the accounts it left and went on, for the two chats’ “Continued” lines', async () => {
+    // Purpose: fails if the lines cannot name an account move's accounts and why.
+    const { runId } = turnPort()!.start(message());
+    await pass();
+    const newChat = getRunRecord()!.store.get(runId)!.sessionId;
+    expect(accountMoveInto(newChat, OLD_CHAT)).toEqual({
+      from: 'meadow',
+      to: 'orchard',
+      fromLabel: 'meadow',
+      toLabel: 'orchard',
+      reason: 'out',
+    });
+    // Only the move from the chat the link names.
+    expect(accountMoveInto(newChat, '9e0f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a2b')).toBeUndefined();
+    expect(accountMoveInto(OLD_CHAT, OLD_CHAT)).toBeUndefined();
+  });
+
+  it('never hands on a name kept from the move that reads as an email', () => {
+    // Purpose: fails if a removed account's stand-in name could show an email.
+    const run = {
+      endingDetail: {
+        continuedFrom: {
+          chat: OLD_CHAT,
+          from: { id: 'meadow', label: 'juno@example.invalid' },
+          to: { id: 'orchard', label: 'Orchard' },
+          why: 'signed-out',
+        },
+      },
+    } as unknown as TurnRun;
+    expect(accountMoveIn({ listForChat: () => [run] }, 'chat-new', OLD_CHAT)).toMatchObject({
+      fromLabel: null,
+      toLabel: 'Orchard',
+      reason: 'signed-out',
     });
   });
 

@@ -188,6 +188,7 @@ export {
   type LimitState,
   type SessionLimitView,
 } from './claude-accounts';
+export { ACCOUNT_LEAVE_WORDS } from './account-leave-words';
 export { isBypassPermissionMode, permissionModeLabel } from './permission-mode';
 // The permission-mode derivation rules live in `@dorkos/shared` so the server's
 // tests can run every runtime's declared modes through the real functions (see

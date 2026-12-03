@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from 'react';
 import { ACCOUNT_RESUME_PROMPT, CREDITS_ACCOUNT_ID } from '@dorkos/shared/account-usage';
-import { AccountDot, Banner, Button } from '@/layers/shared/ui';
+import { AccountName, Banner, Button } from '@/layers/shared/ui';
 import { formatResetTime, modelBucketName } from '@/layers/shared/lib';
 import { useCreditsOfferSlot, useNow } from '@/layers/shared/model';
 import {
@@ -17,7 +17,6 @@ import {
   type LimitBannerAction,
 } from '../lib/limit-banner';
 import { modelDisplayName } from '../lib/limit-marker';
-import type { NamedAccount } from '../model/use-account-namer';
 import { useLimitBanner, type LimitBannerAccount } from '../model/use-limit-banner';
 import { ContinueOnAccountDialog } from './ContinueOnAccountDialog';
 
@@ -62,20 +61,6 @@ function TickingText({
     <>
       <span aria-hidden>{visible}</span>
       <span className="sr-only">{said.key === spokenKey ? said.text : spoken}</span>
-    </>
-  );
-}
-
-/** Another account's dot and name inside a sentence; the name is printed, so the dot is not read. */
-function Named({ account, showDot }: { account: NamedAccount; showDot: boolean }) {
-  return (
-    <>
-      {showDot && account.color && (
-        <span aria-hidden className="mr-1 inline-flex align-middle">
-          <AccountDot color={account.color} name={account.name} tooltip={false} />
-        </span>
-      )}
-      {account.name}
     </>
   );
 }
@@ -171,7 +156,7 @@ export function AccountLimitBanner({
           shouldHaveResetSentence(back.name)
         ) : (
           <>
-            Soonest back: <Named account={back} showDot={identityGate} />,{' '}
+            Soonest back: <AccountName account={back} showDot={identityGate} />,{' '}
             {formatResetTime(soonest.resetsAt, now)}
           </>
         );
@@ -204,7 +189,7 @@ export function AccountLimitBanner({
       const moved = banner.nameOf(plan.accountId);
       headline = (
         <>
-          This task continued on <Named account={moved} showDot={identityGate} />.
+          This task continued on <AccountName account={moved} showDot={identityGate} />.
         </>
       );
       break;
@@ -226,7 +211,7 @@ export function AccountLimitBanner({
           <TickingText
             visible={
               <>
-                Moving this task to <Named account={target} showDot={identityGate} />
+                Moving this task to <AccountName account={target} showDot={identityGate} />
                 {movePassed ? '…' : ` in ${seconds}s…`}
               </>
             }

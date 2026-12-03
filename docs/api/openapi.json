@@ -21735,6 +21735,17 @@
               "at": {
                 "type": "string"
               },
+              "why": {
+                "type": "string",
+                "enum": [
+                  "person",
+                  "account_out"
+                ],
+                "description": "`person`: a person continued it on another runtime. `account_out`: its account was out."
+              },
+              "accounts": {
+                "$ref": "#/components/schemas/ChatLinkAccounts"
+              },
               "gone": {
                 "type": "boolean"
               }
@@ -21743,6 +21754,7 @@
               "sessionId",
               "runtime",
               "at",
+              "why",
               "gone"
             ]
           },
@@ -21758,6 +21770,17 @@
               "at": {
                 "type": "string"
               },
+              "why": {
+                "type": "string",
+                "enum": [
+                  "person",
+                  "account_out"
+                ],
+                "description": "`person`: a person continued it on another runtime. `account_out`: its account was out."
+              },
+              "accounts": {
+                "$ref": "#/components/schemas/ChatLinkAccounts"
+              },
               "more": {
                 "type": "integer",
                 "minimum": 0
@@ -21767,11 +21790,55 @@
               "sessionId",
               "runtime",
               "at",
+              "why",
               "more"
             ]
           }
         },
         "description": "Bounded, never a list: at most the one chat this one continues, and the newest chat that continues it with a count of the others."
+      },
+      "ChatLinkAccounts": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "The account the old chat ran on."
+          },
+          "to": {
+            "type": "string",
+            "description": "The account the new chat runs on."
+          },
+          "fromLabel": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The old account’s name when the move was made, for one since removed."
+          },
+          "toLabel": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The new account’s name when the move was made, for one since removed."
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "out",
+              "nearly-out",
+              "signed-out"
+            ],
+            "description": "Why the old account could not take the turn."
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "fromLabel",
+          "toLabel",
+          "reason"
+        ]
       },
       "SpaceComputer": {
         "type": "object",
@@ -110826,7 +110893,7 @@
           "Sessions"
         ],
         "summary": "Read where a chat came from and where it went",
-        "description": "**Preview.** This operation may change in any release.\n\nThe chat this one continues (`continuedFrom`, with `gone` when that chat is no longer here), and the newest chat that continues this one (`continuedOn`, with `more` counting the others). Either is absent when there is none.",
+        "description": "**Preview.** This operation may change in any release.\n\nThe chat this one continues (`continuedFrom`, with `gone` when that chat is no longer here), and the newest chat that continues this one (`continuedOn`, with `more` counting the others). Either is absent when there is none. Each says `why`: `person` for a person’s move to another runtime, `account_out` when its account was out. An `account_out` move keeps the runtime, so it adds `accounts`: the account left and the one taken, by registry id, and the reason.",
         "parameters": [
           {
             "schema": {
