@@ -3,7 +3,7 @@
  "id": "261121-181823",
  "verdict": "pending",
  "reason": "The after-window runs to 2026-12-06T17:22:03Z; the verdict is computed on 2026-12-07.",
- "computed_at": "2026-12-01T23:40:05.944Z",
+ "computed_at": "2026-12-03T04:47:45.802Z",
  "hypothesis_hash": "0fbfc626edbd7795",
  "metric": "local-commit",
  "anchor": "2026-11-22T17:22:03Z",
@@ -11,7 +11,7 @@
   4126
  ],
  "baseline": {
-  "value": 203,
+  "value": 165.2,
   "source": "before-window"
  },
  "target": 160,
@@ -19,14 +19,14 @@
  "before": {
   "from": "2026-11-15T17:22:03Z",
   "to": "2026-11-22T17:22:03Z",
-  "n": 326,
-  "value": 203
+  "n": 1223,
+  "value": 165.2
  },
  "after": {
   "from": "2026-11-22T17:22:03Z",
   "to": "2026-12-06T17:22:03Z",
-  "n": 0,
-  "value": null
+  "n": 2698,
+  "value": 103
  },
  "confounders": [
   "261122-215702",
@@ -47,8 +47,8 @@
  "slo": {
   "id": "local-commit",
   "stat": "p90",
-  "before": 203,
-  "after": null,
-  "movement": "unknown"
+  "before": 165.2,
+  "after": 103,
+  "movement": "better"
  }
 }

@@ -3,7 +3,7 @@
  "id": "261124-184623",
  "verdict": "pending",
  "reason": "The after-window runs to 2026-12-08T20:35:27Z; the verdict is computed on 2026-12-09.",
- "computed_at": "2026-12-01T23:40:05.944Z",
+ "computed_at": "2026-12-03T04:47:45.802Z",
  "hypothesis_hash": "f165e1855af663fe",
  "metric": "gate.wf.windows-custody-witness.x64-producer.duration_p90@pull_request",
  "anchor": "2026-11-24T20:35:27Z",
@@ -25,9 +25,11 @@
  "after": {
   "from": "2026-11-24T20:35:27Z",
   "to": "2026-12-08T20:35:27Z",
-  "n": 0,
-  "value": null
+  "n": 7,
+  "value": 3.6
  },
- "confounders": [],
+ "confounders": [
+  "261202-201524"
+ ],
  "slo": null
 }

@@ -1,33 +1,31 @@
 {
  "schema": 1,
- "date": "2026-11-28",
- "collected_at": "2026-11-29T14:03:31.144Z",
- "snapshot": "snapshots/2026-11-28.json",
+ "date": "2026-12-02",
+ "collected_at": "2026-12-03T04:47:45.802Z",
+ "snapshot": "snapshots/2026-12-02.json",
  "report_ref": "reports/2026-W48.md",
  "healthy": false,
  "failures": [
-  "Ruleset 19893973 has drifted from ci/: required in ci/required-checks.json but not in the ruleset: policy. Either the ruleset was edited by hand (put it back) or ci/required-checks.json and ci/config.yaml need a ledgered PR that matches it.",
-  "The local export from clone clone-71ebf1f648 is 12 days old (last 2026-11-17) and no clone exported in the last 3 days; local-commit and local-push are going stale. Approve or re-run the ci-local-export scheduled skill on that machine (Schedules page, Full autonomy).",
-  "The local export from clone clone-f76554a380 is 12 days old (last 2026-11-17) and no clone exported in the last 3 days; local-commit and local-push are going stale. Approve or re-run the ci-local-export scheduled skill on that machine (Schedules page, Full autonomy).",
-  "The local export from clone clone-71ebf1f648 is 14 days old (last 2026-11-17) and no clone exported in the last 3 days; local-commit and local-push are going stale. Approve or re-run the ci-local-export scheduled skill on that machine (Schedules page, Full autonomy).",
-  "The local export from clone clone-f76554a380 is 14 days old (last 2026-11-17) and no clone exported in the last 3 days; local-commit and local-push are going stale. Approve or re-run the ci-local-export scheduled skill on that machine (Schedules page, Full autonomy)."
+  "Ruleset 19893973 has drifted from ci/: required in ci/required-checks.json but not in the ruleset: policy. Either the ruleset was edited by hand (put it back) or ci/required-checks.json and ci/config.yaml need a ledgered PR that matches it."
  ],
  "warnings": [
   "Required workflow live comparison failed: Command failed: gh api orgs/dork-labs/rulesets?per_page=100&page=1\ngh: Resource not accessible by integration (HTTP 403)\n. Org rule and bypass-list read access is required; no extra credential is requested or installed by CI.",
   "Secret environments: not checked that CSC_LINK, CSC_KEY_PASSWORD, APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, HOMEBREW_TAP_TOKEN, DOCKERHUB_TOKEN, DOCKERHUB_USERNAME, MERGE_TAIL_APP_CLIENT_ID, MERGE_TAIL_APP_PRIVATE_KEY, NEON_API_KEY stay out of repository level. That needs Secrets: read, which the collector is not given; Security owns this check (DOR-4030). The environment settings are checked on their own.",
-  "The request budget ran out while sampling test reports; flaky-test-runs has a smaller sample today."
+  "The request budget ran out while sampling test reports; flaky-test-runs has a smaller sample today.",
+  "1 of 28 days missing to 2026-12-02 (2026-12-01).",
+  "Thin sample: pr-feedback (n=0 < 30); those SLOs read as insufficient, not as a breach or a win."
  ],
- "api_calls": 703,
+ "api_calls": 705,
  "slos": [
   {
    "id": "headroom",
    "kind": "tripwire",
-   "from": "2026-11-22",
-   "to": "2026-11-28",
-   "n": 70690,
+   "from": "2026-11-26",
+   "to": "2026-12-02",
+   "n": 71587,
    "min_n": 10,
    "stats": {
-    "p95_over_timeout": 0.931
+    "p95_over_timeout": 0.969
    },
    "status": "breach",
    "excess_hours": null,
@@ -36,12 +34,12 @@
   {
    "id": "queue-green",
    "kind": "quality",
-   "from": "2026-11-22",
-   "to": "2026-11-28",
-   "n": 666,
+   "from": "2026-11-26",
+   "to": "2026-12-02",
+   "n": 484,
    "min_n": 30,
    "stats": {
-    "share": 0.7628
+    "share": 0.8037
    },
    "status": "breach",
    "excess_hours": null
@@ -49,56 +47,55 @@
   {
    "id": "wasted-queue-builds",
    "kind": "quality",
-   "from": "2026-11-22",
-   "to": "2026-11-28",
-   "n": 666,
+   "from": "2026-11-26",
+   "to": "2026-12-02",
+   "n": 484,
    "min_n": 30,
    "stats": {
-    "share": 0.0495
+    "share": 0.0909
    },
    "status": "ok",
-   "excess_hours": 51.48
+   "excess_hours": 133.61
   },
   {
    "id": "flaky-test-runs",
    "kind": "quality",
-   "from": "2026-11-22",
-   "to": "2026-11-28",
-   "n": 4171237,
+   "from": "2026-11-26",
+   "to": "2026-12-02",
+   "n": 3756287,
    "min_n": 1000,
    "stats": {
     "share": 0,
-    "failed_jobs": 89,
-    "unreported_failed_jobs": 20
+    "failed_jobs": 20,
+    "unreported_failed_jobs": 0
    },
-   "status": "unmeasured",
+   "status": "met",
    "excess_hours": null,
-   "note": "coverage unknown: 20 of 89 failed queue test jobs wrote no retry-aware report (wf.credential-free-build.credential-free-build 9, wf.test.community-pg 9, wf.test.community-packaged 2); share 0 is over the reported suites only"
+   "note": "47 queue builds sampled"
   },
   {
    "id": "main-green",
    "kind": "quality",
-   "from": "2026-11-01",
-   "to": "2026-11-28",
-   "n": 1085,
+   "from": "2026-11-05",
+   "to": "2026-12-02",
+   "n": 1101,
    "min_n": 1,
    "stats": {
-    "red_episodes": 42,
+    "red_episodes": 48,
     "restore_p90": 253.9
    },
    "status": "breach",
-   "excess_hours": null,
-   "note": "main is red at the end of the window"
+   "excess_hours": null
   },
   {
    "id": "review-completes",
    "kind": "quality",
-   "from": "2026-11-22",
-   "to": "2026-11-28",
-   "n": 880,
+   "from": "2026-11-26",
+   "to": "2026-12-02",
+   "n": 696,
    "min_n": 30,
    "stats": {
-    "share": 0.9466
+    "share": 0.9468
    },
    "status": "ok",
    "excess_hours": null
@@ -106,12 +103,12 @@
   {
    "id": "review-recovery",
    "kind": "quality",
-   "from": "2026-11-22",
-   "to": "2026-11-28",
-   "n": 7,
+   "from": "2026-11-26",
+   "to": "2026-12-02",
+   "n": 5,
    "min_n": 5,
    "stats": {
-    "p90": 329
+    "p90": 122.2
    },
    "status": "breach",
    "excess_hours": null
@@ -119,87 +116,88 @@
   {
    "id": "pr-feedback",
    "kind": "speed",
-   "from": "2026-11-22",
-   "to": "2026-11-28",
-   "n": 49,
+   "from": "2026-11-26",
+   "to": "2026-12-02",
+   "n": 0,
    "min_n": 30,
-   "stats": {
-    "p50": 23.2,
-    "p90": 26.5
-   },
-   "status": "breach",
-   "excess_hours": 8.35
+   "stats": {},
+   "status": "insufficient",
+   "excess_hours": null
   },
   {
    "id": "queue-build",
    "kind": "speed",
-   "from": "2026-11-22",
-   "to": "2026-11-28",
-   "n": 178,
+   "from": "2026-11-26",
+   "to": "2026-12-02",
+   "n": 303,
    "min_n": 20,
    "stats": {
-    "p50": 21.5,
-    "p90": 28.4
+    "p50": 21.6,
+    "p90": 37.9
    },
-   "status": "ok",
-   "excess_hours": 15.86
+   "status": "breach",
+   "excess_hours": 34.88
   },
   {
    "id": "lead-time",
    "kind": "speed",
-   "from": "2026-11-22",
-   "to": "2026-11-28",
-   "n": 253,
+   "from": "2026-11-26",
+   "to": "2026-12-02",
+   "n": 359,
    "min_n": 30,
    "stats": {
-    "p50": 59.6,
-    "p90": 379.9
+    "p50": 65.1,
+    "p90": 544.6
    },
    "status": "breach",
-   "excess_hours": 601.03
+   "excess_hours": 1239.33
   },
   {
    "id": "local-commit",
    "kind": "speed",
-   "from": "2026-11-22",
-   "to": "2026-11-28",
-   "n": 0,
+   "from": "2026-11-26",
+   "to": "2026-12-02",
+   "n": 1619,
    "min_n": 20,
-   "stats": {},
-   "status": "unmeasured",
-   "excess_hours": null,
-   "note": "no local export in the window yet"
+   "stats": {
+    "p90": 103,
+    "killed_share": 0
+   },
+   "status": "ok",
+   "excess_hours": 16.81
   },
   {
    "id": "local-push",
    "kind": "speed",
-   "from": "2026-11-22",
-   "to": "2026-11-28",
-   "n": 0,
+   "from": "2026-11-26",
+   "to": "2026-12-02",
+   "n": 1133,
    "min_n": 20,
-   "stats": {},
-   "status": "unmeasured",
-   "excess_hours": null,
-   "note": "no local export in the window yet"
+   "stats": {
+    "p90": 30,
+    "killed_share": 0
+   },
+   "status": "met",
+   "excess_hours": 0.03
   }
  ],
  "constraint": {
   "tier": "tripwire",
   "id": "collector-health",
-  "reason": "The collector's own health failed (5 problems); no other number can be trusted until it is fixed. First: Ruleset 19893973 has drifted from ci/: required in ci/required-checks.json but not in the ruleset: policy. Either the ruleset was edited by hand (put it back) or ci/required-checks.json and ci/config.yaml need a ledgered PR that matches it."
+  "reason": "The collector's own health failed (1 problem); no other number can be trusted until it is fixed. First: Ruleset 19893973 has drifted from ci/: required in ci/required-checks.json but not in the ruleset: policy. Either the ruleset was edited by hand (put it back) or ci/required-checks.json and ci/config.yaml need a ledgered PR that matches it."
  },
  "local_breaches": [],
  "machine": {
-  "n": 0,
-  "clones": 0,
-  "load_per_core_p90": null,
-  "mem_available_mb_p10": null,
-  "swap_used_mb_p50": null
+  "n": 74136,
+  "clones": 1,
+  "load_per_core_p90": 1.19,
+  "mem_available_mb_p10": 1078,
+  "swap_used_mb_p50": 3045
  },
  "safeguards_ok": true,
  "triggers": {
-  "red": 14,
-  "amber": 90,
-  "top": "Collector unhealthy 3 of 3 days (2026-11-26, 2026-11-27, 2026-11-28): The local export from clone clone-71ebf1f648 is 10 days old (last 2026-11-17) and no clone exported in the last 3 days; local-commit and local-push are going stale. Approve or re-run the ci-local-export scheduled skill on that machine (Schedules page, Full autonomy)."
+  "red": 13,
+  "amber": 124,
+  "top": "Collector unhealthy 3 of 3 days (2026-11-29, 2026-11-30, 2026-12-02): Ruleset 19893973 has drifted from ci/: required in ci/required-checks.json but not in the ruleset: policy. Either the ruleset was edited by hand (put it back) or ci/required-checks.json and ci/config.yaml need a ledgered PR that matches it."
  }
 }

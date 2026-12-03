@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261201-232200",
+ "file": "ci/ledger/261201-232200-daily-release-chromium-stop-rollback-resume.md",
+ "pr": 4953,
+ "merged_at": "2026-12-02T00:22:37Z",
+ "sha": "6d823b3a3e3d4a7aec195134eddacc3808b78404",
+ "resolved_at": "2026-12-03T04:47:45.802Z"
+}

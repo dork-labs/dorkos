@@ -3,7 +3,7 @@
  "id": "261126-024020",
  "verdict": "pending",
  "reason": "The after-window runs to 2026-12-10T03:35:40Z; the verdict is computed on 2026-12-11.",
- "computed_at": "2026-12-01T23:40:05.944Z",
+ "computed_at": "2026-12-03T04:47:45.802Z",
  "hypothesis_hash": "bbaaa6cf8aad7753",
  "metric": "gate.wf.browser-test.browser-test.ejections_caused",
  "anchor": "2026-11-26T03:35:40Z",
@@ -25,8 +25,8 @@
  "after": {
   "from": "2026-11-26T03:35:40Z",
   "to": "2026-12-10T03:35:40Z",
-  "n": 4,
-  "value": 3
+  "n": 5,
+  "value": 7
  },
  "confounders": [
   "261126-032354",
@@ -35,13 +35,14 @@
   "261126-090338",
   "261128-184355",
   "261201-003214",
-  "261201-034525"
+  "261201-034525",
+  "261202-131705"
  ],
  "slo": {
   "id": "queue-green",
   "stat": "share",
   "before": 0.7745,
-  "after": 0.8276,
+  "after": 0.8269,
   "movement": "better"
  }
 }

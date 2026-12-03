@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261202-130441",
+ "file": "ci/ledger/261202-130441-precommit-staged-lint.md",
+ "pr": 5016,
+ "merged_at": "2026-12-02T15:30:42Z",
+ "sha": "c22d7a28faccb57e6b182e8d9aa26afd5fd2caaf",
+ "resolved_at": "2026-12-03T04:47:45.802Z"
+}

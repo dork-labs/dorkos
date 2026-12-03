@@ -1,0 +1,39 @@
+{
+ "schema": 1,
+ "id": "261202-130441",
+ "verdict": "pending",
+ "reason": "The after-window runs to 2026-12-16T15:30:42Z; the verdict is computed on 2026-12-17.",
+ "computed_at": "2026-12-03T04:47:45.802Z",
+ "hypothesis_hash": "46dd1f8b54d823ed",
+ "metric": "hook.pre-commit.duration_p90",
+ "anchor": "2026-12-02T15:30:42Z",
+ "prs": [
+  5016
+ ],
+ "baseline": {
+  "value": 102,
+  "source": "before-window"
+ },
+ "target": 20,
+ "min_n": 10,
+ "before": {
+  "from": "2026-11-25T15:30:42Z",
+  "to": "2026-12-02T15:30:42Z",
+  "n": 1810,
+  "value": 102
+ },
+ "after": {
+  "from": "2026-12-02T15:30:42Z",
+  "to": "2026-12-16T15:30:42Z",
+  "n": 0,
+  "value": null
+ },
+ "confounders": [],
+ "slo": {
+  "id": "local-commit",
+  "stat": "p90",
+  "before": 103,
+  "after": null,
+  "movement": "unknown"
+ }
+}

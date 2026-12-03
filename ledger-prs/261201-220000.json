@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261201-220000",
+ "file": "ci/ledger/261201-220000-heavy-lock-main-checkout-tsx.md",
+ "pr": 4946,
+ "merged_at": "2026-12-01T23:00:30Z",
+ "sha": "a6b43dfb20fb612baded39bfe30decd66c319768",
+ "resolved_at": "2026-12-03T04:47:45.802Z"
+}
