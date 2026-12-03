@@ -51,6 +51,8 @@ The Windows acceptance run also needs an independent descendant observation acro
 
 Build `owner-attempt-witness.exe` as above, then run the Windows launcher witness from the same scratch directory in the intended VS 2022 environment. Normal exit exercises both separate owner processes and a single process holding both roles. In the latter run, the companion retains the live Node subject's process handle through its ordinary exit.
 
+While that subject is live, a second fixture parent opens both roles for its own Node subject. Once an independent observer holds that subject and it echoes, the parent exits with code 42 without running teardown. The observer must report code 1223 on the same handle. The original subject must then echo and exit normally. The fixture records the direct synthetic subject’s terminal state. DOR-5259 tracks the packaged OpenCode proof.
+
 ```powershell
 cl /nologo /TC /std:c11 /W4 /WX /MT /D_WIN32_WINNT=0x0a00 "$source\owned-job.c" "$source\suspended-target.c" "$source\owner-pipe.c" "$source\owner-attempt.c" "$source\guardian-io.c" "$source\guardian-lifetime.c" "$source\guardian.c" /Fewindows-guardian-witness.exe /link Kernel32.lib Advapi32.lib Bcrypt.lib
 if ($LASTEXITCODE -ne 0) { throw "Private guardian witness build failed" }
