@@ -30,8 +30,7 @@
  *   `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1`; the same folder as
  *   `--add-dir` with that variable loaded it.
  *
- * Bash is not restricted by any of this: a shell command writes wherever the
- * permission mode lets it.
+ * The shell guard checks protected writes independently.
  *
  * @module services/runtimes/claude-code/messaging/directory-grants
  */
@@ -45,6 +44,8 @@ import {
   HOME_PERSON_ONLY_PATHS,
   PERSON_ONLY_DATA_PATHS,
   PROJECT_PLUGIN_PATHS,
+  PROJECT_RUNTIME_CONFIG_PATHS,
+  type ProtectedPath,
   protectedPathGlob,
 } from '../../../core/protected-paths/protected-paths.js';
 
@@ -287,15 +288,17 @@ function personOnlyDataNames(kind: 'file' | 'folder', full: boolean): readonly s
   ).map((entry) => entry.path);
 }
 
-/**
- * The plugins installed into a project, at any depth (the shared
- * {@link PROJECT_PLUGIN_PATHS}, DOR-3068). Discovery reads every known
- * project's, not only the turn's own, so one absolute any-depth rule per write
- * tool covers them all without listing projects.
- */
-export const PROJECT_PLUGIN_DENY_RULES: readonly string[] = PROJECT_PLUGIN_PATHS.flatMap((entry) =>
-  WRITE_TOOLS.map((tool) => `${tool}(//**/${protectedPathGlob(entry)})`)
-);
+/** Any-depth file-tool denials for installed project plugins (DOR-3068). */
+export const PROJECT_PLUGIN_DENY_RULES: readonly string[] =
+  anyDepthWriteRules(PROJECT_PLUGIN_PATHS);
+
+function anyDepthWriteRules(entries: readonly ProtectedPath[]): string[] {
+  return entries.flatMap((entry) =>
+    WRITE_TOOLS.map((tool) => `${tool}(//**/${protectedPathGlob(entry)})`)
+  );
+}
+
+const PROJECT_RUNTIME_CONFIG_DENY_RULES = anyDepthWriteRules(PROJECT_RUNTIME_CONFIG_PATHS);
 
 /**
  * A Windows drive path seen on a POSIX host (tests, mostly), which
@@ -339,22 +342,14 @@ function namesOf(dorkHome: string, name: string): string[] {
 }
 
 /**
- * Deny every turn's file tools the {@link PERSON_ONLY_DATA_FOLDERS} and every
- * project's installed plugins ({@link PROJECT_PLUGIN_DENY_RULES}), merged into
- * the launch's settings beside any grant rules. Whatever the permission mode:
- * a deny rule holds under `bypassPermissions` too (see the module note).
+ * Merge grants with file-tool denials for person-only data, installed project
+ * plugins and runtime configuration. The rules hold at Full too.
  *
- * Every agent home's self-grant files in the data folder
- * ({@link agentHomesSelfGrantRules}) are denied at every level (DOR-3483,
- * Security's first Must): at Full too, so one agent can't raise another's level,
- * forge an approval or edit a Default agent's hooks. One home is left out: the
- * turn's own, when a person set its agent to Full and the turn is unmarked
- * (`chat.ownFolderOpen`, `own-folder-open.ts`). Then each OTHER home is named on
- * its own ({@link otherAgentHomesSelfGrantRules}), since no allow rule can carve
- * the own home out of one `agents/*` deny. An `agents/` entry whose path no rule
- * can name keeps the one rule, and the own home with it: closed, never open.
- * The rules are part of the launch fingerprint, so a chat whose answer changes
- * relaunches with the new set.
+ * Every agent home's self-grant files stay protected (DOR-3483). At unmarked
+ * Full, a person can open the turn's own home using chat.ownFolderOpen. The
+ * rules then name each other home individually. If any path cannot be named,
+ * the shared agents rule still applies to all homes. A change to the rules
+ * changes the launch fingerprint and relaunches the chat.
  *
  * The browser sign-in stores are denied below Full only (DOR-4136): a launch at
  * Full leaves them out, so a Full agent may save a sign-in. The level is the
@@ -390,6 +385,7 @@ export function applyPersonOnlyDataDeny(
     ...personOnlyFileRules(dorkHome, full),
     ...agentHomesRulesFor(dorkHome, 'launch', chat?.ownFolderOpen ? chat.agentPath : undefined),
     ...PROJECT_PLUGIN_DENY_RULES,
+    ...PROJECT_RUNTIME_CONFIG_DENY_RULES,
     ...(full ? HOME_PERSON_ONLY_FULL_RULES : HOME_PERSON_ONLY_RULES),
   ]);
 }

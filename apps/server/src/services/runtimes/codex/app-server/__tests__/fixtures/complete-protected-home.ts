@@ -48,7 +48,9 @@ export function completeHostFixture(
         }
       } else {
         fs.mkdirSync(path.dirname(target), { recursive: true });
-        if (!fs.existsSync(target)) fs.writeFileSync(target, '{}');
+        // Codex loads project TOML at Full. Keep the fixture valid and inert.
+        const contents = path.extname(target) === '.toml' ? '# Fixture settings\n' : '{}';
+        if (!fs.existsSync(target)) fs.writeFileSync(target, contents);
         protectedFiles.add(target);
       }
     }

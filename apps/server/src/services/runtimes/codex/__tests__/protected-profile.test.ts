@@ -76,6 +76,8 @@ describe.each(['default', 'acceptEdits', 'bypassPermissions'])(
       expect(files).not.toHaveProperty('/probe/data/agents/*/.dork/agent.json');
       expect(files['/probe/desk/**/.env']).toBe('deny');
       expect(files['/probe/home/**/.dork/plugins/**']).toBe('deny');
+      for (const file of ['.opencode/**', 'opencode.json', 'opencode.jsonc', '.codex/config.toml'])
+        expect(files['/probe/desk/**/' + file]).toBe('deny');
       expect(files).not.toHaveProperty('/probe/data/agents/*/.agents/**');
       expect(files['/probe/agent/.agents']).toBe('read');
     });

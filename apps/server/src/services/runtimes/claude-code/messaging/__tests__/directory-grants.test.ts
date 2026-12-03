@@ -199,13 +199,15 @@ describe('the folders only a person may change', () => {
     }
   });
 
-  it('denies every project’s installed plugins and the shared ones, never a project’s extensions', () => {
+  it('protects installed plugins and runtime configuration while keeping project extensions editable', () => {
     const options: Options = {};
     applyPersonOnlyDataDeny(options, '/Users/ana/.dork');
     const rules = deny(options);
     for (const tool of ['Edit', 'Write', 'NotebookEdit']) {
       expect(rules).toContain(`${tool}(//**/.dork/plugins/**)`);
       expect(rules).toContain(`${tool}(//Users/ana/.dork/plugins/**)`);
+      for (const file of ['.opencode/**', 'opencode.json', 'opencode.jsonc', '.codex/config.toml'])
+        expect(rules).toContain(`${tool}(//**/${file})`);
     }
     // Agents build mini apps by editing these, so no rule names them.
     expect(rules.some((rule) => rule.includes('.dork/extensions'))).toBe(false);
