@@ -33,12 +33,15 @@
 import type { ApprovalOrigin } from '@dorkos/shared/approval-schemas';
 import type { AgentIdentity } from '../agent-identity/agent-identity-service.js';
 import type { CapabilityTier } from '@dorkos/shared/capabilities';
+import type { ServerPrincipalProof } from '../connections-lease/index.js';
 import type { CallPermission } from './permission-enforcement.js';
 import type { GatedAction, TierEnforcementDecision } from './tier-enforcement.js';
 import { logger } from '../../../lib/logger.js';
 
 /** Where a gated call came from, as the gate verified it. */
 export interface ToolCallContext {
+  /** Verified runtime binding for an escalator that must read the invoking turn live. */
+  serverPrincipal?: ServerPrincipalProof;
   /** The calling agent, when the surface resolved one. */
   identity?: AgentIdentity;
   /** The surface: `session` is an agent's own tools inside its own chat. */
