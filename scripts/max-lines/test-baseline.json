@@ -245,7 +245,7 @@
     "apps/server/src/services/runtimes/connect/__tests__/delegated-login.test.ts": 601,
     "apps/server/src/services/runtimes/connector-mcp/__tests__/listener.test.ts": 532,
     "apps/server/src/services/runtimes/opencode/__tests__/conformance.test.ts": 772,
-    "apps/server/src/services/runtimes/opencode/__tests__/opencode-runtime.test.ts": 1874,
+    "apps/server/src/services/runtimes/opencode/__tests__/opencode-runtime.test.ts": 1823,
     "apps/server/src/services/runtimes/opencode/__tests__/opencode-sse-fixtures.ts": 523,
     "apps/server/src/services/runtimes/opencode/__tests__/server-manager.test.ts": 873,
     "apps/server/src/services/runtimes/opencode/__tests__/tool-turn/live-turn.test.ts": 555,
