@@ -8,6 +8,12 @@ on:
     paths:
       - '.github/workflows/windows-custody-witness.yml'
       - '.github/scripts/windows-custody-witness.mjs'
+      # The stock driver, its selected Vitest test, and the Windows-only fixture inputs.
+      - 'apps/server/src/services/runtimes/opencode/__tests__/custody/vitest-project.test.ts'
+      - 'apps/server/src/services/runtimes/opencode/__tests__/custody/fixtures/run-windows-vitest-proof.mjs'
+      - 'apps/server/src/services/runtimes/opencode/__tests__/custody/fixtures/windows-vitest-owner.mjs'
+      - 'apps/server/src/services/runtimes/opencode/__tests__/custody/fixtures/windows-vitest-owner.test.mjs'
+      - 'apps/server/src/services/runtimes/opencode/__tests__/custody/fixtures/windows-vitest-proof.ts'
       - 'packages/test-utils/native/windows-run-custody/**'
       - 'packages/test-utils/src/run-custody/windows/**'
 
