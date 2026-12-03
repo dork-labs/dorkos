@@ -17,12 +17,15 @@ import { ConnectorProviderInstanceIdSchema } from '@dorkos/shared/connector-sche
 import { ConnectorEventPayloadProtector } from '@dork-labs/connector-providers';
 import { RequiredSessionIdentityError } from '../../../../lib/replay/required-session-identity-error.js';
 import { wireProtectedStarts } from '../../../../startup/protected-starts.js';
+import { lastTurnLevelOf } from '../../../core/turn-power/turn-levels.js';
 import { runtimeRegistry } from '../../../core/runtime-registry.js';
 import {
   AGENT,
   ROOT,
   chats,
   db,
+  launched,
+  fromTheWeb,
   pass,
   record,
   useHandOverNow,
@@ -72,6 +75,9 @@ async function notification() {
   );
 
   const runtime = new FakeAgentRuntime('claude-code');
+  const capabilities = runtime.getCapabilities();
+  capabilities.permissionModes.default = 'default';
+  runtime.getCapabilities.mockReturnValue(capabilities);
   const native = new SessionStore();
   const nativeBirths: string[] = [];
   native.configureSettings(runtimeRegistry, 'default');
@@ -252,6 +258,11 @@ async function notification() {
   }
 
   function script(firstCanonical?: string, beforeInit?: (from: string) => void | Promise<void>) {
+    const again = async function* () {
+      const from = await openNativeTurn();
+      yield { type: 'text_delta' as const, data: { text: 'fixture received again' } };
+      yield { type: 'done' as const, data: { sessionId: from } };
+    };
     runtime.withScenarios([
       async function* () {
         const from = await openNativeTurn();
@@ -261,11 +272,8 @@ async function notification() {
         yield { type: 'text_delta' as const, data: { text: 'fixture received' } };
         yield { type: 'done' as const, data: { sessionId: from } };
       },
-      async function* () {
-        const from = await openNativeTurn();
-        yield { type: 'text_delta' as const, data: { text: 'fixture received again' } };
-        yield { type: 'done' as const, data: { sessionId: from } };
-      },
+      again,
+      again,
     ]);
   }
   return { native, nativeBirths, script, announce, turn, bind, subscriptionId };
@@ -317,17 +325,31 @@ it('follows a proved native rekey without changing the accepted receipt', async 
   expect(readChatSession(db, f.subscriptionId)).toBe(canonical);
 });
 
-it('starts a fresh seed-mode chat when an owner has changed the kept chat mode', async () => {
-  const f = await notification();
-  f.script();
-  const first = await f.turn('first', fixtureNow);
-  await runtimeRegistry.saveSessionSettings(first.sessionId, { permissionMode: 'acceptEdits' });
-  expect(metadata(first.sessionId)?.permissionMode).toBe('acceptEdits');
-  const second = await f.turn('second', next);
-  expect(second.sessionId).not.toBe(first.sessionId);
-  expect(metadata(second.sessionId)?.permissionMode).toBeNull();
-  expect(metadata(first.sessionId)?.permissionMode).toBe('acceptEdits');
-});
+it.each(['bypassPermissions', 'plan'] as const)(
+  'keeps the chat saved at %s and limits only the notification turn',
+  async (mode) => {
+    const f = await notification();
+    f.script();
+    const { sessionId } = await f.turn('first', fixtureNow);
+    await runtimeRegistry.saveSessionSettings(sessionId, { permissionMode: mode });
+    const second = await f.turn('second', next);
+    expect(second.sessionId).toBe(sessionId);
+    expect(launched.at(-1)?.runId).toBe(second.queueMessageId);
+    expect(lastTurnLevelOf(sessionId)).toMatchObject({
+      outsider: true,
+      reach: mode === 'plan' ? 'read' : 'edit',
+    });
+    expect(metadata(sessionId)?.permissionMode).toBe(mode);
+    const owner = await record.handOver({
+      ...fromTheWeb(sessionId, 'My next turn'),
+      origin: { kind: 'session-relay' },
+    });
+    expect(owner.kind).toBe('handed');
+    await expect.poll(() => record.store.get(owner.runId)?.ending).toBe('completed');
+    expect(lastTurnLevelOf(sessionId)?.reach).toBe(mode === 'plan' ? 'read' : 'everything');
+    expect(f.nativeBirths).toEqual([sessionId]);
+  }
+);
 
 it('keeps the subscription and both metadata rows when rekey refuses a different owner', async () => {
   const f = await notification();

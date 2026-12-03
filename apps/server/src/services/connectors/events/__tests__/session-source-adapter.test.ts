@@ -257,13 +257,6 @@ function metadata(db: Db, id: string) {
   return db.select().from(sessionMetadata).where(eq(sessionMetadata.sessionId, id)).get();
 }
 
-function raiseMode(db: Db, id: string) {
-  db.update(sessionMetadata)
-    .set({ permissionMode: 'bypassPermissions' })
-    .where(eq(sessionMetadata.sessionId, id))
-    .run();
-}
-
 describe('event source through real durable private acceptance', () => {
   it('persists only a placeholder until a real turn receipt, without warming a runtime', async () => {
     const f = await fixture();
@@ -351,71 +344,36 @@ describe('event source through real durable private acceptance', () => {
     expect(readChatSession(f.db, f.subscriptionId)).toBe(accepted.receipt.sessionId);
   });
 
-  it('opens a new chat, at the seed mode, once the owner has raised the kept chat’s mode', async () => {
+  it('keeps the same destination through mode edits at preparation, acceptance and dispatch', async () => {
     const f = await fixture();
     await f.adapter.prepareTarget(f.ref);
-    const first = f.adapter.acceptPrepared(f.acceptance, f.ref);
-    f.acceptance.claim(first.receipt.id, await f.acceptance.prepare(first.receipt.id));
-    f.acceptance.markTurnStarted(first.receipt.id, 1);
-    expect(metadata(f.db, first.receipt.sessionId)?.permissionMode).toBeNull();
-    // The owner opened the chat and gave their own turns full autonomy.
-    raiseMode(f.db, first.receipt.sessionId);
+    const first = f.adapter.acceptPrepared(f.acceptance, f.ref).receipt;
+    f.acceptance.claim(first.id, await f.acceptance.prepare(first.id));
+    f.acceptance.markTurnStarted(first.id, 1);
 
-    const second = f.nextEvent('signed-event-two', '2026-09-07T12:05:00.000Z');
-    await f.adapter.prepareTarget(second);
-    const accepted = f.adapter.acceptPrepared(f.acceptance, second);
+    const { sessionId } = first;
+    const next = f.nextEvent('signed-event-two', '2026-09-07T12:05:00.000Z');
+    await f.registry.saveSessionSettings(sessionId, { permissionMode: 'bypassPermissions' });
+    await f.adapter.prepareTarget(next);
+    await f.registry.saveSessionSettings(sessionId, { permissionMode: 'plan' });
+    const { receipt } = f.adapter.acceptPrepared(f.acceptance, next);
+    expect(receipt.sessionId).toBe(sessionId);
+    f.db.$client.close();
 
-    expect(accepted.receipt.sessionId).not.toBe(first.receipt.sessionId);
-    expect(metadata(f.db, accepted.receipt.sessionId)).toMatchObject({
-      permissionMode: null,
-      modelLaunchState: 'pending-v1',
+    const db = createDb(f.path);
+    disposers.unshift(() => db.$client.close());
+    const reboot = f.compose(db, 'boot-two');
+    const prepared = await reboot.acceptance.prepare(receipt.id);
+    await reboot.registry.saveSessionSettings(sessionId, { permissionMode: 'bypassPermissions' });
+    expect(reboot.acceptance.claim(receipt.id, prepared).content).toContain('second private body');
+    expect(reboot.acceptance.findByQueueMessageId(receipt.queueMessageId)).toMatchObject({
+      id: receipt.id,
+      sessionId,
+      sourceId: next.inboxId,
+      state: 'dispatching',
     });
-    expect(readChatSession(f.db, f.subscriptionId)).toBe(accepted.receipt.sessionId);
-    expect(metadata(f.db, first.receipt.sessionId)?.permissionMode).toBe('bypassPermissions');
-  });
-
-  it('re-checks the kept chat’s mode at the claim and sends the event back to be retried', async () => {
-    const f = await fixture();
-    await f.adapter.prepareTarget(f.ref);
-    const first = f.adapter.acceptPrepared(f.acceptance, f.ref);
-    f.acceptance.claim(first.receipt.id, await f.acceptance.prepare(first.receipt.id));
-    f.acceptance.markTurnStarted(first.receipt.id, 1);
-
-    const second = f.nextEvent('signed-event-two', '2026-09-07T12:05:00.000Z');
-    await f.adapter.prepareTarget(second);
-    // Raised between preparation and the claim.
-    raiseMode(f.db, first.receipt.sessionId);
-    expect(() => f.adapter.acceptPrepared(f.acceptance, second)).toThrow();
-    // The first's row is out of line once its turn started (spec `turns-survive-restarts` §4.3).
-    expect(
-      f.db
-        .select()
-        .from(sessionMessageQueue)
-        .all()
-        .filter((row) => row.state === 'waiting')
-        .map((row) => row.sessionId)
-    ).not.toContain(first.receipt.sessionId);
-    expect(
-      f.db
-        .select()
-        .from(connectorEventInbox)
-        .where(eq(connectorEventInbox.id, second.inboxId))
-        .get()?.state
-    ).toBe('leased');
-  });
-
-  it('cancels an accepted event whose chat mode was raised before it ran', async () => {
-    const f = await fixture();
-    await f.adapter.prepareTarget(f.ref);
-    const accepted = f.adapter.acceptPrepared(f.acceptance, f.ref);
-    const prepared = await f.acceptance.prepare(accepted.receipt.id);
-    raiseMode(f.db, accepted.receipt.sessionId);
-    const dispatch = vi.fn();
-    expect(() => {
-      f.acceptance.claim(accepted.receipt.id, prepared);
-      dispatch();
-    }).toThrow();
-    expect(dispatch).not.toHaveBeenCalled();
+    expect(metadata(db, sessionId)?.permissionMode).toBe('bypassPermissions');
+    expect(readChatSession(db, f.subscriptionId)).toBe(sessionId);
   });
 
   it('refuses revoked authority between prepare and the final dispatch transaction', async () => {

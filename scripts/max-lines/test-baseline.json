@@ -149,7 +149,6 @@
     "apps/server/src/services/connectors/__tests__/connector-lifecycle-service.test.ts": 615,
     "apps/server/src/services/connectors/__tests__/management-review-service.test.ts": 514,
     "apps/server/src/services/connectors/__tests__/reconciliation-service.test.ts": 711,
-    "apps/server/src/services/connectors/events/__tests__/session-source-adapter.test.ts": 522,
     "apps/server/src/services/connectors/events/__tests__/subscription-service.test.ts": 657,
     "apps/server/src/services/connectors/execution/__tests__/access-query-service.test.ts": 581,
     "apps/server/src/services/connectors/execution/__tests__/destructive-hold.test.ts": 598,
