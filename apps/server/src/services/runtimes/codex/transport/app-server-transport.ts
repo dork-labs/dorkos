@@ -371,7 +371,7 @@ export class AppServerCodexTransport implements CodexTransport {
     try {
       const filePolicy = await prepareCodexFilePolicy(request, this.options.mountTargets);
       process = this.watch(
-        await acquireCodexProcess(request.binary, onCredits, this.pool, this.options)
+        await acquireCodexProcess(request, filePolicy.roots.accounts, this.pool, this.options)
       );
       if (!onCredits && !this.rateLimits.has(process.key)) this.readRateLimits(process);
       release = process.hold();

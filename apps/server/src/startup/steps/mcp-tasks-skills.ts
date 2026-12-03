@@ -17,6 +17,7 @@ import {
   createProjectConfigActivityWriter,
   setProjectConfigActivity,
 } from '../../services/runtimes/codex/app-server/project-config-activity.js';
+import { setCodexAccountFolderActivity } from '../../services/runtimes/codex/transport/account-folder-notice.js';
 import {
   createSecretFileActivityWriter,
   setSecretFileActivity,
@@ -147,6 +148,15 @@ export async function wireMcpTasksAndSkills(refs: ServerRefs, built: WireMcpTask
   setRepoConfigActivity(createRepoConfigActivityWriter(activityService));
   // A folder's own Codex settings that loaded at Full, by name (DOR-4408).
   setProjectConfigActivity(createProjectConfigActivityWriter(activityService));
+  setCodexAccountFolderActivity((summary) => {
+    void activityService.emit({
+      actorType: 'system',
+      actorLabel: 'DorkOS',
+      category: 'system',
+      eventType: 'codex_account_folder.nested',
+      summary,
+    });
+  });
   // A secret file that appeared during a Codex turn on macOS, by path (DOR-4358).
   setSecretFileActivity(createSecretFileActivityWriter(activityService));
   // OpenCode restarted because a folder gained its own plugins in a turn (DOR-4412).
