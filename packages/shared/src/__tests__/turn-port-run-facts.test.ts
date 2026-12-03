@@ -20,6 +20,7 @@ describe('refusals', () => {
       'runtime_mismatch',
       'package_command_unavailable',
       'chat_moved',
+      'account_out',
     ]);
   });
 });

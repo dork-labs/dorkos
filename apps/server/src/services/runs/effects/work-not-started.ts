@@ -78,6 +78,8 @@ function why(reason: string): string {
       return 'Its message was taken off the chat’s queue.';
     case 'session_gone':
       return 'Its chat was gone before it could start.';
+    case 'account_out':
+      return 'Its chat’s account was out of usage.';
     case 'refused_busy':
     case 'wait_spent':
       return 'Its chat stayed busy too long.';

@@ -10,6 +10,7 @@ import type { BackgroundStopAnswer } from '@dorkos/shared/agent-runtime';
 import type { InterruptReceipt } from '@dorkos/shared/schemas';
 import type { HandOverReceipt, HandOverRefusal } from '@dorkos/shared/turn-hand-over';
 import type {
+  ChatAccountOutRequest,
   ContinueChatAnswer,
   ContinueChatRequest,
   FollowChatAnswer,
@@ -112,6 +113,15 @@ export interface ComputerTurnPort {
    * @param request - The chat, and what started the run.
    */
   followChat?(request: FollowChatRequest): Promise<FollowChatAnswer>;
+  /**
+   * A person's own chat whose account is out (DOR-5190): admission refused
+   * their turn, and the computer writes the chat's usage limit, the same record
+   * a runtime writes when a turn runs into its limit, so the composer offers
+   * the continue choices. Never throws.
+   *
+   * @param request - The chat, its account and when that account is usable again.
+   */
+  chatAccountOut?(request: ChatAccountOutRequest): Promise<void>;
   /**
    * Stop every background task one chat holds, whichever reply started it
    * ("Stop all background work", DOR-3844). The one per-chat verb on this

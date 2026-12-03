@@ -35,6 +35,7 @@
 import type { StartTurnInput, WaitReason } from '@dorkos/shared/turn-port';
 import { logger } from '../../lib/logger.js';
 import { RESTORED_COMMAND_WAITING, type HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
+import { accountOutLine } from '@dorkos/shared/turn-account';
 import type { ComputerTurnPort, HandOverResult } from '../session/turn-port/index.js';
 import type { admit, AdmissionDeps } from './admission.js';
 import type { EffectStore } from './effects/effect-store.js';
@@ -43,6 +44,7 @@ import {
   accountVerdictOf,
   continueRefusedWait,
   continueRunElsewhere,
+  endOnAccount,
   goOnAccount,
   requestOf,
   waitForAccount,
@@ -174,8 +176,19 @@ async function letGoNow(
     return verdict.wait === 'chat_busy' && start.endIfBusy ? refusedBusy() : waiting(verdict.wait);
   }
   if ('refuse' in verdict) {
-    // Only a task pinned to its account is refused, and no task hands its run over now.
-    deps.starts.cancel(runId, verdict.refuse, { account: verdict.account });
+    await endOnAccount(deps, run, verdict);
+    // A person's own chat whose account is out: their words go back to the
+    // composer, which offers the continue choices (DOR-5190).
+    if (verdict.refuse === 'account_out') {
+      const message = accountOutLine(verdict.account.name);
+      return {
+        kind: 'refused',
+        runId,
+        reason: 'account_out',
+        refusal: { code: 'ACCOUNT_OUT', message },
+      };
+    }
+    // A task pinned to its account; no task hands its run over now.
     return { kind: 'refused', runId, reason: 'account_not_allowed' };
   }
   // Its chat's account is out: the work goes on in a new chat made now, and this
