@@ -9,8 +9,8 @@
  */
 import { TASKS_AGENT_TOOL_NAMES } from '../../services/tasks/agent-tools/task-agent-capabilities.js';
 import { CORE_AGENT_TOOL_NAMES } from '../../services/core/operator/agent-tools/core-agent-capabilities.js';
-import { RELAY_SETTINGS_TOOL_NAMES } from '../../services/relay/agent-tools/relay-settings-capabilities.js';
 import { RELAY_MESSAGE_TOOL_NAMES, RELAY_TRACE_TOOL_NAMES } from '@dorkos/shared/relay-schemas';
+import { RELAY_SETTINGS_TOOL_NAMES } from '../../services/core/tool-names/tool-names.js';
 import { MESH_AGENT_TOOL_NAMES } from '../../services/mesh/agent-tools/mesh-agent-capabilities.js';
 import {
   ACCOUNT_TOOL_NAMES,
@@ -27,8 +27,6 @@ const CONVERTED_TOOLS_STILL_HIDDEN: readonly string[] = [
   ...TASKS_AGENT_TOOL_NAMES,
   // The four core tools until C12a.
   ...CORE_AGENT_TOOL_NAMES,
-  // The four chat-connection tools until C12f.
-  ...RELAY_SETTINGS_TOOL_NAMES,
 
   // The eight agent directory tools until C12i.
   ...MESH_AGENT_TOOL_NAMES,
@@ -45,14 +43,15 @@ const CONVERTED_TOOLS_STILL_HIDDEN: readonly string[] = [
   ...START_SPIN_OFF_TOOL_NAMES,
 ];
 
-/** The hidden list for loopback clients outside the C12e and C12g runtime rollouts. */
+/** The hidden list for loopback clients outside the C12e, C12f and C12g runtime rollouts. */
 export const LOOPBACK_HIDDEN_TOOL_NAMES: readonly string[] = [
   ...CONVERTED_TOOLS_STILL_HIDDEN,
   ...RELAY_MESSAGE_TOOL_NAMES,
+  ...RELAY_SETTINGS_TOOL_NAMES,
   ...RELAY_TRACE_TOOL_NAMES,
 ];
 
-/** Show the messaging and trace groups to the runtimes covered by C12e and C12g. */
+/** Show these Relay groups only to the three supported native runtimes. */
 export function loopbackHiddenToolNames(runtime: string | undefined): readonly string[] {
   return runtime === 'codex' || runtime === 'opencode' || runtime === 'doe'
     ? CONVERTED_TOOLS_STILL_HIDDEN

@@ -1,14 +1,28 @@
 import { RELAY_MESSAGE_TOOL_NAMES, RELAY_TRACE_TOOL_NAMES } from '@dorkos/shared/relay-schemas';
-import { dorkosToolNameFor } from '../../../core/tool-names/tool-names.js';
+import {
+  dorkosToolNameFor,
+  RELAY_SETTINGS_TOOL_NAMES,
+} from '../../../core/tool-names/tool-names.js';
 
 type RelayToolRuntime = 'codex' | 'opencode' | 'doe';
 const empty: ReadonlySet<string> = new Set();
 
 /** Relay tool names eligible for prompt guidance, subject to the current turn's actual tool list. */
-export const RELAY_PROMPT_TOOL_NAMES = [...RELAY_TRACE_TOOL_NAMES, ...RELAY_MESSAGE_TOOL_NAMES];
+export const RELAY_PROMPT_TOOL_NAMES = [
+  ...RELAY_TRACE_TOOL_NAMES,
+  ...RELAY_MESSAGE_TOOL_NAMES,
+  ...RELAY_SETTINGS_TOOL_NAMES,
+];
+
+const settingsGuidance = {
+  relay_list_adapters: 'List chat connections',
+  relay_enable_adapter: 'Turn on a chat connection',
+  relay_disable_adapter: 'Turn off a chat connection',
+  relay_reload_adapters: 'Reload chat connection settings',
+} satisfies Record<(typeof RELAY_SETTINGS_TOOL_NAMES)[number], string>;
 
 function renderGroup(
-  tag: 'delivery_diagnostics' | 'relay_messaging',
+  tag: 'delivery_diagnostics' | 'relay_messaging' | 'chat_connections',
   runtime: RelayToolRuntime,
   lines: string[]
 ): string {
@@ -50,9 +64,13 @@ export function renderRelayToolGuidance(
       `${dorkosToolNameFor(runtime, notify)} sends a note through a linked chat or a DorkOS direct message.`
     );
   }
+  const settings = RELAY_SETTINGS_TOOL_NAMES.filter((name) => listed.has(name)).map(
+    (name) => `${settingsGuidance[name]} with ${dorkosToolNameFor(runtime, name)}.`
+  );
   return [
     renderGroup('delivery_diagnostics', runtime, diagnostics),
     renderGroup('relay_messaging', runtime, messaging),
+    renderGroup('chat_connections', runtime, settings),
   ]
     .filter(Boolean)
     .join('\n\n');

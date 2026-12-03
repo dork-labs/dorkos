@@ -5,7 +5,7 @@
  * Kernel, and a port of the services import boundary
  * (`eslint-rules/import-boundary.js`): the tool files under `tasks`, `relay` and
  * `mesh` render these names into their own text, so they must not have to import
- * `runtimes/**` to do it (spec `computer-side-starts-alone` §5.1). A leaf module
+ * `runtimes/**` to do it (spec `computer-side-starts-alone` §5.1). A leaf domain
  * that imports only the shared package, and deliberately so. The
  * server's name itself lives in `@dorkos/shared/global-mcp-schemas`, beside the
  * reserved list the app's Name field reads too. These names are needed by
@@ -20,6 +20,8 @@
  * @module services/core/tool-names/tool-names
  */
 import { DORKOS_TOOL_SERVER_NAME } from '@dorkos/shared/global-mcp-schemas';
+
+export { RELAY_SETTINGS_TOOL_NAMES } from './relay-settings.js';
 
 /**
  * The name the DorkOS MCP server is registered under, on every runtime.
