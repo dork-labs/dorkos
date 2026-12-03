@@ -61,8 +61,45 @@ jobs:
           path: ${{ runner.temp }}/browser-native-handoff
           if-no-files-found: error
 
+  build-windows-owner:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    outputs:
+      manifest_sha: ${{ steps.handoff.outputs.manifest_sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.19.0'
+          architecture: x64
+          package-manager-cache: false
+
+      - name: Compile both Windows owners from the exact release source
+        id: handoff
+        shell: bash
+        run: |
+          set -euo pipefail
+          pin=$(node packages/cli/scripts/release-gate/windows-owner-artifact.mjs "$RUNNER_TEMP/windows-owner-handoff")
+          [[ "$pin" =~ ^[a-f0-9]{64}$ ]]
+          echo "manifest_sha=$pin" >> "$GITHUB_OUTPUT"
+      - name: Attest the exact Windows owner handoff manifest
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/windows-owner-handoff/windows-owner-handoff.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: opencode-windows-owner-${{ github.sha }}
+          path: ${{ runner.temp }}/windows-owner-handoff
+          if-no-files-found: error
+
   verify-linux-handoff:
-    needs: build-darwin
+    needs: [build-darwin, build-windows-owner]
     runs-on: ubuntu-latest
     timeout-minutes: 56
     steps:
@@ -80,10 +117,16 @@ jobs:
         with:
           name: browser-darwin-arm64-${{ github.sha }}
           path: ${{ runner.temp }}/browser-native-handoff
-      - name: Build Linux CLI with the exact Mac producer manifest pin
+      - uses: actions/download-artifact@v8
+        with:
+          name: opencode-windows-owner-${{ github.sha }}
+          path: ${{ runner.temp }}/windows-owner-handoff
+      - name: Build Linux CLI with both exact producer manifest pins
         run: pnpm --filter dorkos build
         env:
           NODE_OPTIONS: --max-old-space-size=4096
           DORKOS_BROWSER_DARWIN_ARTIFACT_DIRECTORY: ${{ runner.temp }}/browser-native-handoff
           DORKOS_BROWSER_DARWIN_ARTIFACT_SHA256: ${{ needs.build-darwin.outputs.manifest_sha }}
+          DORKOS_WINDOWS_OWNER_ARTIFACT_DIRECTORY: ${{ runner.temp }}/windows-owner-handoff
+          DORKOS_WINDOWS_OWNER_ARTIFACT_SHA256: ${{ needs.build-windows-owner.outputs.manifest_sha }}
       # Neither a successful build nor this handoff is native browser acceptance.

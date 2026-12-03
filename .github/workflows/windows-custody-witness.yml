@@ -15,10 +15,18 @@ on:
       - 'apps/server/src/services/runtimes/opencode/__tests__/custody/fixtures/windows-vitest-owner.test.mjs'
       - 'apps/server/src/services/runtimes/opencode/__tests__/custody/fixtures/windows-vitest-proof.ts'
       - 'packages/test-utils/native/windows-run-custody/**'
+      - 'packages/shared/package.json'
+      - 'packages/shared/src/windows-owner/**'
       - 'packages/test-utils/src/run-custody/windows/**'
       - '.github/scripts/windows-desktop-owner.mjs'
+      - '.github/scripts/windows-desktop-exit/**'
+      - 'packages/cli/scripts/release-gate/windows-owner-artifact.mjs'
+      - 'packages/cli/scripts/build.ts'
+      - 'apps/server/src/startup/runtimes/opencode-sidecar.ts'
+      - 'apps/server/src/services/runtimes/opencode/sidecar-owner/windows-*.ts'
       - 'apps/desktop/electron-builder.yml'
       - 'apps/desktop/scripts/windows-opencode-owner.mjs'
+      - 'scripts/windows-opencode-owner.mjs'
 
 permissions:
   contents: read
@@ -218,7 +226,8 @@ jobs:
 
   desktop-x64:
     if: >-
-      github.event.label.name == 'run:windows-desktop-owner' &&
+      (github.event.label.name == 'run:windows-desktop-owner' ||
+       github.event.label.name == 'run:windows-desktop-exit') &&
       github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: windows-2022
@@ -275,4 +284,113 @@ jobs:
         with:
           name: windows-desktop-owner-x64-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/windows-desktop-owner.json
+          if-no-files-found: error
+      - name: Observe the packaged Desktop with a synthetic managed OpenCode child
+        if: github.event.label.name == 'run:windows-desktop-exit'
+        timeout-minutes: 5
+        run: |
+          node --test .github/scripts/windows-desktop-exit/run.test.mjs
+          node .github/scripts/windows-desktop-exit/run.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event.label.name == 'run:windows-desktop-exit'
+        with:
+          name: windows-desktop-exit-x64-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/windows-desktop-exit.json
+          if-no-files-found: error
+
+  cli-pack:
+    if: >-
+      github.event.label.name == 'run:windows-cli-exit' &&
+      github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: windows-2022
+    timeout-minutes: 39
+    outputs:
+      build: ${{ steps.pack.outputs.build }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.19.0'
+          architecture: x64
+          package-manager-cache: false
+      - run: node --test .github/scripts/windows-desktop-exit/*.test.mjs
+      - run: pnpm install --frozen-lockfile
+      - name: Build and pack once with both verified Windows owners
+        id: pack
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+          DORKOS_WINDOWS_OWNER_ARTIFACT_DIRECTORY: ${{ runner.temp }}/windows-owner-handoff
+        run: |
+          set -euo pipefail
+          pin=$(node packages/cli/scripts/release-gate/windows-owner-artifact.mjs "$DORKOS_WINDOWS_OWNER_ARTIFACT_DIRECTORY")
+          [[ "$pin" =~ ^[a-f0-9]{64}$ ]]
+          export DORKOS_WINDOWS_OWNER_ARTIFACT_SHA256="$pin"
+          pnpm --filter dorkos build
+          mkdir "$RUNNER_TEMP/cli-handoff"
+          (cd packages/cli && pnpm pack --pack-destination "$RUNNER_TEMP/cli-handoff")
+          node .github/scripts/windows-desktop-exit/cli.mjs pack
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-cli-tarball-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/cli-handoff/dorkos.tgz
+          if-no-files-found: error
+          retention-days: 1
+
+  cli-exit:
+    needs: cli-pack
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: x64
+            runner: windows-2022
+          - architecture: arm64
+            runner: windows-11-arm
+    env:
+      EXPECTED_ARCH: ${{ matrix.architecture }}
+      CLI_BUILD: ${{ needs.cli-pack.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.19.0'
+          architecture: ${{ matrix.architecture }}
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.cli-pack.outputs.artifact }}
+          path: ${{ runner.temp }}/cli-handoff
+          merge-multiple: true
+      - name: Verify the tarball before installing outside the checkout
+        run: node .github/scripts/windows-desktop-exit/cli.mjs before-install
+      - name: Set the npm publish-age cutoff
+        shell: bash
+        run: echo "NPM_BEFORE=$(node -e 'process.stdout.write(new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())')" >> "$GITHUB_ENV"
+      - name: Install with native dependencies in a fresh prefix
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: npm install --prefix "$RUNNER_TEMP/cli-install" --omit=dev --no-audit --no-fund --before="${NPM_BEFORE:?}" "$RUNNER_TEMP/cli-handoff/dorkos.tgz"
+      - name: Observe installed CLI parent and synthetic managed child
+        timeout-minutes: 7
+        run: node .github/scripts/windows-desktop-exit/cli.mjs observe
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-cli-exit-${{ matrix.architecture }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/windows-cli-exit.json
           if-no-files-found: error

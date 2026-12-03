@@ -34,9 +34,12 @@ gates:
   - id: wf.browser-native-release-artifact.build-darwin
     source: .github/workflows/browser-native-release-artifact.yml
     purpose: Builds and attests the exact Mac browser observer and workers for the release source commit.
+  - id: wf.browser-native-release-artifact.build-windows-owner
+    source: .github/workflows/browser-native-release-artifact.yml
+    purpose: Builds and attests both Windows OpenCode owners for the exact release source commit.
   - id: wf.browser-native-release-artifact.verify-linux-handoff
     source: .github/workflows/browser-native-release-artifact.yml
-    purpose: Checks that the Linux CLI build accepts the exact attested Mac browser assets from the same source commit.
+    purpose: Checks that the Linux CLI build accepts the exact Mac browser assets and Windows OpenCode owners from the same source commit.
 
   # --- codex-binary-macos.yml ---
   - id: wf.codex-binary-macos.scope
@@ -526,7 +529,13 @@ gates:
     purpose: Records stock Windows Vitest owner closure on separately labeled same-repository draft PRs.
   - id: wf.windows-custody-witness.desktop-x64
     source: .github/workflows/windows-custody-witness.yml
-    purpose: Checks the unsigned Windows x64 Desktop owner resource on explicitly labeled same-repository drafts.
+    purpose: Checks the unsigned Windows x64 Desktop package on request and observes parent exit only under a separate explicit draft label.
+  - id: wf.windows-custody-witness.cli-pack
+    source: .github/workflows/windows-custody-witness.yml
+    purpose: Produces one CLI package with both Windows owners on a labeled draft and records its hashes.
+  - id: wf.windows-custody-witness.cli-exit
+    source: .github/workflows/windows-custody-witness.yml
+    purpose: Installs the same CLI package on both native Windows architectures and observes the managed child after its parent exits.
 
   # --- .claude/settings.json ---
   - id: claude.PreToolUse.file-guard
