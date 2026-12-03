@@ -14,7 +14,7 @@
  *     own sender), so it can't validate through the usage queue.
  *   - It is gated by a DIFFERENT, independently-toggleable consent channel
  *     (`telemetry.aiMetadata`, opt-in) than the usage channel
- *     (`telemetry.usage`, Tier 1, opt-in, default off) — coupling them would leak one
+ *     (`telemetry.usage`, Tier 1 opt-out) — coupling them would leak one
  *     consent choice into the other.
  *
  * Consent (folded into the single `enabled` boolean by the caller):

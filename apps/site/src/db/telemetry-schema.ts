@@ -84,7 +84,7 @@ export type NewMarketplaceInstallEvent = typeof marketplaceInstallEvents.$inferI
 
 /**
  * `instance_heartbeats` — one row per DorkOS installation for the anonymous
- * daily heartbeat (DOR-293; Tier 1, opt-in per ADR 260727-182651). **Last-seen
+ * daily heartbeat (DOR-293; Tier 1 opt-out per ADR 260713-143958). **Last-seen
  * semantics via upsert**: the receive route upserts on `instanceId`, so a given
  * install has exactly one row whose `receivedAt` and payload reflect its most
  * recent ping. This bounds the table to the number of distinct instances (not

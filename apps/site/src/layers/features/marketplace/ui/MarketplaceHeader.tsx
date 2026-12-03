@@ -21,11 +21,7 @@ export function MarketplaceHeader() {
         command.
       </p>
       <p className="text-warm-gray-light mt-2 text-sm">
-        Today, install counts are off until you turn them on.{' '}
-        <Link href="/telemetry#coming-soon" className="underline">
-          What changes next
-        </Link>
-        .{' '}
+        Telemetry is opt-in.{' '}
         <Link href="/marketplace/privacy" className="underline">
           Read the privacy contract
         </Link>

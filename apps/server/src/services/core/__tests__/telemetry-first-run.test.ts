@@ -91,7 +91,7 @@ describe('formatFirstRunTelemetryNotice', () => {
     expect(notice).toContain('Privacy & Data');
     expect(notice).toContain('DO_NOT_TRACK=1');
     // Honest about the posture: silence is never taken as a yes.
-    expect(notice).toMatch(/if you do nothing, no usage data is sent/i);
+    expect(notice).toMatch(/if you do nothing, no usage data is ever sent/i);
     expect(notice).not.toMatch(/sharing begins/i);
   });
 

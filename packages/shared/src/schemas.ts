@@ -5474,11 +5474,11 @@ export const ServerConfigSchema = z
         }),
         install: z.boolean().openapi({
           description:
-            'Whether the marketplace install-events channel is on (Tier 1, anonymous, default false; off until the person turns it on)',
+            'Whether the marketplace install-events channel is on (Tier 1, anonymous, opt-out, default true)',
         }),
         heartbeat: z.boolean().openapi({
           description:
-            'Whether the daily anonymous heartbeat channel is on (Tier 1, anonymous, default false; off until the person turns it on)',
+            'Whether the daily anonymous heartbeat channel is on (Tier 1, anonymous, opt-out, default true)',
         }),
         errorReporting: z.boolean().openapi({
           description: 'Whether the crash/error-report channel is opted in',
@@ -5488,7 +5488,7 @@ export const ServerConfigSchema = z
         }),
         usage: z.boolean().optional().openapi({
           description:
-            'Whether the anonymous feature-usage events channel is on (Tier 1, anonymous, default false; off until the person turns it on)',
+            'Whether the anonymous feature-usage events channel is on (Tier 1, anonymous, opt-out, default true)',
         }),
         linkAnalyticsToAccount: z.boolean().optional().openapi({
           description:

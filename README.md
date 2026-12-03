@@ -141,8 +141,6 @@ MIT license. It runs on your own computer or a server you control: your agents, 
 
 Choose how much control you want, from approving every single action to letting an agent run on its own. Every chat is saved on your computer, so when an agent works overnight you can see exactly what it did.
 
-Today DorkOS sends us no usage data unless you turn it on. Coming soon, the builds we publish (the Mac app, the Windows alpha, npm and the official Docker image) will share a few anonymous counts by default, after telling you first (or asking first, in the EU, EEA, UK and Switzerland). Builds from source stay off. `DO_NOT_TRACK=1` turns it all off, on every build; `dorkos telemetry disable` turns off the counts and crash reports. It never carries your prompts, code or chats. [What is sent, word for word](https://dorkos.ai/telemetry).
-
 - [Documentation](https://dorkos.ai/docs)
 - [Changelog](https://dorkos.ai/docs/changelog)
 - [Issues](https://github.com/dork-labs/dorkos/issues)

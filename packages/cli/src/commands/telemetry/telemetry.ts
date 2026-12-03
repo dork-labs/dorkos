@@ -198,9 +198,10 @@ export const HELP_TEXT = `
 Usage: dorkos telemetry <subcommand>
 
 See and control what anonymous data DorkOS sends. The anonymous heartbeat,
-install counts, and feature-usage events are off until you turn them on. Crash
-reports are a separate choice. Env kill switches DO_NOT_TRACK and
-DORKOS_TELEMETRY_DISABLED force every channel off, beating this config.
+install counts, and feature-usage events are on by default and opt-out; crash
+reports stay off until you turn them on. Nothing sends until DorkOS has shown you its first-run notice. Env
+kill switches DO_NOT_TRACK and DORKOS_TELEMETRY_DISABLED force every channel off,
+beating this config.
 
 Subcommands:
   status                 Show each channel's state and any env override
