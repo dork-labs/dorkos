@@ -65,7 +65,7 @@ describe('synchronous session birth transfer', () => {
         sessionId,
         {},
         {
-          kind: 'account-handoff',
+          kind: 'limit-move-birth',
           sessionId,
           source: { ...source, since },
           reserveStarter() {

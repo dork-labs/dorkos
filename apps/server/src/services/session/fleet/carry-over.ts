@@ -390,7 +390,7 @@ async function launchCarriedSession(
   const newId = randomUUID();
   try {
     await runtimeRegistry.saveSessionSettings(newId, carried, {
-      kind: 'account-handoff',
+      kind: 'limit-move-birth',
       sessionId: newId,
       source: {
         sessionId: source.sessionId,

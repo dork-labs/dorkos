@@ -1,6 +1,7 @@
 ---
 covers:
   - 'fix(chat): keep account moves retryable (DOR-1692)'
+  - 'chore(runtimes): distinguish move settings from the launch origin'
 ---
 
 ### Fixed

@@ -22,7 +22,7 @@ import {
 
 /** A limit move owns a fresh UUID, but points the source at it only after launch. */
 export interface LimitMoveBirth {
-  kind: 'account-handoff';
+  kind: 'limit-move-birth';
   sessionId: string;
   source: Pick<SessionLimitRow, 'sessionId' | 'since' | 'accountId' | 'plan' | 'claimedBy'>;
   /** Inherit any starter on this same local database connection. */
@@ -92,7 +92,7 @@ function discardLimitMove(db: Db, inserted: typeof sessionMetadata.$inferSelect)
  * empty carry now, before gathering the seed. The first turn still claims the
  * runtime and account-handoff origin. An existing destination is never claimed here.
  */
-function writeAccountHandoff(
+function writeLimitMoveSettings(
   db: Db,
   sessionId: string,
   patch: ReturnType<typeof pickSettings>,
@@ -149,7 +149,8 @@ export function writeSessionSettings(
   birth?: SessionBirthWriteContext | LimitMoveBirth
 ): void {
   const patch = pickSettings(settings);
-  if (birth?.kind === 'account-handoff') return writeAccountHandoff(db, sessionId, patch, birth);
+  if (birth?.kind === 'limit-move-birth')
+    return writeLimitMoveSettings(db, sessionId, patch, birth);
   if (Object.keys(patch).length === 0) return;
   const prepared = preparedSettingsWrite(sessionId, birth);
   try {
