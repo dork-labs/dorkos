@@ -18,6 +18,7 @@ import {
 } from './shell-arithmetic.js';
 import {
   dropDeeper,
+  firstAddedAt,
   heredocAt,
   readBodies,
   takeReady,
@@ -27,59 +28,26 @@ import {
   BEFORE_COMMAND,
   bodyExpansions,
   expansionAt,
+  FILLED,
+  freshSegment,
+  markTooMuch,
+  type ShellSegment,
+  type WordFacts,
+  type Held,
+  MAX_SCOPE_DEPTH,
   MAX_SUBSTITUTION_DEPTH,
   olderEnd,
+  PLAIN_SUBSTITUTION,
   readSubstitution,
   spend,
   SUBSTITUTION_WORK,
   TooMuch,
-  type SubstitutionBudget,
+  type Opened,
+  type ParsePlace,
+  type ParseShared,
 } from './shell-substitution.js';
 
-/** One command in a chain or pipeline. */
-export interface ShellSegment {
-  /** Its words with quotes removed. */
-  words: string[];
-  /** The words right after a `>`. */
-  redirects: string[];
-  /** Its heredoc bodies, which only mean something to a program that runs them. */
-  scripts: string[];
-  /** The command whose output is its input (`a | b`, `a |& b`), when it has one. */
-  pipedFrom?: ShellSegment;
-  /** What the parse knows about each of {@link words} beyond its text, by index. */
-  wordFacts?: (WordFacts | undefined)[];
-  /** What the parse knows about each of {@link redirects} beyond its text, by index. */
-  redirectFacts?: (WordFacts | undefined)[];
-  /** Part of the command is too much to tell, so nothing about it can be trusted. */
-  unreadable?: true;
-  /** The subshells it runs in, outermost first, each by a number of its own: a `cd` ends with one. */
-  scope?: number[];
-  /** It runs in the background (`a &`). */
-  background?: true;
-  /**
-   * In bash 3.2's second reading of a text: how many scopes deep that text sits. Its reading starts
-   * from where the text starts, not from where the first reading had got to.
-   */
-  restart?: number;
-}
-
-/**
- * What a word's text alone doesn't say: which of its `$` and backticks the shell leaves as they
- * are, and whether the shell would build part of it some way this parse doesn't follow.
- */
-export interface WordFacts {
-  /** Where a `$` or backtick sits that quotes or an escape kept literal. */
-  literal?: number[];
-  /** A `$(…)` or backtick outside quotes ended the word early: the shell's word goes on. */
-  cut?: true;
-  /** It holds `$'…'` with an escape, or `$"…"`, which this parse doesn't decode. */
-  undecoded?: true;
-  /**
-   * The text of a zsh glob qualifier, `*(…)`, that followed the word outside quotes. Bash reads
-   * that `(` as a syntax error; zsh as a filter on the glob's matches.
-   */
-  qualifier?: string;
-}
+export type { ShellSegment, WordFacts } from './shell-substitution.js';
 
 /**
  * Split a command line into its commands. Never throws: an unclosed quote just ends the word, and
@@ -92,50 +60,9 @@ export function parseShell(command: string, shared: ParseShared = parseShared())
   return parseWithin(command, shared.within, { scope: [], shared });
 }
 
-/**
- * What every parse of one command shares, the commands it runs through other shells included:
- * what reading it may still spend, and the numbers its subshells are told apart by.
- */
-export interface ParseShared {
-  ids: number;
-  budget: SubstitutionBudget;
-  within: ArithmeticWithin;
-}
-
 /** A fresh {@link ParseShared}, for one command. */
 export function parseShared(): ParseShared {
   return { ids: 0, budget: { left: SUBSTITUTION_WORK }, within: arithmeticWithin() };
-}
-
-/** Where a parse sits: the subshells around it, and what every parse of one command shares. */
-interface ParsePlace {
-  scope: number[];
-  shared: ParseShared;
-  /** Bash 3.2's reading, where every `$(…)` ends where bash 3.2 ends it. */
-  older?: true;
-}
-
-/** A `$(…)` with no parentheses inside, or a backtick, read where it starts. */
-const PLAIN_SUBSTITUTION = /\$\(([^()]*)\)|`([^`]*)`/y;
-
-/** How many subshells deep a command is read before that is too much to tell. */
-const MAX_SCOPE_DEPTH = 64;
-
-/** A `(`, backtick or `case` the parse is inside. */
-interface Opened {
-  id: number;
-  /** A `$(…)` or backtick, whose output joins the word around it. */
-  substitution?: true;
-  /** A `case`, whose patterns end in a `)` that closes nothing. */
-  isCase?: true;
-  /** An array's `(` (`arr=(…)`): its words are no commands, and a `<<` there opens nothing. */
-  array?: true;
-  /** In a `case`: before its `in`. */
-  head?: boolean;
-  /** In a `case`: where patterns go, after `in` or `;;`; only `esac` is a keyword there. */
-  patterns?: boolean;
-  /** How many `${` were open when it opened: a `(` or `)` inside a newer one is its text. */
-  params: number;
 }
 
 /** A heredoc waiting for its body. */
@@ -158,11 +85,7 @@ function parseWithin(command: string, within: ArithmeticWithin, place: ParsePlac
     shared: place.shared,
     ...(place.older ? { older: true as const } : {}),
   });
-  function tooMuch(): void {
-    if (within.budget.marked) return;
-    within.budget.marked = true;
-    segments.push({ words: [], redirects: [''], scripts: [], unreadable: true });
-  }
+  const tooMuch = (): void => markTooMuch(within.budget, segments);
   /** Read the commands a substitution runs, in a scope of their own. */
   const run = (text: string, into = segments, outer?: number[]): void => {
     if (within.depth >= MAX_SUBSTITUTION_DEPTH) return tooMuch();
@@ -242,13 +165,7 @@ function parseWithin(command: string, within: ArithmeticWithin, place: ParsePlac
     }
     return -2;
   };
-  const fresh = (): ShellSegment => ({
-    words: [],
-    redirects: [],
-    scripts: [],
-    wordFacts: [],
-    redirectFacts: [],
-  });
+  const fresh = freshSegment;
   let current: ShellSegment = fresh();
   let word = '';
   let facts: WordFacts = {};
@@ -275,19 +192,8 @@ function parseWithin(command: string, within: ArithmeticWithin, place: ParsePlac
   // Where in the word the last `$` the shell expands was put, so `"$TMPDIR"page.html` keeps its
   // variable's name apart from the text after it: the word becomes `${TMPDIR}page.html`.
   let dollarAt = -1;
-  // The last run of quote marks walked past, so a long run of `""` is walked once, not once a pair.
-  let quotes = { from: -1, to: -1 };
-  /** The first character a word takes from `at` on, past the quotes that open there. */
-  const firstAdded = (at: number): string | undefined => {
-    if (at < quotes.from || at > quotes.to) {
-      let next = at;
-      while (command[next] === '"' || command[next] === "'") next += 1;
-      quotes = { from: at, to: next };
-    }
-    const next = quotes.to;
-    if (command[next] === '$' && command[next + 1] === "'") return command[next + 2];
-    return command[next] === '\\' ? command[next + 1] : command[next];
-  };
+  const quotes = { from: -1, to: -1 };
+  const firstAdded = (at: number) => firstAddedAt(command, at, quotes);
   const keepNameApart = (next: string | undefined): void => {
     if (dollarAt === -1 || !/\w/.test(next ?? '')) return;
     const name = /^\$([A-Za-z_]\w*)$/.exec(word.slice(dollarAt))?.[1];
@@ -342,6 +248,28 @@ function parseWithin(command: string, within: ArithmeticWithin, place: ParsePlac
     const from = piped ? feeder() : empty ? current.pipedFrom : undefined;
     current = { ...fresh(), ...(from ? { pipedFrom: from } : {}) };
     commandStart = true;
+  };
+  /**
+   * Go back to the command a `$(…)`, backtick or `<(…)` sat in, and to its word. A `$(…)` or
+   * backtick puts its output in that word, which is marked, unless it stands where the command's
+   * name goes: then the next word is marked, as before.
+   */
+  const pickUp = (held: Held): void => {
+    current = held.segment;
+    commandStart = false;
+    [word, facts, nextIsRedirect, wordQuoted] = [
+      held.word,
+      held.facts,
+      held.nextIsRedirect,
+      !!held.quoted,
+    ];
+    const named = held.word === '' && !held.nextIsRedirect && current.words.length === 0;
+    if (held.fill && !named) {
+      [word, facts, inWord] = [word + FILLED, { ...facts, cut: true }, true];
+      return;
+    }
+    inWord = word.length > 0;
+    if (held.fill && !/[\s;&|()<>]/.test(command[i + 1] ?? ' ')) facts.cut = true;
   };
   /** How many substitutions are open. */
   const substitutions = (): number => opened.filter((one) => one.substitution).length;
@@ -546,6 +474,12 @@ function parseWithin(command: string, within: ArithmeticWithin, place: ParsePlac
         i += known[0].length - 1;
         continue;
       }
+      // `$(pwd)` names where the command stands, which the reader follows.
+      if (char === '(' && word.endsWith('$') && command.startsWith('pwd)', i + 1)) {
+        word += '(pwd)';
+        i += 5;
+        continue;
+      }
       // In bash 3.2's reading, a `$(…)` ends where bash 3.2 ends it, and stays in the word.
       const close = char === '(' && word.endsWith('$') ? unquoted(i - 1) : -2;
       if (close !== -2) {
@@ -576,11 +510,7 @@ function parseWithin(command: string, within: ArithmeticWithin, place: ParsePlac
       const opens = (char === '(' && word.endsWith('$')) || (char === '`' && !inBackticks);
       const closesBacktick = char === '`' && inBackticks;
       if (char === '`') inBackticks = !inBackticks;
-      if (opens) {
-        if (char === '(') word = word.slice(0, -1);
-        inWord = word.length > 0 || nextIsRedirect;
-        if (inWord) facts.cut = true;
-      }
+      if (opens && char === '(') word = word.slice(0, -1);
       // `&>`, `2>&1` and `<&0` write or copy; `&` ends a command only when no `<` or `>` is next to it.
       // The `&` of `|&` ends an empty command, which hands the pipe on.
       if (char === '&' && (command[i + 1] === '>' || i === afterRedirect)) {
@@ -591,7 +521,26 @@ function parseWithin(command: string, within: ArithmeticWithin, place: ParsePlac
       // A lone `|` (or `|&`) pipes; `||` runs the next command on failure. A lone `&` runs the
       // command before it in the background.
       const lone = command[i + 1] !== char && !/[;|&]/.test(command[i - 1] ?? '');
-      endSegment(char === '|' && lone, char === '&' && lone);
+      // The command a `$(…)`, backtick or `<(…)` sits in goes on after it, and so does the word:
+      // the substitution's commands come first.
+      const resume: Held | undefined =
+        opens || processes
+          ? { segment: current, word, facts, nextIsRedirect: nextIsRedirect && !processes }
+          : undefined;
+      if (resume) {
+        if (opens) resume.fill = true;
+        if (wordQuoted) resume.quoted = true;
+        [word, facts, inWord, nextIsRedirect, wordQuoted, dollarAt] = [
+          '',
+          {},
+          false,
+          false,
+          false,
+          -1,
+        ];
+        current = fresh();
+        commandStart = true;
+      } else endSegment(char === '|' && lone, char === '&' && lone);
       // A subshell, `$(…)` or backtick opens a scope of its own, and its close ends it. A `case`
       // pattern's `)` closes nothing.
       if (char === '(' || (char === '`' && opens)) {
@@ -600,6 +549,7 @@ function parseWithin(command: string, within: ArithmeticWithin, place: ParsePlac
           id: ++place.shared.ids,
           ...substitution,
           ...(array ? { array: true as const } : {}),
+          ...(resume ? { resume } : {}),
         });
       } else if (char === ')' && opened.at(-1)?.patterns) {
         opened.at(-1)!.patterns = false;
@@ -607,6 +557,7 @@ function parseWithin(command: string, within: ArithmeticWithin, place: ParsePlac
         const closed = opened.pop();
         scopeCache = undefined;
         if (closed) params = closed.params;
+        if (closed?.resume) pickUp(closed.resume);
         if (closed?.substitution) {
           wordGoesOn = i + 1;
           // A heredoc opened inside it has its body inside it, never on the lines after it.
@@ -615,6 +566,10 @@ function parseWithin(command: string, within: ArithmeticWithin, place: ParsePlac
       }
       i += 1;
     } else if (char === '<' || char === '>') {
+      // `2>` and `1>&2`: the digits right before name the file descriptor, not a word.
+      if (inWord && !wordQuoted && /^\d+$/.test(word) && Object.keys(facts).length === 0) {
+        [word, inWord] = ['', false];
+      }
       endWord();
       // `>` writes, and so does `<>`, which opens the file to read and write.
       nextIsRedirect = char === '>' || (char === '<' && command[i + 1] === '>');
@@ -646,6 +601,11 @@ function parseWithin(command: string, within: ArithmeticWithin, place: ParsePlac
     }
   }
   endSegment();
+  // A `$(…)` never closed leaves the command it sat in still to be read.
+  for (const one of [...opened].reverse()) {
+    const left = one.resume?.segment;
+    if (left && (left.words.length > 0 || left.redirects.length > 0)) segments.push(left);
+  }
   // A `${` never closed: bash reads on to the end and runs none of it.
   if (params > 0) tooMuch();
   segments.push(...olderReading);
