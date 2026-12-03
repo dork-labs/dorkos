@@ -19,9 +19,8 @@
  *   registry verified, as they read the live session before; on the external
  *   server they read the token's agent and its marks, as
  *   `core/external-mcp/task-tools.ts` handed them.
- * - **Who is offered them.** Claude Code's in-session server and the external
- *   `/mcp` server, as before; the loopback listener hides them from Codex,
- *   OpenCode and Doe ({@link TASKS_AGENT_TOOL_NAMES}) until C12d.
+ * - **Who is offered them.** Claude Code and the external MCP server keep their
+ *   existing surfaces. Native chats see the tools when Schedules is available.
  *
  * @module services/tasks/agent-tools/task-agent-capabilities
  */
@@ -43,6 +42,7 @@ import type {
 } from '../../core/capabilities/tool-call-escalation.js';
 import type { ServerPrincipalProof } from '../../core/connections-lease/index.js';
 import type { TurnMarks } from '../../core/turn-power/turn-marks.js';
+import { TASKS_AGENT_TOOL_NAMES } from '../../core/tool-names/tool-names.js';
 import {
   TASKS_OFF_ERROR,
   type AgentToolDeps,
@@ -70,14 +70,7 @@ import {
 import type { CallerAgentResolver, CallerMarksResolver } from './task-tool-parts.js';
 import { reachOf } from './task-tool-reach.js';
 
-/** The five tools' MCP names, which the loopback listener hides until C12d. */
-export const TASKS_AGENT_TOOL_NAMES = [
-  'tasks_list',
-  'tasks_create',
-  'tasks_update',
-  'tasks_delete',
-  'tasks_get_run_history',
-] as const;
+export { TASKS_AGENT_TOOL_NAMES };
 
 /** The tasks tool deps, or `undefined` when the registry was composed without them. */
 function toolDepsOf(deps: CapabilityDeps): AgentToolDeps | undefined {

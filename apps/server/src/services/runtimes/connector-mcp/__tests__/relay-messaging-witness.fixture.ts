@@ -117,6 +117,8 @@ export async function relayMessagingWitness(home: string, agentId: string, canIn
       },
     },
     meshCore: {
+      listWithPaths: () => [{ id: agentId, projectPath: home }],
+      getProjectPath: (id: string) => (id === agentId ? home : null),
       getSubjectByPath: (path: string) => (path === home ? { agentId, subject: from } : undefined),
       get: (id: string) => (id === agentId ? { displayName: 'Witness agent' } : undefined),
     },

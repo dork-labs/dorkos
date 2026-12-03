@@ -19,6 +19,7 @@ import {
   BINDING_TOOL_NAMES,
   dorkosToolNameFor,
   RELAY_SETTINGS_TOOL_NAMES,
+  TASKS_AGENT_TOOL_NAMES,
 } from '../../../core/tool-names/tool-names.js';
 import { testHome } from '../../../core/agent-identity/__tests__/agent-home-fixture.js';
 import { buildCodexAgentContext } from '../../codex/agent-context.js';
@@ -54,6 +55,7 @@ const CLIENT_ID = { name: 'runtime-tools-witness', version: '1' };
 const [listEndpoints, notifyUser] = RELAY_MESSAGE_TOOL_NAMES;
 const chatConnectionNames = [...RELAY_SETTINGS_TOOL_NAMES, ...BINDING_TOOL_NAMES];
 const relayNames = [...RELAY_TRACE_TOOL_NAMES, ...RELAY_MESSAGE_TOOL_NAMES, ...chatConnectionNames];
+const promptedNames = [...relayNames, ...TASKS_AGENT_TOOL_NAMES];
 const note = { message: WITNESS_RELAY_MESSAGE.text };
 const CATALOG_INPUT = { domain: 'capabilities', detail: 'full' };
 const CATALOG_INPUT_SCHEMA = z.toJSONSchema(listCapabilitiesInputSchema.strict(), {
@@ -107,10 +109,10 @@ function expectExposure(
 ) {
   expect(new Set(names).size).toBe(names.length);
   expect(names).toContain('list_capabilities');
+  for (const name of TASKS_AGENT_TOOL_NAMES) expect(names).toContain(name);
   if (audience === 'claude') {
     // A positive reference for the loopback boundary, on the same registry.
     expect(names).toContain('session_start');
-    expect(names).toContain('tasks_list');
     expect(names).toContain('mesh_list');
   } else {
     expect(names.filter((name) => loopbackHiddenToolNames(audience).includes(name))).toEqual([]);
@@ -146,7 +148,7 @@ function codexPrompt(fixture: NativeToolsWitness) {
   const injection = {
     url: fixture.injection.agentToolsUrl,
     headers: fixture.injection.headers,
-    offeredRelayTools: fixture.injection.offeredRelayTools,
+    offeredAgentTools: fixture.injection.offeredAgentTools,
   };
   return buildCodexAgentContext('', injection, testHome(fixture.home));
 }
@@ -212,7 +214,7 @@ async function openCodeEntry(fixture: NativeToolsWitness): Promise<WitnessEntry>
         client: sidecar.sdk,
         ocSessionId: session.id,
         managed: result,
-        offeredRelayTools: fixture.injection.offeredRelayTools,
+        offeredAgentTools: fixture.injection.offeredAgentTools,
         plan: OPENCODE_OWN_PLAN,
         publishToolTurn: () => {},
       },
@@ -287,7 +289,7 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
         }
       })();
       const { url, headers, prompt } = entry;
-      for (const name of relayNames) expect(prompt).toContain(dorkosToolNameFor(runtime, name));
+      for (const name of promptedNames) expect(prompt).toContain(dorkosToolNameFor(runtime, name));
       if (runtime === 'codex') expect(fixture.threadListed()).toBe(false);
       await client.connect(
         new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers } })
@@ -300,6 +302,9 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
       expectCatalogTool(tools);
       expectCatalog(await client.callTool({ name: 'list_capabilities', arguments: CATALOG_INPUT }));
       const settings: SettingsCall = (name, args) => client.callTool({ name, arguments: args });
+      expect(
+        toolAnswer(await client.callTool({ name: 'tasks_list', arguments: {} })).payload
+      ).toMatchObject({ count: 0 });
       await expectConnectionSettings(fixture, settings);
       const readTrace = async () =>
         expectTrace(
@@ -334,10 +339,13 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
     }
   });
 
-  it.each(['off', 'trace-blocked'] as const)(
-    'omits unlisted trace guidance while Relay is %s',
-    async (state) => {
-      const fixture = await nativeToolsWitness('codex', state);
+  it.each([
+    { state: 'off', schedules: true },
+    { state: 'trace-blocked', schedules: false },
+  ] as const)(
+    'matches the tool list with Relay $state and Schedules enabled=$schedules',
+    async ({ state, schedules }) => {
+      const fixture = await nativeToolsWitness('codex', state, { schedules });
       const client = new Client(CLIENT_ID);
       try {
         const prompt = await codexPrompt(fixture);
@@ -354,6 +362,12 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
           );
         expect(tools.some(({ name }) => name === 'relay_get_trace')).toBe(false);
         expect(prompt).not.toContain('mcp__dorkos__relay_get_trace');
+        for (const name of TASKS_AGENT_TOOL_NAMES) {
+          expect(tools.some((tool) => tool.name === name)).toBe(schedules);
+          expect(prompt.includes(dorkosToolNameFor('codex', name))).toBe(schedules);
+        }
+        if (!schedules)
+          expect((await client.callTool({ name: 'tasks_list', arguments: {} })).isError).toBe(true);
         if (state === 'off') {
           for (const name of RELAY_MESSAGE_TOOL_NAMES)
             expect(prompt).not.toContain(dorkosToolNameFor('codex', name));
@@ -395,6 +409,9 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
         expect(tools.map(({ name }) => name)).toContain(listEndpoints);
         expect(prompt).toContain(dorkosToolNameFor('codex', listEndpoints));
         const names = new Set(tools.map(({ name }) => name));
+        expect(names.has('tasks_delete')).toBe(state !== 'actions-blocked');
+        expect(prompt.includes('mcp__dorkos__tasks_delete')).toBe(state !== 'actions-blocked');
+        expect(prompt).toContain('mcp__dorkos__tasks_list');
         const [, , disable] = RELAY_SETTINGS_TOOL_NAMES;
         const [, createRoute] = BINDING_TOOL_NAMES;
         const blocked = new Set<string>([disable, createRoute]);
@@ -445,7 +462,7 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
         expect(assembly.roomToolsPosture).toBe(true);
         expectExposure([...assembly.trustedHostToolNames], 'doe');
         const prompt = await assembly.resources.load();
-        for (const name of relayNames) expect(prompt).toContain(dorkosToolNameFor('doe', name));
+        for (const name of promptedNames) expect(prompt).toContain(dorkosToolNameFor('doe', name));
         const catalog = assembly.registry
           .search('list_capabilities')
           .find((tool) => tool.name === 'list_capabilities');
@@ -461,11 +478,12 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
           emit: () => {},
         };
         expectCatalog(await catalog!.execute(CATALOG_INPUT, context));
-        const settings: SettingsCall = (name, args) => {
+        const settings = (name: string, args: Record<string, string>) => {
           const tool = assembly.registry.search(name).find((row) => row.name === name);
           expect(tool).toBeDefined();
           return tool!.execute(args, context);
         };
+        expect(toolAnswer(await settings('tasks_list', {})).payload).toMatchObject({ count: 0 });
         await expectConnectionSettings(fixture, settings);
         const trace = assembly.registry
           .search('relay_get_trace')

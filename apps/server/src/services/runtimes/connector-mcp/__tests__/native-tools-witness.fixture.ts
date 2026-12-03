@@ -18,7 +18,13 @@ import { registerClaudeCodeFacts } from '../../../../startup/register-claude-cod
 import { agentToolsServer } from '../../../../startup/agent-tool-reach/agent-tools-port.js';
 import { loopbackHiddenToolNames } from '../../../../startup/agent-tool-reach/loopback-hidden-tools.js';
 import { loopbackHold } from '../../../../startup/agent-tool-reach/loopback-hold.js';
-import { offeredRelayToolsReader } from '../../../../startup/agent-tool-reach/offered-relay-tools-reader.js';
+import {
+  createTaskToolReach,
+  scheduleHistoryTurns,
+} from '../../../../startup/agent-tool-reach/task-tool-reach.js';
+import { setTasksEnabled } from '../../../tasks/task-state.js';
+import { TaskStore } from '../../../tasks/task-store.js';
+import { offeredAgentToolsReader } from '../../../../startup/agent-tool-reach/offered-agent-tools-reader.js';
 import { ApprovalService } from '../../../core/approvals/index.js';
 import {
   initAgentIdentityService,
@@ -66,7 +72,7 @@ export async function nativeToolsWitness(
     | 'chat-off'
     | 'actions-blocked'
     | 'initiation-refused' = 'running',
-  options: { unattended?: boolean } = {}
+  options: { unattended?: boolean; schedules?: boolean } = {}
 ) {
   const home = await realpath(await mkdtemp(path.join(tmpdir(), 'native-tools-witness-')));
   const chatId = randomUUID();
@@ -82,6 +88,7 @@ export async function nativeToolsWitness(
       resetAgentIdentityService();
       resetCapabilityTierGate();
       resetPermissionGate();
+      setTasksEnabled(false);
       clearTestHomes();
       db.$client.close();
       await rm(home, { recursive: true, force: true });
@@ -105,12 +112,17 @@ export async function nativeToolsWitness(
       WITNESS_AGENT_ID,
       relay !== 'initiation-refused'
     );
+    setTasksEnabled(options.schedules !== false);
+    const taskStore = new TaskStore(db);
     const registry = composeDorkOsCapabilityRegistry({
       logger: noopLogger,
+      ...scheduleHistoryTurns({ resolveToolTurn: (proof) => service.resolveToolTurn(proof) }),
       operatorDeps: {
         transcriptReader: { listSessions: async () => [] },
         defaultCwd: home,
-        dorkHome: home,
+        dorkHome: path.join(home, 'test-config'),
+        taskStore,
+        tasksReach: createTaskToolReach(),
         traceStore,
         ...messaging.deps,
       },
@@ -119,12 +131,13 @@ export async function nativeToolsWitness(
           relay === 'off' ? [] : relay === 'chat-off' ? ['relay'] : ['relay', 'chat-connections']
         ),
     });
-    const actions: PermissionConfigInput['defaults']['actions'] = {};
+    const actions: PermissionConfigInput['defaults']['actions'] = { tasks_delete: 'ask' };
     if (relay === 'trace-blocked') actions.relay_get_trace = 'blocked';
     if (relay === 'actions-blocked') {
       actions.relay_notify_user = 'blocked';
       actions.relay_disable_adapter = 'blocked';
       actions.binding_create = 'blocked';
+      actions.tasks_delete = 'blocked';
     }
     initPermissionGate({
       readConfig: () => ({
@@ -254,6 +267,7 @@ export async function nativeToolsWitness(
       signal: abort.signal,
       session,
       approvals,
+      taskStore,
       deliveries: messaging.deliveries,
       connectionChanges: messaging.connectionChanges,
       bindingStore: messaging.bindingStore,
@@ -266,7 +280,7 @@ export async function nativeToolsWitness(
           principals,
           listenerUrl: listener.url,
           agentToolsUrl: listener.agentUrl,
-          readOfferedRelayTools: offeredRelayToolsReader(principals, agentServerFactory),
+          readOfferedAgentTools: offeredAgentToolsReader(principals, agentServerFactory),
           isConnectorCapabilityId: () => false,
         },
         binding,

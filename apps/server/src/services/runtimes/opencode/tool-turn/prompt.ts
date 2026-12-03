@@ -42,7 +42,7 @@ export interface PromptDispatch {
   ocSessionId: string;
   managed: EnsureManagedResult;
   /** Advisory names from the bound tool list, read only for a managed DorkOS entry. */
-  offeredRelayTools?: ConnectorRuntimeMcpInjection['offeredRelayTools'];
+  offeredAgentTools?: ConnectorRuntimeMcpInjection['offeredAgentTools'];
   plan: OpenCodeSidecarPlan;
   publishToolTurn: () => void;
 }
@@ -63,7 +63,7 @@ export async function dispatchOpenCodePrompt(
     client,
     ocSessionId,
     managed,
-    offeredRelayTools,
+    offeredAgentTools,
     plan,
     publishToolTurn,
     command,
@@ -89,7 +89,7 @@ export async function dispatchOpenCodePrompt(
     agentPath,
     !!opts?.roomTurn,
     undefined,
-    dorkosApplied ? await offeredRelayTools?.() : undefined
+    dorkosApplied ? await offeredAgentTools?.() : undefined
   );
   // On credits the prompt always names the credits provider: the
   // session's model when it is a credits model, else the default one.

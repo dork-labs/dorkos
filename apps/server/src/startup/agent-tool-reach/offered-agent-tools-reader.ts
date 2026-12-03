@@ -5,8 +5,8 @@ import type {
   ConnectorRuntimePrincipalPort,
   ServerPrincipalProof,
 } from '../../services/core/connections-lease/index.js';
-import { RELAY_PROMPT_TOOL_NAMES } from '../../services/runtimes/shared/tools/relay-tool-guidance.js';
-import type { ReadOfferedRelayTools } from '../../services/runtimes/connector-tools.js';
+import { AGENT_PROMPT_TOOL_NAMES } from '../../services/runtimes/shared/tools/agent-tool-guidance.js';
+import type { ReadOfferedAgentTools } from '../../services/runtimes/connector-tools.js';
 
 const LIST_DEADLINE_MS = 1_000;
 const empty: ReadonlySet<string> = new Set();
@@ -18,10 +18,10 @@ const empty: ReadonlySet<string> = new Set();
  * @param principals - The scoped principal resolver owned by this listener.
  * @param serverFor - The listener's exact agent tool server factory.
  */
-export function offeredRelayToolsReader(
+export function offeredAgentToolsReader(
   principals: Pick<ConnectorRuntimePrincipalPort, 'resolve'>,
   serverFor: (principal: ServerPrincipalProof) => Promise<McpServer | null>
-): ReadOfferedRelayTools {
+): ReadOfferedAgentTools {
   return async ({ bindingId, signal, ...turn }) => {
     if (signal.aborted) return empty;
     const bounded = AbortSignal.any([signal, AbortSignal.timeout(LIST_DEADLINE_MS)]);
@@ -53,7 +53,7 @@ export function offeredRelayToolsReader(
         ]);
         const { tools } = await client.listTools(undefined, options);
         const listed = new Set(tools.map(({ name }) => name));
-        return new Set(RELAY_PROMPT_TOOL_NAMES.filter((name) => listed.has(name)));
+        return new Set(AGENT_PROMPT_TOOL_NAMES.filter((name) => listed.has(name)));
       } finally {
         await Promise.allSettled([client.close(), server.close()]);
       }

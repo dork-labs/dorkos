@@ -11,7 +11,7 @@
 import type { AgentHome } from '@dorkos/shared/agent-facts';
 import { buildRoomToolsBlock } from '../shared/room-tools-context.js';
 import type { DorkosMcpInjection } from '../shared/dorkos-mcp-injection.js';
-import { renderRelayToolGuidance } from '../shared/tools/relay-tool-guidance.js';
+import { renderAgentToolGuidance } from '../shared/tools/agent-tool-guidance.js';
 import {
   renderBlockedAreaLines,
   resolveBlockedAreasFor,
@@ -88,9 +88,9 @@ export async function buildCodexAgentContext(
     github,
     buildRoomToolsBlock(CODEX_DORKOS_TOOL_PREFIX),
     buildBrowserToolsBlock(CODEX_DORKOS_TOOL_PREFIX),
-    renderRelayToolGuidance(
+    renderAgentToolGuidance(
       'codex',
-      typeof dorkosTools === 'object' ? await dorkosTools.offeredRelayTools?.() : undefined
+      typeof dorkosTools === 'object' ? await dorkosTools.offeredAgentTools?.() : undefined
     ),
     renderBlockedAreaLines(await resolveBlockedAreasFor(agentPath)),
   ]
