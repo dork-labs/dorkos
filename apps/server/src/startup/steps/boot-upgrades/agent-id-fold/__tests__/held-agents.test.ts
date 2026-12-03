@@ -11,6 +11,7 @@
  * records, and every tool through the real registry and gates, with a person's
  * yes where a card stands; the files live in a temp folder.
  */
+import { startServices } from '../../../../agent-tool-reach/session-start.js';
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -58,7 +59,7 @@ import {
 import { permissionsDomain } from '../../../../../services/core/permissions/permission-capabilities.js';
 import { AgentPauseService } from '../../../../../services/mesh/pause/agent-pause.js';
 import { agentPauseDomain } from '../../../../../services/mesh/pause/pause-capabilities.js';
-import { startLevelFacts } from '../../../../../services/runtimes/claude-code/mcp-tools/session-start-facts.js';
+import { startLevelFacts } from '../../../../../services/session/chat-messages/spin-off/facts.js';
 import { resolveAgentLaunchLevel } from '../../../../../services/session/resolution/agent-launch-level.js';
 import { resolveUnattendedDefaultStop } from '../../../../../services/session/resolution/resolve-session-defaults.js';
 import { finishAgentIdFoldOnBoot, foldAgentIdsOnBoot } from '../../fold-agent-ids.js';
@@ -338,7 +339,12 @@ describe('two agents two records disagree about (P2)', () => {
       for (const [id, dir] of Object.entries(dirs)) {
         // session_start's cap, the Level row, and the raise of existing chats.
         expect(permissionGateSources().personSetFilesAndCommands!(dir)).toBeNull();
-        const facts = await startLevelFacts({ agentPath: dir, name: id, chat: null }, runtime, {});
+        const facts = await startLevelFacts(
+          startServices,
+          { agentPath: dir, name: id, chat: null },
+          runtime,
+          {}
+        );
         expect(facts.personSetStop).toBe(unset);
         const launch = await resolveAgentLaunchLevel({ agentPath: dir, capabilities: undefined });
         expect(launch.stop).toBe(unset);

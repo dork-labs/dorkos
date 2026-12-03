@@ -1,0 +1,25 @@
+/** Live dependencies from other domains, supplied by startup to the shared chat start. */
+export interface StartServices {
+  runtimeRegistry: Pick<
+    typeof import('../../../core/runtime-registry.js').runtimeRegistry,
+    'has' | 'get' | 'getSessionSettings' | 'saveSessionSettings' | 'discardSessionSettings'
+  >;
+  permissionGateSources: typeof import('../../../core/capabilities/permission-enforcement.js').permissionGateSources;
+  isKept: typeof import('../../../core/permissions/existing-chats-raise.js').isKept;
+  carriedHoldOf: typeof import('../../../core/turn-power/turn-levels.js').carriedHoldOf;
+  lastTurnLevelOf: typeof import('../../../core/turn-power/turn-levels.js').lastTurnLevelOf;
+  markedBoundOf: typeof import('../../../core/turn-power/turn-levels.js').markedBoundOf;
+  chatReadOutsideWords: typeof import('../../../core/turn-power/chat-outside-words.js').chatReadOutsideWords;
+  sendingChatHolds: typeof import('../../../core/turn-power/chat-outside-words.js').sendingChatHolds;
+  marksForTurn: typeof import('../../../core/turn-power/turn-marks.js').marksForTurn;
+  isInsideRoomsDir: typeof import('../../../core/agent-identity/index.js').isInsideRoomsDir;
+  creditsModelRefusal: typeof import('../../../core/cloud/credits-model-gate.js').creditsModelRefusal;
+  sessionRunsOnCredits: typeof import('../../../core/cloud/credits-model-gate.js').sessionRunsOnCredits;
+  checkAccountLaunch: typeof import('../../../core/usage/account-ranking.js').checkAccountLaunch;
+  getAccountUsageStore: typeof import('../../../core/usage/current-usage-store.js').getAccountUsageStore;
+  resolveAccountRef: typeof import('../../../core/usage/runtime-accounts.js').resolveAccountRef;
+  noteRoomTurnWords: typeof import('../../../core/turn-power/outside-words.js').noteRoomTurnWords;
+  forgetRoomTurnWords: typeof import('../../../core/turn-power/outside-words.js').forgetRoomTurnWords;
+  getStartWorkService: typeof import('../../../extensions/start-work.js').getStartWorkService;
+  scheduledOriginStamp: typeof import('../../../tasks/agent-mode/agent-mode-run-origin.js').scheduledOriginStamp;
+}

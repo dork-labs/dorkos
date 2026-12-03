@@ -5,21 +5,11 @@
  * never from the tool's input; anything that cannot be read answers the
  * stricter way.
  *
- * @module services/runtimes/claude-code/mcp-tools/session-start-facts
+ * @module services/session/chat-messages/spin-off/facts
  */
+import type { StartServices } from './start-services.js';
 import type { AgentRuntime, TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
-import { permissionGateSources } from '../../../core/capabilities/permission-enforcement.js';
-import { isKept } from '../../../core/permissions/existing-chats-raise.js';
-import { resolveUnattendedDefaultStop } from '../../../session/resolution/resolve-session-defaults.js';
-import {
-  carriedHoldOf,
-  lastTurnLevelOf,
-  markedBoundOf,
-} from '../../../core/turn-power/turn-levels.js';
-import {
-  chatReadOutsideWords,
-  sendingChatHolds,
-} from '../../../core/turn-power/chat-outside-words.js';
+import { resolveUnattendedDefaultStop } from '../../resolution/resolve-session-defaults.js';
 import type { CallingChat, StartLevelFacts } from './session-start-permission.js';
 
 /** The calling agent, as `session_start` resolved it. */
@@ -57,20 +47,24 @@ interface StartFactsInput {
  * spin-off starts at the level asked for, or its own. A network hold rides as a
  * mark (DOR-3561): the spin-off keeps its level and is refused raises.
  *
+ * @param services - The live services supplied by startup.
  * @param caller - Who is starting it: the calling chat, or only the agent.
  */
-export function outsiderStartCeiling(caller: Pick<StartCaller, 'agentPath' | 'chat'>): {
+export function outsiderStartCeiling(
+  services: StartServices,
+  caller: Pick<StartCaller, 'agentPath' | 'chat'>
+): {
   permissionCeiling?: TurnPermissionCeiling;
   carriedMarks?: { outsider: true };
 } {
-  const bound = markedBoundOf(caller.chat?.sessionId, caller.agentPath);
+  const bound = services.markedBoundOf(caller.chat?.sessionId, caller.agentPath);
   // A named calling chat answers for itself, never through its agent's other chats (DOR-4698).
   const chat = caller.chat?.sessionId;
   const carried = chat
-    ? sendingChatHolds(chat, lastTurnLevelOf(chat) !== undefined)
+    ? services.sendingChatHolds(chat, services.lastTurnLevelOf(chat) !== undefined)
       ? { carriedMarks: { outsider: true as const } }
       : {}
-    : carriedHoldOf(undefined, caller.agentPath);
+    : services.carriedHoldOf(undefined, caller.agentPath);
   return bound === undefined ? carried : { permissionCeiling: bound, ...carried };
 }
 
@@ -79,11 +73,15 @@ export function outsiderStartCeiling(caller: Pick<StartCaller, 'agentPath' | 'ch
  * starter's chat had read some (DOR-4029): marks spread through agent hops, so memory, the browser
  * and the narrowing gate hold the spin-off back as they would its starter. A record, never a cap.
  *
+ * @param services - The live services supplied by startup.
  * @param caller - Who is starting it: the calling chat, or only the agent.
  */
-export function startCarriesWords(caller: Pick<StartCaller, 'agentPath' | 'chat'>): boolean {
+export function startCarriesWords(
+  services: StartServices,
+  caller: Pick<StartCaller, 'agentPath' | 'chat'>
+): boolean {
   // The calling chat's own record only, never its agent's other chats (DOR-4698).
-  return chatReadOutsideWords(caller.chat?.sessionId);
+  return services.chatReadOutsideWords(caller.chat?.sessionId);
 }
 
 /**
@@ -100,8 +98,11 @@ function raisesCard(input: StartFactsInput): boolean {
  * What a person set for the agent's Files & commands, else the configured
  * default; `'unknown'` while the person-set record cannot be trusted.
  */
-function personSetStopOf(input: StartFactsInput): StartLevelFacts['personSetStop'] {
-  const read = permissionGateSources().personSetFilesAndCommands;
+function personSetStopOf(
+  services: StartServices,
+  input: StartFactsInput
+): StartLevelFacts['personSetStop'] {
+  const read = services.permissionGateSources().personSetFilesAndCommands;
   const set = read ? read(input.caller.agentPath) : 'unknown';
   if (set !== null) return set;
   return resolveUnattendedDefaultStop({
@@ -112,18 +113,20 @@ function personSetStopOf(input: StartFactsInput): StartLevelFacts['personSetStop
 /**
  * Read the facts an unmarked start is decided on.
  *
+ * @param services - The live services supplied by startup.
  * @param caller - The calling agent, and its chat.
  * @param runtime - The runtime the new chat runs on.
  * @param args - The call's arguments, as the gate decided on them.
  */
 export async function startLevelFacts(
+  services: StartServices,
   caller: StartCaller,
   runtime: Pick<AgentRuntime, 'getCapabilities'>,
   args: unknown
 ): Promise<StartLevelFacts> {
   const input = { caller, runtime, args };
-  const personSetStop = personSetStopOf(input);
-  const held = isKept({
+  const personSetStop = personSetStopOf(services, input);
+  const held = services.isKept({
     projectPath: caller.agentPath,
     name: caller.name,
     ...(caller.displayName ? { displayName: caller.displayName } : {}),

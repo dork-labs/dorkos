@@ -47,6 +47,10 @@ import { ChatMessageStore } from '../../services/session/chat-messages/chat-mess
 import { wireChatRowsPort } from '../space-views.js';
 import { wireTodos } from '../../services/todos/todo-wiring.js';
 import { wakeChat } from '../../services/runs/index.js';
+import {
+  chatlessCallerStop,
+  createSessionStartHandler,
+} from '../agent-tool-reach/session-start.js';
 import { wireWorkQueue } from '../../services/work-queue/work-queue-wiring.js';
 import { wireWorkClaims } from '../../services/session/claims/work-claim-wiring.js';
 import { wireProgramClaims } from '../../services/session/claims/program-claim-wiring.js';
@@ -249,6 +253,7 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
   }));
   // An agent's next queued item starts on its own when a slot frees (DOR-3462).
   const workQueue = (refs.workQueueWiring = wireWorkQueue({
+    sessionStart: { chatlessCallerStop, createSessionStartHandler },
     db,
     dorkHome,
     activityService,

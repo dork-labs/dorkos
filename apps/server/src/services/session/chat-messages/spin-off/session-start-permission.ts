@@ -9,7 +9,7 @@
  * compared by what each runtime DECLARES its modes do (`isNoLooserThan`), never
  * by id, so the rule holds when the new chat runs on another runtime.
  *
- * @module services/runtimes/claude-code/mcp-tools/session-start-permission
+ * @module services/session/chat-messages/spin-off/session-start-permission
  */
 import type {
   AgentRuntime,
@@ -22,16 +22,21 @@ import {
   isSilentReadOnly,
   resolveStopMode,
 } from '@dorkos/shared/permission-semantics';
-import { chatModeWord } from '@dorkos/shared/permissions';
 import { logError, logger } from '../../../../lib/logger.js';
-import { runtimeRegistry } from '../../../core/runtime-registry.js';
+import type { StartServices } from './start-services.js';
 import {
   readAgentExecutionDefaults,
   resolveUnattendedDefaultStop,
-} from '../../../session/resolution/resolve-session-defaults.js';
-import { NEVER_ASK_MODE_ID } from '../runtime-constants.js';
-import { gatePermissionMode, isPersonOnlyMode } from '../turn-permission.js';
-import type { McpToolSession } from './types.js';
+} from '../../resolution/resolve-session-defaults.js';
+import {
+  chatModeWord,
+  CLAUDE_AUTO_MODE_ID as AUTO_MODE_ID,
+  CLAUDE_AUTO_FALLBACK_MODE_ID as AUTO_FALLBACK_MODE_ID,
+  CLAUDE_NEVER_ASK_MODE_ID as NEVER_ASK_MODE_ID,
+  isClaudePersonOnlyMode as isPersonOnlyMode,
+} from '@dorkos/shared/permissions';
+
+type Registry = Pick<StartServices['runtimeRegistry'], 'has' | 'get' | 'getSessionSettings'>;
 
 /**
  * The ceiling for a caller that has no chat (the external `/mcp` server) and no
@@ -68,69 +73,6 @@ const FLOOR: Pick<PermissionModeDescriptor, 'asks' | 'reach'> = { asks: 'always'
 
 /** What {@link FLOOR} is called in a refusal. */
 const FLOOR_LABEL = 'Read only';
-
-/**
- * Claude Code's Auto mode. It declares the same asking and reach as Accept
- * edits, but it is not the same grant: under Auto a safety classifier approves
- * commands that Accept edits stops to ask a person about. So an Auto grant needs
- * a ceiling that is itself Auto, or one that never asks at all
- * ({@link allowsAuto}). Named by id because the difference is one the
- * declarations do not carry.
- */
-const AUTO_MODE_ID = 'auto';
-
-/** The mode a turn runs at when Auto cannot be trusted on its model. */
-const AUTO_FALLBACK_MODE_ID = 'default';
-
-/**
- * The mode a live Claude Code session's turn REALLY runs at, read at call time.
- *
- * Its stored `permissionMode` can say Auto while the turn runs at Default: the
- * launcher coerces Auto down for a model that cannot do it, per query, without
- * rewriting the session's choice (`messaging/launch-resolver.ts`). Auto counts
- * only when the launcher confirmed it for the session's current model; anything
- * else — a model it could not vouch for, a model changed since — reads as
- * Default. Fails closed.
- *
- * @param session - The live session, or undefined when there is none.
- */
-export function runningPermissionMode(
-  session:
-    | Pick<
-        McpToolSession,
-        | 'permissionMode'
-        | 'model'
-        | 'autoModeConfirmedFor'
-        | 'turnPermissionCeiling'
-        | 'turnLevelMode'
-        | 'backgroundPermissionCeiling'
-      >
-    | undefined
-): string | undefined {
-  // The turn's ceiling first: a chat a stranger's message woke runs below its
-  // own level for that turn, and must start nothing above it (spec
-  // `trusted-by-default-flip` §4).
-  const mode = session
-    ? gatePermissionMode({
-        permissionMode: session.permissionMode,
-        // The agent's level a chat that follows its agent up runs at (DOR-3175).
-        ...(session.turnLevelMode !== undefined ? { turnLevelMode: session.turnLevelMode } : {}),
-        ...(session.turnPermissionCeiling !== undefined
-          ? { turnPermissionCeiling: session.turnPermissionCeiling }
-          : {}),
-        // And background work an earlier ceilinged turn left running, which can
-        // call `session_start` too (`warm-ceiling.ts`).
-        ...(session.backgroundPermissionCeiling !== undefined
-          ? { backgroundPermissionCeiling: session.backgroundPermissionCeiling }
-          : {}),
-      })
-    : undefined;
-  if (mode !== AUTO_MODE_ID) return mode;
-  const confirmed =
-    session?.autoModeConfirmedFor !== undefined &&
-    session.autoModeConfirmedFor === (session.model ?? '');
-  return confirmed ? mode : AUTO_FALLBACK_MODE_ID;
-}
 
 /** The permission level a started session was granted. */
 export interface SessionStartPermission {
@@ -231,7 +173,10 @@ export interface StartLevelFacts {
 }
 
 /** The modes a registered runtime declares, or an empty list. */
-function declaredModes(runtimeType: string): {
+function declaredModes(
+  runtimeRegistry: Registry,
+  runtimeType: string
+): {
   values: readonly PermissionModeDescriptor[];
   default?: string;
 } {
@@ -244,9 +189,12 @@ function declaredModes(runtimeType: string): {
  * The stored mode of a chat whose live session object is gone, or null.
  *
  * A stored Auto reads as Default: with no live launch, nothing has confirmed
- * Auto for the chat's model ({@link runningPermissionMode}).
+ * Auto for the chat's model (Claude Code checks this on its live turn).
  */
-async function storedModeOf(sessionId: string | null): Promise<string | null> {
+async function storedModeOf(
+  runtimeRegistry: Registry,
+  sessionId: string | null
+): Promise<string | null> {
   if (!sessionId) return null;
   try {
     const stored = (await runtimeRegistry.getSessionSettings(sessionId))?.permissionMode ?? null;
@@ -273,11 +221,12 @@ async function storedModeOf(sessionId: string | null): Promise<string | null> {
  *    {@link FLOOR} when it declares no mode there.
  */
 async function ceilingOf(
+  runtimeRegistry: Registry,
   chat: CallingChat | null,
   noChat: { stop: PermissionStop | null; runtimeType: string }
 ): Promise<Ceiling> {
   if (!chat) {
-    const values = declaredModes(noChat.runtimeType).values;
+    const values = declaredModes(runtimeRegistry, noChat.runtimeType).values;
     const ownStop = resolveStopMode(noChat.stop ?? NO_CHAT_CEILING_STOP, values);
     const found = ownStop ? values.find((m) => m.id === ownStop) : undefined;
     const base = {
@@ -292,8 +241,8 @@ async function ceilingOf(
       ? { ...base, level: found, label: found.label, inheritId: null }
       : { ...base, level: FLOOR, label: FLOOR_LABEL, inheritId: null };
   }
-  const modes = declaredModes(chat.runtime);
-  const id = chat.permissionMode ?? (await storedModeOf(chat.sessionId));
+  const modes = declaredModes(runtimeRegistry, chat.runtime);
+  const id = chat.permissionMode ?? (await storedModeOf(runtimeRegistry, chat.sessionId));
   const own = id ? modes.values.find((m) => m.id === id) : undefined;
   if (own) {
     return {
@@ -437,8 +386,13 @@ function strictestMode(
  * (when it fits). Compared by declared asking and reach, never by id, so it holds
  * when the new chat runs on another runtime.
  */
-function grantMode(requested: string | undefined, ceiling: Ceiling, runtimeType: string): Grant {
-  const target = declaredModes(runtimeType);
+function grantMode(
+  runtimeRegistry: Registry,
+  requested: string | undefined,
+  ceiling: Ceiling,
+  runtimeType: string
+): Grant {
+  const target = declaredModes(runtimeRegistry, runtimeType);
   const callerNeverAsks = ceiling.neverAsks;
   const fits = (mode: PermissionModeDescriptor) =>
     isNoLooserThan(ceiling.level, mode) &&
@@ -495,11 +449,16 @@ function grantMode(requested: string | undefined, ceiling: Ceiling, runtimeType:
  * keeps its own level, and a caller set to never ask still starts only chats
  * that cannot ask.
  *
+ * @param runtimeRegistry - The declared modes and stored settings of registered runtimes.
  * @param ceiling - The caller's own ceiling.
  * @param runtimeType - The runtime the new chat runs on.
  */
-function cappedForMarkedStart(ceiling: Ceiling, runtimeType: string): Ceiling {
-  const modes = declaredModes(runtimeType);
+function cappedForMarkedStart(
+  runtimeRegistry: Registry,
+  ceiling: Ceiling,
+  runtimeType: string
+): Ceiling {
+  const modes = declaredModes(runtimeRegistry, runtimeType);
   const fallback = modes.values.find((m) => m.id === modes.default);
   const level = fallback ?? FLOOR;
   if (isNoLooserThan(level, ceiling.level)) return ceiling;
@@ -519,12 +478,18 @@ function cappedForMarkedStart(ceiling: Ceiling, runtimeType: string): Ceiling {
  * of the two, resolved on the new chat's runtime; a caller already at or below
  * it keeps its own level.
  *
+ * @param runtimeRegistry - The declared modes and stored settings of registered runtimes.
  * @param ceiling - The caller's own ceiling.
  * @param stop - What a person set, else the configured default.
  * @param runtimeType - The runtime the new chat runs on.
  */
-function cappedAtPersonSet(ceiling: Ceiling, stop: PermissionStop, runtimeType: string): Ceiling {
-  const modes = declaredModes(runtimeType);
+function cappedAtPersonSet(
+  runtimeRegistry: Registry,
+  ceiling: Ceiling,
+  stop: PermissionStop,
+  runtimeType: string
+): Ceiling {
+  const modes = declaredModes(runtimeRegistry, runtimeType);
   const id = resolveStopMode(stop, modes.values);
   const found = id ? modes.values.find((m) => m.id === id) : undefined;
   const level = found ?? FLOOR;
@@ -575,6 +540,7 @@ export async function chatlessCallerStop(
  * and not below Full, and a call that raises no approval card. Anything else
  * keeps `NAME_FULL_AUTONOMY`.
  *
+ * @param runtimeRegistry - The declared modes and stored settings of registered runtimes.
  * @param requested - The mode the tool was asked for, if any.
  * @param chat - The calling chat, or null for a caller with none.
  * @param runtimeType - The runtime the new chat runs on.
@@ -588,6 +554,7 @@ export async function chatlessCallerStop(
  *   ({@link StartLevelFacts}). Absent, nothing passes Full on unnamed.
  */
 export async function resolveStartPermission(
+  runtimeRegistry: Registry,
   requested: string | undefined,
   chat: CallingChat | null,
   runtimeType: string,
@@ -597,14 +564,14 @@ export async function resolveStartPermission(
 ): Promise<
   { ok: true; permission: SessionStartPermission } | { ok: false; error: string; code: string }
 > {
-  const own = await ceilingOf(chat, { stop: callerStop, runtimeType });
+  const own = await ceilingOf(runtimeRegistry, chat, { stop: callerStop, runtimeType });
   const personSet = facts ? facts.personSetStop : 'unknown';
   const ceiling = marked
-    ? cappedForMarkedStart(own, runtimeType)
+    ? cappedForMarkedStart(runtimeRegistry, own, runtimeType)
     : personSet !== 'unknown' && personSet !== null
-      ? cappedAtPersonSet(own, personSet, runtimeType)
+      ? cappedAtPersonSet(runtimeRegistry, own, personSet, runtimeType)
       : own;
-  const grant = grantMode(requested, ceiling, runtimeType);
+  const grant = grantMode(runtimeRegistry, requested, ceiling, runtimeType);
   if (!grant.ok) return grant;
   // Full autonomy is granted unnamed only to an unmarked chat that is itself at
   // Full right now (DOR-3147): making it name the level only pushed agents to

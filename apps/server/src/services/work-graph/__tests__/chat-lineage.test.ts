@@ -2,6 +2,7 @@
  * The lineage query (W3, DOR-4969): a chat's ancestors and its whole subtree
  * with depth, over the real SQLite stores (`./lineage-fixture.ts`).
  */
+import { startServices } from '../../../startup/agent-tool-reach/session-start.js';
 import { describe, expect, it } from 'vitest';
 import { sessionBirthAllocations, sessionMetadata, sessionStartedBy, workLinks } from '@dorkos/db';
 import { RuntimeRegistry } from '../../core/runtime-registry.js';
@@ -10,7 +11,7 @@ import { setSessionStartedByStore } from '../../session/origin/session-started-b
 import { WorkClaimService } from '../../session/claims/work-claim-service.js';
 import { setWorkClaims } from '../../session/claims/work-claim-current.js';
 import { claimSpinOff } from '../../session/claims/work-claim-start.js';
-import { reserveChatStart } from '../../runtimes/claude-code/mcp-tools/session-start-reserve.js';
+import { reserveChatStart } from '../../session/chat-messages/spin-off/session-start-reserve.js';
 import {
   getWorkLinkStore,
   readChatLineage,
@@ -167,7 +168,7 @@ describe('a spin-off waiting for its first turn', () => {
     setStartWorkService(stores.service);
     const registry = new RuntimeRegistry();
     registry.setDb(stores.db);
-    const claimed = reserveChatStart({
+    const claimed = reserveChatStart(startServices, {
       sessionId: 'child',
       unattended,
       parentSessionId,
@@ -260,7 +261,7 @@ describe('a start that never ran', () => {
     ran('root', 'holder', 'sibling');
 
     // session_start's steps, in its order: the start is reserved, then the work is found held.
-    const claimed = reserveChatStart({
+    const claimed = reserveChatStart(startServices, {
       sessionId: 'turned-away',
       parentSessionId: 'root',
       reason: undefined,

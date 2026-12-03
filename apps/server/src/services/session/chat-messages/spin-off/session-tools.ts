@@ -45,16 +45,14 @@
  *   chat's chain. A chat started from an extension's chat counts against that
  *   extension's start limits, and a start past them is refused.
  *
- * @module services/runtimes/claude-code/mcp-tools/session-tools
+ * @module services/session/chat-messages/spin-off/session-tools
  */
+import type { StartServices } from './start-services.js';
+import type { RuntimeAccount } from '../../../core/usage/runtime-accounts.js';
 import { discardUnstartedSession, stampStartMessage } from './session-start-setup.js';
-import { claimSpinOff } from '../../../session/claims/work-claim-start.js';
-import { getWorkClaims } from '../../../session/claims/work-claim-current.js';
-import { marksForTurn } from '../../../core/turn-power/turn-marks.js';
-import {
-  getSpinOffStartup,
-  startSpinOffTurn,
-} from '../../../session/chat-messages/startup/spin-off-startup.js';
+import { claimSpinOff } from '../../claims/work-claim-start.js';
+import { getWorkClaims } from '../../claims/work-claim-current.js';
+import { getSpinOffStartup, startSpinOffTurn } from '../startup/spin-off-startup.js';
 import { SessionCapacityError } from '@dorkos/shared/running-chats';
 import crypto from 'node:crypto';
 import { ulid } from 'ulidx';
@@ -68,39 +66,26 @@ import {
 import { dorkReferenceOrNull } from '@dorkos/shared/dork-ref';
 import { chatRefMarkdownLink, sessionPath } from '@dorkos/shared/session-link';
 import { validateBoundaryOrDorkHome } from '../../../../lib/boundary.js';
-import { isInsideRoomsDir } from '../../../core/agent-identity/index.js';
-import {
-  creditsModelRefusal,
-  sessionRunsOnCredits,
-} from '../../../core/cloud/credits-model-gate.js';
-import { runtimeRegistry } from '../../../core/runtime-registry.js';
-import { nameStartedChat, startedChatTitle } from '../../../session/launch/started-chat-title.js';
-import { checkAccountLaunch } from '../../../core/usage/account-ranking.js';
-import { getAccountUsageStore } from '../../../core/usage/current-usage-store.js';
-import { resolveAccountRef, type RuntimeAccount } from '../../../core/usage/runtime-accounts.js';
-import { resolveRuntimeTypeForNewSession } from '../../../session/launch/launch-session.js';
+import { nameStartedChat, startedChatTitle } from '../../launch/started-chat-title.js';
+import { resolveRuntimeTypeForNewSession } from '../../launch/launch-session.js';
 import { reserveChatStart } from './session-start-reserve.js';
-import {
-  getChatMessageService,
-  getRoomSeatReports,
-} from '../../../session/chat-messages/chat-message-current.js';
-import { spinOffBriefing } from '../../../session/chat-messages/chat-report-back.js';
-import { rememberedChatTitle } from '../../../session/origin/started-by-origin-overlay.js';
+import { getChatMessageService, getRoomSeatReports } from '../chat-message-current.js';
+import { spinOffBriefing } from '../chat-report-back.js';
+import { rememberedChatTitle } from '../../origin/started-by-origin-overlay.js';
 import {
   chatlessCallerStop,
   resolveStartPermission,
   UNKNOWN_RUNTIME,
   type CallingChat,
 } from './session-start-permission.js';
-import { outsiderStartCeiling, startCarriesWords, startLevelFacts } from './session-start-facts.js';
-import { type SessionStartArgs, type SessionStartResult } from './session-start/input.js';
-import { noteRoomTurnWords } from '../../../core/turn-power/outside-words.js';
-import { launchPlaceRefusal } from '../../../session/launch/launch-caller.js';
+import { outsiderStartCeiling, startCarriesWords, startLevelFacts } from './facts.js';
+import { type SessionStartArgs, type SessionStartResult } from './input.js';
+import { launchPlaceRefusal } from '../../launch/launch-caller.js';
 import { ceilingHoldsForOutsider } from '@dorkos/shared/permission-semantics';
 import { jsonContent, type AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
 
 /** The refusal for a caller that is not a registered agent. */
-export const UNKNOWN_CALLER_MESSAGE =
+const UNKNOWN_CALLER_MESSAGE =
   'Only a registered agent can start a session, and DorkOS could not tell which agent is asking.';
 
 /**
@@ -143,11 +128,7 @@ export type SessionStartCallerResolver = () =>
   | undefined;
 
 // The tool's contract lives beside it; re-exported so callers keep one import.
-export {
-  SessionStartInputShape,
-  type SessionStartArgs,
-  type SessionStartResult,
-} from './session-start/input.js';
+export type { SessionStartResult } from './input.js';
 
 function refuse(error: string, code: string) {
   return jsonContent({ error, code }, true);
@@ -161,10 +142,10 @@ function isLedgerRuntime(runtime: string): runtime is LedgerRuntime {
  * The account a `session_start` call names, on a runtime that has accounts.
  * `default` resolves to its alias row when it has one.
  */
-function findAccount(runtime: string, id: string): RuntimeAccount | null {
-  const store = getAccountUsageStore();
+function findAccount(services: StartServices, runtime: string, id: string): RuntimeAccount | null {
+  const store = services.getAccountUsageStore();
   if (!store || !isLedgerRuntime(runtime)) return null;
-  return resolveAccountRef(store.listAccounts(runtime), runtime, id);
+  return services.resolveAccountRef(store.listAccounts(runtime), runtime, id);
 }
 
 /** A registered agent, as Mesh lists it. */
@@ -232,6 +213,7 @@ function callerOf(
  * the launch service start the turn. A launch that is refused
  * after that, throws, or is not accepted has its row removed again.
  *
+ * @param services - The live services supplied by startup.
  * @param deps - Shared MCP tool dependencies (Mesh, Activity).
  * @param resolveCaller - Who is calling.
  * @param checkAccount - Whether the named account may launch. An agent naming one
@@ -239,10 +221,11 @@ function callerOf(
  *   instead, as a room seat's move does. The launch service still applies the
  *   account's project rules either way.
  */
-export function createSessionStartHandler(
+function createSessionStartHandler(
+  services: StartServices,
   deps: Pick<AgentToolDeps, 'meshCore' | 'activityService' | 'taskStore'>,
   resolveCaller?: SessionStartCallerResolver,
-  checkAccount: typeof checkAccountLaunch = checkAccountLaunch
+  checkAccount: StartServices['checkAccountLaunch'] = services.checkAccountLaunch
 ) {
   return async (args: SessionStartArgs) => {
     const caller = callerOf(deps, resolveCaller);
@@ -261,7 +244,7 @@ export function createSessionStartHandler(
     }
     // The launch service refuses this too, but only after the settings write
     // below; asked here, a refused launch leaves nothing behind.
-    if (isInsideRoomsDir(cwd)) {
+    if (services.isInsideRoomsDir(cwd)) {
       return refuse(
         `This session would run inside a room's files ("${cwd}"), which is never where an ` +
           `agent works. Start it in the agent's own folder instead.`,
@@ -283,10 +266,10 @@ export function createSessionStartHandler(
       agentPath,
       cwd,
     });
-    if (!runtimeRegistry.has(runtimeType)) {
+    if (!services.runtimeRegistry.has(runtimeType)) {
       return refuse(`Unknown runtime: ${runtimeType}`, 'UNKNOWN_RUNTIME');
     }
-    const runtime = runtimeRegistry.get(runtimeType);
+    const runtime = services.runtimeRegistry.get(runtimeType);
 
     let account: RuntimeAccount | null = null;
     if (args.account !== undefined) {
@@ -299,7 +282,7 @@ export function createSessionStartHandler(
           );
         }
       } else {
-        account = findAccount(runtimeType, args.account);
+        account = findAccount(services, runtimeType, args.account);
         if (!account) {
           return refuse(
             `No Claude account with id ${args.account} is registered.`,
@@ -324,15 +307,16 @@ export function createSessionStartHandler(
     // carries an outsider's words on opens it at no more than its own level, marked (DOR-3390).
     // A chat SET to Full carries the mark on and nothing else (DOR-3394): its spin-off starts
     // at the level asked for, or its own, exactly as an unmarked Full chat's would.
-    const markedCeiling = outsiderStartCeiling(caller);
+    const markedCeiling = outsiderStartCeiling(services, caller);
     const level = await resolveStartPermission(
+      services.runtimeRegistry,
       args.permissionMode,
       caller.chat,
       runtimeType,
       await chatlessCallerStop(caller.chat, runtime, agentPath),
       markedCeiling.permissionCeiling !== undefined &&
         ceilingHoldsForOutsider(markedCeiling.permissionCeiling),
-      await startLevelFacts(caller, runtime, args)
+      await startLevelFacts(services, caller, runtime, args)
     );
     if (!level.ok) return refuse(level.error, level.code);
     const permission = level.permission;
@@ -342,11 +326,13 @@ export function createSessionStartHandler(
     // (DOR-2636), the same rule the session picker applies. Asked before the
     // settings write, so a refused start leaves nothing behind.
     if (args.model !== undefined) {
-      const onCredits = await sessionRunsOnCredits(runtime, sessionId, {
+      const onCredits = await services.sessionRunsOnCredits(runtime, sessionId, {
         accountHint: account?.id,
         cwd,
       });
-      const refusal = onCredits ? await creditsModelRefusal(runtime, args.model, sessionId) : null;
+      const refusal = onCredits
+        ? await services.creditsModelRefusal(runtime, args.model, sessionId)
+        : null;
       if (refusal) return refuse(refusal, 'UNSUPPORTED_MODEL');
     }
 
@@ -368,7 +354,7 @@ export function createSessionStartHandler(
       !parentTakesMessages &&
       getRoomSeatReports()?.holdsSeat(parentChatId) === true;
     const reportBack = args.reportBack !== 'off' && (parentTakesMessages || parentIsRoomSeat);
-    const claimed = reserveChatStart({
+    const claimed = reserveChatStart(services, {
       sessionId,
       parentSessionId: parentChatId,
       reason: args.reason,
@@ -391,14 +377,14 @@ export function createSessionStartHandler(
     const startup = getSpinOffStartup();
     // Widened from the UUID type: the runtime's canonical id need not be one.
     let startupId: string = sessionId;
-    if (parentChatId) startup?.watch(sessionId, agentPath, marksForTurn(markedCeiling));
+    if (parentChatId) startup?.watch(sessionId, agentPath, services.marksForTurn(markedCeiling));
     // What the pre-launch picker saves, saved the same way: an unbound settings
     // row the first send reads and the binding write fills around. Only the row:
     // no runtime holds an in-memory session for this id until the send. The
     // granted mode is always written, so the level the result states is exactly
     // the level the chat runs at, whatever a default would otherwise seed.
     try {
-      await runtimeRegistry.saveSessionSettings(
+      await services.runtimeRegistry.saveSessionSettings(
         sessionId,
         {
           ...(args.model !== undefined ? { model: args.model } : {}),
@@ -431,7 +417,7 @@ export function createSessionStartHandler(
     } catch (err) {
       startup?.forget(startupId);
       reservation?.cancel();
-      await discardUnstartedSession(sessionId);
+      await discardUnstartedSession(services, sessionId);
       throw err;
     }
     const settleStamp = firstMessage.settle;
@@ -444,8 +430,8 @@ export function createSessionStartHandler(
     // A starter whose chat read outside words hands them on (DOR-4029): the new chat's turn is
     // noted as one that read them before it runs, so memory, the browser and the narrowing gate
     // hold it back as they would the starter. Read once, from server-bound state.
-    const carriesWords = startCarriesWords(caller);
-    if (carriesWords) noteRoomTurnWords(sessionId, true);
+    const carriesWords = startCarriesWords(services, caller);
+    if (carriesWords) services.noteRoomTurnWords(sessionId, true);
 
     // A spin-off is told who started it and how it reports back (spec
     // `spin-off-chats` §5), ahead of whatever background the starter gave.
@@ -512,7 +498,7 @@ export function createSessionStartHandler(
       startup?.forget(startupId);
       reservation?.cancel();
       settleStamp(null);
-      await discardUnstartedSession(sessionId);
+      await discardUnstartedSession(services, sessionId);
       if (err instanceof SessionCapacityError) return refuse(err.message, err.code);
       throw err;
     }
@@ -520,7 +506,7 @@ export function createSessionStartHandler(
       startup?.forget(startupId);
       reservation?.cancel();
       settleStamp(null);
-      await discardUnstartedSession(sessionId);
+      await discardUnstartedSession(services, sessionId);
       if (!answer) return refuse('DorkOS is still starting. Try again in a moment.', 'NOT_STARTED');
       // The launch ladder's account refusal (the unnamed path: the agent's or
       // the default account may not work in this project) reads like the
@@ -537,7 +523,7 @@ export function createSessionStartHandler(
     startup?.rekey(sessionId, canonicalId);
     startupId = canonicalId;
     // Under the id the chat settled on too; a later rename is carried by `aliasTurnLevel`.
-    if (carriesWords && canonicalId !== sessionId) noteRoomTurnWords(canonicalId, true);
+    if (carriesWords && canonicalId !== sessionId) services.noteRoomTurnWords(canonicalId, true);
     settleStamp(canonicalId);
     if (canonicalId !== sessionId) reservation?.rekey(canonicalId);
     getWorkClaims()?.rekey(sessionId, canonicalId);
@@ -584,5 +570,16 @@ export function createSessionStartHandler(
         : { status: 'started' as const }),
     };
     return jsonContent(body);
+  };
+}
+
+/** The spin-off tool's callable after startup and caller selection. */
+export type SessionStartHandler = ReturnType<typeof createSessionStartHandler>;
+
+/** Give the capability and the queue the same handler and caller-level check. */
+export function bindSessionStart(services: StartServices) {
+  return {
+    createSessionStartHandler: createSessionStartHandler.bind(null, services),
+    chatlessCallerStop,
   };
 }

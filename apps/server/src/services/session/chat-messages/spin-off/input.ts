@@ -3,14 +3,12 @@
  * result it returns. The input it accepts is `lib/session-start/input.ts`,
  * which the capability lists; `session-tools.ts` holds the handler.
  *
- * @module services/runtimes/claude-code/mcp-tools/session-start/input
+ * @module services/session/chat-messages/spin-off/input
  */
 import type { EffortLevel } from '@dorkos/shared/types';
 import type { WaitReason } from '@dorkos/shared/turn-port';
-import type { SessionStartPermission } from '../session-start-permission.js';
-import type { SessionAlreadyRunningResult } from '../../../../session/claims/work-claim-start.js';
-
-export { SessionStartInputShape } from '../../../../../lib/session-start/input.js';
+import type { SessionStartPermission } from './session-start-permission.js';
+import type { SessionAlreadyRunningResult } from '../../claims/work-claim-start.js';
 
 /** Parsed `session_start` arguments. */
 export interface SessionStartArgs {

@@ -27,13 +27,10 @@ import type { turnReadOutsideWords } from '../../turn-power/outsider-turn.js';
 import type { markedTurnRunsAtFull } from '../../turn-power/full-autonomy.js';
 import type { createAgentWorkspace } from '../../agent-creator.js';
 import type {
-  createSessionStartHandler,
+  SessionStartHandler,
   SessionStartCallerResolver,
-} from '../../../runtimes/claude-code/mcp-tools/session-tools.js';
+} from '../../../session/chat-messages/spin-off/session-tools.js';
 import type { UsageBreakdownReach } from './usage-breakdown-tool.js';
-
-/** `session_start`'s handler, as the work queue calls it too. */
-type StartHandler = ReturnType<typeof createSessionStartHandler>;
 
 /** The helpers the core tools call in other domains. */
 export interface CoreToolReach {
@@ -80,9 +77,9 @@ export interface CoreToolReach {
    */
   startSpinOff: (
     deps: AgentToolDeps,
-    args: Parameters<StartHandler>[0],
+    args: Parameters<SessionStartHandler>[0],
     resolveCaller: SessionStartCallerResolver
-  ) => ReturnType<StartHandler>;
+  ) => ReturnType<SessionStartHandler>;
 }
 
 /**
