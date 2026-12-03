@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   checkShipProof,
@@ -147,19 +147,24 @@ describe('checkShipProof', () => {
     });
   });
 
-  it('notices an uncommitted change to the gate, and nothing else', async () => {
-    await mkdir(join(repo, 'scripts'), { recursive: true });
-    await writeFile(join(repo, 'scripts', 'release-gate.sh'), 'echo SHIP\n');
-    await writeFile(join(repo, 'notes.txt'), 'unrelated\n');
-    try {
-      expect(uncommittedGateChange(repo)).toBe('?? scripts/release-gate.sh');
-      await rm(join(repo, 'scripts'), { recursive: true });
-      expect(uncommittedGateChange(repo)).toBe('');
-    } finally {
-      await rm(join(repo, 'scripts'), { recursive: true, force: true });
-      await rm(join(repo, 'notes.txt'), { force: true });
+  it.each(['scripts/release-gate.sh', 'packages/shared/src/links.ts'])(
+    'notices an uncommitted change to %s and ignores an unrelated file',
+    async (gatePath) => {
+      const changed = join(repo, gatePath);
+      const notes = join(repo, 'notes.txt');
+      await mkdir(dirname(changed), { recursive: true });
+      try {
+        await writeFile(changed, 'fixture change\n');
+        await writeFile(notes, 'unrelated\n');
+        expect(uncommittedGateChange(repo)).toBe(`?? ${gatePath}`);
+        await rm(changed);
+        expect(uncommittedGateChange(repo)).toBe('');
+      } finally {
+        await rm(changed, { force: true });
+        await rm(notes, { force: true });
+      }
     }
-  });
+  );
 });
 
 describe('release:tag', () => {
