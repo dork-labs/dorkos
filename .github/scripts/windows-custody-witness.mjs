@@ -1,6 +1,7 @@
 /** Keep exact private Windows witness outputs and raw logs from the opt-in hosted proof. */
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { once } from 'node:events';
 import { constants } from 'node:fs';
 import {
   appendFile,
@@ -10,12 +11,15 @@ import {
   readFile,
   readdir,
   realpath,
+  rm,
   writeFile,
 } from 'node:fs/promises';
-import { basename, dirname, join, resolve } from 'node:path';
+import { createRequire } from 'node:module';
+import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
+import { checkedBytes } from '../../packages/test-utils/src/run-custody/windows/artifact-files.mjs';
 import { readWindowsInboxInputs } from '../../packages/test-utils/src/run-custody/windows/inbox-artifact.mjs';
 import { emitWindowsInboxArtifact } from '../../packages/test-utils/src/run-custody/windows/inbox-build.mjs';
 
@@ -371,6 +375,57 @@ async function stockVitestWitness(temporary, evidence, sourceCommit) {
   if (expected.size > 0) throw new Error('Stock Windows Vitest did not record all eligible cases');
 }
 
+async function managedInstallWitness(temporary, evidence, source) {
+  const fixtures = resolve('apps/server/src/services/runtimes/opencode/__tests__/custody/fixtures');
+  const { fixtureEnvironment } = await import(
+    pathToFileURL(join(fixtures, 'run-windows-vitest-proof.mjs'))
+  );
+  const { parse } = createRequire(resolve('packages/ci-steward/package.json'))('yaml');
+  const lock = parse(await readFile('pnpm-lock.yaml', 'utf8'));
+  const pins = Object.fromEntries(
+    Object.entries(lock.packages)
+      .filter(([name]) => name.startsWith('opencode-windows-'))
+      .map(([name, pkg]) => [name, pkg.resolution.integrity])
+  );
+  const home = await mkdtemp(join(temporary, 'opencode-install-'));
+  let receipt = { status: 'failed', stage: 'runner', source, arch: process.arch };
+  let cleanup = 'unconfirmed';
+  try {
+    const env = fixtureEnvironment(home);
+    env.APPDATA = join(home, 'roaming');
+    env.LOCALAPPDATA = join(home, 'local');
+    env.DO_NOT_TRACK = '1';
+    env.SystemRoot ??= 'C:\\Windows';
+    env.PATH += delimiter + join(env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0');
+    const script = join(fixtures, 'windows-managed-install.ts');
+    // The job bounds the install. Ending just the probe could leave npm writing to home.
+    const args = ['--import', import.meta.resolve('tsx'), script, source, JSON.stringify(pins)];
+    const runner = spawn(process.execPath, args, {
+      cwd: home,
+      env,
+      windowsHide: true,
+      stdio: 'ignore',
+    });
+    const [code] = await once(runner, 'close');
+    const data = JSON.parse(await checkedBytes(join(home, 'result.json'), 4096));
+    if (data.source === source && data.arch === process.arch && data.node === process.version) {
+      if (data.status === 'failed') receipt = data;
+      if (code === 0 && data.status === 'passed') {
+        receipt.stage = 'cleanup';
+        await rm(home, { recursive: true, maxRetries: 3 });
+        cleanup = 'removed';
+        receipt = data;
+      }
+    }
+  } catch {
+    // Preserve the failed phase without publishing machine paths or raw installer output.
+  }
+  const record = JSON.stringify({ ...receipt, cleanup }, null, 2) + '\n';
+  await writeFile(join(evidence, 'managed-install.json'), record, { flag: 'wx' });
+  if (receipt.status !== 'passed')
+    throw new Error('Managed OpenCode installation was not confirmed');
+}
+
 async function main() {
   const [phase, scope, ...remaining] = process.argv.slice(2);
   const phases = {
@@ -427,8 +482,10 @@ async function main() {
     { flag: 'wx' }
   );
 
-  if (scope === 'vitest') await stockVitestWitness(temporary, evidence, sourceCommit);
-  else if (scope === 'inbox') await inboxWitness(temporary, evidence);
+  if (scope === 'vitest') {
+    await stockVitestWitness(temporary, evidence, sourceCommit);
+    if (phase !== 'ia32') await managedInstallWitness(temporary, evidence, sourceCommit);
+  } else if (scope === 'inbox') await inboxWitness(temporary, evidence);
   else if (phase === 'prepare') await prepare(evidence);
   else if (phase === 'companion') await prepareCompanion(handoff, evidence);
   else await witness(phase, handoff, evidence);
