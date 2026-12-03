@@ -88,13 +88,9 @@ export async function buildOpenCodeTurnParts(
   source?: AgentContextSource,
   offeredAgentTools?: ReadonlySet<string>
 ): Promise<ContextPart[]> {
-  const append = await buildAgentContextAppend(
-    agentPath,
-    cwd,
-    source,
-    false,
-    openCodeHomeSkillsBlock
-  );
+  const append = await buildAgentContextAppend(agentPath, cwd, source, {
+    homeSkills: openCodeHomeSkillsBlock,
+  });
   // Package skills DorkOS left out so they could not replace a skill with the
   // same name (DOR-4387). Carried whether or not the DorkOS tools are here: it
   // is about what is in the skill folders, not about DorkOS.

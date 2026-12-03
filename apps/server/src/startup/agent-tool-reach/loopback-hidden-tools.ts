@@ -12,10 +12,10 @@ import { CORE_AGENT_TOOL_NAMES } from '../../services/core/operator/agent-tools/
 import { RELAY_MESSAGE_TOOL_NAMES, RELAY_TRACE_TOOL_NAMES } from '@dorkos/shared/relay-schemas';
 import {
   BINDING_TOOL_NAMES,
+  MESH_AGENT_TOOL_NAMES,
   RELAY_SETTINGS_TOOL_NAMES,
   TASKS_AGENT_TOOL_NAMES,
 } from '../../services/core/tool-names/tool-names.js';
-import { MESH_AGENT_TOOL_NAMES } from '../../services/mesh/agent-tools/mesh-agent-capabilities.js';
 import {
   ACCOUNT_TOOL_NAMES,
   CREATE_AGENT_TOOL_NAMES,
@@ -29,8 +29,6 @@ const CONVERTED_TOOLS_STILL_HIDDEN: readonly string[] = [
   // The four core tools until C12a.
   ...CORE_AGENT_TOOL_NAMES,
 
-  // The eight agent directory tools until C12i.
-  ...MESH_AGENT_TOOL_NAMES,
   // The three account tools until C12b.
   ...ACCOUNT_TOOL_NAMES,
   ...USAGE_BREAKDOWN_TOOL_NAMES,
@@ -47,13 +45,14 @@ const WITHOUT_SCHEDULES = [...CONVERTED_TOOLS_STILL_HIDDEN, ...TASKS_AGENT_TOOL_
 /** The hidden list for loopback clients outside the native tool rollout. */
 export const LOOPBACK_HIDDEN_TOOL_NAMES: readonly string[] = [
   ...WITHOUT_SCHEDULES,
+  ...MESH_AGENT_TOOL_NAMES,
   ...RELAY_MESSAGE_TOOL_NAMES,
   ...RELAY_SETTINGS_TOOL_NAMES,
   ...RELAY_TRACE_TOOL_NAMES,
   ...BINDING_TOOL_NAMES,
 ];
 
-/** Native chats get the Relay groups and, when its service is ready, Schedules. */
+/** Native chats get the directory, Relay groups and, when its service is ready, Schedules. */
 export function loopbackHiddenToolNames(runtime: string | undefined): readonly string[] {
   if (runtime !== 'codex' && runtime !== 'opencode' && runtime !== 'doe')
     return LOOPBACK_HIDDEN_TOOL_NAMES;

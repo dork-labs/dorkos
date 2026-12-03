@@ -49,7 +49,7 @@ describe('the tools hidden from the loopback runtimes', () => {
   });
 
   it.each(['codex', 'opencode', 'doe'])(
-    'shows only schedules, messaging, connection settings, chat routes and traces on %s',
+    'shows only the directory, schedules, messaging, connection settings, chat routes and traces on %s',
     (runtime) => {
       const visible = [
         ...RELAY_MESSAGE_TOOL_NAMES,
@@ -57,6 +57,7 @@ describe('the tools hidden from the loopback runtimes', () => {
         ...RELAY_TRACE_TOOL_NAMES,
         ...BINDING_TOOL_NAMES,
         ...TASKS_AGENT_TOOL_NAMES,
+        ...MESH_AGENT_TOOL_NAMES,
       ];
       expect(loopbackHiddenToolNames(runtime)).toEqual(
         LOOPBACK_HIDDEN_TOOL_NAMES.filter((name) => !visible.some((tool) => tool === name))

@@ -2,6 +2,7 @@ import { RELAY_MESSAGE_TOOL_NAMES, RELAY_TRACE_TOOL_NAMES } from '@dorkos/shared
 import {
   BINDING_TOOL_NAMES,
   dorkosToolNameFor,
+  MESH_AGENT_TOOL_NAMES,
   RELAY_SETTINGS_TOOL_NAMES,
   TASKS_AGENT_TOOL_NAMES,
 } from '../../../core/tool-names/tool-names.js';
@@ -16,6 +17,7 @@ export const AGENT_PROMPT_TOOL_NAMES = [
   ...RELAY_SETTINGS_TOOL_NAMES,
   ...BINDING_TOOL_NAMES,
   ...TASKS_AGENT_TOOL_NAMES,
+  ...MESH_AGENT_TOOL_NAMES,
 ];
 
 const settingsGuidance = {
@@ -40,9 +42,25 @@ const scheduleGuidance = {
   tasks_get_run_history: 'Check recent schedule runs',
 } satisfies Record<(typeof TASKS_AGENT_TOOL_NAMES)[number], string>;
 
+const directoryGuidance = {
+  mesh_discover: 'Scan folders and import existing agents',
+  mesh_register: 'Register an agent folder',
+  mesh_list: 'List registered agents',
+  mesh_deny: 'Exclude a folder from future scans',
+  mesh_unregister: 'Remove an agent and its setup file and pause its schedules',
+  mesh_status: 'Check agent directory health',
+  mesh_inspect: 'Look up one agent',
+  mesh_query_topology: 'Read the agent network layout',
+} satisfies Record<(typeof MESH_AGENT_TOOL_NAMES)[number], string>;
+
 function renderGroup(
   tag:
-    'delivery_diagnostics' | 'relay_messaging' | 'chat_connections' | 'chat_routes' | 'schedules',
+    | 'delivery_diagnostics'
+    | 'relay_messaging'
+    | 'chat_connections'
+    | 'chat_routes'
+    | 'schedules'
+    | 'agent_directory',
   runtime: AgentToolRuntime,
   lines: string[]
 ): string {
@@ -95,6 +113,7 @@ export function renderAgentToolGuidance(
     renderGroup('chat_connections', runtime, actions(settingsGuidance)),
     renderGroup('chat_routes', runtime, actions(routeGuidance)),
     renderGroup('schedules', runtime, actions(scheduleGuidance)),
+    renderGroup('agent_directory', runtime, actions(directoryGuidance)),
   ]
     .filter(Boolean)
     .join('\n\n');
