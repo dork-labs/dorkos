@@ -1,5 +1,6 @@
 /** Canonical settings/native rekey with atomic recovery identity preservation. */
 import {
+  chatLinks,
   eq,
   inArray,
   or,
@@ -28,6 +29,14 @@ import { RequiredRoomLaunchStore } from '../../rooms/reseat/required-launch-stor
 import { mergedSessionRow } from '../../core/runtime-seam/session-metadata-columns.js';
 type Metadata = typeof sessionMetadata.$inferSelect;
 
+/** The notification source can carry its own saved destination inside a native rekey. */
+export type NotificationChatRekey = (
+  tx: DbTransaction,
+  from: string,
+  to: string,
+  assertDestinationUnowned: (hasKeptChat: boolean) => void
+) => void;
+
 /** An alias may carry existing metadata, never claim someone else's outstanding birth. */
 export function assertNoOutstandingRekeyBirth(
   db: Db | DbTransaction,
@@ -50,6 +59,31 @@ export function assertNoOutstandingRekeyBirth(
     throw new RequiredSessionIdentityError('A saved-folder draft must bind before rekeying.');
 }
 
+/** Complete a notification's metadata transaction before any best-effort sidecar moves. */
+export function rekeyNotificationChatMetadata(
+  db: Db,
+  rekey: {
+    from: string;
+    to: string;
+    source: Metadata | undefined;
+    destination: Metadata | undefined;
+  },
+  move: NotificationChatRekey | undefined,
+  ownsProducer: () => boolean
+): boolean {
+  const { from, to, source, destination } = rekey;
+  if (
+    !move ||
+    source?.launchOrigin !== 'connector-event' ||
+    source.modelLaunchState === null ||
+    source.requiredLaunchId ||
+    destination?.requiredLaunchId
+  )
+    return false;
+  writeSessionRekey(db, from, to, source, destination, { move, ownsProducer });
+  return true;
+}
+
 /** Move settings and native rows without silently merging a recovery billing conflict. */
 export function rekeySessionMetadata(
   db: Db | DbTransaction,
@@ -57,6 +91,17 @@ export function rekeySessionMetadata(
   to: string,
   source: Metadata,
   destination: Metadata | undefined
+): void {
+  writeSessionRekey(db, from, to, source, destination);
+}
+
+function writeSessionRekey(
+  db: Db | DbTransaction,
+  from: string,
+  to: string,
+  source: Metadata,
+  destination: Metadata | undefined,
+  notification?: { move: NotificationChatRekey; ownsProducer: () => boolean }
 ): void {
   db.transaction((tx) => {
     assertNoOutstandingRekeyBirth(tx, from, to);
@@ -93,6 +138,28 @@ export function rekeySessionMetadata(
         nativeTarget.account !== requiredSource.root)
     ) {
       throw new Error('Recovery alias account conflicts.');
+    }
+    if (notification && !requiredSource) {
+      notification.move(tx, from, to, (hasKeptChat) => {
+        if (
+          hasKeptChat ||
+          !notification.ownsProducer() ||
+          destination ||
+          nativeTarget ||
+          tx.select().from(roomSessions).where(eq(roomSessions.sessionId, to)).get() ||
+          tx
+            .select()
+            .from(roomSessionRetirements)
+            .where(eq(roomSessionRetirements.retiredSessionId, to))
+            .get() ||
+          tx.select().from(chatLinks).where(eq(chatLinks.toSessionId, to)).get() ||
+          tx.select().from(sessionEvents).where(eq(sessionEvents.sessionId, to)).get()
+        ) {
+          throw new RequiredSessionIdentityError(
+            'Notification destination is independently occupied.'
+          );
+        }
+      });
     }
     if (native) {
       tx.insert(sessionNativeBindings)

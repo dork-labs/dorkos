@@ -1,11 +1,15 @@
 /** Where a notification's events go (its one chat) and how the newest one went, for its owner. */
 import {
   and,
+  connectorEventInbox,
   connectorEventSubscriptions,
   eq,
+  inArray,
   isNull,
+  sessionMessageAcceptanceReceipts,
   type Db,
   type DbTransaction,
+  type SessionMessageAcceptanceReceipt,
 } from '@dorkos/db';
 import type {
   ConnectionEventDeliveryProblem,
@@ -96,4 +100,62 @@ export function keepChatSession(
     )
     .run();
   return changes === 1;
+}
+
+type EventAuthority = Pick<
+  typeof connectorEventInbox.$inferSelect,
+  'subscriptionId' | 'subscriptionVersion' | 'providerInstanceId'
+>;
+
+/** Compare and move the chat slot for a single active, still-authorized notification. */
+export function rekeyKeptChatSession(
+  tx: DbTransaction,
+  from: string,
+  to: string,
+  assertDestinationUnowned: (hasKeptChat: boolean) => void,
+  isCurrent: (event: EventAuthority, receipt: SessionMessageAcceptanceReceipt) => boolean
+): void {
+  const receipts = sessionMessageAcceptanceReceipts;
+  const inbox = connectorEventInbox;
+  const subscriptions = connectorEventSubscriptions;
+  const [proof, competing] = tx
+    .select({
+      receipt: receipts,
+      event: {
+        subscriptionId: inbox.subscriptionId,
+        subscriptionVersion: inbox.subscriptionVersion,
+        providerInstanceId: inbox.providerInstanceId,
+        state: inbox.state,
+      },
+    })
+    .from(receipts)
+    .innerJoin(inbox, eq(inbox.id, receipts.sourceId))
+    .innerJoin(
+      subscriptions,
+      and(eq(subscriptions.id, inbox.subscriptionId), eq(subscriptions.sessionId, from))
+    )
+    .where(
+      and(
+        eq(receipts.sessionId, from),
+        eq(receipts.sourceKind, 'connector_event'),
+        inArray(receipts.state, ['dispatching', 'turn_started'])
+      )
+    )
+    .limit(2)
+    .all();
+  if (!proof || competing) return;
+  const { event, receipt } = proof;
+  if (
+    String(event.subscriptionVersion) !== receipt.sourceGeneration ||
+    event.state !== (receipt.state === 'dispatching' ? 'dispatched' : 'completed') ||
+    !isCurrent(event, receipt)
+  )
+    return;
+  const destination = tx
+    .select({ id: subscriptions.id })
+    .from(subscriptions)
+    .where(eq(subscriptions.sessionId, to))
+    .get();
+  assertDestinationUnowned(destination !== undefined);
+  keepChatSession(tx, event.subscriptionId, to, from);
 }
