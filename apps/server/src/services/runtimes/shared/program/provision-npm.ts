@@ -21,6 +21,7 @@ import type { RuntimeProvisionProgress, RuntimeProvisionResult } from '@dorkos/s
 import { logger, logError } from '../../../../lib/logger.js';
 import type { EnvironmentRuntime } from '../runtime-environment.js';
 import { childEnvironment } from '../runtime-environment-config.js';
+import { resolveWindowsNpm } from './windows-npm.js';
 
 /** One runtime's npm-installed program, as {@link createNpmProvisioner} installs it. */
 export interface NpmProvisionTarget {
@@ -138,32 +139,27 @@ async function runNpmInstall(
   const spec = target.spec();
   onProgress?.({ stage: 'starting', message: `Installing ${spec}…` });
 
-  try {
-    await mkdir(dir, { recursive: true });
-  } catch (err) {
-    await cleanupProvisionDir(target, dir);
-    const message = err instanceof Error ? err.message : String(err);
-    onProgress?.({ stage: 'error', message });
-    return { ok: false, error: honestInstallError(target.label, message) };
+  const env = childEnvironment(target.runtime, 'provision');
+  const args = ['install', '--prefix', dir, '--no-audit', '--no-fund', '--loglevel=error', spec];
+  let command = 'npm';
+  if (process.platform === 'win32') {
+    // Node cannot spawn npm.cmd directly. Use npm's JavaScript entry with its own Node.
+    const hostNode = process.versions.electron ? null : process.execPath;
+    const installation = await resolveWindowsNpm(hostNode, env);
+    if (!installation) {
+      const error = 'Install Node.js with npm, then try again.';
+      onProgress?.({ stage: 'error', message: error });
+      return { ok: false, error };
+    }
+    command = installation.node;
+    args.unshift(installation.cli);
   }
 
-  const cmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-  const args = ['install', '--prefix', dir, '--no-audit', '--no-fund', '--loglevel=error', spec];
-
-  return new Promise<RuntimeProvisionResult>((resolve) => {
+  let detail: string;
+  try {
+    await mkdir(dir, { recursive: true });
+    const child = spawn(command, args, { env, stdio: ['ignore', 'pipe', 'pipe'] });
     let stderr = '';
-    let settled = false;
-    const finish = (result: RuntimeProvisionResult): void => {
-      if (settled) return;
-      settled = true;
-      resolve(result);
-    };
-
-    const child = spawn(cmd, args, {
-      env: childEnvironment(target.runtime, 'provision'),
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-
     child.stdout?.on('data', (chunk: Buffer) => {
       onProgress?.({ stage: 'installing', message: chunk.toString() });
     });
@@ -173,27 +169,23 @@ async function runNpmInstall(
       onProgress?.({ stage: 'installing', message: text });
     });
 
-    child.once('error', (err: Error) => {
-      void cleanupProvisionDir(target, dir).then(() => {
-        onProgress?.({ stage: 'error', message: err.message });
-        finish({ ok: false, error: honestInstallError(target.label, err.message) });
-      });
+    const code = await new Promise<number | null>((resolve, reject) => {
+      child.once('error', reject);
+      child.once('exit', resolve);
     });
-
-    child.once('exit', (code: number | null) => {
-      if (code === 0) {
-        const binaryPath = target.installedBinary();
-        if (binaryPath) {
-          onProgress?.({ stage: 'done', message: `${target.label} installed.` });
-          return finish({ ok: true, binaryPath });
-        }
-        // Installer succeeded but left no runnable binary — treat as failure.
+    if (code === 0) {
+      const binaryPath = target.installedBinary();
+      if (binaryPath) {
+        onProgress?.({ stage: 'done', message: `${target.label} installed.` });
+        return { ok: true, binaryPath };
       }
-      void cleanupProvisionDir(target, dir).then(() => {
-        const detail = stderr.trim() || `Installer exited with code ${code}`;
-        onProgress?.({ stage: 'error', message: detail });
-        finish({ ok: false, error: honestInstallError(target.label, detail) });
-      });
-    });
-  });
+    }
+    detail = stderr.trim() || `Installer exited with code ${code}`;
+  } catch (err) {
+    // spawn can throw before a child exists, or deliver its failure through 'error'.
+    detail = err instanceof Error ? err.message : String(err);
+  }
+  await cleanupProvisionDir(target, dir);
+  onProgress?.({ stage: 'error', message: detail });
+  return { ok: false, error: honestInstallError(target.label, detail) };
 }
