@@ -27,13 +27,13 @@ afterEach(() => {
   fs.rmSync(root, { recursive: true, force: true });
 });
 
-it('captures only missing literal targets from the actual renderer, never existing paths or globs', () => {
+it('captures only missing literal targets from the actual renderer, never existing paths or globs', async () => {
   const home = path.join(root, 'home');
   fs.mkdirSync(home);
   fs.mkdirSync(data);
   fs.writeFileSync(path.join(data, 'host.key'), 'synthetic');
   const captured: string[] = [];
-  codexProtectedConfig(
+  await codexProtectedConfig(
     home,
     {
       roots: { cwd: home, home, data, accounts: [], agentHomes: [], agentFolders: [home] },
@@ -189,7 +189,7 @@ it('preserves an outside file when a real rendered agent parent is replaced by a
   const agent = path.join(data, 'agents', 'agent-a');
   fs.mkdirSync(home);
   fs.mkdirSync(path.join(agent, '.dork'), { recursive: true });
-  codexProtectedConfig(
+  await codexProtectedConfig(
     agent,
     {
       roots: { cwd: agent, home, data, accounts: [], agentHomes: [agent], agentFolders: [agent] },
@@ -218,7 +218,7 @@ it('renders a busy listed ancestor as protected without unlinking or recording i
   const before = fs.lstatSync(target);
   expect(await reconcileMountTargets(data)).toEqual([]);
   const missing = vi.fn();
-  const config = codexProtectedConfig(
+  const config = await codexProtectedConfig(
     home,
     {
       roots: { cwd: home, home, data, accounts: [], agentHomes: [], agentFolders: [home] },

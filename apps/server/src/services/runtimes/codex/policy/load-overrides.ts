@@ -28,7 +28,7 @@ import { approvalPolicyFor } from '../app-server/turn-parts.js';
  * @param input - The load inputs.
  * @param secrets - The thread key, the trust verdict and the cwd's realpath.
  */
-export function buildLoadOverrides(
+export async function buildLoadOverrides(
   input: Pick<
     ThreadLoadInput,
     'sessionId' | 'cwd' | 'settings' | 'tools' | 'creditsRelay' | 'preventIdleSleep'
@@ -39,8 +39,8 @@ export function buildLoadOverrides(
     realCwd: string;
     onMissingTargets?: ((targets: string[]) => void) | undefined;
   }
-): ThreadLoadOverrides {
-  const config: Record<string, unknown> = codexProtectedConfig(
+): Promise<ThreadLoadOverrides> {
+  const config: Record<string, unknown> = await codexProtectedConfig(
     input.cwd,
     input.tools.filePolicy,
     input.settings,

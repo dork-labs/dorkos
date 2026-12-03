@@ -173,7 +173,7 @@ async function codexEntry(fixture: NativeToolsWitness): Promise<WitnessEntry> {
     [],
     'app-server'
   );
-  const { config } = buildLoadOverrides(
+  const { config } = await buildLoadOverrides(
     {
       sessionId: fixture.chatId,
       cwd: fixture.home,

@@ -37,23 +37,23 @@ const tools = {
 describe.each(['default', 'acceptEdits', 'bypassPermissions'])(
   'Codex protected files at %s',
   (permissionMode) => {
-    it('selects the same profile on start/resume without a legacy sandbox option', () => {
+    it('selects the same profile on start/resume without a legacy sandbox option', async () => {
       const settings = { permissionMode };
-      const load = buildLoadOverrides(
+      const load = await buildLoadOverrides(
         { sessionId: 'profile-chat', cwd: roots.cwd, settings, tools },
         { threadKey: undefined, trust: undefined, realCwd: roots.cwd }
       );
       expect(load.permissions).toBe(codexPermissionProfile(settings));
       expect(load).not.toHaveProperty('sandbox');
       expect(load.config).toMatchObject(
-        codexProtectedConfig(roots.cwd, filePolicy, { permissionMode })
+        await codexProtectedConfig(roots.cwd, filePolicy, { permissionMode })
       );
     });
 
-    it('names the selected profile as the config default, so a rebuild without the request keeps it', () => {
+    it('names the selected profile as the config default, so a rebuild without the request keeps it', async () => {
       const settings = { permissionMode };
-      const config = codexProtectedConfig(roots.cwd, filePolicy, settings);
-      const load = buildLoadOverrides(
+      const config = await codexProtectedConfig(roots.cwd, filePolicy, settings);
+      const load = await buildLoadOverrides(
         { sessionId: 'profile-chat', cwd: roots.cwd, settings, tools },
         { threadKey: undefined, trust: undefined, realCwd: roots.cwd }
       );
@@ -63,8 +63,8 @@ describe.each(['default', 'acceptEdits', 'bypassPermissions'])(
       expect(String(config.default_permissions)).not.toMatch(/^:/);
     });
 
-    it('keeps secret reads and person-only writes refused even at Full', () => {
-      const config = codexProtectedConfig(roots.cwd, filePolicy, { permissionMode });
+    it('keeps secret reads and person-only writes refused even at Full', async () => {
+      const config = await codexProtectedConfig(roots.cwd, filePolicy, { permissionMode });
       const profiles = config.permissions as Record<string, { filesystem: Record<string, string> }>;
       const files = profiles[codexPermissionProfile({ permissionMode })]!.filesystem;
       expect(files['/probe/data/host.key']).toBe('deny');
@@ -82,16 +82,16 @@ describe.each(['default', 'acceptEdits', 'bypassPermissions'])(
 
     // DOR-3105: rewriting the Terminal command would run Codex's code as the person the next
     // time they type `dorkos`. Codex may read it, never write it, even at Full.
-    it('keeps the Terminal command read-only, even at Full', () => {
-      const config = codexProtectedConfig(roots.cwd, filePolicy, { permissionMode });
+    it('keeps the Terminal command read-only, even at Full', async () => {
+      const config = await codexProtectedConfig(roots.cwd, filePolicy, { permissionMode });
       const profiles = config.permissions as Record<string, { filesystem: Record<string, string> }>;
       const files = profiles[codexPermissionProfile({ permissionMode })]!.filesystem;
       expect(files['/probe/home/.local/bin/dorkos']).toBe('read');
     });
 
     // DOR-3613: the person's DorkOS sign-in and the agent browser's cookies.
-    it('keeps the desktop app’s data and the agent browser’s cookies from reads, even at Full', () => {
-      const config = codexProtectedConfig(roots.cwd, filePolicy, { permissionMode });
+    it('keeps the desktop app’s data and the agent browser’s cookies from reads, even at Full', async () => {
+      const config = await codexProtectedConfig(roots.cwd, filePolicy, { permissionMode });
       const profiles = config.permissions as Record<string, { filesystem: Record<string, string> }>;
       const files = profiles[codexPermissionProfile({ permissionMode })]!.filesystem;
       for (const folder of [
@@ -107,8 +107,8 @@ describe.each(['default', 'acceptEdits', 'bypassPermissions'])(
       expect(files['/probe/data/browser/storage-state.json']).toBe('deny');
     });
 
-    it('renders every glob with a ripgrep suffix that survives an absolute search root', () => {
-      const config = codexProtectedConfig(roots.cwd, filePolicy, { permissionMode });
+    it('renders every glob with a ripgrep suffix that survives an absolute search root', async () => {
+      const config = await codexProtectedConfig(roots.cwd, filePolicy, { permissionMode });
       const profiles = config.permissions as Record<string, { filesystem: Record<string, string> }>;
       const files = profiles[codexPermissionProfile({ permissionMode })]!.filesystem;
       // Mirror Codex 0.163's split_pattern_for_ripgrep: the directory
@@ -124,8 +124,8 @@ describe.each(['default', 'acceptEdits', 'bypassPermissions'])(
       expect(offenders).toEqual([]);
     });
 
-    it('prefixes every anywhere rule because bubblewrap refuses root /** globs', () => {
-      const config = codexProtectedConfig(roots.cwd, filePolicy, { permissionMode });
+    it('prefixes every anywhere rule because bubblewrap refuses root /** globs', async () => {
+      const config = await codexProtectedConfig(roots.cwd, filePolicy, { permissionMode });
       const profiles = config.permissions as Record<string, { filesystem: Record<string, string> }>;
       const files = profiles[codexPermissionProfile({ permissionMode })]!.filesystem;
       expect(Object.keys(files).some((file) => file.startsWith('/**'))).toBe(false);
@@ -145,18 +145,18 @@ describe.each(['default', 'acceptEdits', 'bypassPermissions'])(
       }
     });
 
-    it('fails closed instead of dropping rules for a filesystem-root prefix', () => {
-      expect(() =>
+    it('fails closed instead of dropping rules for a filesystem-root prefix', async () => {
+      await expect(
         codexProtectedConfig(
           '/',
           { ...filePolicy, roots: { ...roots, cwd: '/' } },
           { permissionMode }
         )
-      ).toThrow('Choose a folder inside it');
+      ).rejects.toThrow('Choose a folder inside it');
     });
 
-    it('overrides only root-level automatic metadata masks, only at Full', () => {
-      const config = codexProtectedConfig(roots.cwd, filePolicy, { permissionMode });
+    it('overrides only root-level automatic metadata masks, only at Full', async () => {
+      const config = await codexProtectedConfig(roots.cwd, filePolicy, { permissionMode });
       const profiles = config.permissions as Record<string, { filesystem: Record<string, string> }>;
       const files = profiles[codexPermissionProfile({ permissionMode })]!.filesystem;
       const names = ['.git', '.agents', '.codex', '.aws'];
@@ -180,8 +180,8 @@ describe.each(['default', 'acceptEdits', 'bypassPermissions'])(
 describe('browser sign-in stores in the Codex profile', () => {
   it.each(['default', 'acceptEdits', 'bypassPermissions'])(
     'keeps every one shut at %s',
-    (permissionMode) => {
-      const config = codexProtectedConfig(roots.cwd, filePolicy, { permissionMode });
+    async (permissionMode) => {
+      const config = await codexProtectedConfig(roots.cwd, filePolicy, { permissionMode });
       const profiles = config.permissions as Record<string, { filesystem: Record<string, string> }>;
       const files = profiles[codexPermissionProfile({ permissionMode })]!.filesystem;
       for (const entry of PROTECTED_PATHS.filter((one) => one.belowFull)) {
@@ -195,7 +195,7 @@ describe('browser sign-in stores in the Codex profile', () => {
 describe('capturing agent homes', () => {
   it.each(['default', 'acceptEdits', 'bypassPermissions'])(
     'adds real unregistered folders as literal read-only homes at %s, without following links',
-    (permissionMode) => {
+    async (permissionMode) => {
       vi.restoreAllMocks();
       const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'codex-literal-homes-')));
       try {
@@ -213,7 +213,7 @@ describe('capturing agent homes', () => {
         );
         for (const copy of copies) fs.mkdirSync(copy);
         const policy = { ...filePolicy, roots: { ...roots, data } };
-        const config = codexProtectedConfig(roots.cwd, policy, { permissionMode });
+        const config = await codexProtectedConfig(roots.cwd, policy, { permissionMode });
         const profiles = config.permissions as Record<
           string,
           { filesystem: Record<string, string> }
@@ -241,7 +241,7 @@ describe('capturing agent homes', () => {
         const later = path.join(agents, 'created-after-render');
         expect(files).not.toHaveProperty(path.join(later, '.claude'));
         fs.mkdirSync(later);
-        const next = codexProtectedConfig(roots.cwd, policy, { permissionMode });
+        const next = await codexProtectedConfig(roots.cwd, policy, { permissionMode });
         const nextProfiles = next.permissions as typeof profiles;
         // Missing descendants collapse at the first absent parent.
         expect(
@@ -255,20 +255,23 @@ describe('capturing agent homes', () => {
     }
   );
 
-  it('allows an absent agents folder', () => {
+  it('allows an absent agents folder', async () => {
     vi.mocked(fs.readdirSync).mockImplementation(() => {
       throw Object.assign(new Error('missing'), { code: 'ENOENT' });
     });
-    expect(() => codexProtectedConfig(roots.cwd, filePolicy)).not.toThrow();
+    await expect(codexProtectedConfig(roots.cwd, filePolicy)).resolves.toBeDefined();
   });
 
-  it.each(['EACCES', 'ENOTDIR', 'EIO'])('refuses an agents-folder enumeration error %s', (code) => {
-    const error = Object.assign(new Error('cannot enumerate'), { code });
-    vi.mocked(fs.readdirSync).mockImplementation(() => {
-      throw error;
-    });
-    expect(() => codexProtectedConfig(roots.cwd, filePolicy)).toThrow(error);
-  });
+  it.each(['EACCES', 'ENOTDIR', 'EIO'])(
+    'refuses an agents-folder enumeration error %s',
+    async (code) => {
+      const error = Object.assign(new Error('cannot enumerate'), { code });
+      vi.mocked(fs.readdirSync).mockImplementation(() => {
+        throw error;
+      });
+      await expect(codexProtectedConfig(roots.cwd, filePolicy)).rejects.toThrow(error);
+    }
+  );
 });
 
 describe('an obstructing file in another agent home', () => {
@@ -278,7 +281,7 @@ describe('an obstructing file in another agent home', () => {
     )
   )(
     'keeps A’s $name read-only for B, but refuses A, at $permissionMode',
-    ({ permissionMode, name }) => {
+    async ({ permissionMode, name }) => {
       vi.restoreAllMocks();
       const root = fs.realpathSync(
         fs.mkdtempSync(path.join(os.tmpdir(), 'codex-isolated-refusal-'))
@@ -302,7 +305,7 @@ describe('an obstructing file in another agent home', () => {
           },
           writable: [project, a],
         };
-        const config = codexProtectedConfig(project, policy, { permissionMode });
+        const config = await codexProtectedConfig(project, policy, { permissionMode });
         const profiles = config.permissions as Record<
           string,
           { filesystem: Record<string, string> }
@@ -313,7 +316,7 @@ describe('an obstructing file in another agent home', () => {
         expect(Object.keys(files).some((file) => file.startsWith(blocked + '/'))).toBe(false);
         expect(fs.readFileSync(blocked, 'utf8')).toBe('PERSON-empty-looking-file');
         // A's own home remains in agentFolders even when its cwd is elsewhere.
-        expect(() =>
+        await expect(
           codexProtectedConfig(
             project,
             {
@@ -322,10 +325,10 @@ describe('an obstructing file in another agent home', () => {
             },
             { permissionMode }
           )
-        ).toThrow(expect.objectContaining({ blockingPath: path.join(a, name) }));
+        ).rejects.toThrow(expect.objectContaining({ blockingPath: path.join(a, name) }));
         const alias = path.join(root, 'alias-a');
         fs.symlinkSync(a, alias);
-        expect(() =>
+        await expect(
           codexProtectedConfig(
             alias,
             {
@@ -334,7 +337,7 @@ describe('an obstructing file in another agent home', () => {
             },
             { permissionMode }
           )
-        ).toThrow(expect.objectContaining({ blockingPath: path.join(a, name) }));
+        ).rejects.toThrow(expect.objectContaining({ blockingPath: path.join(a, name) }));
       } finally {
         fs.rmSync(root, { recursive: true, force: true });
       }

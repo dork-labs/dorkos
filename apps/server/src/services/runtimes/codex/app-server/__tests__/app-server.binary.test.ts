@@ -949,7 +949,7 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
       const parents = probeParentKinds(homes);
       expect(parents.filter(({ kind }) => kind !== 'absent' && kind !== 'directory')).toEqual([]);
       let missing: string[] = [];
-      codexProtectedConfig(turn.cwd, policy, turn.settings, (targets) => {
+      await codexProtectedConfig(turn.cwd, policy, turn.settings, (targets) => {
         missing = targets;
       });
       expect(missing).toEqual([]);
