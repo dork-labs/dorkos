@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
+import childProcess, { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { open, readFile, writeFile } from 'node:fs/promises';
+import { open, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
@@ -10,10 +10,17 @@ import { initConfigManager } from '../../../../../core/config-manager.js';
 import { resolveOpenCodeBinaryPath } from '../../../providers/check-dependencies.js';
 import {
   provisionOpenCode,
+  resolveOpenCodeProvisionDir,
   resolveProvisionedOpenCodePackageJsonPath,
   resolveProvisionedOpenCodePath,
 } from '../../../providers/provision.js';
-import { OFFLINE_PROXY_ENV, OPENCODE_PIN, sha256Of } from '../../pinned-opencode.js';
+import {
+  OFFLINE_PROXY_ENV,
+  OPENCODE_PIN,
+  pinnedOpenCodeEnvironment,
+  sha256Of,
+  withUnchangedBinary,
+} from '../../pinned-opencode.js';
 
 type Architecture = 'arm64' | 'x64';
 const execute = promisify(execFile);
@@ -22,10 +29,10 @@ const wrapper = 'opencode-ai';
 const wrapperIntegrity =
   'sha512-wDRcUlMDibaLzecIGvVGUA9naghXVqzCWcUE7N3qagpGiLSUlU4VbixI+bpsErwJp+AAuSO2lhSr/XxJl7XbrQ==';
 
-/** Verify the selected wrapper entry using its package, extracted bytes and Windows machine type. */
+/** Record the npm shim independently of the native file selected by the product resolver. */
 export async function inspectManagedInstall(arch: Architecture) {
-  const shim = resolveProvisionedOpenCodePath();
-  assert.equal(await resolveOpenCodeBinaryPath(), shim);
+  const shim = join(resolveOpenCodeProvisionDir(), 'node_modules', '.bin', 'opencode.cmd');
+  assert.ok((await stat(shim)).isFile(), 'Missing installed npm shim');
   const manifest = resolveProvisionedOpenCodePackageJsonPath();
   const installed = JSON.parse(await readFile(manifest, 'utf8'));
   assert.equal(installed.name, wrapper);
@@ -33,6 +40,8 @@ export async function inspectManagedInstall(arch: Architecture) {
   assert.ok(['bin/opencode.exe', './bin/opencode.exe'].includes(installed.bin?.opencode));
 
   const target = join(dirname(manifest), 'bin', 'opencode.exe');
+  assert.equal(resolveProvisionedOpenCodePath(), target);
+  assert.equal(await resolveOpenCodeBinaryPath(), target);
   const sha256 = sha256Of(target);
   const pin = OPENCODE_PIN.windowsLayout.find((row) => row.arch === arch && row.sha256 === sha256);
   assert.ok(pin, 'The selected executable does not match a pinned Windows build');
@@ -48,10 +57,43 @@ export async function inspectManagedInstall(arch: Architecture) {
     assert.equal(pe.readUInt32LE(0), 0x4550);
     const machine = pe.readUInt16LE(4);
     assert.equal(machine, arch === 'x64' ? 0x8664 : 0xaa64);
-    return { name, sha256, machine };
+    return { name, sha256, machine, shim: 'opencode.cmd', resolvedExecutable: 'opencode.exe' };
   } finally {
     await file.close();
   }
+}
+
+/**
+ * Launch the identified PE once in the isolated installer home. A clean
+ * version response proves executable selection, not a managed sidecar's lifetime.
+ */
+export function verifyManagedVersion(target: string, sha256: string, home: string) {
+  return withUnchangedBinary(target, sha256, async () => {
+    const result = childProcess.spawnSync(target, ['--version'], {
+      cwd: home,
+      env: pinnedOpenCodeEnvironment({
+        SystemRoot: process.env.SystemRoot ?? 'C:\\Windows',
+        HOME: home,
+        USERPROFILE: home,
+        APPDATA: join(home, 'roaming'),
+        LOCALAPPDATA: join(home, 'local'),
+        TEMP: home,
+        TMP: home,
+        DO_NOT_TRACK: '1',
+        ...OFFLINE_PROXY_ENV,
+      }),
+      shell: false,
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      encoding: 'utf8',
+      timeout: 15_000,
+      maxBuffer: 1024,
+    });
+    assert.ok(!result.error && result.signal === null && result.status === 0);
+    const version = result.stdout.replace(/\r?\n$/, '');
+    assert.ok(version === OPENCODE_PIN.version);
+    return { argument: '--version', version, exitCode: result.status };
+  });
 }
 
 type ArchivePins = Record<string, string>;
@@ -131,7 +173,9 @@ async function main() {
     assert.ok(result.ok && result.binaryPath === resolveProvisionedOpenCodePath());
     stage = 'identify';
     const selected = await inspectManagedInstall(arch);
-    await record({ status: 'passed', npmVersion, archives, selected });
+    stage = 'version';
+    const launch = await verifyManagedVersion(result.binaryPath, selected.sha256, home);
+    await record({ status: 'passed', npmVersion, archives, selected, launch });
   } catch {
     // npm and configuration diagnostics can include machine paths. Retain only the failed phase.
     await record({ status: 'failed', stage });

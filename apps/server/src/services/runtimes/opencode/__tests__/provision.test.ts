@@ -42,6 +42,16 @@ function armSpawn(): void {
 /** Flush microtasks so the awaited mkdir resolves and listeners attach before we emit. */
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
+const nativePlatform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+beforeEach(() => {
+  // These mock files represent the POSIX npm layout. The Windows tests use the
+  // real managed file layout with the process boundary scripted.
+  Object.defineProperty(process, 'platform', { ...nativePlatform, value: 'linux' });
+});
+afterEach(() => {
+  Object.defineProperty(process, 'platform', nativePlatform);
+});
+
 describe('provisionOpenCode', () => {
   beforeEach(() => {
     vi.clearAllMocks();
