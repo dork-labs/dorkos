@@ -14,11 +14,9 @@ import {
   listCapabilitiesInputSchema,
   listCapabilitiesResultSchema,
 } from '../../../core/self-description/catalog-projection.js';
+import { loopbackHiddenToolNames } from '../../../../startup/agent-tool-reach/loopback-hidden-tools.js';
 import {
-  LOOPBACK_HIDDEN_TOOL_NAMES,
-  loopbackHiddenToolNames,
-} from '../../../../startup/agent-tool-reach/loopback-hidden-tools.js';
-import {
+  BINDING_TOOL_NAMES,
   dorkosToolNameFor,
   RELAY_SETTINGS_TOOL_NAMES,
 } from '../../../core/tool-names/tool-names.js';
@@ -54,11 +52,8 @@ import { WITNESS_RELAY_MESSAGE } from './relay-messaging-witness.fixture.js';
 
 const CLIENT_ID = { name: 'runtime-tools-witness', version: '1' };
 const [listEndpoints, notifyUser] = RELAY_MESSAGE_TOOL_NAMES;
-const relayNames = [
-  ...RELAY_TRACE_TOOL_NAMES,
-  ...RELAY_MESSAGE_TOOL_NAMES,
-  ...RELAY_SETTINGS_TOOL_NAMES,
-];
+const chatConnectionNames = [...RELAY_SETTINGS_TOOL_NAMES, ...BINDING_TOOL_NAMES];
+const relayNames = [...RELAY_TRACE_TOOL_NAMES, ...RELAY_MESSAGE_TOOL_NAMES, ...chatConnectionNames];
 const note = { message: WITNESS_RELAY_MESSAGE.text };
 const CATALOG_INPUT = { domain: 'capabilities', detail: 'full' };
 const CATALOG_INPUT_SCHEMA = z.toJSONSchema(listCapabilitiesInputSchema.strict(), {
@@ -119,7 +114,7 @@ function expectExposure(
     expect(names).toContain('mesh_list');
   } else {
     expect(names.filter((name) => loopbackHiddenToolNames(audience).includes(name))).toEqual([]);
-    expect(names.filter((name) => LOOPBACK_HIDDEN_TOOL_NAMES.includes(name)).sort()).toEqual(
+    expect(names.filter((name) => relayNames.some((relay) => relay === name)).sort()).toEqual(
       withRelay ? [...relayNames].sort() : []
     );
   }
@@ -401,8 +396,11 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
         expect(prompt).toContain(dorkosToolNameFor('codex', listEndpoints));
         const names = new Set(tools.map(({ name }) => name));
         const [, , disable] = RELAY_SETTINGS_TOOL_NAMES;
-        for (const name of RELAY_SETTINGS_TOOL_NAMES) {
-          const listed = state !== 'chat-off' && !(state === 'actions-blocked' && name === disable);
+        const [, createRoute] = BINDING_TOOL_NAMES;
+        const blocked = new Set<string>([disable, createRoute]);
+        for (const name of chatConnectionNames) {
+          const listed =
+            state !== 'chat-off' && !(state === 'actions-blocked' && blocked.has(name));
           expect(names.has(name)).toBe(listed);
           expect(prompt.includes(dorkosToolNameFor('codex', name))).toBe(listed);
         }

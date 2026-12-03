@@ -49,7 +49,8 @@ import { AgentIdentitySnapshotPrincipalPort } from '../agent-identity-snapshots.
 import { startConnectorRuntimeMcpListener } from '../listener.js';
 import { relayMessagingWitness } from './relay-messaging-witness.fixture.js';
 
-const AGENT_ID = '01HZY8X3K7Q4M2N6P9R5T1V0WB';
+/** The fictional agent whose live turn owns the witness. */
+export const WITNESS_AGENT_ID = '01HZY8X3K7Q4M2N6P9R5T1V0WB';
 const BOOT_EPOCH = '01HZY8X3K7Q4M2N6P9R5T1V0WC';
 
 /** Synthetic delivery identifiers shared by the witness and its assertions. */
@@ -64,7 +65,8 @@ export async function nativeToolsWitness(
     | 'trace-blocked'
     | 'chat-off'
     | 'actions-blocked'
-    | 'initiation-refused' = 'running'
+    | 'initiation-refused' = 'running',
+  options: { unattended?: boolean } = {}
 ) {
   const home = await realpath(await mkdtemp(path.join(tmpdir(), 'native-tools-witness-')));
   const chatId = randomUUID();
@@ -98,7 +100,11 @@ export async function nativeToolsWitness(
       status: 'failed',
       error: 'fixture-only-error',
     });
-    const messaging = relayMessagingWitness(home, AGENT_ID, relay !== 'initiation-refused');
+    const messaging = await relayMessagingWitness(
+      home,
+      WITNESS_AGENT_ID,
+      relay !== 'initiation-refused'
+    );
     const registry = composeDorkOsCapabilityRegistry({
       logger: noopLogger,
       operatorDeps: {
@@ -118,6 +124,7 @@ export async function nativeToolsWitness(
     if (relay === 'actions-blocked') {
       actions.relay_notify_user = 'blocked';
       actions.relay_disable_adapter = 'blocked';
+      actions.binding_create = 'blocked';
     }
     initPermissionGate({
       readConfig: () => ({
@@ -129,7 +136,7 @@ export async function nativeToolsWitness(
       }),
       listActions: () => permissionActions(registry),
     });
-    const agent = { id: AGENT_ID, name: 'witness', displayName: 'Witness agent' };
+    const agent = { id: WITNESS_AGENT_ID, name: 'witness', displayName: 'Witness agent' };
     const mesh: AgentRegistryPort = {
       getByPath: (cwd: string) => (cwd === home ? agent : undefined),
       listWithPaths: () => [{ ...agent, projectPath: home }],
@@ -141,7 +148,7 @@ export async function nativeToolsWitness(
       status: 'running',
       openedBy: 'caller',
       origin: null,
-      agentId: AGENT_ID,
+      agentId: WITNESS_AGENT_ID,
       runtime,
     });
     const threadKeys = new ConnectorThreadKeyRegistry();
@@ -181,7 +188,7 @@ export async function nativeToolsWitness(
           effectiveMode: 'default',
           chosenMode: 'default',
           neverAsks: false,
-          unattended: false,
+          unattended: options.unattended === true,
           session,
           signal: abort.signal,
         }),
@@ -249,6 +256,7 @@ export async function nativeToolsWitness(
       approvals,
       deliveries: messaging.deliveries,
       connectionChanges: messaging.connectionChanges,
+      bindingStore: messaging.bindingStore,
       mesh,
       registry,
       threadKey: thread?.key,

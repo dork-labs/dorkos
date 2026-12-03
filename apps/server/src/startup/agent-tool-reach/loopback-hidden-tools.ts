@@ -10,7 +10,10 @@
 import { TASKS_AGENT_TOOL_NAMES } from '../../services/tasks/agent-tools/task-agent-capabilities.js';
 import { CORE_AGENT_TOOL_NAMES } from '../../services/core/operator/agent-tools/core-agent-capabilities.js';
 import { RELAY_MESSAGE_TOOL_NAMES, RELAY_TRACE_TOOL_NAMES } from '@dorkos/shared/relay-schemas';
-import { RELAY_SETTINGS_TOOL_NAMES } from '../../services/core/tool-names/tool-names.js';
+import {
+  BINDING_TOOL_NAMES,
+  RELAY_SETTINGS_TOOL_NAMES,
+} from '../../services/core/tool-names/tool-names.js';
 import { MESH_AGENT_TOOL_NAMES } from '../../services/mesh/agent-tools/mesh-agent-capabilities.js';
 import {
   ACCOUNT_TOOL_NAMES,
@@ -18,7 +21,6 @@ import {
 } from '../../services/core/operator/agent-tools/account-agent-capabilities.js';
 import { USAGE_BREAKDOWN_TOOL_NAMES } from '../../services/core/operator/agent-tools/usage-breakdown-capability.js';
 import { EXTENSION_BUILDER_TOOL_NAMES } from '../../services/extensions/builder-tools/builder-tool-capabilities.js';
-import { BINDING_TOOL_NAMES } from '../../services/relay/agent-tools/relay-message-capabilities.js';
 import { START_SPIN_OFF_TOOL_NAMES } from '../../services/core/operator/agent-tools/start-spin-off-capability.js';
 
 /** Tool names hidden from the loopback runtimes until each group's C12 step. */
@@ -37,18 +39,17 @@ const CONVERTED_TOOLS_STILL_HIDDEN: readonly string[] = [
   ...CREATE_AGENT_TOOL_NAMES,
   // The six mini app builder tools until C12k.
   ...EXTENSION_BUILDER_TOOL_NAMES,
-  // The four chat route tools until C12h.
-  ...BINDING_TOOL_NAMES,
   // `session_start` until C12c.
   ...START_SPIN_OFF_TOOL_NAMES,
 ];
 
-/** The hidden list for loopback clients outside the C12e, C12f and C12g runtime rollouts. */
+/** The hidden list for loopback clients outside the native Relay rollout. */
 export const LOOPBACK_HIDDEN_TOOL_NAMES: readonly string[] = [
   ...CONVERTED_TOOLS_STILL_HIDDEN,
   ...RELAY_MESSAGE_TOOL_NAMES,
   ...RELAY_SETTINGS_TOOL_NAMES,
   ...RELAY_TRACE_TOOL_NAMES,
+  ...BINDING_TOOL_NAMES,
 ];
 
 /** Show these Relay groups only to the three supported native runtimes. */

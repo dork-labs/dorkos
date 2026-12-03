@@ -1,6 +1,6 @@
-import { AdapterBindingSchema } from '@dorkos/shared/relay-schemas';
 import { createRelayToolReach } from '../../../../startup/agent-tool-reach/relay-tool-reach.js';
 import type { AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
+import { BindingStore } from '../../../relay/binding-store.js';
 import {
   deliverOverRelay,
   type RelayChannelPublisher,
@@ -21,26 +21,49 @@ export const WITNESS_RELAY_MESSAGE = {
   from,
 } as const;
 
+/** Throwaway chats with distinct visibility rules exercised by the route tools. */
+export const WITNESS_ROUTE_CHATS = {
+  private: 'fixture-bound-chat',
+  shared: 'fixture-shared-chat',
+  room: 'fixture-room-chat',
+} as const;
+
 type RelayDeps = Pick<
   AgentToolDeps,
   'relayCore' | 'bindingStore' | 'bindingRouter' | 'adapterManager' | 'meshCore' | 'relayReach'
 >;
 
 /** Real target selection and consent, ending at a publisher and inbox sink kept in memory. */
-export function relayMessagingWitness(home: string, agentId: string, canInitiate: boolean) {
-  const binding = AdapterBindingSchema.parse({
-    id: '0966bdc8-247c-49b2-bf75-1f185edfaff4',
+export async function relayMessagingWitness(home: string, agentId: string, canInitiate: boolean) {
+  const bindingStore = new BindingStore(home);
+  const binding = await bindingStore.create({
     adapterId,
     agentId,
     sessionStrategy: 'per-chat',
     canInitiate,
-    createdAt: stamp,
-    updatedAt: stamp,
   });
-  const other = {
-    ...binding,
-    id: '29ca20b2-adc1-44c7-9f0c-e5e7cee67314',
+  const other = await bindingStore.create({
+    adapterId,
     agentId: 'another-fixture-agent',
+    sessionStrategy: 'per-chat',
+    canInitiate,
+  });
+  let sessions = [
+    { bindingId: binding.id, chatId, sessionId: WITNESS_ROUTE_CHATS.private },
+    { bindingId: other.id, chatId: 'other-recipient', sessionId: WITNESS_ROUTE_CHATS.shared },
+    { bindingId: other.id, chatId: 'room-recipient', sessionId: WITNESS_ROUTE_CHATS.room },
+  ].map((entry, index) => ({
+    ...entry,
+    key: entry.chatId,
+    scope: 'chat' as const,
+    lastActivityAt: index + 1,
+  }));
+  const bindingRouter = {
+    getSessionsByBinding: (id: string) => sessions.filter((entry) => entry.bindingId === id),
+    getAllSessions: () => sessions,
+    cleanupOrphanedSessions: async (live: Set<string>) => {
+      sessions = sessions.filter((entry) => live.has(entry.bindingId));
+    },
   };
   const deliveries: { subject: string; from: string; payload: unknown }[] = [];
   const publish: RelayChannelPublisher['publish'] = async (subject, payload, options) => {
@@ -77,18 +100,12 @@ export function relayMessagingWitness(home: string, agentId: string, canInitiate
       getDispatchInboxTtlMs: () => 1_800_000,
       publish,
     },
-    bindingStore: { getAll: () => [binding, other] },
-    bindingRouter: {
-      getSessionsByBinding: (id: string) => [
-        {
-          scope: 'chat' as const,
-          chatId: id === binding.id ? chatId : 'other-recipient',
-          sessionId: 'fixture-bound-chat',
-          lastActivityAt: id === binding.id ? 1 : 2,
-        },
-      ],
-    },
+    bindingStore,
+    bindingRouter,
     adapterManager: {
+      getBindingStore: () => bindingStore,
+      getBindingRouter: () => bindingRouter,
+      getMeshCore: () => ({ getProjectPath: (id: string) => (id === agentId ? home : undefined) }),
       listAdapters: () => [snapshot()],
       getAdapter: (id: string) => (id === adapterId ? snapshot() : undefined),
       resolveAdapterName: (id: string) =>
@@ -105,5 +122,5 @@ export function relayMessagingWitness(home: string, agentId: string, canInitiate
     },
     relayReach,
   } as unknown as RelayDeps;
-  return { deps, deliveries, connectionChanges };
+  return { deps, deliveries, connectionChanges, bindingStore };
 }

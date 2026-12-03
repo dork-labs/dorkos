@@ -1,5 +1,6 @@
 import { RELAY_MESSAGE_TOOL_NAMES, RELAY_TRACE_TOOL_NAMES } from '@dorkos/shared/relay-schemas';
 import {
+  BINDING_TOOL_NAMES,
   dorkosToolNameFor,
   RELAY_SETTINGS_TOOL_NAMES,
 } from '../../../core/tool-names/tool-names.js';
@@ -12,6 +13,7 @@ export const RELAY_PROMPT_TOOL_NAMES = [
   ...RELAY_TRACE_TOOL_NAMES,
   ...RELAY_MESSAGE_TOOL_NAMES,
   ...RELAY_SETTINGS_TOOL_NAMES,
+  ...BINDING_TOOL_NAMES,
 ];
 
 const settingsGuidance = {
@@ -21,8 +23,15 @@ const settingsGuidance = {
   relay_reload_adapters: 'Reload chat connection settings',
 } satisfies Record<(typeof RELAY_SETTINGS_TOOL_NAMES)[number], string>;
 
+const routeGuidance = {
+  binding_list: 'List chat routes',
+  binding_create: 'Create a chat route',
+  binding_delete: 'Remove a chat route',
+  binding_list_sessions: 'List active chats for a route',
+} satisfies Record<(typeof BINDING_TOOL_NAMES)[number], string>;
+
 function renderGroup(
-  tag: 'delivery_diagnostics' | 'relay_messaging' | 'chat_connections',
+  tag: 'delivery_diagnostics' | 'relay_messaging' | 'chat_connections' | 'chat_routes',
   runtime: RelayToolRuntime,
   lines: string[]
 ): string {
@@ -67,10 +76,14 @@ export function renderRelayToolGuidance(
   const settings = RELAY_SETTINGS_TOOL_NAMES.filter((name) => listed.has(name)).map(
     (name) => `${settingsGuidance[name]} with ${dorkosToolNameFor(runtime, name)}.`
   );
+  const routes = BINDING_TOOL_NAMES.filter((name) => listed.has(name)).map(
+    (name) => `${routeGuidance[name]} with ${dorkosToolNameFor(runtime, name)}.`
+  );
   return [
     renderGroup('delivery_diagnostics', runtime, diagnostics),
     renderGroup('relay_messaging', runtime, messaging),
     renderGroup('chat_connections', runtime, settings),
+    renderGroup('chat_routes', runtime, routes),
   ]
     .filter(Boolean)
     .join('\n\n');
