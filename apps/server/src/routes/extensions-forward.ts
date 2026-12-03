@@ -9,7 +9,7 @@
  * | `GET  /:id/forward/:forwardId/replies`| the agent's answers           | read bar    |
  * | `GET  /:id/forward/stamps?ids=a,b`    | who wrote each forward, as DorkOS recorded it | read bar |
  * | `POST /:id/forward/pending/:pendingId/allow`   | allow the agent, send the kept text | forward bar; the network refuses |
- * | `POST /:id/forward/pending/:pendingId/decline` | drop the kept text            | forward bar |
+ * | `DELETE /:id/forward/pending/:pendingId`       | drop the kept text            | forward bar; the network refuses |
  * | `GET  /:id/forward-agents`            | the agents the person allowed | read bar    |
  * | `PUT  /:id/forward-agents`            | change them                   | person bar + forward bar; the network refuses (`wifi-level.ts`) |
  *
@@ -125,7 +125,7 @@ const ForwardAgentsBodySchema = z
   .object({ agentIds: z.array(z.string().min(1).max(200)).max(FORWARD_AGENTS_MAX) })
   .strict();
 
-/** The Allow and decline take no body: everything comes from what DorkOS kept. */
+/** The Allow takes no body: everything comes from what DorkOS kept. */
 const EmptyBodySchema = z.object({}).strict();
 
 /** What the person bar says when it refuses a change of agent. */
@@ -423,7 +423,7 @@ export function registerExtensionForwardRoutes(
     return held ?? run();
   });
 
-  router.post('/:id/forward/pending/:pendingId/decline', (c) => {
+  router.delete('/:id/forward/pending/:pendingId', (c) => {
     const caller = gate(c);
     if (caller instanceof Response) return caller;
     forwards.decline(

@@ -493,9 +493,9 @@ contractSuite('mesh, agent and discovery groups', [
     },
   },
   {
-    name: 'POST /api/sign-in-landings/:id/retry answers a record it never wrote with 404',
+    name: 'POST /api/sign-in-landings/:id/retries answers a record it never wrote with 404',
     method: 'POST',
-    path: '/api/sign-in-landings/nobody/retry',
+    path: '/api/sign-in-landings/nobody/retries',
     body: {},
     expect: {
       status: 404,

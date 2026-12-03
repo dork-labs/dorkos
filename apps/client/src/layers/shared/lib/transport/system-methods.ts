@@ -54,7 +54,7 @@ import { MAX_CAPABILITY_LIMIT, type CapabilityCatalog } from '@dorkos/shared/cap
 import type { TransportScanOptions, TransportScanEvent } from '@dorkos/shared/mesh-schemas';
 import type { OperationInput } from '@dorkos/api-client';
 import { createTransportApiClient } from './api-client';
-import { fetchJSON, buildQueryString } from './http-client';
+import { fetchJSON } from './http-client';
 import { parseSSEStream } from './sse-parser';
 import { uploadFilesOverHttp } from './upload-methods';
 import { writeFileOverHttp } from './file-write-method';
@@ -238,11 +238,10 @@ export function createSystemMethods(baseUrl: string) {
     },
 
     /** Copy an entry (recursively for directories); rejects (409) if the target exists. */
-    copyEntry(cwd: string, from: string, to: string): Promise<FileMutationResponse> {
-      return fetchJSON<FileMutationResponse>(baseUrl, '/files/copy', {
-        method: 'POST',
-        body: JSON.stringify({ cwd, from, to }),
-      });
+    async copyEntry(cwd: string, from: string, to: string): Promise<FileMutationResponse> {
+      return (await api.call('files.createCopies', {
+        body: { cwd, from, to },
+      })) as FileMutationResponse;
     },
 
     /** The server runs on a real desktop, so it can drive a file manager. */
@@ -263,8 +262,8 @@ export function createSystemMethods(baseUrl: string) {
       return (await api.call('health.get', {})) as HealthResponse;
     },
 
-    getConfig(): Promise<ServerConfig> {
-      return fetchJSON<ServerConfig>(baseUrl, '/config');
+    async getConfig(): Promise<ServerConfig> {
+      return api.call('config.get', {});
     },
 
     async updateConfig(patch: Record<string, unknown>): Promise<void> {
@@ -507,34 +506,24 @@ export function createSystemMethods(baseUrl: string) {
     },
 
     async stopTunnel(): Promise<void> {
-      await fetchJSON<{ ok: boolean }>(baseUrl, '/tunnel', { method: 'DELETE' });
+      await api.call('tunnel.delete', {});
     },
 
     // ── Admin ─────────────────────────────────────────────────────────────
 
-    // Both go through `fetchJSON` rather than a bare `fetch` so a refusal
-    // arrives as the sentence the server wrote. They used to throw
-    // `await res.text()`, and the Danger zone tab handed that straight to
-    // `toast.error` — so a person clicking Restart in the desktop app was shown
-    // the entire raw 409 body, braces and error code included, with the
-    // explanation buried inside it. `fetchJSON` reads `error` off the body and
-    // carries `code`/`status` on the thrown error besides (DOR-542).
+    // A refusal arrives as the sentence the server wrote, never the raw body: the Danger zone
+    // tab shows the thrown message as it is (DOR-542).
 
-    prepareReset(): Promise<{ token: string }> {
-      return fetchJSON<{ token: string }>(baseUrl, '/admin/reset/prepare', {
-        method: 'POST',
-      });
+    async prepareReset(): Promise<{ token: string }> {
+      return await api.call('admin.createResetToken', {});
     },
 
-    resetAllData(confirm: string, token: string): Promise<{ message: string }> {
-      return fetchJSON<{ message: string }>(baseUrl, '/admin/reset', {
-        method: 'POST',
-        body: JSON.stringify({ confirm, token }),
-      });
+    async resetAllData(confirm: string, token: string): Promise<{ message: string }> {
+      return await api.call('admin.createReset', { body: { confirm: confirm as 'reset', token } });
     },
 
-    restartServer(): Promise<{ message: string }> {
-      return fetchJSON<{ message: string }>(baseUrl, '/admin/restart', { method: 'POST' });
+    async restartServer(): Promise<{ message: string }> {
+      return await api.call('admin.restart', {});
     },
 
     // ── Discovery Scan (SSE) ──────────────────────────────────────────────
@@ -586,9 +575,12 @@ export function createSystemMethods(baseUrl: string) {
       return answer.templates;
     },
 
-    getMcpConfig(projectPath: string, opts?: { runtime?: string }): Promise<McpConfigResponse> {
-      const qs = buildQueryString({ path: projectPath, runtime: opts?.runtime });
-      return fetchJSON<McpConfigResponse>(baseUrl, `/mcp-config${qs}`);
+    async getMcpConfig(
+      projectPath: string,
+      opts?: { runtime?: string }
+    ): Promise<McpConfigResponse> {
+      const query = { path: projectPath, ...(opts?.runtime && { runtime: opts.runtime }) };
+      return api.call('mcpConfig.get', { query });
     },
 
     // ── File Uploads ──────────────────────────────────────────────────────

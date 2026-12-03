@@ -66,14 +66,14 @@ const EXCEPTIONS: Record<string, string> = {
   'tasks POST /:id/trigger':
     'Runs once under its existing owner bar without changing any lasting credits choice.',
   'tasks PATCH /runs/:id': 'Stops a run.',
-  'remote-access POST /close': 'Only closes access.',
+  'remote-access POST /closures': 'Only closes access.',
   'remote-access POST /withdraw': 'Withdraws access.',
   'tunnel DELETE /': 'Only closes access.',
   'extensions-trusted-sources DELETE /trusted-sources': 'Removes trust.',
   'cloud DELETE /link-flows/current': 'Cancels a link.',
   'cloud DELETE /account-link': 'Removes the account link.',
   'cloud POST /account-link/checks': 'Checks an existing link; can only remove it.',
-  'cloud POST /seats/:seatId/release': 'Releases a seat.',
+  'cloud DELETE /seats/:seatId/assignment': 'Releases a seat.',
   'cloud POST /credits/undo-filled': 'Removes credits choices.',
   'cloud POST /credits/notices/dismiss': 'Dismisses a notice.',
   'cloud-communities POST /moves/:moveId/cancel': 'Cancels a move.',
@@ -139,11 +139,11 @@ const EXCEPTIONS: Record<string, string> = {
   'extensions PUT /:id/settings/:key':
     'An extension’s own non-secret settings; its secrets are held separately.',
   'extensions DELETE /:id/settings/:key': 'Removes an extension’s setting.',
-  'relay-adapters POST /adapters/reload':
+  'relay-adapters POST /adapters/reloads':
     'Re-reads the chat connections a person already saved; adds none.',
   'extensions DELETE /:id/enabled': 'Turns an extension off.',
   'relay-adapters DELETE /adapters/:id/enabled': 'Turns a chat connection off.',
-  'relay-adapters POST /bindings/:id/test': 'Sends a test message on a saved chat route.',
+  'relay-adapters POST /bindings/:id/tests': 'Sends a test message on a saved chat route.',
 };
 const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   'admin.ts': 'Reset prepare creates only a one-use reset token; no lasting credential (N).',

@@ -130,7 +130,7 @@
       "reach": "refused",
       "reason": "An account-owner hold, whose front-door half refuses the network."
     },
-    "POST /api/cloud/seats/:seatId/release": {
+    "DELETE /api/cloud/seats/:seatId/assignment": {
       "reach": "handler-rules",
       "rules": ["none"],
       "bar": "account-decision",
@@ -587,7 +587,7 @@
       "rules": ["none"],
       "reason": "A read-ish mark, preview or report that changes no power."
     },
-    "POST /api/sign-in-landings/:id/retry": {
+    "POST /api/sign-in-landings/:id/retries": {
       "reach": "refused",
       "reason": "This computer only: the group middleware refuses every other caller."
     },

@@ -68,12 +68,13 @@ export function createAdapterRoutes(deps: AdapterRouteDeps): Hono<ApiEnv> {
   // The lists and the `/:id` reads are capabilities the mount serves
   // (`services/relay/setup-reads/`, DOR-4978).
 
-  router.post('/adapters/reload', async (c) => {
+  // POST /adapters/reloads — re-read the saved connections from disk.
+  router.post('/adapters/reloads', async (c) => {
     try {
       await adapterManager.reload();
       return c.json({ ok: true });
     } catch (err) {
-      logger.error('[relay] POST /adapters/reload failed', { err });
+      logger.error('[relay] POST /adapters/reloads failed', { err });
       return problem(c, 'internal_error', { detail: 'Couldn’t reload connections. Try again.' });
     }
   });
@@ -143,8 +144,8 @@ export function createAdapterRoutes(deps: AdapterRouteDeps): Hono<ApiEnv> {
       problem(c, 'rate_limited', { detail: 'Too many tests. Wait a minute, then try again.' }),
   });
 
-  // POST /bindings/:id/test — Synthetic routing test probe
-  router.post('/bindings/:id/test', testRateLimiter, async (c) => {
+  // POST /bindings/:id/tests — Synthetic routing test probe
+  router.post('/bindings/:id/tests', testRateLimiter, async (c) => {
     const bindingStore = adapterManager.getBindingStore();
     if (!bindingStore) {
       return problem(c, 'temporarily_unavailable', { detail: BINDINGS_STARTING });

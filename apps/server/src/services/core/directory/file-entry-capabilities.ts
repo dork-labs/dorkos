@@ -8,8 +8,8 @@
  * - `files.reveal`: `POST /api/files/reveal` (204), show it in Finder or File
  *   Explorer on the computer DorkOS runs on.
  *
- * Copying (`POST /api/files/copy`) stays a hand route in `routes/file-entries.ts`
- * until its path names a resource (the API lint's verb rule).
+ * Copying (`POST /api/files/copies`) stays a hand route in `routes/file-entries.ts`
+ * until it moves onto the mount.
  *
  * Each is a person's (`http.audience: 'person'`): an agent changes files with its
  * own runtime's tools, so these doors give it nothing. Every path keeps the hand

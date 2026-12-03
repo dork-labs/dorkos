@@ -1,0 +1,134 @@
+/**
+ * @vitest-environment node
+ *
+ * DOR-4978: the hand routes whose paths named an action now name a thing.
+ * Security's rows for a device on the network, one per rename: the owner signed
+ * in on the network, through the server's real routing (`composeFrontDoor`),
+ * real Better Auth and the real central network list.
+ *
+ * {@link OLD_ANSWERS} is what each old path answered that device at the base
+ * commit (92bcece9fa). Nothing that answers below changed in the rename: the
+ * central list and the group gates match a path before any route does, and
+ * each handler moved with only its path changed. So where a gate refused the
+ * old path it still refuses that spelling, and every other old path is a 404.
+ * Callers at this computer are `contract/renamed-hand-routes.contract.test.ts`.
+ */
+import fs from 'node:fs';
+import type { RequestListener } from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import request from '@dorkos/test-utils/supertest';
+import { swappableServer } from '@dorkos/test-utils/listening-server';
+import { createDb, runMigrations } from '@dorkos/db';
+
+import { frontDoorListener } from '../front-door.js';
+import { composeFrontDoor } from '../hono-api.js';
+import { MainRequestAdmission } from '../../services/core/lifecycle/main-request-admission.js';
+import { getAuth, initAuth } from '../../services/core/auth/index.js';
+import { configManager, initConfigManager } from '../../services/core/config-manager.js';
+import { markIngress } from '../../services/core/remote/ingress-mark.js';
+import { wifiSignInCookie } from '../../services/core/auth/__tests__/wifi-test-sign-in.js';
+import type { ExtensionManager } from '../../services/extensions/extension-manager.js';
+import { setWorkspaceManager, type GatedWorkspaceManager } from '../../services/workspace/index.js';
+import { env } from '../../env.js';
+import { RENAMED_HAND_ROUTES } from './renamed-hand-routes.js';
+import '../../__tests__/wire-member-directory.js';
+import '../../startup/__tests__/wire-person-gate.js';
+
+const LOCAL = `localhost:${env.DORKOS_PORT}`;
+const ORIGIN = `http://${LOCAL}`;
+const VIA = 'x-test-ingress';
+const target = swappableServer();
+
+/** The central network list's refusal. */
+const LIST_REFUSES = '403 not_from_wifi';
+
+/**
+ * What each old path answered the network device at the base commit: status
+ * and problem code. Spaces are off, so the hosted-space read is the gate's 404;
+ * no mini app is installed, so its room write is the extensions group's 404.
+ */
+const OLD_ANSWERS: Record<string, string> = {
+  'POST /api/admin/reset/prepare': LIST_REFUSES,
+  'POST /api/admin/reset': LIST_REFUSES,
+  'POST /api/cloud/seats/s1/release': '200 -',
+  'GET /api/cloud/communities/sign-in': '404 spaces_disabled',
+  'POST /api/extensions/notes/forward/pending/p1/decline': LIST_REFUSES,
+  'PUT /api/extensions/notes/rooms/r1/threads/e1/read': '404 not_found',
+  'POST /api/files/copy': LIST_REFUSES,
+  'POST /api/relay/adapters/reload': LIST_REFUSES,
+  'POST /api/relay/bindings/b1/test': LIST_REFUSES,
+  'POST /api/remote-access/close': LIST_REFUSES,
+  'POST /api/sign-in-landings/l1/retry': '403 operator_only',
+  'GET /api/workspaces/resolve?path=/nowhere': '200 -',
+};
+
+let home = '';
+let cookie = '';
+
+/** The network device's answer at one path: `status code`, and the body that said it. */
+async function fromNetwork(line: string): Promise<{ answer: string; body: unknown }> {
+  const [method, at] = line.split(' ') as [string, string];
+  const res = await request(target.server)
+    [method.toLowerCase() as 'get' | 'post' | 'put' | 'delete'](at)
+    .set({ host: LOCAL, origin: ORIGIN, cookie, [VIA]: 'wifi' })
+    .send(method === 'GET' ? undefined : {});
+  const code = (res.body as { code?: unknown } | undefined)?.code;
+  return { answer: `${res.status} ${typeof code === 'string' ? code : '-'}`, body: res.body };
+}
+
+beforeAll(async () => {
+  home = fs.mkdtempSync(path.join(os.tmpdir(), 'dorkos-renamed-hand-network-'));
+  initConfigManager(home);
+  configManager.set('auth', { enabled: true });
+  const db = createDb(path.join(home, 'auth.db'));
+  runMigrations(db);
+  initAuth(db, home);
+  // No workspace holds the path, and none has an id like the old path's last segment.
+  setWorkspaceManager({
+    resolveByPath: async () => null,
+    get: async () => undefined,
+  } as unknown as GatedWorkspaceManager);
+  // Admin and Relay need running services and are not mounted: the central list
+  // answers a network device on each of their renamed paths before any route.
+  const app: RequestListener = frontDoorListener(
+    composeFrontDoor(new MainRequestAdmission(), {
+      extensions: {
+        manager: { get: () => undefined } as unknown as ExtensionManager,
+        dorkHome: home,
+        getCwd: () => null,
+      },
+    })
+  );
+  target.mount((req, res) => {
+    if (req.headers[VIA] === 'wifi') markIngress(req, 'wifi');
+    app(req, res);
+  });
+  const signUp = await request(target.server)
+    .post('/api/auth/sign-up/email')
+    .set({ host: LOCAL, origin: ORIGIN })
+    .send({ email: 'owner' + '@' + 'dork.test', password: 'a-long-password-1', name: 'Owner' });
+  expect(signUp.status).toBe(200);
+  cookie = await wifiSignInCookie(getAuth()!, LOCAL);
+});
+
+afterAll(() => fs.rmSync(home, { recursive: true, force: true }));
+
+describe('the renamed hand routes answer a device on the network as the old paths did', () => {
+  it.each(RENAMED_HAND_ROUTES)('%s is now %s', async (old, renamed) => {
+    const before = OLD_ANSWERS[old]!;
+    const now = await fromNetwork(renamed);
+    expect(now.answer).toBe(before);
+    // A gate that refused the old path still refuses it. Past the gates the old
+    // path is a 404, and not the one the new path gives: that one is its route's own.
+    const gone = await fromNetwork(old);
+    if (before.startsWith('403 ') || before === '404 spaces_disabled') {
+      expect(gone.answer).toBe(before);
+    } else {
+      expect(gone.answer).toMatch(/^404 /);
+      expect(gone.body).not.toEqual(now.body);
+    }
+  });
+});

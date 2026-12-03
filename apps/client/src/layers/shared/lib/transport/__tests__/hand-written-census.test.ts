@@ -156,7 +156,7 @@ describe('the hand-written transport census', () => {
   });
 
   it('names no route that now has an operationId, and only operationIds that exist', () => {
-    const stale = Object.entries(census['no-operation']).flatMap(([key, request]) => {
+    const stale = Object.entries<string>(census['no-operation']).flatMap(([key, request]) => {
       const [method, route] = request.split(' ');
       const now = operations.find((op) => op.method === method && sameRoute(op.route, route!));
       return now ? [`${key}: ${request} is now ${now.id}`] : [];
@@ -169,7 +169,7 @@ describe('the hand-written transport census', () => {
   });
 
   it('names only routes the server serves', () => {
-    const unknown = Object.entries(census['no-operation']).filter(([, request]) => {
+    const unknown = Object.entries<string>(census['no-operation']).filter(([, request]) => {
       const [method, route] = request.split(' ');
       return !serverRoutes.some(([m, served]) => m === method && sameRoute(served, route!));
     });

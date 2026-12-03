@@ -11,7 +11,6 @@
 import type { LanAccessStatus, RemoteAccessReport } from '@dorkos/shared/types';
 import type { RemoteAccessMode } from '@dorkos/shared/config-schema';
 import { createTransportApiClient } from './api-client';
-import { fetchJSON } from './http-client';
 
 /**
  * Create the remote access methods bound to a base URL.
@@ -35,16 +34,12 @@ export function createRemoteAccessMethods(baseUrl: string) {
       return answer as RemoteAccessReport;
     },
 
-    // Stays hand-written: `POST /api/remote-access/close` has no operationId (DOR-5473).
-    closeRemoteAccess(): Promise<RemoteAccessReport> {
-      return fetchJSON<RemoteAccessReport>(baseUrl, '/remote-access/close', { method: 'POST' });
+    async closeRemoteAccess(): Promise<RemoteAccessReport> {
+      return (await api.call('remoteAccess.createClosures', {})) as RemoteAccessReport;
     },
 
-    // Stays hand-written: `POST /api/remote-access/withdraw` has no operationId (DOR-5473).
-    withdrawRemoteAccess(): Promise<RemoteAccessReport> {
-      return fetchJSON<RemoteAccessReport>(baseUrl, '/remote-access/withdraw', {
-        method: 'POST',
-      });
+    async withdrawRemoteAccess(): Promise<RemoteAccessReport> {
+      return (await api.call('remoteAccess.createWithdraw', {})) as RemoteAccessReport;
     },
 
     async getLanAccess(): Promise<LanAccessStatus> {

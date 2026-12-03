@@ -261,10 +261,10 @@ describe('POST /api/remote-access/mode', () => {
   });
 });
 
-describe('POST /api/remote-access/close, open to every caller because it only narrows', () => {
+describe('POST /api/remote-access/closures, open to every caller because it only narrows', () => {
   it('works for an agent, a remote caller and an API key under login', async () => {
     loginOn(true);
-    const path = '/api/remote-access/close';
+    const path = '/api/remote-access/closures';
     const agent = await request(app()).post(path).set('x-dorkos-agent', 'agent-token');
     const remote = await request(app()).post(path).set('Host', 'box.ngrok.app');
     const key = await request(

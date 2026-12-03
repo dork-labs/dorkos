@@ -294,7 +294,7 @@ describe('the DorkOS account owner bar', () => {
       '/orgs/org_1/members',
       '/credits',
       '/communities',
-      '/communities/sign-in',
+      '/communities/sign-in-hosts',
       '/communities/moves/move_1',
     ])('GET %s answers an agent', async (path) => {
       const res = await request(server)

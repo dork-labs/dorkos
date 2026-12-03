@@ -32,7 +32,7 @@ import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-ope
 import { env } from '../../env.js';
 import {
   registerDomainOpenApi,
-  registerStreamOpenApi,
+  registerLateDomainOpenApi,
   RoomStreamFrameSchema,
   SessionStreamFrameSchema,
 } from './openapi/domains.js';
@@ -5288,7 +5288,7 @@ registerExtensionDecisionsOpenApi(registry);
 registerExtensionApprovalSetOpenApi(registry);
 registerExtensionMediaOpenApi(registry);
 registerConfigBackupsOpenApi(registry);
-registerStreamOpenApi(registry);
+registerLateDomainOpenApi(registry);
 
 documentFrontDoorStepUps(registry);
 documentSpacesGate(registry);

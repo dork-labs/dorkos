@@ -58,7 +58,7 @@ describe('copyEntry', () => {
     await expect(setup().copyEntry('/repo', 'a.txt', 'b.txt')).resolves.toEqual({ ok: true });
 
     const [url, init] = lastCall();
-    expect(url).toBe(`${BASE}/files/copy`);
+    expect(url).toBe(`${BASE}/files/copies`);
     expect(init.method).toBe('POST');
     expect(init.body).toBe(JSON.stringify({ cwd: '/repo', from: 'a.txt', to: 'b.txt' }));
   });

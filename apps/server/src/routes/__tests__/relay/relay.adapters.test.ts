@@ -79,7 +79,7 @@ describe('Adapter routes', () => {
     });
 
     it('reloads the config', async () => {
-      const res = await request(server).post('/api/relay/adapters/reload');
+      const res = await request(server).post('/api/relay/adapters/reloads');
 
       expect(res.status).toBe(200);
       expect(vi.mocked(adapterManager.reload)).toHaveBeenCalledOnce();
@@ -87,7 +87,7 @@ describe('Adapter routes', () => {
 
     it.each([
       ['getCatalog', 'get', '/api/relay/adapters/catalog', 500],
-      ['reload', 'post', '/api/relay/adapters/reload', 500],
+      ['reload', 'post', '/api/relay/adapters/reloads', 500],
       ['testConnection', 'post', '/api/relay/adapters/config-tests', 500],
     ] as const)(
       'answers %s throwing with %i and a fixed sentence, never its message',

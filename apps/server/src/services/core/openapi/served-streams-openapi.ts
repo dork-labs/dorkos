@@ -36,7 +36,8 @@ export const OllamaPullRequestSchema = z.object({
   model: z.string().min(1).regex(OLLAMA_TAG_PATTERN).optional(),
 });
 
-const RoomThreadEntrySchema = z.object({
+/** One entry of a mini app’s room thread, as `api.rooms` reads it. */
+export const RoomThreadEntrySchema = z.object({
   id: z.string(),
   seq: z.number().int(),
   author: z.object({

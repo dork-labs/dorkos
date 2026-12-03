@@ -1002,7 +1002,7 @@ export function createMockTransport(overrides: Partial<Transport> = {}): Transpo
     getRelayMetrics: vi.fn().mockResolvedValue({ totalMessages: 0, byStatus: {}, bySubject: [] }),
     listRelayDeadLetters: vi.fn().mockResolvedValue([]),
     listAggregatedDeadLetters: vi.fn().mockResolvedValue({ groups: [] }),
-    dismissDeadLetterGroup: vi.fn().mockResolvedValue({ dismissed: 0 }),
+    dismissDeadLetterGroup: vi.fn().mockResolvedValue({ removed: 0 }),
     listRelayConversations: vi.fn().mockResolvedValue({ conversations: [] }),
     // Relay Convergence
     sendMessageRelay: vi.fn().mockResolvedValue({ messageId: 'msg-1', traceId: 'trace-1' }),

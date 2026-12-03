@@ -1,5 +1,5 @@
 /**
- * The one-time credential that arms `POST /api/admin/reset` (DOR-1707).
+ * The one-time credential that arms `POST /api/admin/resets` (DOR-1707).
  *
  * Deleting the data directory used to be one blind POST away: any caller that
  * could reach the API and send `{ confirm: 'reset' }` got it, and with local
@@ -10,7 +10,7 @@
  *
  * ## Shape
  *
- * 256 bits from the OS CSPRNG, handed out once by `POST /api/admin/reset/prepare`
+ * 256 bits from the OS CSPRNG, handed out once by `POST /api/admin/reset-tokens`
  * and held here only as its SHA-256 digest, compared in constant time. It
  * expires after {@link RESET_TOKEN_TTL_MS} and is spent by the first successful
  * use, so a token cannot be replayed, cannot be pulled out of a log an hour
@@ -28,8 +28,8 @@
  * A wrong guess deliberately does NOT spend the armed token — but be honest
  * about what that buys, because there are TWO ways to take an operator's armed
  * token away and this closes only one of them. The other is minting itself: a
- * blind `POST /reset/prepare` replaces the slot just as effectively, and needs
- * no guess at all. That door is bounded rather than shut — `/reset/prepare` has
+ * blind `POST /reset-tokens` replaces the slot just as effectively, and needs
+ * no guess at all. That door is bounded rather than shut — `/reset-tokens` has
  * a rate limiter of its own, and the dialog arms and spends on a single press,
  * so the window in which an operator can be disarmed is one round trip wide.
  * Not spending on a wrong guess is still worth doing: it costs nothing and it
@@ -61,7 +61,7 @@ export const RESET_TOKEN_TTL_DESCRIPTION = `${Math.round(RESET_TOKEN_TTL_MS / 60
 const TOKEN_BYTES = 32;
 
 /**
- * What `POST /api/admin/reset/prepare` hands back.
+ * What `POST /api/admin/reset-tokens` hands back.
  *
  * The token and nothing else. An expiry was here too, and no caller read it: the
  * dialog arms and spends on one press, so there is no moment at which a client
