@@ -35,6 +35,7 @@ vi.mock('../menu', () => ({ setupMenu: vi.fn(), setupDockMenu: vi.fn() }));
 vi.mock('../about', () => ({ setupAboutPanel: vi.fn() }));
 vi.mock('../auto-updater', () => ({
   setupAutoUpdater: vi.fn(),
+  prepareUpdateRestart: vi.fn(async () => false),
   restartToUpdate: vi.fn(async () => undefined),
   retryUpdateDownload: vi.fn(),
   getLastUpdateStatus: vi.fn(() => null),
@@ -153,8 +154,12 @@ describe('single-instance lock (A1)', () => {
 describe('debugging switches at launch', () => {
   const originalArgv = process.argv;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.resetModules();
+    const { app, mockUserDataPath, resetElectronMock, setMockExePath } = await getElectronMock();
+    resetElectronMock();
+    setMockExePath(`${mockUserDataPath()}/Fixture.app/Contents/MacOS/DorkOS`);
+    app.isPackaged = true;
   });
 
   afterEach(() => {
@@ -182,9 +187,7 @@ describe('debugging switches at launch', () => {
   }
 
   it('a packaged app exits non-zero on a debugging switch, before anything starts', async () => {
-    const { app, resetElectronMock } = await getElectronMock();
-    resetElectronMock();
-    app.isPackaged = true;
+    const { app } = await getElectronMock();
 
     const { serverProcess, windowManager } = await launch([
       '/Applications/DorkOS.app/Contents/MacOS/DorkOS',
@@ -203,13 +206,10 @@ describe('debugging switches at launch', () => {
   });
 
   it('a second instance carrying debugging switches only brings the window forward', async () => {
-    const { app, BrowserWindow, resetElectronMock } = await getElectronMock();
-    resetElectronMock();
-    app.isPackaged = true;
+    const { app, BrowserWindow } = await getElectronMock();
     const win = new BrowserWindow({ width: 1200, height: 800 });
 
     const { serverProcess } = await launch(['/Applications/DorkOS.app/Contents/MacOS/DorkOS'], win);
-    vi.mocked(serverProcess.startServer).mockClear();
 
     await app.emit('second-instance', {}, [
       '/Applications/DorkOS.app/Contents/MacOS/DorkOS',
@@ -224,7 +224,7 @@ describe('debugging switches at launch', () => {
     expect(app.exit).not.toHaveBeenCalled();
     expect(app.quit).not.toHaveBeenCalled();
     expect(app.relaunch).not.toHaveBeenCalled();
-    expect(serverProcess.startServer).not.toHaveBeenCalled();
+    expect(serverProcess.startServer).toHaveBeenCalledTimes(1);
   });
 });
 

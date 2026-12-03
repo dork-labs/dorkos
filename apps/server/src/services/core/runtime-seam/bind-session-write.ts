@@ -17,6 +17,8 @@ import { RequiredSessionIdentityError } from '../../../lib/replay/required-sessi
 import { RequiredRoomLaunchStore } from '../../rooms/reseat/required-launch-store.js';
 import type { TurnOrigin } from '../../session/origin/turn-origin.js';
 import {
+  assertFreshSessionBirthKey,
+  snapshotSessionBirth,
   withBindingBirthWrite,
   SessionBirthWriteError,
   type SessionBirthWriteContext,
@@ -55,7 +57,11 @@ function assertBindingSource(
     const expectedOrigin = birth.delivery === 'person-http' ? 'interactive' : 'room';
     if (origin.kind !== expectedOrigin || agentPath !== birth.agentPath)
       throw new SessionBirthWriteError('source');
+  } else if (birth.kind === 'continuation-link') {
+    if (Boolean(birth.movedRoomRunIsCurrent) !== (origin.kind === 'room'))
+      throw new SessionBirthWriteError('source');
   } else if (
+    birth.kind !== 'chat-message' ||
     origin.kind !== 'chat-message' ||
     (birth.targetAgent && agentPath !== birth.targetAgent.path)
   ) {
@@ -73,8 +79,27 @@ export interface RelayBindingBirth {
   publish(): void;
 }
 
+/**
+ * A fresh UUID owned by a notification. The subscription owner checks the
+ * leased source and seed against the new row before keeping it in this write.
+ */
+export interface SubscriptionBindingBirth {
+  readonly kind: 'connector-event';
+  readonly sessionId: string;
+  readonly runtime: string;
+  readonly agentPath: string;
+  keepChat(tx: DbTransaction): boolean;
+}
+
 /** Birth evidence from an admitted owner at the runtime metadata write. */
-export type BindingBirth = SessionBirthWriteContext | RelayBindingBirth;
+export type BindingBirth = SessionBirthWriteContext | RelayBindingBirth | SubscriptionBindingBirth;
+
+/** Copy first-write facts while preserving synchronous transaction ports. */
+export function snapshotBindingBirth(birth: BindingBirth | undefined) {
+  if (birth?.kind === 'relay-binding') return birth;
+  if (birth?.kind === 'connector-event') return { ...birth };
+  return snapshotSessionBirth(birth);
+}
 
 /** Seeds are prepared by the registry before SQL; the transaction retains the original INSERT/CLAIM. */
 export function bindSessionWrite(
@@ -89,10 +114,17 @@ export function bindSessionWrite(
   context: BindingBirth | undefined,
   draft?: PersonDraftWitness
 ): boolean {
-  const relayBirth = context?.kind === 'relay-binding' ? context : undefined;
-  const birth = context?.kind === 'relay-binding' ? undefined : context;
+  const fresh = context?.kind === 'relay-binding' || context?.kind === 'connector-event';
+  const birth = fresh ? undefined : context;
   assertBindingSource(runtime, origin, agentPath, birth);
-  if (relayBirth && (origin.kind !== 'relay-binding' || !agentPath || draft))
+  if (fresh && (origin.kind !== context.kind || !agentPath || draft))
+    throw new SessionBirthWriteError('source');
+  if (
+    context?.kind === 'connector-event' &&
+    (context.sessionId !== sessionId ||
+      context.runtime !== runtime ||
+      context.agentPath !== agentPath)
+  )
     throw new SessionBirthWriteError('source');
   if (birth?.kind === 'computer-mint' && expectedRequiredId !== undefined)
     throw new SessionBirthWriteError('metadata');
@@ -136,14 +168,18 @@ export function bindSessionWrite(
       throw new RequiredSessionIdentityError('Recovery identity changed before binding.');
     if (currentRequired && currentRequired.runtime !== runtime)
       throw new Error('Recovery runtime cannot change.');
-    if (relayBirth) {
+    if (fresh) {
       const prior = tx
         .select({ sessionId: sessionMetadata.sessionId })
         .from(sessionMetadata)
         .where(eq(sessionMetadata.sessionId, sessionId))
         .get();
       if (prior || currentRequired) throw new SessionBirthWriteError('metadata');
-      relayBirth.commitOwner(tx, { sessionId, runtime, agentPath });
+      if (context.kind === 'relay-binding') {
+        context.commitOwner(tx, { sessionId, runtime, agentPath });
+      } else {
+        assertFreshSessionBirthKey(tx, sessionId);
+      }
     }
     const result = tx
       .insert(sessionMetadata)
@@ -158,7 +194,7 @@ export function bindSessionWrite(
         createdAt: new Date().toISOString(),
         ...seed,
         ...insertBirth,
-        ...(relayBirth ? { modelLaunchState: 'pending-v1' as const } : {}),
+        ...(fresh ? { modelLaunchState: 'pending-v1' as const } : {}),
       })
       .onConflictDoUpdate({
         target: sessionMetadata.sessionId,
@@ -187,7 +223,9 @@ export function bindSessionWrite(
         setWhere: isNull(sessionMetadata.runtime),
       })
       .run();
-    if (relayBirth && result.changes !== 1) throw new SessionBirthWriteError('write');
+    if (fresh && result.changes !== 1) throw new SessionBirthWriteError('write');
+    if (context?.kind === 'connector-event' && context.keepChat(tx) !== true)
+      throw new SessionBirthWriteError('source');
     // better-sqlite3 RunResult: `changes` is the number of rows actually written
     // — 1 for a fresh insert, 1 for a claim, and 0 when `setWhere` refused an
     // already-bound row. That is exactly "this call bound the session".
@@ -202,6 +240,6 @@ export function bindSessionWrite(
     }
     return result.changes > 0;
   });
-  if (relayBirth) relayBirth.publish();
+  if (context?.kind === 'relay-binding') context.publish();
   return bound;
 }

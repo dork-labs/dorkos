@@ -29,7 +29,8 @@ import {
   SHELL_WRITE_DENY_REASON,
 } from '../shell-path-guard.js';
 import { AGENT_HOME_SELF_GRANT_PATHS } from '../../../../core/protected-paths/protected-paths.js';
-import { expandVariables, parseShell } from '../shell-words.js';
+import { expandVariables } from '../shell-expansion.js';
+import { parseShell } from '../shell-words.js';
 
 /** The check in this process, reading the agent list first as the host does. */
 const check: ShellChecker = async (command, where, reads) => {

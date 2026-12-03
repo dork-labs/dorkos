@@ -125,6 +125,8 @@ export interface StartWorkDeps {
 
 /** A claimed start slot: the row is written and counts until cancelled. */
 export interface StartReservation {
+  /** Present only when session_start minted this new UUID. */
+  readonly chatBirth?: ReturnType<SessionStartedByStore['insertChatStart']>;
   /** The chat's turn ended: it no longer counts as launching. */
   settle(): void;
   /** The launch never happened: forget the row entirely. */
@@ -439,7 +441,7 @@ export class StartWorkService {
    * @param start - The start, without its time.
    */
   reserve(
-    start: Omit<StartedByInsert, 'createdAt'>
+    start: Omit<StartedByInsert, 'createdAt'> & { mint?: 'chat-start' }
   ): { ok: true; reservation: StartReservation } | { ok: false; error: StartWorkError } {
     const origin = start.originExtensionId;
     // A move replaces one chat with one successor and adds no work, so it is
@@ -449,16 +451,21 @@ export class StartWorkService {
       const refusal = this.limitRefusal(origin);
       if (refusal) return { ok: false, error: refusal };
     }
-    this.deps.store.insert({ ...start, createdAt: new Date(this.now()).toISOString() });
+    const { mint, ...fields } = start;
+    const record = { ...fields, createdAt: new Date(this.now()).toISOString() };
+    const chatBirth = mint ? this.deps.store.insertChatStart(record) : undefined;
+    if (!chatBirth) this.deps.store.insert(record);
     let id = start.sessionId;
     if (origin !== null) this.launching.set(id, origin);
     const reservation: StartReservation = {
+      ...(chatBirth ? { chatBirth } : {}),
       settle: () => {
         this.launching.delete(id);
       },
       cancel: () => {
         this.launching.delete(id);
-        this.deps.store.remove(id);
+        if (chatBirth) this.deps.store.cancelChatStart(chatBirth);
+        else this.deps.store.remove(id);
       },
       rekey: (toId) => {
         this.deps.store.move(id, toId);
@@ -575,6 +582,7 @@ export class StartWorkService {
     parentSessionId: string;
     reason?: string | null;
     carry?: boolean;
+    mint?: 'chat-start';
     /** The mode the new chat was granted. */
     permissionMode?: string | null;
     /** The calling chat's live mode when it started the new one. */
@@ -596,6 +604,7 @@ export class StartWorkService {
     // A person's own chat stays as it was: a row would give it a starter it never had.
     if (opts.carry && !parent && carriedOrigin === null) return { ok: true, reservation: null };
     return this.reserve({
+      mint: opts.mint,
       sessionId: opts.sessionId,
       kind: 'chat',
       extensionId: null,
@@ -624,8 +633,9 @@ export class StartWorkService {
    *
    * @param sessionId - The new chat.
    */
-  reserveUnattended(sessionId: string): StartReservation {
+  reserveUnattended(sessionId: string, mint?: 'chat-start'): StartReservation {
     const claimed = this.reserve({
+      mint,
       sessionId,
       kind: 'chat',
       extensionId: null,

@@ -24,6 +24,8 @@
  *
  * @module services/runs/effects/move-waiting-run
  */
+import type { DbTransaction } from '@dorkos/db';
+import type { TurnStartRequest } from '@dorkos/shared/turn-port';
 import type { NamedAccount, AccountLeaveReason } from '@dorkos/shared/turn-account';
 import type { RunStore, TurnRun } from '../run-store.js';
 import type { EffectStore } from './effect-store.js';
@@ -57,6 +59,24 @@ export function moveWaitingRun(
     port?.changedChat(runId, run.sessionId);
     return run;
   });
+}
+
+/** Verify the room's durable account move under the metadata writer's transaction. */
+export function continuedRoomRunIsCurrent(
+  tx: DbTransaction,
+  runs: Pick<RunStore, 'get'> | undefined,
+  request: Pick<TurnStartRequest, 'sessionId' | 'runId' | 'accountRef' | 'attempt'>
+): boolean {
+  const run = runs?.get(request.runId, tx);
+  return (
+    run?.origin?.kind === 'room' &&
+    run.sessionId === request.sessionId &&
+    run.attempt === request.attempt &&
+    run.endedAt === null &&
+    request.accountRef !== undefined &&
+    run.accountRef === request.accountRef &&
+    run.endingDetail.continuedFrom?.to.id === request.accountRef
+  );
 }
 
 /** Where an agent's run goes on, and why: admission's `continue`. */

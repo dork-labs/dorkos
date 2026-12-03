@@ -350,6 +350,7 @@ export async function wireConnectorServices(refs: ServerRefs, built: WireConnect
     }),
     connectorBootEpoch
   );
+  runtimeRegistry.setNotificationChatRekey(connectorEventSessionSource.rekeyKeptChat);
   const connectorEventPull = new ManagedConnectorEventPullService(
     getCloudLinkManager(),
     connectorEventIngress,

@@ -21,7 +21,9 @@
  */
 import { DORKOS_TOOL_SERVER_NAME } from '@dorkos/shared/global-mcp-schemas';
 
-export { RELAY_SETTINGS_TOOL_NAMES } from './relay-settings.js';
+export { BINDING_TOOL_NAMES, RELAY_SETTINGS_TOOL_NAMES } from './relay-settings.js';
+export { TASKS_AGENT_TOOL_NAMES } from './schedules.js';
+export { MESH_AGENT_TOOL_NAMES } from './agent-directory.js';
 
 /**
  * The name the DorkOS MCP server is registered under, on every runtime.

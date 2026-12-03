@@ -685,7 +685,9 @@ export async function buildSystemPromptAppend(
 
   // Runtime-neutral identity + env (async: reads files, but content is stable
   // between agent config changes)
-  const agentContext = await buildAgentContextAppend(home, cwd, options.source);
+  const agentContext = await buildAgentContextAppend(home, cwd, options.source, {
+    rosterHint: true,
+  });
 
   // 1. Static tool documentation — fully cacheable, never changes.
   //    The naming rule comes first, because every block after it is written in

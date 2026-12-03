@@ -12,7 +12,7 @@ import {
 import { stableStringify } from '@dorkos/shared/capabilities';
 import type { ConnectorOwnerAuthority } from '../../core/connections-lease/index.js';
 import { readConnectorEventSessionOrigin } from './session-target.js';
-import { keepChatSession, readChatSession } from './subscription-delivery.js';
+import { keepChatSession, readChatSession, rekeyKeptChatSession } from './subscription-delivery.js';
 import type { ConnectorEventProtectionPort } from './ingress-service.js';
 import type { ManagedEventConsentAuthority } from './grant-port.js';
 import type { ActiveEventSubscription, ConnectorSubscriptionStore } from './subscription-store.js';
@@ -42,7 +42,11 @@ export interface ConnectorEventSessionTargetPort {
     agentId: string
   ): Promise<ConnectorEventSessionOrigin | undefined>;
   /** Persist only the fresh local UUID/runtime binding, never invoke a runtime or send content. */
-  bind(sessionId: string, origin: ConnectorEventSessionOrigin): Promise<void>;
+  bind(
+    sessionId: string,
+    origin: ConnectorEventSessionOrigin,
+    keepChat: (tx: DbTransaction) => boolean
+  ): Promise<void>;
   /** Synchronous current identity and exact persisted session binding check. */
   current(
     owner: ConnectorOwnerAuthority,
@@ -213,7 +217,25 @@ export class ConnectorEventSessionSourceAdapter implements PrivateSessionMessage
       this.refuse('event_content_changed');
   }
 
-  /** A real turn-start receipt allows early source payload deletion. */
+  /** Keep the same notification chat when its admitted native producer renames it. */
+  readonly rekeyKeptChat = (
+    tx: DbTransaction,
+    from: string,
+    to: string,
+    assertDestinationUnowned: (hasKeptChat: boolean) => void
+  ): void => {
+    rekeyKeptChatSession(tx, from, to, assertDestinationUnowned, (event, receipt) => {
+      try {
+        this.assertCurrentTarget(this.currentScope(event), receipt);
+        return true;
+      } catch (error) {
+        if (error instanceof PrivateSessionMessageRefusalError) return false;
+        throw error;
+      }
+    });
+  };
+
+  /** Release source content after the running turn is observed. */
   onTurnStarted(
     tx: DbTransaction,
     receipt: SessionMessageAcceptanceReceipt,
@@ -303,19 +325,29 @@ export class ConnectorEventSessionSourceAdapter implements PrivateSessionMessage
     // an event may only join a chat that still holds the seed, never one whose
     // mode the owner raised for their own turns.
     const kept = readChatSession(this.subscriptions.db, scope.subscriptionId);
-    const reuse =
-      kept !== undefined &&
-      this.target.current(owner, kept, origin) &&
-      this.target.holdsSeedMode(kept);
+    const reusable = (id: string) =>
+      this.target.current(owner, id, origin) && this.target.holdsSeedMode(id);
+    const reuse = kept !== undefined && reusable(kept);
     const sessionId = reuse ? kept : randomUUID();
-    if (!reuse) await this.target.bind(sessionId, origin);
-    const current = this.claimScope(this.row(ref.inboxId), ref, this.now());
-    if (
-      stableStringify(current) !== stableStringify(scope) ||
-      !this.target.current(owner, sessionId, origin)
-    )
+    const assertCurrent = () => {
+      const current = this.claimScope(this.row(ref.inboxId), ref, this.now());
+      if (stableStringify(current) !== stableStringify(scope) || !reusable(sessionId))
+        this.refuse('event_target_changed');
+    };
+    if (!reuse) {
+      // After registry defaults resolve, commit the still-current subscription
+      // and the new chat together. A competing preparation keeps its winner.
+      await this.target.bind(sessionId, origin, (tx) => {
+        if (kept !== undefined && reusable(kept)) this.refuse('event_target_changed');
+        if (!keepChatSession(tx, scope.subscriptionId, sessionId, kept))
+          this.refuse('event_target_changed');
+        assertCurrent();
+        return true;
+      });
+    }
+    assertCurrent();
+    if (readChatSession(this.subscriptions.db, scope.subscriptionId) !== sessionId)
       this.refuse('event_target_changed');
-    if (!reuse) keepChatSession(this.subscriptions.db, scope.subscriptionId, sessionId);
     this.targets.set(this.key(ref), {
       ref,
       sessionId,
@@ -357,16 +389,22 @@ export class ConnectorEventSessionSourceAdapter implements PrivateSessionMessage
     )
       this.refuse('event_source_unavailable');
     const scope = this.currentScope(row);
+    this.assertCurrentTarget(scope, receipt);
+    return scope;
+  }
+
+  private assertCurrentTarget(
+    scope: ActiveEventSubscription,
+    receipt: SessionMessageAcceptanceReceipt
+  ): void {
     const origin = this.targetOrigin(scope, receipt);
     if (
       this.scopeDigest(scope, origin) !== receipt.originAuthorityDigest ||
       !this.target.current(this.subscriptions.owner(scope), receipt.sessionId, origin) ||
-      // Last check before the runtime runs: a mode set after acceptance
-      // cancels this event rather than run it at the owner's raised mode.
+      // A mode chosen after acceptance cannot keep the notification's authority.
       !this.target.holdsSeedMode(receipt.sessionId)
     )
       this.refuse('event_target_changed');
-    return scope;
   }
 
   private targetOrigin(
@@ -386,7 +424,9 @@ export class ConnectorEventSessionSourceAdapter implements PrivateSessionMessage
     return origin;
   }
 
-  private currentScope(row: InboxRow): ActiveEventSubscription {
+  private currentScope(
+    row: Pick<InboxRow, 'subscriptionId' | 'subscriptionVersion' | 'providerInstanceId'>
+  ) {
     const scope = this.subscriptions.active(row.subscriptionId, row.subscriptionVersion);
     if (
       !scope ||

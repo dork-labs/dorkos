@@ -26,7 +26,8 @@ import {
   scriptTexts,
   type ReadCommand,
 } from '../../claude-code/shell-guard/shell-command.js';
-import { pathPieces, type ShellSegment } from '../../claude-code/shell-guard/shell-words.js';
+import { pathPieces } from '../../claude-code/shell-guard/shell-expansion.js';
+import type { ShellSegment } from '../../claude-code/shell-guard/shell-words.js';
 import { outsideFileTests, type CallPlace, type OutsideFileTests } from './outside-file-places.js';
 import { hasWildcard } from './outside-file-patterns.js';
 import { segmentFetches } from './shell-network-commands.js';

@@ -30,11 +30,12 @@ export function reserveChatStart(start: {
   const { sessionId, parentSessionId, reason, permission, reportBack, taskStore } = start;
   const service = getStartWorkService();
   if (service && start.unattended) {
-    return { ok: true, reservation: service.reserveUnattended(sessionId) };
+    return { ok: true, reservation: service.reserveUnattended(sessionId, 'chat-start') };
   }
   if (!parentSessionId || !service) return { ok: true, reservation: null };
   const claimed = service.reserveFromChat({
     sessionId,
+    mint: 'chat-start',
     parentSessionId,
     reason: reason ?? null,
     permissionMode: permission.mode,

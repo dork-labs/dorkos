@@ -50,7 +50,7 @@ import {
 } from '@dorkos/shared/turn-account';
 import type { ComputerTurnPort } from '../../../session/turn-port/index.js';
 import {
-  accountRuleDecides,
+  accountStepReads,
   accountWaitDeadline,
   admit,
   admitAccount,
@@ -207,7 +207,7 @@ async function handOver(
     return endOrWait(deps, run, effect, ctx, verdict, start.data);
   }
   if ('refuse' in verdict) {
-    deps.starts.cancel(run.id, verdict.refuse, { account: verdict.account });
+    await endOnAccount(deps, run, verdict);
     return { kind: 'done' };
   }
   if ('continueIn' in verdict) {
@@ -238,15 +238,20 @@ async function handOver(
 }
 
 /**
- * What the computer knows about the accounts a run could use, when the account
- * rule decides its account and it has none yet (DOR-5190). Never throws.
+ * What the computer knows about the accounts a run could use, when it has none
+ * yet and the account rule decides its account, or it is a person's own turn,
+ * whose chat's account may be out (DOR-5190). Never throws.
  */
 export async function accountFactsOf(
   deps: Pick<StartTurnDeps, 'computer'>,
   run: TurnRun,
   start: StartPayload
 ): Promise<TurnAccountFacts> {
-  if (run.origin === null || !accountRuleDecides(run.origin) || run.accountRef !== null) {
+  if (
+    run.origin === null ||
+    !accountStepReads(run.origin, start.unattended) ||
+    run.accountRef !== null
+  ) {
     return NO_ACCOUNT_LEDGER;
   }
   const face = deps.computer();
@@ -367,6 +372,31 @@ async function continueElsewhere(
   const wait = continueRefusedWait(move, ctx.now());
   waitForAccount(deps.runs, deps.starts, run, wait, ctx.now());
   return endOrWait(deps, run, effect, ctx, went ? { wait: wait.wait } : wait, start);
+}
+
+/**
+ * End a run admission refused for its account, naming the account. A person's
+ * own chat whose account is out also gets its usage limit written by the
+ * computer, so the composer offers the continue choices (DOR-5190), unless a
+ * turn is still running there: that turn meets the limit itself.
+ */
+export async function endOnAccount(
+  deps: Pick<StartTurnDeps, 'starts' | 'computer' | 'runs'>,
+  run: TurnRun,
+  verdict: Extract<AccountVerdict, { refuse: unknown }>
+): Promise<void> {
+  const { id, ...account } = verdict.account;
+  deps.starts.cancel(run.id, verdict.refuse, { account });
+  if (verdict.refuse !== 'account_out') return;
+  const live = deps.runs.liveRunOf(run.sessionId);
+  if (live && live.id !== run.id) return;
+  try {
+    await deps
+      .computer()
+      ?.chatAccountOut?.({ sessionId: run.sessionId, accountId: id, resetsAt: account.until });
+  } catch {
+    // The limit is the composer's cue only: the run already ended, saying why.
+  }
 }
 
 /** Look at a run that moved chats again on the worker's next pass, counting nothing. */

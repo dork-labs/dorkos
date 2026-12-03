@@ -54,6 +54,11 @@ export interface AccountFact {
   room: AccountRoom;
   /** When an `out` or `nearly-out` account is usable again (ISO time), or `null` when unknown. */
   usableAgainAt: string | null;
+  /**
+   * An `out` account whose full window stops one model only (see
+   * {@link stopsOneModel}): its other models still have room. Absent otherwise.
+   */
+  outOnOneModel?: true;
   /** How many turns are running on it on this computer now. */
   liveRuns: number;
   /**
@@ -63,6 +68,19 @@ export interface AccountFact {
    * proved. Nothing picks such an account on its own (DOR-3248).
    */
   subscription: boolean;
+}
+
+/**
+ * Whether a usage window stops one model rather than the whole account: a
+ * per-model window (`seven_day_opus`, `seven_day_sonnet`, or a `model:*`
+ * bucket). Every other window, and a spend limit, stops the account.
+ *
+ * @param window - The ledger window key.
+ */
+export function stopsOneModel(window: string): boolean {
+  return (
+    window === 'seven_day_opus' || window === 'seven_day_sonnet' || window.startsWith('model:')
+  );
 }
 
 /** What the computer reports for one run. */
@@ -138,6 +156,30 @@ export type ContinueChatAnswer = { sessionId: string } | { refused: string };
  * move (`FollowChatRequest`) rather than wait for the account (DOR-5190).
  */
 export const CHAT_ALREADY_MOVED = 'ALREADY_MOVED';
+
+/**
+ * A person's own chat whose account is out (DOR-5190): admission refused the
+ * person's turn, and the computer writes the chat's usage limit so the composer
+ * offers the continue choices.
+ */
+export interface ChatAccountOutRequest {
+  /** The person's chat. */
+  sessionId: string;
+  /** The chat's account, by its registry id. */
+  accountId: string;
+  /** When that account is usable again (ISO time), or `null` when unknown. */
+  resetsAt: string | null;
+}
+
+/**
+ * What a person hears when their own chat's account is out (DOR-5190): the turn
+ * was not sent, and the composer offers the continue choices.
+ *
+ * @param account - The account's name.
+ */
+export function accountOutLine(account: string): string {
+  return `${account} is out of usage. Continue on another account, or wait.`;
+}
 
 /**
  * How many automatic moves a run follows from the chat it was sent to: a chat

@@ -16,6 +16,7 @@ import {
   type SessionBirthWriteContext,
 } from '../../core/runtime-seam/session-birth-write.js';
 import type { FreshDmBirth } from '../chat-messages/sending/chat-message-birth.js';
+import { getChatLinkStore } from '../fleet/chat-link-store.js';
 import { recordedAgentOf } from './session-tool-warnings.js';
 import {
   resolveSessionCwdWithRoom,
@@ -247,16 +248,25 @@ export function launchBindingSourceArgs(
   place: ResolvedChatPlace,
   verifiedAgentPath: string | undefined,
   source: ChatBirthSource | undefined,
-  freshDm: FreshDmBirth | undefined
+  { freshDmBirth, sessionId }: { freshDmBirth?: FreshDmBirth; sessionId: string }
 ): [SessionBirthWriteContext?, PersonDraftWitness?] {
   if (source) {
-    if (freshDm || place.session.bound || !matchesChatBirthPlace(source, place, verifiedAgentPath))
+    if (
+      freshDmBirth ||
+      place.session.bound ||
+      !matchesChatBirthPlace(source, place, verifiedAgentPath)
+    )
       throw new SessionBirthWriteError('source');
     if ('roomSeat' in source) return [source.roomSeat];
     return 'birth' in source ? [source.birth] : [undefined, source.draft];
   }
-  if (!freshDm) return [];
-  if (place.session.bound || freshDm.targetAgent.path !== verifiedAgentPath)
+  if (!freshDmBirth) {
+    const continuation = !place.session.bound
+      ? getChatLinkStore()?.pendingBirth(sessionId)
+      : undefined;
+    return continuation ? [continuation] : [];
+  }
+  if (place.session.bound || freshDmBirth.targetAgent.path !== verifiedAgentPath)
     throw new SessionBirthWriteError('source');
-  return [freshDm];
+  return [freshDmBirth];
 }

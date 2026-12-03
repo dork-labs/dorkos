@@ -1047,6 +1047,9 @@ export type TurnStartRequest = z.infer<typeof TurnStartRequestSchema>;
  *   in a new chat because its account was out, and the moves cannot be
  *   followed: they lead in a circle, too far, or to a chat the run may not
  *   write into (DOR-5190). Admission's own refusal, never the computer's.
+ * - `account_out`: a person's own turn in a chat whose account is out
+ *   (DOR-5190). It is never moved without them: the chat's usage limit is
+ *   written, so the composer offers the continue choices. Admission's own.
  *
  * Every reason but `already_held` and `chat_busy` cancels the run, with the
  * reason kept in `ending_detail`. None is ever carried as `ended` with
@@ -1070,6 +1073,7 @@ export const RefusalReasonSchema = z.enum([
   'runtime_mismatch',
   'package_command_unavailable',
   'chat_moved',
+  'account_out',
 ]);
 
 /** Why a start was refused. See {@link RefusalReasonSchema}. */

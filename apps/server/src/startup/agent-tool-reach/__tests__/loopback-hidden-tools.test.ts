@@ -6,23 +6,28 @@
  * @module startup/agent-tool-reach/__tests__/loopback-hidden-tools
  */
 import fs from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { setTasksEnabled } from '../../../services/tasks/task-state.js';
 import { TASKS_AGENT_TOOL_NAMES } from '../../../services/tasks/agent-tools/task-agent-capabilities.js';
 import { CORE_AGENT_TOOL_NAMES } from '../../../services/core/operator/agent-tools/core-agent-capabilities.js';
 import { RELAY_MESSAGE_TOOL_NAMES, RELAY_TRACE_TOOL_NAMES } from '@dorkos/shared/relay-schemas';
-import { RELAY_SETTINGS_TOOL_NAMES } from '../../../services/core/tool-names/tool-names.js';
+import {
+  BINDING_TOOL_NAMES,
+  RELAY_SETTINGS_TOOL_NAMES,
+} from '../../../services/core/tool-names/tool-names.js';
 import { MESH_AGENT_TOOL_NAMES } from '../../../services/mesh/agent-tools/mesh-agent-capabilities.js';
 import {
   ACCOUNT_TOOL_NAMES,
   CREATE_AGENT_TOOL_NAMES,
 } from '../../../services/core/operator/agent-tools/account-agent-capabilities.js';
 import { EXTENSION_BUILDER_TOOL_NAMES } from '../../../services/extensions/builder-tools/builder-tool-capabilities.js';
-import { BINDING_TOOL_NAMES } from '../../../services/relay/agent-tools/relay-message-capabilities.js';
 import { START_SPIN_OFF_TOOL_NAMES } from '../../../services/core/operator/agent-tools/start-spin-off-capability.js';
 import { USAGE_BREAKDOWN_TOOL_NAMES } from '../../../services/core/operator/agent-tools/usage-breakdown-capability.js';
 import { LOOPBACK_HIDDEN_TOOL_NAMES, loopbackHiddenToolNames } from '../loopback-hidden-tools.js';
 
 describe('the tools hidden from the loopback runtimes', () => {
+  beforeEach(() => setTasksEnabled(true));
+  afterEach(() => setTasksEnabled(false));
   it('holds every converted group, and nothing else', () => {
     const groups = [
       TASKS_AGENT_TOOL_NAMES,
@@ -44,12 +49,15 @@ describe('the tools hidden from the loopback runtimes', () => {
   });
 
   it.each(['codex', 'opencode', 'doe'])(
-    'shows only the messaging, connection settings and trace groups on %s',
+    'shows only the directory, schedules, messaging, connection settings, chat routes and traces on %s',
     (runtime) => {
       const visible = [
         ...RELAY_MESSAGE_TOOL_NAMES,
         ...RELAY_SETTINGS_TOOL_NAMES,
         ...RELAY_TRACE_TOOL_NAMES,
+        ...BINDING_TOOL_NAMES,
+        ...TASKS_AGENT_TOOL_NAMES,
+        ...MESH_AGENT_TOOL_NAMES,
       ];
       expect(loopbackHiddenToolNames(runtime)).toEqual(
         LOOPBACK_HIDDEN_TOOL_NAMES.filter((name) => !visible.some((tool) => tool === name))
@@ -58,7 +66,7 @@ describe('the tools hidden from the loopback runtimes', () => {
   );
 
   it.each(['computer-local', 'claude-code', undefined])(
-    'keeps the messaging, connection settings and trace tools hidden on %s',
+    'keeps the native rollout hidden on %s',
     (runtime) => {
       expect(loopbackHiddenToolNames(runtime)).toEqual(LOOPBACK_HIDDEN_TOOL_NAMES);
     }

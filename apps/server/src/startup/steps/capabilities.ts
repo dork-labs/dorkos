@@ -10,7 +10,7 @@
 import { loopbackHiddenToolNames } from '../agent-tool-reach/loopback-hidden-tools.js';
 import { agentToolsServer } from '../agent-tool-reach/agent-tools-port.js';
 import { loopbackHold } from '../agent-tool-reach/loopback-hold.js';
-import { offeredRelayToolsReader } from '../agent-tool-reach/offered-relay-tools-reader.js';
+import { offeredAgentToolsReader } from '../agent-tool-reach/offered-agent-tools-reader.js';
 import type { ServerPrincipalProof } from '../../services/core/connections-lease/index.js';
 import { initAgentRaiseCards } from '../../services/core/approvals/agent-raise/agent-raise-cards.js';
 import { mcpCapabilityDepsOf } from './capability-wiring/mcp-capability-deps.js';
@@ -494,14 +494,14 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
         createConnectorRuntimeMcpServer(refs.capabilityRegistry!, principal),
       agentServerFactory,
     });
-    const readOfferedRelayTools = offeredRelayToolsReader(scopedPrincipals, agentServerFactory);
+    const readOfferedAgentTools = offeredAgentToolsReader(scopedPrincipals, agentServerFactory);
     for (const runtime of runtimeRegistry.listRuntimes()) {
       connectorRuntimeConsumer(runtime)?.setConnectorRuntimeTools({
         principals: scopedPrincipals,
         threadKeys: connectorThreadKeys,
         listenerUrl: refs.connectorRuntimeMcpListener.url,
         agentToolsUrl: refs.connectorRuntimeMcpListener.agentUrl,
-        readOfferedRelayTools,
+        readOfferedAgentTools,
         isConnectorCapabilityId: isConnectorRuntimeCapabilityId,
         accessSnapshot: (agentId, sessionId) =>
           connectorAccess.accessSnapshot(connectorOwner, agentId, sessionId),

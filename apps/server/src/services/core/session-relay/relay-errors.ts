@@ -158,11 +158,19 @@ export const RELAY_OUTSIDE_BOUNDARY: RelayError = {
  * @param refused - Which check refused the launch.
  */
 export function relayLaunchRefusal(refused: RefusalReason): RelayError {
-  const message =
-    refused === 'agent_paused'
-      ? 'This agent is paused.'
-      : refused === 'account_not_allowed'
-        ? "This chat's account can't work in this project."
-        : 'This computer could not start that chat.';
-  return { status: 409, code: 'refused', message };
+  return { status: 409, code: 'refused', message: launchRefusalLine(refused) };
+}
+
+/** The line a phone shows for a refused launch. */
+function launchRefusalLine(refused: RefusalReason): string {
+  switch (refused) {
+    case 'agent_paused':
+      return 'This agent is paused.';
+    case 'account_not_allowed':
+      return "This chat's account can't work in this project.";
+    case 'account_out':
+      return "This chat's account is out of usage for now.";
+    default:
+      return 'This computer could not start that chat.';
+  }
 }

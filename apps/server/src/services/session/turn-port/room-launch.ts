@@ -31,6 +31,9 @@
  *
  * @module services/session/turn-port/room-launch
  */
+import type { DbTransaction } from '@dorkos/db';
+import type { ContinuationBirthWriteContext } from '../../core/runtime-seam/session-birth-write.js';
+import { getChatLinkStore } from '../fleet/chat-link-store.js';
 import type { RoomContextData } from '@dorkos/shared/additional-context';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { PermissionModeId } from '@dorkos/shared/schemas';
@@ -64,7 +67,7 @@ export interface RoomLaunchDeps {
       type: string,
       origin: TurnOrigin,
       agentPath: string,
-      birth?: RoomSeatSource
+      birth?: RoomSeatSource | ContinuationBirthWriteContext
     ): Promise<boolean>;
     forgetUnstartedSession(sessionId: string): Promise<unknown>;
   };
@@ -72,6 +75,11 @@ export interface RoomLaunchDeps {
   runtimeTypeOf(turn: { sessionId: string | null; agentPath: string }): Promise<string>;
   /** The pending birth of the room seat a chat is bound to, when the room minted it. */
   pendingSeatBirth?(sessionId: string): RoomSeatSource | undefined;
+  /** The run record rechecks its own admitted account move in the first bind transaction. */
+  continuedRoomRunIsCurrent?(
+    tx: DbTransaction,
+    request: Pick<TurnStartRequest, 'sessionId' | 'runId' | 'accountRef' | 'attempt'>
+  ): boolean;
 }
 
 /**
@@ -253,12 +261,11 @@ export async function launchRoomTurn(
 }
 
 /**
- * The chat's owner row: written at launch, and taken back for an id this
- * launch minted when no turn runs. A failed write is logged, never thrown: a
- * throw past the launch would read as a turn that never started. The one
- * exception is a seat's pending birth, whose failed write stops the launch.
+ * Write the chat's owner row at launch. Only this launch's disposable id can
+ * be taken back when no turn runs. Log failed writes, and stop the launch if
+ * the write was required to record a seat's or continuation's pending birth.
  *
- * @param deps - The registry and the seat's birth.
+ * @param deps - The registry and the readers for the seat and run.
  * @param request - The run's plain request; `room` set.
  * @param runtimeType - The runtime the chat runs on.
  * @internal Exported for testing.
@@ -272,7 +279,15 @@ export function ownerRow(
   let minted = false;
   return {
     async record(id, atLaunch) {
-      const pending = atLaunch && room.bound ? seatBirthOf(deps, room, id) : undefined;
+      const seat = atLaunch && room.bound ? seatBirthOf(deps, room, id) : undefined;
+      const move = atLaunch ? getChatLinkStore()?.pendingBirth(id) : undefined;
+      const pending: RoomSeatSource | ContinuationBirthWriteContext | undefined =
+        seat ??
+        (move && {
+          ...move,
+          movedRoomRunIsCurrent: (tx) =>
+            id === sessionId && deps.continuedRoomRunIsCurrent?.(tx, request) === true,
+        });
       try {
         const wrote = await deps.runtimes.persistSessionRuntime(
           id,
@@ -289,20 +304,24 @@ export function ownerRow(
           runtimeType,
           error: err instanceof Error ? err.message : String(err),
         });
-        // A seat's pending birth has to reach its first write before the turn runs.
+        // A pending owned birth has to reach its first write before the turn runs.
         if (pending) throw new RequiredLaunchWriteError(err);
       }
     },
     async forget() {
       if (!minted) return;
       minted = false;
-      await deps.runtimes.forgetUnstartedSession(sessionId).catch((err: unknown) => {
+      try {
+        // A saved continuation owns the id even after its birth was recorded.
+        if (getChatLinkStore()?.linkTo(sessionId)) return;
+        await deps.runtimes.forgetUnstartedSession(sessionId);
+      } catch (err) {
         logger.warn('[rooms] could not take back the binding of a turn that never ran', {
           sessionId,
           roomId: room.roomId,
           error: err instanceof Error ? err.message : String(err),
         });
-      });
+      }
     },
   };
 }

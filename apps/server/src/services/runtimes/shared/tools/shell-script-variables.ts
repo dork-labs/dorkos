@@ -9,7 +9,8 @@
  * @module services/runtimes/shared/tools/shell-script-variables
  */
 import { commandOf, withNested } from '../../claude-code/shell-guard/shell-command.js';
-import { expandVariables, parseShell } from '../../claude-code/shell-guard/shell-words.js';
+import { expandVariables } from '../../claude-code/shell-guard/shell-expansion.js';
+import { parseShell } from '../../claude-code/shell-guard/shell-words.js';
 import { expandTilde } from '../../../../lib/boundary.js';
 import { segmentFetches } from './shell-network-commands.js';
 

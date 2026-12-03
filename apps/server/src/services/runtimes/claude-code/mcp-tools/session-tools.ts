@@ -48,7 +48,7 @@
  * @module services/runtimes/claude-code/mcp-tools/session-tools
  */
 import { discardUnstartedSession, stampStartMessage } from './session-start-setup.js';
-import { claimForStart } from '../../../session/claims/work-claim-start.js';
+import { claimSpinOff } from '../../../session/claims/work-claim-start.js';
 import { getWorkClaims } from '../../../session/claims/work-claim-current.js';
 import { marksForTurn } from '../../../core/turn-power/turn-marks.js';
 import {
@@ -381,16 +381,12 @@ export function createSessionStartHandler(
     const reservation = claimed.reservation;
     // The work it takes on, named or read off the brief, claimed before launch. Held by another
     // chat of this agent, that chat comes back instead, or a refusal (DOR-4019, DOR-3690).
-    const held = await claimForStart({
-      args,
-      agentId: caller.id,
-      agentPath,
-      callerSessionId: parentChatId,
-      sessionId,
-    });
-    if (held) {
-      reservation?.cancel();
-      return held.running ? jsonContent(held.running) : refuse(held.refusal, 'CLAIMED');
+    const claim = await claimSpinOff(
+      { args, agentId: caller.id, agentPath, callerSessionId: parentChatId, sessionId },
+      reservation
+    );
+    if (!('birth' in claim)) {
+      return claim.running ? jsonContent(claim.running) : refuse(claim.refusal, 'CLAIMED');
     }
     const startup = getSpinOffStartup();
     // Widened from the UUID type: the runtime's canonical id need not be one.
@@ -402,11 +398,15 @@ export function createSessionStartHandler(
     // granted mode is always written, so the level the result states is exactly
     // the level the chat runs at, whatever a default would otherwise seed.
     try {
-      await runtimeRegistry.saveSessionSettings(sessionId, {
-        ...(args.model !== undefined ? { model: args.model } : {}),
-        ...(args.effort !== undefined ? { effort: args.effort } : {}),
-        permissionMode: permission.mode,
-      });
+      await runtimeRegistry.saveSessionSettings(
+        sessionId,
+        {
+          ...(args.model !== undefined ? { model: args.model } : {}),
+          ...(args.effort !== undefined ? { effort: args.effort } : {}),
+          permissionMode: permission.mode,
+        },
+        claim.birth
+      );
     } catch (err) {
       startup?.forget(startupId);
       reservation?.cancel();

@@ -41,7 +41,8 @@ import { backgroundEndingWriter } from '../../services/session/chat-messages/sto
 import { backgroundEndingReport } from '../../services/session/turn-cutoff/background-ended.js';
 import { connectBackgroundEndingReporter } from '../../services/runtimes/shared/background/background-endings.js';
 import { setSpinOffTurnPort } from '../../services/session/chat-messages/startup/spin-off-startup.js';
-import { handOverTurn, turnPort } from '../../services/runs/index.js';
+import { getRunRecord, handOverTurn, turnPort } from '../../services/runs/index.js';
+import { continuedRoomRunIsCurrent } from '../../services/runs/effects/move-waiting-run.js';
 import { ChatMessageStore } from '../../services/session/chat-messages/chat-message-store.js';
 import { wireChatRowsPort } from '../space-views.js';
 import { wireTodos } from '../../services/todos/todo-wiring.js';
@@ -113,6 +114,8 @@ import {
 import { continueOnAccount } from '../../services/session/fleet/continue-on-runtime.js';
 import { getChatLinkStore } from '../../services/session/fleet/chat-link-store.js';
 import { followMovedChat } from '../../services/session/turn-port/follow-moved-chat.js';
+import { recordChatAccountOut } from '../../services/session/turn-port/chat-account-out.js';
+import { outAccountOf } from '../accounts/out-account.js';
 import { describeSessionFor } from '../../services/extensions/agent-send/agent-send-defaults.js';
 import { isChatSendable } from '../../services/session/chat-messages/chat-target.js';
 import type { OpenConfigAndDatabaseResult } from './config-and-database.js';
@@ -170,6 +173,8 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
         runtimeTypeOf: resolveTurnRuntimeType,
         // Read at call time: the room's binding port is wired later in boot.
         pendingSeatBirth: (sessionId) => refs.roomSessionPlacePort?.pendingSeatBirth?.(sessionId),
+        continuedRoomRunIsCurrent: (tx, request) =>
+          continuedRoomRunIsCurrent(tx, getRunRecord()?.store, request),
       },
       // The runtime a chat is bound to, never a default: a protected start's binding (T11b).
       boundRuntimeOf: (sessionId) =>
@@ -187,6 +192,8 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
           describe: describeSessionFor(() => refs.roomSessionPlacePort),
           isChatSendable,
         }),
+      // A person's chat whose account is out gets the composer's continue choices.
+      chatAccountOut: (request) => recordChatAccountOut(request, outAccountOf),
       // "Stop all background work" reaches the chat's own runtime (DOR-3844).
       runtimeOf: (sessionId) => runtimeRegistry.resolveForSession(sessionId),
     })

@@ -68,6 +68,7 @@ import {
   NO_ACCOUNT_LEDGER,
   type ResolvedAccountFactsQuestion,
   type TurnAccountFacts,
+  type ChatAccountOutRequest,
   type ContinueChatRequest,
   type FollowChatAnswer,
   type FollowChatRequest,
@@ -144,6 +145,8 @@ export interface ComputerTurnPortDeps {
   continueChat?: (request: ContinueChatRequest) => Promise<string>;
   /** Follow a chat's automatic moves (`followMovedChat`); startup wires it. */
   followChat?: (request: FollowChatRequest) => Promise<FollowChatAnswer>;
+  /** Write a person's out chat's usage limit (`recordChatAccountOut`); startup wires it. */
+  chatAccountOut?: (request: ChatAccountOutRequest) => void;
   /** The runtime a chat runs on; without it "Stop all background work" is `unsupported`. */
   runtimeOf?: (sessionId: string) => Promise<Pick<AgentRuntime, 'stopBackgroundWork'>>;
 }
@@ -468,5 +471,12 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
       }
     },
     ...(deps.followChat ? { followChat: deps.followChat } : {}),
+    async chatAccountOut(request) {
+      try {
+        deps.chatAccountOut?.(request);
+      } catch {
+        // The limit is the composer's cue only: the run already ended, saying why.
+      }
+    },
   };
 }

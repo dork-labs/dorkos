@@ -319,6 +319,13 @@ function refusedReply(
   answer: Extract<HandOverNowAnswer, { kind: 'refused' }>
 ): Response {
   const refusal: HandOverRefusal | undefined = answer.refusal;
+  // The chat's account is out: nothing was sent, and the composer offers the
+  // continue choices from the chat's usage limit (DOR-5190).
+  if (answer.reason === 'account_out') {
+    return problem(c, 'conflict', {
+      detail: refusal?.message ?? 'This chat’s account is out of usage.',
+    });
+  }
   if (refusal?.account) {
     const { projectName, accountId } = refusal.account;
     return accountNotAllowedReply(c, {

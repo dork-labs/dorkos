@@ -13,7 +13,8 @@
  * @module services/runtimes/claude-code/shell-guard/word-exactness
  */
 import { KNOWN_OUTPUT, mktempPlace, PLAIN_VALUE } from './known-outputs.js';
-import { closingBrace, type ShellSegment, type WordFacts } from './shell-words.js';
+import { closingBrace } from './shell-expansion.js';
+import type { ShellSegment, WordFacts } from './shell-words.js';
 
 /**
  * Why a word isn't read exactly:

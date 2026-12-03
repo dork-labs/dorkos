@@ -445,7 +445,7 @@ async function launchSessionMessage(
     resolvedChatPlace,
     verifiedAgentPath,
     opts.chatBirthSource,
-    opts.freshDmBirth
+    opts
   );
   // A room-bound session's agent and grants, when the room answered for it
   // (spec `agent-home-desk` §5.7): the turn carries the room's agent as
