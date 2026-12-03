@@ -7,6 +7,11 @@ directories:
   output: release
   buildResources: build
 
+# Windows x64 only. Build from source when packaging, then check the pair
+# electron-builder actually included. Ordinary development builds need no MSVC.
+beforePack: ./scripts/windows-opencode-owner.mjs
+afterPack: ./scripts/windows-opencode-owner.mjs
+
 mac:
   category: public.app-category.developer-tools
   # zip must accompany dmg: electron-updater (Squirrel.Mac) can only install
@@ -311,6 +316,8 @@ asarUnpack:
   # The shell guard's child (DOR-3300) is forked the same way, on the same binary.
   - 'dist/server/shell-guard-child.cjs'
   - 'dist/server/opencode-sidecar-owner.cjs'
+  # Keep the build receipt inside the archive and the native executable on disk.
+  - 'dist/server/opencode-owner-win32-x64.exe'
   # The Terminal command (DOR-3105): `~/.local/bin/dorkos` names this file by
   # its absolute path from a person's own shell, so it must be a real file.
   - 'dist/cli/dorkos.mjs'

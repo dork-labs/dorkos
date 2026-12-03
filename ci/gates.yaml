@@ -524,6 +524,9 @@ gates:
   - id: wf.windows-custody-witness.stock-vitest
     source: .github/workflows/windows-custody-witness.yml
     purpose: Records stock Windows Vitest owner closure on separately labeled same-repository draft PRs.
+  - id: wf.windows-custody-witness.desktop-x64
+    source: .github/workflows/windows-custody-witness.yml
+    purpose: Checks the unsigned Windows x64 Desktop owner resource on explicitly labeled same-repository drafts.
 
   # --- .claude/settings.json ---
   - id: claude.PreToolUse.file-guard
