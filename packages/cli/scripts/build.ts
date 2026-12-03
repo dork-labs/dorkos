@@ -1,11 +1,12 @@
 import { buildServerChildren } from './build-server-children.js';
-import { build, formatMessages, type Message, type Plugin } from 'esbuild';
+import { build, formatMessages, type BuildResult, type Message, type Plugin } from 'esbuild';
 import { execSync } from 'child_process';
 import { createHash } from 'node:crypto';
 import { builtinModules } from 'node:module';
 import { buildNativeObserver } from '../../browser/scripts/build-native-observer.ts';
 import { communityMigrationCompatibilityId } from '../../../scripts/lib/community-migration-id.mjs';
 import { importBrowserNativeArtifact } from './browser-native-artifact.ts';
+import { windowsOwnerBuildDefines } from './release-gate/windows-owner-artifact.mjs';
 import fs from 'fs/promises';
 import { cpSync, readFileSync, readdirSync } from 'fs';
 import path from 'path';
@@ -247,6 +248,32 @@ async function assertNoUnexpectedWarnings(label: string, warnings: Message[]): P
   );
 }
 
+function requireBrowserBundle(
+  result: BuildResult<{ metafile: true; write: false }>,
+  outfile: string,
+  external: string[],
+  label: string
+) {
+  const allowed = new Set([
+    ...builtinModules,
+    ...builtinModules.map((name) => `node:${name}`),
+    ...external,
+  ]);
+  for (const record of [
+    ...Object.values(result.metafile.inputs),
+    ...Object.values(result.metafile.outputs),
+  ])
+    for (const dependency of record.imports)
+      if (dependency.external && !allowed.has(dependency.path))
+        throw new Error(`${label} dependency is not packaged: ${dependency.path}`);
+  if (
+    result.outputFiles.length !== 1 ||
+    path.resolve(result.outputFiles[0].path) !== path.resolve(outfile)
+  )
+    throw new Error(`${label} output is missing or unexpected.`);
+  return result.outputFiles[0].contents;
+}
+
 /** Compile the fresh verifier from this checkout and bind it to the actual CLI output. */
 export async function buildBrowserRuntimeAssets(root = ROOT, output = OUT): Promise<void> {
   const controller = path.join(output, 'bin/cli.js');
@@ -267,26 +294,7 @@ export async function buildBrowserRuntimeAssets(root = ROOT, output = OUT): Prom
     logLevel: 'silent',
   });
   await assertNoUnexpectedWarnings('browser verifier', result.warnings);
-  const allowed = new Set([
-    ...builtinModules,
-    ...builtinModules.map((name) => `node:${name}`),
-    'zod',
-  ]);
-  for (const record of [
-    ...Object.values(result.metafile!.inputs),
-    ...Object.values(result.metafile!.outputs),
-  ]) {
-    for (const dependency of record.imports) {
-      if (dependency.external && !allowed.has(dependency.path))
-        throw new Error(`Browser verifier dependency is not packaged: ${dependency.path}`);
-    }
-  }
-  if (
-    result.outputFiles.length !== 1 ||
-    path.resolve(result.outputFiles[0].path) !== path.resolve(verifier)
-  )
-    throw new Error('Browser verifier output is missing or unexpected.');
-  const verifierBytes = result.outputFiles[0].contents;
+  const verifierBytes = requireBrowserBundle(result, verifier, ['zod'], 'Browser verifier');
   const manifest = {
     schemaVersion: 1,
     controllerSHA256: createHash('sha256').update(controllerBytes).digest('hex'),
@@ -336,25 +344,12 @@ export async function buildBrowserNativeAssets(root = ROOT, output = OUT): Promi
       logLevel: 'silent',
     });
     await assertNoUnexpectedWarnings(`browser ${worker}`, result.warnings);
-    const allowed = new Set([
-      ...builtinModules,
-      ...builtinModules.map((value) => `node:${value}`),
-      'zod',
-      'playwright-core',
-    ]);
-    for (const record of [
-      ...Object.values(result.metafile!.inputs),
-      ...Object.values(result.metafile!.outputs),
-    ])
-      for (const dependency of record.imports)
-        if (dependency.external && !allowed.has(dependency.path))
-          throw new Error(`Browser native worker dependency is not packaged: ${dependency.path}`);
-    if (
-      result.outputFiles.length !== 1 ||
-      path.resolve(result.outputFiles[0].path) !== path.resolve(outfile)
-    )
-      throw new Error('Browser native worker output is missing or unexpected.');
-    const bytes = result.outputFiles[0].contents;
+    const bytes = requireBrowserBundle(
+      result,
+      outfile,
+      ['zod', 'playwright-core'],
+      'Browser native worker'
+    );
     if (bytes.length > 16 * 1024 * 1024)
       throw new Error('Browser native worker exceeds its packaged bound.');
     await fs.writeFile(outfile, bytes);
@@ -386,6 +381,7 @@ export async function buildBrowserNativeAssets(root = ROOT, output = OUT): Promi
 async function buildCLI() {
   // Clean
   await fs.rm(OUT, { recursive: true, force: true });
+  const windowsOwner = await windowsOwnerBuildDefines(path.join(OUT, 'server'));
 
   // 1. Build client (Vite)
   console.log('[1/3] Building client...');
@@ -443,6 +439,7 @@ async function buildCLI() {
     define: {
       __CLI_VERSION__: JSON.stringify(version),
       __COMMUNITY_MIGRATION_COMPATIBILITY_ID__: JSON.stringify(communityMigrationId),
+      ...windowsOwner,
     },
     sourcemap: true,
     banner: {

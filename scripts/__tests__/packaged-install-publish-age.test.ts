@@ -114,6 +114,7 @@ describe('installs of the packed CLI take only versions a day old (DOR-5609)', (
     expect(new Set(covered)).toEqual(
       new Set([
         '.github/workflows/cli-smoke-test.yml',
+        '.github/workflows/windows-custody-witness.yml',
         'Dockerfile',
         'apps/space/acceptance/Dockerfile',
       ])
@@ -156,8 +157,8 @@ describe('installs of the packed CLI take only versions a day old (DOR-5609)', (
         expect(steps[uses], `${workflow} ${name}`).toContain('${NPM_BEFORE:?}"');
       }
     }
-    // smoke-test-bare, smoke-test-docker, integration-test, codex-docker-sandbox, hub-smoke-test.
-    expect(installing).toBe(5);
+    // The five CLI smoke jobs and the Windows installed CLI matrix.
+    expect(installing).toBe(6);
   });
 
   it('passes the cutoff into every docker build of a stage that installs the tarball', () => {
