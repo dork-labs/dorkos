@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, vi } from 'vitest';
 import { runHooks } from '../hooks.js';
 
 let dir: string;
@@ -21,16 +21,29 @@ describe('a workspace hook’s environment', () => {
   it.skipIf(process.platform === 'win32')(
     'sees none of the server’s own names, and still runs with PATH and its ports',
     async () => {
-      vi.stubEnv('MCP_API_KEY', 'fixture-mcp');
-      vi.stubEnv('NANGO_ENCRYPTION_KEY', 'fixture-nango');
-      vi.stubEnv('NGROK_AUTHTOKEN', 'fixture-ngrok');
-      vi.stubEnv('BETTER_AUTH_SECRET', 'fixture-secret');
-      vi.stubEnv('DORKOS_HUB_INSTANCE_KEY', 'fixture-hub');
+      const serverOnly = {
+        MCP_API_KEY: 'fixture-mcp',
+        NANGO_ENCRYPTION_KEY: 'fixture-nango',
+        NGROK_AUTHTOKEN: 'fixture-ngrok',
+        BETTER_AUTH_SECRET: 'fixture-secret',
+        DORKOS_HUB_INSTANCE_KEY: 'fixture-hub',
+      };
+      for (const [name, value] of Object.entries(serverOnly)) vi.stubEnv(name, value);
+      vi.stubEnv('WORKSPACE_HOOK_TEST_VALUE', 'fixture-workspace');
+
+      // Check whether each name is set, even to an empty value, without printing it.
+      const checks = [
+        ...Object.keys(serverOnly).map((name) => `test -z "\${${name}+x}"`),
+        'test "$WORKSPACE_HOOK_TEST_VALUE" = fixture-workspace',
+        'test "$DORKOS_PORT" = 6100',
+        'test -n "$PATH"',
+        'command -v sh >/dev/null',
+      ];
       await runHooks(
         'after_create',
         {
           hooks: {
-            after_create: ['env > hook-env.txt'],
+            after_create: [checks.join(' && ')],
             before_run: [],
             after_run: [],
             before_remove: [],
@@ -38,10 +51,6 @@ describe('a workspace hook’s environment', () => {
         },
         { cwd: dir, env: { DORKOS_PORT: '6100' } }
       );
-      const seen = fs.readFileSync(path.join(dir, 'hook-env.txt'), 'utf8');
-      expect(seen).not.toMatch(/fixture-/);
-      expect(seen).toMatch(/^DORKOS_PORT=6100$/m);
-      expect(seen).toMatch(/^PATH=/m);
     }
   );
 });
