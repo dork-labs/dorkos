@@ -78,6 +78,15 @@ export async function dispatchOpenCodePrompt(
   }: PromptDependencies
 ): Promise<void> {
   const { dorkosApplied, connectorApplied } = managed;
+  // OpenCode registers tools for this turn. A preflight carriesRoomTools check
+  // could only describe the previous registration, if the directory had one.
+  if (opts?.roomTurn && !dorkosApplied) {
+    logger.warn('[rooms] this OpenCode turn has no way to post', {
+      sessionId,
+      cwd,
+      reason: 'The DorkOS tool server did not connect for this turn.',
+    });
+  }
   // Build the prompt only after the leased MCP reconcile, so the room
   // verbs describe what this exact turn can actually call.
   // The agent this turn acts as — anchored, so a room worktree reads as its

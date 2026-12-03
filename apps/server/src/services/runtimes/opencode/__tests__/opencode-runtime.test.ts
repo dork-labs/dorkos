@@ -1,7 +1,4 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { mkdtempSync, mkdirSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import type { OpencodeClient, GlobalEvent } from '@opencode-ai/sdk';
 import type {
   DependencyCheck,
@@ -1553,58 +1550,6 @@ describe('OpenCodeRuntime', () => {
         ])
       );
       expect(client.mcp.status).toHaveBeenCalledWith({ query: { directory: DIRECTORY } });
-    });
-  });
-
-  describe('carriesRoomTools', () => {
-    it('finds a successful canonical reconcile through the session directory symlink', async () => {
-      const root = mkdtempSync(path.join(realpathSync(tmpdir()), 'dorkos-oc-room-tools-'));
-      const canonicalDirectory = path.join(root, 'canonical');
-      const rawAlias = path.join(root, 'alias');
-      mkdirSync(canonicalDirectory);
-      symlinkSync(canonicalDirectory, rawAlias);
-      const harness = makeRuntime();
-      const sessionId = nextSessionId();
-      harness.client.session.create.mockResolvedValue({
-        data: sessionInfo(OC_SESSION_A, canonicalDirectory),
-      });
-      harness.client.session.get.mockResolvedValue({
-        data: sessionInfo(OC_SESSION_A, canonicalDirectory),
-      });
-      harness.runtime.setMeshCore({
-        getByPath: (cwd: string) =>
-          cwd === rawAlias ? { id: 'agent-1', name: 'agent' } : undefined,
-        listWithPaths: () => [],
-        updateLastSeen: () => undefined,
-      });
-      resolveDorkosMcpInjection.mockResolvedValue({
-        url: 'http://127.0.0.1:4341/agent-mcp',
-        headers: {
-          Authorization: 'Bearer test',
-          'X-DorkOS-Connector-Runtime': 'opencode',
-          'X-DorkOS-Connector-Cwd': encodeURIComponent(canonicalDirectory),
-        },
-      });
-
-      try {
-        const turn = consume(harness.runtime.sendMessage(sessionId, 'hello', { cwd: rawAlias }));
-        await vi.waitFor(() => expect(harness.client.global.event).toHaveBeenCalled());
-        const connection = harness.source.latest();
-        connection.push(globalEvent(canonicalDirectory, serverConnected()));
-        await vi.waitFor(() => expect(harness.client.session.promptAsync).toHaveBeenCalled());
-
-        expect(harness.client.mcp.add).toHaveBeenCalledWith(
-          expect.objectContaining({ query: { directory: canonicalDirectory } })
-        );
-        expect(await harness.runtime.carriesRoomTools({ cwd: rawAlias })).toBe(true);
-
-        for (const event of opencodeSimpleTurn(OC_SESSION_A, 'done')) {
-          connection.push(globalEvent(canonicalDirectory, event));
-        }
-        await turn.finished;
-      } finally {
-        rmSync(root, { recursive: true, force: true });
-      }
     });
   });
 
