@@ -19,11 +19,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { OpencodeClient } from '@opencode-ai/sdk';
-import { afterAll, vi } from 'vitest';
+import { afterAll, expect, it, vi } from 'vitest';
 // Computer-side code reads agent facts through the port, wired as boot does.
 import '../../../../core/agent-identity/__tests__/wire-test-facts.js';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
+import { COMPUTER_CHAT_METADATA_KEY } from '../../../../../lib/computer/chat-environment.js';
 import { runtimeConformance } from '@dorkos/test-utils';
 import type { OpenCodeWireEvent } from '../../events/event-mapper.js';
 import { createComputerRuntime } from '../index.js';
@@ -91,6 +92,22 @@ function startSession(runtime: AgentRuntime): string {
   runtime.ensureSession(sessionId, { permissionMode: 'default', cwd: ANCHOR });
   return sessionId;
 }
+
+it('binds the DorkOS chat id before dispatching an ordinary guest turn', async () => {
+  const { runtime, client } = makeComputer();
+  const sessionId = startSession(runtime);
+  const turn = await drain(runtime.sendMessage(sessionId, CONFORMANCE_PROMPT, { cwd: ANCHOR }));
+  expect(turn.some((event) => event.type === 'done')).toBe(true);
+  expect(client.session.update).toHaveBeenCalledWith(
+    expect.objectContaining({
+      path: { id: OC_SESSION_A },
+      body: { metadata: { [COMPUTER_CHAT_METADATA_KEY]: sessionId } },
+    })
+  );
+  expect(client.session.update.mock.invocationCallOrder[0]).toBeLessThan(
+    client.session.promptAsync.mock.invocationCallOrder[0]!
+  );
+});
 
 runtimeConformance(() => makeComputer().runtime, {
   name: 'computer-local (faked guest) — AgentRuntime conformance',

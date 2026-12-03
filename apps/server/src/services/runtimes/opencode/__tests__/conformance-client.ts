@@ -56,7 +56,10 @@ export function makeConformanceClient(
   projectDir: string,
   stored?: StoredMessages
 ) {
-  const info = sessionInfo(OC_SESSION_A, projectDir);
+  let info: ReturnType<typeof sessionInfo> & { metadata?: Record<string, unknown> } = sessionInfo(
+    OC_SESSION_A,
+    projectDir
+  );
   return {
     global: {
       event: vi.fn(async (options?: { signal?: AbortSignal }) => {
@@ -96,7 +99,10 @@ export function makeConformanceClient(
           },
         ],
       })),
-      update: vi.fn(async () => ({ data: info })),
+      update: vi.fn(async (request?: { body?: { metadata?: Record<string, unknown> } }) => {
+        if (request?.body?.metadata) info = { ...info, metadata: request.body.metadata };
+        return { data: info };
+      }),
       fork: vi.fn(async () => ({ data: info })),
       promptAsync: vi.fn(async () => ({})),
       // The command-intent (compact) trigger: OpenCodeRuntime.executeCommandIntent

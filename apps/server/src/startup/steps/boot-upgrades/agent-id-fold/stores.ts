@@ -18,8 +18,7 @@
  * a fold against, it moves only on a fold its own folder backs (DOR-5632, P3).
  * A move not checked against the install id is carry-only for every store that
  * limits the agent: the entry is copied under the new id and the old one kept.
- * A store marked `grants` only ever runs on a fold the install id or the
- * agent's own folder backs, and its mover may move outright.
+ * An install-id or own-folder fold may move a grant outright.
  *
  * @module startup/steps/boot-upgrades/agent-id-fold/stores
  */
@@ -516,6 +515,7 @@ export const AGENT_ID_STORES: Readonly<Record<string, AgentIdStore>> = {
   'risk-ledger.json': notKeyed('mini app step-up risk, by extension'),
   'room-repo.json': notKeyed('a room repository'),
   'schema-snapshot.json': notKeyed('a schema snapshot'),
+  'seed.json': notKeyed('OpenCode guest archive digest and file fingerprints'),
   'ServerNotification.json': notKeyed('a protocol schema'),
   'ServerRequest.json': notKeyed('a protocol schema'),
   'sessions.json': notKeyed('relay sessions, by session'),

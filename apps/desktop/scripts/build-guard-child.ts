@@ -2,6 +2,7 @@ import { execFileSync } from 'child_process';
 import { rmSync } from 'fs';
 import path from 'path';
 import { build, type Message, type Plugin } from 'esbuild';
+import { copyGuestPluginArchive } from '../../server/src/services/computers/backend/guest-plugin-archive.js';
 
 /** What fails a build on a warning it doesn't expect. */
 type AssertNoWarnings = (warnings: Message[]) => Promise<void>;
@@ -71,6 +72,7 @@ export async function buildRuntimeChildren(
     outfile: ownerOutfile,
   });
   await checkChildBundle(out, ownerOutfile, ownerResult.warnings, assertNoWarnings);
+  if (process.platform === 'darwin') await copyGuestPluginArchive(root, path.join(out, 'server'));
 }
 
 /**
