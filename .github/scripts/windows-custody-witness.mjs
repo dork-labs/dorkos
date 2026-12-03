@@ -388,8 +388,8 @@ async function managedInstallWitness(temporary, evidence, source) {
       .map(([name, pkg]) => [name, pkg.resolution.integrity])
   );
   const home = await mkdtemp(join(temporary, 'opencode-install-'));
-  let receipt = { status: 'failed', stage: 'runner', source, arch: process.arch };
-  let cleanup = 'unconfirmed';
+  const identity = { source, arch: process.arch, node: process.version };
+  let receipt = { status: 'failed', stage: 'runner', ...identity };
   try {
     const env = fixtureEnvironment(home);
     env.APPDATA = join(home, 'roaming');
@@ -400,30 +400,30 @@ async function managedInstallWitness(temporary, evidence, source) {
     const script = join(fixtures, 'windows-managed-install.ts');
     // The job bounds the install. Ending just the probe could leave npm writing to home.
     const args = ['--import', import.meta.resolve('tsx'), script, source, JSON.stringify(pins)];
-    const runner = spawn(process.execPath, args, {
-      cwd: home,
-      env,
-      windowsHide: true,
-      stdio: 'ignore',
-    });
-    const [code] = await once(runner, 'close');
+    const options = { cwd: home, env, windowsHide: true, stdio: 'ignore' };
+    const runner = spawn(process.execPath, args, options);
+    const [code, signal] = await once(runner, 'close');
+    receipt.stage = 'receipt';
+    const { managedReceipt } = await import(
+      pathToFileURL(join(fixtures, 'windows-managed-receipt.mjs'))
+    );
+    const manifest = createRequire(import.meta.url)('../../packages/test-utils/package.json');
+    const versions = manifest.optionalDependencies;
     const data = JSON.parse(await checkedBytes(join(home, 'result.json'), 4096));
-    if (data.source === source && data.arch === process.arch && data.node === process.version) {
-      if (data.status === 'failed') receipt = data;
-      if (code === 0 && data.status === 'passed') {
-        receipt.stage = 'cleanup';
-        await rm(home, { recursive: true, maxRetries: 3 });
-        cleanup = 'removed';
-        receipt = data;
-      }
+    const result = managedReceipt(data, { identity, versions, pins, code, signal });
+    if (result.status === 'passed') {
+      receipt.stage = 'cleanup';
+      await rm(home, { recursive: true, maxRetries: 3 });
     }
+    receipt = result;
   } catch {
     // Preserve the failed phase without publishing machine paths or raw installer output.
   }
+  const cleanup = receipt.status === 'passed' ? 'removed' : 'unconfirmed';
   const record = JSON.stringify({ ...receipt, cleanup }, null, 2) + '\n';
   await writeFile(join(evidence, 'managed-install.json'), record, { flag: 'wx' });
   if (receipt.status !== 'passed')
-    throw new Error('Managed OpenCode installation was not confirmed');
+    throw new Error('Managed OpenCode installation and version check were not confirmed');
 }
 
 async function main() {
