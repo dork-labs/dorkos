@@ -68,8 +68,11 @@ export function setAgentFactSources(next: AgentFactSources | undefined): void {
   sources = next;
 }
 
-/** The identity files an agent's facts carry, when present. */
-const IDENTITY_FILES = ['SOUL.md', 'NOPE.md'] as const;
+/**
+ * The identity files an agent's facts carry, when present. A put to an agent's
+ * computer allows exactly these names (`AGENTS_SYNC_IDENTITY_FILES`, W11).
+ */
+export const AGENT_IDENTITY_FILES = ['SOUL.md', 'NOPE.md'] as const;
 
 /** The facts the identity half of the port serves. */
 export type AgentIdentityFacts = Pick<
@@ -101,7 +104,7 @@ async function factsOf(
   const manifest = await readManifest(home, logger);
   if (!manifest) return null;
   const files: AgentFacts['files'] = [];
-  for (const name of IDENTITY_FILES) {
+  for (const name of AGENT_IDENTITY_FILES) {
     const text = await readConventionFile(home, name);
     if (text !== null) files.push({ name, text });
   }

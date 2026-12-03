@@ -16,10 +16,13 @@ import { WIRE_COMPUTER_ID, fakeComputer } from './wire-fakes.js';
 import {
   CHAT_ONLY_HOME,
   HomeProcess,
+  agentsView,
+  copiesFor,
+  reportWithFacts,
   settle,
   wireIdentity,
-  wireReport,
 } from './wire-runner-pieces.js';
+import { InProcessRequests, type WatchedCopies } from './wire-agents.js';
 import { bootOverWire, uncheckedInProcess, uncheckedOverWire } from './wire-runner-raw.js';
 import { InProcessStreams } from './wire-runner-streams.js';
 import type {
@@ -84,11 +87,15 @@ class InProcessConnection {
   readonly readsHandled: unknown[] = [];
   /** The home's open reads and streams on this connection (W8). */
   readonly streams: InProcessStreams;
+  /** The home's sync requests on this connection (W11). */
+  readonly requests: InProcessRequests;
 
   constructor(
     private readonly parts: InProcessParts,
     options: WireStart,
-    readonly home: HomeProcess
+    readonly home: HomeProcess,
+    private readonly copies: WatchedCopies | null = null,
+    live = true
   ) {
     const { homeRole, pinRole } = wireIdentity(options);
     const up = () => this.homeUp;
@@ -99,17 +106,25 @@ class InProcessConnection {
       },
       close: () => this.homeClosed(),
     };
-    const report = wireReport(options);
+    const report = reportWithFacts(options, copies);
     this.reads = options.reads ? parts.readServer(options.reads) : null;
     // The hello the real dialer would send, read by both ends.
-    const hello = parts.computerHello(options.computer, pinRole, report, this.reads?.features());
-    this.streams = new InProcessStreams(this.toComputer, () =>
-      this.homeUp ? this.link.agreed : []
+    const hello = parts.computerHello(
+      options.computer,
+      pinRole,
+      report,
+      this.reads?.features(),
+      copies?.features()
     );
+    const agreed = () => (this.homeUp ? this.link.agreed : []);
+    this.streams = new InProcessStreams(this.toComputer, agreed);
+    this.requests = new InProcessRequests(this.toComputer, agreed);
     this.computer = parts.computerLink(hello, pinRole, this.toHome, report);
     this.link =
       parts.homeLink(hello, home.fake, this.toComputer, homeRole, home.state, this.end) ??
       CHAT_ONLY_HOME;
+    // The live connection is the one the home's sync sends through (W11).
+    if (live) home.channel = () => (this.homeUp ? this.requests : null);
     // The home's connection sends the features frame first, then nothing else.
     if (this.link.featuresFrame) this.toComputer(JSON.stringify(this.link.featuresFrame));
     this.pump();
@@ -124,6 +139,9 @@ class InProcessConnection {
       if (read.kind === 'close') return this.computerClosed();
       const frame = read.frame as { type?: string; streamId?: string } | undefined;
       if (read.kind === 'web' && frame?.type === 'stream.close') this.reads?.stop(frame.streamId!);
+      if (read.kind === 'agents' && this.copies) {
+        this.copies.handle(read.frame, (out) => this.toHome(JSON.stringify(out)));
+      }
       if (read.kind !== 'read' || !this.reads) return;
       this.readsHandled.push(read.frame);
       this.reads.handle(read.frame as never, (out) => this.toHome(JSON.stringify(out)));
@@ -139,7 +157,10 @@ class InProcessConnection {
       if (!this.homeUp) return;
       const read = this.link.read(text);
       if (read.kind === 'close') this.homeClosed();
-      else if (read.kind === 'frame') this.streams.deliver(read.frame);
+      else if (read.kind === 'frame') {
+        this.streams.deliver(read.frame);
+        this.requests.deliver(read.frame);
+      }
     });
     return true;
   };
@@ -190,17 +211,22 @@ class InProcessConnection {
     if (!this.homeUp) return;
     this.homeUp = false;
     this.streams.closeAll();
+    this.requests.closeAll();
     this.parts.homeClosed(this.home.state, this.end);
   }
 }
 
-/** Deliver what every connection has queued. */
-function settleAll(connections: () => readonly InProcessConnection[]): Promise<void> {
+/** Deliver what every connection has queued, and wait for the copies' writes (W11). */
+function settleAll(
+  connections: () => readonly InProcessConnection[],
+  copies: () => WatchedCopies | null
+): Promise<void> {
   return settle(
     () => {
       for (const one of connections()) one.pump();
     },
-    () => connections().reduce((sum, one) => sum + one.queue.length, 0)
+    () => connections().reduce((sum, one) => sum + one.queue.length, 0),
+    async () => copies()?.idle()
   );
 }
 
@@ -214,9 +240,13 @@ export function inProcessRunner(parts: InProcessParts): WireRunner {
   return {
     name: 'in process',
     start: async (options) => {
-      let home = new HomeProcess(parts, options);
+      // The home's disk, kept across its restarts (W11).
+      const disk = {};
+      let home = new HomeProcess(parts, options, disk);
       let opts = options;
-      let current = new InProcessConnection(parts, opts, home);
+      // One computer process's copies, kept across its redials (W11).
+      let copies = copiesFor(parts, opts);
+      let current = new InProcessConnection(parts, opts, home, copies);
       const all: InProcessConnection[] = [current];
       const ends: WireEnds = {
         get home() {
@@ -238,12 +268,18 @@ export function inProcessRunner(parts: InProcessParts): WireRunner {
               ...(reports === false ? { reports } : {}),
               computer: features ?? opts.computer,
             },
-            home
+            home,
+            null,
+            false
           );
           all.push(copy);
           return copy.view();
         },
-        settle: () => settleAll(() => all),
+        settle: () =>
+          settleAll(
+            () => all,
+            () => copies
+          ),
         drop: () => {
           for (const one of all) one.drop();
         },
@@ -253,15 +289,18 @@ export function inProcessRunner(parts: InProcessParts): WireRunner {
           // A restarted home is a new home process; a restarted computer meets the same home.
           if (side === 'home') {
             home.state.stop();
-            home = new HomeProcess(parts, opts);
+            home = new HomeProcess(parts, opts, disk);
+          } else {
+            // A new process, on a new disk: it holds no copies.
+            copies = copiesFor(parts, opts);
           }
-          current = new InProcessConnection(parts, opts, home);
+          current = new InProcessConnection(parts, opts, home, copies);
           all.push(current);
           return ends;
         },
         redial: async () => {
           current.drop();
-          current = new InProcessConnection(parts, opts, home);
+          current = new InProcessConnection(parts, opts, home, copies);
           all.push(current);
         },
         stop: () => home.state.stop(),
@@ -269,6 +308,9 @@ export function inProcessRunner(parts: InProcessParts): WireRunner {
           current.homeUp ? current.streams.channel() : null
         ),
         readsHandled: () => all.flatMap((one) => one.readsHandled),
+        get agents() {
+          return agentsView(home, () => copies);
+        },
       };
       return ends;
     },
@@ -288,17 +330,24 @@ export function overWireRunner(parts: OverWireParts): WireRunner {
     name: 'over the wire',
     start: async (options) => {
       let opts = options;
-      let home = new HomeProcess(parts, options);
+      // The home's disk, kept across its restarts (W11).
+      const disk = {};
+      let home = new HomeProcess(parts, options, disk);
       const wires: Wire[] = [];
       const handled: unknown[] = [];
       const identity = wireIdentity(options);
       /** One computer process: its dialer and the wire it last dialled on. */
-      const process = (start: WireStart) => {
+      const process = (start: WireStart, live = true) => {
         let wire = new Wire();
         let homeEnd: ReturnType<OverWireParts['home']> | null = null;
+        // This process's copies, kept across its redials (W11).
+        const copies = live ? copiesFor(parts, start) : null;
         // Each dial meets a new home connection, as the real endpoint makes one.
         const connect = () => {
-          homeEnd = parts.home(wire.hub, home.fake, wireIdentity(start), home.state);
+          const end = parts.home(wire.hub, home.fake, wireIdentity(start), home.state);
+          homeEnd = end;
+          // The live process's connection is the one the home's sync sends through (W11).
+          if (live) home.channel = () => (end.connected ? end.agents() : null);
           return wire.computer;
         };
         const reads = start.reads ? parts.readServer(start.reads) : undefined;
@@ -307,8 +356,9 @@ export function overWireRunner(parts: OverWireParts): WireRunner {
           fakeComputer(start.computer),
           start.now,
           identity,
-          wireReport(start),
-          reads ? watched(reads, handled) : undefined
+          reportWithFacts(start, copies),
+          reads ? watched(reads, handled) : undefined,
+          copies ?? undefined
         );
         let handshake = 0;
         const dial = () => {
@@ -330,6 +380,7 @@ export function overWireRunner(parts: OverWireParts): WireRunner {
         return {
           view,
           dial,
+          copies,
           drop: () => wire.drop(),
           homeEnd: () => homeEnd,
         };
@@ -347,13 +398,16 @@ export function overWireRunner(parts: OverWireParts): WireRunner {
           return current.view;
         },
         copy: async ({ bootId, bootKey, features, reports }) => {
-          const copy = process({
-            ...opts,
-            bootId,
-            ...(bootKey ? { bootKey } : {}),
-            ...(reports === false ? { reports } : {}),
-            computer: features ?? opts.computer,
-          });
+          const copy = process(
+            {
+              ...opts,
+              bootId,
+              ...(bootKey ? { bootKey } : {}),
+              ...(reports === false ? { reports } : {}),
+              computer: features ?? opts.computer,
+            },
+            false
+          );
           all.push(copy);
           return copy.view;
         },
@@ -362,7 +416,8 @@ export function overWireRunner(parts: OverWireParts): WireRunner {
             () => {
               for (const wire of wires) wire.pump();
             },
-            () => wires.reduce((sum, wire) => sum + wire.queue.length, 0)
+            () => wires.reduce((sum, wire) => sum + wire.queue.length, 0),
+            async () => current.copies?.idle()
           ),
         drop: () => {
           for (const one of all) one.drop();
@@ -373,7 +428,7 @@ export function overWireRunner(parts: OverWireParts): WireRunner {
           if (side === 'home') {
             // A restarted home is a new home process; the computer dials it again.
             home.state.stop();
-            home = new HomeProcess(parts, opts);
+            home = new HomeProcess(parts, opts, disk);
             current.dial();
           } else {
             // A restarted computer is a new process with a new dialer.
@@ -392,6 +447,9 @@ export function overWireRunner(parts: OverWireParts): WireRunner {
           return end?.connected ? end.channel() : null;
         }),
         readsHandled: () => handled,
+        get agents() {
+          return agentsView(home, () => current.copies);
+        },
       };
       return ends;
     },

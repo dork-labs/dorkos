@@ -2,7 +2,9 @@
  * A run's folder agent is for labels and grouping only (spec
  * `turns-survive-restarts` §3.4.1, T17b 1b). The run record's own plumbing
  * carries it; everything else reads it through `runAgentForDisplay`, and
- * nothing that decides what a turn may do imports even that.
+ * nothing that decides what a turn may do imports even that. The one other
+ * file is the claim check (W11, `space-computer-contract` §5.5): it only blanks
+ * a computer's claim for an agent not synced to it, before the record sees it.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -31,6 +33,7 @@ function filesNaming(root: string, pattern: RegExp): string[] {
 
 it('only the run record’s plumbing and the display helper name folderAgentId', () => {
   expect(filesNaming(SERVER, /\bfolderAgentId\b/)).toEqual([
+    'services/core/hub-relay/agent-sync/synced-agents.ts',
     'services/runs/run-facts-sink.ts',
     'services/runs/run-rows.ts',
     'services/runs/run-store.ts',

@@ -23,6 +23,7 @@ import type { ChatMessageStore } from '../services/session/chat-messages/chat-me
 import { setScheduledChatMoves } from '../services/session/origin/rekey-moves.js';
 import { deliverSessionStream } from '../services/core/streams/screen/session-stream-delivery.js';
 import {
+  agentSyncServer,
   homeRefusalRun,
   watchSessionRelaySwitch,
   wireSessionRelay,
@@ -93,6 +94,7 @@ export function wireSessionRelayStep(
       refusals: homeRefusalRun(),
       bootId: () => getRunRecord()?.store.epoch,
       runtimeTypes: () => runtimeRegistry.listRuntimes().map((runtime) => runtime.type),
+      facts: () => agentSyncServer().facts(),
     }),
   });
   watchSessionRelaySwitch();

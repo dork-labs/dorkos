@@ -1,8 +1,9 @@
 /**
  * The computer record (spec `space-computer-contract` §8 and §9, step W5,
  * DOR-5168): which computers this space's agents may run on, and where each
- * one runs. Space side. The only writer of `space_computers`; it writes no
- * placement before step W18.
+ * one runs. Space side. The only writer of `space_computers` and
+ * `space_computer_agents`; no placement is written before step W18, and from
+ * W11 every placement write goes through `placement-sync.ts`.
  *
  * Its callers are the link and unlink routes (`routes/hub-link.ts`,
  * `routes/hub-computer-links.ts`), its own capabilities, and startup
@@ -16,6 +17,7 @@ import { SpaceComputerStore } from './record-store.js';
 import type { ComputerPresenceReader } from './views.js';
 
 export { SpaceComputerStore, type SpaceComputerRecord } from './record-store.js';
+export { PlacementSync, type SyncedPaths, type SyncedPlacement } from './placement-sync.js';
 export type { ComputerPresenceReader } from './views.js';
 export {
   ComputerLinkRefusedError,

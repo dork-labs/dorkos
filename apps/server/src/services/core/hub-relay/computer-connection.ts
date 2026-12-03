@@ -16,8 +16,10 @@
  *
  * What part 2b (the relayed chat view) uses: {@link HubComputerConnection.request},
  * {@link HubComputerConnection.openStream}, {@link HubComputerConnection.setViewers}
- * and `connected`. Every pending request and open stream ends cleanly, with a
- * {@link RelayError}, when the connection does.
+ * and `connected`. The reads (W8) use {@link HubComputerConnection.openRead}, and
+ * an agent's facts (W11) {@link HubComputerConnection.syncAgent}. Every pending
+ * request and open stream ends cleanly, with a {@link RelayError}, when the
+ * connection does.
  *
  * An agent computer's connection also carries the `features` frame and calls
  * (`agent-computer-hello.ts`), only when the home's own record says it is one
@@ -71,6 +73,14 @@ import {
 } from './relay-call-errors.js';
 import type { RelayFeaturesFrame } from '@dorkos/shared/session-relay-agent-computer';
 import { wireFeatureRefusal, type AgentComputerFeature } from '@dorkos/shared/wire/features';
+import {
+  AGENTS_SYNC_FEATURES,
+  encodeAgentsSyncFrame,
+  parseAgentsSyncAnswer,
+  type AgentsSyncFactsAnswer,
+  type AgentsSyncRemoveAnswer,
+  type AgentsSyncRequest,
+} from '@dorkos/shared/wire/agents';
 import {
   READ_FEATURES,
   REMOTE_MAX_OPEN_READS,
@@ -194,17 +204,56 @@ export class HubComputerConnection {
     if (!this.sendInner(this.requestFrame(id, request, device))) {
       return Promise.resolve({ ok: false, error: RELAY_REQUEST_TOO_LARGE });
     }
+    return this.answerTo(id, (body) => parseRelayResult(request.op, body)) as Promise<
+      RelayCallResult<R['op']>
+    >;
+  }
+
+  /**
+   * Send one `agents.sync` put or remove (step W11) and wait for its checked
+   * answer. Refused before anything is sent unless both sides agreed
+   * `agents.sync` and `agents.sync.facts`, and when it cannot be carried
+   * whole. Never rejects.
+   *
+   * @param request - The put, built from the allow list, or the remove.
+   */
+  syncAgent(
+    request: AgentsSyncRequest
+  ): Promise<
+    | { ok: true; body: AgentsSyncFactsAnswer | AgentsSyncRemoveAnswer }
+    | { ok: false; error: RelayError }
+  > {
+    const missing = AGENTS_SYNC_FEATURES.find((one) => !this.agreedFeatures.includes(one));
+    const id = this.mintId('r');
+    const encoded = encodeAgentsSyncFrame(id, request);
+    const refused =
+      this.current.state !== 'open'
+        ? RELAY_COMPUTER_OFFLINE
+        : missing
+          ? wireFeatureRefusal(missing)
+          : this.requests.size >= SESSION_RELAY_MAX_INFLIGHT_REQUESTS
+            ? RELAY_HUB_BUSY
+            : encoded.ok && this.sendText(encoded.text)
+              ? null
+              : RELAY_REQUEST_TOO_LARGE;
+    if (refused) return Promise.resolve({ ok: false, error: refused });
+    return this.answerTo(id, (body) => parseAgentsSyncAnswer(request, body)) as Promise<
+      { ok: true; body: AgentsSyncFactsAnswer } | { ok: false; error: RelayError }
+    >;
+  }
+
+  /** Wait for the answer to request `id`, checked by `parse`, or its timeout. */
+  private answerTo(
+    id: string,
+    parse: (body: unknown) => unknown
+  ): Promise<{ ok: true; body: unknown } | { ok: false; error: RelayError }> {
     return new Promise((resolve) => {
       const timer = unref(
         setTimeout(() => {
           if (this.requests.delete(id)) resolve({ ok: false, error: RELAY_TIMED_OUT });
         }, this.options.requestTimeoutMs ?? HUB_RELAY_REQUEST_TIMEOUT_MS)
       );
-      this.requests.set(id, {
-        op: request.op,
-        resolve: resolve as (result: RelayCallResult) => void,
-        timer,
-      });
+      this.requests.set(id, { parse, resolve, timer });
     });
   }
 
@@ -499,7 +548,7 @@ export class HubComputerConnection {
           pending.resolve({ ok: false, error: frame.error });
           return;
         }
-        const body = parseRelayResult(pending.op, frame.body);
+        const body = pending.parse(frame.body);
         pending.resolve(
           body === null ? { ok: false, error: RELAY_BAD_ANSWER } : { ok: true, body }
         );

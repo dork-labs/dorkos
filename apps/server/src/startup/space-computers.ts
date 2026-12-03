@@ -22,6 +22,11 @@
  * is only read here, never made: the connectors make it earlier in the same
  * boot (`steps/core-stores.ts`), and a record without it keeps no hash.
  *
+ * A home also syncs its placed agents' facts to their computers here (step
+ * W11): each applied status, and each agent change Mesh reports
+ * ({@link watchPlacedAgentChanges}), runs the sync, which writes only the
+ * placements' sync columns.
+ *
  * @module startup/space-computers
  */
 import { createHash } from 'node:crypto';
@@ -31,13 +36,23 @@ import type { Db } from '@dorkos/db';
 import { INSTANCE_ID_FILENAME } from '../lib/instance-id.js';
 import { logger } from '../lib/logger.js';
 import type { ServerRole } from '../lib/server-role.js';
+import type { MeshCore } from '@dorkos/mesh';
 import {
+  computerConnection,
   homeComputers,
   readLinkedComputersChecked,
   setLinkedComputerHostId,
   type ComputerRecordPort,
 } from '../services/core/hub-relay/index.js';
 import {
+  AgentSync,
+  agentSync,
+  installAgentSync,
+  type AgentSyncPorts,
+} from '../services/core/hub-relay/agent-sync/agent-sync.js';
+import { agentIdentityFacts } from '../services/core/agent-identity/facts/index.js';
+import {
+  PlacementSync,
   inRecordQueue,
   installSpaceComputerStore,
   keepNoComputerRecords,
@@ -111,6 +126,66 @@ export function channelRecordPort(store: SpaceComputerStore, dorkHome: string): 
   };
 }
 
+/**
+ * What the agents' sync reads (step W11): the placements, which record a
+ * channel names by the join rule (and back), the computer's live connection
+ * while it is present, its latest report, and each agent's facts.
+ *
+ * No package reference crosses yet: Security's rule is a package this home
+ * installed and approved, named by its content hash, and no install record
+ * ties one to an agent's facts today.
+ *
+ * @param store - The records.
+ * @param placements - The placements' sync columns.
+ * @param dorkHome - The data folder, whose linked computers' file the join reads.
+ */
+export function agentSyncPorts(
+  store: SpaceComputerStore,
+  placements: PlacementSync,
+  dorkHome: string
+): AgentSyncPorts {
+  const hostOf = (computerId: string): string | null => {
+    const read = readLinkedComputersChecked(dorkHome);
+    return read.ok ? (recordForChannel(store, read.rows, computerId)?.id ?? null) : null;
+  };
+  return {
+    placements,
+    hostOf,
+    channelOf: (hostId) => {
+      const channel = store.get(hostId)?.channelComputerId ?? null;
+      return channel !== null && hostOf(channel) === hostId ? channel : null;
+    },
+    channel: (computerId) =>
+      homeComputers.present(computerId) ? computerConnection(computerId) : null,
+    reported: (computerId) => homeComputers.reports.latest(computerId)?.runs ?? null,
+    facts: async (agentId) => {
+      const facts = await agentIdentityFacts.get(agentId);
+      if (!facts) return null;
+      return {
+        manifest: facts.manifest,
+        files: facts.files,
+        packages: [],
+        authorId: facts.authorId,
+      };
+    },
+  };
+}
+
+/**
+ * Send a placed agent's new facts to its computer whenever Mesh reports a
+ * change to it, and take an unregistered one off its computer at once, so no
+ * run from there counts as its. Called once, after Mesh starts; nothing on an
+ * agent computer.
+ *
+ * @param mesh - Mesh, when it is running.
+ */
+export function watchPlacedAgentChanges(mesh: Pick<MeshCore, 'onAgentsChanged'> | undefined): void {
+  mesh?.onAgentsChanged((change) => {
+    if (change.kind === 'removed') agentSync()?.agentRemoved(change.agentId);
+    else agentSync()?.agentChanged(change.agentId);
+  });
+}
+
 /** One audit entry and one notice for a second copy turned away. */
 function tellDuplicate(record: SpaceComputerRecord): void {
   const hostId = hostRefOf(record.id);
@@ -152,6 +227,9 @@ export async function startSpaceComputers(input: {
   }
   const store = installSpaceComputerStore(input.db);
   homeComputers.setRecord(channelRecordPort(store, input.dorkHome));
+  const sync = new AgentSync(agentSyncPorts(store, new PlacementSync(input.db), input.dorkHome));
+  installAgentSync(sync);
+  homeComputers.onReport((computerId) => sync.reportApplied(computerId));
   readComputerPresenceFrom({
     present: (computerId) => homeComputers.present(computerId),
     lastHeardAt: (computerId) => homeComputers.presence.lastHeardAt(computerId),

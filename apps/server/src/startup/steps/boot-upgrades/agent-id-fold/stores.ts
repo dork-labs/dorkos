@@ -438,6 +438,10 @@ export const AGENT_ID_STORES: Readonly<Record<string, AgentIdStore>> = {
     why: 'a browser page lease ends when the server stops; history as written',
   },
   'actions.jsonl': { outcome: 'kept', why: "the browser's action audit: history as written" },
+  '${agentId}.json': {
+    outcome: 'kept',
+    why: "an agent computer's synced copy of an agent's facts (W11): named only by a minted id, which a fold never changes",
+  },
 
   // Not keyed by agent id.
   '.claude.json': notKeyed("a runtime's own file"),
