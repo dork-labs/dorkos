@@ -40,11 +40,12 @@ function requireDigest(value) {
   return value;
 }
 
-async function child(script, args, logDirectory, basename) {
+async function child(script, args, logDirectory, basename, env) {
   const captured = await execute(process.execPath, [script, ...args], {
     encoding: 'utf8',
     windowsHide: true,
     maxBuffer: 4 * 1024 * 1024,
+    env,
   }).catch((error) => ({
     stdout: error.stdout ?? '',
     stderr: error.stderr ?? '',
@@ -172,7 +173,7 @@ async function witness(arch, handoff, evidence) {
 }
 
 /** Build with the selected Node distribution's own tool and a fresh per-run SDK directory. */
-async function inboxWitness(temporary, evidence) {
+async function inboxWitness(temporary, evidence, stockVitest = false) {
   const { arch, versions } = process;
   const inbox = join(root, 'inbox');
   const sources = await readWindowsInboxInputs(inbox);
@@ -189,7 +190,15 @@ async function inboxWitness(temporary, evidence) {
       '--dist-url=https://nodejs.org/dist',
     ],
     evidence,
-    'build'
+    'build',
+    stockVitest
+      ? {
+          ...process.env,
+          GYP_DEFINES: [process.env.GYP_DEFINES, 'stock_vitest_observer=true']
+            .filter(Boolean)
+            .join(' '),
+        }
+      : undefined
   );
   if (build.error) throw build.error;
 
@@ -259,6 +268,107 @@ async function inboxWitness(temporary, evidence) {
   await writeFile(join(evidence, 'receipt.json'), JSON.stringify(observed, null, 2) + '\n', {
     flag: 'wx',
   });
+  if (!stockVitest) return prepared;
+  const observerName = 'stock-vitest-worker-observer.exe';
+  const compiledObserver = join(inbox, 'build', 'Release', observerName);
+  const terminalExecutable = join(evidence, observerName);
+  await copyFile(compiledObserver, terminalExecutable, constants.COPYFILE_EXCL);
+  const terminalSha256 = await digest(terminalExecutable);
+  const observerSources = [
+    'inbox/binding.gyp',
+    'tests/stock-vitest-worker-observer.c',
+    'owner-pipe.c',
+    'owner-pipe.h',
+    'guardian-io.c',
+    'guardian-io.h',
+  ];
+  const sourceSha256 = Object.fromEntries(
+    await Promise.all(
+      observerSources.map(async (source) => [source, await digest(join(root, source))])
+    )
+  );
+  if ((await digest(compiledObserver)) !== terminalSha256)
+    throw new Error('The copied Windows Vitest observer does not match its build');
+  await writeFile(
+    join(evidence, 'stock-vitest-observer-build.json'),
+    JSON.stringify(
+      { architecture: arch, node: versions.node, sourceSha256, terminalSha256 },
+      null,
+      2
+    ) + '\n',
+    { flag: 'wx' }
+  );
+  return { ...prepared, terminalExecutable, terminalSha256 };
+}
+
+async function stockVitestWitness(temporary, evidence, sourceCommit) {
+  const { directory, manifestSha256, terminalExecutable, terminalSha256 } = await inboxWitness(
+    temporary,
+    evidence,
+    true
+  );
+  const result = await child(
+    resolve(
+      'apps/server/src/services/runtimes/opencode/__tests__/custody/fixtures/run-windows-vitest-proof.mjs'
+    ),
+    [directory, manifestSha256, terminalExecutable, terminalSha256],
+    evidence,
+    'stock-vitest'
+  );
+  if (result.error) {
+    process.stderr.write(result.stderr);
+    throw result.error;
+  }
+
+  const expected = new Set(
+    ['root', 'direct'].flatMap((entry) =>
+      ['declined', 'main', 'scope'].map((mode) => entry + ':' + mode)
+    )
+  );
+  for (const line of result.stdout.trim().split(/\r?\n/)) {
+    const receipt = JSON.parse(line);
+    if (
+      receipt.version !== 1 ||
+      receipt.source !== sourceCommit ||
+      receipt.manifestSha256 !== manifestSha256 ||
+      receipt.terminalSha256 !== terminalSha256 ||
+      receipt.arch !== process.arch ||
+      receipt.node !== process.version
+    )
+      throw new Error('Unexpected stock Windows Vitest receipt identity');
+
+    if (receipt.status === 'unavailable') {
+      const rootCases = ['root:declined', 'root:scope', 'root:main'];
+      if (
+        process.arch !== 'ia32' ||
+        process.version !== 'v22.23.3' ||
+        receipt.entry !== 'root' ||
+        receipt.mode !== 'declined' ||
+        receipt.reason !== 'lightningcss-win32-ia32-binding' ||
+        receipt.result?.code !== 1 ||
+        receipt.result?.signal !== null ||
+        !Array.isArray(receipt.events) ||
+        receipt.events.length !== 0 ||
+        !rootCases.every((key) => expected.has(key))
+      )
+        throw new Error('Unexpected stock Windows Vitest unavailable receipt');
+      for (const key of rootCases) expected.delete(key);
+    } else {
+      if (receipt.status !== 'passed' || !expected.delete(receipt.entry + ':' + receipt.mode))
+        throw new Error('Unexpected stock Windows Vitest case receipt');
+      if (
+        receipt.mode === 'main' &&
+        (receipt.workerOutcome !== 'stock-worker-co-exited' ||
+          receipt.workerHandle?.architecture !== process.arch ||
+          receipt.workerHandle?.pid !== receipt.workerHeld?.pid ||
+          receipt.workerTerminal?.pid !== receipt.workerHeld?.pid ||
+          !Number.isInteger(receipt.workerTerminal?.code) ||
+          !(receipt.workerTerminal.observedAt < receipt.workerHeld.stopAt))
+      )
+        throw new Error('Missing independent stock Vitest worker terminal receipt');
+    }
+  }
+  if (expected.size > 0) throw new Error('Stock Windows Vitest did not record all eligible cases');
 }
 
 async function main() {
@@ -273,7 +383,8 @@ async function main() {
   if (
     remaining.length ||
     !Object.hasOwn(phases, phase) ||
-    (scope !== undefined && (scope !== 'inbox' || !['x64', 'ia32', 'arm64'].includes(phase)))
+    (scope !== undefined &&
+      (!['inbox', 'vitest'].includes(scope) || !['x64', 'ia32', 'arm64'].includes(phase)))
   ) {
     throw new Error('Choose one Windows custody proof phase');
   }
@@ -316,7 +427,8 @@ async function main() {
     { flag: 'wx' }
   );
 
-  if (scope === 'inbox') await inboxWitness(temporary, evidence);
+  if (scope === 'vitest') await stockVitestWitness(temporary, evidence, sourceCommit);
+  else if (scope === 'inbox') await inboxWitness(temporary, evidence);
   else if (phase === 'prepare') await prepare(evidence);
   else if (phase === 'companion') await prepareCompanion(handoff, evidence);
   else await witness(phase, handoff, evidence);
