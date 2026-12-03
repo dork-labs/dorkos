@@ -16,6 +16,9 @@ on:
       - 'apps/server/src/services/runtimes/opencode/__tests__/custody/fixtures/windows-vitest-proof.ts'
       - 'packages/test-utils/native/windows-run-custody/**'
       - 'packages/test-utils/src/run-custody/windows/**'
+      - '.github/scripts/windows-desktop-owner.mjs'
+      - 'apps/desktop/electron-builder.yml'
+      - 'apps/desktop/scripts/windows-opencode-owner.mjs'
 
 permissions:
   contents: read
@@ -212,3 +215,64 @@ jobs:
           name: windows-stock-vitest-${{ matrix.architecture }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/windows-custody-evidence
           if-no-files-found: ignore
+
+  desktop-x64:
+    if: >-
+      github.event.label.name == 'run:windows-desktop-owner' &&
+      github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: windows-2022
+    # Same VS 2022 build and ceiling as desktop-release's build-windows.
+    timeout-minutes: 39
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          architecture: x64
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec turbo build --filter=@dorkos/desktop
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+      - run: pnpm --filter @dorkos/desktop exec tsx scripts/rebuild-natives.ts
+      - name: Verify the public icons bundle used by the Windows release
+        env:
+          ICONS_RELEASE: icons@1.2.3
+          ICONS_SHA256: 4e5bb546c9d3ab0c2bbacc22857467bf415f742a34c2be9dd138779d2fc066f9
+        run: |
+          set -euo pipefail
+          cd apps/desktop
+          pins=$(node -p "require.resolve('app-builder-lib/out/toolsets/icons.js', { paths: [require.resolve('electron-builder/package.json')] })")
+          grep -qF "\"$ICONS_RELEASE\"" "${pins//\\//}"
+          grep -qF "\"$ICONS_SHA256\"" "${pins//\\//}"
+          cd "$RUNNER_TEMP"
+          mkdir owner-icons
+          cd owner-icons
+          curl --fail --silent --show-error --location --retry 2 --max-time 120 \
+            "https://github.com/electron-userland/electron-builder-binaries/releases/download/$ICONS_RELEASE/icons-bundle.tar.gz" \
+            -o icons-bundle.tar.gz
+          echo "$ICONS_SHA256  icons-bundle.tar.gz" | sha256sum -c
+          tar -xzf icons-bundle.tar.gz
+          test -f icons-bundle/icon-tool.js
+          echo "ELECTRON_BUILDER_ICONS_TOOLSET_DIR=$RUNNER_TEMP/owner-icons/icons-bundle" >> "$GITHUB_ENV"
+      - name: Package the unsigned app directory
+        working-directory: apps/desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: pnpm exec electron-builder --win --x64 --dir --config electron-builder.yml --publish never
+      - name: Check the final unpacked resource against this product build
+        run: node .github/scripts/windows-desktop-owner.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-desktop-owner-x64-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/windows-desktop-owner.json
+          if-no-files-found: error
