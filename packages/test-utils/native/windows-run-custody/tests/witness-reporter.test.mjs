@@ -51,6 +51,13 @@ function validRecords() {
           ordinary: 'finished',
           terminal: { ...observation.terminal, error: 0 },
           observer: { pid: 94, heldPid: 91, echoAfterHold: true, code: 37, exit: [0, null] },
+          forcedParent: {
+            ownerPid: 97,
+            target: { pid: 98 },
+            confirmed: ['main', 'scope'],
+            ownerExit: [42, null],
+            observer: { pid: 99, heldPid: 98, echoAfterHold: true, code: 1223, exit: [0, null] },
+          },
         };
       }
     } else {
@@ -107,6 +114,13 @@ test('normal exit needs both owner arrangements and independent proof of the sam
     (row) => (row.singleProcess.observer.pid = row.singleProcess.ownerPid),
     (row) => (row.singleProcess.observer.code = 1223),
     (row) => (row.singleProcess.terminal.joined = false),
+    (row) => delete row.singleProcess.forcedParent,
+    (row) => (row.singleProcess.forcedParent.ownerExit = [0, null]),
+    (row) => (row.singleProcess.forcedParent.confirmed = ['scope']),
+    (row) => (row.singleProcess.forcedParent.ownerPid = row.singleProcess.target.pid),
+    (row) => (row.singleProcess.forcedParent.observer.heldPid = row.singleProcess.target.pid),
+    (row) => delete row.singleProcess.forcedParent.observer.echoAfterHold,
+    (row) => (row.singleProcess.forcedParent.observer.code = 37),
   ]) {
     const events = validRecords();
     change(events.find((row) => row.payload?.observation.singleProcess).payload.observation);

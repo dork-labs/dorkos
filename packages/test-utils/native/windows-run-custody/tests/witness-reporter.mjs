@@ -65,16 +65,31 @@ export function readWitnessArchitecture(arch, nodeVersion, nativeOutput) {
   throw new Error('Windows fixture architecture does not support the requested witness coverage');
 }
 
-function provesSingleProcess(row) {
+function provesHeldSubject(row, code, concurrent = []) {
   const observer = row?.observer;
-  const terminal = row?.terminal;
-  const participants = [row?.ownerPid, row?.target?.pid, observer?.pid];
+  const participants = [row?.ownerPid, row?.target?.pid, observer?.pid, ...concurrent];
   return (
     participants.every((pid) => Number.isSafeInteger(pid) && pid > 0) &&
-    new Set(participants).size === 3 &&
+    new Set(participants).size === participants.length &&
     row.confirmed?.length === 2 &&
     row.confirmed[0] === 'main' &&
     row.confirmed[1] === 'scope' &&
+    observer.heldPid === row.target.pid &&
+    observer.echoAfterHold === true &&
+    observer.code === code &&
+    observer.exit?.[0] === 0 &&
+    observer.exit[1] === null
+  );
+}
+
+function provesSingleProcess(row) {
+  const terminal = row?.terminal;
+  const forced = row?.forcedParent;
+  return (
+    provesHeldSubject(row, 37) &&
+    provesHeldSubject(forced, 1223, [row.ownerPid, row.target.pid]) &&
+    forced.ownerExit?.[0] === 42 &&
+    forced.ownerExit[1] === null &&
     row.channelsClosed === true &&
     row.stdoutClosed === true &&
     row.ordinary === 'finished' &&
@@ -85,12 +100,7 @@ function provesSingleProcess(row) {
     terminal.joined === true &&
     terminal.error === 0 &&
     terminal.cleanupError === 0 &&
-    terminal.code === 37 &&
-    observer.heldPid === row.target.pid &&
-    observer.echoAfterHold === true &&
-    observer.code === terminal.code &&
-    observer.exit?.[0] === 0 &&
-    observer.exit[1] === null
+    terminal.code === 37
   );
 }
 
