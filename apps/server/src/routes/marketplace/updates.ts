@@ -135,7 +135,10 @@ export function mountUpdateRoutes(
               const confirmation = await askAboutUpdates(
                 updates,
                 confirmationToken,
-                identity ? identity.displayName || identity.agentPath : undefined
+                identity && {
+                  requestedBy: identity.displayName || identity.agentPath,
+                  requestedByPath: identity.agentPath,
+                }
               );
               if (confirmation) return confirmation;
             }

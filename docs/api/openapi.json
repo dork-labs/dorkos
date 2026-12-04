@@ -52399,6 +52399,10 @@
                     "confirmationToken": {
                       "type": "string"
                     },
+                    "approvalId": {
+                      "type": "string",
+                      "description": "The waiting card, which the agent may withdraw once it no longer needs it."
+                    },
                     "preview": {
                       "type": "object",
                       "properties": {
@@ -52876,6 +52880,7 @@
                   "required": [
                     "status",
                     "confirmationToken",
+                    "approvalId",
                     "preview",
                     "message"
                   ]
@@ -54666,6 +54671,10 @@
                     "confirmationToken": {
                       "type": "string"
                     },
+                    "approvalId": {
+                      "type": "string",
+                      "description": "The waiting card, which the agent may withdraw once it no longer needs it."
+                    },
                     "updates": {
                       "type": "array",
                       "items": {}
@@ -54677,6 +54686,7 @@
                   "required": [
                     "status",
                     "confirmationToken",
+                    "approvalId",
                     "updates",
                     "message"
                   ]

@@ -71,7 +71,9 @@ export type ConfirmationOperation =
  * - `approved` — the user consented; the caller may proceed.
  * - `declined` — the user refused; `reason` is an optional human-readable note.
  * - `pending` — the request is awaiting out-of-band approval; the caller must
- *   re-resolve the returned `token` later. `reason` is set only when this pending
+ *   re-resolve the returned `token` later. `approvalId` names the card that is
+ *   waiting, so the agent can take it back with `withdraw_approval_request` once
+ *   it no longer needs it (DOR-4965). `reason` is set only when this pending
  *   result REPLACED an approval that no longer covered the action — a stale token
  *   the provider re-asked for rather than honoring — so the caller can say why a
  *   second card appeared.
@@ -79,7 +81,14 @@ export type ConfirmationOperation =
 export type ConfirmationResult =
   | { status: 'approved' }
   | { status: 'declined'; reason?: string }
-  | { status: 'pending'; token: string; reason?: string };
+  | { status: 'pending'; token: string; approvalId: string; reason?: string };
+
+/**
+ * The line every `requires_confirmation` answer ends with, so an agent knows
+ * it can take back the card it raised once it no longer needs it (DOR-4965).
+ */
+export const WITHDRAW_PENDING_HINT =
+  'If you no longer need it, take the card down with withdraw_approval_request and this approvalId.';
 
 /**
  * One settings file a template carries, as the card writes it out (DOR-2325):
@@ -215,6 +224,12 @@ export interface ConfirmationRequest {
    * is the same install.
    */
   requestedBy?: string;
+  /**
+   * The asking agent's verified home, from its identity and never from tool
+   * arguments. Recorded on the card so that agent, and only it, can withdraw
+   * the card it raised (DOR-4965). Like {@link requestedBy}, not bound.
+   */
+  requestedByPath?: string;
   /** Server-owned outside-words context, captured when this request is raised. */
   outsideWords?: boolean;
   /** The resolved manifest's name, distinct from an install lookup alias. */
@@ -231,6 +246,8 @@ export interface ConfirmationRequest {
 export interface MarketplaceConfirmationContext {
   /** Label for the agent that asked, for the approval card. */
   requestedBy?: string;
+  /** The asking agent's verified home, so it can withdraw its own card. */
+  requestedByPath?: string;
   /** Read from the verified turn, never from tool arguments. */
   outsideWords?: boolean;
   /**
@@ -824,7 +841,7 @@ export class TokenConfirmationProvider implements ConfirmationProvider {
       if (err instanceof ApprovalInputNotBindableError) return unbindableRefusal(req, err);
       throw err;
     }
-    return { status: 'pending', token: this.ask(req, binding, card) };
+    return { status: 'pending', ...this.ask(req, binding, card) };
   }
 
   /**
@@ -836,13 +853,13 @@ export class TokenConfirmationProvider implements ConfirmationProvider {
    * @param req - The confirmation request being asked about.
    * @param binding - Its already-computed binding.
    * @param card - What the card shows, from {@link cardFor}.
-   * @returns The one-time token for the retry.
+   * @returns The one-time token for the retry, and the id of the card it raised.
    */
   private ask(
     req: ConfirmationRequest,
     binding: MarketplaceBinding,
     card: { detail?: string; marketplace?: MarketplaceCardInput }
-  ): string {
+  ): { token: string; approvalId: string } {
     const ticket = this.approvals.request({
       capabilityId: binding.capabilityId,
       inputHash: binding.inputHash,
@@ -850,8 +867,9 @@ export class TokenConfirmationProvider implements ConfirmationProvider {
       ...(card.detail !== undefined && { detail: card.detail }),
       ...(card.marketplace && { marketplace: card.marketplace }),
       ...(req.requestedBy ? { requestedBy: req.requestedBy } : {}),
+      ...(req.requestedByPath ? { requestedByPath: req.requestedByPath } : {}),
     });
-    return ticket.token;
+    return { token: ticket.token, approvalId: ticket.approvalId };
   }
 
   /**
@@ -905,7 +923,7 @@ export class TokenConfirmationProvider implements ConfirmationProvider {
       case 'granted':
         return { status: 'approved' };
       case 'pending':
-        return { status: 'pending', token };
+        return { status: 'pending', token, approvalId: result.approvalId };
       case 'incomplete':
       case 'denied':
         return { status: 'declined', ...(result.reason ? { reason: result.reason } : {}) };
@@ -914,7 +932,7 @@ export class TokenConfirmationProvider implements ConfirmationProvider {
       case 'mismatched':
         return {
           status: 'pending',
-          token: this.ask(req, binding, card),
+          ...this.ask(req, binding, card),
           reason: staleApprovalReason(req, binding),
         };
       case 'consumed':

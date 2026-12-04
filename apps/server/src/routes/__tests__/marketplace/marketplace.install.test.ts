@@ -219,6 +219,11 @@ describe("an agent's global install (DOR-2306)", () => {
 
   beforeEach(() => {
     h.agentHeader = 'agent-token';
+    h.agentIdentity = {
+      agentPath: '/agents/ana',
+      displayName: 'Ana',
+      createdAt: new Date().toISOString(),
+    };
     stagedDir = tempDir('agent-install-staged-');
     writeFileSync(join(stagedDir, 'hooks.sh'), 'echo hi');
     h.installer.install.mockResolvedValue(buildSampleInstallResult());
@@ -239,6 +244,11 @@ describe("an agent's global install (DOR-2306)", () => {
     const [card] = h.approvals.listPending();
     expect(card?.detail).toContain('echo hi');
     expect(card?.detail).toContain('Version "1.0.0"');
+    // The agent is told which card it raised, so it can withdraw it (DOR-4965).
+    expect(first.body.approvalId).toBe(card!.approvalId);
+    // ...and the card records which agent asked, which withdrawing it checks.
+    expect(card?.hasAgentPath).toBe(true);
+    expect(first.body.message).toContain('withdraw_approval_request');
 
     h.approvals.grant(card!.approvalId);
     const granted = await install({ confirmationToken: first.body.confirmationToken });
