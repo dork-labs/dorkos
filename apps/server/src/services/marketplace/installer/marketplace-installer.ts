@@ -46,6 +46,7 @@ import type { UninstallFlow } from '../flows/uninstall/uninstall.js';
 import { readInstallMetadata } from '../installed-metadata.js';
 import { recordPackageChange, type PackageVersionFacts } from '../lib/record-package-change.js';
 import { locateInstallRoot } from '../lib/locate-install.js';
+import { needsNewerDorkos, type NeedsNewerDorkos } from '../lib/dorkos-compat.js';
 import {
   hostOf,
   resolvedFromSourceKey,
@@ -117,6 +118,12 @@ export interface InstallerDeps {
   shapeUpdateHooks?: ShapeUpdateHooks;
   /** Structured logger for diagnostic output. */
   logger: Logger;
+  /**
+   * The running DorkOS version that a package's `minDorkosVersion` is checked
+   * against (DOR-4254); `undefined` skips the check. Startup passes
+   * `runningDorkosVersion()`, which is `undefined` for a development build.
+   */
+  dorkosVersion?: string;
 }
 
 /**
@@ -137,6 +144,12 @@ export interface PreviewResult {
   preview: PermissionPreview;
   manifest: MarketplacePackageManifest;
   packagePath: string;
+  /**
+   * Set when the package's `minDorkosVersion` is above the running DorkOS
+   * (DOR-4254). The preview still succeeds, so its detail page opens; an
+   * install refuses, and an approval card should never be raised for it.
+   */
+  needsNewerDorkos?: NeedsNewerDorkos;
 }
 
 /**
@@ -234,7 +247,8 @@ export class MarketplaceInstaller implements InstallerLike {
     const preview = await this.deps.previewBuilder.build(packagePath, manifest, {
       projectPath: req.projectPath,
     });
-    return { preview, manifest, packagePath };
+    const needs = needsNewerDorkos(manifest, this.deps.dorkosVersion);
+    return { preview, manifest, packagePath, ...(needs && { needsNewerDorkos: needs }) };
   }
 
   /**
@@ -345,6 +359,8 @@ export class MarketplaceInstaller implements InstallerLike {
    *
    * A staged tree that fails validation (including `VERSION_MISMATCH`) is
    * `unresolved`: a version DorkOS would refuse to install is never offered.
+   * One that needs a newer DorkOS than this one is `resolved` with
+   * `needsNewerDorkos`, so the check can say what it would take (DOR-4254).
    * A `file://` source has no key and no commit, so it is always staged in
    * place and validated, which costs nothing remote.
    *
@@ -396,6 +412,9 @@ export class MarketplaceInstaller implements InstallerLike {
           reason: `the new version can't be installed: ${errors.join('; ')}`,
         };
       }
+      const needs = validation.manifest
+        ? needsNewerDorkos(validation.manifest, this.deps.dorkosVersion)
+        : undefined;
       return {
         kind: 'resolved',
         declaredVersion: validation.declaredVersion,
@@ -404,6 +423,7 @@ export class MarketplaceInstaller implements InstallerLike {
         // two is reported as what an install would actually fetch.
         commitSha: staged.commitSha,
         sourceKey: staged.sourceKey,
+        ...(needs && { needsNewerDorkos: needs }),
       };
     } catch (err) {
       return { kind: 'unresolved', reason: err instanceof Error ? err.message : String(err) };

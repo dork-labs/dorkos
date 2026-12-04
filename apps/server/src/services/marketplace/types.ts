@@ -14,6 +14,7 @@ import type {
 } from '@dorkos/marketplace';
 import type { NpmDependency } from './lib/npm-dependencies.js';
 import type { DisclosedEffects } from './preview/disclosed-effects.js';
+import type { NeedsNewerDorkos } from './lib/dorkos-compat.js';
 import type { PackageFileNotice } from '@dorkos/shared/marketplace-schemas';
 import type { InstalledFiles, RecordSource } from './lib/records/installed-files.js';
 
@@ -495,6 +496,11 @@ export type LatestResolution =
       commitSha?: string;
       /** Where it was fetched from; absent for `file://` sources. */
       sourceKey?: SourceKey;
+      /**
+       * Set when this version's `minDorkosVersion` is above the running DorkOS
+       * (DOR-4254): it can't be installed here, so it is never offered.
+       */
+      needsNewerDorkos?: NeedsNewerDorkos;
     }
   | { kind: 'unresolved'; reason: string };
 

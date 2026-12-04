@@ -34,6 +34,8 @@ const INSTALLED_UNKNOWN_NOTE = 'reinstall this package to enable update checks';
  * 6. Both are versions but one is not semver → an update when they differ.
  * 7. Either is a commit → an update when they differ, as Claude Code does for
  *    a package that declares no version.
+ * 8. An update whose new version needs a newer DorkOS than this one is never
+ *    offered: it is current, with a note naming the DorkOS it needs (DOR-4254).
  *
  * @internal
  */
@@ -59,7 +61,10 @@ export function compareVersions(
   const bothVersions = installed.source !== 'commit' && latestVersion.source !== 'commit';
   if (bothVersions && semverValid(installed.version) && semverValid(latestVersion.version)) {
     if (semverGt(latestVersion.version, installed.version)) {
-      return knownCheck(packageName, marketplace, installed, latestVersion, 'update-available');
+      return holdForDorkos(
+        knownCheck(packageName, marketplace, installed, latestVersion, 'update-available'),
+        latest
+      );
     }
     const check = knownCheck(packageName, marketplace, installed, latestVersion, 'current');
     if (semverGt(installed.version, latestVersion.version)) {
@@ -71,7 +76,32 @@ export function compareVersions(
   }
 
   const status = latestVersion.version !== installed.version ? 'update-available' : 'current';
-  return knownCheck(packageName, marketplace, installed, latestVersion, status);
+  return holdForDorkos(
+    knownCheck(packageName, marketplace, installed, latestVersion, status),
+    latest
+  );
+}
+
+/**
+ * Turn an update this DorkOS can't run into a current check that says why
+ * (step 8). The marketplace serves one version per package, so there is no
+ * older compatible one to offer instead; the person updates DorkOS first.
+ * Nothing that reinstalls reads a current check, so it can never be applied.
+ */
+function holdForDorkos(
+  check: UpdateCheckResult,
+  latest: Extract<LatestResolution, { kind: 'resolved' }>
+): UpdateCheckResult {
+  const needs = latest.needsNewerDorkos;
+  if (check.status !== 'update-available' || !needs) return check;
+  return {
+    ...check,
+    hasUpdate: false,
+    status: 'current',
+    note:
+      `${check.latestVersion} needs DorkOS ${needs.required} or newer, and this computer has ` +
+      `${needs.running}. Update DorkOS to get it.`,
+  };
 }
 
 /** The install's recorded commit, when it is a real one. @internal */

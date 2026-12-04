@@ -14,6 +14,7 @@ import {
   type ApprovedPackage,
 } from '../../services/marketplace/consent/global-plugin-consent.js';
 import { packageContentHash } from '../../services/marketplace/lib/content-hash.js';
+import { needsNewerDorkosError } from '../../services/marketplace/lib/dorkos-compat.js';
 import { disclosesAnything, type DisclosedEffects } from '@dorkos/shared/marketplace-schemas';
 import type { ConfirmationRequest } from '../../services/marketplace-mcp/confirmation-provider.js';
 import { computeTargetDir } from '../../services/marketplace/flows/install-agent.js';
@@ -301,6 +302,9 @@ export function createRouteContext(deps: MarketplaceRouteDeps) {
   > => {
     const name = c.req.param('name') ?? '';
     const staged = await installer.preview({ name, ...request });
+    // Refused before any card: approving it would only end in the install's
+    // own refusal (DOR-4254).
+    if (staged.needsNewerDorkos) throw needsNewerDorkosError(staged.needsNewerDorkos);
     const previewed = disclosedEffectsOf(staged.preview) ?? undefined;
     // What the install is held to, asked about or not (DOR-2325).
     const contentHash = await packageContentHash(staged.packagePath);
