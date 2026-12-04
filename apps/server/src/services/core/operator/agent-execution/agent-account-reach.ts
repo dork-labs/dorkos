@@ -54,8 +54,11 @@ export interface AccountChangeRecord {
   from: NamedAccount | null;
   to: NamedAccount;
   proposer: AccountProposer;
-  /** Who approved, with how their sign-in stood ("Local operator, login off"). */
-  approver: string;
+  /**
+   * Who approved: the signed-in account that said yes, or `null` for the owner
+   * at this computer with login off, who is not a named person (M5).
+   */
+  approvedBy: string | null;
   /** The card a person answered, when one was. */
   approvalId?: string;
 }
@@ -78,6 +81,13 @@ export interface AgentAccountReach {
    */
   currentName(accountId: string | null | undefined): string | null;
   /**
+   * How a card names the account an agent with none set runs on now: its
+   * label, or `null` when DorkOS can't tell (DOR-5626).
+   *
+   * @param scope - The target agent.
+   */
+  defaultName(scope: AccountProposalScope): Promise<string | null>;
+  /**
    * Run a write a person approved, moving the agent file's pin with it only
    * when the person's last yes is the file as it was before the write.
    *
@@ -89,7 +99,8 @@ export interface AgentAccountReach {
     write: () => Promise<T>
   ): Promise<T>;
   /**
-   * Record an approved change: who asked, who approved, old → new.
+   * Record an approved change: who asked, who approved (in a field of its
+   * own, DOR-5626), old → new.
    *
    * @param change - The change.
    */

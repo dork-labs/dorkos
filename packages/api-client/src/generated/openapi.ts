@@ -15693,6 +15693,7 @@ export interface components {
             kind: "agent" | "task" | "room" | "agent_request";
             label: string;
             id: string;
+            place?: string;
         };
         ApprovalServiceAction: {
             serviceId: string;
@@ -18966,6 +18967,7 @@ export interface components {
             participants?: string[];
             /** @enum {string} */
             member?: "outside";
+            approver?: components["schemas"]["AuditApprover"];
             prevHash: string;
             hash: string;
         };
@@ -19018,6 +19020,11 @@ export interface components {
         };
         /** @enum {string} */
         AuditVisibility: "space" | "participants" | "admins";
+        AuditApprover: {
+            accountId: string;
+            name: string;
+            signedIn: boolean;
+        };
         AuditGetResult: {
             event: components["schemas"]["AuditEvent"];
             activity?: {

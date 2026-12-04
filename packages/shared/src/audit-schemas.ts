@@ -142,6 +142,22 @@ export const AuditLinksSchema = z
 /** An audit event's links. */
 export type AuditLinks = z.infer<typeof AuditLinksSchema>;
 
+/**
+ * The person who said yes on the card an action waited for (DOR-5626): their
+ * account, their name at the time, and whether they were signed in. `signedIn`
+ * false is the owner at this computer with login off, not a named person.
+ */
+export const AuditApproverSchema = z
+  .object({
+    accountId: z.string(),
+    name: z.string(),
+    signedIn: z.boolean(),
+  })
+  .openapi('AuditApprover');
+
+/** An audit event's approver. */
+export type AuditApprover = z.infer<typeof AuditApproverSchema>;
+
 /** One audit event, as a reader sees it. */
 export const AuditEventSchema = z
   .object({
@@ -176,6 +192,8 @@ export const AuditEventSchema = z
      * (spec `member-checks` §7.2); absent for a member and on every older row.
      */
     member: z.literal('outside').optional(),
+    /** Who said yes on the card this action waited for; absent when none was answered. */
+    approver: AuditApproverSchema.optional(),
     prevHash: z.string(),
     hash: z.string(),
   })

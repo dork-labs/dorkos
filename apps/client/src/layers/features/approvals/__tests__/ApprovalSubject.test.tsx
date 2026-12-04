@@ -67,6 +67,12 @@ describe('ApprovalSubject', () => {
     expect(screen.getByText('request-01KX')).toBeInTheDocument();
   });
 
+  it('shows an agent’s folder in place of its id when the card names one', () => {
+    renderSubject({ kind: 'agent', label: 'Scribe', id: '01KXQ3P7AD', place: '~/agents/scribe' });
+    expect(screen.getByText('~/agents/scribe')).toBeInTheDocument();
+    expect(screen.queryByText('01KXQ3P7AD')).not.toBeInTheDocument();
+  });
+
   it('keeps the id in view for every other kind, and reads no request for it', () => {
     const transport = renderSubject({ kind: 'agent', label: 'DorkBot', id: '01KXQ3P7AD' });
     expect(screen.getByText('01KXQ3P7AD')).toBeInTheDocument();

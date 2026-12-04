@@ -23,7 +23,7 @@
  * @module startup/agent-tool-reach/account-tool-reach
  */
 import { CREDITS_ACCOUNT_ID, IMPLICIT_ACCOUNT_ID } from '@dorkos/shared/account-usage';
-import type { AuditActor } from '@dorkos/shared/audit-schemas';
+import type { AuditActor, AuditApprover } from '@dorkos/shared/audit-schemas';
 import { configManager } from '../../services/core/config-manager.js';
 import { projectOfFolderOrThrow } from '../../services/core/usage/account-eligibility.js';
 import {
@@ -155,6 +155,39 @@ export function currentAccountName(accountId: string | null | undefined): string
 }
 
 /**
+ * How a card names the account an agent with none set runs on now: the label
+ * of what the default resolves to in its project, or `null` when DorkOS can't
+ * tell (DOR-5626). Read at each call, like the verdict.
+ *
+ * @param scope - The target agent.
+ */
+export async function defaultAccountName(scope: AccountProposalScope): Promise<string | null> {
+  if (scope.runtime !== ACCOUNT_RUNTIME) return null;
+  try {
+    const project = await projectOfFolderOrThrow(scope.home);
+    const resolved = resolveLaunchAccountRoot({ agentId: scope.agentId, project });
+    return resolved.ok ? currentAccountName(resolved.accountId) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Who said yes (M5), for the record's own field (DOR-5626): the signed-in
+ * account, or the local operator at this computer with login off, who is not
+ * a named person: recorded by the install, as the approval card names them.
+ */
+function approverOf(approvedBy: string | null): AuditApprover | undefined {
+  const accounts = auditTrail()?.accounts;
+  if (!accounts) return undefined;
+  if (approvedBy === null) {
+    return { accountId: accounts.installAccountId(), name: 'Local operator', signedIn: false };
+  }
+  const { accountId, name } = accounts.forUser(approvedBy);
+  return { accountId, name, signedIn: true };
+}
+
+/**
  * Who asked, as they are (M5): the verified agent; an agent whose token could
  * not be verified; or an unnamed caller and the door it came through. Never
  * the person, and never the target agent. A person acting directly is the
@@ -178,21 +211,29 @@ function proposerActor(proposer: AccountProposer): AuditActor | undefined {
 
 /**
  * Record an approved account change (M5): who asked, who approved with how
- * their sign-in stood, old → new by id and label, and the card answered.
+ * their sign-in stood (its own field, DOR-5626), old → new by id and label,
+ * and the card answered.
  *
  * @param change - The change.
  */
 export function recordAccountChange(change: AccountChangeRecord): void {
   const actor = proposerActor(change.proposer);
+  const approver = approverOf(change.approvedBy);
+  const approvedBy =
+    approver === undefined || !approver.signedIn
+      ? 'Local operator, login off'
+      : `${approver.name}, signed in`;
   recordAudit({
     ...(actor ? { actor } : {}),
+    // Only for a card a person answered: a person acting directly is the request's own scope.
+    ...(approver && change.approvalId ? { approver } : {}),
     action: 'agent.account_changed',
     operation: 'modify',
     target: { type: 'agent', id: change.agent.id, name: change.agent.name },
     outcome: 'ok',
     change: [{ field: 'account', before: change.from, after: change.to }],
     ...(change.approvalId ? { links: { approvalId: change.approvalId } } : {}),
-    summary: `${change.agent.name} now runs on ${change.to.label}. Approved by ${change.approver}.`,
+    summary: `${change.agent.name} now runs on ${change.to.label}. Approved by ${approvedBy}.`,
     visibility: 'space',
   });
 }
@@ -203,6 +244,7 @@ export function createAccountToolReach(): AgentAccountReach {
     judge: (accountId, scope) =>
       judgeProposedAccount(accountId, { ...scope, mainForAgents: agentsMayUseMainSignIn() }),
     currentName: (accountId) => currentAccountName(accountId),
+    defaultName: (scope) => defaultAccountName(scope),
     // Only the pin's own move (M4): an edit held for a card stays held.
     withPersonRepin: (target, write) =>
       withPersonRepin(target, 'manifest', "a person approved an agent's account", write),
