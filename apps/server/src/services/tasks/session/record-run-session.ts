@@ -15,14 +15,14 @@ export class TaskRunSessionReservationError extends Error {
   }
 }
 
-/** Attach a local turn to its task run, certifying only its genuinely fresh scheduled chat. */
-export async function bindDirectRun(
+/** Attach a turn to its task run, certifying only its genuinely fresh scheduled chat. */
+export async function bindRunSession(
   store: Pick<TaskStore, 'getRun' | 'runSessions' | 'updateRun'>,
   run: TaskRun,
   execution: RunExecution,
   session: RunSession,
   forAgent: string | undefined,
-  onSession: (sessionId: string, persist?: boolean) => void
+  onSession?: (sessionId: string, persist?: boolean) => void
 ): Promise<void> {
   const { sessionId, hasStarted } = session;
   const runtime = execution.runtimeType;
@@ -36,7 +36,7 @@ export async function bindDirectRun(
   }
   // The fresh reservation already persisted this link. Keep the in-memory
   // turn and keep-awake indexing for every path.
-  onSession(sessionId, birth === undefined);
+  onSession?.(sessionId, birth === undefined);
   // File-capped content retains its turn identity without connected-app authority.
   const connectedAgent = store.getRun(run.id)?.cappedAt ? undefined : forAgent;
   await recordRunSession(sessionId, runtime, connectedAgent, birth);
@@ -55,7 +55,7 @@ export async function bindDirectRun(
  * Legacy binding remains best-effort. A fresh reservation must finalize its
  * metadata before the turn starts.
  */
-export async function recordRunSession(
+async function recordRunSession(
   sessionId: string,
   runtimeType: string,
   agentPath?: string,

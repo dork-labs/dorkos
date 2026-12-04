@@ -59,7 +59,7 @@ import { failRun, skipRun } from './lifecycle/fail-run.js';
 import { retryAfterSleep } from './lifecycle/sleep-retry.js';
 import { runMarked, withRunMarks } from './approvals/run-marks.js';
 import { endRunSessions, noteRunSession } from './session/active-run-sessions.js';
-import { bindDirectRun } from './session/record-run-session.js';
+import { bindRunSession } from './session/record-run-session.js';
 import { resolveRunExecution, type RunExecution } from './execution/resolve-run-execution.js';
 import { portTaskTurns, type TaskTurns } from './execution/task-turns.js';
 import type { ScheduleCapSource } from '../runs/index.js';
@@ -1298,7 +1298,7 @@ export class TaskSchedulerService {
     let emitCancellation = false;
 
     try {
-      await bindDirectRun(this.store, run, execution, session, forAgent, onSession);
+      await bindRunSession(this.store, run, execution, session, forAgent, onSession);
 
       // DEFENCE IN DEPTH: `pulse_schedules.permission_mode` is `NOT NULL DEFAULT
       // 'acceptEdits'`, so the `??` branch covers only a row that reached memory
