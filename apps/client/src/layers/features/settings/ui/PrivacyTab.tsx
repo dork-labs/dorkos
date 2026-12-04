@@ -4,8 +4,8 @@ import { useConfig, useUpdateConfig, TelemetryPayloadDisclosure } from '@/layers
 
 /**
  * Privacy & Data settings tab. Live per-channel control over the first-party
- * outbound telemetry channels, plus the exact heartbeat payload shown verbatim
- * so the user can read every field. Every toggle also records the shared
+ * outbound telemetry channels, plus an example of each channel's message, made
+ * up, so the user can read what each one sends. Every toggle also records the shared
  * `telemetry.userHasDecided` gate, so flipping any switch here counts as an
  * explicit choice and the first-run consent notice never reappears.
  *

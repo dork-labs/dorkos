@@ -12,8 +12,8 @@ import { links } from '@dorkos/shared/links';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { withFileLock } from '@dorkos/shared/atomic-write';
-import { DORKOS_MARKETPLACE_SOURCE_NAME } from '@dorkos/marketplace';
 import { z } from 'zod';
+import { SEEDED_SOURCES } from './seeded-sources.js';
 import { assertSupportedMarketplaceSourceUrl } from './source-url-policy.js';
 import type { MarketplaceSource } from '../types.js';
 
@@ -103,20 +103,7 @@ const LEGACY_SOURCE_MIGRATIONS: ReadonlyMap<string, string> = new Map([
 /** Default sources seeded the first time the file is read. */
 function buildDefaultSources(): MarketplaceSource[] {
   const now = new Date().toISOString();
-  return [
-    {
-      name: DORKOS_MARKETPLACE_SOURCE_NAME,
-      source: DORKOS_COMMUNITY_URL,
-      enabled: true,
-      addedAt: now,
-    },
-    {
-      name: 'claude-plugins-official',
-      source: 'https://github.com/anthropics/claude-plugins-official',
-      enabled: true,
-      addedAt: now,
-    },
-  ];
+  return SEEDED_SOURCES.map((seeded) => ({ ...seeded, enabled: true, addedAt: now }));
 }
 
 /**

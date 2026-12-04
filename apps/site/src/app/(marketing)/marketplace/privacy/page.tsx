@@ -88,9 +88,13 @@ export default function MarketplacePrivacyPage() {
           <h2 className="text-charcoal font-mono text-xl font-semibold">What we collect</h2>
           <ul className="text-warm-gray ml-5 list-disc space-y-2 text-base leading-relaxed">
             <li>
-              The package name and the marketplace it came from. For a marketplace package, that is
-              its name in the marketplace. For a package installed from a direct link, the
-              repository or package name is sent as the package name, never the link itself.
+              The package name and the marketplace it came from. For a package from the public
+              marketplaces DorkOS ships with (the DorkOS marketplace and the official Claude plugins
+              marketplace, checked by name and web address), those are sent as written. For any
+              other marketplace, both names are sent as a one-way hash: a scrambled code starting
+              with <span className="font-mono">h:</span>, never the real name. For a package
+              installed from a direct link, the package name is sent the same way, and never the
+              link itself. Someone who already knows a name could check it against this code.
             </li>
             <li>
               For a package installed from a folder on your computer, the placeholder{' '}

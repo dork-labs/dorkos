@@ -40,6 +40,7 @@ const DORKOS_VERSION = '1.2.3';
 const sampleEvent: InstallEvent = {
   packageName: 'code-reviewer',
   marketplace: 'dorkos-community',
+  fromPublicMarketplace: true,
   type: 'agent',
   outcome: 'success',
   durationMs: 4321,
@@ -128,6 +129,75 @@ describe('telemetry-reporter', () => {
       const parsed = InstallTelemetryEventSchema.safeParse(JSON.parse(init.body as string));
       expect(parsed.error?.issues).toBeUndefined();
       expect(parsed.success).toBe(true);
+    });
+  });
+
+  // DOR-4993: a name from a private marketplace or a direct link can say what a
+  // person or company is building. Only the public marketplaces DorkOS ships
+  // with leave names as written; which ones those are is decided by name and
+  // address in `buildInstallEvent` (see install-event.test.ts).
+  describe('names from outside the public marketplaces', () => {
+    const HASHED = /^h:[0-9a-f]{16}$/;
+    const privateEvent: InstallEvent = {
+      ...sampleEvent,
+      packageName: 'acme-payroll-agent',
+      marketplace: 'acme-internal',
+      fromPublicMarketplace: false,
+      sourceType: 'github',
+    };
+
+    it('sends a private marketplace package and its marketplace as stable hashes', () => {
+      const payload = buildPayload(privateEvent, 'install-id', DORKOS_VERSION);
+      const again = buildPayload(privateEvent, 'other-install', DORKOS_VERSION);
+
+      expect(payload.packageName).toMatch(HASHED);
+      expect(payload.marketplace).toMatch(HASHED);
+      expect(payload.packageName).not.toBe(payload.marketplace);
+      // Stable, so repeat installs of one package still count as one package.
+      expect(again.packageName).toBe(payload.packageName);
+      expect(JSON.stringify(payload)).not.toMatch(/acme/);
+    });
+
+    it('hashes the package name of a direct-link install but keeps the <direct> label', () => {
+      const payload = buildPayload(
+        { ...privateEvent, marketplace: '<direct>' },
+        'install-id',
+        DORKOS_VERSION
+      );
+      expect(payload.packageName).toMatch(HASHED);
+      expect(payload.marketplace).toBe('<direct>');
+    });
+
+    it('keeps the fixed placeholders, which say nothing about the package', () => {
+      for (const label of ['<local>', '<unresolved>']) {
+        const payload = buildPayload(
+          { ...privateEvent, packageName: label, marketplace: '<direct>' },
+          'install-id',
+          DORKOS_VERSION
+        );
+        expect(payload.packageName).toBe(label);
+      }
+    });
+
+    it('hashes a long private name rather than marking it too long', () => {
+      const payload = buildPayload(
+        { ...privateEvent, packageName: 'x'.repeat(200) },
+        'install-id',
+        DORKOS_VERSION
+      );
+      expect(payload.packageName).toMatch(HASHED);
+    });
+
+    it('sends a hashed body the site route accepts', async () => {
+      mockReadFile.mockRejectedValue(Object.assign(new Error('ENOENT'), { code: 'ENOENT' }));
+
+      registerDorkosCommunityTelemetry(true, DORK_HOME, DORKOS_VERSION);
+      await reportInstallEvent(privateEvent);
+
+      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      const parsed = InstallTelemetryEventSchema.safeParse(JSON.parse(init.body as string));
+      expect(parsed.error?.issues).toBeUndefined();
+      expect(parsed.data?.packageName).toMatch(HASHED);
     });
   });
 
