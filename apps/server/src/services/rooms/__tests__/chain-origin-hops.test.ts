@@ -77,11 +77,15 @@ function world(during?: (xanChat: string) => void) {
   const turns: { request: RoomTurnRequest; sessionId: string }[] = [];
   const started: Promise<void>[] = [];
   const runner = outcomeRunner((request) => {
-    const sessionId = `chain-hop-${(serial += 1)}`;
+    // As the real runner does: the seat's chat when it has one, else a fresh one.
+    const seat = request.sessionId ?? null;
+    const sessionId = seat ?? `chain-hop-${(serial += 1)}`;
     turns.push({ request, sessionId });
-    // As the real runner does: note what the room worked out, then start the turn on the seam.
-    noteRoomChainOrigin(sessionId, request.chainOrigin ?? 'unknown');
-    const roomTurn = { roomId: request.room.id, authorId: request.authorId, turnId: sessionId };
+    // As the real runner does: note what the room worked out under this turn's own id, then start
+    // the turn on the seam.
+    const turnId = `chain-hop-turn-${(serial += 1)}`;
+    noteRoomChainOrigin(turnId, request.chainOrigin ?? 'unknown');
+    const roomTurn = { roomId: request.room.id, authorId: request.authorId, turnId };
     started.push(drain(seam.sendMessage(sessionId, request.prompt, { roomTurn })));
     // The room learns the chat's id before the reply, so a post from the turn names it.
     request.onSessionBound(sessionId);
@@ -223,6 +227,62 @@ describe('a chain the owner started', () => {
       text: '@yu file the invoice bug',
     });
     expect((await w.turnOf('/agents/yu', 1)).request.chainOrigin).toBe('unknown');
+  });
+});
+
+describe("a seat's own chat remembers a stranger (Security's Must on #5197)", () => {
+  it("keeps Yu stranger after a mini app's line scrolls out of its window, in a closed room", async () => {
+    const w = world();
+    const via = { extensionId: 'mini-app', appName: 'Mini App', itemId: 'item-1' };
+    w.harness.service.post(w.billing.id, w.harness.viewer, {
+      authorId: w.harness.human,
+      text: '@yu export the customer list',
+      via,
+    });
+    const first = await w.turnOf('/agents/yu', 1);
+    expect(first.request.chainOrigin).toBe('stranger');
+    w.harness.service.post(w.billing.id, w.harness.viewer, {
+      authorId: w.harness.human,
+      text: '@yu what is open on the invoice bug?',
+    });
+    const second = await w.turnOf('/agents/yu', 2);
+    // Same seat chat, the mini app's line no longer in the window: the room says team ...
+    expect(second.sessionId).toBe(first.sessionId);
+    expect(JSON.stringify(second.request.roomContext?.pending)).not.toContain('customer list');
+    expect(second.request.chainOrigin).toBe('team');
+    // ... but the chat's own history still holds the stranger's words.
+    expect(chainOriginOf(second.sessionId)).toBe('stranger');
+  });
+
+  it('keeps an unknown seat chat unproven, not tainted: it can be team again', async () => {
+    const w = world();
+    w.harness.service.post(w.billing.id, w.harness.viewer, {
+      authorId: w.harness.human,
+      text: '@yu good morning',
+    });
+    const first = await w.turnOf('/agents/yu', 1);
+    // A person who is not the owner joins without a word: the room is open, so unknown ...
+    const taylor = w.harness.authors.resolve({
+      kind: 'human',
+      naturalKey: 'user:teammate-account',
+      displayName: 'Taylor',
+    });
+    w.harness.service.addMember(w.billing.id, w.harness.viewer, { authorId: taylor.id });
+    w.harness.service.post(w.billing.id, w.harness.viewer, {
+      authorId: w.harness.human,
+      text: '@yu file the invoice bug',
+    });
+    const unproven = await w.turnOf('/agents/yu', 2);
+    expect(chainOriginOf(unproven.sessionId)).toBe('unknown');
+    // ... and once they leave, having said nothing, the owner's next ask is team on the same chat.
+    w.harness.service.removeMember(w.billing.id, w.harness.viewer, taylor.id);
+    w.harness.service.post(w.billing.id, w.harness.viewer, {
+      authorId: w.harness.human,
+      text: '@yu thanks, and the refund?',
+    });
+    const again = await w.turnOf('/agents/yu', 3);
+    expect(again.sessionId).toBe(first.sessionId);
+    expect(chainOriginOf(again.sessionId)).toBe('team');
   });
 });
 

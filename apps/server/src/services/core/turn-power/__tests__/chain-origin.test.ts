@@ -161,6 +161,17 @@ describe('a room turn', () => {
     expect(chainOriginOf(chat)).toBe('unknown');
   });
 
+  it('a seat chat that ran a stranger turn stays stranger, under its renamed id too', async () => {
+    const placeholder = fresh('bo');
+    const canonical = fresh('bo');
+    noteRoomChainOrigin('turn-s', 'stranger');
+    await run(placeholder, { roomTurn: roomTurnOf('turn-s') });
+    aliasTurnLevel(placeholder, canonical);
+    noteRoomChainOrigin('turn-t', 'team');
+    await run(canonical, { roomTurn: roomTurnOf('turn-t') });
+    expect(chainOriginOf(canonical)).toBe('stranger');
+  });
+
   it("a runner's team note never outranks a stranger's hold on the same turn", async () => {
     const chat = fresh('bo');
     noteRoomChainOrigin('turn-2', 'team');
