@@ -11,7 +11,10 @@
  * @module startup/agent-tool-reach/registry-tool-source
  */
 import { z } from 'zod';
-import type { CapabilityRegistry } from '../../services/core/capabilities/index.js';
+import {
+  CapabilityHoldUnbound,
+  type CapabilityRegistry,
+} from '../../services/core/capabilities/index.js';
 import {
   capabilitiesForMcpServer,
   capabilityMcpInputObject,
@@ -20,7 +23,11 @@ import {
 } from '../../services/core/capabilities/mcp-projection.js';
 import { agentRuntimeCallerFacts } from '../../services/runtimes/connector-mcp/index.js';
 import type { ToolShapes } from '../../services/runtimes/connector-mcp/index.js';
-import type { SourceTool, ToolSource } from '../../services/tools-port/index.js';
+import {
+  ToolCallNotYours,
+  type SourceTool,
+  type ToolSource,
+} from '../../services/tools-port/index.js';
 import type { LoopbackHoldOf } from './loopback-hold.js';
 
 /**
@@ -68,7 +75,7 @@ export function registryToolSource(
       if (!capability) throw new Error(`No in-session tool named ${name}.`);
       const claims = caller.principal.claims;
       if (claims.kind !== 'runtime') throw new Error('A runtime principal is required.');
-      return invokeCapabilityAsMcpResult(
+      const held = invokeCapabilityAsMcpResult(
         registry,
         capability.id,
         input,
@@ -83,6 +90,11 @@ export function registryToolSource(
         holdOf ? await holdOf(caller, signal) : undefined,
         signal
       );
+      // A yes for a call whose binding was revoked while it waited runs nothing (C10-5d).
+      return held.catch((error: unknown) => {
+        if (error instanceof CapabilityHoldUnbound) throw new ToolCallNotYours('a revoked binding');
+        throw error;
+      });
     },
   };
 }

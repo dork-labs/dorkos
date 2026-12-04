@@ -68,7 +68,10 @@ beforeEach(async () => {
     readConfig: () => ({ preset: 'trusted', defaults: { areas: {}, actions: {} } }),
     readAgentPermissions: async () => undefined,
   });
-  source = registryToolSource(registry, loopbackHold(turn.service, approvals));
+  source = registryToolSource(
+    registry,
+    loopbackHold(turn.service, approvals, (p) => turn.service.isPrincipalCurrent(p))
+  );
 });
 
 afterEach(() => {

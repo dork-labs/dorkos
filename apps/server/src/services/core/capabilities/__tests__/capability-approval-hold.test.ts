@@ -374,6 +374,30 @@ describe('capability approval hold (DOR-939)', () => {
     expect(session.eventQueue).toEqual([]);
   });
 
+  it('a call that ends after its answer settles spends no token and runs nothing (C10-5d)', async () => {
+    const input = { name: 'production' };
+    const asked = payloadOf(
+      await invokeCapabilityAsMcpResult(registry, 'gated.destroy', input, { identity: AGENT })
+    );
+    approvals.grant(asked.approvalId as string);
+    const ended = new AbortController();
+    ended.abort();
+    const withToken = { ...input, [APPROVAL_TOKEN_ARGUMENT]: asked.approvalToken };
+
+    await invokeCapabilityAsMcpResult(
+      registry,
+      'gated.destroy',
+      withToken,
+      { identity: AGENT },
+      undefined,
+      ended.signal
+    ).catch(() => undefined);
+    expect(ran).toHaveLength(0);
+    // The token was not spent: a live call with it still runs.
+    await invokeCapabilityAsMcpResult(registry, 'gated.destroy', withToken, { identity: AGENT });
+    expect(ran).toHaveLength(1);
+  });
+
   it('leaves the sessionless poll flow byte-identical (no hold seam)', async () => {
     // The external `/mcp` and HTTP surfaces pass no `hold`, so a fresh destructive
     // call returns the poll payload immediately and pushes nothing onto a session.

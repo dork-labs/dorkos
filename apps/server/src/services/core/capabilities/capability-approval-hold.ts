@@ -113,6 +113,18 @@ export interface CapabilityHoldSession {
 }
 
 /**
+ * A yes landed for a held call whose turn binding is no longer current (revoked, expired, a
+ * new owner): the call resumes nothing and its delivery claim goes back. The loopback turns
+ * this into the tools port's refusal (C10-5d).
+ */
+export class CapabilityHoldUnbound extends Error {
+  constructor() {
+    super('The call’s turn binding is no longer current.');
+    this.name = 'CapabilityHoldUnbound';
+  }
+}
+
+/**
  * Everything an in-session capability call needs to hold on an approval: the
  * approval primitive to wait on, the session to render the inline card into, and
  * the SDK tool-call abort signal.
@@ -132,6 +144,12 @@ export interface CapabilityApprovalHold {
   signal?: AbortSignal;
   /** Override the hold cap (tests). Defaults to {@link CAPABILITY_APPROVAL_HOLD_CAP_MS}. */
   capMs?: number;
+  /**
+   * Whether the call's turn binding is still current, read after a yes and before the call
+   * resumes (the loopback's; C10-5d). A revoke reaches a live turn only at its lease's next
+   * renewal, so a held call checks the binding itself. Absent, nothing is rechecked.
+   */
+  stillBound?: () => boolean;
   /**
    * Whether nobody can answer a card inside the current turn: a scheduled run,
    * a chat binding, a connector event (spec `agent-permissions` D6). Read at
@@ -301,6 +319,7 @@ export async function awaitCapabilityApproval(
 
   let outcome: ApprovalDecisionOutcome = 'timeout';
   let owed = false;
+  let unbound = false;
   try {
     outcome = await hold.approvals.awaitDecision(payload.approvalId, {
       timeoutMs: capMs,
@@ -310,6 +329,9 @@ export async function awaitCapabilityApproval(
     // nothing may resume past it, so the answer is still owed. The caller gets
     // the poll payload and the claim goes back (C10-5c; Security's H1).
     owed = (outcome === 'granted' || outcome === 'denied') && hold.signal?.aborted === true;
+    // A yes for a call whose binding is no longer current resumes nothing (C10-5d).
+    unbound = !owed && outcome === 'granted' && hold.stillBound?.() === false;
+    if (unbound) throw new CapabilityHoldUnbound();
     return owed ? 'timeout' : outcome;
   } finally {
     // An ending this call REPORTS is delivered by its own return value, so the
@@ -323,7 +345,7 @@ export async function awaitCapabilityApproval(
     // and dropped the notice, and no second broadcast was ever coming — so
     // releasing invited a delivery nothing would trigger, while the caller went
     // on to report the ending itself.
-    if (claimed && (outcome === 'timeout' || owed)) {
+    if (claimed && (outcome === 'timeout' || owed || unbound)) {
       hold.approvals.releaseVerdictDelivery(payload.approvalId);
     }
     if (emitted) pushHoldResolved(hold.session, payload.approvalId, outcome);

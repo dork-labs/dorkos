@@ -94,6 +94,8 @@ export interface InSessionSurface {
    * hold; see `awaitCapabilityApproval`.
    */
   unattended?: () => boolean;
+  /** Whether the call's turn binding is still current after a yes (the loopback's; C10-5d). */
+  stillBound?: () => boolean;
 }
 
 /**
@@ -347,6 +349,7 @@ export async function invokeCapabilityAsMcpResult(
           ...(surface.signal ? { signal: surface.signal } : {}),
           ...(surface.capMs !== undefined ? { capMs: surface.capMs } : {}),
           ...(surface.unattended ? { unattended: surface.unattended } : {}),
+          ...(surface.stillBound ? { stillBound: surface.stillBound } : {}),
         };
         return holdAndResume(
           registry,
@@ -459,6 +462,12 @@ async function holdAndResume(
   } catch (err) {
     if (err instanceof CapabilityGateRefusal) return textResult(err.decision.payload);
     if (err instanceof CapabilityToolError) return textResult(err.payload, true);
+    // The call ended after the answer settled, before the gate spent the token (C10-5d): it
+    // ran nothing, so it reports the poll payload and the answer is owed elsewhere.
+    if (hold.signal?.aborted) {
+      hold.approvals.releaseVerdictDelivery(payload.approvalId);
+      return textResult(payload);
+    }
     throw err;
   }
 }

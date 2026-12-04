@@ -7,7 +7,7 @@
  *
  * @module startup/steps/capabilities
  */
-import { loopbackHiddenToolNames } from '../agent-tool-reach/loopback-hidden-tools.js';
+import { runtimeHiddenToolNames } from '../agent-tool-reach/loopback-hidden-tools.js';
 import { agentToolsServer } from '../agent-tool-reach/agent-tools-port.js';
 import { loopbackHold } from '../agent-tool-reach/loopback-hold.js';
 import { offeredAgentToolsReader } from '../agent-tool-reach/offered-agent-tools-reader.js';
@@ -50,7 +50,6 @@ import { agentScopedPrincipals } from '../agent-tool-reach/agent-scoped-principa
 import { nativeToolTurns } from '../agent-tool-reach/native-tool-turns.js';
 import { createConnectorRuntimeMcpServer } from '../../services/connectors/execution/runtime-mcp-server.js';
 import { resolveToolVisibilityFor } from '../../services/runtimes/shared/permission-tool-filter.js';
-import { compactionToolsHiddenFor } from '../../services/session/agent-compaction/compaction-capabilities.js';
 import {
   connectorRuntimeConsumer,
   connectorRuntimeHeaders,
@@ -453,7 +452,9 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
   configureDocFrameSdkProbe(undefined);
   if (connectorRuntimePrincipals) {
     const scopedPrincipals = agentScopedPrincipals(connectorRuntimePrincipals);
-    const loopbackToolHold = loopbackHold(scopedPrincipals, approvalService);
+    const loopbackToolHold = loopbackHold(scopedPrincipals, approvalService, (p) =>
+      connectorRuntimePrincipals.isPrincipalCurrent(p)
+    );
     const agentServerFactory = async (principal: ServerPrincipalProof) => {
       const identity = await scopedPrincipals.identityFor(principal);
       if (!identity) return null;
@@ -465,21 +466,13 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
         { inactive: Boolean(identity.inactive) },
         agentRuntimeCallerFacts(principal, identity)
       );
-      // A runtime that cannot summarize on request is not offered the tool
+      // Converted tools stay off this listener until their C12 step (C9a, C9b),
+      // and a runtime that cannot summarize on request is not offered the tool
       // that asks it to (DOR-2732).
-      const claims = principal.claims;
-      const runtimeCaps =
-        claims.kind === 'runtime'
-          ? runtimeRegistry
-              .listRuntimes()
-              .find((runtime) => runtime.type === claims.runtime)
-              ?.getCapabilities()
-          : undefined;
-      // Converted tools stay off this listener until their C12 step (C9a, C9b).
-      const runtimeHidden = new Set([
-        ...loopbackHiddenToolNames(claims.kind === 'runtime' ? claims.runtime : undefined),
-        ...(runtimeCaps ? compactionToolsHiddenFor(runtimeCaps) : []),
-      ]);
+      const runtimeHidden = runtimeHiddenToolNames(
+        principal.claims,
+        runtimeRegistry.listRuntimes()
+      );
       const hidden = new Set([...visibility.hiddenToolNames, ...runtimeHidden]);
       const wiring = { db, registry: refs.capabilityRegistry!, hold: loopbackToolHold };
       return agentToolsServer(wiring, principal, identity, hidden, runtimeHidden);
