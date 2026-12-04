@@ -271,7 +271,9 @@ function resolveRelativeSubpath(source: string, pluginRoot?: string): string {
  * Deliberately not in `resolveAndValidate`, which `preview()` also calls: the
  * preview backs the marketplace's package DETAIL page, and refusing there would
  * turn one package's bad cron into a page a person cannot open to read about
- * it. Browsing a broken package is fine; installing it is not.
+ * it. Browsing a broken package is fine; installing it is not. (`preview()`
+ * does refuse a too-old DorkOS itself, except for a detail page's
+ * `describeOnly` read, DOR-4254.)
  *
  * What is left in the install half can fail for reasons outside the package's
  * text (npm, the disk, compiling an extension against the dependencies npm

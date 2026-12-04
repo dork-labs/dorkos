@@ -305,7 +305,16 @@ describe('runMarketplaceOutdated', () => {
     expect(out).toContain('Needs a newer DorkOS:');
     expect(out).toContain('0.99.0 needs DorkOS 0.200.0 or newer');
     expect(out).not.toContain('Everything is up to date');
-    expect(out).toContain('1 need a newer DorkOS. Everything else is up to date (1 checked).');
+    expect(out).toContain('1 needs a newer DorkOS. Everything else is up to date (1 checked).');
+  });
+
+  it('claims nothing else is up to date when the only package is held', async () => {
+    serverAnswers([HELD]);
+
+    await runMarketplaceOutdated({ json: false });
+
+    expect(printed(logSpy)).toContain('\n1 needs a newer DorkOS.');
+    expect(printed(logSpy)).not.toContain('up to date');
   });
 
   it('exits 2 on a server error answer', async () => {

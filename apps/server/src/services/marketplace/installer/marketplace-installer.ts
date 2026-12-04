@@ -133,10 +133,20 @@ export interface InstallerDeps {
  * on the concrete {@link MarketplaceInstaller} class.
  */
 export interface InstallerLike {
-  preview(req: InstallRequest): Promise<PreviewResult>;
+  preview(req: InstallRequest, opts?: PreviewOptions): Promise<PreviewResult>;
   install(req: InstallRequest): Promise<InstallResult>;
   update(req: InstallRequest): Promise<InstallResult>;
   resolveLatest(req: InstallRequest, opts: ResolveLatestOptions): Promise<LatestResolution>;
+}
+
+/** Options for {@link MarketplaceInstaller.preview}. */
+export interface PreviewOptions {
+  /**
+   * Describe the package for its detail page rather than ready an install:
+   * one this DorkOS is too old to run is still described, so its page opens
+   * with its README and version. Every install path omits it (DOR-4254).
+   */
+  describeOnly?: boolean;
 }
 
 /** The tuple returned by {@link MarketplaceInstaller.preview}. */
@@ -233,16 +243,17 @@ export class MarketplaceInstaller implements InstallerLike {
    * {@link install} uses.
    *
    * @param req - The install request to preview (never dispatched to a flow).
+   * @param opts - `describeOnly` for a detail page, which skips the DorkOS version refusal.
    * @returns The permission preview, the parsed manifest, and the staged package path.
    * @throws {InvalidPackageError} If the staged package fails validation, or
    *   needs a newer DorkOS than this one.
    */
-  async preview(req: InstallRequest): Promise<PreviewResult> {
+  async preview(req: InstallRequest, opts: PreviewOptions = {}): Promise<PreviewResult> {
     const { manifest, packagePath } = await this.stager.resolveAndValidate(req);
     // A package this DorkOS can't run is refused here too, so every surface
-    // stops before an Install button, a confirm step or an approval card: the
-    // detail page shows the refusal instead (DOR-4254).
-    assertRunsOnThisDorkos(manifest, this.deps.dorkosVersion);
+    // stops before an Install button, a confirm step or an approval card.
+    // Only a detail page's description skips it (DOR-4254).
+    if (!opts.describeOnly) assertRunsOnThisDorkos(manifest, this.deps.dorkosVersion);
     const preview = await this.deps.previewBuilder.build(packagePath, manifest, {
       projectPath: req.projectPath,
     });

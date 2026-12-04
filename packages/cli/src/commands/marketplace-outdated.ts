@@ -191,12 +191,15 @@ export async function runMarketplaceOutdated(args: MarketplaceOutdatedArgs): Pro
     outdated.length > 0 &&
       `${outdated.length} ${outdated.length === 1 ? 'update' : 'updates'} available`,
     unknown.length > 0 && `${unknown.length} could not be checked`,
+    needsNewerDorkos.length > 0 &&
+      `${needsNewerDorkos.length} ${needsNewerDorkos.length === 1 ? 'needs' : 'need'} a newer DorkOS`,
     linked.length > 0 && `${linked.length} linked, not checked`,
-    needsNewerDorkos.length > 0 && `${needsNewerDorkos.length} need a newer DorkOS`,
   ].filter(Boolean);
   const upToDate = current.length - needsNewerDorkos.length;
   const rest =
-    code === OUTDATED_EXIT.current ? ` Everything else is up to date (${upToDate} checked).` : '';
+    code === OUTDATED_EXIT.current && upToDate > 0
+      ? ` Everything else is up to date (${upToDate} checked).`
+      : '';
   const hint =
     outdated.length > 0
       ? ` Run \`dorkos marketplace update --apply${

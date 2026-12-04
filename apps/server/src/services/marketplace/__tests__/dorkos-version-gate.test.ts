@@ -123,6 +123,15 @@ describe('install', () => {
     expect((err as InvalidPackageError).codes).toEqual([NEEDS_NEWER_DORKOS]);
   });
 
+  it('still describes it for its detail page, so the page opens', async () => {
+    const { installer } = buildInstallerForTests(dorkHome, { dorkosVersion: RUNNING });
+    const source = await writePlugin('too-new', '1.0.0', '0.200.0');
+
+    const result = await installer.preview({ name: source }, { describeOnly: true });
+
+    expect(result.manifest.minDorkosVersion).toBe('0.200.0');
+  });
+
   it('puts the sentence in the HTTP refusal a person sees, not a generic "isn\'t valid"', () => {
     const problem = marketplaceProblemOf(
       needsNewerDorkosError({ required: '0.200.0', running: RUNNING })

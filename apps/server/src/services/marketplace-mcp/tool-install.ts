@@ -277,7 +277,7 @@ export function createInstallHandler(deps: MarketplaceMcpDeps) {
         return errorContent(err, 'CONFLICT', { conflicts: err.conflicts });
       }
       if (err instanceof InvalidPackageError) {
-        return errorContent(err, 'INVALID_PACKAGE', { errors: err.errors });
+        return errorContent(err, 'INVALID_PACKAGE', { errors: err.errors, codes: err.codes });
       }
       return errorContent(err, 'INSTALL_FAILED');
     }

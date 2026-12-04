@@ -73,9 +73,9 @@ function knownProblem(err: unknown): Problem | null {
     return problemBody('invalid_request', {
       // A package that needs a newer DorkOS is valid; the refusal is the one
       // sentence a person needs, so it is the detail every surface shows (DOR-4254).
-      detail: err.codes.includes(NEEDS_NEWER_DORKOS)
-        ? err.errors[0]!
-        : "That package isn't valid. `errors` lists what failed.",
+      detail:
+        err.errors[err.codes.indexOf(NEEDS_NEWER_DORKOS)] ??
+        "That package isn't valid. `errors` lists what failed.",
       extensions: { errors: err.errors, ...(err.codes.length > 0 ? { codes: err.codes } : {}) },
     });
   }
