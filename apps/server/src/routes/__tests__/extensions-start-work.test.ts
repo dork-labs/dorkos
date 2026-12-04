@@ -7,7 +7,7 @@
  * Every person-bar case carries the residual the bar documents: with Require
  * login off, a local caller that does not name itself an agent passes.
  */
-import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vitest';
+import { describe, it, expect, vi, onTestFinished, beforeEach, afterEach, afterAll } from 'vitest';
 
 const state = vi.hoisted(() => ({ authEnabled: false }));
 
@@ -41,7 +41,10 @@ import type { ProjectInfo } from '@dorkos/extension-api/server';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import { createExtensionsRoutes } from '../extensions.js';
-import { SessionStartedByStore } from '../../services/session/origin/session-started-by-store.js';
+import {
+  onSessionStartRecorded,
+  SessionStartedByStore,
+} from '../../services/session/origin/session-started-by-store.js';
 import { StartWorkService, setStartWorkService } from '../../services/extensions/start-work.js';
 
 const target = swappableServer();
@@ -65,6 +68,7 @@ const DORKOS: ProjectInfo = {
 };
 
 let store: SessionStartedByStore;
+let db: ReturnType<typeof createTestDb>;
 let record: RunRecord;
 /** Every start the turn port was asked for. */
 let launches: StartTurnInput[];
@@ -74,7 +78,7 @@ let statusOf: Record<string, string>;
 let pausedFolder: string | undefined;
 
 beforeEach(() => {
-  const db = createTestDb();
+  db = createTestDb();
   pausedFolder = undefined;
   record = createRunRecord(db, {
     epoch: '01BOOTEPOCHROUTESTART00000',
@@ -87,14 +91,14 @@ beforeEach(() => {
   });
   launches = [];
   const start = record.port.start.bind(record.port);
-  vi.spyOn(record.port, 'start').mockImplementation((input) => {
+  vi.spyOn(record.port, 'start').mockImplementation((input, opts) => {
     launches.push(input);
-    return start(input);
+    return start(input, opts);
   });
   state.authEnabled = false;
   signedInUser = undefined;
   statusOf = { hello: 'compiled', off: 'disabled' };
-  store = new SessionStartedByStore(createTestDb());
+  store = new SessionStartedByStore(db);
   setStartWorkService(
     new StartWorkService({
       port: () => record.port,
@@ -144,16 +148,31 @@ beforeEach(() => {
 
 afterEach(() => {
   setStartWorkService(undefined);
+  db.$client.close();
 });
 
 describe('POST /api/extensions/:id/start-work', () => {
   it('starts one chat for a person and answers its id', async () => {
+    const announced = vi.fn((start: { sessionId: string }) => {
+      const [run] = record.port.list(start.sessionId);
+      return {
+        committed: !db.$client.inTransaction,
+        status: run?.status,
+        effects: run && record.effects.listForRun(run.id).map((effect) => effect.kind),
+      };
+    });
+    onTestFinished(onSessionStartRecorded(announced));
     const res = await request(server)
       .post('/api/extensions/hello/start-work')
       .set('Origin', TRUSTED_ORIGIN)
       .send(BODY);
 
     expect(res.status).toBe(200);
+    expect(announced).toHaveReturnedWith({
+      committed: true,
+      status: 'queued',
+      effects: ['start_turn'],
+    });
     expect(res.body).toEqual({ sessionId: expect.any(String) });
     expect(launches).toHaveLength(1);
     expect(launches[0]!.cwd).toBe('/repos/dorkos');
@@ -162,6 +181,57 @@ describe('POST /api/extensions/:id/start-work', () => {
       extensionId: 'hello',
       reason: BODY.reason,
     });
+  });
+
+  it('reuses a keyed extension start without a second starter announcement', async () => {
+    const res = await request(server).post('/api/extensions/hello/start-work').send(BODY);
+    expect(res.status).toBe(200);
+    const sessionId = crypto.randomUUID();
+    const starter = { ...store.get(res.body.sessionId)!, sessionId, kind: 'extension' } as const;
+    const sourceRef = `start-work:${sessionId}`;
+    const input = { ...launches[0]!, sessionId, sourceRef, startKey: sourceRef };
+    const announced = vi.fn();
+    onTestFinished(onSessionStartRecorded(announced));
+    const enqueue = () =>
+      store.enqueueExtension(
+        starter,
+        (recordExtensionStarter) => record.port.start(input, { recordExtensionStarter }).runId
+      );
+
+    const runId = enqueue();
+    expect(enqueue()).toBe(runId);
+    expect(record.port.list(sessionId)).toHaveLength(1);
+    expect(announced).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['insert', 'commit'])('keeps no work if the outbox %s fails', async (phase) => {
+    if (phase === 'insert') {
+      db.$client.exec(`
+        CREATE TEMP TRIGGER refuse_start BEFORE INSERT ON turn_effects
+        BEGIN SELECT RAISE(ABORT, 'Fixture outbox failure'); END
+      `);
+    } else {
+      // Every write succeeds. Only the outermost COMMIT sees the missing parent.
+      db.$client.exec(`
+        CREATE TEMP TABLE parent (id INTEGER PRIMARY KEY);
+        CREATE TEMP TABLE child (id REFERENCES parent(id) DEFERRABLE INITIALLY DEFERRED);
+        CREATE TEMP TRIGGER refuse_commit AFTER INSERT ON turn_effects
+        BEGIN INSERT INTO child VALUES (1); END
+      `);
+    }
+    const created = vi.spyOn(record.store, 'create');
+    const announced = vi.fn();
+    onTestFinished(onSessionStartRecorded(announced));
+    const res = await request(server).post('/api/extensions/hello/start-work').send(BODY);
+    expect(res.status).toBe(500);
+    expect(launches).toHaveLength(1);
+    const { sessionId } = launches[0]!;
+    expect(store.get(sessionId)).toBeNull();
+    expect(record.port.list(sessionId)).toEqual([]);
+    expect(db.$client.prepare('SELECT COUNT(*) FROM turn_effects').pluck().get()).toBe(0);
+    expect(created).toHaveReturnedTimes(1);
+    expect(record.port.wordsOf(created.mock.results[0]!.value)).toBeUndefined();
+    expect(announced).not.toHaveBeenCalled();
   });
 
   it('holds a chat an extension starts to the runtime default from the network, and not from here', async () => {

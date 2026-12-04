@@ -166,8 +166,8 @@ beforeEach(() => {
   });
   launches = [];
   const start = record.port.start.bind(record.port);
-  vi.spyOn(record.port, 'start').mockImplementation((input) => {
-    const answer = start(input);
+  vi.spyOn(record.port, 'start').mockImplementation((input, opts) => {
+    const answer = start(input, opts);
     launches.push({ ...input, runId: answer.runId });
     return answer;
   });
