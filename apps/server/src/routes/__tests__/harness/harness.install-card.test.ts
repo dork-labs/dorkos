@@ -23,7 +23,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import '../../../services/core/agent-identity/__tests__/wire-test-facts.js';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { UserConfigSchema, type UserConfig } from '@dorkos/shared/config-schema';
+import { configManager } from '../../../services/core/config-manager.js';
 import { runAutoProjection } from '../../../services/harness/auto-project.js';
 import {
   projectLockQueueDepth,
@@ -45,33 +45,14 @@ import {
   useHarnessRoutes,
 } from './harness.fixtures.js';
 
-/**
- * The config store both halves read: the install trigger through
- * `configManager`, and the space side's consent writes through
- * {@link wireTestConsent}, so a yes or a no recorded by the card is what the
- * install's second pass reads back.
- */
-const consent: { harness: UserConfig['harness']; permissions: UserConfig['permissions'] } = {
-  harness: UserConfigSchema.shape.harness.parse(undefined),
-  permissions: UserConfigSchema.shape.permissions.parse(undefined),
-};
+// A real config store in a folder of its own: the install trigger reads
+// `harness.autoSync` and the decisions from it, and the space side's consent
+// writes land in it, so a yes or a no recorded by the card is what the
+// install's second pass reads back.
+useHarnessRoutes({ realConfig: true });
 
-vi.mock('../../../services/core/config-manager.js', () => ({
-  configManager: {
-    get: (key: string) => {
-      if (key === 'auth') return { enabled: false };
-      if (key === 'runtimes') return { default: 'claude-code' };
-      if (key === 'harness') return { ...consent.harness, autoSync: true };
-      if (key === 'permissions') return consent.permissions;
-      throw new Error(`unexpected config read: ${key}`);
-    },
-    set: (key: string) => {
-      throw new Error(`unexpected config write: ${key}`);
-    },
-  },
-}));
-
-useHarnessRoutes();
+/** The stored hook decisions, as the install's second pass reads them. */
+const stored = () => configManager.get('harness');
 
 /** The shipped poll interval, restored after the suite speeds it up. */
 const DEFAULT_POLL_MS = cardInternal.pollIntervalMs;
@@ -159,11 +140,11 @@ async function syncWhileCardIsOpen(repo: string): Promise<void> {
 }
 
 describe('Sync now while an install’s hook card waits (DOR-3436)', () => {
-  beforeAll(() => wireTestConsent(consent));
+  beforeAll(() => wireTestConsent());
 
   beforeEach(() => {
     cardInternal.pollIntervalMs = 5;
-    consent.harness = UserConfigSchema.shape.harness.parse(undefined);
+    configManager.set('harness', { ...stored(), approvedHooks: [], refusedHooks: [] });
   });
 
   afterEach(() => {
@@ -185,7 +166,7 @@ describe('Sync now while an install’s hook card waits (DOR-3436)', () => {
       await install;
 
       expect(readFileSync(codexHooks(repo), 'utf8')).toContain('echo acme');
-      expect(consent.harness.approvedHooks).toHaveLength(1);
+      expect(stored().approvedHooks).toHaveLength(1);
       expect(projectLockQueueDepth(repo)).toBe(0);
     }
   );
@@ -200,8 +181,8 @@ describe('Sync now while an install’s hook card waits (DOR-3436)', () => {
     await install;
 
     expect(existsSync(codexHooks(repo))).toBe(false);
-    expect(consent.harness.refusedHooks).toHaveLength(1);
-    expect(consent.harness.approvedHooks).toHaveLength(0);
+    expect(stored().refusedHooks).toHaveLength(1);
+    expect(stored().approvedHooks).toHaveLength(0);
     expect(projectLockQueueDepth(repo)).toBe(0);
   });
 
@@ -221,8 +202,8 @@ describe('Sync now while an install’s hook card waits (DOR-3436)', () => {
 
       // Nobody decided, so nobody said no: nothing is recorded either way.
       expect(existsSync(codexHooks(repo))).toBe(false);
-      expect(consent.harness.refusedHooks).toHaveLength(0);
-      expect(consent.harness.approvedHooks).toHaveLength(0);
+      expect(stored().refusedHooks).toHaveLength(0);
+      expect(stored().approvedHooks).toHaveLength(0);
 
       // The card Sync now raises here never gets an answer; end it so its wait
       // does not outlive the case.
