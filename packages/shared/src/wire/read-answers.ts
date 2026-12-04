@@ -165,10 +165,20 @@ export const RemoteHistoryMessageSchema = HistoryMessageSchema.pick({
   messageType: true,
   commandName: true,
   commandArgs: true,
-}).extend({
-  toolCalls: RemoteToolCallsSchema.optional(),
-  parts: RemotePartsSchema.optional(),
-});
+})
+  .extend({
+    toolCalls: RemoteToolCallsSchema.optional(),
+    parts: RemotePartsSchema.optional(),
+  })
+  .transform((message) => {
+    if (
+      message.role !== 'user' ||
+      (message.messageType !== 'local_command_output' && message.messageType !== 'compaction')
+    )
+      return message;
+    const { messageType: _messageType, ...rest } = message;
+    return rest;
+  });
 
 /** See {@link RemoteHistoryMessageSchema}. */
 export type RemoteHistoryMessage = z.infer<typeof RemoteHistoryMessageSchema>;
