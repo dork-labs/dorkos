@@ -13,12 +13,11 @@ import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { initBoundary } from '../../../lib/boundary.js';
-import { InvalidPackageError } from '../installer/errors.js';
+import { InvalidPackageError, NEEDS_NEWER_DORKOS } from '../installer/errors.js';
 import { compareVersions } from '../flows/update-compare.js';
 import { createInstallHandler } from '../../marketplace-mcp/tool-install.js';
 import type { MarketplaceMcpDeps } from '../../marketplace-mcp/marketplace-mcp-tools.js';
 import type { ConfirmationProvider } from '../../marketplace-mcp/confirmation-provider.js';
-import { NEEDS_NEWER_DORKOS } from '../lib/dorkos-compat.js';
 import { buildInstallerForTests } from './installer-harness.js';
 
 /** The DorkOS these tests pretend to run. */

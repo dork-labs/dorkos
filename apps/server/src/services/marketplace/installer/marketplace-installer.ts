@@ -46,7 +46,7 @@ import type { UninstallFlow } from '../flows/uninstall/uninstall.js';
 import { readInstallMetadata } from '../installed-metadata.js';
 import { recordPackageChange, type PackageVersionFacts } from '../lib/record-package-change.js';
 import { locateInstallRoot } from '../lib/locate-install.js';
-import { needsNewerDorkos, type NeedsNewerDorkos } from '../lib/dorkos-compat.js';
+import { needsNewerDorkos } from '../lib/dorkos-compat.js';
 import {
   hostOf,
   resolvedFromSourceKey,
@@ -61,6 +61,7 @@ import type {
   PermissionPreview,
   ResolveLatestOptions,
 } from '../types.js';
+import type { NeedsNewerDorkos } from './errors.js';
 import { InstallDispatcher } from './install-dispatch.js';
 import { buildResolverInput, PackageStager } from './staging.js';
 import { InstallUpdater } from './update.js';

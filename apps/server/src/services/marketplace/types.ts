@@ -14,7 +14,7 @@ import type {
 } from '@dorkos/marketplace';
 import type { NpmDependency } from './lib/npm-dependencies.js';
 import type { DisclosedEffects } from './preview/disclosed-effects.js';
-import type { NeedsNewerDorkos } from './lib/dorkos-compat.js';
+import type { NeedsNewerDorkos } from './installer/errors.js';
 import type { PackageFileNotice } from '@dorkos/shared/marketplace-schemas';
 import type { InstalledFiles, RecordSource } from './lib/records/installed-files.js';
 

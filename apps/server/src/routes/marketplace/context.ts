@@ -14,7 +14,7 @@ import {
   type ApprovedPackage,
 } from '../../services/marketplace/consent/global-plugin-consent.js';
 import { packageContentHash } from '../../services/marketplace/lib/content-hash.js';
-import { needsNewerDorkosError } from '../../services/marketplace/lib/dorkos-compat.js';
+import { needsNewerDorkosError } from '../../services/marketplace/installer/errors.js';
 import { disclosesAnything, type DisclosedEffects } from '@dorkos/shared/marketplace-schemas';
 import type { ConfirmationRequest } from '../../services/marketplace-mcp/confirmation-provider.js';
 import { computeTargetDir } from '../../services/marketplace/flows/install-agent.js';

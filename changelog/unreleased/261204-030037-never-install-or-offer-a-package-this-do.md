@@ -1,6 +1,7 @@
 ---
 covers:
   - 'fix(marketplace): never install or offer a package this DorkOS is too old to run (DOR-4254)'
+  - "refactor(marketplace): raise the DorkOS version refusal from the installer's errors (DOR-4254)"
 ---
 
 ### Fixed

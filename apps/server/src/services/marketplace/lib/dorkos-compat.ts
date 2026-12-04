@@ -8,18 +8,7 @@
 import { lt as semverLt, valid as semverValid } from 'semver';
 import type { MarketplacePackageManifest } from '@dorkos/marketplace';
 import { IS_DEV_BUILD, SERVER_VERSION } from '../../../lib/version.js';
-import { InvalidPackageError } from '../installer/errors.js';
-
-/** The validator-style code on a refusal for a DorkOS that is too old. */
-export const NEEDS_NEWER_DORKOS = 'NEEDS_NEWER_DORKOS';
-
-/** A package's minimum DorkOS version, and the older one running here. */
-export interface NeedsNewerDorkos {
-  /** The version the package's `minDorkosVersion` names. */
-  required: string;
-  /** The version this computer runs. */
-  running: string;
-}
+import { needsNewerDorkosError, type NeedsNewerDorkos } from '../installer/errors.js';
 
 /**
  * The DorkOS version installs are checked against: this build's version, or
@@ -51,27 +40,11 @@ export function needsNewerDorkos(
 }
 
 /**
- * The install refusal for a too-old DorkOS, naming both versions.
- *
- * @param needs - The two versions.
- * @returns An {@link InvalidPackageError} with code {@link NEEDS_NEWER_DORKOS}.
- */
-export function needsNewerDorkosError(needs: NeedsNewerDorkos): InvalidPackageError {
-  return new InvalidPackageError(
-    [
-      `This package needs DorkOS ${needs.required} or newer, and this computer has ` +
-        `${needs.running}. Update DorkOS, then try again.`,
-    ],
-    [NEEDS_NEWER_DORKOS]
-  );
-}
-
-/**
  * Refuse a package that needs a newer DorkOS than the one running.
  *
  * @param manifest - The package's manifest.
  * @param running - This computer's DorkOS version; `undefined` skips the check.
- * @throws {InvalidPackageError} With code {@link NEEDS_NEWER_DORKOS}, naming both versions.
+ * @throws {InvalidPackageError} With code `NEEDS_NEWER_DORKOS`, naming both versions.
  */
 export function assertRunsOnThisDorkos(
   manifest: Pick<MarketplacePackageManifest, 'minDorkosVersion'>,

@@ -33,9 +33,9 @@ import {
   ConflictError,
   DisclosureChangedError,
   InvalidPackageError,
+  needsNewerDorkosError,
 } from '../marketplace/installer/errors.js';
 import { disclosedEffectsOf } from '../marketplace/preview/disclosed-effects.js';
-import { needsNewerDorkosError } from '../marketplace/lib/dorkos-compat.js';
 import type { InstallResult } from '../marketplace/types.js';
 import { BoundaryError, validateBoundary } from '../../lib/boundary.js';
 
