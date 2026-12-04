@@ -8,7 +8,7 @@ import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { createSessionRoomTurnRunner } from '../room-turn-runner.js';
 import type { RoomTurnDoor } from '../turn-door/door.js';
-import type { ChainOrigin } from '@dorkos/shared/chain-origin';
+import type { ChainOrigin } from '@dorkos/shared/turn-start-carries';
 import { chainOriginOf, resetChainOrigins } from '../../core/turn-power/turn-start-marks.js';
 import { recordTurnLevels } from '../../core/turn-power/turn-levels.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../runtimes/claude-code/runtime-constants.js';

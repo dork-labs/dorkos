@@ -7,7 +7,7 @@
 import type { RoomContextData } from '@dorkos/shared/additional-context';
 import type { RoomEntry, RoomEntryReaction } from '@dorkos/shared/room-schemas';
 import type { AuthorRegistry } from '../author-registry.js';
-import type { ChainOrigin } from '@dorkos/shared/chain-origin';
+import type { ChainOrigin } from '@dorkos/shared/turn-start-carries';
 import { chainOriginForEntries, roomOpenToOutsiders, type RoomReachDeps } from './chain-origin.js';
 import {
   answersOutsideWords,

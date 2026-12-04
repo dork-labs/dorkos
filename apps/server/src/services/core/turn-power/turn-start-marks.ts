@@ -12,7 +12,7 @@
  * @module services/core/turn-power/turn-start-marks
  */
 import type { AgentRuntime, MessageOpts, TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
-import { strictestOrigin, type ChainOrigin } from '@dorkos/shared/chain-origin';
+import { strictestOrigin, type ChainOrigin } from '@dorkos/shared/turn-start-carries';
 import { ceilingHoldsForOutsider } from '@dorkos/shared/permission-semantics';
 import { primaryOf } from '../../session/resolution/session-key-registry.js';
 import { isOwnersCleanTurn } from './held-chat-mark.js';

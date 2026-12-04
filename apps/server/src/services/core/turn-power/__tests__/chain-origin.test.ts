@@ -19,7 +19,7 @@ import {
 } from '../turn-levels.js';
 import { noteOwnersCleanSend, resetHeldChatMarks } from '../held-chat-mark.js';
 import { resetLiveOutsiderTurns } from '../live-outsider-turns.js';
-import { strictestOrigin } from '@dorkos/shared/chain-origin';
+import { strictestOrigin } from '@dorkos/shared/turn-start-carries';
 import { chainOriginOf, noteRoomChainOrigin, resetChainOrigins } from '../turn-start-marks.js';
 
 /** A runtime wrapped the way the registry wraps every runtime. */

@@ -12,7 +12,7 @@
  *
  * @module server/services/rooms/limits/chain-origin
  */
-import { strictestOrigin, type ChainOrigin } from '@dorkos/shared/chain-origin';
+import { strictestOrigin, type ChainOrigin } from '@dorkos/shared/turn-start-carries';
 import type { RoomMember } from '@dorkos/shared/room-schemas';
 import { authorOrigin, type AuthorRegistry } from '../author-registry.js';
 import { entriesHoldOutsideWords, type ReadEntry } from './turn-ceiling.js';

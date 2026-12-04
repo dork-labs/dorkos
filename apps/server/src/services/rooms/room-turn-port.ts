@@ -16,7 +16,7 @@
  * @module server/services/rooms/room-turn-port
  */
 import type { TurnFailure } from './turn-guards/turn-waits.js';
-import type { ChainOrigin } from '@dorkos/shared/chain-origin';
+import type { ChainOrigin } from '@dorkos/shared/turn-start-carries';
 import type {
   DirectoryGrant,
   TurnPermissionCeiling,
