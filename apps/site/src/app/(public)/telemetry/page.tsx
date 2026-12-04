@@ -5,7 +5,7 @@ import { siteConfig } from '@/config/site';
 import { rssFeedAlternateTypes, twitterFromOpenGraph } from '@/lib/metadata';
 
 const description =
-  'Exactly what the anonymous DorkOS heartbeat sends, how to turn it off, and our anonymous-by-default promise.';
+  'Exactly what DorkOS can send, word for word: off until you turn it on today, how to turn it off, and what changes next.';
 
 export const metadata: Metadata = {
   title: 'Telemetry',
@@ -30,19 +30,53 @@ const HEARTBEAT_PAYLOAD = `{
   "counts": { "agents": 4, "tasks": 2, "relayAdapters": 1 }
 }`;
 
+/**
+ * The planned per-build defaults (ADR 261122-133041, proposed), not yet built. "Today"
+ * must match `packages/shared/src/telemetry-consent.ts`; change both together.
+ */
+const COMING_DEFAULTS = [
+  {
+    build: 'Mac app, or the Windows app (alpha)',
+    today: 'Off until you say yes',
+    next: 'On, once the app has shown you a card that explains it',
+  },
+  {
+    build: 'npm (npx dorkos, or npm install -g dorkos)',
+    today: 'Off until you say yes',
+    next: 'On, after a notice in your terminal. Sending starts the next time DorkOS starts',
+  },
+  {
+    build: 'The official Docker image',
+    today: 'Off until you say yes',
+    next: 'On, after the same notice in the container log. Sending starts on the next start',
+  },
+  {
+    build: 'Built from source: a git checkout, a fork, or an image built from the code',
+    today: 'Off until you say yes',
+    next: 'Off until you say yes, as today',
+  },
+];
+
 export default function TelemetryPage() {
   return (
     <main className="mx-auto max-w-3xl px-6 pt-32 pb-24">
       <article className="space-y-8">
         <header className="space-y-2">
           <h1 className="text-charcoal font-mono text-3xl font-bold">Telemetry</h1>
-          <p className="text-warm-gray text-lg">Last updated: November 21, 2026</p>
+          <p className="text-warm-gray text-lg">Last updated: December 2, 2026</p>
           <p className="text-warm-gray leading-relaxed">
-            DorkOS is made by {company.legalName}. It sends us no usage data unless you turn it on.
-            If you choose to help, you can share a little anonymous data so we can see roughly how
-            many people run it. It is anonymous, not personal: no prompts, no code, no file paths,
-            no chat content, ever. This page shows the exact data, word for word, and how to switch
-            it on or off.
+            DorkOS is made by {company.legalName}. Today it sends us no usage data unless you turn
+            it on. If you choose to help, you can share a little anonymous data so we can see
+            roughly how many people run it. It is anonymous, not personal: no prompts, no code, no
+            file paths, no chat content, ever. This page shows the exact data, word for word, and
+            how to switch it on or off.
+          </p>
+          <p className="text-warm-gray leading-relaxed">
+            That default is going to change for the builds we publish. Nothing has changed yet.{' '}
+            <a href="#coming-soon" className="text-charcoal hover:text-brand-orange underline">
+              Coming soon
+            </a>{' '}
+            explains what will.
           </p>
         </header>
 
@@ -51,11 +85,16 @@ export default function TelemetryPage() {
           <ul className="text-warm-gray ml-5 list-disc space-y-1.5 leading-relaxed">
             <li>
               Three anonymous things you can switch on: a daily heartbeat, marketplace install
-              counts, and a few named feature-usage events. All are off until you do.
+              counts, and a few named feature-usage events. Today all are off until you do.
             </li>
             <li>
-              The first time you run DorkOS, it shows you a notice with the payload below. If you do
-              nothing, no usage data is ever sent.
+              The first time you run DorkOS, it shows you a notice with the payload below. Today, if
+              you do nothing, no usage data is sent.
+            </li>
+            <li>
+              Coming soon: the Mac app, the Windows alpha, npm and the official Docker image will
+              share the three anonymous counts by default, after telling you first (or asking first,
+              in the EU, EEA, UK and Switzerland). Builds from source stay off.
             </li>
             <li>It is anonymous. No prompts, no code, no file paths, no chat content, ever.</li>
             <li>
@@ -136,11 +175,11 @@ export default function TelemetryPage() {
           </h2>
           <p className="text-warm-gray leading-relaxed">
             The very first time DorkOS starts, it prints a plain notice in its log: what it could
-            share, a link to this page, and how to turn it on. No usage data is sent on that run, or
-            on any run, until you say yes. On top of that, the code holds the three anonymous
-            channels shut until the notice has actually been shown, so none of them can send before
-            you have seen what it covers. Crash reports and AI run summaries send only after you
-            turn them on.
+            share, a link to this page, and how to turn it on. Today no usage data is sent on that
+            run, or on any run, until you say yes. On top of that, the code holds the three
+            anonymous channels shut until the notice has actually been shown, so none of them can
+            send before you have seen what it covers. Crash reports and AI run summaries send only
+            after you turn them on.
           </p>
         </section>
 
@@ -254,15 +293,22 @@ export default function TelemetryPage() {
 
         <section className="space-y-4">
           <h2 className="text-charcoal font-mono text-xl font-semibold">
-            Linking analytics to your account (a separate opt-in)
+            Linking analytics to your account (today, a separate opt-in)
           </h2>
           <p className="text-warm-gray leading-relaxed">
-            When you link DorkOS to a DorkOS account, a checkbox lets you tie this install’s usage
-            data to that account. It is off by default and saved as{' '}
+            Today, when you link DorkOS to a DorkOS account, a checkbox lets you tie this install’s
+            usage data to that account. It is off by default and saved as{' '}
             <span className="font-mono">telemetry.linkAnalyticsToAccount</span>. If you tick it,
             DorkOS sends this install’s random id with the link request. Our analytics then treats
             your install, your account, and your signed-in visits to dorkos.ai (if you allow
             analytics cookies there) as one record. That record is no longer anonymous to us.
+          </p>
+          <p className="text-warm-gray leading-relaxed">
+            On the builds we publish this will change: see{' '}
+            <a href="#coming-soon" className="text-charcoal hover:text-brand-orange underline">
+              Coming soon
+            </a>
+            .
           </p>
         </section>
 
@@ -315,7 +361,7 @@ export default function TelemetryPage() {
           </pre>
           <p className="text-warm-gray leading-relaxed">
             Set a value to <span className="font-mono">true</span> to turn a channel on, or{' '}
-            <span className="font-mono">false</span> to turn it off. Every channel defaults to{' '}
+            <span className="font-mono">false</span> to turn it off. Today every channel defaults to{' '}
             <span className="font-mono">false</span>.
           </p>
         </section>
@@ -365,17 +411,99 @@ export default function TelemetryPage() {
           </p>
         </section>
 
-        <section className="space-y-4">
+        <section id="coming-soon" className="scroll-mt-32 space-y-4">
           <h2 className="text-charcoal font-mono text-xl font-semibold">
-            Why anonymous by default
+            Coming soon: new defaults for the builds we publish
           </h2>
           <p className="text-warm-gray leading-relaxed">
-            An anonymous count that cannot be traced to you is the norm for developer tools, from
-            Next.js to VS Code to Homebrew, and it is the only way a small team can tell whether
-            people are actually using what it builds. We keep it genuinely anonymous, we show you
-            the whole payload, and we make turning it off a one-liner. Your code and your chats
-            never reach us as telemetry. They go to the AI service your agents use, and to us only
-            if you include them in feedback.
+            We plan to change the default for the builds we publish. This is not in any release yet.
+            Until it is, everything above holds: nothing sends until you say yes. Here is what each
+            kind of install does today, and what it will do:
+          </p>
+          <div className="border-warm-gray-light/30 overflow-x-auto rounded-xl border">
+            <table className="w-full min-w-[36rem] border-collapse text-left text-sm">
+              <caption className="sr-only">
+                The anonymous counts by kind of install: the default today and the coming default
+              </caption>
+              <thead>
+                <tr className="border-warm-gray-light/30 border-b bg-black/[0.03]">
+                  <th scope="col" className="text-charcoal p-3 font-semibold">
+                    How you got DorkOS
+                  </th>
+                  <th scope="col" className="text-charcoal p-3 font-semibold">
+                    Today
+                  </th>
+                  <th scope="col" className="text-charcoal p-3 font-semibold">
+                    Coming soon
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {COMING_DEFAULTS.map((row) => (
+                  <tr key={row.build} className="border-warm-gray-light/30 border-b last:border-0">
+                    <th scope="row" className="text-charcoal p-3 align-top font-medium">
+                      {row.build}
+                    </th>
+                    <td className="text-warm-gray p-3 align-top">{row.today}</td>
+                    <td className="text-warm-gray p-3 align-top">{row.next}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <ul className="text-warm-gray ml-5 list-disc space-y-1.5 leading-relaxed">
+            <li>
+              The change covers the three anonymous counts and the account link: the heartbeat,
+              install counts, feature-usage events, and linking them to your DorkOS account. Crash
+              reports and AI run summaries stay off until you turn them on.
+            </li>
+            <li>
+              In the EU, the EEA, the UK and Switzerland, the card will ask rather than tell. It
+              will have two equal buttons, and nothing sends until you press one. DorkOS will guess
+              your region from the language and time zone settings on your computer and in your
+              browser, never from your IP address. If it cannot tell, you get the choice too.
+            </li>
+            <li>
+              A server with no browser open decides from its own settings. Most containers report a
+              time zone like <span className="font-mono">UTC</span>, which names no region, so most
+              Docker installs will wait for a choice. An image that installs DorkOS from npm counts
+              as npm.
+            </li>
+            <li>
+              A <span className="font-mono">dorkos start</span> with no terminal (no TTY), such as a
+              background service or most images built on npm, sends nothing until a later start in a
+              terminal prints the notice, or the card shows in the app. The official Docker image
+              keeps its own rule: the notice in the container log counts.
+            </li>
+            <li>
+              If this install is linked to a DorkOS account, your counts will be linked to that
+              account while sharing is on, with no second switch. The card will say so. The link
+              uses a random account id, never your name or email. If your settings already have
+              account linking off (the default today), it stays off, and the card shows it
+              unchecked. Unlinking stops new links, but it does not undo an earlier one until a way
+              to forget this install exists.
+            </li>
+            <li>
+              A choice you already made is kept. If you said no, you stay off. An upgrade never
+              changes your answer. If you never answered, you will see the new notice or card first;
+              outside the EU, EEA, UK and Switzerland, sharing then starts.
+            </li>
+            <li>
+              The off switches for the counts always win, on every build:{' '}
+              <span className="font-mono">DO_NOT_TRACK=1</span>,{' '}
+              <span className="font-mono">DORKOS_TELEMETRY_DISABLED=1</span>,{' '}
+              <span className="font-mono">dorkos telemetry disable</span>, and the Privacy and Data
+              tab in settings.
+            </li>
+            <li>None of it will ever carry your prompts, code, files or chats.</li>
+          </ul>
+          <p className="text-warm-gray leading-relaxed">
+            Why the change: with everything off by default, only a handful of installs report. We
+            cannot tell how many people use DorkOS each week, or whether they get to a first reply
+            from an agent. Builds from source stay off, because the people who build from source
+            often read the code before they trust it, and forks and test setups would muddy the
+            counts. Your code and your chats never reach us as telemetry. They go to the AI service
+            your agents use, and to us only if you include them in feedback.
           </p>
         </section>
 
