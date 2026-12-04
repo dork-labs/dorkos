@@ -235,6 +235,22 @@ describe('a plugin-carried extension approval across the plugin lifecycle', () =
       expect(stored.value.approvedSources?.flow).toEqual(before);
     });
 
+    it('keeps a person’s choice made between the move and the rollback', async () => {
+      const { installer } = await installAndApprove(['flow']);
+      vi.spyOn(manager, 'enable').mockImplementationOnce(async () => {
+        // The person withdraws the approval while the update is still landing.
+        stored.value = { ...stored.value, approvedToRun: [], approvedSources: {} };
+        throw new Error('enable failed');
+      });
+
+      await expect(
+        approvedUpdate(installer, await writeVersion('2.0.0', ['flow']))
+      ).rejects.toThrow('enable failed');
+
+      expect(stored.value.approvedSources?.flow).toBeUndefined();
+      expect(stored.value.approvedToRun).not.toContain('flow');
+    });
+
     it('ignores a plan that did not come from the update', async () => {
       const { installer, installRoot } = await installAndApprove(['flow']);
       const source = stored.value.approvedSources!.flow!;

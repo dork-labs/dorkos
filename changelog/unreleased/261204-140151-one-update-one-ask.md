@@ -2,7 +2,6 @@
 covers:
   - 'fix(marketplace): one plugin update asks once, not twice (DOR-4987)'
   - "fix(marketplace): hold a carried pin to the approved package's bytes, and undo it on rollback (DOR-4987)"
-  - "fix(marketplace): hold a carried pin to the approved package's bytes, and undo it on rollback (DOR-4987)"
 ---
 
 ### Changed
