@@ -29,6 +29,23 @@ const MAX_ERROR_CODE_LEN = 64;
 const MAX_VERSION_LEN = 32;
 
 /**
+ * Marks a `packageName` or `marketplace` sent as a hash rather than as written.
+ *
+ * Only names from the public marketplaces DorkOS ships with (matched by name
+ * and address) are sent as written. A name from any other marketplace, or from
+ * a package installed by direct link, can say what a person or company is
+ * building, so the sender replaces it with this prefix and the first
+ * {@link HASHED_INSTALL_NAME_HEX_LENGTH} hex characters of its SHA-256
+ * (DOR-4993). The same name always gives the same hash, so repeat installs of
+ * one package still count together. Fixed placeholders such as `<direct>` and
+ * `<local>` say nothing about the package and are sent as they are.
+ */
+export const HASHED_INSTALL_NAME_PREFIX = 'h:';
+
+/** How many hex characters of the SHA-256 a hashed name keeps (64 bits). */
+export const HASHED_INSTALL_NAME_HEX_LENGTH = 16;
+
+/**
  * The longest install duration the route accepts, in milliseconds. A sender
  * clamps a slower install to this rather than have the event refused.
  */

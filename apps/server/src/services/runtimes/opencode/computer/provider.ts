@@ -1,8 +1,9 @@
 /** Private authenticated guest client; no host process, environment or credential fallback. */
 import { createOpencodeClient, type OpencodeClient, type GlobalEvent } from '@opencode-ai/sdk';
+import { COMPUTER_CHAT_METADATA_KEY } from '../../../../lib/computer/chat-environment.js';
 import type { OpenCodeClientProvider } from '../sessions/session-mapper.js';
 import { OPENCODE_OWN_PLAN } from '../credits-sidecar.js';
-import { ComputerWire } from './wire.js';
+import { ComputerWire, isRecord } from './wire.js';
 import { readBoundedJson } from './bounded-response.js';
 
 export interface ComputerRuntimeEndpoint {
@@ -95,6 +96,42 @@ export class ComputerClientProvider implements OpenCodeClientProvider {
     this.enabled();
     await this.getClient(this.options.anchor);
     return OPENCODE_OWN_PLAN;
+  }
+
+  /** Publish the resolved chat on its owned native session before the turn. */
+  async bindSessionEnvironment(sessionId: string, openCodeSessionId: string): Promise<void> {
+    const client = this.peekClient();
+    if (!client) throw new Error('COMPUTER_ENDPOINT_RETIRED');
+    const target = {
+      path: { id: openCodeSessionId },
+      query: { directory: this.options.anchor },
+    };
+    const current = await client.session.get(target);
+    const session: unknown = current.data;
+    if (current.error || !isRecord(session) || session.id !== openCodeSessionId)
+      throw new Error('COMPUTER_CHAT_REFERENCE_REFUSED');
+    if (session.metadata != null && !isRecord(session.metadata))
+      throw new Error('COMPUTER_CHAT_REFERENCE_REFUSED');
+    if (session.metadata?.[COMPUTER_CHAT_METADATA_KEY] === sessionId) return;
+
+    // The guest's pinned server supports this field. The legacy v1 SDK passes
+    // its JSON body through but its generated types only describe the old keys.
+    const update: Parameters<typeof client.session.update<false>>[0] & {
+      body: { metadata: Record<string, unknown> };
+    } = {
+      ...target,
+      body: { metadata: { ...session.metadata, [COMPUTER_CHAT_METADATA_KEY]: sessionId } },
+    };
+    const result = await client.session.update(update);
+    const updated: unknown = result.data;
+    if (
+      ('error' in result && result.error) ||
+      !isRecord(updated) ||
+      updated.id !== openCodeSessionId ||
+      !isRecord(updated.metadata) ||
+      updated.metadata[COMPUTER_CHAT_METADATA_KEY] !== sessionId
+    )
+      throw new Error('COMPUTER_CHAT_REFERENCE_REFUSED');
   }
   private async current(endpoint: ComputerRuntimeEndpoint): Promise<void> {
     this.enabled();

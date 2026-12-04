@@ -151,7 +151,6 @@ it.each(['eligible', 'paused', 'rejoined', 'independent-reseat'] as const)(
     );
     const { query } = await import('@anthropic-ai/claude-agent-sdk');
     const { sdkSimpleText, wrapSdkQuery } = await import('./sdk-scenarios.js');
-
     const { agents, roomSeatLaunchRequirements } = await import('@dorkos/db');
     const { initBoundary } = await import('../../../../lib/boundary.js');
     const { runInDispatch } = await import('../../../../lib/dispatch-context.js');
@@ -178,7 +177,8 @@ it.each(['eligible', 'paused', 'rejoined', 'independent-reseat'] as const)(
     const { setRoomService } = await import('../../../rooms/index.js');
     const { roomsDomain } = await import('../../../rooms/room-capabilities.js');
     const { RoomSeatMover } = await import('../../../rooms/reseat/seat-mover.js');
-    const { failedSeatCandidate } = await import('../../../rooms/reseat/failed-seat-candidate.js');
+    const { failedSeatCandidate } =
+      await import('../../../../startup/accounts/room-failed-seat-candidate.js');
     const { SessionEventStore } = await import('../../../session/session-event-store.js');
     const { setSessionEventStore, disposeProjector } =
       await import('../../../session/session-state-projector.js');

@@ -48,7 +48,7 @@ import {
   closeAllComputerConnections,
   hubRelayComputerRoute,
 } from './services/core/hub-relay/index.js';
-import { registerHeartbeat, type HeartbeatCounts } from './services/core/heartbeat-reporter.js';
+import { registerHeartbeat } from './services/core/heartbeat-reporter.js';
 import { shutdownUsageReporter } from './services/core/usage-reporter.js';
 import { flushServerError } from './services/core/error-reporter.js';
 import { createProcessFaultHandlers } from './lib/process/network-fault.js';
@@ -445,7 +445,7 @@ async function start() {
         runtimesConfigured,
         tunnelEnabled: configManager.get('tunnel')?.enabled ?? false,
         cloudLinked: configManager.get('cloud')?.instanceToken != null,
-        collectCounts: (): HeartbeatCounts => {
+        collectCounts: () => {
           // Best-effort snapshot; any failure just contributes a zero.
           let agentCount = 0;
           try {

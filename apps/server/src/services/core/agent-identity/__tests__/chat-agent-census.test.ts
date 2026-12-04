@@ -92,7 +92,7 @@ const ALLOWED: Record<string, { count: number; why: string }> = {
     count: 1,
     why: 'a presence test: a report with no runtime and no agent is skipped',
   },
-  'services/rooms/reseat/failed-seat-candidate.ts': {
+  'startup/accounts/room-failed-seat-candidate.ts': {
     count: 1,
     why: 'only skips automatic reseat recovery for a NULL chat; never widens',
   },

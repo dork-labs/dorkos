@@ -71,6 +71,7 @@ const ALLOWED_PAYLOAD_KEYS = [
 const sampleEvent: InstallEvent = {
   packageName: 'code-reviewer',
   marketplace: 'dorkos-community',
+  fromPublicMarketplace: true,
   type: 'agent',
   outcome: 'failure',
   durationMs: 4321,
