@@ -62,6 +62,8 @@ import {
   type Verdict,
 } from './oracles.js';
 import { userTierNotRun, userTierVerdicts } from './user-tier.js';
+import { ownedProbe, usesOwnedProbe, UnsettledProbe } from './owned-probe.js';
+import { processStarted, turnProcessNote, type ProbeResult } from './probe-report.js';
 import {
   armLine,
   renderRunReport,
@@ -94,16 +96,7 @@ export const FREE_PLACEHOLDER_KEY = 'dorkos-harness-smoke-free-mode-not-a-key';
 /** How long a single probe may take before the run gives up on it. */
 const PROBE_TIMEOUT_MS = 300_000;
 
-/**
- * How long a FREE probe may take.
- *
- * Much shorter, because a free Claude Code turn is never going to finish: it is
- * pointed at a base URL nothing is listening on, and everything the run needs —
- * both `SessionStart` hooks and the `system`/`init` message — is printed within
- * a couple of seconds, before the first API request. The rest is the CLI
- * retrying a dead endpoint, and waiting five minutes for that is five minutes of
- * nothing.
- */
+/** A free probe only needs startup, before its first try at the unavailable model endpoint. */
 const FREE_PROBE_TIMEOUT_MS = 45_000;
 
 /** What the command line asked for. */
@@ -265,29 +258,6 @@ export function probeEnv(
   };
 }
 
-/** What one probe did. */
-interface ProbeResult {
-  /** Everything it printed on stdout. */
-  stdout: string;
-  /** Everything it printed on stderr. */
-  stderr: string;
-  /** Its exit code, or `null` when it was killed or never started. */
-  status: number | null;
-  /**
-   * What went wrong at the process level, when something did.
-   *
-   * `spawnSync` reports a missing binary and a timeout kill the same way through
-   * `status: null`, so without this the runner said "the turn never exited on
-   * its own; it was killed after 300s" about a path with a typo in it. The
-   * `code` is what separates them, and the difference is load-bearing rather
-   * than cosmetic: `ETIMEDOUT` means the process RAN and was stopped — which is
-   * the design of a `--free` turn, whose hooks and session-init message arrive
-   * long before the kill — while `ENOENT` means nothing ever started and every
-   * oracle downstream is meaningless.
-   */
-  error?: { message: string; code?: string };
-}
-
 /** Run one probe in the fixture and hand back what it printed. */
 function runProbe(
   probe: ProbeCommand,
@@ -312,7 +282,9 @@ function runProbe(
   return {
     stdout: result.stdout ?? '',
     stderr: result.stderr ?? '',
+    pid: result.pid,
     status: result.status,
+    signal: result.signal,
     ...(result.error
       ? {
           error: {
@@ -326,23 +298,7 @@ function runProbe(
   };
 }
 
-/**
- * Whether a probe's process actually started.
- *
- * A timeout kill is a process that RAN and was stopped; a spawn failure is one
- * that never started. Only the second invalidates the oracles behind it, and the
- * difference is load-bearing rather than pedantic: a `--free` Claude Code turn
- * is ALWAYS killed by the timeout — that is its design — and its hooks and its
- * session-init message arrive long before the kill. Treating that kill as "never
- * ran" reported every free run's hook verdicts as NOT RUN when the hooks had
- * demonstrably fired.
- *
- * @param result - what the probe did.
- * @returns true when a process existed to observe.
- */
-export function processStarted(result: { error?: { message: string; code?: string } }): boolean {
-  return result.error === undefined || result.error.code === 'ETIMEDOUT';
-}
+export { processStarted } from './probe-report.js';
 
 /**
  * The prompt the one turn is given.
@@ -373,7 +329,9 @@ function turnPrompt(scenario: SmokeScenario): string {
  * @param options - what the command line asked for.
  * @returns the process exit code, and the report it wrote.
  */
-export function runSmoke(options: SmokeOptions): { exitCode: number; reportPath: string } {
+export async function runSmoke(
+  options: SmokeOptions
+): Promise<{ exitCode: number; reportPath: string }> {
   const harness = smokeHarnessFor(options.harness);
   if (!harness) throw new Error(`Unknown harness ${options.harness}`);
 
@@ -404,10 +362,13 @@ export function runSmoke(options: SmokeOptions): { exitCode: number; reportPath:
   }
 
   const fixture = stageSmokeFixture(harness);
+  const observed = await probeHarness(harness, fixture, gate, options).catch(
+    onProbeFailure(fixture)
+  );
   try {
-    const observed = probeHarness(harness, fixture, gate, options);
     const calibration = calibrationVerdict(harness, fixture.repoRoot, observed.listing);
     const verdicts: Verdict[] = [
+      ...(observed.processFailure ?? []),
       ...listingVerdicts(harness, observed.listing, fixture.repoRoot, observed.absence),
       ...activationVerdicts(
         harness,
@@ -488,22 +449,25 @@ export function runSmoke(options: SmokeOptions): { exitCode: number; reportPath:
  * @param reportPath - where the report goes.
  * @returns the process exit code, and the report it wrote.
  */
-function runUserTierSmoke(
+async function runUserTierSmoke(
   harness: SmokeHarness,
   gate: { binaryPath: string; key?: string },
   options: SmokeOptions,
   startedAt: string,
   reportPath: string
-): { exitCode: number; reportPath: string } {
+): Promise<{ exitCode: number; reportPath: string }> {
   const rounds: UserTierRoundReport[] = [];
   const verdicts: Verdict[] = [];
   let credential: Verdict | undefined;
 
   for (const round of harness.userTierRounds) {
     const fixture = stageSmokeFixture(harness, { scenario: 'user-tier', round });
+    const observed = await probeHarness(harness, fixture, gate, options).catch(
+      onProbeFailure(fixture)
+    );
     try {
-      const observed = probeHarness(harness, fixture, gate, options);
       const roundVerdicts = [
+        ...(observed.processFailure ?? []),
         ...userTierVerdicts(harness, fixture.subjects, observed.listing, observed.absence),
         // Only on the paid path, and per ROUND rather than per run: the ceiling
         // is a per-turn flag on the binary, so a run of two rounds bounded one
@@ -580,6 +544,13 @@ function runUserTierSmoke(
   return { exitCode: overallStatus(verdicts) === 'failed' ? 1 : 0, reportPath };
 }
 
+function onProbeFailure(fixture: SmokeFixture) {
+  return (error: unknown): never => {
+    if (!(error instanceof UnsettledProbe)) fixture.cleanup();
+    throw error;
+  };
+}
+
 /** The model this run pins: the harness's cheap one, or an explicit override. */
 function modelFor(harness: SmokeHarness, options: SmokeOptions): string {
   return options.model ?? harness.model.id;
@@ -587,6 +558,7 @@ function modelFor(harness: SmokeHarness, options: SmokeOptions): string {
 
 /** Everything the probes observed, and what they could not reach. */
 interface ProbeOutcome {
+  processFailure?: Verdict[];
   /** What the harness listed, if anything did. */
   listing?: ListingObservation;
   /** Why a listing is missing, when one is. */
@@ -619,15 +591,15 @@ interface ProbeOutcome {
  * The paid path runs the non-model listing probe where one exists and then one
  * model turn. The free path runs whatever reaches no model: the listing probe
  * for a `listing-only` harness, and for `turn-init` a real turn pointed at a
- * base URL nothing is listening on, which prints its hooks and its session-init
- * message and then never completes.
+ * base URL nothing is listening on. This can still surface hooks and the
+ * session-init message.
  */
-function probeHarness(
+async function probeHarness(
   harness: SmokeHarness,
   fixture: SmokeFixture,
   gate: { binaryPath: string; key?: string },
   options: SmokeOptions
-): ProbeOutcome {
+): Promise<ProbeOutcome> {
   const free = options.free;
   // The free path has no instrument by construction, so it carries a value that
   // says so. It is never a credential: nothing it is handed to can reach a model,
@@ -680,31 +652,38 @@ function probeHarness(
   }
 
   const probe = harness.turnProbe(context);
-  const result = runProbe(probe, fixture.repoRoot, { ...env, ...probe.env }, timeout);
+  const owned = harness.id === 'opencode' && usesOwnedProbe();
+  const run = owned ? ownedProbe : runProbe;
+  const result = await run(probe, fixture.repoRoot, { ...env, ...probe.env }, timeout);
+  const turnRan = processStarted(result, owned);
   const turn = harness.parseTurn(result.stdout);
+  const processFailure: Verdict[] =
+    owned && result.error
+      ? [
+          {
+            id: 'opencode-probe',
+            capabilities: [],
+            cites: 'specs/opencode-run-custody',
+            status: 'fail',
+            question: 'Did the OpenCode probe finish?',
+            detail: turnRan
+              ? result.error.message
+              : `The turn did not start. ${result.error.message}`,
+          },
+        ]
+      : [];
   listing ??= turn.listing;
 
-  if (!processStarted(result)) {
-    notes.push(`Note: the turn never started — ${result.error?.message ?? ''}`);
-  } else if (free) {
+  if (free && turnRan) {
     notRun.push(
       'the skill-activation oracle, the sentinel and the ceiling — all three need a model to ' +
         'ANSWER, and `--free` reaches none. The hooks and the listing do not: they happen before ' +
         'the first API request, which is what makes a free run worth taking.'
     );
-    notes.push(
-      'Note: the free turn was pointed at a base URL nothing is listening on and was stopped ' +
-        `after ${FREE_PROBE_TIMEOUT_MS / 1000}s. That is the design: the hooks and the ` +
-        'session-init message arrive first, and nothing was billed.'
-    );
-  } else if (result.status === null) {
-    notes.push(
-      `Note: the turn never exited on its own; it was killed after ${PROBE_TIMEOUT_MS / 1000}s. ` +
-        `stderr:\n${result.stderr}`
-    );
-  } else if (result.status !== 0) {
-    notes.push(`Note: the turn exited ${String(result.status)}. stderr:\n${result.stderr}`);
+    notes.push('Note: Free mode can check startup without reaching a model.');
   }
+  const processNote = turnProcessNote(result, timeout, turnRan);
+  if (processNote) notes.push(processNote);
 
   return {
     ...(listing ? { listing } : {}),
@@ -714,7 +693,8 @@ function probeHarness(
     absence:
       harness.listing.kind === 'in-turn' && !turn.startupSeen ? 'no-startup-record' : 'no-surface',
     turn,
-    turnRan: processStarted(result),
+    processFailure,
+    turnRan,
     skillProbeRan: !free,
     turnCommand: [probe.command, ...probe.args].join(' '),
     notRun,
@@ -729,7 +709,7 @@ function probeHarness(
  * @param defaultReportDir - where reports go when `--report` is absent.
  * @returns the process exit code.
  */
-export function main(argv: readonly string[], defaultReportDir: string): number {
+export async function main(argv: readonly string[], defaultReportDir: string): Promise<number> {
   const parsed = parseArgs(argv, defaultReportDir);
   if (!parsed.ok) {
     process.stderr.write(`${parsed.error}\n`);
@@ -737,12 +717,15 @@ export function main(argv: readonly string[], defaultReportDir: string): number 
     if (harness) process.stderr.write(`Arm it with: ${armLine(harness)}\n`);
     return 2;
   }
-  return runSmoke(parsed.options).exitCode;
+  return (await runSmoke(parsed.options)).exitCode;
 }
 
 // Executed, not imported: `run.sh` is the only caller, and the tests drive
 // `main`/`runSmoke` directly so that nothing here fires while they are loaded.
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
-  process.exitCode = main(process.argv.slice(2), join(repoRoot, 'test-results', 'harness-smoke'));
+  process.exitCode = await main(
+    process.argv.slice(2),
+    join(repoRoot, 'test-results', 'harness-smoke')
+  );
 }

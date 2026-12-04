@@ -35,4 +35,9 @@ if [[ ! -f "$repo/packages/harness/dist/index.js" ]]; then
   exit 2
 fi
 
+# The tsx CLI launches another Node process. Load tsx in the runner PID
+# instead, so ending the smoke command ends its exclusive owner connection.
+if [[ "${1:-}" == opencode && ( "$OSTYPE" == linux* || "$OSTYPE" == darwin* ) ]]; then
+  exec node --import "$repo/node_modules/tsx/dist/loader.mjs" "$here/run.ts" "$@"
+fi
 exec "$repo/node_modules/.bin/tsx" "$here/run.ts" "$@"
