@@ -48,6 +48,7 @@ export const REPO_WIDE_SUITES = [
   '__tests__/check-computer-wall.test.ts',
   '__tests__/check-design-tokens.test.ts',
   '__tests__/check-design-tokens-floors.test.ts',
+  '__tests__/design-tokens-renames.test.ts',
   // Reads apps/server/src/services and the services import boundary's baseline (DOR-4924).
   '__tests__/check-import-boundary.test.ts',
   // Loads the import boundary's rule, which reads apps/server's side map (DOR-4924, folder moves).
