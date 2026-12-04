@@ -9,6 +9,8 @@ import { shutdownRuntimes } from './startup/shutdown-runtimes.js';
 import { previewListeners } from './services/workbench-serve/index.js';
 import { runtimeRegistry } from './services/core/runtime-registry.js';
 import { canExpose, checkBindAllowed } from './services/core/auth/exposure-guard.js';
+import { hasAnyUser } from './services/core/auth/index.js';
+import { publishSetupCodeAtBoot } from './services/core/auth/setup-code.js';
 import { tunnelManager } from './services/core/tunnel-manager.js';
 import { closeSessionRelay } from './services/core/session-relay/index.js';
 import { lanAccess } from './services/core/lan-access/index.js';
@@ -336,11 +338,9 @@ async function start() {
 
   const host = env.DORKOS_HOST;
 
-  // Exposure guard (task 1.3): refuse to bind a non-loopback (publicly
-  // reachable) interface unless login is enabled AND an owner account exists.
-  // A hard gate — binding beyond localhost without credentials would expose the
-  // instance. Container images that own their network boundary opt out with
-  // DORKOS_ALLOW_INSECURE_BIND=true (see the Dockerfile integration/runtime targets).
+  // Exposure guard: a non-loopback bind needs login on AND an owner account,
+  // unless a container that owns its network boundary sets
+  // DORKOS_ALLOW_INSECURE_BIND=true (the Dockerfile integration/runtime targets).
   const bindCheck = checkBindAllowed({
     host,
     exposureAllowed: canExpose(),
@@ -354,9 +354,9 @@ async function start() {
     console.error(`\n${bindCheck.reason}\n`);
     process.exit(1);
   }
-  if (bindCheck.warning) {
-    logger.warn(`[Auth] ${bindCheck.warning}`);
-  }
+  if (bindCheck.warning) logger.warn(`[Auth] ${bindCheck.warning}`);
+  // Such a container's first sign-up needs the setup code: print it for `docker logs`.
+  publishSetupCodeAtBoot({ insecureBind: env.DORKOS_ALLOW_INSECURE_BIND, hasOwner: hasAnyUser() });
 
   const frontDoor = composeFrontDoor(mainRequestAdmission, deps);
   const server = startMainListener({

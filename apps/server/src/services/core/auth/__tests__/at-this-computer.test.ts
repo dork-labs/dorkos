@@ -129,11 +129,11 @@ describe('isAtThisComputer', () => {
     );
   });
 
-  it('admits a direct network request under DORKOS_ALLOW_INSECURE_BIND: the container is the computer', async () => {
+  it('never admits a container port without the owner’s browser session', async () => {
     // Under that flag the container's published port is how its owner reaches
-    // it; the gate has already asked for a password whenever an owner exists.
+    // it, but only their sign-in says it is them (ADR 261015-125850 rule 11).
     mockEnv.DORKOS_ALLOW_INSECURE_BIND = true;
-    expect(await probe('dorkos.example.com', '172.17.0.1')).toBe(true);
+    expect(await probe('dorkos.example.com', '172.17.0.1')).toBe(false);
   });
 
   it('refuses a request the managed ingress admitted, under any Host and any flag', async () => {

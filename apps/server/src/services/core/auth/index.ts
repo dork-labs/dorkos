@@ -375,7 +375,7 @@ function buildAuthOptions(db: Db, dorkHome: string, port: number): AuthOptions {
                   'Registration is closed. An owner account already exists for this DorkOS instance.',
               });
             }
-            if (mode === 'setup-code') refuseWithoutSetupCode(caller);
+            if (mode === 'setup-code') refuseWithoutSetupCode();
             return { data: { ...userData, role: 'owner' } };
           },
           after: async (created) => {

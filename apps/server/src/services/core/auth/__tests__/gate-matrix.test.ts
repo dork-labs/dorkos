@@ -135,13 +135,14 @@ const CALLERS: CallerKind[] = [
     expected: () => 'refused',
   },
   {
-    // A browser reaching a container through its published port. With no owner
-    // yet it keeps today's open posture for one release (rule 11, F5 ends it).
+    // A browser reaching a container through its published port is another
+    // device, owner or not (rule 11): before the owner exists it reaches only
+    // the exempt paths, where the first sign-up asks for the setup code.
     name: 'insecure bind (container)',
-    atThisComputer: true,
+    atThisComputer: false,
     facts: { headers: { host: '192.168.1.5:4242' }, peerAddress: '172.17.0.1', ingress: 'direct' },
     insecureBind: true,
-    expected: ({ exposure }) => (exposure ? 'credential' : 'open'),
+    expected: () => 'credential',
   },
   {
     name: 'same-host proxy with forwarding headers',
@@ -305,12 +306,31 @@ describe('who counts as at this computer', () => {
     }
   });
 
-  it('counts the CLI inside a container with an owner as this computer', () => {
+  it.each([false, true])(
+    'counts the CLI inside a container as this computer (owner %s)',
+    async (owner) => {
+      posture.insecureBind = true;
+      posture.owner = owner;
+      const cli: Facts = { headers: LOCAL_HEADERS, peerAddress: '127.0.0.1', ingress: 'direct' };
+      expect(isAtThisComputer(cli)).toBe(true);
+      expect(gateAccessFor(cli)).toBe('open');
+      expect((await decideSessionGate('POST', '/api/sessions', cli)).allowed).toBe(true);
+    }
+  );
+
+  it('before a container has an owner, its port reaches only the sign-up surface', async () => {
     posture.insecureBind = true;
-    posture.owner = true;
-    const cli: Facts = { headers: LOCAL_HEADERS, peerAddress: '127.0.0.1', ingress: 'direct' };
-    expect(isAtThisComputer(cli)).toBe(true);
-    expect(gateAccessFor(cli)).toBe('open');
+    const port: Facts = {
+      headers: { host: '192.168.1.5:4242' },
+      peerAddress: '172.17.0.1',
+      ingress: 'direct',
+    };
+    expect(isAtThisComputer(port)).toBe(false);
+    expect((await decideSessionGate('POST', '/api/sessions', port)).allowed).toBe(false);
+    expect((await decideSessionGate('GET', '/api/config', port)).allowed).toBe(false);
+    expect((await decideSessionGate('POST', '/api/auth/sign-up/email', port)).allowed).toBe(true);
+    expect((await decideSessionGate('GET', '/api/health', port)).allowed).toBe(true);
+    expect((await decideSessionGate('GET', '/', port)).allowed).toBe(true);
   });
 
   it('once a container has an owner, counts a browser session at its port, never an API key', () => {
@@ -397,7 +417,7 @@ describe('a credential lets another device in, only on its own route', () => {
   });
 });
 
-describe('the container exception, as the sign-up hook asks it', () => {
+describe("a container's published port, as the Remote Access switch and API keys ask it", () => {
   beforeEach(() => {
     posture.insecureBind = true;
   });

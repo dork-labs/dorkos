@@ -46,13 +46,13 @@ DorkOS has one identity core — [Better Auth](https://better-auth.com) — embe
 
 The gate is decided per request, not by one global login flag. `gateAccessFor` in `apps/server/src/services/core/auth/gate-policy.ts` classifies where the caller came from, then `decideSessionGate` applies that answer to gated paths:
 
-| Request                                                              | Gate policy                                                                           |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| This computer                                                        | Open unless `auth.enabled` asks for a password here too                               |
-| Another device, including a device on the network, a tunnel or proxy | Credential required; the ownerless container exception is defined in `gate-policy.ts` |
-| Hub                                                                  | Credential required                                                                   |
-| Agent computer                                                       | A local caller needs an agent credential; other callers are refused                   |
-| Session relay                                                        | Refused by this gate; the relay has its own chat-only path                            |
+| Request                                                                                    | Gate policy                                                         |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| This computer                                                                              | Open unless `auth.enabled` asks for a password here too             |
+| Another device, including a device on the network, a tunnel, a proxy or a container's port | Credential required                                                 |
+| Hub                                                                                        | Credential required                                                 |
+| Agent computer                                                                             | A local caller needs an agent credential; other callers are refused |
+| Session relay                                                                              | Refused by this gate; the relay has its own chat-only path          |
 
 `session-gate.ts` also keeps exempt login/health/static paths reachable. On an open request it can still record a verified browser session with the app's person proof; open does not mean that every program is the person. Person-only writes use `personSessionRequired`, which requires a browser session once an owner exists even on this computer with `auth.enabled: false`. An API key is not that browser session. Changing the local password setting is read per request and needs no restart.
 

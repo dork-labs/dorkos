@@ -140,9 +140,9 @@ export function bindRefusalMessage(host: string): string {
 function insecureBindWarning(host: string): string {
   return (
     `⚠️ Binding to non-loopback host "${host}" with no owner account because ` +
-    `DORKOS_ALLOW_INSECURE_BIND=true. Until an owner account exists, anyone who ` +
-    `reaches this port gets full control. Create the owner now. A coming release ` +
-    `will ask for a one-time setup code printed here instead.`
+    `DORKOS_ALLOW_INSECURE_BIND=true. Until an owner account exists, this port ` +
+    `serves only the sign-up page, and signing up needs the setup code printed ` +
+    `here. Create the owner now.`
   );
 }
 
