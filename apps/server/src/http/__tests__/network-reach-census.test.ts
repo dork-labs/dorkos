@@ -67,6 +67,7 @@ const RULES: ReadonlySet<string> = new Set<NetworkHandlerRule>([
   'turn-limit',
   'no-reason-on-held-deny',
   'own-sign-out-only',
+  'owner-lowers',
 ]);
 
 /** A route with every parameter filled in, as a request would name it. */
@@ -104,7 +105,7 @@ const movedTo = (entry: string): CapabilityDefinition | undefined => {
 const moved = rows.filter(([entry]) => movedTo(entry) !== undefined);
 
 describe('the network reach baseline', () => {
-  it('holds its rows: 137, by reach (Security signed the first 122)', () => {
+  it('holds its rows: 139, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
     const count = (reach: Reach) => rows.filter(([, row]) => row.reach === reach).length;
     expect({
       all: rows.length,
@@ -115,12 +116,12 @@ describe('the network reach baseline', () => {
       barred: rows.filter(([, row]) => row.bar).length,
       movesWith: rows.filter(([, row]) => row.movesWith).length,
     }).toEqual({
-      all: 137,
-      list: 9,
+      all: 139,
+      list: 8,
       refused: 45,
       observe: 19,
-      handlerRules: 64,
-      barred: 12,
+      handlerRules: 67,
+      barred: 15,
       movesWith: 2,
     });
   });
@@ -128,7 +129,9 @@ describe('the network reach baseline', () => {
   it('keeps the values Security signed under the file name network-reach (DOR-5598)', () => {
     // The digest covers each key's reach, rules, bar and movesWith, as signed in the
     // file this one renamed. Two rows moved to a new path since (DOR-4978, #5038) with
-    // their values unchanged, so each is read under the path Security signed.
+    // their values unchanged, so each is read under the path Security signed. Security
+    // (t2d) signed DOR-4977's three: the pause row from list to handler-rules with
+    // owner-lowers, and new rows for removing an event subscription and for writes back.
     const signedPath: Readonly<Record<string, string>> = {
       'DELETE /api/cloud/seats/:seatId/assignment': 'POST /api/cloud/seats/:seatId/release',
       'POST /api/sign-in-landings/:id/retries': 'POST /api/sign-in-landings/:id/retry',
@@ -146,7 +149,7 @@ describe('the network reach baseline', () => {
         },
       ]);
     expect(createHash('sha256').update(JSON.stringify(signed)).digest('hex')).toBe(
-      '330b4ffa8e2c1b08da9434e7b70b8af344a5762e48db598b25e4425cd80bfbe6'
+      'ffc154095c894d3662ff2bbc3e7a75334b8827e697894c44f86dff74d1ecb073'
     );
   });
 

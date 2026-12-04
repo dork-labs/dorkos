@@ -33,6 +33,10 @@
  *   app's stored credential;
  * - **signing out everywhere**, here and through Better Auth.
  *
+ * A few connection writes that only take power away pass the list on to
+ * their route, which keeps them to the owner's own sign-in
+ * ({@link NETWORK_OWNER_LOWERING_ROUTES}).
+ *
  * A request is at the network level when the network listener admitted it (its
  * ingress mark, read by the request classifier). A network sign-in works only on
  * that listener (`./session-route.ts`), so this covers every request it
@@ -118,6 +122,13 @@ export interface NetworkRefusedRoute {
   readonly cookieOnly?: boolean;
   /** The sentence the person reads. */
   readonly reason: string;
+  /**
+   * Passes a request on to the route when every spelling of it names one of
+   * {@link NETWORK_OWNER_LOWERING_ROUTES}. The list can't see who is asking,
+   * so this allows nothing by itself: the route then refuses anyone but the
+   * owner's own sign-in, and any raise.
+   */
+  readonly passesOwnerLowering?: true;
 }
 
 /** Where a refused action can be done instead, as every reason ends. */
@@ -302,6 +313,7 @@ export const NETWORK_REFUSED_ROUTES: readonly NetworkRefusedRoute[] = [
     pattern:
       /^\/api\/connectors\/(?:connections|reconciliation|executions|cli|agent-requests|access-changes|mini-app-access\/decision)(?:\/|$)/,
     reason: `Manage connected apps ${ON_THE_COMPUTER}`,
+    passesOwnerLowering: true,
   },
   {
     // The monthly spend limit and an app's price decide how much money leaves
@@ -379,6 +391,51 @@ export const NETWORK_REFUSED_ROUTES: readonly NetworkRefusedRoute[] = [
   },
 ];
 
+/** One connection write the owner's own sign-in may make from the network. */
+export interface NetworkOwnerLoweringRoute {
+  /** The one method it covers. */
+  readonly method: 'POST' | 'PUT' | 'DELETE';
+  /** Matched against the normalized path, as {@link NetworkRefusedRoute.pattern}. */
+  readonly pattern: RegExp;
+}
+
+/**
+ * The connection writes the list passes on from the network (DOR-4977,
+ * Security t2d 12-04): each only takes power away, and the owner can undo
+ * each from the network. Pause, leave an agent out, stop sharing with every
+ * agent, take back an agent's yes, remove an event subscription, and turn
+ * writes back off (the route refuses turning it on). The route refuses
+ * anyone but the owner's own sign-in on a device they let run agents, and
+ * any raise (`routes/network-owner-lowers.ts`). Disconnecting stays refused: undoing
+ * it needs a new sign-in.
+ */
+export const NETWORK_OWNER_LOWERING_ROUTES: readonly NetworkOwnerLoweringRoute[] = [
+  { method: 'POST', pattern: /^\/api\/connectors\/connections\/[^/]+\/pause$/ },
+  { method: 'PUT', pattern: /^\/api\/connectors\/connections\/[^/]+\/exclusions\/[^/]+$/ },
+  { method: 'DELETE', pattern: /^\/api\/connectors\/connections\/[^/]+\/every-agent$/ },
+  {
+    method: 'DELETE',
+    pattern: /^\/api\/connectors\/connections\/[^/]+\/agent-allowances\/[^/]+$/,
+  },
+  {
+    method: 'DELETE',
+    pattern: /^\/api\/connectors\/connections\/[^/]+\/events\/subscriptions\/[^/]+$/,
+  },
+  { method: 'PUT', pattern: /^\/api\/connectors\/connections\/[^/]+\/writes-back$/ },
+];
+
+/**
+ * Whether every spelling of a request names one owner-lowering route. One
+ * spelling that names anything else keeps the list's refusal.
+ */
+function isOwnerLowering(method: string, normalized: readonly string[]): boolean {
+  return normalized.every((path) =>
+    NETWORK_OWNER_LOWERING_ROUTES.some(
+      (route) => route.method === method && route.pattern.test(path)
+    )
+  );
+}
+
 /** Methods that only read. Everything else is a write. */
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -446,10 +503,12 @@ export function matchNetworkRefusedRoute(
   const normalized = paths.map(normalizePath);
   const covers = (route: NetworkRefusedRoute): boolean =>
     route.methods === 'all' || (route.methods === 'writes' ? write : upper === 'DELETE');
+  const lowering = isOwnerLowering(upper, normalized);
   return NETWORK_REFUSED_ROUTES.find(
     (route) =>
       covers(route) &&
       !(route.cookieOnly && keyOnly) &&
+      !(route.passesOwnerLowering && lowering) &&
       normalized.some((path) => route.pattern.test(path))
   );
 }

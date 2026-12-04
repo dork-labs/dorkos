@@ -157,6 +157,8 @@ export const stopAgentAllowanceCapability = defineCapability({
   tier: 'act',
   area: null,
   areaNote: PERSON_ONLY_NOTE,
+  // Only takes power away; from the network, only the owner's own sign-in (DOR-4977).
+  network: 'lowers-power',
   input: z.object({
     connectionId: ConnectionId,
     agentId: AgentId,

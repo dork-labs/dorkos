@@ -26,7 +26,10 @@ export const CANCEL_WINDOW_CAPABILITY_IDS: ReadonlySet<string> = new Set([
  *
  * - `lowers-power`: actions that only lower an agent's power, which a person
  *   on the network must be able to take: pausing an agent, and stopping a chat
- *   or one of its background tasks (DOR-4978).
+ *   or one of its background tasks (DOR-4978). And, behind the account-decision
+ *   bar, the connection writes the owner can undo from the network: leaving an
+ *   agent out, stopping the every-agent share, taking back an agent's yes
+ *   (DOR-4977); the mount refuses them from a device that doesn't prove the owner.
  * - `person-held`: a person's own to-do writes, which the app makes from any
  *   device on purpose (DOR-5070); the mount holds them to the network hold. And
  *   the owner's answer to the credits offer, which a phone could always give:
@@ -43,6 +46,10 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['sessions.interrupt', 'lowers-power'],
   ['sessions.stop_task', 'lowers-power'],
   ['chat.stop_background_work', 'lowers-power'],
+  // The owner's connection writes that only take power away (DOR-4977, Security t2d 12-04).
+  ['connectors.leave_agent_out', 'lowers-power'],
+  ['connectors.stop_every_agent_share', 'lowers-power'],
+  ['connectors.stop_agent_allowance', 'lowers-power'],
   ['todos.add_as_person', 'person-held'],
   ['todos.change_as_person', 'person-held'],
   ['todos.change_promise', 'person-held'],
@@ -58,6 +65,8 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   // The account bucket (DOR-4978): behind the account-decision bar, each keeping no rule.
   ['connectors.revoke_mini_app_access', 'handler-rules'],
   ['connectors.set_chat_connection', 'handler-rules'],
+  // Pausing a connected account (DOR-4977): its handler keeps the `owner-lowers` rule.
+  ['connectors.pause_connection', 'handler-rules'],
   // The chats train (t3, DOR-4978): a window's missed-turn report, whose handler keeps no rule.
   ['sessions.report_stream_health', 'handler-rules'],
   // The claim feed's quiet answers (DOR-4978): `handler-rules` rows whose handler keeps no rule.
@@ -192,7 +201,7 @@ export function assertNarrowDeclarations(
  * needs `audience: 'person'` (so every list an agent reads shows it closed to
  * agents), and takes no MCP surface and no network mode but `handler-rules`
  * (on the routes `http/hand-routes/network-reach.baseline.json` marks barred,
- * Security t2d). It takes a confirm-first hold only behind the `front-door`
+ * Security t2d) or, behind the account-decision bar, `lowers-power`. It takes a confirm-first hold only behind the `front-door`
  * bar (Security t1j, 2026-11-27): the mount runs the caller bar afresh on the
  * confirming request, refuses a confirm from another kind of caller, and keeps
  * no pass with the hold (`routes/capability-confirm-first.ts`). Never with the
@@ -230,9 +239,13 @@ function assertCallerBar(
   }
   if (surfaces.mcp !== undefined) fail('has a caller bar, so it has no MCP surface');
   // A hand route behind its bar that answered the network keeps doing so (Security
-  // t2d, DOR-4978); the census pins which routes those are.
+  // t2d, DOR-4978); the census pins which routes those are. Behind the
+  // account-decision bar, `lowers-power` too: a write that only takes a
+  // connection's power away, which the mount keeps to the owner's own sign-in
+  // from the network (DOR-4977, Security t2d 12-04).
+  const lowersBehindOwner = capability.network === 'lowers-power' && bar === 'account-decision';
   if (capability.network !== undefined && capability.network !== 'handler-rules') {
-    fail('has a caller bar, so its only network mode is handler-rules');
+    if (!lowersBehindOwner) fail('has a caller bar, so its only network mode is handler-rules');
   }
   if (capability.confirmFirst !== undefined && capability.confirmFirst.bar !== 'front-door') {
     fail('has a caller bar, so its confirm-first hold takes the front-door bar');

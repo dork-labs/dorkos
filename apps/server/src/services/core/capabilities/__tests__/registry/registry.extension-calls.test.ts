@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { z } from 'zod';
+import { ACCOUNT_DECISION_OWNER_ONLY } from '@dorkos/shared/capabilities';
 import { defineCapability, composeRegistry, type ExtensionToolSpec } from '../../index.js';
 import { composeCapabilityRegistryForDocs } from '../../../self-description/dorkos-registry.js';
 import {
@@ -165,6 +166,36 @@ describe('only a reviewed list runs from the network, each in its one mode (ADR 
     );
   });
 
+  // DOR-4977: a connection write that only lowers may run from the network behind the
+  // account-decision bar, which the mount then keeps to the owner's own sign-in.
+  it('takes lowers-power behind the account-decision bar, and still refuses it behind the person bar', () => {
+    const path = '/api/connectors/connections/{connectionId}/every-agent';
+    const owner = {
+      ...smuggler('connectors.stop_every_agent_share', {
+        http: {
+          method: 'delete',
+          path,
+          audience: 'person',
+          callerBar: 'account-decision',
+          ownerOnly: ACCOUNT_DECISION_OWNER_ONLY[0],
+        },
+      }),
+      network: 'lowers-power' as const,
+    };
+    expect(() =>
+      composeRegistry([{ name: 'connectors', capabilities: [owner] }], deps)
+    ).not.toThrow();
+    const person = {
+      ...smuggler('connectors.stop_every_agent_share', {
+        http: { method: 'delete', path, audience: 'person', callerBar: 'person', personCopy: 'x' },
+      }),
+      network: 'lowers-power' as const,
+    };
+    expect(() => composeRegistry([{ name: 'connectors', capabilities: [person] }], deps)).toThrow(
+      /caller bar/
+    );
+  });
+
   it('refuses person-held on a capability an agent may call', () => {
     const capability = {
       ...smuggler('todos.add_as_person', { http: { method: 'post', path: '/api/todos' } }),
@@ -175,7 +206,7 @@ describe('only a reviewed list runs from the network, each in its one mode (ADR 
     );
   });
 
-  it('pins the exact set of surfaces with any network mode: the pause, the three chat stops, a person’s four to-do writes, the credits answer and twenty-four handler-rules doors', () => {
+  it('pins the exact set of surfaces with any network mode: the pause, the three chat stops, the owner’s three connection lowers, a person’s four to-do writes, the credits answer and twenty-five handler-rules doors', () => {
     const declaring = composeCapabilityRegistryForDocs()
       .capabilities.filter((capability) => capability.network !== undefined)
       .map((capability) => [
@@ -203,6 +234,20 @@ describe('only a reviewed list runs from the network, each in its one mode (ADR 
         undefined,
       ],
       [
+        'connectors.leave_agent_out',
+        'lowers-power',
+        'put',
+        '/api/connectors/connections/{connectionId}/exclusions/{agentId}',
+        'person',
+      ],
+      [
+        'connectors.pause_connection',
+        'handler-rules',
+        'post',
+        '/api/connectors/connections/{connectionId}/pause',
+        'person',
+      ],
+      [
         'connectors.revoke_mini_app_access',
         'handler-rules',
         'delete',
@@ -214,6 +259,20 @@ describe('only a reviewed list runs from the network, each in its one mode (ADR 
         'handler-rules',
         'put',
         '/api/connectors/sessions/{sessionId}/connections/{connectionId}',
+        'person',
+      ],
+      [
+        'connectors.stop_agent_allowance',
+        'lowers-power',
+        'delete',
+        '/api/connectors/connections/{connectionId}/agent-allowances/{agentId}',
+        'person',
+      ],
+      [
+        'connectors.stop_every_agent_share',
+        'lowers-power',
+        'delete',
+        '/api/connectors/connections/{connectionId}/every-agent',
         'person',
       ],
       ['errors.report', 'handler-rules', 'post', '/api/errors', undefined],
