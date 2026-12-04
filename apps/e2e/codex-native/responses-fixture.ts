@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { PARENT_REPLY } from './lane.js';
 
 interface NativeRequest {
+  input?: unknown;
   client_metadata?: { thread_id?: string };
   tools?: Array<{ name?: string; tools?: Array<{ name?: string }> }>;
 }
@@ -89,8 +90,12 @@ async function requestBody(req: IncomingMessage): Promise<NativeRequest> {
   return JSON.parse(body) as NativeRequest;
 }
 
-/** An ordinary anonymous Responses endpoint with two barriers controlled by the browser test. */
-export function responsesFixture(dorkHome: string, project: string) {
+/** Serve the browser's helper exchange, or only text for the host restart check. */
+export function responsesFixture(
+  dorkHome: string,
+  project: string,
+  textReply?: (threadId: string, input: unknown) => string
+) {
   let parentThreadId: string | undefined;
   let parentRequests = 0;
   let childRequests = 0;
@@ -169,6 +174,12 @@ export function responsesFixture(dorkHome: string, project: string) {
       res.write(event('response.created', { response: { id: responseId } }));
     }
 
+    if (textReply) {
+      const text = textReply(threadId, payload.input);
+      begin();
+      finish(res, responseId, { text });
+      return;
+    }
     if (isParent && index === 1 && offered('spawn_agent')) {
       begin();
       spawn = () =>

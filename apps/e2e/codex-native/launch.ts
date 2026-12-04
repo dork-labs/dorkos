@@ -31,6 +31,12 @@ async function assertApiHome(dorkHome: string, signal: AbortSignal): Promise<voi
 
 async function launch(): Promise<void> {
   assertSealedLane();
+  if (process.argv[2] === '--host-restart' && process.platform !== 'linux')
+    throw new Error('The host restart check requires the sealed Linux fixture.');
+  const restart =
+    process.argv[2] === '--host-restart'
+      ? (await import('./host-restart.js')).restartScenario()
+      : undefined;
   const root = realpathSync(mkdtempSync('/tmp/dorkos-codex-native-'));
   const dorkHome = join(root, 'data');
   const home = throwawayHomeOf(dorkHome);
@@ -46,7 +52,7 @@ async function launch(): Promise<void> {
     PATH: CLEAN_PATH,
     TMPDIR: tmp,
   };
-  const provider = responsesFixture(dorkHome, project);
+  const provider = responsesFixture(dorkHome, project, restart?.reply);
   const children: { child: ChildProcess; stopped: Promise<void> }[] = [];
   const controller = new AbortController();
   const { signal } = controller;
@@ -60,16 +66,32 @@ async function launch(): Promise<void> {
       stdio: ['ignore', 'inherit', 'inherit'],
       env: { ...env, ...overrides },
     });
+    let expected = false;
     const stopped = new Promise<void>((resolve) => {
       child.once('close', (code, cause) => {
-        if (!signal.aborted) {
+        if (!signal.aborted && !expected) {
           controller.abort(new Error(`${label} stopped unexpectedly (${code ?? cause}).`));
         }
         resolve();
       });
     });
     child.once('error', (error) => controller.abort(error));
-    children.push({ child, stopped });
+    const entry = { child, stopped };
+    children.push(entry);
+    return {
+      pid: child.pid,
+      async close() {
+        signal.throwIfAborted();
+        expected = true;
+        const exit = once(child, 'close', {
+          signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+        });
+        child.kill('SIGTERM');
+        const [code, cause] = await exit;
+        if (code !== 0 || cause !== null) throw new Error(`${label} did not close cleanly.`);
+        children.splice(children.indexOf(entry), 1);
+      },
+    };
   }
 
   process.once('SIGINT', stop);
@@ -133,26 +155,36 @@ async function launch(): Promise<void> {
 
     provider.listen(PROVIDER_PORT, '127.0.0.1');
     await once(provider, 'listening', { signal });
-    start(
-      'DorkOS API',
-      ['--import', 'tsx', join(APPS, 'e2e', 'codex-native', 'start-api.ts')],
-      join(APPS, 'server'),
-      {
-        DORK_HOME: dorkHome,
-        DORKOS_BOUNDARY: root,
-        DORKOS_DEFAULT_CWD: project,
-        DORKOS_HOST: '127.0.0.1',
-        DORKOS_PORT: String(API_PORT),
-        DORKOS_TEST_RUNTIME: 'true',
-        DORKOS_TELEMETRY_DISABLED: '1',
-        DORKOS_CLOUD_CREDITS: '0',
-        DORKOS_SEARCH_NO_EXTERNAL_HISTORY: 'true',
-        DORKOS_NO_ROOM_INTRODUCTIONS: 'true',
-      }
-    );
-    // Confirm the listener belongs to this throwaway home before starting the
-    // client. The common global setup makes normal onboarding writes to it.
-    await assertApiHome(dorkHome, AbortSignal.any([signal, AbortSignal.timeout(90_000)]));
+    async function boot(version?: string) {
+      const host = start(
+        'DorkOS API',
+        ['--import', 'tsx', join(APPS, 'e2e', 'codex-native', 'start-api.ts')],
+        join(APPS, 'server'),
+        {
+          ...(version && { DORKOS_VERSION_OVERRIDE: version }),
+          DORK_HOME: dorkHome,
+          DORKOS_BOUNDARY: root,
+          DORKOS_DEFAULT_CWD: project,
+          DORKOS_HOST: '127.0.0.1',
+          DORKOS_PORT: String(API_PORT),
+          DORKOS_TEST_RUNTIME: 'true',
+          DORKOS_TELEMETRY_DISABLED: '1',
+          DORKOS_CLOUD_CREDITS: '0',
+          DORKOS_SEARCH_NO_EXTERNAL_HISTORY: 'true',
+          DORKOS_NO_ROOM_INTRODUCTIONS: 'true',
+        }
+      );
+      // Confirm the listener belongs to this throwaway home before starting the
+      // client. The common global setup makes normal onboarding writes to it.
+      await assertApiHome(dorkHome, AbortSignal.any([signal, AbortSignal.timeout(90_000)]));
+      return host;
+    }
+    if (restart) {
+      await restart.run(boot, dorkHome, project, signal);
+      signal.throwIfAborted();
+      return;
+    }
+    await boot();
     start(
       'Vite client',
       [
@@ -190,3 +222,7 @@ async function launch(): Promise<void> {
 }
 
 await launch();
+if (process.argv[2] === '--host-restart')
+  console.log(
+    'RT-SES-03 Codex: two clean API exits, three text turns, resumed history and a separate fresh thread.'
+  );
