@@ -53588,6 +53588,23 @@
                           },
                           "note": {
                             "type": "string"
+                          },
+                          "securityFixes": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "version": {
+                                  "type": "string"
+                                },
+                                "summary": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "version"
+                              ]
+                            }
                           }
                         },
                         "required": [
@@ -54005,6 +54022,23 @@
                           },
                           "note": {
                             "type": "string"
+                          },
+                          "securityFixes": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "version": {
+                                  "type": "string"
+                                },
+                                "summary": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "version"
+                              ]
+                            }
                           },
                           "installPath": {
                             "type": "string"
@@ -54885,6 +54919,23 @@
                           },
                           "note": {
                             "type": "string"
+                          },
+                          "securityFixes": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "version": {
+                                  "type": "string"
+                                },
+                                "summary": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "version"
+                              ]
+                            }
                           },
                           "installPath": {
                             "type": "string"

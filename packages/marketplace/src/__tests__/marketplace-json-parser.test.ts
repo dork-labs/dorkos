@@ -71,6 +71,79 @@ describe('parseDorkosSidecar', () => {
       expect(result.error).toMatch(/^dorkos\.json validation failed:/);
     }
   });
+
+  describe('security releases (DOR-3069)', () => {
+    /** A sidecar whose `foo` plugin lists `releases` beside an icon. */
+    const sidecarWith = (releases: unknown) =>
+      JSON.stringify({
+        schemaVersion: 1,
+        plugins: { foo: { icon: '🔒', securityReleases: releases } },
+      });
+
+    it('parses valid security releases', () => {
+      const result = parseDorkosSidecar(
+        sidecarWith([{ version: '1.4.2', summary: 'Fixes a hook.' }, { version: '2.0.0' }])
+      );
+
+      expect(result).toEqual({
+        ok: true,
+        sidecar: {
+          schemaVersion: 1,
+          plugins: {
+            foo: {
+              icon: '🔒',
+              securityReleases: [
+                { version: '1.4.2', summary: 'Fixes a hook.' },
+                { version: '2.0.0' },
+              ],
+            },
+          },
+        },
+      });
+    });
+
+    it('refuses a bad entry by default, so a validator names it', () => {
+      const result = parseDorkosSidecar(sidecarWith([{ version: 'latest' }]));
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.error).toMatch(/securityReleases/);
+    });
+
+    it('leniently drops only the bad entries and keeps the rest of the sidecar', () => {
+      // Purpose: one bad mark must never cost a marketplace its icons, types and prices.
+      const result = parseDorkosSidecar(
+        sidecarWith([{ version: 'latest' }, { version: '1.4.2' }, { summary: 'no version' }]),
+        { lenient: true }
+      );
+
+      expect(result).toEqual({
+        ok: true,
+        sidecar: {
+          schemaVersion: 1,
+          plugins: { foo: { icon: '🔒', securityReleases: [{ version: '1.4.2' }] } },
+        },
+        dropped: ['foo: dropped 2 security release entries'],
+      });
+    });
+
+    it('leniently drops a securityReleases that is not a list', () => {
+      const result = parseDorkosSidecar(sidecarWith({ version: '1.4.2' }), { lenient: true });
+
+      expect(result).toEqual({
+        ok: true,
+        sidecar: { schemaVersion: 1, plugins: { foo: { icon: '🔒' } } },
+        dropped: ['foo: securityReleases is not a list'],
+      });
+    });
+
+    it('still fails a lenient parse for problems outside security releases', () => {
+      const result = parseDorkosSidecar(JSON.stringify({ schemaVersion: 2, plugins: {} }), {
+        lenient: true,
+      });
+
+      expect(result.ok).toBe(false);
+    });
+  });
 });
 
 describe('parseMarketplaceWithSidecar', () => {

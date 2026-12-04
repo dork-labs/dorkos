@@ -32,6 +32,23 @@ export const PricingSchema = z.object({
   trialDays: z.number().int().nonnegative().optional(),
 });
 
+/** A strict semver version, the shape `dorkosMinVersion` and a security release share. */
+const SEMVER_RE = /^\d+\.\d+\.\d+(-[\w.]+)?(\+[\w.]+)?$/;
+
+/**
+ * One release the marketplace marks as a security fix (DOR-3069). DorkOS
+ * tells a person whose installed copy is older than this version, and the
+ * update it offers reaches it, more loudly than for an ordinary update. The
+ * mark only changes how DorkOS tells the person: the update itself still
+ * goes through the same approval as any other.
+ */
+export const SecurityReleaseSchema = z.object({
+  /** The release that carries the fix. */
+  version: z.string().regex(SEMVER_RE),
+  /** One plain sentence on what the fix protects against, shown to the person. */
+  summary: z.string().min(1).max(280).optional(),
+});
+
 /**
  * Per-plugin DorkOS extension metadata. All fields are optional so DorkOS
  * can treat plugins that lack a sidecar entry as default `plugin` type with
@@ -105,12 +122,16 @@ export const DorkosEntrySchema = z.object({
   /** Icon emoji or identifier surfaced in browse UI. */
   icon: z.string().max(64).optional(),
   /** Minimum DorkOS semver version the plugin requires. */
-  dorkosMinVersion: z
-    .string()
-    .regex(/^\d+\.\d+\.\d+(-[\w.]+)?(\+[\w.]+)?$/)
-    .optional(),
+  dorkosMinVersion: z.string().regex(SEMVER_RE).optional(),
   /** Pricing metadata (free, paid, freemium, or bring-your-own-license). */
   pricing: PricingSchema.optional(),
+  /**
+   * Releases of this plugin that fix a security problem (DOR-3069), in any
+   * order. Strict here, so a validator names a bad entry; DorkOS itself reads
+   * a fetched sidecar with `parseDorkosSidecar(raw, { lenient: true })`,
+   * which drops a bad entry rather than the whole sidecar.
+   */
+  securityReleases: z.array(SecurityReleaseSchema).max(100).optional(),
 });
 
 /**
@@ -126,6 +147,9 @@ export const DorkosSidecarSchema = z.object({
 
 /** Pricing metadata for a plugin. */
 export type Pricing = z.infer<typeof PricingSchema>;
+
+/** One release marked as a security fix. */
+export type SecurityRelease = z.infer<typeof SecurityReleaseSchema>;
 
 /** Per-plugin DorkOS extension metadata. */
 export type DorkosEntry = z.infer<typeof DorkosEntrySchema>;

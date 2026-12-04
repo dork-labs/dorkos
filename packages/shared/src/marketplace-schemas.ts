@@ -1089,6 +1089,11 @@ export interface UpdateCheckResult {
   latestVersionSource?: UpdateVersionSource;
   /** Why a check is `unknown`, or a caveat on a known answer (a rollback, a default branch). */
   note?: string;
+  /**
+   * The releases this update reaches that its marketplace marks as security
+   * fixes, oldest first (DOR-3069). Only on an `update-available` check; never empty.
+   */
+  securityFixes?: Array<{ version: string; summary?: string }>;
 }
 
 /**

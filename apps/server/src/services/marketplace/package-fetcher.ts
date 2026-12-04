@@ -509,15 +509,7 @@ export class PackageFetcher {
         CATALOG_MAX_BYTES,
         "The marketplace's dorkos.json"
       );
-      const parsed = parseDorkosSidecar(raw);
-      if (!parsed.ok) {
-        this.logger.warn('package-fetcher: dorkos.json parse failed', {
-          marketplaceName: source.name,
-          error: parsed.error,
-        });
-        return null;
-      }
-      return parsed.sidecar;
+      return this.readSidecar(raw, source.name, 'dorkos.json');
     } catch (err) {
       // Too large is the marketplace's doing and worth seeing; a network
       // failure is routine for an optional file.
@@ -556,13 +548,28 @@ export class PackageFetcher {
       }
       return null;
     }
-    const parsed = parseDorkosSidecar(raw);
+    return this.readSidecar(raw, source.name, 'local dorkos.json');
+  }
+
+  /**
+   * Parse a fetched sidecar leniently: a bad security-release mark is dropped
+   * and logged, never the whole sidecar (DOR-3069). Anything else invalid
+   * still drops it, as before.
+   */
+  private readSidecar(raw: string, marketplaceName: string, label: string): DorkosSidecar | null {
+    const parsed = parseDorkosSidecar(raw, { lenient: true });
     if (!parsed.ok) {
-      this.logger.warn('package-fetcher: local dorkos.json parse failed', {
-        marketplaceName: source.name,
+      this.logger.warn(`package-fetcher: ${label} parse failed`, {
+        marketplaceName,
         error: parsed.error,
       });
       return null;
+    }
+    if (parsed.dropped) {
+      this.logger.warn(`package-fetcher: ${label} had bad security release marks`, {
+        marketplaceName,
+        dropped: parsed.dropped,
+      });
     }
     return parsed.sidecar;
   }

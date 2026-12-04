@@ -37,7 +37,11 @@ import {
   type MarketplaceJson,
   type MarketplaceJsonEntry,
 } from './marketplace-json-schema.js';
-import { DorkosSidecarSchema, type DorkosSidecar } from './dorkos-sidecar-schema.js';
+import {
+  DorkosSidecarSchema,
+  SecurityReleaseSchema,
+  type DorkosSidecar,
+} from './dorkos-sidecar-schema.js';
 import { mergeMarketplace, type MergedMarketplaceEntry } from './merge-marketplace.js';
 
 /**
@@ -49,9 +53,26 @@ import { mergeMarketplace, type MergedMarketplaceEntry } from './merge-marketpla
 export type ParseMarketplaceResult =
   { ok: true; marketplace: MarketplaceJson } | { ok: false; error: string };
 
-/** Discriminated result of {@link parseDorkosSidecar}. */
+/**
+ * Discriminated result of {@link parseDorkosSidecar}. `dropped` is set only by
+ * a lenient parse that dropped something, one line per plugin, for a log.
+ */
 export type ParseDorkosSidecarResult =
-  { ok: true; sidecar: DorkosSidecar } | { ok: false; error: string };
+  { ok: true; sidecar: DorkosSidecar; dropped?: string[] } | { ok: false; error: string };
+
+/** How {@link parseDorkosSidecar} treats a sidecar. */
+export interface ParseDorkosSidecarOptions {
+  /**
+   * Drop a bad `securityReleases` entry (or a list that is not a list) rather
+   * than fail the whole sidecar. For DorkOS reading a fetched sidecar, where
+   * one bad mark must never cost a marketplace its types, icons and prices.
+   * Validators leave it off, so an author hears about the bad entry.
+   */
+  lenient?: boolean;
+}
+
+/** The most security releases one plugin may list; the schema's own cap. */
+const MAX_SECURITY_RELEASES = 100;
 
 /**
  * Discriminated result of {@link parseMarketplaceWithSidecar}. On success,
@@ -100,9 +121,13 @@ export function parseMarketplaceJson(content: string): ParseMarketplaceResult {
  * Parse a `dorkos.json` sidecar string into a typed `DorkosSidecar` object.
  *
  * @param content - Raw JSON string from `.claude-plugin/dorkos.json`.
+ * @param options - `lenient` drops bad security-release entries instead of failing.
  * @returns Parsed sidecar or a human-readable error message.
  */
-export function parseDorkosSidecar(content: string): ParseDorkosSidecarResult {
+export function parseDorkosSidecar(
+  content: string,
+  options: ParseDorkosSidecarOptions = {}
+): ParseDorkosSidecarResult {
   let parsed: unknown;
   try {
     parsed = JSON.parse(content);
@@ -113,6 +138,7 @@ export function parseDorkosSidecar(content: string): ParseDorkosSidecarResult {
     };
   }
 
+  const dropped = options.lenient ? dropBadSecurityReleases(parsed) : [];
   const result = DorkosSidecarSchema.safeParse(parsed);
   if (!result.success) {
     return {
@@ -121,7 +147,42 @@ export function parseDorkosSidecar(content: string): ParseDorkosSidecarResult {
     };
   }
 
-  return { ok: true, sidecar: result.data };
+  return { ok: true, sidecar: result.data, ...(dropped.length > 0 && { dropped }) };
+}
+
+/**
+ * Remove, in place, every `securityReleases` entry the schema would refuse,
+ * and any `securityReleases` that is not a list, keeping at most the schema's
+ * cap. Anything else in the document is left for the schema to judge.
+ *
+ * @param doc - The parsed JSON document.
+ * @returns One line per plugin that lost something.
+ */
+function dropBadSecurityReleases(doc: unknown): string[] {
+  const dropped: string[] = [];
+  if (!isRecord(doc) || !isRecord(doc.plugins)) return dropped;
+  for (const [name, entry] of Object.entries(doc.plugins)) {
+    if (!isRecord(entry) || entry.securityReleases === undefined) continue;
+    const listed = entry.securityReleases;
+    if (!Array.isArray(listed)) {
+      delete entry.securityReleases;
+      dropped.push(`${name}: securityReleases is not a list`);
+      continue;
+    }
+    const kept = listed
+      .filter((release) => SecurityReleaseSchema.safeParse(release).success)
+      .slice(0, MAX_SECURITY_RELEASES);
+    if (kept.length !== listed.length) {
+      entry.securityReleases = kept;
+      dropped.push(`${name}: dropped ${listed.length - kept.length} security release entries`);
+    }
+  }
+  return dropped;
+}
+
+/** A plain JSON object. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /**

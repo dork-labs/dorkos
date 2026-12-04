@@ -34917,6 +34917,10 @@ export interface operations {
                             /** @enum {string} */
                             latestVersionSource?: "package" | "index" | "commit";
                             note?: string;
+                            securityFixes?: {
+                                version: string;
+                                summary?: string;
+                            }[];
                         }[];
                     };
                 };
@@ -34982,6 +34986,10 @@ export interface operations {
                             /** @enum {string} */
                             latestVersionSource?: "package" | "index" | "commit";
                             note?: string;
+                            securityFixes?: {
+                                version: string;
+                                summary?: string;
+                            }[];
                             installPath: string;
                             /** @enum {string} */
                             type: "agent" | "plugin" | "skill-pack" | "adapter" | "shape";
@@ -35301,6 +35309,10 @@ export interface operations {
                             /** @enum {string} */
                             latestVersionSource?: "package" | "index" | "commit";
                             note?: string;
+                            securityFixes?: {
+                                version: string;
+                                summary?: string;
+                            }[];
                             installPath: string;
                             /** @enum {string} */
                             type: "agent" | "plugin" | "skill-pack" | "adapter" | "shape";
