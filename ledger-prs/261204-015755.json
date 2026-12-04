@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261204-015755",
+ "file": "ci/ledger/261204-015755-api-lint-undocumented-per-route.md",
+ "pr": 5167,
+ "merged_at": "2026-12-04T04:49:33Z",
+ "sha": "142459642b35d4dedf7714039dbdf6ffc9a518f3",
+ "resolved_at": "2026-12-04T05:50:20.279Z"
+}

@@ -3,7 +3,7 @@
  "id": "261201-003214",
  "verdict": "pending",
  "reason": "The after-window runs to 2026-12-15T01:21:30Z; the verdict is computed on 2026-12-16.",
- "computed_at": "2026-12-03T04:47:45.802Z",
+ "computed_at": "2026-12-04T05:50:20.279Z",
  "hypothesis_hash": "5e8e7cc0af5c211a",
  "metric": "gate.wf.typecheck.typecheck.ejections_caused",
  "anchor": "2026-12-01T01:21:30Z",
@@ -25,7 +25,7 @@
  "after": {
   "from": "2026-12-01T01:21:30Z",
   "to": "2026-12-15T01:21:30Z",
-  "n": 1,
+  "n": 2,
   "value": 0
  },
  "confounders": [

@@ -1,9 +1,9 @@
 {
  "schema": 1,
  "id": "261118-183332",
- "verdict": "pending",
- "reason": "The after-window runs to 2026-12-03T00:19:05Z; the verdict is computed on 2026-12-04.",
- "computed_at": "2026-12-03T04:47:45.802Z",
+ "verdict": "inconclusive",
+ "reason": "Confounded: 261121-191243 changed the same gate inside the after-window (2026-11-19T00:19:05Z to 2026-12-03T00:19:05Z), so the movement cannot be attributed to this change alone.",
+ "computed_at": "2026-12-04T05:50:20.279Z",
  "hypothesis_hash": "19d230422aff2a81",
  "metric": "tracked.ungated-merges",
  "anchor": "2026-11-19T00:19:05Z",

@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261203-122417",
+ "file": "ci/ledger/261203-122417-isolate-turbo-fixture-queue.md",
+ "pr": 5123,
+ "merged_at": "2026-12-03T13:56:14Z",
+ "sha": "b91ece45eb35c2f57204f0894f2a6bccd0c13f6b",
+ "resolved_at": "2026-12-04T05:50:20.279Z"
+}

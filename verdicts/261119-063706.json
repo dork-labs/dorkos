@@ -3,7 +3,7 @@
  "id": "261119-063706",
  "verdict": "pending",
  "reason": "The after-window runs to 2026-12-05T05:53:35Z; the verdict is computed on 2026-12-06.",
- "computed_at": "2026-12-03T04:47:45.802Z",
+ "computed_at": "2026-12-04T05:50:20.279Z",
  "hypothesis_hash": "33ce6fe797ae6435",
  "metric": "local-commit",
  "anchor": "2026-11-21T05:53:35Z",
@@ -34,7 +34,8 @@
   "261125-110419",
   "261125-170842",
   "261126-045353",
-  "261129-142928"
+  "261129-142928",
+  "261203-122417"
  ],
  "slo": {
   "id": "local-commit",
