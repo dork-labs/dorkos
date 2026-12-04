@@ -43,6 +43,8 @@
  *
  * WHAT FAILS (exit 1):
  *   - duplicate: two operations share one `operationId`, whatever the baseline;
+ *   - undocumented: a served route the document leaves out, one finding per
+ *                route, even with `--init` (`undocumented-route` has no baseline);
  *   - grew:      a rule found more in a group than its baseline;
  *   - new:       a rule found something in a group the baseline does not list;
  *   - stale:     a count fell and the baseline still says the old number. Run
@@ -68,9 +70,8 @@
  * it) is empty: from then every other route is a capability `http` surface.
  * `list-paging` never counts the lists in `list-paging-exemptions.ts`, each
  * with a reason (small or fixed views, or ones a later item reshapes).
- * `undocumented-route` never counts a route the allowlist marks `keptOut`, and
- * such a route that is documented or no longer served fails outright
- * (`kept-out.ts`).
+ * `undocumented-route` skips a route the allowlist marks `keptOut`; such a
+ * route that is documented or no longer served fails outright (`kept-out.ts`).
  *
  * Exit 2 means it could not run (an unreadable input, a bad or empty `--base`,
  * a flag with no value): a gate that cannot measure must not pass.
@@ -94,6 +95,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   BASELINE_PATH,
+  BASELINED_RULE_IDS,
   baselineAt,
   readBaselineFile,
   sortKeys,
@@ -180,10 +182,10 @@ export interface Inputs {
 /** One reason the check fails. */
 export interface Finding {
   /** Which part of the ratchet was broken. */
-  kind: 'grew' | 'new' | 'stale' | 'raised' | 'duplicate' | 'kept-out';
+  kind: 'grew' | 'new' | 'stale' | 'raised' | 'duplicate' | 'kept-out' | 'undocumented';
   /** The rule. */
   rule: RuleId;
-  /** The route group or file; for `duplicate`, the shared operation id; for `kept-out`, the problem. */
+  /** The group or file; the shared id (`duplicate`), the problem (`kept-out`) or the route. */
   unit: string;
   /** The count now, when it has one. */
   count?: number;
@@ -196,15 +198,15 @@ export interface Finding {
 const UPDATE = '`pnpm check:api-lint -- --update`';
 
 /**
- * Whether a finding fails the check. A shared operation id or a kept-out problem always does; any
- * other finding does only when its rule is blocking ({@link RULES}), and a
+ * Whether a finding fails the check. A shared operation id, a kept-out problem or an undocumented
+ * route always does; any other finding does only when its rule is blocking ({@link RULES}), and a
  * stale entry does not in the merge queue.
  *
  * @param f - The finding.
  * @param queue - Whether the run is in the merge queue (`--queue`).
  */
 export function isBlocking(f: Finding, queue = false): boolean {
-  if (f.kind === 'duplicate' || f.kind === 'kept-out') return true;
+  if (['duplicate', 'kept-out', 'undocumented'].includes(f.kind)) return true;
   if (queue && f.kind === 'stale') return false;
   return RULES[f.rule].blocking;
 }
@@ -321,14 +323,26 @@ export function keptOutFindings(problems: string[]): Finding[] {
 }
 
 /**
- * Compare measured counts with the baseline.
+ * The hard findings: every served route the document leaves out, one each (DOR-4978).
+ *
+ * @param items - What `undocumented-route` found, by group.
+ */
+export function undocumentedFindings(items: Items): Finding[] {
+  const kind = 'undocumented' as const;
+  return Object.values(items).flatMap((routes) =>
+    routes.map((unit) => ({ kind, rule: 'undocumented-route' as const, unit }))
+  );
+}
+
+/**
+ * Compare measured counts with the baseline, for every rule it counts.
  *
  * @param counts - What {@link measure} found.
  * @param baseline - The committed baseline's rules.
  */
 export function compare(counts: Counts, baseline: Partial<Counts>): Finding[] {
   const findings: Finding[] = [];
-  for (const rule of RULE_IDS) {
+  for (const rule of BASELINED_RULE_IDS) {
     const held = baseline[rule] ?? {};
     for (const [unit, count] of Object.entries(counts[rule])) {
       const before = held[unit];
@@ -354,7 +368,7 @@ export function compare(counts: Counts, baseline: Partial<Counts>): Finding[] {
  */
 export function raisedAgainst(current: Partial<Counts>, base: Partial<Counts>): Finding[] {
   const findings: Finding[] = [];
-  for (const rule of RULE_IDS) {
+  for (const rule of BASELINED_RULE_IDS) {
     const before = base[rule];
     if (before === undefined || !RULES[rule].blocking) continue;
     for (const [unit, held] of Object.entries(current[rule] ?? {})) {
@@ -377,7 +391,7 @@ export function raisedAgainst(current: Partial<Counts>, base: Partial<Counts>): 
  */
 export function lowered(counts: Counts, baseline: Partial<Counts>): Counts {
   const next = emptyCounts();
-  for (const rule of RULE_IDS) {
+  for (const rule of BASELINED_RULE_IDS) {
     if (!RULES[rule].blocking) {
       next[rule] = sortKeys({ ...counts[rule] });
       continue;
@@ -404,6 +418,8 @@ export function describe(f: Finding): string {
       return `operation-id: "${f.unit}" is shared by ${(f.operations ?? []).join(', ')}. Each operationId must be unique.`;
     case 'kept-out':
       return `undocumented-route: ${f.unit}`;
+    case 'undocumented':
+      return `undocumented-route: ${f.unit} is served but not documented. ${RULES[f.rule].fix}`;
     case 'grew':
       return `${where}: ${f.count} (baseline ${f.baseline}). ${RULES[f.rule].fix}`;
     case 'new':
@@ -474,7 +490,11 @@ function main(argv: string[]): number {
   if (internal) inputs.internal = internal;
   if (census) inputs.census = census;
   const m = measure(root, inputs);
-  const hard = [...duplicateFindings(m.duplicates), ...keptOutFindings(m.keptOut)];
+  const hard = [
+    ...duplicateFindings(m.duplicates),
+    ...keptOutFindings(m.keptOut),
+    ...undocumentedFindings(m.items['undocumented-route']),
+  ];
 
   if (argv.includes('--init')) {
     writeBaseline(root, m.counts);
