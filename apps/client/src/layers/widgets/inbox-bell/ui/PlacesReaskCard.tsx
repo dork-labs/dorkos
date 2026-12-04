@@ -11,7 +11,7 @@ import { Check, Puzzle } from 'lucide-react';
 import type { ApprovalAnswerContext } from '@dorkos/shared/step-up';
 import { ApprovalAnswerNote, Button, Spinner } from '@/layers/shared/ui';
 import { ALLOW_NOT_CONFIRMED_COPY } from '@/layers/entities/extension';
-import { PLACES_GROUP_VISIBLE, newPlacesLine, reaskKeyOf } from '../lib/places-reask';
+import { PLACES_GROUP_VISIBLE, placesReaskLine, reaskKeyOf } from '../lib/places-reask';
 import type { PlacesGroupRow } from '../model/use-places-reask-group';
 
 /** Props for {@link PlacesReaskCard}. */
@@ -67,7 +67,7 @@ function PlacesRow({
             ? 'Allowed'
             : answer === 'not-now'
               ? 'Not now'
-              : newPlacesLine(approval)}
+              : placesReaskLine(approval)}
         </span>
         {answer === 'allowed' && (
           <Check aria-hidden className="text-status-success-fg ml-1 inline size-3" />

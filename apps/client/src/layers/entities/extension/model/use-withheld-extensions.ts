@@ -42,7 +42,11 @@ export function useWithheldExtensions(slot: string): readonly WithheldExtension[
     );
     const held = approvals
       .filter(
-        (approval) => (approval.changedFiles || approval.updatedFrom) && declared.has(approval.id)
+        (approval) =>
+          // One waiting only for new places keeps running (DOR-4282).
+          !approval.placesOnly &&
+          (approval.changedFiles || approval.updatedFrom) &&
+          declared.has(approval.id)
       )
       .map((approval) => ({ id: approval.id, name: approval.name }));
     return held.length === 0 ? NONE : held;

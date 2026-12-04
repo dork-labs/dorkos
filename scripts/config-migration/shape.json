@@ -80,6 +80,7 @@
   "extensions.approvedSources.*.origin.source": "string where {\"minLength\":1}",
   "extensions.approvedSources.*.path": "string where {\"minLength\":1}",
   "extensions.approvedSources.*.personApprovedDigest": "string | undefined where {\"minLength\":1}",
+  "extensions.approvedSources.*.personApprovedVersion": "string | undefined where {\"minLength\":1}",
   "extensions.approvedSources.*.pinnedOnFirstUse": "string | undefined",
   "extensions.approvedSources.*.plugin": "string | undefined where {\"minLength\":1}",
   "extensions.approvedToRun": "array (default)",
