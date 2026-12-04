@@ -9,6 +9,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import os from 'node:os';
 import { UserConfigSchema } from '@dorkos/shared/config-schema';
+import type { HeartbeatCounts } from '@dorkos/shared/telemetry-payloads';
 
 const { mockReadFile, mockWriteFile, mockMkdir } = vi.hoisted(() => ({
   mockReadFile: vi.fn(),
@@ -33,7 +34,6 @@ import {
   HEARTBEAT_JITTER_MAX_MS,
   heartbeatCheckDelay,
   LAST_SENT_FILENAME,
-  type HeartbeatCounts,
   type HeartbeatOptions,
 } from '../heartbeat-reporter.js';
 

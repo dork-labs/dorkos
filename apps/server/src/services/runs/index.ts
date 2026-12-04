@@ -260,7 +260,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
       announcer.changed(run.sessionId);
     },
     onChanged: (chatKey) => announcer.changed(chatKey),
-    onWaitingChanged: (runId) => port.waitingChanged(runId),
+    onReadingChanged: (runId) => port.readingChanged(runId),
   });
   const outcomes = new RoomOutcomes({ runs: store, effects, now });
   const line = new RoomLine({ runs: store, effects, now, port: () => port, outcomes });

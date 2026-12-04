@@ -13,8 +13,19 @@ import type {
   ReseatTrigger,
   PendingLaunch,
 } from './seat-mover.js';
-import type { FailedSeatCandidate } from './failed-seat-candidate.js';
-import type { RecoveryLaunchInput } from './required-launch-store.js';
+import type { RecoveryAuthority, RecoveryLaunchInput } from './required-launch-store.js';
+
+/**
+ * A positive historical witness, with current guard revalidation owned by its runtime. The
+ * production one is built at startup (`startup/accounts/room-failed-seat-candidate.ts`).
+ */
+export interface FailedSeatCandidate {
+  startSeq: number;
+  endSeq: number;
+  sourceDispatchId: string;
+  authority: RecoveryAuthority;
+  currentAllowed(): boolean;
+}
 /** One immutable replacement plan; recovery retains current admission through publication. */
 export interface SeatReplacementPlan {
   trigger: ReseatTrigger;

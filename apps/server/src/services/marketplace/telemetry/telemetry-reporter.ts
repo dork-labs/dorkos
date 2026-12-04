@@ -11,13 +11,21 @@
  * @module services/marketplace/telemetry/telemetry-reporter
  */
 
+import { createHash } from 'node:crypto';
 import { siteUrl } from '@dorkos/shared/links';
 import {
+  HASHED_INSTALL_NAME_HEX_LENGTH,
+  HASHED_INSTALL_NAME_PREFIX,
   MAX_INSTALL_DURATION_MS,
   MAX_INSTALL_NAME_LEN,
   type InstallTelemetryPackageType,
 } from '@dorkos/shared/marketplace-install-telemetry';
 import { getOrCreateInstanceId } from '../../../lib/instance-id.js';
+import {
+  DIRECT_SOURCE_LABEL,
+  LOCAL_PACKAGE_LABEL,
+  UNRESOLVED_PACKAGE_LABEL,
+} from './install-event.js';
 import {
   registerTelemetryReporter,
   type InstallEvent,
@@ -32,6 +40,40 @@ export const TOO_LONG_NAME_LABEL = '<too-long>';
 /** `name` when the site accepts its length, else {@link TOO_LONG_NAME_LABEL}. */
 function fitName(name: string): string {
   return name.length > 0 && name.length <= MAX_INSTALL_NAME_LEN ? name : TOO_LONG_NAME_LABEL;
+}
+
+/** Fixed placeholders: they say nothing about the package, so they are sent as they are. */
+const PLACEHOLDER_NAMES: ReadonlySet<string> = new Set([
+  DIRECT_SOURCE_LABEL,
+  LOCAL_PACKAGE_LABEL,
+  UNRESOLVED_PACKAGE_LABEL,
+]);
+
+/**
+ * A stable one-way hash of a package or marketplace name: `h:` and the first
+ * 16 hex characters of its SHA-256.
+ *
+ * Unsalted on purpose. The hash exists so the name cannot be read off a row,
+ * while repeat installs of one package still count together across computers.
+ * A salt kept on this computer would split those counts per machine, and a
+ * salt in this public code would add nothing. What it cannot do is hide a name
+ * someone already guesses: hashing the guess confirms it. That is the honest
+ * limit, and the public telemetry and marketplace privacy pages say so.
+ *
+ * @param name - The name as the install knew it.
+ */
+export function hashInstallName(name: string): string {
+  const digest = createHash('sha256').update(name, 'utf8').digest('hex');
+  return HASHED_INSTALL_NAME_PREFIX + digest.slice(0, HASHED_INSTALL_NAME_HEX_LENGTH);
+}
+
+/**
+ * The name to send: as written when it came from a public marketplace DorkOS
+ * ships with or is a fixed placeholder, hashed otherwise (DOR-4993).
+ */
+function wireName(name: string, fromPublicMarketplace: boolean): string {
+  if (fromPublicMarketplace || PLACEHOLDER_NAMES.has(name)) return fitName(name);
+  return hashInstallName(name);
 }
 
 /**
@@ -109,11 +151,15 @@ export function registerDorkosCommunityTelemetry(
 /**
  * Build the wire-format payload from an {@link InstallEvent}.
  *
- * What may be sent is decided upstream, in `buildInstallEvent`. This only fits
- * the event to what the site accepts, so it is counted rather than refused: a
- * package or marketplace name over the length cap becomes `<too-long>`, and
- * `durationMs` is clamped. `errorCode` is only included when present so
- * successful events stay slim.
+ * What may be sent is decided upstream, in `buildInstallEvent`. This makes the
+ * last two cuts at the wire. Names that are not from a public marketplace
+ * DorkOS ships with (`event.fromPublicMarketplace`, decided by name and address
+ * in `buildInstallEvent`) leave hashed ({@link hashInstallName}): a private
+ * marketplace's package and marketplace names, and a direct-link package's
+ * name, can say what someone is building. Then it fits the event to what the
+ * site accepts, so it is counted rather than refused: a public name over the length cap
+ * becomes `<too-long>`, and `durationMs` is clamped. `errorCode` is only
+ * included when present so successful events stay slim.
  *
  * @param event - The terminal install event reported by the installer.
  * @param installId - The stable per-machine UUID stored in dorkHome.
@@ -125,8 +171,8 @@ export function buildPayload(
   dorkosVersion: string
 ): TelemetryPayload {
   return {
-    packageName: fitName(event.packageName),
-    marketplace: fitName(event.marketplace),
+    packageName: wireName(event.packageName, event.fromPublicMarketplace),
+    marketplace: wireName(event.marketplace, event.fromPublicMarketplace),
     type: event.type,
     outcome: event.outcome,
     durationMs: Math.min(Math.max(0, Math.round(event.durationMs)), MAX_INSTALL_DURATION_MS),

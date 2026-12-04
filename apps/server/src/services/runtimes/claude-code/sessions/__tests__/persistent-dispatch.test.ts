@@ -2425,20 +2425,6 @@ describe('the record of background work a process holds (DOR-2065)', () => {
     expect(atSettle).toBe(false);
   });
 
-  it('tells its listener when a dispatched turn opens, and not for a turn the agent starts (DOR-2717)', async () => {
-    const sessionId = nextSession();
-    const dispatched: string[] = [];
-    runtime.onDispatchedTurn((id) => dispatched.push(id));
-    await turn(sessionId);
-    expect(dispatched).toEqual([sessionId]);
-
-    const process = cli.processes[0]!;
-    process.say('picking my own work back up');
-    process.closeEmpty(undefined);
-    await vi.waitFor(() => expect(process.spoke).toBeGreaterThan(0));
-    expect(dispatched).toEqual([sessionId]);
-  });
-
   it('is cleared when the ceiling reap takes a process still holding work', async () => {
     const { sessionId } = await warmWithShell();
     await new Promise<void>((resolve) => setImmediate(resolve));

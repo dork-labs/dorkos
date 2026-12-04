@@ -131,6 +131,15 @@ export interface ComputerTurnPort {
    * @param sessionId - The chat.
    */
   stopBackgroundWork(sessionId: string): Promise<BackgroundStopAnswer>;
+  /**
+   * Whether the chat's runtime still holds background work that may bring a
+   * later turn (spec `turns-survive-restarts` §3.4.1, T17b part 2c). Answered
+   * in process on this computer. A runtime that cannot say, or a read that
+   * fails, answers no: that is how every caller read the runtime's own answer.
+   *
+   * @param sessionId - The chat.
+   */
+  holdsBackgroundWork(sessionId: string): Promise<boolean>;
 }
 
 let installed: ComputerTurnPort | undefined;

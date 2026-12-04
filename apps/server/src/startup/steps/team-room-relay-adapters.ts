@@ -35,7 +35,7 @@ import { createMomentDetectors } from '../../services/rooms/moments/index.js';
 import { startRelayAdapters } from '../relay-adapters.js';
 import type { NotifyDmDeps } from '../../services/relay/notify-dm.js';
 import { createRunTerminalListener } from '../../services/tasks/run-terminal-broadcaster.js';
-import { runtimeRegistry } from '../../services/core/runtime-registry.js';
+import { turnPort } from '../../services/runs/index.js';
 import {
   type StandingCondition,
   getEscalationService,
@@ -307,7 +307,7 @@ export async function wireTeamRoomAndRelayAdapters(
         activityService,
         {
           store: taskStore,
-          runtimeFor: (type) => (runtimeRegistry.has(type) ? runtimeRegistry.get(type) : undefined),
+          turns: turnPort,
         },
         // One notice per failing streak (DOR-3123).
         (scheduleId) => taskStore.runHistory()(scheduleId).health.streak

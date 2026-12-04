@@ -51,7 +51,7 @@ import {
   settleTurnFailure,
   type TurnFailure,
 } from '../../../rooms/turn-guards/turn-waits.js';
-import { failedSeatCandidate } from '../../../rooms/reseat/failed-seat-candidate.js';
+import { failedSeatCandidate } from '../../../../startup/accounts/room-failed-seat-candidate.js';
 import { RoomSeatMover } from '../../../rooms/reseat/seat-mover.js';
 import { claudeTranscriptPath } from '../sessions/project-slug.js';
 import { SessionEventStore } from '../../../session/session-event-store.js';

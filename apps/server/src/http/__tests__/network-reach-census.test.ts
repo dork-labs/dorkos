@@ -126,9 +126,15 @@ describe('the network reach baseline', () => {
   });
 
   it('keeps the values Security signed under the file name network-reach (DOR-5598)', () => {
-    // Every key maps to itself: no route path changed. The digest covers each key's
-    // reach, rules, bar and movesWith, as signed in the file this one renamed.
-    const signed = [...rows]
+    // The digest covers each key's reach, rules, bar and movesWith, as signed in the
+    // file this one renamed. Two rows moved to a new path since (DOR-4978, #5038) with
+    // their values unchanged, so each is read under the path Security signed.
+    const signedPath: Readonly<Record<string, string>> = {
+      'DELETE /api/cloud/seats/:seatId/assignment': 'POST /api/cloud/seats/:seatId/release',
+      'POST /api/sign-in-landings/:id/retries': 'POST /api/sign-in-landings/:id/retry',
+    };
+    const signed = rows
+      .map(([key, row]) => [signedPath[key] ?? key, row] as const)
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
       .map(([key, row]) => [
         key,

@@ -19955,15 +19955,15 @@ export interface components {
             telemetry?: {
                 /** @description True once the user has explicitly chosen (banner stops appearing) */
                 userHasDecided: boolean;
-                /** @description Whether the marketplace install-events channel is on (Tier 1, anonymous, opt-out, default true) */
+                /** @description Whether the marketplace install-events channel is on (Tier 1, anonymous, default false; off until the person turns it on) */
                 install: boolean;
-                /** @description Whether the daily anonymous heartbeat channel is on (Tier 1, anonymous, opt-out, default true) */
+                /** @description Whether the daily anonymous heartbeat channel is on (Tier 1, anonymous, default false; off until the person turns it on) */
                 heartbeat: boolean;
                 /** @description Whether the crash/error-report channel is opted in */
                 errorReporting: boolean;
                 /** @description DorkOS version whose consent notice this install last saw, or null */
                 lastPromptedVersion?: string | null;
-                /** @description Whether the anonymous feature-usage events channel is on (Tier 1, anonymous, opt-out, default true) */
+                /** @description Whether the anonymous feature-usage events channel is on (Tier 1, anonymous, default false; off until the person turns it on) */
                 usage?: boolean;
                 /** @description Whether linking this install to a DorkOS account also merges its anonymous usage history onto the account person (Tier 2, opt-in, default false; set in the account-link flow) */
                 linkAnalyticsToAccount?: boolean;

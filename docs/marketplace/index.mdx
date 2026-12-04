@@ -385,11 +385,11 @@ password, and refusing keys here would lock you out of your own terminal.
 
 ## Telemetry consent
 
-DorkOS can report anonymous install events to dorkos.ai to power the public install counts and ranking on the marketplace browse page. This is **opt-in**: the channel is off by default, and DorkOS never reports anything until you turn it on in the Privacy & Data settings tab or with `dorkos telemetry enable --channel install`.
+DorkOS can report anonymous install events to dorkos.ai to power the public install counts and ranking on the marketplace browse page. Today this is **opt-in**: the channel is off by default, and DorkOS reports nothing until you turn it on in the Privacy & Data settings tab or with `dorkos telemetry enable --channel install`. The builds we publish will turn it on by default after telling you first; see [what changes next](/docs/self-hosting/telemetry#coming-soon-new-defaults-for-the-builds-we-publish).
 
 When telemetry is on, each successful install sends a single event containing:
 
-- The package name and marketplace source
+- The package name and marketplace source. Names from any marketplace other than the public ones DorkOS ships with, and from direct links, are sent as a one-way hash, never as written
 - The package type (`agent`, `plugin`, `skill-pack`, `adapter`, `shape`)
 - The outcome (`success`, `failure`, `cancelled`) and duration
 - A random per-install UUID, not tied to you or your machine

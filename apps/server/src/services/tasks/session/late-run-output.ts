@@ -11,26 +11,29 @@
  * read, kept only the promise.
  *
  * So when a run settles while its agent still holds background work, this
- * follows the session ({@link followLateTurns}) and appends each later turn's
+ * follows the chat's later runs (the space face's `followLateRuns`) and appends each later turn's
  * words to the run ({@link TaskStore.setRunOutput}). It rides the run-
  * terminal hook, which fires for both dispatch paths, and it never touches the
  * run's outcome: that was settled by the turn that ran it.
  *
  * @module services/tasks/session/late-run-output
  */
-import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { TaskRun } from '@dorkos/shared/types';
 import { SESSIONS } from '../../../config/constants.js';
 import { eventFanOut } from '../../core/event-fan-out.js';
-import { followLateTurns } from '../../session/runtime-turns/late-turns.js';
+import type { SpaceTurnPort } from '../../runs/index.js';
 import type { TaskStore } from '../task-store.js';
 
 /** What {@link followLateRunOutput} needs from the host. */
 export interface LateRunOutputDeps {
   /** Where the run is read, and its later words written. */
   store: Pick<TaskStore, 'getRun' | 'setRunOutput'>;
-  /** The runtime registered under a type, or undefined when none is. */
-  runtimeFor: (runtimeType: string) => AgentRuntime | undefined;
+  /**
+   * The space face, read at call time (spec `turns-survive-restarts` §3.4.1):
+   * whether the chat still holds background work, and the follow of its later
+   * runs. Absent before startup wires the run record.
+   */
+  turns: () => Pick<SpaceTurnPort, 'holdsBackgroundWork' | 'followLateRuns'> | undefined;
   /**
    * How long to keep listening after the run ends. Defaults to the ceiling a
    * held process keeps background work alive for, past which no report can
@@ -46,19 +49,19 @@ export interface LateRunOutputDeps {
  * stopped, and nothing it says next answers it), names its session and
  * runtime, and its agent still holds background work.
  *
- * @param deps - The store and the runtime lookup
+ * @param deps - The store and the space face
  * @param run - The run, as persisted at its terminal write
  */
 export function followLateRunOutput(deps: LateRunOutputDeps, run: TaskRun): void {
   if (run.status === 'cancelled' || run.status === 'skipped') return;
   const { sessionId, resolvedRuntime } = run;
-  if (!sessionId || !resolvedRuntime) return;
-  const runtime = deps.runtimeFor(resolvedRuntime);
-  if (runtime?.holdsBackgroundWork?.(sessionId) !== true) return;
-  followLateTurns({
+  const turns = deps.turns();
+  if (!sessionId || !resolvedRuntime || !turns) return;
+  // Following starts before the computer answers, so a later turn that opens
+  // (or even ends) while it is asked is not missed; no work held ends it.
+  const stop = turns.followLateRuns({
     owner: 'task-run',
-    runtime,
-    sessionId,
+    chatId: sessionId,
     windowMs: deps.windowMs ?? SESSIONS.BACKGROUND_WORK_PARK_CEILING_MS,
     onTurn: (turn) => {
       if (appendLateOutput(deps.store, run, turn)) {
@@ -67,6 +70,9 @@ export function followLateRunOutput(deps: LateRunOutputDeps, run: TaskRun): void
         eventFanOut.broadcast('task_run_updated', { runId: run.id, scheduleId: run.scheduleId });
       }
     },
+  });
+  void turns.holdsBackgroundWork(sessionId).then((holds) => {
+    if (!holds) stop();
   });
 }
 

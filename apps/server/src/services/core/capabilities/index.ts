@@ -106,6 +106,7 @@ export { movedToolOf } from './declarations/gate-action.js';
 export {
   approvalNoLongerValid,
   awaitCapabilityApproval,
+  CapabilityHoldUnbound,
   type ApprovalNoLongerValidPayload,
   type CapabilityApprovalHold,
 } from './capability-approval-hold.js';

@@ -1,29 +1,35 @@
-/** Strict producer record + durable failed room-turn evidence, never preference fallback. */
+/**
+ * The production failed-seat witness the room seat mover is handed as its
+ * `recoveryCandidate`: the producer's record plus the durable failed room-turn
+ * evidence, never a preference fallback.
+ *
+ * A composition root: it reads the chat's last turn, its transcript, its live
+ * state and its account from turn code, so the rooms domain imports none of it
+ * (DOR-5628).
+ *
+ * @module startup/accounts/room-failed-seat-candidate
+ */
 import { resolve } from 'node:path';
-import { projectOfFolder } from '../../core/usage/account-eligibility.js';
-import { resolveLaunchAccountRoot } from '../../runtimes/claude-code/claude-config-dir.js';
+import { projectOfFolder } from '../../services/core/usage/account-eligibility.js';
+import { resolveLaunchAccountRoot } from '../../services/runtimes/claude-code/claude-config-dir.js';
 import { readFile, stat } from 'node:fs/promises';
 import { statSync } from 'node:fs';
-import { runtimeRegistry } from '../../core/runtime-registry.js';
-import { getSessionEventStore, peekProjector } from '../../session/session-state-projector.js';
-import { latestClaudeRoomServerFailure } from '../../session/history/latest-room-failure.js';
-import { claudeTranscriptPath } from '../../runtimes/claude-code/sessions/project-slug.js';
-import { isTurnInFlight } from '../../session/message-dispatcher/turn-probes.js';
-import { agentPause } from '../../mesh/pause/agent-pause.js';
-import { getAccountUsageStore } from '../../core/usage/current-usage-store.js';
-import { mayAutoPickClaudeFolder } from '../../core/usage/account-ranking.js';
-import type { RecoveryAuthority } from './required-launch-store.js';
-import { failedSeatLedger } from './failed-seat-record.js';
-import type { Seat } from './seat-mover.js';
+import { runtimeRegistry } from '../../services/core/runtime-registry.js';
+import {
+  getSessionEventStore,
+  peekProjector,
+} from '../../services/session/session-state-projector.js';
+import { latestClaudeRoomServerFailure } from '../../services/session/history/latest-room-failure.js';
+import { claudeTranscriptPath } from '../../services/runtimes/claude-code/sessions/project-slug.js';
+import { isTurnInFlight } from '../../services/session/message-dispatcher/turn-probes.js';
+import { agentPause } from '../../services/mesh/pause/agent-pause.js';
+import { getAccountUsageStore } from '../../services/core/usage/current-usage-store.js';
+import { mayAutoPickClaudeFolder } from '../../services/core/usage/account-ranking.js';
+import type { RecoveryAuthority } from '../../services/rooms/reseat/required-launch-store.js';
+import { failedSeatLedger } from '../../services/rooms/reseat/failed-seat-record.js';
+import type { Seat } from '../../services/rooms/reseat/seat-mover.js';
+import type { FailedSeatCandidate } from '../../services/rooms/reseat/seat-replacement.js';
 
-/** A positive historical witness, with current guard revalidation owned by its runtime. */
-export interface FailedSeatCandidate {
-  startSeq: number;
-  endSeq: number;
-  sourceDispatchId: string;
-  authority: RecoveryAuthority;
-  currentAllowed(): boolean;
-}
 interface ClaudeFailureReader {
   readFailedSeatAuthority(
     sessionId: string

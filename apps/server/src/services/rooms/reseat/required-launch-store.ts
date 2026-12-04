@@ -4,6 +4,7 @@ import { pickSettings } from '../../core/runtime-seam/session-metadata-columns.j
 import { withinSessionBirthWrite } from '../../core/runtime-seam/session-birth-write.js';
 import {
   currentRecoveryBirthSource,
+  latestRecoverySourceFailure,
   recoveryBirthMatchesInput,
   type RecoveryBirthContext,
 } from '../../core/runtime-seam/recovery-birth-source.js';
@@ -25,8 +26,6 @@ import {
   type DbTransaction,
 } from '@dorkos/db';
 import { forgetRoomSeatBirths } from '../session-bindings/room-seat-birth.js';
-import { SessionEventStore } from '../../session/session-event-store.js';
-import { latestClaudeRoomServerFailure } from '../../session/history/latest-room-failure.js';
 import { FailedSeatLedger } from './failed-seat-ledger.js';
 
 const authoritySchema = z
@@ -246,10 +245,7 @@ export class RequiredRoomLaunchStore {
     this.db.transaction((tx) => {
       // The mover has finished all awaits. A failed publication leaves no detached destination.
       if (birth) this.reserveBirth(tx, input, birth, currentGuardsAllow);
-      const latest = latestClaudeRoomServerFailure(
-        new SessionEventStore(tx as unknown as Db).readLatestTurnStrict(input.sourceSessionId),
-        input.roomId
-      );
+      const latest = latestRecoverySourceFailure(tx, input.sourceSessionId, input.roomId);
       if (
         !latest ||
         latest.startSeq !== input.startSeq ||

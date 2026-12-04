@@ -8,13 +8,17 @@
  * None of that is ever sent; an unresolved install reports a fixed placeholder
  * instead (DOR-4988). The same goes for a folder install, whose name is the
  * folder's name, and for the marketplace field, which is only ever a
- * configured marketplace's name.
+ * configured marketplace's name. The event also says whether the package came
+ * from a public marketplace DorkOS ships with, by name and address; the
+ * reporter hashes every other name before it leaves (`hashInstallName`,
+ * DOR-4993).
  *
  * @module services/marketplace/telemetry/install-event
  */
 import type { PackageType } from '@dorkos/marketplace';
 import type { InstallTelemetrySourceType } from '@dorkos/shared/marketplace-install-telemetry';
 import type { ResolvedPackageSource } from '../package-resolver.js';
+import { isSeededPublicSource } from '../sources/seeded-sources.js';
 import type { InstallEvent } from './telemetry-hook.js';
 
 /** Marketplace label for a package installed straight from a git URL or a folder. */
@@ -39,10 +43,11 @@ export interface InstallEventInput {
   /** The staged manifest's type, or `null` when staging never got that far. */
   packageType: PackageType | null;
   /**
-   * The marketplace the request named, ONLY once checked to be one this
-   * install has configured. Free text a person typed must never be passed here.
+   * The marketplace the request named and its configured address, ONLY once
+   * checked to be one this install has configured. Free text a person typed
+   * must never be passed here.
    */
-  configuredMarketplace?: string;
+  configuredMarketplace?: { name: string; address: string };
   /** The terminal outcome. */
   outcome: InstallEvent['outcome'];
   /** Wall-clock duration of the install in milliseconds. */
@@ -59,11 +64,14 @@ export interface InstallEventInput {
  */
 export function buildInstallEvent(input: InstallEventInput): InstallEvent {
   const { resolved } = input;
+  const marketplace = resolved
+    ? (resolved.marketplaceName ?? DIRECT_SOURCE_LABEL)
+    : (input.configuredMarketplace?.name ?? DIRECT_SOURCE_LABEL);
+  const address = resolved ? resolved.marketplaceSourceUrl : input.configuredMarketplace?.address;
   return {
     packageName: installPackageName(resolved),
-    marketplace: resolved
-      ? (resolved.marketplaceName ?? DIRECT_SOURCE_LABEL)
-      : (input.configuredMarketplace ?? DIRECT_SOURCE_LABEL),
+    marketplace,
+    fromPublicMarketplace: isSeededPublicSource(marketplace, address),
     type: input.packageType ?? 'plugin',
     outcome: input.outcome,
     durationMs: input.durationMs,
