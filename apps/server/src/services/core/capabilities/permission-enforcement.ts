@@ -87,7 +87,7 @@ import {
 import { turnReadOutsideWords } from '../turn-power/outsider-turn.js';
 import { choseFullAutonomy, recordMarkedFullAction } from '../turn-power/full-autonomy.js';
 import { HELD_IN_A_MARKED_TURN, markedTurnCardArea } from './marked-turn-holds.js';
-import { shouldAsk, type ConnectorGateFacts } from '../prompts/should-ask.js';
+import { connectorWriteAnswer, type ConnectorGateFacts } from '../prompts/should-ask.js';
 export { connectorGateFacts } from '../prompts/connector-gate-facts.js';
 import type { PermissionStop } from '@dorkos/shared/agent-runtime';
 import type { AgentIdentity } from '../agent-identity/agent-identity-service.js';
@@ -495,8 +495,8 @@ export async function resolveCallPermission(
     // people outside the team or cannot be undone (DOR-3683): a send, an event change, a new event with invitees.
     const outwardAtFull = marked && full && request.outward !== false;
     const cardArea = strangerTurn || outwardAtFull ? markedTurnCardArea(action.id) : undefined;
-    // A write back to the one app the turn read, with the person's yes, skips it (DOR-4794).
-    const ask = cardArea && shouldAsk('connector.write.marked-same-source', request).decision;
+    // A write back to the app the turn read (DOR-4794), or one an agent's yes covers (DOR-5645).
+    const ask = cardArea && connectorWriteAnswer(request);
     if (cardArea !== undefined && ask !== 'allow') {
       return {
         area: cardArea,

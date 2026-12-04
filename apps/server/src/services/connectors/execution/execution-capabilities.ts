@@ -29,6 +29,10 @@ import type { ConnectorExecutionAuthorizationService } from './authorization-ser
 import type { ConnectorExecutionBroker } from './execution-broker.js';
 import type { DestructiveHoldService } from './destructive-hold.js';
 import { cancelWindowFor } from './destructive-hold-window.js';
+import {
+  writePreflightWithAllowance,
+  type AllowancePreflightDeps,
+} from '../access/allowance-preflight.js';
 import { outsideWordsNote } from '../../core/turn-power/marked-turn-copy.js';
 import { markCallerTurnOutsider } from '../../core/capabilities/mark-caller-turn.js';
 import type { HeldActionOutcome } from '../../notifications/connector-hold-notifications.js';
@@ -73,6 +77,11 @@ export interface ConnectorExecutionCapabilityDeps {
    * write upgrade. Absent, lists carry the note that names no level.
    */
   readonly operationsNote?: (agentId: string, connectionId: string, toolkit: string) => string;
+  /**
+   * What a write's preflight reads an agent's allowance through: the database and who started the
+   * chat's chain (DOR-5645, `access/allowance-preflight.ts`). Absent, it reads none, so it asks.
+   */
+  readonly allowance?: Pick<AllowancePreflightDeps, 'db' | 'origin'>;
 }
 
 function requireRequestService(deps: ConnectorExecutionCapabilityDeps) {
@@ -216,13 +225,23 @@ function executionCapability(
     // id beside its principal-bound discovery tools from
     // CONNECTOR_RUNTIME_CAPABILITY_IDS instead.
     surfaces: {},
-    preflight: async (deps, input, context) =>
-      requireExecutionDeps(deps).authorization.preflight({
+    preflight: async (deps, input, context) => {
+      const executionDeps = requireExecutionDeps(deps);
+      const principal = requirePrincipal(context);
+      const agent = context.connectorAgentId;
+      // A write also reads what an agent's allowance is decided on (DOR-5645).
+      if (classification === 'write' && executionDeps.allowance) {
+        const { authorization, broker, allowance } = executionDeps;
+        const reads = { authorization, broker, ...allowance };
+        return writePreflightWithAllowance(reads, input, principal, agent);
+      }
+      return executionDeps.authorization.preflight({
         capabilityId: id,
         target: input,
-        principal: requirePrincipal(context),
-        ...(context.connectorAgentId ? { requestedAgentId: context.connectorAgentId } : {}),
-      }),
+        principal,
+        ...(agent ? { requestedAgentId: agent } : {}),
+      });
+    },
     // Only the destructive class waits out a cancel window; see
     // `destructive-hold-window.ts` for who is held and who keeps the card.
     ...(classification === 'destructive'
