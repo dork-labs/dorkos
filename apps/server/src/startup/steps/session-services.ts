@@ -41,12 +41,12 @@ import { backgroundEndingWriter } from '../../services/conversations/chat-messag
 import { backgroundEndingReport } from '../../services/session/turn-cutoff/background-ended.js';
 import { connectBackgroundEndingReporter } from '../../services/runtimes/shared/background/background-endings.js';
 import { setSpinOffTurnPort } from '../../services/conversations/chat-messages/startup/spin-off-startup.js';
-import { getRunRecord, handOverTurn, turnPort } from '../../services/runs/index.js';
+import { getRunRecord, handOverTurn, turnPort, wakeChat } from '../../services/runs/index.js';
 import { continuedRoomRunIsCurrent } from '../../services/runs/effects/move-waiting-run.js';
 import { ChatMessageStore } from '../../services/conversations/chat-messages/chat-message-store.js';
 import { wireChatRowsPort } from '../space-views.js';
 import { wireTodos } from '../../services/todos/todo-wiring.js';
-import { wakeChat } from '../../services/runs/index.js';
+import { wakeAccountWaits } from '../../services/runs/account-wake.js';
 import {
   chatlessCallerStop,
   createSessionStartHandler,
@@ -462,7 +462,7 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
   watchAskResolution();
   // A runtime whose sign-in stopped working, noticed at whichever turn trips
   // over it first — including the 3am ones nobody is watching (DOR-1654).
-  watchRuntimeSigninFailures();
+  watchRuntimeSigninFailures({ onSignedInAgain: wakeAccountWaits });
   // One failed sign-in is re-checked before anybody is told (DOR-4424). Not
   // under the test runtime, whose accounts are not real folders to probe.
   if (!env.DORKOS_TEST_RUNTIME) {

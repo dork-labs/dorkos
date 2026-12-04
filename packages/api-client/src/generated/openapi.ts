@@ -79581,6 +79581,8 @@ export interface operations {
                                 previousEmail?: string;
                                 orgChanged?: boolean;
                             };
+                            /** @description An opaque key for the Claude login the folder holds, the same for two folders on one login and plan. It names no account, organization or email, and changes when the server restarts. Absent when the sign-in cannot be read. */
+                            login?: string;
                         }[];
                     };
                 };
