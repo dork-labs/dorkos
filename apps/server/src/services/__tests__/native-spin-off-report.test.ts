@@ -5,13 +5,29 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { MeshCore } from '@dorkos/mesh';
 import { noopLogger } from '@dorkos/shared/logger';
+import { CapabilityApprovalRequiredEventSchema } from '@dorkos/shared/schemas';
 import type { HistoryMessage, StreamEvent } from '@dorkos/shared/types';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
 import { createCoreToolReach } from '../../startup/agent-tool-reach/core-tool-reach.js';
+import { loopbackHiddenToolNames } from '../../startup/agent-tool-reach/loopback-hidden-tools.js';
+import { loopbackHold } from '../../startup/agent-tool-reach/loopback-hold.js';
+import { describeApprovalCapability } from '../../startup/describe-approval-capability.js';
 import { CanonicalConnectorRuntimeAuthorityResolver } from '../connectors/principal/runtime-authority-resolver.js';
 import { ConnectorRuntimePrincipalService } from '../connectors/principal/runtime-principal-service.js';
 import { ConnectorThreadKeyRegistry } from '../connectors/principal/thread-keys.js';
-import { invokeCapabilityAsMcpResult } from '../core/capabilities/mcp-projection.js';
+import { ApprovalService } from '../core/approvals/index.js';
+import {
+  initPermissionGate,
+  resetPermissionGate,
+} from '../core/capabilities/permission-enforcement.js';
+import {
+  initCapabilityTierGate,
+  resetCapabilityTierGate,
+} from '../core/capabilities/tier-enforcement.js';
+import {
+  invokeCapabilityAsMcpResult,
+  type InSessionSurface,
+} from '../core/capabilities/mcp-projection.js';
 import { composeRegistry } from '../core/capabilities/registry.js';
 import { initConfigManager } from '../core/config-manager.js';
 import { chatStartSpinOffToolsDomain } from '../core/operator/agent-tools/start-spin-off-capability.js';
@@ -61,12 +77,13 @@ afterAll(() => {
 });
 
 it.each([
-  ['opencode', OPENCODE_CAPABILITIES],
-  ['codex', CODEX_CAPABILITIES],
-  ['doe', DOE_CAPABILITIES],
+  ['opencode', 'directly', OPENCODE_CAPABILITIES],
+  ['codex', 'directly', CODEX_CAPABILITIES],
+  ['doe', 'directly', DOE_CAPABILITIES],
+  ['codex', 'after the level drops during approval', CODEX_CAPABILITIES],
 ] as const)(
-  '%s starts one child at the applied level and reopens one report from it',
-  async (type, capabilities) => {
+  '%s starts one child %s at the applied level and reopens one report from it',
+  async (type, when, capabilities) => {
     const parent = randomUUID();
     const runtime = new FakeAgentRuntime(type);
     runtime.getCapabilities.mockReturnValue({
@@ -130,6 +147,7 @@ it.each([
       });
       await principals.initializeBoot();
       let effectiveMode: string | undefined = undefined;
+      const session = { eventQueue: [] as StreamEvent[] };
       const binding = await principals.openTurn(
         {
           runtime: type,
@@ -146,7 +164,7 @@ it.each([
             neverAsks: false,
             unattended: false,
             signal: abort.signal,
-            session: { eventQueue: [] },
+            session,
           }),
         }
       );
@@ -169,7 +187,12 @@ it.each([
           transcriptReader: { listSessions: async () => [] },
         },
       });
-      async function start(permissionMode?: string) {
+      const identity = {
+        agentPath: ANA.home,
+        displayName: 'Ana',
+        createdAt: new Date().toISOString(),
+      };
+      async function start(permissionMode?: string, surface?: InSessionSurface) {
         const result = await invokeCapabilityAsMcpResult(
           registry,
           'chat.start_spin_off',
@@ -183,23 +206,84 @@ it.each([
             sessionId: parent,
             mcpServer: 'in-session',
             serverPrincipal: principal,
-            identity: {
-              agentPath: ANA.home,
-              displayName: 'Ana',
-              createdAt: new Date().toISOString(),
-            },
-          }
+            identity,
+          },
+          surface
         );
         const [item] = result.content;
         if (item?.type !== 'text') throw new Error('Expected the start result');
         return JSON.parse(item.text) as { sessionId: string; code?: string };
       }
-      expect((await start()).code).toBe('CALLER_CONTEXT_UNAVAILABLE');
-      expect(runtime.sendMessage).not.toHaveBeenCalled();
-      effectiveMode = 'default';
-      expect((await start('acceptEdits')).code).toBe('ABOVE_YOUR_LEVEL');
-      expect(runtime.sendMessage).not.toHaveBeenCalled();
-      const child = await start();
+      async function startDirectly() {
+        expect((await start()).code).toBe('CALLER_CONTEXT_UNAVAILABLE');
+        expect(runtime.sendMessage).not.toHaveBeenCalled();
+        effectiveMode = 'default';
+        expect((await start('acceptEdits')).code).toBe('ABOVE_YOUR_LEVEL');
+        expect(runtime.sendMessage).not.toHaveBeenCalled();
+        return start();
+      }
+      async function approveAfterLowering() {
+        await runtimeRegistry.saveSessionSettings(parent, { permissionMode: 'acceptEdits' });
+        const saved = await runtimeRegistry.getSessionSettings(parent);
+        expect(saved?.permissionMode).toBe('acceptEdits');
+        effectiveMode = 'acceptEdits';
+        const approvals = new ApprovalService(db, {
+          describeCapability: (id) => describeApprovalCapability(registry, id),
+        });
+        const hidden = new Set(loopbackHiddenToolNames(type));
+        const surface = await loopbackHold(principals, approvals, (p) =>
+          principals.isPrincipalCurrent(p)
+        )(
+          {
+            transport: 'loopback',
+            principal,
+            identity,
+            hiddenToolNames: hidden,
+            runtimeHiddenToolNames: hidden,
+          },
+          abort.signal
+        );
+        expect(surface).toBeDefined();
+        initCapabilityTierGate({ approvals });
+        initPermissionGate({
+          readConfig: () => ({
+            preset: 'trusted',
+            defaults: { areas: {}, actions: { session_start: 'ask' } },
+          }),
+          readAgentPermissions: async () => undefined,
+        });
+        const pending = start(undefined, surface);
+        try {
+          const { approval } = await vi.waitFor(() => {
+            const event = session.eventQueue.find(
+              (row) => row.type === 'capability_approval_required'
+            );
+            return CapabilityApprovalRequiredEventSchema.parse(event?.data);
+          });
+          expect(approval.capabilityId).toBe('session_start');
+          expect(approvals.getPending(approval.approvalId)).toBeDefined();
+          expect(starts.childrenOf(parent)).toEqual([]);
+          expect(runtime.sendMessage).not.toHaveBeenCalled();
+          // The saved preference stays higher. Only the level applied to this turn changes.
+          effectiveMode = 'default';
+          expect(approvals.grant(approval.approvalId)).toBeUndefined();
+          const child = await pending;
+          expect(
+            session.eventQueue.filter((row) => row.type === 'capability_approval_resolved')
+          ).toMatchObject([{ data: { approvalId: approval.approvalId, outcome: 'granted' } }]);
+          expect(approvals.listPending()).toEqual([]);
+          expect(await runtimeRegistry.getSessionSettings(parent)).toEqual(saved);
+          return child;
+        } catch (error) {
+          abort.abort();
+          await pending;
+          throw error;
+        } finally {
+          resetPermissionGate();
+          resetCapabilityTierGate();
+        }
+      }
+      const child = when === 'directly' ? await startDirectly() : await approveAfterLowering();
       expect(child).toMatchObject({
         runtime: type,
         status: 'started',
@@ -238,6 +322,11 @@ it.each([
       expect(store.listSentFrom(child.sessionId)).toMatchObject([
         { id: received[0]!.id, kind: 'report', toSessionId: parent },
       ]);
+      if (when !== 'directly') {
+        expect((await runtimeRegistry.getSessionSettings(parent))?.permissionMode).toBe(
+          'acceptEdits'
+        );
+      }
       expect(starts.childrenOf(parent)).toEqual([child.sessionId]);
       expect(runtime.sendMessage.mock.calls.map(([id]) => id)).toEqual([child.sessionId, parent]);
     } finally {
