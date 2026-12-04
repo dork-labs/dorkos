@@ -29,6 +29,7 @@ import {
   launchColumns,
   type SettingsUpdate,
 } from './session-metadata-columns.js';
+import type { ExtensionStartBindingBirth } from './extension-start/receipt.js';
 
 /** Compare only the origin and owner facts the actual source describes. */
 function assertBindingSource(
@@ -93,12 +94,16 @@ export interface SubscriptionBindingBirth {
 }
 
 /** Birth evidence from an admitted owner at the runtime metadata write. */
-export type BindingBirth = SessionBirthWriteContext | RelayBindingBirth | SubscriptionBindingBirth;
+export type BindingBirth =
+  | SessionBirthWriteContext
+  | RelayBindingBirth
+  | SubscriptionBindingBirth
+  | ExtensionStartBindingBirth;
 
 /** Copy first-write facts while preserving synchronous transaction ports. */
 export function snapshotBindingBirth(birth: BindingBirth | undefined) {
   if (birth?.kind === 'relay-binding') return birth;
-  if (birth?.kind === 'connector-event') return { ...birth };
+  if (birth?.kind === 'connector-event' || birth?.kind === 'extension-start') return { ...birth };
   return snapshotSessionBirth(birth);
 }
 
@@ -116,7 +121,9 @@ export function bindSessionWrite(
   draft?: PersonDraftWitness
 ): boolean {
   const fresh = context?.kind === 'relay-binding' || context?.kind === 'connector-event';
-  const birth = fresh ? undefined : context;
+  const extensionStart = context?.kind === 'extension-start' ? context : undefined;
+  const ownsFirstInsert = fresh || context?.kind === 'extension-start';
+  const birth = ownsFirstInsert ? undefined : context;
   assertBindingSource(runtime, origin, agentPath, birth);
   if (fresh && (origin.kind !== context.kind || !agentPath || draft))
     throw new SessionBirthWriteError('source');
@@ -125,6 +132,11 @@ export function bindSessionWrite(
     (context.sessionId !== sessionId ||
       context.runtime !== runtime ||
       context.agentPath !== agentPath)
+  )
+    throw new SessionBirthWriteError('source');
+  if (
+    extensionStart &&
+    (origin.kind !== 'extension-start' || extensionStart.sessionId !== sessionId || draft)
   )
     throw new SessionBirthWriteError('source');
   if (birth?.kind === 'computer-mint' && expectedRequiredId !== undefined)
@@ -169,14 +181,14 @@ export function bindSessionWrite(
       throw new RequiredSessionIdentityError('Recovery identity changed before binding.');
     if (currentRequired && currentRequired.runtime !== runtime)
       throw new Error('Recovery runtime cannot change.');
-    if (fresh) {
+    if (ownsFirstInsert) {
       const prior = tx
         .select({ sessionId: sessionMetadata.sessionId })
         .from(sessionMetadata)
         .where(eq(sessionMetadata.sessionId, sessionId))
         .get();
       if (prior || currentRequired) throw new SessionBirthWriteError('metadata');
-      if (context.kind === 'relay-binding') {
+      if (fresh && context.kind === 'relay-binding') {
         context.commitOwner(tx, { sessionId, runtime, agentPath });
       } else {
         assertFreshSessionBirthKey(tx, sessionId);
@@ -195,7 +207,7 @@ export function bindSessionWrite(
         createdAt: new Date().toISOString(),
         ...seed,
         ...insertBirth,
-        ...(fresh ? { modelLaunchState: 'pending-v1' as const } : {}),
+        ...(ownsFirstInsert ? { modelLaunchState: 'pending-v1' as const } : {}),
       })
       .onConflictDoUpdate({
         target: sessionMetadata.sessionId,
@@ -224,9 +236,10 @@ export function bindSessionWrite(
         setWhere: isNull(sessionMetadata.runtime),
       })
       .run();
-    if (fresh && result.changes !== 1) throw new SessionBirthWriteError('write');
+    if (ownsFirstInsert && result.changes !== 1) throw new SessionBirthWriteError('write');
     if (context?.kind === 'connector-event' && context.keepChat(tx) !== true)
       throw new SessionBirthWriteError('source');
+    if (extensionStart && !extensionStart.consume(tx)) throw new SessionBirthWriteError('source');
     // better-sqlite3 RunResult: `changes` is the number of rows actually written
     // — 1 for a fresh insert, 1 for a claim, and 0 when `setWhere` refused an
     // already-bound row. That is exactly "this call bound the session".

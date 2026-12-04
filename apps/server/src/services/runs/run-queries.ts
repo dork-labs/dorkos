@@ -7,23 +7,125 @@
  */
 import {
   and,
+  desc,
   eq,
+  extensionStartIntents,
   inArray,
   isNotNull,
   isNull,
   lt,
   ne,
+  sessionStartedBy,
   sql,
   turnRuns,
   LIVE_TURN_RUN_STATUSES,
   type Db,
+  type SQL,
 } from '@dorkos/db';
 import { toRun } from './run-rows.js';
-import type { TurnRun } from './run-types.js';
+import type { RunStoreOptions, TurnRun } from './run-types.js';
 
 /** Only one chat's rows, when a chat is given. */
 const inChat = (chatKey: string | undefined) =>
   chatKey !== undefined ? [eq(turnRuns.sessionId, chatKey)] : [];
+
+/** A chat's stored rows in sequence order, using exactly the given key. */
+export function selectRunsForChat(db: Db, chatKey: string): TurnRun[] {
+  return db
+    .select()
+    .from(turnRuns)
+    .where(eq(turnRuns.sessionId, chatKey))
+    .orderBy(turnRuns.chatSeq)
+    .all()
+    .map(toRun);
+}
+
+/** Read the owned original start and title by the scope/chat index. */
+export function selectOpeningStart(db: Db, spaceId: string, sessionId: string) {
+  return db
+    .select({ runId: extensionStartIntents.runId, title: sessionStartedBy.title })
+    .from(extensionStartIntents)
+    .leftJoin(
+      sessionStartedBy,
+      and(
+        eq(sessionStartedBy.sessionId, extensionStartIntents.sessionId),
+        eq(sessionStartedBy.extensionId, extensionStartIntents.extensionId),
+        eq(sessionStartedBy.kind, 'extension'),
+        eq(sessionStartedBy.carried, false)
+      )
+    )
+    .where(
+      and(
+        eq(extensionStartIntents.spaceId, spaceId),
+        eq(extensionStartIntents.sessionId, sessionId),
+        sql`${extensionStartIntents.state} <> 'revoked'`
+      )
+    )
+    .get();
+}
+
+/** A scoped miss permits legacy handling only if this exact run has no saved intent. */
+export function selectStartOwner(
+  db: Db,
+  read: RunStoreOptions['extensionStarts'],
+  run: Pick<TurnRun, 'id' | 'origin'>
+) {
+  if (run.origin?.kind !== 'extension-start') return undefined;
+  const source = read?.();
+  const original = source?.get(run.id);
+  if (source && original) return { source, original };
+  // Check existence by primary key only. Never load another space's offer.
+  const kept = db
+    .select({ id: extensionStartIntents.runId })
+    .from(extensionStartIntents)
+    .where(eq(extensionStartIntents.runId, run.id))
+    .get();
+  return kept ? ('unowned' as const) : undefined;
+}
+
+/** Read an ended original directly from this space's two pending intent indexes. */
+export function selectEndedPendingExtensionStop(db: Db, spaceId: string, chatKey: string) {
+  const ownPending = (pending: SQL) =>
+    db
+      .select({ run: turnRuns })
+      .from(extensionStartIntents)
+      .innerJoin(turnRuns, eq(turnRuns.id, extensionStartIntents.runId))
+      .where(
+        and(
+          eq(extensionStartIntents.spaceId, spaceId),
+          pending,
+          eq(turnRuns.sessionId, chatKey),
+          eq(turnRuns.openedBy, 'caller'),
+          eq(turnRuns.attempt, extensionStartIntents.attempt),
+          isNull(turnRuns.continuesRunId),
+          inArray(turnRuns.status, ['ended', 'settled'])
+        )
+      )
+      .orderBy(desc(turnRuns.chatSeq))
+      .limit(1)
+      .get()?.run;
+  const retiring = ownPending(eq(extensionStartIntents.state, 'retiring'));
+  const stopping = ownPending(isNotNull(extensionStartIntents.pendingStopAt));
+  const latest =
+    stopping && (!retiring || stopping.chatSeq > retiring.chatSeq) ? stopping : retiring;
+  return latest ? toRun(latest) : undefined;
+}
+
+/** This boot's live runs, for a single chat or all chats. */
+export function selectOwnLiveRuns(db: Db, epoch: string, chatKey?: string): TurnRun[] {
+  return db
+    .select()
+    .from(turnRuns)
+    .where(
+      and(
+        inArray(turnRuns.status, [...LIVE_TURN_RUN_STATUSES]),
+        eq(turnRuns.ownerEpoch, epoch),
+        ...inChat(chatKey)
+      )
+    )
+    .all()
+    .map(toRun);
+}
 
 /**
  * Every chat's live run, oldest first.

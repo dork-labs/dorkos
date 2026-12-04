@@ -89,11 +89,13 @@ export function applyQueue(
  * while that run is the chat's newest, so the line goes once anything is sent.
  * A continuation DorkOS opened after a restart (`openedBy: 'recovery'`) is
  * not something sent: while it waits, the line about the run it picks back
- * up stays.
+ * up stays. An original extension Stop keeps its pending line while the
+ * computer's confirmation is outstanding.
  *
  * @param runs - The chat's runs, oldest first.
  */
 export function runNoticeOf(runs: readonly ChatRun[]): ChatRun['notice'] {
+  if (runs.some((run) => run.notice === 'extension_stop_pending')) return 'extension_stop_pending';
   const sent = runs.filter((run) => run.openedBy !== 'recovery');
   const last = runs.at(-1);
   return (last?.openedBy === 'recovery' ? sent.at(-1) : last)?.notice ?? null;

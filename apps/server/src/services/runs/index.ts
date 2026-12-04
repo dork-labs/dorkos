@@ -36,6 +36,7 @@ import {
 import { logger } from '../../lib/logger.js';
 import { linkingFactsSink } from './run-bindings.js';
 import { RUN_LEASE_RENEW_MS, RunStore, type RunStopRequest, type TurnRun } from './run-store.js';
+import type { RunBootOptions } from './run-types.js';
 import { writeStopReceipt, writeStopRequest, type StopRequestRef } from './run-stops.js';
 import { EffectStore } from './effects/effect-store.js';
 import { TurnNotices } from './effects/turn-notices.js';
@@ -75,6 +76,7 @@ export {
   type TurnRun,
 } from './run-store.js';
 export { createRunFactsSink } from './run-facts-sink.js';
+export { ExtensionStartIntents } from './extension-start/intents.js';
 export type { ScheduleCapSource } from './schedule-cap.js';
 export type { RoomSlotHolder, RoomSlotSeat } from './room-admission.js';
 export {
@@ -144,11 +146,7 @@ let installed:
   | undefined;
 
 /** What {@link createRunRecord} and {@link installRunRecord} need. */
-export interface RunRecordOptions {
-  /** This boot's epoch, minted once at startup (§6.1). */
-  epoch: string;
-  /** The clock, epoch ms. Injected by tests. */
-  now?: () => number;
+export interface RunRecordOptions extends RunBootOptions {
   /**
    * Whether this process holds a run's owner; defaults to the turn code's own
    * record of it (`isRunHeld`).
@@ -280,13 +278,13 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     },
   };
   const admitRun = admission?.admit ?? admit;
+  const dispatch = { runs: store, computer: computer ?? getComputerTurnPort };
   const port: SpaceTurnPort = new SpaceTurnPort({
-    runs: store,
+    ...dispatch,
     now,
     effects,
     accountSettings: () => ({ mainForAgents: admissionSources.mainForAgents?.() === true }),
     ...(agentHome ? { agentHome } : {}),
-    computer: computer ?? getComputerTurnPort,
     queueRowExists,
     events: watchRunEvents,
     sessionEvents: watchRunSessionEvents,
@@ -336,7 +334,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
   port.registerSource(WAKE_SOURCE, wakeWords(effects));
   const worker = new EffectWorker({
     effects,
-    runs: store,
+    ...dispatch,
     // A dead boot's run whose lease ran out after the boot pass is decided here.
     afterRetire: () => recovery.decidePending(),
     handlers: {
@@ -359,10 +357,9 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
         release: (key) => recovery.releaseLostWork(key),
       }),
       start_turn: startTurnHandler({
-        runs: store,
+        ...dispatch,
         starts,
         port,
-        computer: computer ?? getComputerTurnPort,
         queueRowExists,
         admission: admissionSources,
         admit: admitRun,
@@ -412,11 +409,10 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     handOver: (input, handOpts) =>
       handOverNow(
         {
-          runs: store,
+          ...dispatch,
           effects,
           starts,
           port,
-          computer: computer ?? getComputerTurnPort,
           admission: admissionSources,
           admit: admitRun,
           slots,

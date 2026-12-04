@@ -100,9 +100,12 @@ import { stopChatBackground } from './stop-background-work.js';
 import type { ComputerTurnPort, HandOverResult } from './computer-face.js';
 import { turnPortClientId } from './client-id.js';
 import { launchRoomTurn, type RoomLaunchDeps } from './room-launch.js';
+import { extensionStartHandover, type ExtensionStartDestination } from './extension-start.js';
 
 /** What the computer face needs at startup. */
 export interface ComputerTurnPortDeps {
+  /** Stable destination and receipt store, supplied privately by composition. */
+  extensionStart?: ExtensionStartDestination;
   /** Mesh, when it is running: resolves an agent's Mesh id to its home. */
   meshCore: () => Pick<MeshCore, 'getProjectPath' | 'listWithPaths'> | undefined;
   /** The room binding port, read at call time. */
@@ -171,9 +174,7 @@ const DOOR_REFUSALS: Record<SessionLaunchRefusal['refused'], RefusalReason> = {
  * asking again cannot change it.
  */
 async function dispatchOrRefuse(
-  dispatch: (
-    opts: DispatchSessionMessageOpts
-  ) => Promise<DispatchSessionMessageResult | LaunchCapFull>,
+  dispatch: NonNullable<ComputerTurnPortDeps['dispatch']>,
   opts: DispatchSessionMessageOpts
 ): Promise<DispatchSessionMessageResult | LaunchCapFull | 'runtime_mismatch'> {
   try {
@@ -232,7 +233,10 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
     }
     return count;
   };
-  async function handOver(input: unknown): Promise<HandOverResult> {
+  async function handOver(
+    input: unknown,
+    source?: DispatchSessionMessageOpts['chatBirthSource']
+  ): Promise<HandOverResult> {
     const request = TurnStartRequestSchema.parse(input);
     if (holds(request.runId)) return { answer: { refused: 'already_held' } };
     if (request.room) return handOverRoom(request, request.room);
@@ -289,6 +293,7 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
         ...box?.request,
       },
       ...box?.launch,
+      ...(source ? { chatBirthSource: source } : {}),
       clientId,
       meshCore: deps.meshCore() as MeshCore | undefined,
       roomSessionPlace: place,
@@ -412,7 +417,10 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
         throw new Error('The launch cap filled between admission and the hand-over');
       return handed.answer;
     },
-    handOver,
+    handOver: (request) => handOver(request),
+    ...(deps.extensionStart
+      ? { extensionStart: extensionStartHandover(deps.extensionStart, handOver) }
+      : {}),
     async accountFacts(question) {
       if (!deps.accountFacts || deps.billsPerToken?.() !== false) return NO_ACCOUNT_LEDGER;
       try {

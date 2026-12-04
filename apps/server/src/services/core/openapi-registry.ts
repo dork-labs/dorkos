@@ -665,6 +665,10 @@ registry.registerPath({
       content: { 'application/json': { schema: SessionSchema } },
     },
     404: problemResponse('Session not found'),
+    409: problemResponse(
+      '`session_start_pending`: this person’s original mini-app run has no readable chat yet. ' +
+        'The response includes its runId, startState and optional startTitle.'
+    ),
   },
 });
 

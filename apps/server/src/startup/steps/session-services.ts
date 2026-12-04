@@ -122,6 +122,7 @@ import { recordChatAccountOut } from '../../services/session/turn-port/chat-acco
 import { outAccountOf } from '../accounts/out-account.js';
 import { describeSessionFor } from '../../services/extensions/agent-send/agent-send-defaults.js';
 import { isChatSendable } from '../../services/conversations/chat-messages/chat-target.js';
+import { localExtensionDestination } from '../computers/extension-starts.js';
 import type { OpenConfigAndDatabaseResult } from './config-and-database.js';
 import { requireOutboxLeases, type WireCoreStoresResult } from './core-stores.js';
 import type { ClaimDataDirectoryResult } from './data-directory.js';
@@ -165,10 +166,9 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
       taskStore: () => refs.taskStore,
     })
   );
-  // The computer face of the turn port (spec `turns-survive-restarts` §3.1):
-  // the one way a run the space face saved reaches this Mac's dispatcher.
   setComputerTurnPort(
     createComputerTurnPort({
+      extensionStart: localExtensionDestination(db),
       meshCore: () => refs.meshCore,
       roomSessionPlace: () => refs.roomSessionPlacePort,
       // A room's turn launches on its own path (T10): the registry and the runtime ladder.

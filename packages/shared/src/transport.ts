@@ -119,7 +119,7 @@ import type {
   BrowserMessageOptions,
   QueueMoveTarget,
   QueuedMessage,
-  InterruptReceipt,
+  InterruptSessionResponse,
   KeepAwakeStatus,
   UiCanvasContent,
 } from './schemas.js';
@@ -1017,13 +1017,13 @@ export interface Transport extends TransportSlices {
    * stop", "the runtime declined and it is still running" and "the call blew up"
    * into two values. Read it through `turnEnded` / `worthRetrying` from
    * `@dorkos/shared/schemas`, never by string equality, and say "stopped" only
-   * about an ending DorkOS observed.
+   * about an ending DorkOS observed. A retained original start Stop carries
+   * `pendingConfirmation` and an unconfirmed compatibility receipt with no
+   * adapter answer.
    *
    * @param sessionId - The session whose query should be interrupted
    */
-  interruptSession(
-    sessionId: string
-  ): Promise<{ receipt: InterruptReceipt; cancelledQueued: QueuedMessage[] }>;
+  interruptSession(sessionId: string, expectedRunId?: string): Promise<InterruptSessionResponse>;
   /** Get the current task list for a session. */
   getTasks(sessionId: string, cwd?: string): Promise<{ tasks: TaskItem[] }>;
   /** Browse server filesystem directories for working directory selection. */

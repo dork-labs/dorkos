@@ -73,7 +73,7 @@ import type { EffectStore } from './effects/effect-store.js';
 import { letGoOfWakeWords, WAKE_SOURCE } from './effects/wakes.js';
 import { StartPayloadSchema, startPayloadOf, type StartPayload } from './effects/start-payload.js';
 import { composerWordsOf, savedStartOf } from './effects/composer-words.js';
-import { isUndecided, type RunStore, type TurnRun } from './run-store.js';
+import { isUndecided, type NewRun, type RunStore, type TurnRun } from './run-store.js';
 import type { RequeueCause } from './run-types.js';
 import type { AccountRuleSettings } from './admission.js';
 import {
@@ -81,7 +81,12 @@ import {
   type AccountPreview,
   type AccountPreviewProbe,
 } from './account-preview.js';
-import { writeStopReceipt, writeStopRequest } from './run-stops.js';
+import {
+  withdrawExtensionStart,
+  withdrawRun,
+  writeStopReceipt,
+  writeStopRequest,
+} from './run-stops.js';
 import { RUN_ENDS, runTurnEvents, stopRun, type RunTurnReading } from './run-turn-stream.js';
 
 export { RUN_ENDS };
@@ -359,7 +364,7 @@ export type RunSessionEventsWatch = (
 type StartOptions = {
   runId?: string;
   handOverAt?: number;
-  recordExtensionStarter?: (sessionId: string) => void;
+  recordExtensionStarter?: Parameters<RunStore['create']>[1];
 };
 
 /** The space face. See the module documentation. */
@@ -385,7 +390,7 @@ export class SpaceTurnPort {
    *
    * @param input - A {@link StartTurnInput}; parsed here, so a caller cannot pass more.
    * @param opts.runId - An existing space-side ULID shared with the source, queue and receipt.
-   * @param opts.recordExtensionStarter - Local starter write inside the new run's transaction.
+   * @param opts.recordExtensionStarter - Write the starter after inserting its run, before commit.
    * @param opts.handOverAt - Epoch ms before which the worker leaves its hand-over
    *   alone: a caller handing the run over now (`hand-over-now.ts`) goes first.
    * @returns The run's id, its status (`queued`) and its place among the chat's waiting runs.
@@ -459,25 +464,23 @@ export class SpaceTurnPort {
         'Choose a registered agent before starting this chat'
       );
     }
-    const app =
-      start.origin.kind === 'extension-message' || start.origin.kind === 'extension-start';
+    const appStart = start.origin.kind === 'extension-start';
     // A send to a chat by id names no agent or folder: its chat's agent answers.
     // A protected source's start is saved and waits `paused` (§4.7).
     const paused =
-      app && !start.protectedWords
+      (appStart || start.origin.kind === 'extension-message') && !start.protectedWords
         ? this.deps.pausedAgent?.(start.agentId ?? null, start.cwd, start.sessionId)
         : undefined;
     if (paused) {
       // Today's words and today's rule: nothing is queued, nothing kept for later.
       throw new TurnStartRefusedError('agent_paused', `${paused.name} is paused.`);
     }
-    const { runs, effects } = this.deps;
+    const { runs, effects, computer } = this.deps;
     const [run, again] = runs.transaction((): [TurnRun, boolean] => {
       // One key, one run (§6.4): a source asking again is answered, never doubled.
       const made = start.startKey !== undefined ? runs.findByStartKey(start.startKey) : undefined;
       if (made) return [made, true];
-      if (start.origin.kind === 'extension-start') opts.recordExtensionStarter?.(start.sessionId);
-      let created = runs.create({
+      const queued: NewRun = {
         ...(opts.runId !== undefined ? { id: opts.runId } : {}),
         chatKey: start.sessionId,
         status: 'queued',
@@ -488,7 +491,9 @@ export class SpaceTurnPort {
         ...(start.notAfter !== undefined ? { notAfter: start.notAfter } : {}),
         ...(start.startKey !== undefined ? { startKey: start.startKey } : {}),
         ...(start.askedByRef !== undefined ? { askedByRef: start.askedByRef } : {}),
-      });
+      };
+      const save = appStart ? opts.recordExtensionStarter : undefined;
+      let created = runs.create(queued, save && (runs.intents?.().starter(save, computer) ?? save));
       const saved = this.withSavedSeed(start, created.id);
       const waits = this.deps.preview?.(created, startPayloadOf(saved));
       if (waits !== undefined) created = runs.move(created, 'queued', { waitReason: waits });
@@ -591,26 +596,15 @@ export class SpaceTurnPort {
    * app stopped or was removed): its queue row leaves the chat's queue, or a
    * run with no row is cancelled, even while its hand-over is under way (the
    * row that hand-over writes is not kept, and its launch finds the run gone).
-   * A run whose launch has begun is left to end as it ends.
+   * A run whose launch has begun is left to end as it ends. For an offered
+   * extension start, retirement waits for its original computer's decision.
    *
    * @param runId - The run.
    * @param why - Kept on the run when it is cancelled here.
    * @returns Whether it was taken back: false when it had already begun, or ended.
    */
   withdraw(runId: string, why: string): boolean {
-    const run = this.deps.runs.get(runId);
-    if (run?.status !== 'queued') return false;
-    const computer = this.deps.computer?.();
-    if (run.queueMessageId !== null) {
-      // The computer face is always wired at boot; without it nothing removes the row.
-      computer?.removeQueued(run.sessionId, run.queueMessageId);
-      return this.deps.runs.get(runId)?.status === 'cancelled';
-    }
-    // A plan waiting in the dispatcher is dropped; one still being handed
-    // over meets the cancelled run.
-    computer?.withdraw(run.id);
-    this.deps.starts?.()?.cancel(run.id, why);
-    return this.deps.runs.get(runId)?.status === 'cancelled';
+    return withdrawRun(this.deps, runId, why);
   }
 
   /**
@@ -630,6 +624,7 @@ export class SpaceTurnPort {
   async stop(runId: string, by?: string): Promise<InterruptReceipt | undefined> {
     const run = this.deps.runs.get(runId);
     if (!run || RUN_ENDS.has(run.status)) return undefined;
+    if (withdrawExtensionStart(this.deps.runs, run, { why: 'stopped', by }) !== undefined) return;
     if (run.status === 'queued' && this.withdraw(runId, 'stopped')) return undefined;
     const request = writeStopRequest(this.deps.runs, run.sessionId, {
       via: 'stop',

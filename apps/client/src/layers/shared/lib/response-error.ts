@@ -33,6 +33,25 @@ export type ResponseError = Error & {
   retryAfterMs?: number;
 };
 
+/** Read the transport's refusal fields from an error caught by a caller. */
+export function responseErrorDetails(
+  error: unknown
+): Pick<ResponseError, 'status' | 'code' | 'body'> | undefined {
+  if (
+    !error ||
+    typeof error !== 'object' ||
+    !('status' in error) ||
+    typeof error.status !== 'number'
+  ) {
+    return undefined;
+  }
+  return {
+    status: error.status,
+    ...('code' in error && typeof error.code === 'string' ? { code: error.code } : {}),
+    ...('body' in error ? { body: error.body } : {}),
+  };
+}
+
 /**
  * Read a failed response's body.
  *

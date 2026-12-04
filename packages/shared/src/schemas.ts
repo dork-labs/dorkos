@@ -1376,6 +1376,22 @@ export const QueuedMessageSchema = z
 /** One message waiting on a session's queue. See {@link QueuedMessageSchema}. */
 export type QueuedMessage = z.infer<typeof QueuedMessageSchema>;
 
+/** A composer Stop, with the words it took off the queue. */
+export const InterruptSessionResponseSchema = z.object({
+  receipt: InterruptReceiptSchema,
+  cancelledQueued: z.array(QueuedMessageSchema),
+  /** The source kept the request and has no answer from the computer yet. */
+  pendingConfirmation: z
+    .literal(true)
+    .optional()
+    .describe(
+      'The Stop is saved and still needs confirmation. The compatibility receipt names no adapter.'
+    ),
+});
+
+/** The composer Stop response. */
+export type InterruptSessionResponse = z.infer<typeof InterruptSessionResponseSchema>;
+
 /** Opaque identity for the current installed command in one workspace. */
 export const PackageCommandReferenceSchema = z.string().regex(/^[a-f0-9]{64}$/u);
 
