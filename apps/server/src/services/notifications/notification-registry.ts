@@ -41,6 +41,7 @@ import { APPROVAL_PENDING_COPY, formatResetTime, limitWindowPhrase } from './not
 import { turnCompletedDedupeKey, type TurnCompletedPayload } from './notification-copy.js';
 import {
   EXTENSION_DECISION_PUSH_WINDOW_MS,
+  extensionApprovalTitle,
   extensionDecisionEscalation,
   extensionDecisionHistoryBody,
   subjectIdForCopy,
@@ -374,6 +375,12 @@ export interface NotificationPayloads extends DeclaredPayloads {
     adds: string | null;
     /** The same in the past tense for the history row ("Flow tab added"), or `null`. */
     added: string | null;
+    /**
+     * The version the person last allowed, when this copy is an update from it
+     * (DOR-4984): the row then says it is an update. Absent on a row stored
+     * before this field, and `null` on a first ask.
+     */
+    updatedFrom?: string | null;
     /**
      * How the person answered. Set only on the resolution edge, so the one
      * history row reads as what happened rather than as the question.
@@ -1052,12 +1059,7 @@ const ENTRIES: NotificationRegistryMap = {
     // refuse a copy that took this one's place. Notifications are read only by
     // the person they are for, so the path is safe here.
     locate: (p) => subjectIdForCopy(p),
-    title: (p) =>
-      p.answer === 'approved'
-        ? `You turned on ${p.name}`
-        : p.answer === 'dismissed'
-          ? `${p.name} is off for now`
-          : `Turn on ${p.name}?`,
+    title: extensionApprovalTitle,
     body: (p) =>
       p.answer === 'approved'
         ? (p.added ?? undefined)

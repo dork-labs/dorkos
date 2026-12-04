@@ -30,7 +30,13 @@ interface StoredExtensions {
   approvedToRun: string[];
   approvedSources?: Record<
     string,
-    { path: string; plugin?: string; digest?: string; personApprovedDigest?: string }
+    {
+      path: string;
+      plugin?: string;
+      digest?: string;
+      personApprovedDigest?: string;
+      personApprovedVersion?: string;
+    }
   >;
 }
 const stored = vi.hoisted(() => ({
@@ -157,6 +163,7 @@ describe('a plugin-carried extension approval across the plugin lifecycle', () =
       digest: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
       grants: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
       personApprovedDigest: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
+      personApprovedVersion: '1.0.0',
     });
     // A person gave this yes by hand, so the files they approved are the pinned ones (DOR-3547).
     expect(approvedSource?.personApprovedDigest).toBe(approvedSource?.digest);
@@ -296,6 +303,12 @@ describe('a plugin-carried extension approval across the plugin lifecycle', () =
         ['flow'],
         reaching(['example.com'])
       );
+      // An approval given before versions were kept: the carry teaches it (DOR-4984).
+      const { personApprovedVersion: _old, ...unversioned } = stored.value.approvedSources!.flow!;
+      stored.value = {
+        ...stored.value,
+        approvedSources: { ...stored.value.approvedSources, flow: unversioned },
+      };
 
       await approvedUpdate(
         installer,
@@ -308,7 +321,14 @@ describe('a plugin-carried extension approval across the plugin lifecycle', () =
         live.kind === 'digest' ? live.digest : null
       );
       expect(runs('flow')).toBe(false);
-      expect((await listPendingExtensionApprovals(manager)).map((p) => p.id)).toEqual(['flow']);
+      // It asks as an update from the version the person allowed (DOR-4984).
+      expect(await listPendingExtensionApprovals(manager)).toEqual([
+        expect.objectContaining({
+          id: 'flow',
+          updatedFrom: '1.0.0',
+          why: 'Updated from 1.0.0 to 2.0.0. It now also wants to connect to example.org. It runs as you.',
+        }),
+      ]);
     });
 
     it('refuses an update whose new version names a different installed plugin', async () => {

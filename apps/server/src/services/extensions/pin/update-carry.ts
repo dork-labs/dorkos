@@ -80,8 +80,16 @@ export function plannedApprovals(input: {
     if (!approvals.approvedToRun.includes(id)) continue;
     const source = approvals.approvedSources?.[id];
     if (!source?.digest || source.devLink || source.digest !== input.priorDigest) continue;
+    // The approved copy as the last scan saw it, holding exactly the pinned files.
+    const approvedVersion = input.copies.find(
+      (copy) =>
+        copy.id === id &&
+        path.resolve(copy.path) === path.resolve(source.path) &&
+        copy.currentDigest === source.digest
+    )?.manifest.version;
+    const versioned = approvedVersion ? { approvedVersion } : {};
     if (isPathWithin(source.path, installRoot) && source.plugin === plugin) {
-      planned.set(id, { source, copyPath: path.resolve(source.path) });
+      planned.set(id, { source, copyPath: path.resolve(source.path), ...versioned });
       continue;
     }
     const sibling = input.copies.find(
@@ -91,7 +99,7 @@ export function plannedApprovals(input: {
         isPathWithin(copy.path, installRoot) &&
         sharesApprovedOrigin(copy, approvals)
     );
-    if (sibling) planned.set(id, { source, copyPath: path.resolve(sibling.path) });
+    if (sibling) planned.set(id, { source, copyPath: path.resolve(sibling.path), ...versioned });
   }
   return planned;
 }
@@ -115,7 +123,7 @@ export function carriedSources(
 ): Record<string, ExtensionApprovedSource> {
   const plugin = path.basename(installRoot);
   const sources: Record<string, ExtensionApprovedSource> = {};
-  for (const [id, { source, copyPath }] of planned) {
+  for (const [id, { source, copyPath, approvedVersion }] of planned) {
     if (!source.digest || !approvals.approvedToRun.includes(id)) continue;
     if (!isDeepStrictEqual(approvals.approvedSources?.[id], source)) continue;
     const { personApprovedDigest, ...rest } = source;
@@ -127,6 +135,12 @@ export function carriedSources(
       // A person's own yes stands for the new files only when it named the
       // old pin exactly; their OK on the update card is to these files.
       ...(personApprovedDigest === source.digest ? { personApprovedDigest: landedDigest } : {}),
+      // An approval from before versions were kept learns the version the
+      // person allowed, so the next update that asks for more says it is
+      // one (DOR-4984). Only for a person's own yes; display only.
+      ...(personApprovedDigest === source.digest && !rest.personApprovedVersion && approvedVersion
+        ? { personApprovedVersion: approvedVersion }
+        : {}),
     };
   }
   return sources;
