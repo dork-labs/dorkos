@@ -29,6 +29,7 @@
 import http from 'node:http';
 import { createHash } from 'node:crypto';
 import { assertProtectionStarts } from './fixtures/protection-starts.js';
+import { sse, sseCall } from './fixtures/scripted-responses.js';
 import { completeHostFixture, FIXTURE_BACKUP_NAME } from './fixtures/complete-protected-home.js';
 import { codexProtectedConfig } from '../../policy/protected-profile.js';
 import { reconcileMountTargets } from '../../policy/reconcile-mount-targets.js';
@@ -134,57 +135,6 @@ const principals = new ConnectorRuntimePrincipalService({
   },
 });
 
-/** The SSE body of one streamed Responses answer. */
-function sse(text: string): string {
-  const events = [
-    { type: 'response.created', response: { id: 'resp_1' } },
-    {
-      type: 'response.output_item.added',
-      output_index: 0,
-      item: { type: 'message', id: 'msg_1', role: 'assistant', status: 'in_progress', content: [] },
-    },
-    {
-      type: 'response.output_text.delta',
-      item_id: 'msg_1',
-      output_index: 0,
-      content_index: 0,
-      delta: text.slice(0, 2),
-    },
-    {
-      type: 'response.output_text.delta',
-      item_id: 'msg_1',
-      output_index: 0,
-      content_index: 0,
-      delta: text.slice(2),
-    },
-    {
-      type: 'response.output_item.done',
-      output_index: 0,
-      item: {
-        type: 'message',
-        id: 'msg_1',
-        role: 'assistant',
-        status: 'completed',
-        content: [{ type: 'output_text', text, annotations: [] }],
-      },
-    },
-    {
-      type: 'response.completed',
-      response: {
-        id: 'resp_1',
-        usage: {
-          input_tokens: 10,
-          input_tokens_details: { cached_tokens: 0 },
-          output_tokens: 2,
-          output_tokens_details: { reasoning_tokens: 0 },
-          total_tokens: 12,
-        },
-      },
-    },
-  ];
-  return events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join('');
-}
-
 async function resolveAll(): Promise<void> {
   for (const authorization of new Set(seen.mcpAuthorizations)) {
     const result = await principals.resolve({
@@ -194,41 +144,6 @@ async function resolveAll(): Promise<void> {
     });
     if (result.status === 'resolved') seen.resolvedDuringTurn.push(result.principal.claims.kind);
   }
-}
-
-/** One streamed Responses answer that calls `exec_command`. */
-function sseCall(
-  args: Record<string, unknown>,
-  tool: { name: string; namespace?: string } = { name: 'exec_command' }
-): string {
-  const call = {
-    type: 'function_call',
-    id: 'fc_1',
-    call_id: `call_${Math.random().toString(36).slice(2, 8)}`,
-    name: tool.name,
-    ...(tool.namespace ? { namespace: tool.namespace } : {}),
-    arguments: JSON.stringify(args),
-  };
-  return [
-    { type: 'response.created', response: { id: 'resp_call' } },
-    { type: 'response.output_item.added', output_index: 0, item: { ...call, arguments: '' } },
-    { type: 'response.output_item.done', output_index: 0, item: call },
-    {
-      type: 'response.completed',
-      response: {
-        id: 'resp_call',
-        usage: {
-          input_tokens: 10,
-          input_tokens_details: { cached_tokens: 0 },
-          output_tokens: 2,
-          output_tokens_details: { reasoning_tokens: 0 },
-          total_tokens: 12,
-        },
-      },
-    },
-  ]
-    .map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`)
-    .join('');
 }
 
 function handle(req: http.IncomingMessage, res: http.ServerResponse, body: string): void {
@@ -2099,6 +2014,53 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
       const ends = events.filter((e) => e.type === 'tool_call_end');
       expect(ends.at(-1)).toMatchObject({ data: { status: 'error' } });
       expect(events.filter((e) => e.type === 'done')).toHaveLength(1);
+    });
+
+    it('shows the proposed file edit before a person declines it and leaves the file unchanged', async () => {
+      const file = path.join(project, 'story.txt');
+      const original = 'The kite is blue.\n';
+      fs.writeFileSync(file, original);
+      // Use the same Responses call as Codex's turn_start_file_change_approval_decline_v2.
+      const patch = `*** Begin Patch
+*** Update File: story.txt
+@@
+-The kite is blue.
++The kite is green.
+*** End Patch`;
+      scripted.push(
+        (res) => res.end(sseCall({ cmd: `apply_patch <<'EOF'\n${patch}\nEOF\n` })),
+        (res) => res.end(sse('Edit declined.'))
+      );
+      const transport = makeTransport();
+      const turn = request('decline-edit', undefined, {
+        settings: { permissionMode: 'default', model: 'fake-model' },
+        prompt: 'Change the kite to green in story.txt.',
+      });
+      const events: StreamEvent[] = [];
+      for await (const event of transport.runTurn(turn)) {
+        events.push(event);
+        if (event.type !== 'approval_required') continue;
+        const { toolCallId, input } = event.data as { toolCallId: string; input: string };
+        expect(event.data).toMatchObject({ toolName: 'ApplyPatch' });
+        expect(events.find((e) => e.type === 'tool_call_start')).toMatchObject({
+          data: { toolCallId, toolName: 'ApplyPatch', input },
+        });
+        expect(JSON.parse(input).changes).toMatchObject([
+          {
+            path: file,
+            kind: { type: 'update' },
+            diff: expect.stringContaining('The kite is green.'),
+          },
+        ]);
+        expect(fs.readFileSync(file, 'utf8')).toBe(original);
+        expect(transport.answerApproval(turn.sessionId, toolCallId, false)).toBe(true);
+      }
+      expect(events.filter((e) => e.type === 'approval_required')).toHaveLength(1);
+      expect(events.filter((e) => e.type === 'tool_call_end')).toMatchObject([
+        { data: { toolName: 'ApplyPatch', status: 'error' } },
+      ]);
+      expect(events.filter((e) => e.type === 'done')).toHaveLength(1);
+      expect(fs.readFileSync(file, 'utf8')).toBe(original);
     });
 
     // Codex now restores a thread's saved permissions on a cold resume
