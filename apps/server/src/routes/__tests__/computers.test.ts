@@ -231,9 +231,8 @@ describe('computer routes from the network', () => {
     expect(route === 'input' ? service.input : service.frame).toHaveBeenCalledOnce();
   });
 
-  // Pins today's behaviour so a fix shows up as a change here.
   it.each(['input', 'frame'] as const)(
-    'Gap A: insecure bind with no owner is open today; fix tracked separately (%s)',
+    'insecure bind before an owner exists is refused until the owner signs up (%s)',
     async (route) => {
       owner.exists = false;
       const was = env.DORKOS_ALLOW_INSECURE_BIND;
@@ -245,8 +244,9 @@ describe('computer routes from the network', () => {
           'X-Client-Id': 'web-tab-a',
         };
         const response = await call(route, headers);
-        expect(response.status, JSON.stringify(response.body)).not.toBe(403);
-        expect(route === 'input' ? service.input : service.frame).toHaveBeenCalledOnce();
+        expect(response.status, JSON.stringify(response.body)).toBe(403);
+        expect(service.input).not.toHaveBeenCalled();
+        expect(service.frame).not.toHaveBeenCalled();
       } finally {
         env.DORKOS_ALLOW_INSECURE_BIND = was;
       }

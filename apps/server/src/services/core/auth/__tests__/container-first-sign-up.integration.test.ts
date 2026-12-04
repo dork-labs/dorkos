@@ -15,7 +15,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { loadCeilingMs } from '@dorkos/shared/test-budget';
-import { createDb, runMigrations, user, type Db } from '@dorkos/db';
+import { apikey, createDb, runMigrations, user, type Db } from '@dorkos/db';
 
 // `env.js` reads the flag once, when it loads, so it is set before anything imports it.
 vi.stubEnv('DORKOS_ALLOW_INSECURE_BIND', 'true');
@@ -27,6 +27,8 @@ const { mountBetterAuth } = await import('../../../../http/better-auth.js');
 const { frontDoorListener } = await import('../../../../http/front-door.js');
 const { MainRequestAdmission } = await import('../../lifecycle/main-request-admission.js');
 const { publishSetupCodeAtBoot, resetSetupCodeForTests } = await import('../setup-code.js');
+const { isContainerPortClass } = await import('../gate-policy.js');
+const { classifyRequest } = await import('../../../../lib/request-classifier.js');
 await import('../../../../startup/__tests__/wire-person-gate.js');
 
 const target = swappableServer();
@@ -104,6 +106,15 @@ describe('a container’s first sign-up', () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
+  it('sees the port as a container port, so every case below is about one', () => {
+    const facts = {
+      headers: { host: PORT_HOST },
+      peerAddress: BRIDGE_PEER,
+      ingress: 'direct' as const,
+    };
+    expect(isContainerPortClass(classifyRequest(facts, 'computer'))).toBe(true);
+  });
+
   /** Boot this build over the data folder, as startup does. */
   function boot(): string | undefined {
     publishSetupCodeAtBoot({ insecureBind: true, hasOwner: hasAnyUser() });
@@ -120,8 +131,10 @@ describe('a container’s first sign-up', () => {
       expect(fs.statSync(path.join(tmpDir, 'setup-code')).mode & 0o777).toBe(0o600);
 
       expect((await fromPort('post', '/api/sessions')).status).toBe(401);
+      // No API key before an owner exists: there is nobody to make it for.
       const keyBefore = await fromPort('post', '/api/auth/api-key/create').send({ name: 'Early' });
-      expect(keyBefore.status).toBe(403);
+      expect(keyBefore.status).toBe(401);
+      expect(db.select().from(apikey).all()).toHaveLength(0);
 
       const noCode = await fromPort('post', '/api/auth/sign-up/email').send(signUpBody);
       expect(noCode.status).toBe(403);
@@ -141,8 +154,8 @@ describe('a container’s first sign-up', () => {
     boot();
     expect((await fromInside('post', '/api/sessions')).status).toBe(200);
     const key = await fromInside('post', '/api/auth/api-key/create').send({ name: 'Early' });
-    expect(key.status).toBe(403);
-    expect(key.body.code).toBe('operator_only');
+    expect(key.status).toBe(401);
+    expect(db.select().from(apikey).all()).toHaveLength(0);
   });
 
   it(
