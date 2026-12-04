@@ -7,9 +7,11 @@
  * and nothing here changes a grant. What a live allowance lets through, and what still asks, is
  * decided where the card would be shown.
  *
- * Only a person sets or lifts one: these methods take a verified owner, and the only callers are
- * the person-only doors in `owner-access/agent-allowance-capabilities.ts`, which have no MCP
- * surface. `agent-allowance-census.test.ts` proves nothing else calls them.
+ * Only a person sets one, and only a person or DorkOS lifts one. `allow` and `stop` take a
+ * verified owner, and their only caller is the person-only doors in
+ * `owner-access/agent-allowance-capabilities.ts`, which have no MCP surface. DorkOS lifts the yes
+ * of an agent that leaves (`stopAllForAgent`, `stopAllUnregistered`), which only takes power
+ * away. `agent-allowance-census.test.ts` proves nothing else calls them.
  *
  * @module services/connectors/access/agent-allowances
  */
@@ -86,6 +88,11 @@ export interface ConnectorAgentAllowanceServiceOptions {
   readonly db: Db;
   /** The agents registered now. */
   readonly agents: () => ReadonlyArray<ConnectorAgentAllowanceAgent>;
+  /**
+   * Whether the agent id fold holds an agent at the defaults (DOR-5632). A held agent's yes is
+   * not honoured. Absent, no agent is held.
+   */
+  readonly held?: (agentId: string) => boolean;
   /** Activity trail; absent in a process that has none. */
   readonly activity?: EveryAgentActivitySink;
   /** Who is changing it, as honestly as DorkOS can say. */
@@ -95,6 +102,20 @@ export interface ConnectorAgentAllowanceServiceOptions {
   /** Injectable id source. */
   readonly createId?: () => string;
 }
+
+/** A yes the gate may honour now: what it covers. */
+export interface LiveAgentAllowance {
+  /** What it covers. */
+  readonly scope: ConnectorAgentAllowanceScope;
+  /** The teams it covers. */
+  readonly teams: readonly string[];
+}
+
+/** Who lifts every yes of an agent that left: DorkOS itself, on the agent's removal. */
+const AGENT_REMOVED_WRITER: EveryAgentChangeWriter = {
+  actorType: 'system',
+  actorLabel: 'DorkOS',
+};
 
 /** The connection a change was made on. */
 interface AllowanceConnection {
@@ -114,7 +135,7 @@ function teamsOf(teamsJson: string): string[] {
   try {
     const parsed: unknown = JSON.parse(teamsJson);
     return Array.isArray(parsed)
-      ? parsed.filter((team): team is string => typeof team === 'string')
+      ? parsed.filter((team): team is string => typeof team === 'string' && team.trim() !== '')
       : [];
   } catch {
     return [];
@@ -132,6 +153,7 @@ function sameTeams(a: readonly string[], b: readonly string[]): boolean {
 export class ConnectorAgentAllowanceService {
   private readonly db: Db;
   private readonly agents: () => ReadonlyArray<ConnectorAgentAllowanceAgent>;
+  private readonly held: (agentId: string) => boolean;
   private readonly activity: EveryAgentActivitySink | undefined;
   private readonly writer: () => EveryAgentChangeWriter;
   private readonly now: () => Date;
@@ -141,6 +163,7 @@ export class ConnectorAgentAllowanceService {
   constructor(options: ConnectorAgentAllowanceServiceOptions) {
     this.db = options.db;
     this.agents = options.agents;
+    this.held = options.held ?? (() => false);
     this.activity = options.activity;
     this.writer = options.writer;
     this.now = options.now ?? (() => new Date());
@@ -276,6 +299,123 @@ export class ConnectorAgentAllowanceService {
     return { ...change, changed: result.changed };
   }
 
+  /**
+   * The yes the gate may honour now for one agent on one connection, or `undefined`. Fails
+   * closed (Security's ruling 1, DOR-5645): only for an agent registered now that the agent id
+   * fold doesn't hold, on a connection that is live, connected and not paused, whose app is
+   * the scope's. So a folder re-registered under a copied id never inherits a yes.
+   *
+   * @param connectionId - The connection the call was authorized for.
+   * @param agentId - The calling agent, as the authorization named it.
+   */
+  liveFor(connectionId: string, agentId: string): LiveAgentAllowance | undefined {
+    if (!this.agents().some((agent) => agent.id === agentId) || this.held(agentId)) {
+      return undefined;
+    }
+    const row = this.db
+      .select({
+        scope: connectionAgentAllowances.scope,
+        teamsJson: connectionAgentAllowances.teamsJson,
+        toolkit: connections.toolkit,
+      })
+      .from(connectionAgentAllowances)
+      .innerJoin(connections, eq(connections.id, connectionAgentAllowances.connectionId))
+      .where(
+        and(
+          eq(connectionAgentAllowances.connectionId, connectionId),
+          eq(connectionAgentAllowances.agentId, agentId),
+          isNull(connectionAgentAllowances.revokedAt),
+          isNull(connections.removedAt),
+          eq(connections.enabled, true),
+          eq(connections.lifecycleState, 'connected')
+        )
+      )
+      .get();
+    if (!row || row.toolkit.toLowerCase() !== SCOPE_TOOLKIT[row.scope]) return undefined;
+    const teams = teamsOf(row.teamsJson);
+    return teams.length > 0 ? { scope: row.scope, teams } : undefined;
+  }
+
+  /**
+   * Lift every live yes of an agent that left (Security's ruling 1, DOR-5645), with one Activity
+   * line each. Called when the agent is unregistered; a later agent under the same id starts
+   * with none.
+   *
+   * @param agentId - The agent that left.
+   * @param agentName - What to call it in the Activity line: its folder's name, since the agent
+   *   is gone by now. Its id when unknown.
+   * @returns How many were lifted.
+   */
+  stopAllForAgent(agentId: string, agentName: string = agentId): number {
+    const now = this.now().toISOString();
+    const lifted = this.db.transaction((tx) => {
+      const live = tx
+        .select({
+          id: connectionAgentAllowances.id,
+          scope: connectionAgentAllowances.scope,
+          connectionId: connections.id,
+          toolkit: connections.toolkit,
+          label: connections.label,
+          removedAt: connections.removedAt,
+        })
+        .from(connectionAgentAllowances)
+        .innerJoin(connections, eq(connections.id, connectionAgentAllowances.connectionId))
+        .where(
+          and(
+            eq(connectionAgentAllowances.agentId, agentId),
+            isNull(connectionAgentAllowances.revokedAt)
+          )
+        )
+        .all();
+      for (const row of live) {
+        tx.update(connectionAgentAllowances)
+          .set({ revokedAt: now, revokedBy: 'dorkos:agent-removed' })
+          .where(eq(connectionAgentAllowances.id, row.id))
+          .run();
+      }
+      return live;
+    });
+    // An app the person already removed gets no line: there is nothing left to tell them about.
+    for (const row of lifted.filter((entry) => entry.removedAt === null)) {
+      const connection = { id: row.connectionId, toolkit: row.toolkit, label: row.label };
+      const change = {
+        connectionId: row.connectionId,
+        agentId,
+        scope: row.scope,
+        teams: [],
+        allowed: false,
+      };
+      void this.record(
+        AGENT_REMOVED_WRITER,
+        connection,
+        { id: agentId, name: agentName },
+        change,
+        'agent_removed'
+      );
+    }
+    return lifted.length;
+  }
+
+  /**
+   * Lift every live yes whose agent is not registered now: the boot sweep for an agent removed
+   * while the server was off, or by the startup pass before {@link stopAllForAgent} was listening
+   * (Security's ruling 1, DOR-5645). Call it only once the agent registry is up, or every yes
+   * would read as orphaned.
+   *
+   * @returns How many were lifted.
+   */
+  stopAllUnregistered(): number {
+    const registered = new Set(this.agents().map((agent) => agent.id));
+    const orphaned = this.db
+      .selectDistinct({ agentId: connectionAgentAllowances.agentId })
+      .from(connectionAgentAllowances)
+      .where(isNull(connectionAgentAllowances.revokedAt))
+      .all()
+      .map((row) => row.agentId)
+      .filter((agentId) => !registered.has(agentId));
+    return orphaned.reduce((count, agentId) => count + this.stopAllForAgent(agentId), 0);
+  }
+
   private liveAllowance(
     tx: DbTransaction,
     connectionId: string,
@@ -333,7 +473,8 @@ export class ConnectorAgentAllowanceService {
     writer: EveryAgentChangeWriter,
     connection: AllowanceConnection,
     agent: ConnectorAgentAllowanceAgent,
-    change: Omit<ConnectorAgentAllowanceChange, 'changed'>
+    change: Omit<ConnectorAgentAllowanceChange, 'changed'>,
+    reason?: 'agent_removed'
   ): Promise<void> {
     if (!this.activity) return;
     const app = `${serviceName(connection.toolkit)} (${connection.label})`;
@@ -349,7 +490,9 @@ export class ConnectorAgentAllowanceService {
       resourceLabel: app,
       summary: change.allowed
         ? `Let ${agentName} change issues in ${app} without asking`
-        : `${agentName} asks again before changing issues in ${app}`,
+        : reason === 'agent_removed'
+          ? `Took back a removed agent's yes to change issues in ${app}`
+          : `${agentName} asks again before changing issues in ${app}`,
       linkPath: everyAgentActivityLink(connection.id),
       metadata: {
         connectionId: connection.id,
@@ -357,6 +500,7 @@ export class ConnectorAgentAllowanceService {
         scope: change.scope,
         allowed: change.allowed,
         teams: change.teams,
+        ...(reason ? { reason } : {}),
       },
     });
   }

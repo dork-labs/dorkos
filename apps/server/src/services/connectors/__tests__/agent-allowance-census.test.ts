@@ -118,6 +118,21 @@ describe('an allowance is a person’s alone (DOR-5645)', () => {
     expect(filesMatching(/\.allowances\b/)).toEqual(Object.keys(READER_FILES).sort());
   });
 
+  // DorkOS lifts the yes of an agent that leaves (Security's ruling 1): only the composition of
+  // the access services calls it, and startup must hand it the registry and the fold's held check.
+  it('lifts a removed agent’s yes only from the composition, which startup wires', () => {
+    expect(filesMatching(/\bstopAll(ForAgent|Unregistered)\s*\(/)).toEqual([
+      'services/connectors/access/agent-allowances.ts',
+      'services/connectors/access/connector-access.ts',
+    ]);
+    const startup = fs.readFileSync(
+      path.join(SERVER_SRC, 'startup/steps/connector-services.ts'),
+      'utf8'
+    );
+    expect(startup).toMatch(/\bheldAgent: \(agentId\) => built\.arrivalRecord\.isHeld\(agentId\)/);
+    expect(startup).toMatch(/\bagentRegistry: refs\.meshCore\b/);
+  });
+
   it('builds its service in one place', () => {
     expect(filesMatching(/\bnew ConnectorAgentAllowanceService\s*\(/)).toEqual(
       Object.keys(BUILDER_FILES).sort()
