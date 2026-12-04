@@ -4,6 +4,7 @@ import { open } from 'node:fs/promises';
 import { createComputerSession } from './computers/session.js';
 import { join } from 'node:path';
 import type { SessionAttachmentStore } from '../services/session/attachments/index.js';
+import { unpackedPath } from '../services/core/child-bundle/child-bundle.js';
 import { configManager } from '../services/core/config-manager.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import { ComputerService } from '../services/computers/computer-service.js';
@@ -82,6 +83,7 @@ async function composeComputerRuntime(
     backend: new LimaComputerBackend({
       storageRoot: join(root, 'backend'),
       bridgePort: mcpBridge.port,
+      resolveUnpackedPath: unpackedPath,
     }),
     enabled,
     createSession: () =>

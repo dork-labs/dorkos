@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { build, type Message, type Plugin } from 'esbuild';
+import { copyGuestPluginArchive } from '../../../apps/server/src/services/computers/backend/guest-plugin-archive.js';
 
 /**
  * Bundle the small forked children alongside the CLI server.
@@ -39,4 +40,7 @@ export async function buildServerChildren(
     outfile: path.join(out, 'server/opencode-sidecar-owner.cjs'),
   });
   await assertNoWarnings('OpenCode sidecar owner', owner.warnings);
+
+  // The npm package built on Linux must also work on an Apple Silicon Mac.
+  await copyGuestPluginArchive(root, path.join(out, 'server'));
 }
