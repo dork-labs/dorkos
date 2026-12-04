@@ -937,7 +937,7 @@
       "ownerExists": [
         {
           "class": "definition",
-          "n": 4,
+          "n": 1,
           "reason": "inside a defining file of spec member-checks §8.2: ownerExists's own family"
         }
       ],

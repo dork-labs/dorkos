@@ -170,8 +170,9 @@ function writesApiKey(path: string): boolean {
  * "this computer" (every request is remote), so its owner makes them there. A
  * browser reaching a container through its published port counts as this
  * computer, as everywhere else (`isAtThisComputer`). With
- * `DORKOS_ALLOW_INSECURE_BIND` on, that means anywhere on the network, as the
- * session gate already treats it: the container owns its network boundary.
+ * `DORKOS_ALLOW_INSECURE_BIND` on, that means anywhere on the network: the
+ * container owns its network boundary. Before the owner account exists no
+ * route makes one: a key needs the owner's session.
  *
  * @param requestClass - The classified request.
  */

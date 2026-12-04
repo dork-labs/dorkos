@@ -1,9 +1,8 @@
 /**
- * Security's #3401 M1 (DOR-3234): test, add and save hand a connection a
- * person's `env:`/`keychain:` setting, which approves it (add, save) or
- * resolves it (test). From the owner's cookie alone that would unpause a
- * paused connection with no password, so each is held for "Confirm it's you"
- * exactly as Confirm this setting is. Nothing is written until it passes.
+ * Security's #3401 M1 (DOR-3234): test, add and save hand a connection a person's
+ * `env:`/`keychain:` setting, which approves it (add, save) or resolves it (test).
+ * From the owner's cookie alone that would unpause a paused connection with no
+ * password, so each is held for "Confirm it's you" as Confirm this setting is.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -37,6 +36,7 @@ vi.mock('../../lib/caller-authority.js', async (importOriginal) => {
   };
 });
 
+import '../../services/core/auth/install-owner.js'; // first, so it reads the mocked owner (cycle)
 import { Hono } from 'hono';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
@@ -87,8 +87,7 @@ let manager: {
 
 const stepUpDeps: StepUpRouteDeps = {
   ownerId: () => state.ownerId,
-  checkPassword: async (password) =>
-    !password ? 'required' : password === PASSWORD ? 'ok' : 'wrong',
+  checkPassword: async (pw) => (!pw ? 'required' : pw === PASSWORD ? 'ok' : 'wrong'),
   minPasswordLength: async () => 8,
   setOwnerPassword: async () => undefined,
   trustedOrigins: () => [OWN_ORIGIN],
