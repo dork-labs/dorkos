@@ -328,6 +328,18 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
     'DELETE /api/config/backups/:name',
     'PATCH /api/config/backups/:name',
   ],
+  // Long served; the census first saw these when a test server began mounting
+  // them (DOR-4978). Security to confirm the network level keeps them.
+  'The local agent computer: owner-only in the route (a person, the install owner under login)': [
+    'POST /api/computers',
+    'PUT /api/computers/running',
+    'DELETE /api/computers/running',
+    'POST /api/computers/sign-in-window',
+    'POST /api/computers/sessions',
+    'POST /api/computers/control',
+    'DELETE /api/computers/control',
+    'POST /api/computers/input',
+  ],
   'Inbound and signed: a provider’s webhook, never a person on Wi-Fi': [
     'POST /api/connectors/webhooks/:providerInstanceId',
     'POST /api/relay/webhooks/:adapterId',
@@ -358,6 +370,7 @@ const MOUNTS: Readonly<Record<string, string>> = {
   'ALL /api/cloud/communities/*': 'Group middleware for hosted communities.',
   'ALL /api/communities/*': 'Group middleware for community rooms.',
   'ALL /api/community-connections/*': 'Group middleware for community membership.',
+  'ALL /api/computers/*': 'Group middleware; the owner bar for the local agent computer.',
   'ALL /api/connectors/*': 'Group middleware; connected-app writes are refused by path.',
   'ALL /api/connectors/connections/:connectionId/events': 'An app’s event stream.',
   'ALL /api/connectors/connections/:connectionId/events/*': 'An app’s event stream.',

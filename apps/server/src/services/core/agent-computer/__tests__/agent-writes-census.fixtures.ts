@@ -136,6 +136,26 @@ export const MAC_HOME_PATHS_REFUSED: RefusedGroup = [
   ['ALL /relay/computer', 'ALL /relay/link'],
 ];
 
+/**
+ * The owner's local agent computer (`routes/computers.ts`): owner-only in the route, and an
+ * agent never drives the desktop it is watched on. Long served; the census first saw it when a
+ * test server began mounting the routes (DOR-4978).
+ */
+export const LOCAL_COMPUTER_REFUSED: RefusedGroup = [
+  'the owner’s local agent computer: the owner’s own window drives it, never an agent',
+  [
+    'ALL /api/computers/*',
+    'POST /api/computers',
+    'PUT /api/computers/running',
+    'DELETE /api/computers/running',
+    'POST /api/computers/sign-in-window',
+    'POST /api/computers/sessions',
+    'POST /api/computers/control',
+    'DELETE /api/computers/control',
+    'POST /api/computers/input',
+  ],
+];
+
 /** The groups above, in the census's refused list. */
 export const MOVED_REFUSED: readonly RefusedGroup[] = [
   CONNECTIONS_REFUSED,
@@ -144,4 +164,5 @@ export const MOVED_REFUSED: readonly RefusedGroup[] = [
   PROGRAM_CLAIMS_REFUSED,
   SPACE_COMPUTERS_REFUSED,
   MAC_HOME_PATHS_REFUSED,
+  LOCAL_COMPUTER_REFUSED,
 ];

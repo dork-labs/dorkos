@@ -46,8 +46,16 @@ const OLD_PATHS = [
   'POST /api/sign-in-landings/l1/retry',
 ] as const;
 
-/** Sent from the app's own origin, so the only thing that can refuse is the router. */
-const FROM_THE_APP = { origin: SERVER_ORIGIN, 'content-type': 'application/json' };
+/**
+ * Sent from the app's own origin with the app's client id, so the only thing
+ * that can refuse is the router (the computers group refuses a request with no
+ * client id before its routes are matched).
+ */
+const FROM_THE_APP = {
+  origin: SERVER_ORIGIN,
+  'content-type': 'application/json',
+  'x-client-id': 'contract-test',
+};
 
 const cases: ContractCase[] = [
   ...OLD_PATHS.map((line): ContractCase => {
