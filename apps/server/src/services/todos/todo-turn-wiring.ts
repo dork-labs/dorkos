@@ -9,6 +9,7 @@
 import { randomUUID } from 'node:crypto';
 import { authors, eq, roomEntries, type Db } from '@dorkos/db';
 import type { MeshCore } from '@dorkos/mesh';
+import { formatDorkReference } from '@dorkos/shared/dork-ref';
 import { agentPause } from '../mesh/pause/agent-pause.js';
 import { roomTurnBudget } from '../rooms/limits/shared-turn-budget.js';
 import { logger } from '../../lib/logger.js';
@@ -76,6 +77,9 @@ export function todoTurnSeams(deps: TodoTurnSeamDeps): Omit<TodoTurnsDeps, 'db' 
       const inChat = request.inDirectChat && chat !== undefined;
       return {
         sessionId: inChat ? chat!.sessionId : randomUUID(),
+        ...(inChat
+          ? { askedByRef: formatDorkReference({ kind: 'todo', id: request.todoId }) }
+          : {}),
         agentId: request.agentId,
         content: request.content,
         tier: 'owner',

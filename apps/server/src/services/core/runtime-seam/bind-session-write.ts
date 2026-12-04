@@ -54,7 +54,8 @@ function assertBindingSource(
     if (runtime !== 'computer-local' || origin.kind !== 'interactive' || agentPath !== birth.anchor)
       throw new SessionBirthWriteError('source');
   } else if (birth.kind === 'room-seat') {
-    const expectedOrigin = birth.delivery === 'person-http' ? 'interactive' : 'room';
+    const expectedOrigin =
+      birth.delivery === 'person-http' ? 'interactive' : birth.directTodo ? 'chat-message' : 'room';
     if (origin.kind !== expectedOrigin || agentPath !== birth.agentPath)
       throw new SessionBirthWriteError('source');
   } else if (birth.kind === 'continuation-link') {
