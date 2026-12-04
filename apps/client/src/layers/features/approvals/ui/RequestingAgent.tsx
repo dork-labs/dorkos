@@ -115,8 +115,8 @@ function unnamedAskerLabel(attributedToAgent: boolean, origin?: ApprovalOrigin):
  * same color everywhere in the cockpit. `kind="agent"` draws the square,
  * filled, Bot-badged disc every other agent surface draws — but only when
  * `hasAgentPath` confirms there IS one (spec `identity-consistency` W1.3).
- * A `requestedBy` label with no agent path behind it (a caller DorkOS
- * could not name) draws the plain, undeclared circle instead: a label
+ * A `requestedBy` label with no agent path behind it (a template or
+ * workspace card) draws the plain, undeclared circle instead: a label
  * without a path is not evidence of an agent, and drawing one anyway would
  * put a person's or the system's request under a Bot mark it never earned.
  * An unattributed request — a person on the CLI, an external MCP client with
