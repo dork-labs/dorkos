@@ -571,6 +571,8 @@ export const SAFE_DEFAULTS: Readonly<Record<string, unknown>> = {
   // No account link, so no identity leaves the machine.
   'cloud.instanceToken': null,
   'cloud.instanceName': null,
+  // No name to keep, so the next link never reuses one nobody chose.
+  'cloud.instanceNameChosen': false,
   'cloud.linkedAccountLabel': null,
   // No earlier link to continue, so a first link asks for nothing it did not have.
   'cloud.previousLinkProof': null,

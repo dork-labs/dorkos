@@ -25,6 +25,7 @@ export const CLOUD_READ_SENTENCES = {
   noOffer: 'Choose an offer.',
   noSeatHolder: 'Choose a person or an agent.',
   noSpaceName: 'Give the space a name.',
+  noDeviceName: 'Give this computer a name.',
   nothingToKeep: 'Nothing to confirm.',
 } as const;
 
@@ -52,5 +53,6 @@ export const CLOUD_READ_TOOL_REFUSALS: Readonly<Record<string, CloudReadRefusal>
   CLOUD_BILLING_OFFER_MISSING: { code: 'invalid_request', detail: S.noOffer },
   CLOUD_SEAT_HOLDER_INVALID: { code: 'invalid_request', detail: S.noSeatHolder },
   CLOUD_SPACE_NAME_MISSING: { code: 'invalid_request', detail: S.noSpaceName },
+  CLOUD_DEVICE_NAME_MISSING: { code: 'invalid_request', detail: S.noDeviceName },
   CLOUD_SPACE_KEEP_INVALID: { code: 'invalid_request', detail: S.nothingToKeep },
 };

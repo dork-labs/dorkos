@@ -2895,9 +2895,10 @@ export interface Transport extends TransportSlices {
   /**
    * Begin device-linking this instance to a DorkOS account. Returns the codes to
    * display to the user; the outcome arrives by polling {@link getCloudLinkStatus}.
-   * Rejects (HTTP 502) when the cloud is unreachable.
+   * Rejects (HTTP 502) when the cloud is unreachable. `deviceName` is what the
+   * account calls this computer; the server's default for its kind when omitted.
    */
-  startCloudLink(): Promise<StartLinkResult>;
+  startCloudLink(request?: { deviceName?: string }): Promise<StartLinkResult>;
   /**
    * Read the live link-flow state machine. Polled after {@link startCloudLink}
    * while the flow transitions from `pending` to a terminal state.

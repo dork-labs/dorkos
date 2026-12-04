@@ -161,6 +161,7 @@ export const OPERATOR_ONLY_STAKES: readonly OperatorOnlyStakeGroup[] = [
       'providers',
       'cloud.instanceToken',
       'cloud.instanceName',
+      'cloud.instanceNameChosen',
       'cloud.linkedAccountLabel',
       'cloud.previousLinkProof',
       'cloud.credits.defaults',

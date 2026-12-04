@@ -948,6 +948,7 @@ export const CONFIG_WRITE_POLICY = {
   // The credential and the identity of the account link.
   'cloud.instanceToken': 'operator-only',
   'cloud.instanceName': 'operator-only',
+  'cloud.instanceNameChosen': 'operator-only',
   'cloud.linkedAccountLabel': 'operator-only',
   // Decides which earlier link (and its connected apps) the next link asks to
   // continue. Machine-managed by the link flow; an agent writing it could aim

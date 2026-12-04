@@ -64,6 +64,11 @@ export function PendingLinkCode({
       )}
       <div className="space-y-2">
         <p className="text-sm font-medium">Enter this code to link</p>
+        {/* Every start shows it, a relink or one begun with no name included,
+            so the person sees what the account will call this computer. */}
+        {view.deviceName && (
+          <p className="text-muted-foreground text-sm">Linking as {view.deviceName}</p>
+        )}
         <div className="flex items-center gap-2">
           <code className="bg-muted flex-1 rounded-md px-4 py-3 text-center font-mono text-2xl font-semibold tracking-[0.2em] tabular-nums">
             {view.userCode}

@@ -184,7 +184,7 @@ const cloudReadDomain = createCloudReadDomain({
 
 /** The DorkOS account's held writes (DOR-4978), handed the link manager's start here. */
 const cloudAccountDomain = createCloudAccountDomain({
-  startLink: () => getCloudLinkManager().startLink(),
+  startLink: (options) => getCloudLinkManager().startLink(options),
 });
 
 /**

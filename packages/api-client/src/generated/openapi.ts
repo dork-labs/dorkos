@@ -7383,7 +7383,7 @@ export interface paths {
          * Link this computer to a DorkOS account
          * @description **Preview.** This operation may change in any release.
          *
-         *     Asks the DorkOS account service for a device code and starts waiting for the owner to approve it; poll `GET /api/cloud/account-link` for the outcome. Only the owner, in the DorkOS app at this computer, after confirming it’s them. A hub is linked by DorkOS Cloud.
+         *     Asks the DorkOS account service for a device code and starts waiting for the owner to approve it; poll `GET /api/cloud/account-link` for the outcome. The account calls this computer by `deviceName`, never by its host name. Only the owner, in the DorkOS app at this computer, after confirming it’s them. A hub is linked by DorkOS Cloud.
          */
         post: operations["cloud.start_link_flow"];
         delete?: never;
@@ -36007,9 +36007,13 @@ export interface operations {
                             verificationUriComplete?: string;
                             /** @description ISO timestamp after which the code is dead. */
                             expiresAt: string;
+                            /** @description The name the account will call this computer once the code is approved. */
+                            deviceName?: string;
                         };
                         /** @description The code whose approval made this link. Present only while linked by it, never after a relink that did not replace the link. */
                         approvedCode?: string;
+                        /** @description The name a link started now with no name would send. Present only while `idle` or `expired`, and only to the owner of this DorkOS. */
+                        suggestedDeviceName?: string;
                     };
                 };
             };
@@ -36100,9 +36104,13 @@ export interface operations {
                             verificationUriComplete?: string;
                             /** @description ISO timestamp after which the code is dead. */
                             expiresAt: string;
+                            /** @description The name the account will call this computer once the code is approved. */
+                            deviceName?: string;
                         };
                         /** @description The code whose approval made this link. Present only while linked by it, never after a relink that did not replace the link. */
                         approvedCode?: string;
+                        /** @description The name a link started now with no name would send. Present only while `idle` or `expired`, and only to the owner of this DorkOS. */
+                        suggestedDeviceName?: string;
                     };
                 };
             };
@@ -67349,7 +67357,14 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description What the account calls this computer. Tidied and cut to 64 characters; a blank name is refused. With none, the name it was last linked under, unless that is its host name, else a name for its kind of computer (`Mac 4F2`). The host name is never sent. */
+                    deviceName?: string;
+                };
+            };
+        };
         responses: {
             /** @description Link this computer to a DorkOS account result */
             200: {
@@ -67366,6 +67381,8 @@ export interface operations {
                         verificationUriComplete?: string;
                         /** @description ISO timestamp after which the code is dead. */
                         expiresAt: string;
+                        /** @description The name the account will call this computer once the code is approved. */
+                        deviceName?: string;
                     };
                 };
             };

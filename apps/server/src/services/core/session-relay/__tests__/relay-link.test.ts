@@ -22,6 +22,7 @@ import { relayLinkAnswerBytes, relayLinkCodeHash } from '../link-signature.js';
 import { computerPublicKey, readRelayPin } from '../pin-store.js';
 import {
   accountMatches,
+  defaultComputerName,
   isLocalHostName,
   isNonPublicAddress,
   linkToHub,
@@ -354,6 +355,21 @@ describe('linkToHub', () => {
     });
     expect(result).toEqual({ ok: false, reason: 'hub-unreachable' });
     expect(hub.calls).not.toHaveBeenCalled();
+  });
+});
+
+describe('defaultComputerName', () => {
+  it('suggests the default for this kind of computer, never its host name', () => {
+    const hostname = vi.spyOn(os, 'hostname').mockReturnValue('jordans-test-laptop.local');
+    try {
+      const name = defaultComputerName();
+      expect(name).toMatch(/^(Mac|Windows PC|Linux|Computer) [0-9A-F]{3}$/);
+      expect(name).not.toContain('jordan');
+      // The same suggestion for the whole run, so the form never changes under the owner.
+      expect(defaultComputerName()).toBe(name);
+    } finally {
+      hostname.mockRestore();
+    }
   });
 });
 

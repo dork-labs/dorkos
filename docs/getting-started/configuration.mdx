@@ -1252,9 +1252,15 @@ Linking this instance to a DorkOS account lets the account see and manage it. Ru
     },
     'cloud.instanceName': {
       description:
-        "This instance's display name registered with the cloud (typically the hostname).",
+        'The name this computer was linked under: the one you chose, or a default like "Mac 4F2". Never the hostname. Kept after you unlink, so linking again keeps a name you chose.',
       type: 'string | null',
       default: 'null',
+    },
+    'cloud.instanceNameChosen': {
+      description:
+        'Whether you chose that name, in Settings or with --name. Linking again keeps a name you chose.',
+      type: 'boolean',
+      default: 'false',
     },
     'cloud.linkedAccountLabel': {
       description: 'Human-readable label of the linked DorkOS account, when the cloud reports one.',

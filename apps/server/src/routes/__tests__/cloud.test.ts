@@ -20,6 +20,7 @@ vi.mock('../../services/core/auth/session-gate.js', async (importOriginal) => ({
 const mockManager = vi.hoisted(() => ({
   startLink: vi.fn(),
   getStatus: vi.fn(),
+  suggestedDeviceName: vi.fn(),
   unlink: vi.fn(),
   cancelLink: vi.fn(),
   getSummary: vi.fn(),
@@ -145,7 +146,33 @@ describe('cloud routes', () => {
         verificationUri: 'https://dorkos.ai/activate',
         expiresAt: '2026-07-03T00:30:00Z',
       });
-      expect(manager.startLink).toHaveBeenCalledOnce();
+      // No name sent: the manager picks the default for this kind of computer.
+      expect(manager.startLink).toHaveBeenCalledExactlyOnceWith({});
+    });
+
+    it('passes the chosen device name, tidied, to the manager', async () => {
+      manager.startLink.mockResolvedValue({
+        userCode: 'ABCD1234',
+        verificationUri: 'https://dorkos.ai/activate',
+        expiresAt: '2026-07-03T00:30:00Z',
+      });
+      await request(server)
+        .post('/api/cloud/link-flows')
+        .send({ deviceName: '  Front   desk ' })
+        .expect(200);
+      expect(manager.startLink).toHaveBeenCalledWith({ deviceName: 'Front desk' });
+    });
+
+    it('refuses a blank device name without starting a link', async () => {
+      const res = await request(server)
+        .post('/api/cloud/link-flows')
+        .send({ deviceName: '   ' })
+        .expect(400);
+      expect(res.body).toMatchObject({
+        code: 'invalid_request',
+        detail: 'Give this computer a name.',
+      });
+      expect(manager.startLink).not.toHaveBeenCalled();
     });
 
     it('returns 502 when the cloud is unreachable', async () => {
@@ -173,6 +200,23 @@ describe('cloud routes', () => {
       manager.getStatus.mockReturnValue({ state: 'unlinked' });
       const res = await request(server).get('/api/cloud/account-link').expect(200);
       expect(res.body).toEqual({ state: 'unlinked' });
+    });
+
+    it.each(['idle', 'expired'])('suggests the name a link would send while %s', async (state) => {
+      manager.getStatus.mockReturnValue({ state });
+      manager.suggestedDeviceName.mockReturnValue('Studio Mac');
+      const res = await request(server).get('/api/cloud/account-link').expect(200);
+      expect(res.body).toEqual({ state, suggestedDeviceName: 'Studio Mac' });
+    });
+
+    it('keeps the suggestion from an agent, which never starts a link', async () => {
+      manager.getStatus.mockReturnValue({ state: 'idle' });
+      const res = await request(server)
+        .get('/api/cloud/account-link')
+        .set('x-dorkos-agent', 'agent-token-abc')
+        .expect(200);
+      expect(res.body).toEqual({ state: 'idle' });
+      expect(manager.suggestedDeviceName).not.toHaveBeenCalled();
     });
   });
 

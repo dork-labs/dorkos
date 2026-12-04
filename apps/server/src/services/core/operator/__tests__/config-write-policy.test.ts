@@ -80,6 +80,7 @@ describe('CONFIG_WRITE_POLICY drift guard', () => {
       'cloud.credits.linkedTo',
       'cloud.credits.offer',
       'cloud.instanceName',
+      'cloud.instanceNameChosen',
       'cloud.instanceToken',
       'cloud.linkedAccountLabel',
       'cloud.previousLinkProof',

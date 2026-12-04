@@ -36,6 +36,7 @@ export const FRONT_DOOR_STAKES: Readonly<Partial<Record<OperatorOnlyStake, strin
  */
 export const FRONT_DOOR_EXEMPT: Readonly<Record<string, string>> = {
   'cloud.instanceName': 'A label for this computer on the account page.',
+  'cloud.instanceNameChosen': 'Whether a person chose that label.',
   'cloud.linkedAccountLabel': 'A label for the linked account.',
   'cloud.credits.defaults': 'A spending choice, held to the owner bar by its own routes.',
   'cloud.credits.offer': 'A spending choice, held to the owner bar by its own routes.',

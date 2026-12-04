@@ -47,6 +47,12 @@ export interface CloudLinkStatus {
    * it, never after a relink that did not replace the link.
    */
   approvedCode?: string;
+  /**
+   * The name a link started now with no name would send: present only while
+   * `idle` or `expired`, and only to the owner. The app's form shows it, and a
+   * start that leaves it alone sends no name (DOR-4991).
+   */
+  suggestedDeviceName?: string;
 }
 
 /**
@@ -77,6 +83,11 @@ export interface StartLinkResult {
   verificationUriComplete?: string;
   /** ISO timestamp at which `userCode` expires. */
   expiresAt: string;
+  /**
+   * The name the account will call this computer once the code is approved.
+   * Absent only from a server older than DOR-4991.
+   */
+  deviceName?: string;
 }
 
 // ---------------------------------------------------------------------------
