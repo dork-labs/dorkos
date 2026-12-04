@@ -105,3 +105,39 @@ export function patternReachesFolder(
   };
   return reaches(0, 0);
 }
+
+/**
+ * The names `.` and `..` a part opens into as well, in bash before 5.2 (macOS's `/bin/bash`): a
+ * wildcard part that spells its leading dot (`.*`, `.?`) matches them too.
+ *
+ * @param part - One part, between separators.
+ */
+export function dotNamesOpened(part: string): string[] {
+  if (!part.startsWith('.') || !hasWildcard(part)) return [];
+  return ['.', '..'].filter((name) => partMatches(part, name));
+}
+
+/** How many parts of one pattern may open into `.` and `..`; past it the pattern is not read. */
+export const MAX_DOT_PARTS = 4;
+
+/**
+ * A path as written, and each way its parts that spell a leading dot open into `.` and `..`
+ * ({@link dotNamesOpened}), read before a `..` after them folds them away: `.*\/..` can name the
+ * folder above. `null` when it has more such parts than are read.
+ *
+ * @param written - The path, its parts split by `/`.
+ */
+export function dotReadings(written: string): string[] | null {
+  const parts = written.split('/');
+  const dotted = parts.flatMap((part, at) => (dotNamesOpened(part).length > 0 ? [at] : []));
+  if (dotted.length > MAX_DOT_PARTS) return null;
+  let readings = [parts];
+  for (const at of dotted) {
+    const names = dotNamesOpened(parts[at]!);
+    readings = readings.flatMap((one) => [
+      one,
+      ...names.map((name) => one.map((part, where) => (where === at ? name : part))),
+    ]);
+  }
+  return readings.map((one) => one.join('/'));
+}

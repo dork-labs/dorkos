@@ -10,6 +10,7 @@ import path from 'node:path';
 import { withKnownOutputs } from './known-outputs.js';
 import {
   bracedVariables,
+  DEFINES,
   expandBraces,
   expandVariables,
   listUses,
@@ -273,9 +274,6 @@ const GROUPS = new Set([
   'case',
   'esac',
 ]);
-
-/** A function this command defines: `f() …` or `function f …`. */
-const DEFINES = /(?:^|[\s;&|(){}])(?:function\s+([A-Za-z_][\w.-]*)|([A-Za-z_][\w.-]*)\s*\(\s*\))/g;
 
 /** The most files one command's writes may name before it counts as unreadable. */
 const MAX_WRITE_TARGETS = 1_024;
