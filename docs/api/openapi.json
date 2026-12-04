@@ -8348,6 +8348,10 @@
           "id": {
             "type": "string",
             "maxLength": 60
+          },
+          "place": {
+            "type": "string",
+            "maxLength": 160
           }
         },
         "required": [
@@ -21556,6 +21560,9 @@
               "outside"
             ]
           },
+          "approver": {
+            "$ref": "#/components/schemas/AuditApprover"
+          },
           "prevHash": {
             "type": "string"
           },
@@ -21766,6 +21773,25 @@
           "space",
           "participants",
           "admins"
+        ]
+      },
+      "AuditApprover": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "signedIn": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accountId",
+          "name",
+          "signedIn"
         ]
       },
       "AuditGetResult": {

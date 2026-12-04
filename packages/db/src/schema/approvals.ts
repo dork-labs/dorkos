@@ -125,6 +125,13 @@ export const approvals = sqliteTable(
     subjectLabel: text('subject_label'),
 
     /**
+     * Where the subject lives, in short form (`~/agents/scribe`), or null. Shown
+     * under the name in place of the id, for a subject a person checks by its
+     * folder rather than an id they can't read (DOR-5626).
+     */
+    subjectPlace: text('subject_place'),
+
+    /**
      * Which surface an UNATTRIBUTED request arrived over, or null.
      *
      * Only meaningful while `requestedBy` is null — see the wire schema's

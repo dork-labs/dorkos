@@ -69,6 +69,18 @@ export interface ApprovalCardContext {
 }
 
 /**
+ * A row's subject, both halves or neither: a label with no id behind it is the
+ * shape this field exists to avoid, since the id is what makes the name checkable.
+ *
+ * @param row - The stored approval.
+ */
+export function subjectOfRow(row: ApprovalRow): { subject?: PendingApproval['subject'] } {
+  if (!row.subjectKind || !row.subjectLabel || !row.subjectId) return {};
+  const { subjectKind: kind, subjectLabel: label, subjectId: id, subjectPlace } = row;
+  return { subject: { kind, label, id, ...(subjectPlace ? { place: subjectPlace } : {}) } };
+}
+
+/**
  * Project a stored row into the app-facing shape. Never includes the hash.
  *
  * @param row - The stored approval.
@@ -119,11 +131,7 @@ export function toPendingApproval(
       ? { detailNote: agentRaiseNote(row.id) }
       : {}),
     ...(row.requestedBy ? { requestedBy: row.requestedBy } : {}),
-    // Both halves or neither: a label with no id behind it is the shape this
-    // field exists to avoid, since the id is what makes the name checkable.
-    ...(row.subjectKind && row.subjectLabel && row.subjectId
-      ? { subject: { kind: row.subjectKind, label: row.subjectLabel, id: row.subjectId } }
-      : {}),
+    ...subjectOfRow(row),
     ...(row.origin && !row.requestedBy ? { origin: row.origin } : {}),
     // Gated on the SUBJECT, not on itself: the card only swaps the summary out
     // for this when it has a subject block to swap it for, so a remainder
