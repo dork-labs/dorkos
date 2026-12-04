@@ -91,6 +91,8 @@ export const HELD_WRITES = new Set([
   'post /api/connectors/access-changes/{changeId}/reversal',
   // DOR-4794: turning writes back on; turning it off answers at once.
   'put /api/connectors/connections/{connectionId}/writes-back',
+  // DOR-5645: letting one agent change an app without asking; taking it back answers at once.
+  'put /api/connectors/connections/{connectionId}/agent-allowances/{agentId}',
   'post /api/marketplace/packages/{name}/install',
   'post /api/marketplace/packages/{name}/keep-files',
   'post /api/marketplace/updates',

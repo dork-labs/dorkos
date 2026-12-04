@@ -97,6 +97,10 @@ export const AGENT_ID_REKEY: readonly AgentIdTable[] = [
     columns: [id('actor_id', "actor_kind = 'agent'"), id('target_agent_id')],
   },
   {
+    table: 'connection_agent_allowances',
+    columns: [id('agent_id'), { column: 'created_by', form: 'agent-prefixed' }],
+  },
+  {
     table: 'connection_grant_exclusions',
     columns: [id('agent_id'), { column: 'created_by', form: 'agent-prefixed' }],
   },

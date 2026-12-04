@@ -332,6 +332,17 @@ export function conformanceSampleInputs(
     'connectors.leave_agent_out': { connectionId: 'conformance-connection', agentId: 'agent-a' },
     'connectors.list_usage': {},
     'connectors.let_agent_back_in': { connectionId: 'conformance-connection', agentId: 'agent-a' },
+    'connectors.list_agent_allowances': { connectionId: 'conformance-connection' },
+    'connectors.allow_agent_writes': {
+      connectionId: 'conformance-connection',
+      agentId: 'agent-a',
+      scope: 'linear-issues',
+      teams: ['team-a'],
+    },
+    'connectors.stop_agent_allowance': {
+      connectionId: 'conformance-connection',
+      agentId: 'agent-a',
+    },
     'connectors.answer_agent_request': { requestId: 'conformance-request', decision: 'denied' },
     'connectors.start_agent_request_sign_in': {
       requestId: 'conformance-request',

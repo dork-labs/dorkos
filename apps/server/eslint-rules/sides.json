@@ -200,6 +200,7 @@
       "communityOutbox",
       "communityRoomMirrors",
       "connectionAccessLevels",
+      "connectionAgentAllowances",
       "connectionGrantChanges",
       "connectionGrantExclusions",
       "connectionLevelFollows",

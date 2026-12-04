@@ -1674,6 +1674,13 @@
       "when": 1796254414430,
       "tag": "20261202233334_dor1692_relay_binding_session_map",
       "breakpoints": true
+    },
+    {
+      "idx": 239,
+      "version": "6",
+      "when": 1796325506938,
+      "tag": "20261203191826_dor5645_agent_allowances",
+      "breakpoints": true
     }
   ]
 }

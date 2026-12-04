@@ -37,6 +37,10 @@
       "types": "./src/connector-exclusion-schemas.ts",
       "default": "./dist/connector-exclusion-schemas.js"
     },
+    "./connector-agent-allowance-schemas": {
+      "types": "./src/connector-agent-allowance-schemas.ts",
+      "default": "./dist/connector-agent-allowance-schemas.js"
+    },
     "./mini-app-access-schemas": {
       "types": "./src/mini-app-access-schemas.ts",
       "default": "./dist/mini-app-access-schemas.js"

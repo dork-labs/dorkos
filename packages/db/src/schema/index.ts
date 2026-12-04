@@ -39,6 +39,7 @@ export * from './connectors/connector-execution-state.js';
 export * from './connectors/connector-local-state.js';
 export * from './connectors/extension-connection-approvals.js';
 export * from './connectors/connection-grant-exclusions.js';
+export * from './connectors/connection-agent-allowances.js';
 export * from './connectors/connection-grant-changes.js';
 export * from './connectors/spending.js';
 export * from './rooms.js';

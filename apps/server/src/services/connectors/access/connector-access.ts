@@ -12,6 +12,8 @@
  *   a Trusted install (spec `trusted-by-default-flip` §5.6).
  * - {@link ConnectorGrantExclusionService} leaves one agent out of that share
  *   (DOR-3961).
+ * - {@link ConnectorAgentAllowanceService} keeps a person's yes for one agent to
+ *   change things in one app without asking (DOR-5645).
  *
  * @module services/connectors/access/connector-access
  */
@@ -23,6 +25,7 @@ import {
 } from '../reconciliation-service.js';
 import { LevelFollower } from '../resources/level-follower.js';
 import type { EveryAgentChangeWriter } from '../every-agent-activity.js';
+import { ConnectorAgentAllowanceService } from './agent-allowances.js';
 import { ConnectorGrantExclusionService } from './grant-exclusions.js';
 import { upgradeComposioWriteLevels } from './composio-write-upgrade.js';
 import { TrustedConnectionSharing } from './trusted-sharing.js';
@@ -48,6 +51,8 @@ export interface ConnectorAccess {
   readonly sharing: TrustedConnectionSharing;
   /** Leaves one agent out of an every-agent share (DOR-3961). */
   readonly exclusions: ConnectorGrantExclusionService;
+  /** A person's yes for one agent to change things in one app unasked (DOR-5645). */
+  readonly allowances: ConnectorAgentAllowanceService;
 }
 
 /**
@@ -78,6 +83,12 @@ export function createConnectorAccess(deps: ConnectorAccessDeps): ConnectorAcces
   });
   return {
     exclusions: new ConnectorGrantExclusionService({
+      db: deps.db,
+      agents: deps.agents,
+      activity: deps.activity,
+      writer,
+    }),
+    allowances: new ConnectorAgentAllowanceService({
       db: deps.db,
       agents: deps.agents,
       activity: deps.activity,

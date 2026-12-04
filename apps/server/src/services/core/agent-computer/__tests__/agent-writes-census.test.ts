@@ -63,6 +63,8 @@ const PERSON_ONLY_GRANTS: readonly string[] = [
   'POST /api/connectors/access-changes/:changeId/reversal',
   // Letting agents that only read an app write back to it without asking (DOR-4794).
   'PUT /api/connectors/connections/:connectionId/writes-back',
+  'DELETE /api/connectors/connections/:connectionId/agent-allowances/:agentId',
+  'PUT /api/connectors/connections/:connectionId/agent-allowances/:agentId',
 ];
 
 /** Every write an agent computer refuses to agents, by why. */
@@ -552,19 +554,18 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
     ],
   ],
   [
-    'person-only grant policy (DOR-3961); an agent must never set or lift an exclusion',
+    'person-only grant policy: an agent must never set or lift an exclusion (DOR-3961), turn writing back on (DOR-4794) or set an allowance (DOR-5645)',
     [
       'DELETE /api/connectors/connections/:connectionId/exclusions/:agentId',
       'PUT /api/connectors/connections/:connectionId/exclusions/:agentId',
+      'PUT /api/connectors/connections/:connectionId/writes-back',
+      'DELETE /api/connectors/connections/:connectionId/agent-allowances/:agentId',
+      'PUT /api/connectors/connections/:connectionId/agent-allowances/:agentId',
     ],
   ],
   [
     'person-only Undo of an agent’s access change (spec agent-grant-autonomy); it can re-widen access',
     ['POST /api/connectors/access-changes/:changeId/reversal'],
-  ],
-  [
-    'person-only: writing back without asking widens every reading agent’s power (DOR-4794)',
-    ['PUT /api/connectors/connections/:connectionId/writes-back'],
   ],
 ];
 
