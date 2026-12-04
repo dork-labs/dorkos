@@ -1,6 +1,7 @@
 ---
 covers:
   - 'fix(extensions): save queued chat starts atomically'
+  - 'fix(extensions): keep launch origin at the call site'
 ---
 
 ### Fixed

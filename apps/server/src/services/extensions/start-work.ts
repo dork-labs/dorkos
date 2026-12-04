@@ -380,30 +380,30 @@ export class StartWorkService {
       startedBySessionId: null,
       originExtensionId: extensionId,
       reason: request.reason,
-      // The worker can recover both after a restart.
       prompt: request.prompt,
       title: request.title,
     } as const;
     let runId: string;
     try {
       const { permissionCeiling } = opts;
-      const start = {
-        sessionId,
-        cwd: project.root,
-        content: request.prompt,
-        origin: { kind: 'extension-start' },
-        tier: 'owner',
-        // The runtime the account rule above was checked for, by name.
-        runtime: runtimeType,
-        sourceRef: `${START_SOURCE}:${sessionId}`,
-        // Tell the model who asked, in the context bag only.
-        seedContext: `This chat was started by the ${name} extension: ${request.reason}`,
-        // A network sign-in's bound (DOR-3037), when a person asked from there.
-        ...(permissionCeiling !== undefined ? { permissionCeiling } : {}),
-      } as const;
       runId = this.deps.store.enqueueExtension(
         starter,
-        (recordExtensionStarter) => door.start(start, { recordExtensionStarter }).runId
+        (recordExtensionStarter) =>
+          door.start(
+            {
+              sessionId,
+              cwd: project.root,
+              content: request.prompt,
+              origin: { kind: 'extension-start' },
+              tier: 'owner',
+              runtime: runtimeType,
+              sourceRef: `${START_SOURCE}:${sessionId}`,
+              seedContext: `This chat was started by the ${name} extension: ${request.reason}`,
+              // A network sign-in's bound (DOR-3037), when a person asked from there.
+              ...(permissionCeiling !== undefined ? { permissionCeiling } : {}),
+            },
+            { recordExtensionStarter }
+          ).runId
       );
       this.launching.set(sessionId, extensionId);
     } catch (err) {
