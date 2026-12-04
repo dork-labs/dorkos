@@ -17,6 +17,8 @@
  *
  * @module services/connectors/access/connector-access
  */
+import path from 'node:path';
+import { logger } from '../../../lib/logger.js';
 import { SERVER_VERSION } from '../../../lib/version.js';
 import type { ConfigManager } from '../../core/config-manager.js';
 import {
@@ -39,6 +41,15 @@ export interface ConnectorAccessDeps extends Pick<
   readonly agents: () => ReadonlyArray<{ id: string; name: string; displayName?: string }>;
   /** Live config: login decides how a change's author is named; `permissions` holds the posture. */
   readonly config: Pick<ConfigManager, 'get' | 'set'>;
+  /** Whether the agent id fold holds an agent (DOR-5632); its yes to change an app isn't honoured. */
+  readonly heldAgent?: (agentId: string) => boolean;
+  /**
+   * The agent registry, once it is up, so an agent that leaves takes its yes to change an app
+   * with it (DOR-5645). Absent, nothing is swept: with no registry every yes would read as orphaned.
+   */
+  readonly agentRegistry?: {
+    onUnregister(listener: (agentId: string, projectPath: string) => void): void;
+  };
 }
 
 /** The services {@link createConnectorAccess} builds. */
@@ -81,6 +92,22 @@ export function createConnectorAccess(deps: ConnectorAccessDeps): ConnectorAcces
     activity: deps.activity,
     writer,
   });
+  const allowances = new ConnectorAgentAllowanceService({
+    db: deps.db,
+    agents: deps.agents,
+    ...(deps.heldAgent ? { held: deps.heldAgent } : {}),
+    activity: deps.activity,
+    writer,
+  });
+  // Security's ruling 1 (DOR-5645): an agent that leaves takes no yes with it, so a later folder
+  // under the same id starts with none. The sweep catches agents removed while the server was
+  // off, or by the startup pass before this listener existed.
+  if (deps.agentRegistry) {
+    liftQuietly(() => allowances.stopAllUnregistered());
+    deps.agentRegistry.onUnregister((agentId, projectPath) =>
+      liftQuietly(() => allowances.stopAllForAgent(agentId, path.basename(projectPath) || agentId))
+    );
+  }
   return {
     exclusions: new ConnectorGrantExclusionService({
       db: deps.db,
@@ -88,12 +115,7 @@ export function createConnectorAccess(deps: ConnectorAccessDeps): ConnectorAcces
       activity: deps.activity,
       writer,
     }),
-    allowances: new ConnectorAgentAllowanceService({
-      db: deps.db,
-      agents: deps.agents,
-      activity: deps.activity,
-      writer,
-    }),
+    allowances,
     reconciliation,
     levels: new LevelFollower({ reconciliation, appVersion: SERVER_VERSION }),
     sharing: new TrustedConnectionSharing({
@@ -103,4 +125,15 @@ export function createConnectorAccess(deps: ConnectorAccessDeps): ConnectorAcces
       managedAuthority: deps.managedAuthority,
     }),
   };
+}
+
+/** Lift a removed agent's yes; a failure is logged, never thrown into the agent registry. */
+function liftQuietly(lift: () => number): void {
+  try {
+    lift();
+  } catch (err) {
+    logger.warn('[Connectors] could not lift a removed agent’s yes to change an app', {
+      err: err instanceof Error ? err.message : String(err),
+    });
+  }
 }

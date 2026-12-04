@@ -28,6 +28,7 @@ import {
   ConnectorAgentAllowanceService,
 } from '../access/agent-allowances.js';
 import { ConnectorRegistry } from '../registry.js';
+import { createConnectorAccess } from '../access/connector-access.js';
 import type { EveryAgentActivitySink } from '../every-agent-activity.js';
 
 const OWNER = { kind: 'local_install', installationId: 'install-a' } as const;
@@ -50,8 +51,13 @@ describe('a person’s yes for one agent on one connected app (DOR-5645)', () =>
   let service: ConnectorAgentAllowanceService;
   let activity: { emit: ReturnType<typeof vi.fn<EveryAgentActivitySink['emit']>> };
   let nextId: number;
+  let registered: { id: string; name: string; displayName?: string }[];
+  let held: Set<string>;
+  let registry: ConnectorRegistry;
 
   beforeEach(() => {
+    registered = [...AGENTS];
+    held = new Set();
     activity = { emit: vi.fn<EveryAgentActivitySink['emit']>() };
     db = createDb(':memory:');
     runMigrations(db);
@@ -61,7 +67,7 @@ describe('a person’s yes for one agent on one connected app (DOR-5645)', () =>
       custody: 'self-host',
       toolkitVersion: 'v1',
     });
-    const registry = new ConnectorRegistry({
+    registry = new ConnectorRegistry({
       db,
       configuredOwner: { ownerKind: 'local_install', ownerId: OWNER.installationId },
     });
@@ -89,7 +95,8 @@ describe('a person’s yes for one agent on one connected app (DOR-5645)', () =>
     nextId = 0;
     service = new ConnectorAgentAllowanceService({
       db,
-      agents: () => AGENTS,
+      agents: () => registered,
+      held: (agentId) => held.has(agentId),
       activity,
       writer: () => ({ actorType: 'user', actorLabel: 'Someone on this computer' }),
       now: () => NOW,
@@ -202,5 +209,159 @@ describe('a person’s yes for one agent on one connected app (DOR-5645)', () =>
     await expect(service.allow(OWNER, LINEAR, 'agent-a', ISSUES)).rejects.toSatisfy(
       (error) => codeOf(error) === 'connection_not_found'
     );
+  });
+  // Security's ruling 1 (DOR-5645): the reader honours a yes only for an agent registered now
+  // that the agent id fold doesn't hold (DOR-5632), on a connection that is live now.
+  describe('the reader the gate asks', () => {
+    it('answers a live yes with its scope and teams', async () => {
+      await service.allow(OWNER, LINEAR, 'agent-a', ISSUES);
+      expect(service.liveFor(LINEAR, 'agent-a')).toEqual({
+        scope: 'linear-issues',
+        teams: ['team-north'],
+      });
+      expect(service.liveFor(LINEAR, 'agent-b')).toBeUndefined();
+    });
+
+    it('answers nothing for an agent no longer registered, so a copied id inherits nothing', async () => {
+      await service.allow(OWNER, LINEAR, 'agent-a', ISSUES);
+      registered = registered.filter((agent) => agent.id !== 'agent-a');
+      expect(service.liveFor(LINEAR, 'agent-a')).toBeUndefined();
+    });
+
+    it('answers nothing for an agent the id fold holds', async () => {
+      await service.allow(OWNER, LINEAR, 'agent-a', ISSUES);
+      held.add('agent-a');
+      expect(service.liveFor(LINEAR, 'agent-a')).toBeUndefined();
+    });
+
+    it.each([
+      ['removed', { removedAt: NOW.toISOString() }],
+      ['paused', { enabled: false }],
+      ['disconnected', { lifecycleState: 'disconnected' as const }],
+    ])('answers nothing on a %s connection', async (_state, change) => {
+      await service.allow(OWNER, LINEAR, 'agent-a', ISSUES);
+      db.update(connections).set(change).where(eq(connections.id, LINEAR)).run();
+      expect(service.liveFor(LINEAR, 'agent-a')).toBeUndefined();
+    });
+
+    it('answers nothing once lifted', async () => {
+      await service.allow(OWNER, LINEAR, 'agent-a', ISSUES);
+      await service.stop(OWNER, LINEAR, 'agent-a');
+      expect(service.liveFor(LINEAR, 'agent-a')).toBeUndefined();
+    });
+
+    it('answers nothing for a row on an app other than Linear, however it got there', () => {
+      db.insert(connectionAgentAllowances)
+        .values({
+          id: 'forced',
+          agentId: 'agent-a',
+          connectionId: GMAIL,
+          scope: 'linear-issues',
+          teamsJson: JSON.stringify(['team-north']),
+          createdBy: OWNER.installationId,
+          createdAt: NOW.toISOString(),
+        })
+        .run();
+      expect(service.liveFor(GMAIL, 'agent-a')).toBeUndefined();
+    });
+  });
+
+  // Security's ruling 1: an agent that leaves takes no yes with it.
+  it('lifts every live yes of an agent that leaves, with one Activity line each', async () => {
+    await service.allow(OWNER, LINEAR, 'agent-a', ISSUES);
+    await service.allow(OWNER, LINEAR, 'agent-b', ISSUES);
+    activity.emit.mockClear();
+    expect(service.stopAllForAgent('agent-a')).toBe(1);
+    await vi.waitFor(() => expect(activity.emit).toHaveBeenCalledOnce());
+    expect(activity.emit.mock.calls[0]![0]).toMatchObject({
+      eventType: AGENT_ALLOWANCE_CHANGED_EVENT,
+      metadata: { agentId: 'agent-a', allowed: false, reason: 'agent_removed' },
+    });
+    const live = db
+      .select()
+      .from(connectionAgentAllowances)
+      .all()
+      .filter((row) => row.revokedAt === null)
+      .map((row) => row.agentId);
+    expect(live).toEqual(['agent-b']);
+    expect(service.stopAllForAgent('agent-a')).toBe(0);
+  });
+  // The wiring itself (Security's ruling 1): connector startup hands the mesh's unregister and the
+  // fold's held check to the services it builds.
+  function wired() {
+    let unregistered: ((agentId: string, projectPath: string) => void) | undefined;
+    const access = createConnectorAccess({
+      db,
+      registry,
+      bootEpoch: 'boot-a',
+      agents: () => registered,
+      config: { get: () => undefined, set: () => {} } as never,
+      activity,
+      heldAgent: (agentId) => held.has(agentId),
+      agentRegistry: {
+        onUnregister: (listener) => {
+          unregistered = listener;
+        },
+      },
+    });
+    return { access, unregister: (id: string, path: string) => unregistered!(id, path) };
+  }
+
+  it('is lifted, and held, through the connector access wiring', async () => {
+    const { access, unregister } = wired();
+    await access.allowances.allow(OWNER, LINEAR, 'agent-a', ISSUES);
+    await access.allowances.allow(OWNER, LINEAR, 'agent-b', ISSUES);
+    held.add('agent-b');
+    expect(access.allowances.liveFor(LINEAR, 'agent-b')).toBeUndefined();
+    expect(access.allowances.liveFor(LINEAR, 'agent-a')).toBeDefined();
+    activity.emit.mockClear();
+    unregister('agent-a', '/agents/northwind-helper');
+    expect(access.allowances.liveFor(LINEAR, 'agent-a')).toBeUndefined();
+    await vi.waitFor(() => expect(activity.emit).toHaveBeenCalledOnce());
+    expect(activity.emit.mock.calls[0]![0]).toMatchObject({
+      summary: expect.stringContaining('removed agent'),
+      metadata: { agentId: 'agent-a', reason: 'agent_removed' },
+    });
+  });
+
+  // The reviewer's blocker: an agent the startup pass removed before the listener existed, or one
+  // removed while the server was off, must not keep its yes for a later folder under its id.
+  it('sweeps at startup every yes whose agent is no longer registered', async () => {
+    await service.allow(OWNER, LINEAR, 'agent-a', ISSUES);
+    await service.allow(OWNER, LINEAR, 'agent-b', ISSUES);
+    registered = registered.filter((agent) => agent.id !== 'agent-a');
+    wired();
+    registered = [...AGENTS];
+    expect(service.liveFor(LINEAR, 'agent-a')).toBeUndefined();
+    expect(service.liveFor(LINEAR, 'agent-b')).toBeDefined();
+  });
+
+  it('sweeps nothing when there is no agent registry to ask', async () => {
+    await service.allow(OWNER, LINEAR, 'agent-a', ISSUES);
+    registered = [];
+    createConnectorAccess({
+      db,
+      registry,
+      bootEpoch: 'boot-a',
+      agents: () => registered,
+      config: { get: () => undefined, set: () => {} } as never,
+    });
+    registered = [...AGENTS];
+    expect(service.liveFor(LINEAR, 'agent-a')).toBeDefined();
+  });
+
+  it('honours no empty team name', () => {
+    db.insert(connectionAgentAllowances)
+      .values({
+        id: 'blank',
+        agentId: 'agent-a',
+        connectionId: LINEAR,
+        scope: 'linear-issues',
+        teamsJson: JSON.stringify(['  ']),
+        createdBy: OWNER.installationId,
+        createdAt: NOW.toISOString(),
+      })
+      .run();
+    expect(service.liveFor(LINEAR, 'agent-a')).toBeUndefined();
   });
 });

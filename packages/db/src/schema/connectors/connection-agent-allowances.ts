@@ -9,8 +9,10 @@ import { connections } from './connections.js';
  * person would otherwise answer. It is about asking only; it gives no access. The agent still
  * needs its own grant for each action.
  *
- * Only a person sets or lifts one, through the person-only doors
- * (`connectors/owner-access/agent-allowance-capabilities.ts`). Changing the teams lifts the live
+ * Only a person sets one, through the person-only doors
+ * (`connectors/owner-access/agent-allowance-capabilities.ts`); a person lifts one there, and
+ * DorkOS lifts the yes of an agent that is unregistered (`revoked_by` `dorkos:agent-removed`),
+ * which only takes power away. Changing the teams lifts the live
  * row and adds a new one, so every version stays on record. Lifting one sets `revoked_at`; a live
  * row has none, and at most one live row exists per agent, connection and scope.
  */
