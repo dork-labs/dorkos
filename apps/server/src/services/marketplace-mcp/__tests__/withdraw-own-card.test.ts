@@ -24,7 +24,6 @@ import { composeRegistry, type CapabilityRegistry } from '../../core/capabilitie
 import { eventFanOut } from '../../core/event-fan-out.js';
 import type { AgentIdentity } from '../../core/agent-identity/agent-identity-service.js';
 import type { CapabilityDeps } from '../../core/capabilities/index.js';
-import type { ApprovableUpdate } from '../../marketplace/flows/update-installed.js';
 import type { InstallerLike } from '../../marketplace/installer/marketplace-installer.js';
 import { TokenConfirmationProvider } from '../confirmation-provider.js';
 import { marketplaceDomain } from '../marketplace-capabilities.js';
@@ -138,23 +137,57 @@ function marketplaceDeps(overrides: Partial<MarketplaceMcpDeps> = {}): Capabilit
   return { logger, marketplaceDeps: deps };
 }
 
-/** Invoke one marketplace capability as Ana, with no standing yes. */
-async function invokeAsAna(id: string, input: unknown): Promise<Pending> {
+/** Invoke one marketplace capability, as Ana unless told otherwise, with no standing yes. */
+async function invoke(
+  id: string,
+  input: unknown,
+  options: { identity?: AgentIdentity; deps?: Partial<MarketplaceMcpDeps> } = { identity: ANA }
+): Promise<Pending> {
   const capability = marketplaceDomain.capabilities.find((c) => c.id === id)!;
   // A capability hands back the tool's payload already unwrapped.
-  return (await capability.invoke(marketplaceDeps(), capability.input.parse(input), {
-    identity: ANA,
-  })) as Pending;
+  return (await capability.invoke(
+    marketplaceDeps(options.deps),
+    capability.input.parse(input),
+    options.identity ? { identity: options.identity } : {}
+  )) as Pending;
+}
+
+/** An update flow with one newer version waiting, and nothing installed on disk. */
+function updateFlowOffering(): MarketplaceMcpDeps['updateFlow'] {
+  const check = {
+    packageName: 'flow',
+    installPath: '/home/.dork/plugins/flow',
+    type: 'plugin',
+    scope: 'global',
+    installedVersion: '1.0.0',
+    latestVersion: '1.2.0',
+    status: 'update-available',
+    contentHash: 'sha256:sample',
+    disclosed: {
+      hooks: [],
+      schedules: [],
+      mcpServers: [],
+      lspServers: [],
+      monitors: [],
+      executables: [],
+      skillTools: [],
+      skillCommands: [],
+    },
+  };
+  return {
+    planInstallations: vi.fn(async () => ({ checks: [check] })),
+    applyPlan: vi.fn(),
+  } as unknown as MarketplaceMcpDeps['updateFlow'];
 }
 
 describe('a marketplace card the agent raised can be withdrawn by the id it was given', () => {
   it('uninstall', async () => {
-    await expectWithdrawable(await invokeAsAna('marketplace.uninstall', { name: 'sample-pack' }));
+    await expectWithdrawable(await invoke('marketplace.uninstall', { name: 'sample-pack' }));
   });
 
   it('create_package', async () => {
     await expectWithdrawable(
-      await invokeAsAna('marketplace.create_package', {
+      await invoke('marketplace.create_package', {
         name: 'sample-pack',
         type: 'plugin',
         description: 'A sample package.',
@@ -197,40 +230,20 @@ describe('a marketplace card the agent raised can be withdrawn by the id it was 
   });
 
   it('update', async () => {
-    const update: ApprovableUpdate = {
-      packageName: 'flow',
-      installPath: '/home/.dork/plugins/flow',
-      type: 'plugin',
-      scope: 'global',
-      installedVersion: '1.0.0',
-      latestVersion: '1.2.0',
-      contentHash: 'sha256:sample',
-      extensions: [],
-      disclosed: {
-        hooks: [],
-        schedules: [],
-        mcpServers: [],
-        lspServers: [],
-        monitors: [],
-        executables: [],
-        skillTools: [],
-        skillCommands: [],
-      },
-    };
-    const answer = await provider.requestInstallConfirmation({
-      packageName: 'flow',
-      operation: 'update',
-      updates: [update],
-      requestedBy: 'Ana',
-      requestedByPath: ANA.agentPath,
+    const updateFlow = updateFlowOffering();
+    await expectWithdrawable(
+      await invoke('marketplace.update', { apply: true }, { identity: ANA, deps: { updateFlow } })
+    );
+    expect(updateFlow.applyPlan).not.toHaveBeenCalled();
+  });
+
+  it('records no asker for a caller DorkOS cannot name, so nobody can withdraw its card', async () => {
+    const answer = await invoke('marketplace.uninstall', { name: 'sample-pack' }, {});
+    expect(answer.approvalId).toBe(approvals.listPending()[0]!.approvalId);
+    await expect(withdrawAs(ANA, answer.approvalId)).rejects.toMatchObject({
+      payload: { code: 'no_requester' },
     });
-    if (answer.status !== 'pending') throw new Error(`expected pending, got ${answer.status}`);
-    await expectWithdrawable({
-      status: 'requires_confirmation',
-      confirmationToken: answer.token,
-      approvalId: answer.approvalId,
-      message: 'withdraw_approval_request',
-    });
+    expect(approvals.listPending()).toHaveLength(1);
   });
 
   it('names the new card when a stale token makes DorkOS ask again', async () => {

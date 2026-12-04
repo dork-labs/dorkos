@@ -799,7 +799,7 @@ function staleApprovalReason(req: ConfirmationRequest, binding: MarketplaceBindi
  *
  * Flow:
  * 1. The agent calls `marketplace_install`; the provider records an approval and
- *    returns `{ status: 'pending', token }`.
+ *    returns `{ status: 'pending', token, approvalId }`.
  * 2. The approval appears on the operator's approval card, and they decide it by
  *    approval id through `POST /api/approvals/:id/decision`. There is
  *    deliberately no decide-by-token path: the agent holds the token, so one
