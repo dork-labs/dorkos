@@ -22,7 +22,7 @@ An `L` reference names a passing case in a JSON receipt under `contributing/capa
 | --- | --- | --- | --- | --- | --- | --- |
 | claude-code | 48 | 2 | 2 | 0 | 0 | 2 |
 | codex | 39 | 2 | 3 | 2 | 7 | 1 |
-| opencode | 35 | 2 | 2 | 3 | 9 | 3 |
+| opencode | 35 | 3 | 1 | 3 | 9 | 3 |
 | doe | 40 | 0 | 0 | 2 | 11 | 1 |
 | test-mode | 28 | 0 | 10 | 0 | 0 | 16 |
 
@@ -32,7 +32,7 @@ An `L` reference names a passing case in a JSON receipt under `contributing/capa
 | --- | --- | --- | --- | --- | --- | --- |
 | RT-SES-01 | Track and look up sessions | yes (U) | yes (U) | yes (U) | yes (U) | yes (U) |
 | RT-SES-02 | List a project’s sessions | yes (U) | yes (U) | yes (U) | yes (U) | yes (U) |
-| RT-SES-03 | Resume a conversation | yes (U) | unverified | unverified | yes (U) | unverified |
+| RT-SES-03 | Resume a conversation | yes (U) | unverified | partial | yes (U) | unverified |
 | RT-SES-04 | One id for the whole conversation | yes (U) | unverified | partial (U) | yes (U) | unverified |
 | RT-SES-05 | Settings follow the session | yes (U) | yes (U) | yes (U) | yes (U) | yes (U) |
 | RT-SES-06 | Find a session’s folder without a disk scan | yes (U) | n/a | n/a | yes (U) | n/a |
@@ -307,6 +307,7 @@ Every cell that is not `yes`, `no` or `n/a`, planned work first.
 | RT-GRD-02 | codex | planned | DOR-3598 | Its own `.codex/` and `.agents/` setup is not held below Full. |
 | RT-GRD-02 | opencode | planned | DOR-3598 | Its own `opencode.json` and `.agents/` setup is not held below Full. |
 | RT-GRD-02 | doe | planned | DOR-3598 | An agent home in the data folder is closed to its file tools; an agent in a project folder, and its shell, are not held. |
+| RT-SES-03 | opencode | partial |  | An [offline native test](../../apps/server/src/services/runtimes/opencode/__tests__/package-grants.binary.test.ts) verifies history after an OpenCode restart. A full DorkOS server restart remains unverified. |
 | RT-SES-04 | opencode | partial |  | A fresh mapper re-lists the original DorkOS id from the same database. Sending after a restart remains unverified. |
 | RT-MCP-02 | claude-code | partial |  | The SDK factory builds options for enabled stdio servers from the agent’s manifest. A tool call remains unverified. |
 | RT-MCP-02 | codex | partial |  | Managed HTTP server settings reach app-server. SSE servers are excluded. |
@@ -314,7 +315,6 @@ Every cell that is not `yes`, `no` or `n/a`, planned work first.
 | RT-LIFE-03 | claude-code | partial | DOR-2717 | Helpers, shells and session timers report back on a warm session; async hooks and durable timers do not. |
 | RT-LIFE-03 | codex | partial | DOR-2717 | Background commands wake the chat; a helper agent that outlives its turn is tracked but not yet proven against Codex. |
 | RT-SES-03 | codex | unverified |  | Resumes its thread by id; no test pins a resumed turn seeing earlier history. |
-| RT-SES-03 | opencode | unverified |  | Resumes its session by id; no test pins a resumed turn seeing earlier history. |
 | RT-SES-03 | test-mode | unverified |  | test-mode is a scripted fixture with no backend behind it. |
 | RT-SES-04 | codex | unverified |  | DorkOS keeps its own id and maps the thread to it; no test pins the round trip. |
 | RT-SES-04 | test-mode | unverified |  | test-mode is a scripted fixture with no backend behind it. |

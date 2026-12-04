@@ -37,7 +37,10 @@ import {
 } from './runtime-capability-types.js';
 import { GUARD_CAPABILITIES } from './runtime-capability-guards.js';
 import { MEDIA_CAPABILITIES } from './runtime-capability-media.js';
-import { PRODUCT_RUNTIME_CAPABILITIES } from './runtime-capability-product.js';
+import {
+  OPENCODE_RESUME_EVIDENCE,
+  PRODUCT_RUNTIME_CAPABILITIES,
+} from './runtime-capability-product.js';
 import { renderRuntimeCapabilityRows } from './runtime-capability-renderer.js';
 
 export {
@@ -110,10 +113,7 @@ export const RUNTIME_CAPABILITIES: readonly RuntimeCapability[] = [
         status: 'unverified',
         reason: 'Resumes its thread by id; no test pins a resumed turn seeing earlier history.',
       },
-      opencode: {
-        status: 'unverified',
-        reason: 'Resumes its session by id; no test pins a resumed turn seeing earlier history.',
-      },
+      opencode: OPENCODE_RESUME_EVIDENCE,
       doe: yes,
       'test-mode': { status: 'unverified', reason: TEST_FIXTURE },
     },
