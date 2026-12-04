@@ -22,6 +22,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SMOKE_HARNESSES, type ListingObservation } from '../harness-smoke/harnesses.js';
 import { calibrationVerdict } from '../harness-smoke/calibration.js';
+import { turnProcessNote } from '../harness-smoke/probe-report.js';
 import {
   activationVerdicts,
   credentialVerdict,
@@ -460,5 +461,40 @@ describe('the calibration diff', () => {
     } finally {
       fixture.cleanup();
     }
+  });
+});
+
+describe('turn process reporting', () => {
+  it('only reports a time limit when the process reports a deadline', () => {
+    const result = { stderr: '', pid: 42, status: null, signal: null };
+    const timeout = {
+      ...result,
+      signal: 'SIGTERM' as const,
+      error: { code: 'ETIMEDOUT', message: '' },
+    };
+    const signal = {
+      ...timeout,
+      error: { code: 'ENOBUFS', message: '' },
+    };
+    expect(turnProcessNote(timeout, 45_000)).toBe(
+      'Note: The turn reached its time limit of 45 seconds.'
+    );
+    expect(turnProcessNote(timeout, 300_000)).toBe(
+      'Note: The turn reached its time limit of 300 seconds.'
+    );
+    expect(turnProcessNote(signal, 45_000)).toBe('Note: The turn ended with signal SIGTERM.');
+    expect(turnProcessNote(result, 45_000)).toBe(
+      'Note: The turn ended without a reported exit status.'
+    );
+    expect(
+      turnProcessNote(
+        { ...result, pid: 0, error: { code: 'ENOENT', message: 'Missing tool.' } },
+        45_000
+      )
+    ).toBe('Note: The turn could not start. Missing tool.');
+    expect(turnProcessNote({ ...result, status: 3, stderr: 'fixture diagnostic' }, 45_000)).toBe(
+      'Note: The turn exited with code 3.\nstderr:\nfixture diagnostic'
+    );
+    expect(turnProcessNote({ ...result, status: 0 }, 45_000)).toBeUndefined();
   });
 });
