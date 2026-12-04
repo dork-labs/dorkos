@@ -7,6 +7,8 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { ulid } from 'ulidx';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { RUN_FAILURE_MAX_CHARS, RunFactSchema, type RunFact } from '@dorkos/shared/turn-port';
+import { wordsReachedAgent } from '@dorkos/shared/run-schemas';
+import { finishTargetedTurnsAtRunEnd } from '../../rooms/canvas/targeted-turn-end.js';
 import { getRunRecord, installRunRecord, uninstallRunRecord, type RunRecord } from '../index.js';
 import { createRunFactsSink } from '../run-facts-sink.js';
 import type { TurnRun } from '../run-store.js';
@@ -86,4 +88,22 @@ it('a failed run keeps its one line, marked as outside words, and only a failed 
     false
   );
   expect(RunFactSchema.safeParse({ ...ended, ending: 'failed', failure: 'ok' }).success).toBe(true);
+});
+
+it('tells a runtime-opened run at its creation, and the chat watchers do nothing with that reading', async () => {
+  const heard: TurnRun[] = [];
+  record.port.watch((run) => heard.push(run));
+  const finished: string[] = [];
+  finishTargetedTurnsAtRunEnd(record.port, { finishTargetedTurns: (id) => finished.push(id) });
+  const runId = running('chat-a');
+  await settle();
+  expect(heard.map((run) => [run.id, run.status, run.openedBy])).toEqual([
+    [runId, 'running', 'runtime'],
+  ]);
+  // Heartbeats and Direct chat act only on wordsReachedAgent; the canvas only on `ended`.
+  expect(wordsReachedAgent(heard[0]!)).toBe(false);
+  expect(finished).toEqual([]);
+  report({ kind: 'ended', runId, ending: 'completed' });
+  await settle();
+  expect(finished).toEqual(['chat-a']);
 });

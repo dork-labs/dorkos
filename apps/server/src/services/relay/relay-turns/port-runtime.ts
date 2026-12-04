@@ -422,9 +422,10 @@ export function portBackedRuntime(
     ...(inner.getSdkSessionId
       ? { getSdkSessionId: (sessionId: string) => inner.getSdkSessionId!(sessionId) }
       : {}),
-    ...(inner.holdsBackgroundWork
-      ? { holdsBackgroundWork: (sessionId: string) => inner.holdsBackgroundWork!(sessionId) }
-      : {}),
+    // Whether more may come is the computer's answer, through the space face
+    // (spec `turns-survive-restarts` §3.4.1): no face reads as no.
+    holdsBackgroundWork: async (sessionId: string) =>
+      (await deps.port()?.holdsBackgroundWork(sessionId)) ?? false,
   };
 }
 

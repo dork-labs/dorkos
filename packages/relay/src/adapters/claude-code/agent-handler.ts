@@ -770,7 +770,7 @@ export async function handleAgentMessage(
     const continuing =
       failure === undefined &&
       deps.lateTurns !== undefined &&
-      deps.agentManager.holdsBackgroundWork?.(ccaSessionKey) === true;
+      (await deps.agentManager.holdsBackgroundWork?.(ccaSessionKey)) === true;
     await publishAgentResult(envelope, collectedText, ccaSessionKey, relay, failure, {
       continuing,
     });

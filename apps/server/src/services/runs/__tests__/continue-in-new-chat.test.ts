@@ -108,6 +108,7 @@ const face: ComputerTurnPort = {
   removeQueued: () => false,
   stop: async () => undefined,
   stopBackgroundWork: async () => 'unsupported',
+  holdsBackgroundWork: async () => false,
   // The new chat is not open: nothing has run there yet.
   accountFacts: async (question) =>
     question.sessionId === OLD_CHAT ? facts : { ...facts, chatOpen: false },
