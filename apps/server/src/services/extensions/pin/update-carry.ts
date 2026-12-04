@@ -42,6 +42,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { ExtensionRecord } from '@dorkos/extension-api';
 import type { ExtensionApprovedSource } from '@dorkos/shared/config-schema';
 import type {
+  LandedCarry,
   PlannedApproval,
   UpdateApprovalsPort,
 } from '../../marketplace/flows/approval-carry.js';
@@ -131,36 +132,54 @@ export function carriedSources(
   return sources;
 }
 
+/** The fixed audit line an approval put back after a failed update leaves. */
+export const PIN_RESTORED_SUMMARY = 'pin restored after an update rolled back';
+
+/** One approval's change, as the audit line records it. */
+function changeOf(from: ExtensionApprovedSource | undefined, to: ExtensionApprovedSource) {
+  return [
+    { field: 'digest', before: from?.digest, after: to.digest },
+    ...(from?.path !== to.path ? [{ field: 'path', before: from?.path, after: to.path }] : []),
+    ...(from?.personApprovedDigest !== to.personApprovedDigest
+      ? [
+          {
+            field: 'personApprovedDigest',
+            before: from?.personApprovedDigest,
+            after: to.personApprovedDigest,
+          },
+        ]
+      : []),
+  ];
+}
+
 /**
- * Move each planned pin to the files an approved update landed, in one
- * config write with one audit line per moved pin
- * ({@link PIN_MOVED_BY_UPDATE_SUMMARY}). Call it between the extension
- * manager's scans, straight after the move.
+ * Store `sources` over the approvals they replace, for the ids `pick` keeps
+ * from the section read now: one config write, one audit line per id.
  *
- * @returns How many pins moved.
+ * @returns The ids written, with the approval each replaced; none when the
+ *   write failed (logged).
  */
-function keepApprovals(
-  planned: ReadonlyMap<string, PlannedApproval>,
-  installRoot: string,
-  landedDigest: string
-): number {
-  let moved: Record<string, ExtensionApprovedSource> = {};
-  writePinMoves({
+function writeSources(
+  pick: (before: ExtensionApprovals) => Record<string, ExtensionApprovedSource>,
+  how: { subsystem: string; action: string; summary: string }
+): Record<string, ExtensionApprovedSource | undefined> {
+  let written: Record<string, ExtensionApprovedSource> = {};
+  let replaced: Record<string, ExtensionApprovedSource | undefined> = {};
+  const after = writePinMoves({
     next: (before) => {
-      moved = carriedSources(planned, installRoot, landedDigest, before);
-      if (Object.keys(moved).length === 0) return null;
-      return { ...before, approvedSources: { ...(before.approvedSources ?? {}), ...moved } };
+      written = pick(before);
+      if (Object.keys(written).length === 0) return null;
+      replaced = Object.fromEntries(
+        Object.keys(written).map((id) => [id, before.approvedSources?.[id]])
+      );
+      return { ...before, approvedSources: { ...(before.approvedSources ?? {}), ...written } };
     },
-    subsystem: 'keeping an app approved through an update a person approved',
-    action: 'extension.pin_moved_by_update',
-    summary: PIN_MOVED_BY_UPDATE_SUMMARY,
+    ...how,
+    failed: `[Extensions] Could not write: ${how.subsystem}`,
     audits: () =>
-      Object.keys(moved).map((id) => ({
-        id,
-        change: [{ field: 'digest', before: planned.get(id)?.source.digest, after: landedDigest }],
-      })),
+      Object.entries(written).map(([id, to]) => ({ id, change: changeOf(replaced[id], to) })),
   });
-  return Object.keys(moved).length;
+  return after ? replaced : {};
 }
 
 /**
@@ -178,6 +197,7 @@ export function createUpdateApprovals(
   },
   approvals: () => ExtensionApprovals
 ): UpdateApprovalsPort {
+  const nothing: LandedCarry = { moved: 0, revert: async () => undefined };
   return {
     plan: (installRoot, priorDigest, ids) =>
       plannedApprovals({
@@ -190,14 +210,47 @@ export function createUpdateApprovals(
     land: (planned, installRoot, landedDigest, step) =>
       manager.betweenScans(async () => {
         // A failed move rejects; the files half refusing moves no pin.
-        if (!(await step())) return 0;
+        if (!(await step())) return nothing;
+        let carried: Record<string, ExtensionApprovedSource> = {};
+        let replaced: Record<string, ExtensionApprovedSource | undefined>;
         try {
-          return keepApprovals(planned, installRoot, landedDigest);
+          replaced = writeSources(
+            (before) => (carried = carriedSources(planned, installRoot, landedDigest, before)),
+            {
+              subsystem: 'keeping an app approved through an update a person approved',
+              action: 'extension.pin_moved_by_update',
+              summary: PIN_MOVED_BY_UPDATE_SUMMARY,
+            }
+          );
         } catch (err) {
-          // The update landed either way; its mini apps ask as they did before.
-          logger.warn('[Extensions] Could not keep an app approved through its update', err);
-          return 0;
+          // The files landed either way; never fail the install over a log line.
+          logger.warn('[Extensions] Could not record keeping an app approved', err);
+          return nothing;
         }
+        const ids = Object.keys(replaced);
+        if (ids.length === 0) return nothing;
+        return {
+          moved: ids.length,
+          // Only an approval that still holds exactly what the carry wrote.
+          revert: () =>
+            manager.betweenScans(async () => {
+              writeSources(
+                (before) =>
+                  Object.fromEntries(
+                    ids.flatMap((id) => {
+                      const was = replaced[id];
+                      const same = isDeepStrictEqual(before.approvedSources?.[id], carried[id]);
+                      return was && same ? [[id, was] as const] : [];
+                    })
+                  ),
+                {
+                  subsystem: 'putting an app approval back after its update rolled back',
+                  action: 'extension.pin_restored',
+                  summary: PIN_RESTORED_SUMMARY,
+                }
+              );
+            }),
+        };
       }),
   };
 }

@@ -83,7 +83,8 @@ export class InstallUpdater {
         ? await this.deps.pluginFlow.planApprovalCarry(
             staged.manifest,
             req.projectPath,
-            retainedExtensionIds
+            retainedExtensionIds,
+            { packagePath: staged.packagePath, contentHash: req.approvedContentHash }
           )
         : undefined;
 
@@ -115,7 +116,8 @@ export class InstallUpdater {
     //    and the switcher offers a re-install, where an auto-clear would
     //    silently discard the person's place.
     const installResult = await this.dispatcher.installStaged(
-      { ...req, force: true, ...(approvalCarry && { approvalCarry }) },
+      // Only the plan made here, never one the request arrived with.
+      { ...req, force: true, approvalCarry },
       staged
     );
 

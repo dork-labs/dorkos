@@ -52,7 +52,6 @@ import {
   installFolderDigest,
   type CoveredTree,
 } from '../../marketplace/lib/install-digest.js';
-import { logger } from '../../../lib/logger.js';
 import type { ExtensionsConfig } from '../extension-enable-resolution.js';
 import {
   isDismissedCopy,
@@ -329,24 +328,26 @@ export async function repinPlacesOnlyUpdates(
   }
   if (movedRecords.length === 0) return approvals;
   let dismissedApprovals: Dismissals | null = null;
-  let after: ExtensionApprovals | null;
-  try {
-    // One write: each pin, its person's yes and their "Not now" land
-    // together or not at all.
-    after = writePinMoves({
-      next: (before) => {
-        dismissedApprovals = carriedDismissals(before, movedRecords);
+  // One write: each pin, its person's yes and their "Not now" land together
+  // or not at all.
+  const after = writePinMoves({
+    next: (before) => {
+      dismissedApprovals = carriedDismissals(before, movedRecords);
+      return {
+        ...before,
+        approvedSources: { ...(before.approvedSources ?? {}), ...moved },
+        ...(dismissedApprovals ? { dismissedApprovals } : {}),
+      };
+    },
+    subsystem: 'keeping an app approved through an update that only adds places',
+    action: 'extension.pin_moved_places_only',
+    summary: PIN_MOVED_SUMMARY,
+    failed: '[Extensions] Could not move a pin for an update that only adds places',
+    audits: (before) =>
+      movedRecords.map(({ record, from, to, move }) => {
+        // Each record's pin moves as its audit line is written, as before.
+        record.pinnedDigest = to;
         return {
-          ...before,
-          approvedSources: { ...(before.approvedSources ?? {}), ...moved },
-          ...(dismissedApprovals ? { dismissedApprovals } : {}),
-        };
-      },
-      subsystem: 'keeping an app approved through an update that only adds places',
-      action: 'extension.pin_moved_places_only',
-      summary: PIN_MOVED_SUMMARY,
-      audits: (before) =>
-        movedRecords.map(({ record, from, to, move }) => ({
           id: record.id,
           change: [
             { field: 'digest', before: from, after: to },
@@ -360,12 +361,8 @@ export async function repinPlacesOnlyUpdates(
               ? [{ field: 'dismissedVersion', before: move.version.from, after: move.version.to }]
               : []),
           ],
-        })),
-    });
-  } catch (err) {
-    logger.warn('[Extensions] Could not move a pin for an update that only adds places', err);
-    return approvals;
-  }
-  for (const { record, to } of movedRecords) record.pinnedDigest = to;
+        };
+      }),
+  });
   return after ?? approvals;
 }

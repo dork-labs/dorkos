@@ -12,6 +12,7 @@ import type { AuditChange } from '@dorkos/shared/audit-schemas';
 import { auditTrail, recordAudit } from '../../audit/audit-trail.js';
 import { configManager } from '../../core/config-manager.js';
 import { logConfigWrite } from '../../core/operator/config-write.js';
+import { logger } from '../../../lib/logger.js';
 import type { UserConfig } from '@dorkos/shared/config-schema';
 
 /** The stored `extensions` section. */
@@ -33,10 +34,10 @@ export interface PinMoveAudit {
  * @param move.subsystem - What the config-write log names as the writer.
  * @param move.action - The audit action every moved pin records.
  * @param move.summary - The fixed audit summary.
- * @param move.audits - One entry per moved pin, from the section before and after.
+ * @param move.audits - One entry per moved pin, from the section before.
+ * @param move.failed - Logged when the config write fails.
  * @returns The `extensions` section after the write, or null when `next`
- *   wrote nothing.
- * @throws When the config write fails; nothing is logged or audited then.
+ *   wrote nothing or the write failed (logged; nothing is audited then).
  */
 export function writePinMoves(move: {
   next: (before: ExtensionsConfig) => ExtensionsConfig | null;
@@ -44,11 +45,17 @@ export function writePinMoves(move: {
   action: string;
   summary: string;
   audits: (before: ExtensionsConfig) => PinMoveAudit[];
+  failed: string;
 }): ExtensionsConfig | null {
   const before = configManager.get('extensions');
   const next = move.next(before);
   if (!next) return null;
-  configManager.set('extensions', next);
+  try {
+    configManager.set('extensions', next);
+  } catch (err) {
+    logger.warn(move.failed, err);
+    return null;
+  }
   const after = configManager.get('extensions');
   logConfigWrite(move.subsystem, 'extensions', before, after);
   const system = auditTrail()?.accounts.system();

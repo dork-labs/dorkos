@@ -109,6 +109,23 @@ export async function hashTree(
   root: string,
   skip: (posixPath: string) => boolean = () => false
 ): Promise<string> {
+  return (await hashTreeEntries(root, skip)).hash;
+}
+
+/**
+ * {@link hashTree}, with the per-file facts it folded: each file's
+ * root-relative path, execute bit and byte hash. What a caller holds in
+ * memory to compare files against later is exactly what the hash covers.
+ *
+ * @param root - The tree.
+ * @param skip - Leave this root-relative POSIX path (and anything under it) out.
+ * @returns The hash and its files in path order.
+ * @throws {TreeUnhashableError} As {@link hashTree}.
+ */
+export async function hashTreeEntries(
+  root: string,
+  skip: (posixPath: string) => boolean = () => false
+): Promise<{ hash: string; files: { rel: string; executable: boolean; sha256: string }[] }> {
   const files: { rel: string; abs: string; executable: boolean }[] = [];
   const visit = async (rel: string, dir: string): Promise<void> => {
     for (const name of (await readdir(dir)).sort()) {
@@ -128,11 +145,13 @@ export async function hashTree(
   await visit('', root);
   files.sort((a, b) => (a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0));
   const outer = createHash('sha256');
+  const hashed: { rel: string; executable: boolean; sha256: string }[] = [];
   for (const file of files) {
     const bytes = await fileSha256Hex(file.abs);
     outer.update(`F\0${file.rel}\0${file.executable ? 'x' : '-'}\0${bytes}\n`, 'utf8');
+    hashed.push({ rel: file.rel, executable: file.executable, sha256: bytes });
   }
-  return `sha256:${outer.digest('hex')}`;
+  return { hash: `sha256:${outer.digest('hex')}`, files: hashed };
 }
 
 /**
@@ -168,6 +187,16 @@ function skipsForPackage(posixPath: string): boolean {
  */
 export function packageContentHash(root: string): Promise<string> {
   return hashTree(root, skipsForPackage);
+}
+
+/**
+ * {@link packageContentHash}, with the files it covers.
+ *
+ * @param root - A staged package root.
+ * @throws {TreeUnhashableError} See {@link hashTree}.
+ */
+export function packageContentEntries(root: string): ReturnType<typeof hashTreeEntries> {
+  return hashTreeEntries(root, skipsForPackage);
 }
 
 /** Thrown when a staged package ships a path DorkOS keeps for itself. */

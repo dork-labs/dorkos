@@ -51,6 +51,7 @@ import { listPendingExtensionApprovals } from '../../extensions/extension-approv
 import { createUpdateApprovals } from '../../extensions/pin/update-carry.js';
 import { packageContentHash } from '../lib/content-hash.js';
 import { installFolderDigest } from '../lib/install-digest.js';
+import { planApprovalCarry } from '../flows/approval-carry.js';
 
 const PLUGIN = 'flow-plugin';
 
@@ -119,13 +120,18 @@ describe('a plugin-carried extension approval across the plugin lifecycle', () =
   }
 
   /** Install v1 carrying `ids` and approve every one of them, as a person would. */
-  async function installAndApprove(ids: string[], manifestExtra: Record<string, unknown> = {}) {
+  async function installAndApprove(
+    ids: string[],
+    manifestExtra: Record<string, unknown> = {},
+    projectPath?: string
+  ) {
     const harness = buildInstallerForTests(dorkHome, {
       extensionManager: manager,
       updateApprovals: createUpdateApprovals(manager, () => stored.value),
     });
     const first = await harness.installer.install({
       name: await writeVersion('1.0.0', ids, manifestExtra),
+      ...(projectPath && { projectPath }),
     });
     for (const id of ids) {
       expect(await manager.approveToRun(id)).not.toBeNull();
@@ -170,11 +176,13 @@ describe('a plugin-carried extension approval across the plugin lifecycle', () =
     /** Apply v2 the way an approved update does: held to the files the card showed. */
     async function approvedUpdate(
       installer: Awaited<ReturnType<typeof installAndApprove>>['installer'],
-      dir: string
+      dir: string,
+      projectPath?: string
     ) {
       const result = await installer.update({
         name: dir,
         approvedContentHash: await packageContentHash(dir),
+        ...(projectPath && { projectPath }),
       });
       await manager.whenIdle();
       return result;
@@ -197,6 +205,58 @@ describe('a plugin-carried extension approval across the plugin lifecycle', () =
       expect(after?.personApprovedDigest).toBe(after?.digest);
       expect(runs('flow')).toBe(true);
       expect(await listPendingExtensionApprovals(manager)).toEqual([]);
+    });
+
+    it('keeps a project install’s mini app running, as Flow in a project is', async () => {
+      const project = path.join(root, 'project');
+      await mkdir(project, { recursive: true });
+      await manager.updateCwd(project);
+      const { installer, installRoot } = await installAndApprove(['flow'], {}, project);
+      expect(installRoot).toBe(path.join(project, '.dork', 'plugins', PLUGIN));
+
+      await approvedUpdate(installer, await writeVersion('2.0.0', ['flow']), project);
+
+      expect(runs('flow')).toBe(true);
+      expect(await listPendingExtensionApprovals(manager)).toEqual([]);
+    });
+
+    it('puts the approval back when the update rolls back after its files moved', async () => {
+      const { installer } = await installAndApprove(['flow']);
+      const before = stored.value.approvedSources?.flow;
+      // Fails inside the install's activate step, after the move and the carry.
+      vi.spyOn(manager, 'enable').mockRejectedValueOnce(new Error('enable failed'));
+
+      await expect(
+        approvedUpdate(installer, await writeVersion('2.0.0', ['flow']))
+      ).rejects.toThrow('enable failed');
+
+      // The person's yes names the files it named before, not ones that are gone.
+      // (A failed update leaves the package uninstalled, as it always has.)
+      expect(stored.value.approvedSources?.flow).toEqual(before);
+    });
+
+    it('ignores a plan that did not come from the update', async () => {
+      const { installer, installRoot } = await installAndApprove(['flow']);
+      const source = stored.value.approvedSources!.flow!;
+      const dir = await writeVersion('2.0.0', ['flow']);
+      const real = await planApprovalCarry(
+        installRoot,
+        ['flow'],
+        createUpdateApprovals(manager, () => stored.value),
+        { packagePath: dir, contentHash: await packageContentHash(dir) }
+      );
+      expect(real).toBeDefined();
+      // Everything a real plan holds, as a request body could carry it: never
+      // an ApprovalCarry.
+      const forged = { ...real! } as NonNullable<
+        Parameters<typeof installer.install>[0]['approvalCarry']
+      >;
+
+      await installer.install({ name: dir, force: true, approvalCarry: forged });
+      await manager.whenIdle();
+
+      expect(stored.value.approvedSources?.flow).toEqual(source);
+      expect(runs('flow')).toBe(false);
     });
 
     it('still waits when the files had changed since the person approved them', async () => {

@@ -31,6 +31,8 @@ import {
   ApprovalCarry,
   landedOnlyWhatWasSeen,
   planApprovalCarry,
+  type ApprovedPackage,
+  type LandedCarry,
   type UpdateApprovalsPort,
 } from './approval-carry.js';
 import { runTransaction } from '../transaction.js';
@@ -146,13 +148,30 @@ export class PluginInstallFlow {
     // a dependency note for a package that did not land.
     const warnings: string[] = [];
 
-    const result = await runTransaction<InstallResult>({
-      name: `install-plugin-${manifest.name}`,
-      target: installRoot,
-      stage: (staging) => this.stage(staging.path, packagePath, installRoot, warnings),
-      activate: (staging) => this.activate(staging.path, installRoot, manifest, warnings, carry),
-      ownership,
-    });
+    // Set once an approved update's pins moved, so a rollback after the move
+    // puts them back (DOR-4987).
+    let landed: LandedCarry | undefined;
+    let result: InstallResult;
+    try {
+      result = await runTransaction<InstallResult>({
+        name: `install-plugin-${manifest.name}`,
+        target: installRoot,
+        stage: (staging) => this.stage(staging.path, packagePath, installRoot, warnings),
+        activate: (staging) =>
+          this.activate(staging.path, installRoot, manifest, warnings, carry, (done) => {
+            landed = done;
+          }),
+        ownership,
+      });
+    } catch (err) {
+      // The old files are back, so the approvals that named them are too.
+      await landed?.revert().catch((revertErr: unknown) => {
+        this.deps.logger.warn(
+          `[install-plugin] Could not put ${manifest.name}'s mini app approvals back after a failed update: ${revertErr instanceof Error ? revertErr.message : String(revertErr)}`
+        );
+      });
+      throw err;
+    }
 
     // Success path only: retire extensions the reinstalled version dropped.
     // Runs after activation so a rolled-back install never disables the
@@ -169,20 +188,19 @@ export class PluginInstallFlow {
    * @param manifest - The new version's manifest; names the install folder.
    * @param projectPath - The project, for a project install.
    * @param ids - The extension ids the new version carries.
+   * @param approved - The staged package and the content hash the person approved.
    * @returns The plan, or undefined when nothing may be carried.
    */
   async planApprovalCarry(
     manifest: PluginPackageManifest,
     projectPath: string | undefined,
-    ids: readonly string[]
+    ids: readonly string[],
+    approved: ApprovedPackage
   ): Promise<ApprovalCarry | undefined> {
     const port = this.deps.updateApprovals;
     if (!port) return undefined;
-    return planApprovalCarry(
-      computeInstallRoot(this.deps.dorkHome, manifest, projectPath),
-      ids,
-      port
-    );
+    const installRoot = computeInstallRoot(this.deps.dorkHome, manifest, projectPath);
+    return planApprovalCarry(installRoot, ids, port, approved);
   }
 
   /**
@@ -298,7 +316,8 @@ export class PluginInstallFlow {
     installRoot: string,
     manifest: PluginPackageManifest,
     warnings: string[],
-    carry?: ApprovalCarry
+    carry?: ApprovalCarry,
+    onLanded?: (landed: LandedCarry) => void
   ): Promise<InstallResult> {
     const staged = await installFolderDigest(stagingDir);
     await mkdir(path.dirname(installRoot), { recursive: true });
@@ -306,11 +325,13 @@ export class PluginInstallFlow {
     const port = this.deps.updateApprovals;
     if (carry && staged.kind === 'digest' && port) {
       const landed = staged.digest;
-      const moved = await port.land(carry.planned, installRoot, landed, async () => {
+      const done = await port.land(carry.planned, installRoot, landed, async () => {
         await move();
         // The files landed: a check that cannot read them moves no pin.
         return landedOnlyWhatWasSeen(carry, landed).catch(() => false);
       });
+      onLanded?.(done);
+      const { moved } = done;
       if (moved > 0) {
         this.deps.logger.info(
           `[install-plugin] Kept ${moved} mini app approval(s) for ${manifest.name}`

@@ -26,13 +26,15 @@ export const UPDATE_DETAIL_MAX_LENGTH = APPROVAL_DETAIL_MAX_LENGTH;
  * yes to its exact files (DOR-4895). This card binds the new version's files,
  * so for an app the person already allowed, and whose files were still the
  * ones they allowed, a yes here is that yes: its approval moves to the new
- * files (DOR-4987, `extensions/pin/update-carry.ts`). Anything it asks to
- * reach beyond what was allowed, or an app never allowed, still waits in
- * Activity. A source the person trusts outright (`extensions.trustedSources`)
- * runs without asking.
+ * files (DOR-4987, `extensions/pin/update-carry.ts`). An app never allowed,
+ * or one whose files changed since (an edit, or a copy DorkOS saved beside a
+ * file the person changed), still waits in Activity, and so does anything new
+ * it asks to reach: wider permissions, or a new place (the app keeps running;
+ * only the place waits, `places-only-update.ts`). A source the person trusts
+ * outright (`extensions.trustedSources`) runs without asking.
  */
 export const UPDATE_APP_WAITS =
-  'If you allowed it before, this OK covers its new code. Otherwise, or if it asks for more, it waits in Activity unless you trust its source.';
+  'If you allowed it before and its files haven’t changed since, this OK covers its new code. Otherwise it waits in Activity, and so does anything new it asks to reach, unless you trust its source.';
 
 /**
  * The most apps an update says {@link UPDATE_APP_WAITS} under one by one. Past
@@ -47,7 +49,7 @@ export const UPDATE_APP_NOTE_PER_APP_MAX = 3;
  * @param count - How many apps it brings.
  */
 export function updateAppsWait(count: number): string {
-  return `All ${count.toLocaleString('en-US')} mini apps: ones you allowed before keep running on the new code; others wait in Activity unless you trust their source.`;
+  return `All ${count.toLocaleString('en-US')} mini apps: ones you allowed, unchanged since, keep running on the new code; others, and anything new they ask to reach, wait in Activity unless you trust their source.`;
 }
 
 /**

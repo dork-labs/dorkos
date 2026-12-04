@@ -10,7 +10,7 @@ import path from 'node:path';
 import type { ExtensionRecord } from '@dorkos/extension-api';
 import type { ExtensionApprovedSource } from '@dorkos/shared/config-schema';
 import type { ExtensionApprovals } from '../../extension-load-policy.js';
-import { carriedSources, plannedApprovals } from '../update-carry.js';
+import { carriedSources, createUpdateApprovals, plannedApprovals } from '../update-carry.js';
 
 const ORIGIN = { plugin: 'flow', source: 'github.com/dork-labs/marketplace@main' };
 const OLD = `sha256:${'a'.repeat(64)}`;
@@ -120,5 +120,32 @@ describe('carriedSources', () => {
     for (const now of [withdrawn, replaced]) {
       expect(carriedSources(planned, ROOT, NEW, now)).toEqual({});
     }
+  });
+});
+
+describe('createUpdateApprovals', () => {
+  it('lands between scans: the move and check run inside one queued job', async () => {
+    let inside = false;
+    const seen: boolean[] = [];
+    const manager = {
+      listCopies: () => [],
+      betweenScans: async <T>(job: () => Promise<T>): Promise<T> => {
+        inside = true;
+        try {
+          return await job();
+        } finally {
+          inside = false;
+        }
+      },
+    };
+    const port = createUpdateApprovals(manager, () => approvalsOf(approvedHere));
+
+    const landed = await port.land(plan(approvalsOf(approvedHere)), ROOT, NEW, async () => {
+      seen.push(inside);
+      return false;
+    });
+
+    expect(seen).toEqual([true]);
+    expect(landed.moved).toBe(0);
   });
 });

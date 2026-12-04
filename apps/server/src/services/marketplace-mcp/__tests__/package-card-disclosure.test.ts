@@ -155,7 +155,7 @@ describe('package card disclosure', () => {
 
   it('says what this OK covers for each app the update brings (DOR-4895, DOR-4987)', async () => {
     const UPDATE_APP_WAITS =
-      'If you allowed it before, this OK covers its new code. Otherwise, or if it asks for more, it waits in Activity unless you trust its source.';
+      'If you allowed it before and its files haven’t changed since, this OK covers its new code. Otherwise it waits in Activity, and so does anything new it asks to reach, unless you trust its source.';
     const approvals = new ApprovalService(createTestDb());
     const provider = new TokenConfirmationProvider(approvals);
     const extensions = [
@@ -225,16 +225,16 @@ describe('package card disclosure', () => {
     expect(result).toMatchObject({ status: 'pending' });
     const [card] = approvals.listPending();
     const full = approvals.fullDetail(card!.approvalId)!;
-    expect(full).not.toContain('If you allowed it before, this OK covers');
+    expect(full).not.toContain('If you allowed it before and its files');
     expect(
       full.split(
-        'All 1,200 mini apps: ones you allowed before keep running on the new code; others wait in Activity unless you trust their source.'
+        'All 1,200 mini apps: ones you allowed, unchanged since, keep running on the new code; others, and anything new they ask to reach, wait in Activity unless you trust their source.'
       ).length
     ).toBe(2);
     // Said once on the package, under its verdict, never inside one app's rows.
     const pkg = card!.marketplaceSummary!.packages[0]!;
     expect(pkg.note).toBe(
-      'All 1,200 mini apps: ones you allowed before keep running on the new code; others wait in Activity unless you trust their source.'
+      'All 1,200 mini apps: ones you allowed, unchanged since, keep running on the new code; others, and anything new they ask to reach, wait in Activity unless you trust their source.'
     );
     const items = pkg.risks.flatMap((risk) => [risk.text, ...(risk.items ?? [])]);
     expect(items.some((item) => item.includes('All 1,200 mini apps'))).toBe(false);
@@ -273,7 +273,7 @@ describe('package card disclosure', () => {
       });
       const [card] = approvals.listPending();
       const full = approvals.fullDetail(card!.approvalId) ?? card!.detail ?? '';
-      expect(full.split('If you allowed it before, this OK covers').length - 1).toBe(perApp);
+      expect(full.split('If you allowed it before and its files').length - 1).toBe(perApp);
       expect(full.split(`All ${count} mini apps:`).length - 1).toBe(once);
     }
   );
