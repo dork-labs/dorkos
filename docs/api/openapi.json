@@ -25295,11 +25295,11 @@
               },
               "install": {
                 "type": "boolean",
-                "description": "Whether the marketplace install-events channel is on (Tier 1, anonymous, opt-out, default true)"
+                "description": "Whether the marketplace install-events channel is on (Tier 1, anonymous, default false; off until the person turns it on)"
               },
               "heartbeat": {
                 "type": "boolean",
-                "description": "Whether the daily anonymous heartbeat channel is on (Tier 1, anonymous, opt-out, default true)"
+                "description": "Whether the daily anonymous heartbeat channel is on (Tier 1, anonymous, default false; off until the person turns it on)"
               },
               "errorReporting": {
                 "type": "boolean",
@@ -25314,7 +25314,7 @@
               },
               "usage": {
                 "type": "boolean",
-                "description": "Whether the anonymous feature-usage events channel is on (Tier 1, anonymous, opt-out, default true)"
+                "description": "Whether the anonymous feature-usage events channel is on (Tier 1, anonymous, default false; off until the person turns it on)"
               },
               "linkAnalyticsToAccount": {
                 "type": "boolean",
