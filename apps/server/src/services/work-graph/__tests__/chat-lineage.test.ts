@@ -8,10 +8,10 @@ import { sessionBirthAllocations, sessionMetadata, sessionStartedBy, workLinks }
 import { RuntimeRegistry } from '../../core/runtime-registry.js';
 import { setStartWorkService } from '../../extensions/start-work.js';
 import { setSessionStartedByStore } from '../../session/origin/session-started-by-store.js';
-import { WorkClaimService } from '../../session/claims/work-claim-service.js';
-import { setWorkClaims } from '../../session/claims/work-claim-current.js';
-import { claimSpinOff } from '../../session/claims/work-claim-start.js';
-import { reserveChatStart } from '../../session/chat-messages/spin-off/session-start-reserve.js';
+import { WorkClaimService } from '../../conversations/claims/work-claim-service.js';
+import { setWorkClaims } from '../../conversations/claims/work-claim-current.js';
+import { claimSpinOff } from '../../conversations/claims/work-claim-start.js';
+import { reserveChatStart } from '../../conversations/chat-messages/spin-off/session-start-reserve.js';
 import {
   getWorkLinkStore,
   readChatLineage,

@@ -66,9 +66,9 @@ dorkos call work-graph.work_item_chats --input '{"ref":"DOR-1234"}'
 
 ## Where the code is
 
-- `apps/server/src/services/session/claims/program-claim-service.ts`: the lock, renewal, lapse and the key's end
-- `apps/server/src/services/session/claims/program-claim-capabilities.ts`: the three doors
-- `apps/server/src/services/session/claims/claim-others.ts`: the other live holders, as private spans
+- `apps/server/src/services/conversations/claims/program-claim-service.ts`: the lock, renewal, lapse and the key's end
+- `apps/server/src/services/conversations/claims/program-claim-capabilities.ts`: the three doors
+- `apps/server/src/services/conversations/claims/claim-others.ts`: the other live holders, as private spans
 - `apps/server/src/services/core/capabilities/context/program-bar.ts`: the bar
 - `apps/server/src/services/work-graph/reads/work-item-chats.ts`: program spans in the read
 - `packages/db/src/schema/session/work-program-claims.ts`: the table

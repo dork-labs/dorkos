@@ -3,7 +3,7 @@
  * aside, never ordinary session dispatch or an automatic public body post.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { ChatMessageService } from '../../../session/chat-messages/chat-message-service.js';
+import { ChatMessageService } from '../../../conversations/chat-messages/chat-message-service.js';
 import { agentKey } from '../../room-claims.js';
 import type { RoomTriggerDispatcher } from '../../room-trigger.js';
 import type { SeatMessagePending } from '../../handoff/seat-message-types.js';

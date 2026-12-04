@@ -43,7 +43,7 @@ import { mcpDomain } from '../../mesh/mcp-capabilities.js';
 import { roomsDomain } from '../../rooms/room-capabilities.js';
 import { memoryDomain } from '../../memory/memory-capabilities.js';
 import { sessionDomain } from '../../session/agent-compaction/compaction-capabilities.js';
-import { chatDomain } from '../../session/chat-messages/chat-capabilities.js';
+import { chatDomain } from '../../conversations/chat-messages/chat-capabilities.js';
 import { todoPromisesDomain } from '../../todos/todo-promise-capabilities.js';
 import { env } from '../../../env.js';
 import { todosDomain } from '../../todos/todo-capabilities.js';
@@ -54,10 +54,7 @@ import { workQueuePersonDomain } from '../../work-queue/work-queue-person-capabi
 import { meshDomain } from '../../mesh/doors/mesh-capabilities.js';
 import { globalMcpPersonDomain } from '../../mesh/global-mcp/global-mcp-person-capabilities.js';
 import { programDomain } from '../auth/programs/program-capabilities.js';
-import { connectionOwnerDomain } from '../../connectors/resources/owner-capabilities.js';
-import { connectionManagementDomain } from '../../connectors/resources/owner-management-capabilities.js';
-import { connectionListDomain } from '../../connectors/owner-lists/owner-list-capabilities.js';
-import { connectionAccountDomain } from '../../connectors/owner-accounts/owner-account-capabilities.js';
+import { CONNECTION_OWNER_DOOR_DOMAINS } from '../../connectors/owner-access/owner-door-domains.js';
 import { extensionPersonDomain } from '../../extensions/http-capabilities/extension-person-capabilities.js';
 import { extensionListDomain } from '../../extensions/http-capabilities/extension-list-capabilities.js';
 import { notificationReadDomain } from '../../notifications/reads/notification-read-capabilities.js';
@@ -69,9 +66,9 @@ import { terminalCloseDomain } from '../runtime-doors/terminal-close-capability.
 import { profileDoorDomain } from '../../identity/doors/profile-capabilities.js';
 import { readStateDoorDomain } from '../../identity/doors/read-state-capability.js';
 import { canvasDocReadDomain } from '../../canvas/doc-channel/doors/doc-read-capabilities.js';
-import { workClaimDomain } from '../../session/claims/work-claim-capabilities.js';
-import { programClaimDomain } from '../../session/claims/program-claim-capabilities.js';
-import { programClaimNotes } from '../../session/claims/program-claim-service.js';
+import { workClaimDomain } from '../../conversations/claims/work-claim-capabilities.js';
+import { programClaimDomain } from '../../conversations/claims/program-claim-capabilities.js';
+import { programClaimNotes } from '../../conversations/claims/program-claim-service.js';
 import { programNamesOf } from '../auth/programs/program-store.js';
 import { workGraphDomain } from '../../work-graph/work-graph-capabilities.js';
 import { heartbeatDomain } from '../../heartbeats/heartbeat-capabilities.js';
@@ -125,7 +122,7 @@ import { permissionsDomain } from '../permissions/permission-capabilities.js';
 import { permissionViewsDomain } from '../permissions/agent-permission-views.js';
 import { auditDomain, readerFor } from '../../audit/audit-capabilities.js';
 import { readableSessionIds } from '../../audit/session-visibility.js';
-import { chatTitleOf } from '../../session/chat-messages/chat-message-wiring.js';
+import { chatTitleOf } from '../../conversations/chat-messages/chat-message-wiring.js';
 import { chatHoldsOutsideText } from '../turn-power/chat-outside-words.js';
 import { markCallerTurnOutsider } from '../capabilities/mark-caller-turn.js';
 import { createWorkGraphReadDomain } from '../../work-graph/reads/work-graph-read-capabilities.js';
@@ -267,14 +264,7 @@ export function composeDorkOsCapabilityRegistry(
   // The owner's programs, on `/api/programs` (DOR-5313).
   if (deps.programDeps) domains.push(programDomain);
   // The owner's connection doors, on `/api/connectors` behind the account-decision bar (DOR-4978).
-  if (deps.connectionOwnerDeps) {
-    domains.push(
-      connectionOwnerDomain,
-      connectionManagementDomain,
-      connectionListDomain,
-      connectionAccountDomain
-    );
-  }
+  if (deps.connectionOwnerDeps) domains.push(...CONNECTION_OWNER_DOOR_DOMAINS);
   // The owner's access doors and the provider statuses, on `/api/connectors` (DOR-4978).
   // The spend limit read sits behind the account-decision bar the connector doors wire.
   if (deps.connectionAccessDeps) domains.push(connectionAccessDomain, spendingReadDomain);
@@ -481,10 +471,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     mcpDomain,
     globalMcpPersonDomain,
     programDomain,
-    connectionOwnerDomain,
-    connectionManagementDomain,
-    connectionListDomain,
-    connectionAccountDomain,
+    ...CONNECTION_OWNER_DOOR_DOMAINS,
     extensionPersonDomain,
     extensionListDomain,
     notificationReadDomain,

@@ -23,13 +23,13 @@ import { createRunRecord } from '../../../runs/index.js';
 import { createRoomOutboxLeases } from '../../../runs/effects/room-outbox-leases.js';
 import { setRoomOutboxOwner } from '../../../runs/effects/handlers/room-outboxes.js';
 import { EFFECT_LEASE_MS } from '../../../runs/effects/worker.js';
-import { reportLeaseOwner } from '../../../session/chat-messages/report-back/report-lease-owner.js';
+import { reportLeaseOwner } from '../../../conversations/chat-messages/report-back/report-lease-owner.js';
 import { setOutboxLeases } from '../outbox/outbox-leases.js';
 import { DepartedSeatStore } from '../../manage/departed-seat-store.js';
 import {
   ChatReportBack,
   type ChatReportBackDeps,
-} from '../../../session/chat-messages/chat-report-back.js';
+} from '../../../conversations/chat-messages/chat-report-back.js';
 import { HandoffOutboxStore } from '../outbox/handoff-outbox-store.js';
 import { reportSeatScope } from '../outbox/report-seat-scope.js';
 import {

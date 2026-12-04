@@ -1,0 +1,95 @@
+/**
+ * A person's yes, set once per agent and per connected app, that lets the agent change chosen
+ * things there without a card each time (DOR-5645). Today the one scope is `linear-issues`:
+ * issues and comments in the Linear teams the person picks.
+ *
+ * It is about asking only. It gives no access: the agent still needs its own grant for each
+ * action, and anything outside the scope keeps asking. Only a person sets or lifts it.
+ *
+ * @module shared/connector-agent-allowance-schemas
+ */
+import { z } from 'zod';
+import { extendZodWithOpenApiOnce } from './zod-openapi.js';
+import { nextCursorOutput } from './paging.js';
+
+extendZodWithOpenApiOnce();
+
+/** What an allowance covers: issues and comments in chosen Linear teams. */
+export const ConnectorAgentAllowanceScopeSchema = z
+  .enum(['linear-issues'])
+  .openapi('ConnectorAgentAllowanceScope');
+/** What an allowance covers. */
+export type ConnectorAgentAllowanceScope = z.infer<typeof ConnectorAgentAllowanceScopeSchema>;
+
+/** The most teams one allowance names. */
+export const AGENT_ALLOWANCE_MAX_TEAMS = 50;
+
+/** The app's team ids an allowance covers: at least one, no repeats. */
+export const ConnectorAgentAllowanceTeamsSchema = z
+  .array(z.string().trim().min(1).max(100))
+  .min(1)
+  .max(AGENT_ALLOWANCE_MAX_TEAMS)
+  .refine((teams) => new Set(teams).size === teams.length, 'Each team appears once.')
+  .describe('The app’s team ids the agent may change things in.');
+
+/** What a person sets for one agent on one connection. */
+export const ConnectorAgentAllowanceRequestSchema = z
+  .object({
+    /** What it covers. */
+    scope: ConnectorAgentAllowanceScopeSchema,
+    /** The teams it covers. */
+    teams: ConnectorAgentAllowanceTeamsSchema,
+  })
+  .strict()
+  .openapi('ConnectorAgentAllowanceRequest');
+/** What a person sets for one agent on one connection. */
+export type ConnectorAgentAllowanceRequest = z.infer<typeof ConnectorAgentAllowanceRequestSchema>;
+
+/** One agent's live allowance on one connection. */
+export const ConnectorAgentAllowanceSchema = z
+  .object({
+    /** The agent. */
+    agentId: z.string().min(1),
+    /** Its name now, or null when it is no longer registered here. */
+    displayName: z.string().min(1).nullable(),
+    /** What it covers. */
+    scope: ConnectorAgentAllowanceScopeSchema,
+    /** The teams it covers. */
+    teams: z.array(z.string().min(1)),
+    /** When the person set it. */
+    createdAt: z.string().datetime(),
+  })
+  .strict()
+  .openapi('ConnectorAgentAllowance');
+/** One agent's live allowance on one connection. */
+export type ConnectorAgentAllowance = z.infer<typeof ConnectorAgentAllowanceSchema>;
+
+/** One page of a connection's live allowances, newest first. */
+export const ConnectorAgentAllowancePageSchema = z
+  .object({
+    connectionId: z.string().min(1),
+    allowances: z.array(ConnectorAgentAllowanceSchema),
+    nextCursor: nextCursorOutput,
+  })
+  .strict()
+  .openapi('ConnectorAgentAllowancePage');
+/** One page of a connection's live allowances. */
+export type ConnectorAgentAllowancePage = z.infer<typeof ConnectorAgentAllowancePageSchema>;
+
+/** What setting or lifting one agent's allowance did. */
+export const ConnectorAgentAllowanceChangeSchema = z
+  .object({
+    connectionId: z.string().min(1),
+    agentId: z.string().min(1),
+    scope: ConnectorAgentAllowanceScopeSchema,
+    /** The teams it covers after the change; empty once lifted. */
+    teams: z.array(z.string().min(1)),
+    /** Whether the agent is allowed after the change. */
+    allowed: z.boolean(),
+    /** False when it already was in that state. */
+    changed: z.boolean(),
+  })
+  .strict()
+  .openapi('ConnectorAgentAllowanceChange');
+/** What setting or lifting one agent's allowance did. */
+export type ConnectorAgentAllowanceChange = z.infer<typeof ConnectorAgentAllowanceChangeSchema>;

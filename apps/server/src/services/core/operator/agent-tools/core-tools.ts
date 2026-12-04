@@ -96,20 +96,31 @@ async function handleGetServerInfo(args: { include_uptime?: boolean }) {
  * Requires either `agent_id` (ULID) or `cwd` (working directory path) to scope the query.
  */
 function createGetSessionCountHandler(deps: AgentToolDeps) {
+  const countUnavailable = 'Chat count is unavailable.';
   return async function handleGetSessionCount(args: { agent_id?: string; cwd?: string }) {
+    let resolvedCwd: string | undefined;
     try {
       const reach = coreReachOf(deps);
-      const resolvedCwd = resolveAgentCwd(deps, args);
-      const sessions = await deps.transcriptReader.listSessions(resolvedCwd);
+      resolvedCwd = resolveAgentCwd(deps, args);
+      const runtimes = await deps.transcriptReader.listSessions(resolvedCwd);
+      const warnings = runtimes
+        .filter((row) => !row.complete)
+        .map(({ runtime }) => ({ runtime, message: 'Some chats could not be counted.' }));
+      const unavailable = runtimes.length === 0;
       return {
+        ...(unavailable && { isError: true }),
         content: [
           {
             type: 'text' as const,
             text: JSON.stringify({
-              count: sessions.length,
+              count: runtimes.reduce((total, row) => total + row.count, 0),
               backgroundWork: await reach.countBackgroundWorkIn(resolvedCwd),
               cwd: resolvedCwd,
               ...(args.agent_id && { agent_id: args.agent_id }),
+              complete: !unavailable && warnings.length === 0,
+              runtimes,
+              warnings,
+              ...(unavailable && { error: countUnavailable }),
             }),
           },
         ],
@@ -120,7 +131,8 @@ function createGetSessionCountHandler(deps: AgentToolDeps) {
           {
             type: 'text' as const,
             text: JSON.stringify({
-              error: err instanceof Error ? err.message : 'Failed to list sessions',
+              error:
+                resolvedCwd === undefined && err instanceof Error ? err.message : countUnavailable,
             }),
           },
         ],
@@ -190,7 +202,7 @@ export const SERVER_INFO_DESCRIPTION =
 
 /** `get_session_count`'s description, which the model reads. */
 export const SESSION_COUNT_DESCRIPTION =
-  'Returns the number of sessions for a specific agent, and in `backgroundWork` how many of its chats still have background work (helpers, shells, Monitors) running. Provide either agent_id (ULID) or cwd (working directory path).';
+  'Counts chats across registered runtimes for an agent_id or cwd. Check complete, runtimes and warnings for missing chats. backgroundWork counts chats with observed running helpers, shells or Monitors.';
 
 /** `get_agent`'s description, which the model reads. */
 export const GET_AGENT_DESCRIPTION =

@@ -38,7 +38,7 @@ import {
   turnPort,
 } from '../../services/runs/index.js';
 import { setRoomTurnDoor } from '../../services/rooms/turn-door/door.js';
-import { reportLostChatMessage } from '../../services/session/chat-messages/chat-message-current.js';
+import { reportLostChatMessage } from '../../services/conversations/chat-messages/chat-message-current.js';
 import { knownChatCwd } from '../../services/core/runtime-seam/live-runtime-cwd.js';
 import { resolveAgentIdForPath } from '../../services/mesh/agent-path-lookup.js';
 import { ulid } from 'ulidx';

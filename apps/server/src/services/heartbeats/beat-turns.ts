@@ -7,7 +7,7 @@
  * §8), notification suppression (a beat finishing is not news, §7.4), and the
  * `bypass` count (a room post or note a beat sent directly, §8).
  *
- * Modelled on `session/chat-messages/chat-started-turns.ts`: keyed by the id
+ * Modelled on `conversations/chat-messages/chat-started-turns.ts`: keyed by the id
  * the dispatcher files a chat under ({@link primaryOf}), so a chat that gains
  * its canonical id mid-turn still matches; registered just before dispatch and
  * settled in the dispatch's `onSettled`, then remembered a moment longer

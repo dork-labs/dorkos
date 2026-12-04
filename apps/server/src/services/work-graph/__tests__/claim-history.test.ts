@@ -11,10 +11,13 @@ import { workClaims, workLinks, type Db } from '@dorkos/db';
 import { initAuditTrail, resetAuditTrail } from '../../audit/audit-trail.js';
 import { AuditLog } from '../../audit/audit-log.js';
 import { AccountIds } from '../../audit/account-ids.js';
-import { CLAIM_IDLE_LIMIT_MS, WorkClaimService } from '../../session/claims/work-claim-service.js';
+import {
+  CLAIM_IDLE_LIMIT_MS,
+  WorkClaimService,
+} from '../../conversations/claims/work-claim-service.js';
 import { wireClaimLinks } from '../../../startup/steps/work-graph.js';
-import { setWorkClaims } from '../../session/claims/work-claim-current.js';
-import { claimForStart } from '../../session/claims/work-claim-start.js';
+import { setWorkClaims } from '../../conversations/claims/work-claim-current.js';
+import { claimForStart } from '../../conversations/claims/work-claim-start.js';
 import { OWNER_READER } from '../../audit/visibility.js';
 import {
   getWorkLinkStore,

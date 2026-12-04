@@ -68,7 +68,7 @@ const { createTestDb } = await import('@dorkos/test-utils/db');
 const { getRunRecord, installRunRecord, uninstallRunRecord } =
   await import('../../services/runs/index.js');
 const { setChatReportBack } =
-  await import('../../services/session/chat-messages/chat-message-current.js');
+  await import('../../services/conversations/chat-messages/chat-message-current.js');
 const { setRoomOutboxOwner } =
   await import('../../services/runs/effects/handlers/room-outboxes.js');
 const { RelayDialer } = await import('../../services/core/session-relay/relay-dialer.js');

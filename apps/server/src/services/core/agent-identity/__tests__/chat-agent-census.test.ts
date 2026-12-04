@@ -224,7 +224,7 @@ describe('the chat agent census', () => {
   it('chat_read names the chat’s agent through session-agent', () => {
     const code = codeOnly(
       fs.readFileSync(
-        path.join(SRC, 'services/session/chat-messages/chat-message-wiring.ts'),
+        path.join(SRC, 'services/conversations/chat-messages/chat-message-wiring.ts'),
         'utf8'
       )
     );

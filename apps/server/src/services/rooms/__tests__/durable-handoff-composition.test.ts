@@ -8,7 +8,7 @@ import type { RoomHarness, ScriptedTurnRunner } from './room-test-harness.js';
 import type { CapabilityRegistry } from '../../core/capabilities/index.js';
 import type { HandoffTerminalSource } from '../handoff/handoff-terminal-source.js';
 import type { HandoffTerminalNotices } from '../handoff/handoff-terminal-notices.js';
-import type { PrivateSessionMessageAcceptanceService } from '../../session/private-messages/acceptance.js';
+import type { PrivateSessionMessageAcceptanceService } from '../../conversations/private-messages/acceptance.js';
 import type { Db } from '@dorkos/db';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import { postAs, postFromToolAs } from './room-viewers.js';
@@ -34,7 +34,7 @@ async function load() {
     domain: await import('../room-capabilities.js'),
     source: await import('../handoff/handoff-terminal-source.js'),
     notices: await import('../handoff/handoff-terminal-notices.js'),
-    acceptance: await import('../../session/private-messages/acceptance.js'),
+    acceptance: await import('../../conversations/private-messages/acceptance.js'),
     queue: await import('../../session/message-queue-store.js'),
   };
 }

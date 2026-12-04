@@ -19,7 +19,8 @@ vi.mock('../../../../session/resolution/resolve-session-defaults.js', () => ({
   resolveUnattendedDefaultStop: () => state.defaultStop,
 }));
 
-const { startLevelFacts } = await import('../../../../session/chat-messages/spin-off/facts.js');
+const { startLevelFacts } =
+  await import('../../../../conversations/chat-messages/spin-off/facts.js');
 
 const runtime = { getCapabilities: () => ({ settings: { configSection: 'claudeCode' } }) };
 const facts = (over: { agentPath?: string; name?: string; raisedCard?: boolean } = {}) =>

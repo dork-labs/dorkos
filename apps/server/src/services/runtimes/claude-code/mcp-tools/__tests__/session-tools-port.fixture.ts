@@ -20,7 +20,7 @@ import {
   uninstallRunRecord,
   type RunRecord,
 } from '../../../../runs/index.js';
-import { setSpinOffTurnPort } from '../../../../session/chat-messages/startup/spin-off-startup.js';
+import { setSpinOffTurnPort } from '../../../../conversations/chat-messages/startup/spin-off-startup.js';
 
 /** An agent as the tests' Mesh lists it. */
 interface ListedAgent {

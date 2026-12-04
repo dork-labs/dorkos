@@ -29,7 +29,6 @@ import { OPENCODE_OWN_PLAN } from '../../opencode/credits-sidecar.js';
 import { OpenCodeContextWindows } from '../../opencode/providers/context-windows.js';
 import { dispatchOpenCodePrompt } from '../../opencode/tool-turn/prompt.js';
 import { createDorkOsToolServer } from '../../claude-code/mcp-tools/index.js';
-import { TranscriptReader } from '../../claude-code/sessions/transcript-reader.js';
 import { resolveCodexLaunchTools } from '../../codex/mcp-server-config.js';
 import { buildLoadOverrides } from '../../codex/policy/load-overrides.js';
 import { assembleDoeHost } from '../../doe/tools.js';
@@ -246,7 +245,7 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
       {
         dorkHome: fixture.home,
         defaultCwd: fixture.home,
-        transcriptReader: new TranscriptReader(),
+        transcriptReader: { listSessions: async () => [] },
         approvals: fixture.approvals,
       },
       fixture.session,

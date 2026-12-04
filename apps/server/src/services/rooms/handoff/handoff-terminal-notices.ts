@@ -10,7 +10,7 @@ import { decodeSavedHandoffScope } from './outbox/handoff-outbox-store.js';
 import {
   PrivateSessionMessageRefusalError,
   type PrivateSessionMessageAcceptanceService,
-} from '../../session/private-messages/acceptance.js';
+} from '../../conversations/private-messages/acceptance.js';
 import type { HandoffTerminalSource } from './handoff-terminal-source.js';
 import type { HandoffOutboxStore } from './outbox/handoff-outbox-store.js';
 import { logger } from '../../../lib/logger.js';

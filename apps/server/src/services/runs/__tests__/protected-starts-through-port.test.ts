@@ -15,7 +15,7 @@ import {
   PrivateSessionMessageAcceptanceService,
   PrivateSessionMessageRefusalError,
   type PrivateSessionMessageSourceAdapter,
-} from '../../session/private-messages/acceptance.js';
+} from '../../conversations/private-messages/acceptance.js';
 import { getMessageQueueStore } from '../../session/message-queue-store.js';
 import { turnFacts } from '../../session/turn-port/facts.js';
 import { wireProtectedStarts } from '../../../startup/protected-starts.js';

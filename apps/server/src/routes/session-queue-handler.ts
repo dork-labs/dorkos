@@ -35,7 +35,7 @@ import {
   noteRemovedByPerson,
   queuedChatRecordsOf,
   steerQueuedChatMessage,
-} from '../services/session/chat-messages/queued/queued-chat-actions.js';
+} from '../services/conversations/chat-messages/queued/queued-chat-actions.js';
 import { clearsTheAgentBar } from '../lib/caller-authority.js';
 import { isQueuedMessageSteering } from '../services/session/message-dispatcher/state.js';
 

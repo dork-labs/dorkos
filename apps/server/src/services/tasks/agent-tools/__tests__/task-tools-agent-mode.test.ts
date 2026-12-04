@@ -130,7 +130,7 @@ import {
 import {
   noteChatTurnStarted,
   resetChatStartedTurns,
-} from '../../../session/chat-messages/chat-started-turns.js';
+} from '../../../conversations/chat-messages/chat-started-turns.js';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { registerClaudeCodeFacts } from '../../../../startup/register-claude-code-facts.js';

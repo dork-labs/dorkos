@@ -78,24 +78,23 @@ describe('TaskSchedulerService — the relay path', () => {
   ) => (service as unknown as Dispatchable).dispatch(task, when);
 
   describe.each([true, false])('named runtime enabled: %s', (enabled) => {
-    async function check(runtime: string) {
+    async function check(runtime: string, fallback = 'claude-code') {
       const input = taskInput({ name: runtime, runtime, cron: '0 * * * *', timezone: 'UTC' });
       const task = store.createTask(input);
       const { managers, scheduler } = runtimeHarness(store);
       const service = scheduler(
-        enabled ? ['claude-code', runtime] : ['claude-code'],
+        enabled ? [fallback, runtime] : [fallback],
         mockRelay as unknown as RelayCore,
-        holdsOnly('claude-code')
+        holdsOnly(fallback)
       );
       try {
         await fire(service, task, ON_TIME_HOURLY);
         const rows = store.listRuns({ taskId: task.id });
-        expect(rows).toHaveLength(1);
+        expect(rows).toMatchObject([{ trigger: 'scheduled', scheduleId: task.id }]);
         const row = rows[0]!;
-        expect(row).toMatchObject({ trigger: 'scheduled', scheduleId: task.id });
         expect(mockRelay.publish).not.toHaveBeenCalled();
-        expect(managers['claude-code']!.ensureSession).not.toHaveBeenCalled();
-        expect(managers['claude-code']!.sendMessage).not.toHaveBeenCalled();
+        expect(managers[fallback]!.ensureSession).not.toHaveBeenCalled();
+        expect(managers[fallback]!.sendMessage).not.toHaveBeenCalled();
         if (enabled) {
           expect(row).toMatchObject({ status: 'completed', resolvedRuntime: runtime, error: null });
           expect(row.sessionId).toMatch(SESSION_UUID_RE);
@@ -113,6 +112,7 @@ describe('TaskSchedulerService — the relay path', () => {
         await service.stop();
       }
     }
+    it('runs only on Claude Code or records its absence', () => check('claude-code', 'codex'));
     it('runs a scheduled task only on OpenCode or records its absence', () => check('opencode'));
     it('runs a scheduled task only on Doe or records its absence', () => check('doe'));
   });

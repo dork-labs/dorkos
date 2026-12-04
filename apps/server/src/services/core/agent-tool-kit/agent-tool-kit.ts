@@ -17,7 +17,6 @@
  * @module services/core/agent-tool-kit/agent-tool-kit
  */
 import type { AgentAccountReach } from '../operator/agent-execution/agent-account-reach.js';
-import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { TaskStore } from '../../tasks/task-store.js';
 import type { TaskRegistrar } from '../../tasks/task-registrar.js';
 import type { TaskToolReach } from '../../tasks/agent-tools/task-tool-reach.js';
@@ -77,8 +76,12 @@ export type AnnounceExtensionsReloaded = (extensionIds: string[]) => void;
  * All service dependencies are typed here and injected at server startup.
  */
 export interface AgentToolDeps {
-  /** The folder-scoped session inventory used by the session count tool. */
-  transcriptReader: Pick<AgentRuntime, 'listSessions'>;
+  /** The folder-scoped session inventory, summarized by its registered owners. */
+  transcriptReader: {
+    listSessions(
+      projectDir: string
+    ): Promise<{ runtime: string; count: number; complete: boolean }[]>;
+  };
   /** The default working directory for the server */
   defaultCwd: string;
   /**

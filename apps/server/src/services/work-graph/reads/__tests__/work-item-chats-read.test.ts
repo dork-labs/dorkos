@@ -8,7 +8,7 @@
  * over to a chat the reader may not read ends on the day, naming no one.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
-import { WorkClaimService } from '../../../session/claims/work-claim-service.js';
+import { WorkClaimService } from '../../../conversations/claims/work-claim-service.js';
 import { recordChatClaim } from '../../index.js';
 import {
   bind,

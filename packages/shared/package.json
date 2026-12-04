@@ -37,6 +37,10 @@
       "types": "./src/connector-exclusion-schemas.ts",
       "default": "./dist/connector-exclusion-schemas.js"
     },
+    "./connector-agent-allowance-schemas": {
+      "types": "./src/connector-agent-allowance-schemas.ts",
+      "default": "./dist/connector-agent-allowance-schemas.js"
+    },
     "./mini-app-access-schemas": {
       "types": "./src/mini-app-access-schemas.ts",
       "default": "./dist/mini-app-access-schemas.js"
@@ -717,6 +721,7 @@
       "types": "./src/search-schemas.ts",
       "default": "./dist/search-schemas.js"
     },
+    "./windows-owner": "./src/windows-owner/index.mjs",
     "./process-liveness": {
       "types": "./src/process-liveness.ts",
       "default": "./dist/process-liveness.js"

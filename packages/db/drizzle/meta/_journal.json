@@ -1678,8 +1678,15 @@
     {
       "idx": 239,
       "version": "6",
-      "when": 1796335029584,
-      "tag": "20261203215709_dor5598_session_route_lan",
+      "when": 1796325506938,
+      "tag": "20261203191826_dor5645_agent_allowances",
+      "breakpoints": true
+    },
+    {
+      "idx": 240,
+      "version": "6",
+      "when": 1796364726046,
+      "tag": "20261204061206_dor5598_session_route_lan",
       "breakpoints": true
     }
   ]

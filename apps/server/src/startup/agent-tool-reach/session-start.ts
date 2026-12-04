@@ -1,6 +1,6 @@
 /** Wire the shared spin-off handler once for the capability and work queue. */
-import { bindSessionStart } from '../../services/session/chat-messages/spin-off/session-tools.js';
-import type { StartServices } from '../../services/session/chat-messages/spin-off/start-services.js';
+import { bindSessionStart } from '../../services/conversations/chat-messages/spin-off/session-tools.js';
+import type { StartServices } from '../../services/conversations/chat-messages/spin-off/start-services.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { permissionGateSources } from '../../services/core/capabilities/permission-enforcement.js';
 import { isKept } from '../../services/core/permissions/existing-chats-raise.js';

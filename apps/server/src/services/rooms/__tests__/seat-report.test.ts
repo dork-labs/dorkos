@@ -14,7 +14,7 @@ import type { RoomService } from '../room-service.js';
 import type { RoomStore } from '../room-store.js';
 import type { RoomTurnRequest } from '../room-turn-port.js';
 import type { SeatReport } from '../handoff/seat-report.js';
-import { ChatReportBack, REPORT_SETTLE_MS } from '../../session/chat-messages/chat-report-back.js';
+import * as chatReports from '../../conversations/chat-messages/chat-report-back.js';
 import {
   agents as agentRows,
   roomReportOutbox,
@@ -23,8 +23,8 @@ import {
   type Db,
 } from '@dorkos/db';
 import { HandoffOutboxStore } from '../handoff/outbox/handoff-outbox-store.js';
-import { setRoomSeatReports } from '../../session/chat-messages/chat-message-current.js';
-import { deliverToRoomSeat } from '../../session/chat-messages/chat-message-wiring.js';
+import { setRoomSeatReports } from '../../conversations/chat-messages/chat-message-current.js';
+import { deliverToRoomSeat } from '../../conversations/chat-messages/chat-message-wiring.js';
 import {
   SessionStartedByStore,
   setSessionStartedByStore,
@@ -477,7 +477,7 @@ describe('a spin-off reports into the room seat that started it (DOR-3488)', () 
           const send = vi.fn().mockResolvedValue({ messageId: 'm', chatId: oldSeat });
           const onUndelivered = vi.fn().mockResolvedValue(undefined);
           try {
-            await new ChatReportBack({
+            await new chatReports.ChatReportBack({
               service: { send },
               store: { listStopsOf: () => [], latestInterruptFrom: () => undefined } as never,
               reportTargetOf: () => ({ parentSessionId: oldSeat }),
@@ -763,7 +763,7 @@ describe('a spin-off reports into the room seat that started it (DOR-3488)', () 
   it('a retried report keeps the mark the reported turn carried', async () => {
     const seatId = await seat();
     let tries = 0;
-    const reportBack = new ChatReportBack({
+    const reportBack = new chatReports.ChatReportBack({
       service: { send: vi.fn() } as never,
       store: { listStopsOf: () => [], latestInterruptFrom: () => undefined } as never,
       reportTargetOf: () => ({ parentSessionId: seatId }),
@@ -778,7 +778,7 @@ describe('a spin-off reports into the room seat that started it (DOR-3488)', () 
       marksOfTurn: (id) => spinOffMarks.get(id) ?? {},
       // Between tries the spin-off ran its next turn, started at the desktop: unmarked.
       delay: async (ms) => {
-        if (ms !== REPORT_SETTLE_MS) spinOffMarks.clear();
+        if (ms !== chatReports.REPORT_SETTLE_MS) spinOffMarks.clear();
       },
       toRoomSeat: async (parent, sent) => {
         tries += 1;
@@ -826,7 +826,7 @@ describe('a spin-off reports into the room seat that started it (DOR-3488)', () 
       if (request.prompt.includes('BEGIN SPIN-OFF REPORT')) throw new Error('boom mid-turn');
       return null;
     };
-    const reportBack = new ChatReportBack({
+    const reportBack = new chatReports.ChatReportBack({
       service: { send: vi.fn().mockRejectedValue(new Error('no')) } as never,
       store: { listStopsOf: () => [], latestInterruptFrom: () => undefined } as never,
       reportTargetOf: () => ({ parentSessionId: seatId }),

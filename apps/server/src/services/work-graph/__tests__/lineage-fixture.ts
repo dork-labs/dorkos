@@ -13,7 +13,7 @@ import {
   SessionStartedByStore,
   setSessionStartedByStore,
 } from '../../session/origin/session-started-by-store.js';
-import { setWorkClaims } from '../../session/claims/work-claim-current.js';
+import { setWorkClaims } from '../../conversations/claims/work-claim-current.js';
 import { RunStore } from '../../runs/index.js';
 import {
   ChatLineageReader,

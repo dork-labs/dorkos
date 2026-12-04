@@ -28,7 +28,11 @@ import {
   registerOptionalRuntime,
 } from '../services/core/runtime-seam/runtime-defaults.js';
 import { ClaudeCodeRuntime } from '../services/runtimes/claude-code/claude-code-runtime.js';
-import { CodexRuntime, CodexThreadMap } from '../services/runtimes/codex/index.js';
+import {
+  CodexRuntime,
+  CodexThreadMap,
+  type CodexRuntimeOptions,
+} from '../services/runtimes/codex/index.js';
 import { resolveCodexTransport } from '../services/runtimes/codex/transport/index.js';
 import { DoeRuntime } from '../services/runtimes/doe/index.js';
 import {
@@ -69,6 +73,21 @@ export interface RegisteredRuntimes {
   creditsRelay: CreditsRelay | null;
 }
 
+function registerCodex(db: Db, options: Omit<CodexRuntimeOptions, 'threadMap'>): CodexRuntime {
+  const runtime = new CodexRuntime({ ...options, threadMap: new CodexThreadMap(db) });
+  runtime.setSessionSettings(runtimeRegistry);
+  runtimeRegistry.register(runtime);
+  // Hydrate saved bindings without delaying startup; discoveries reach the session list too.
+  runtime.hydrateSessions().catch((err) => {
+    logger.warn(
+      '[Startup] Codex session hydration failed — past sessions stay off the list until their next turn',
+      { err }
+    );
+  });
+  logger.info('[Runtime] CodexRuntime registered');
+  return runtime;
+}
+
 /**
  * Register every runtime this server runs, and apply the configured default.
  *
@@ -105,6 +124,8 @@ export async function registerRuntimes(deps: RuntimeStartupDeps): Promise<Regist
   let relayAgentRuntime: RegisteredRuntimes['relayAgentRuntime'];
   let creditsRelay: CreditsRelay | null = null;
   if (env.DORKOS_TEST_RUNTIME) {
+    const { takeCodexBrowserFixture } = await import('./test-composition/codex-browser-fixture.js');
+    const codexBrowser = takeCodexBrowserFixture(dorkHome);
     const [{ TestModeRuntime }, { composeScenarioWorld }] = await Promise.all([
       import('../services/runtimes/test-mode/test-mode-runtime.js'),
       import('./test-composition/scenario-world.js'),
@@ -141,6 +162,19 @@ export async function registerRuntimes(deps: RuntimeStartupDeps): Promise<Regist
       logger.info('[TestMode] TestModeRuntime alias registered as claude-code (DOR-952)');
     }
     runtimeRegistry.setDefault('test-mode');
+    if (codexBrowser) {
+      if (
+        env.DORKOS_HOST !== '127.0.0.1' ||
+        env.DORKOS_DEFAULT_CWD !== codexBrowser.project ||
+        configManager.get('runtimes').codex.binaryPath !== codexBrowser.binaryPath
+      )
+        throw new Error('Codex browser fixture settings do not match the test server.');
+      registerCodex(db, {
+        defaultCwd: codexBrowser.project,
+        transport: 'app-server',
+        resolveBinary: async () => codexBrowser.binaryPath,
+      });
+    }
     logger.info('[TestMode] TestModeRuntime registered — no real Claude API calls will be made');
     // The test-mode Cloud: the device link, every /v1 call, a local approval
     // page and a fake inference stream, all in-process, plus the DorkOS runtime
@@ -211,38 +245,13 @@ export async function registerRuntimes(deps: RuntimeStartupDeps): Promise<Regist
       registerOptionalRuntime(
         'CodexRuntime',
         'install the Codex CLI or set runtimes.codex.enabled to false in config to silence this',
-        () => {
-          const codexRuntime = new CodexRuntime({
-            // The thread map shares the consolidated Drizzle handle injected into
-            // runtimeRegistry.setDb() above (one DB, one `codex_threads` table).
-            threadMap: new CodexThreadMap(db),
-            // Where images a turn's MCP tools hand back are kept. Wiring it here
-            // is what makes the runtime declare `mediaOutput: 'attachments'` —
-            // the composition root owns the deployment decision, and the adapter
-            // reports what it was actually given (ADR 260901-135657).
+        () =>
+          registerCodex(db, {
             attachments: sessionAttachmentStore,
-            // How turns reach Codex (ADR 261005-113107). Read once: a change
-            // takes effect at the next start, because clients cache capabilities.
+            // The transport remains fixed for this server boot.
             transport: resolveCodexTransport(codexConfig.transport),
             creditsRelay: () => deps.currentCreditsRelay() ?? undefined,
-          });
-          // Durable per-session settings hydrate/write-through (ADR-0260), same
-          // port the Claude adapter uses.
-          codexRuntime.setSessionSettings(runtimeRegistry);
-          runtimeRegistry.register(codexRuntime);
-          // Non-blocking session hydration — re-seeds the in-memory registry from
-          // the durable `codex_threads` rows so past sessions survive a restart.
-          // The registry emits session_upserted per hydrated session, so the live
-          // list self-heals even when this completes after the broadcaster starts.
-          codexRuntime.hydrateSessions().catch((err) => {
-            logger.warn(
-              '[Startup] Codex session hydration failed — past sessions stay off the list until their next turn',
-              { err }
-            );
-          });
-          logger.info('[Runtime] CodexRuntime registered');
-          return codexRuntime;
-        }
+          })
       );
     }
 

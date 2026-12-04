@@ -150,12 +150,8 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
     CONNECTOR_GATE_FOLDED_IN,
   'DELETE /api/connectors/connections/:connectionId/every-agent skips ALL /api/connectors/*':
     CONNECTOR_GATE_FOLDED_IN,
-  'PUT /api/connectors/connections/:connectionId/exclusions/:agentId skips ALL /api/connectors/*':
-    CONNECTOR_GATE_FOLDED_IN,
   'GET /api/connectors/usage/operator skips ALL /api/connectors/*': CONNECTOR_GATE_FOLDED_IN,
   'GET /api/connectors/spending skips ALL /api/connectors/*': CONNECTOR_GATE_FOLDED_IN,
-  'DELETE /api/connectors/connections/:connectionId/exclusions/:agentId skips ALL /api/connectors/*':
-    CONNECTOR_GATE_FOLDED_IN,
   'POST /api/connectors/agent-requests/:requestId/decision skips ALL /api/connectors/*':
     CONNECTOR_GATE_FOLDED_IN,
   'POST /api/connectors/agent-requests/:requestId/authentication-flows skips ALL /api/connectors/*':
@@ -166,8 +162,6 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
   'GET /api/connectors/sessions/:sessionId/connections skips ALL /api/connectors/*':
     CONNECTOR_GATE_FOLDED_IN,
   'GET /api/connectors/reviews skips ALL /api/connectors/*': CONNECTOR_GATE_FOLDED_IN,
-  'GET /api/connectors/connections/:connectionId/exclusions skips ALL /api/connectors/*':
-    CONNECTOR_GATE_FOLDED_IN,
   'GET /api/connectors/connections skips ALL /api/connectors/*': CONNECTOR_GATE_FOLDED_IN,
   'GET /api/connectors/connections/:connectionId skips ALL /api/connectors/*':
     CONNECTOR_GATE_FOLDED_IN,
@@ -175,7 +169,7 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
     CONNECTOR_GATE_FOLDED_IN,
   'POST /api/connectors/connections/:connectionId/pause skips ALL /api/connectors/*':
     CONNECTOR_GATE_FOLDED_IN,
-  // The account bucket's connector doors (DOR-4978) fold the same gate in.
+  // The account bucket's connector doors (DOR-4978, DOR-5645) fold the same gate in.
   ...Object.fromEntries(
     [
       'GET /api/connectors/access-changes',
@@ -184,6 +178,12 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
       'GET /api/connectors/mini-app-access',
       'DELETE /api/connectors/mini-app-access/:approvalId',
       'PUT /api/connectors/sessions/:sessionId/connections/:connectionId',
+      'GET /api/connectors/connections/:connectionId/exclusions',
+      'PUT /api/connectors/connections/:connectionId/exclusions/:agentId',
+      'DELETE /api/connectors/connections/:connectionId/exclusions/:agentId',
+      'GET /api/connectors/connections/:connectionId/agent-allowances',
+      'PUT /api/connectors/connections/:connectionId/agent-allowances/:agentId',
+      'DELETE /api/connectors/connections/:connectionId/agent-allowances/:agentId',
     ].map((door) => [`${door} skips ALL /api/connectors/*`, CONNECTOR_GATE_FOLDED_IN])
   ),
   // The providers group's own gate, and the one in front of every group, folded in the same way.

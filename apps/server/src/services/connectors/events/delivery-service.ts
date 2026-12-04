@@ -6,7 +6,7 @@ import type { DbTransaction } from '@dorkos/db';
 import type { RoomEntry } from '@dorkos/shared/room-schemas';
 import type { ConnectorOwnerAuthority } from '../../core/connections-lease/index.js';
 import type { ConnectorEventInboxStore, LeasedConnectorEvent } from '../event-inbox-store.js';
-import type { PrivateSessionMessageAcceptanceService } from '../../session/private-messages/acceptance.js';
+import type { PrivateSessionMessageAcceptanceService } from '../../conversations/private-messages/acceptance.js';
 import type { ConnectorEventProtectionPort } from './ingress-service.js';
 import type { ActiveEventSubscription, ConnectorSubscriptionStore } from './subscription-store.js';
 import type { ManagedEventConsentAuthority } from './grant-port.js';

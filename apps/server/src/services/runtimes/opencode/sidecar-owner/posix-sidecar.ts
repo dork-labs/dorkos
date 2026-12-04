@@ -1,7 +1,7 @@
 import { fork } from 'node:child_process';
-import type { Readable } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { SidecarRunChild, SidecarSpawnPort } from '../sidecar-custody.js';
+import { reader } from './sidecar-output.js';
 import { SIDECAR_JOIN_MS } from './timing.js';
 
 type Cleanup = Awaited<ReturnType<SidecarRunChild['stopAndJoin']>>;
@@ -44,23 +44,6 @@ async function waitForGroupAbsence(pid: number, deadline: number): Promise<boole
     await delay(25);
   } while (Date.now() < deadline);
   return false;
-}
-
-function reader(stream: Readable | null) {
-  if (!stream) return;
-  const chunks = stream[Symbol.asyncIterator]();
-  return {
-    async read() {
-      try {
-        const next = await chunks.next();
-        return next.done
-          ? ({ kind: 'eof' } as const)
-          : ({ kind: 'bytes', frame: next.value as Uint8Array } as const);
-      } catch {
-        return { kind: 'error' } as const;
-      }
-    },
-  };
 }
 
 /** Start a dedicated POSIX group whose live anchor outlasts sidecar exit. */

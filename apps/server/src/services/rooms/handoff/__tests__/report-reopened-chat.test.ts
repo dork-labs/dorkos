@@ -15,10 +15,10 @@ import { roomSessionPlace } from '../../repo/room-turn-place.js';
 import { RoomSessionLedger } from '../../session-bindings/room-session-ledger.js';
 import type { CommunityRef } from '@dorkos/shared/community-adapter';
 import { purgeContent } from '../../../communities/remote/mirror-store/lifecycle.js';
-import type { ChatMessageService } from '../../../session/chat-messages/chat-message-service.js';
+import type { ChatMessageService } from '../../../conversations/chat-messages/chat-message-service.js';
 import type { DispatchSessionMessageOpts } from '../../../session/launch/launch-session.js';
-import { ChatReportBack } from '../../../session/chat-messages/chat-report-back.js';
-import { takesReportsAsChat } from '../../../session/chat-messages/chat-target.js';
+import { ChatReportBack } from '../../../conversations/chat-messages/chat-report-back.js';
+import { takesReportsAsChat } from '../../../conversations/chat-messages/chat-target.js';
 import { FIRST_MOVE, PATH, chatServiceOn, iso, seedMovedSeat } from './moved-seat-fixture.js';
 
 const CHILD = { sessionId: 'child', agentPath: PATH };
