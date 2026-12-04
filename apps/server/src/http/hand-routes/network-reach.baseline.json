@@ -1,5 +1,5 @@
 {
-  "$comment": "Each pending hand route's Wi-Fi reach, pinned before it moves onto the capability mount (DOR-4978, ADR 261125-114705 decision 3), signed by Security (t2d). reach: list (the central Wi-Fi list refuses it before routing), refused (the mount refuses it not_from_network), observe (a read), handler-rules (the mount lets Wi-Fi through and the handler keeps its rules). rules: the Wi-Fi rules a handler-rules handler keeps ('none', or each of no-raise, no-yes, no-standing-yes, turn-limit, no-reason-on-held-deny, own-sign-out-only); every rule needs a proof on the REST path and on /invoke once the route moves, and a no-yes row also a deny-runs proof that a no from Wi-Fi still runs (network-reach-proofs.ts). bar: the caller bar it keeps (only these routes may take handler-rules behind one). movesWith: the ticket a route waits for. Rows are written once and never changed; one leaves only when its route is deleted. Checked by apps/server/src/http/__tests__/network-reach-census.test.ts.",
+  "$comment": "Each pending hand route's Wi-Fi reach, pinned before it moves onto the capability mount (DOR-4978, ADR 261125-114705 decision 3), signed by Security (t2d). reach: list (the central Wi-Fi list refuses it before routing), refused (the mount refuses it not_from_network), observe (a read), handler-rules (the mount lets Wi-Fi through and the handler keeps its rules). rules: the Wi-Fi rules a handler-rules handler keeps ('none', or each of no-raise, no-yes, no-standing-yes, turn-limit, no-reason-on-held-deny, own-sign-out-only, owner-lowers); every rule needs a proof on the REST path and on /invoke once the route moves, and a no-yes row also a deny-runs proof that a no from Wi-Fi still runs (network-reach-proofs.ts). bar: the caller bar it keeps (only these routes may take handler-rules behind one). movesWith: the ticket a route waits for. Rows are written once and never changed; one leaves only when its route is deleted. The one change Security signed: POST /api/connectors/connections/:connectionId/pause, list to handler-rules with owner-lowers (DOR-4977, t2d 12-04). Checked by apps/server/src/http/__tests__/network-reach-census.test.ts.",
   "routes": {
     "POST /api/approvals/:id/ask-again": {
       "reach": "handler-rules",
@@ -161,9 +161,23 @@
       "reach": "observe",
       "reason": "A read: Wi-Fi reads."
     },
+    "DELETE /api/connectors/connections/:connectionId/events/subscriptions/:subscriptionId": {
+      "reach": "handler-rules",
+      "rules": ["owner-lowers"],
+      "bar": "account-decision",
+      "reason": "Removing an app's updates for an agent only lowers: from the network, only the owner's sign-in on a device let run agents (DOR-4977)."
+    },
     "POST /api/connectors/connections/:connectionId/pause": {
-      "reach": "list",
-      "reason": "The central Wi-Fi list refuses it before routing."
+      "reach": "handler-rules",
+      "rules": ["owner-lowers"],
+      "bar": "account-decision",
+      "reason": "Pausing an account only lowers: from the network, only the owner's sign-in on a device let run agents (DOR-4977)."
+    },
+    "PUT /api/connectors/connections/:connectionId/writes-back": {
+      "reach": "handler-rules",
+      "rules": ["owner-lowers"],
+      "bar": "account-decision",
+      "reason": "From the network only Off, and only the owner's sign-in on a device let run agents; On is a raise and is refused (DOR-4977)."
     },
     "DELETE /api/connectors/holds/:holdId": {
       "reach": "handler-rules",

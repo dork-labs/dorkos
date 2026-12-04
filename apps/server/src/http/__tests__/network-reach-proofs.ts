@@ -21,7 +21,12 @@ export type NetworkHandlerRule =
   | 'turn-limit'
   | 'no-reason-on-held-deny'
   /** A network sign-in may sign out only itself, never another device's. */
-  | 'own-sign-out-only';
+  | 'own-sign-out-only'
+  /**
+   * From the network, only the owner's own sign-in on a device they let run
+   * agents, and only a write that lowers or keeps power (DOR-4977).
+   */
+  | 'owner-lowers';
 
 /**
  * What a moved route must prove: each rule its row keeps, and for a `no-yes`
@@ -52,7 +57,15 @@ export interface NetworkRuleProof {
 /** The proofs, by the baseline's route key (`METHOD /path`), then by {@link requiredProofs}. */
 export const NETWORK_REACH_PROOFS: Readonly<
   Record<string, Readonly<Partial<Record<NetworkProofKey, NetworkRuleProof>>>>
-> = {};
+> = {
+  'POST /api/connectors/connections/:connectionId/pause': {
+    'owner-lowers': {
+      file: 'routes/__tests__/connection-network-lowering.test.ts',
+      rest: 'refuses a pause from a held device on the REST path',
+      invoke: 'refuses a pause from a held device on /invoke',
+    },
+  },
+};
 
 /** Any call that would skip, park or narrow the tests in a file. */
 const SKIPS =

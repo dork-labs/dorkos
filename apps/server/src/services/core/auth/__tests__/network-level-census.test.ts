@@ -266,6 +266,17 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
       'PUT /api/canvas/docs/:id/routes/:routeId/grant',
       'DELETE /api/canvas/docs/:id/routes/:routeId/grant',
     ],
+  // DOR-4977, Security t2d 12-04: each only takes power away and can be undone from the
+  // network. Disconnecting, renaming and removing an account, and every raise, stay refused.
+  'Connections: the owner’s sign-in on a device let run agents may lower or keep; raises stay confirm-first':
+    [
+      'POST /api/connectors/connections/:connectionId/pause',
+      'PUT /api/connectors/connections/:connectionId/exclusions/:agentId',
+      'DELETE /api/connectors/connections/:connectionId/every-agent',
+      'DELETE /api/connectors/connections/:connectionId/agent-allowances/:agentId',
+      'DELETE /api/connectors/connections/:connectionId/events/subscriptions/:subscriptionId',
+      'PUT /api/connectors/connections/:connectionId/writes-back',
+    ],
   'Mini app access: taking a yes back only narrows, and a person can approve it again': [
     'DELETE /api/connectors/mini-app-access/:approvalId',
   ],

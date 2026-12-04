@@ -28,6 +28,8 @@ import type { ConnectorEventSettingsService } from '../services/connectors/event
 import { managedCloudErrorResponse } from './managed-cloud-error.js';
 import { CONNECTED_APPS } from './connector-step-up.js';
 import { runFrontDoorWrite } from './front-door-step-up.js';
+import { honoRequestFacts } from '../http/request-facts.js';
+import { refuseNetworkUnlessOwnerLowers } from './network-owner-lowers.js';
 import {
   resolveConnectorOperator,
   type ConnectorOwnerBoundaryDeps,
@@ -125,6 +127,9 @@ export function createConnectorEventsRoutes(deps: ConnectorEventsRouterDeps): Ho
   router.delete(`${prefix}/subscriptions/:subscriptionId`, async (c) => {
     const owner = resolveConnectorOperator(c, deps);
     if (owner instanceof Response) return owner;
+    // Removing one only takes power away; from the network, only the owner's own sign-in (DOR-4977).
+    const fromNetwork = refuseNetworkUnlessOwnerLowers(honoRequestFacts(c), false);
+    if (fromNetwork) return problem(c, 'not_from_network', { detail: fromNetwork.error });
     const connectionId = c.req.param('connectionId');
     const subscriptionId = c.req.param('subscriptionId');
     deps.store.get(owner, connectionId, subscriptionId);

@@ -23,6 +23,7 @@
  * | The program bar refused (`http.callerBar: 'program'`, run in `registry.invoke`) | `403` problem, `program_key_required`, before the input is read |
  * | The gate refused for good | `403` problem, {@link gateRefusalProblem} |
  * | A network sign-in asked for an `act` or `destructive` one that declares no network mode (`network`) | `403` problem, `not_from_network` |
+ * | A network sign-in that doesn't prove the owner asked for a `lowers-power` one behind the account-decision bar | `403` problem, `not_from_network` |
  * | The input failed the capability's schema | `400` problem, `invalid_request` |
  * | The capability refused (`CapabilityToolError`) | problem, {@link toolRefusalProblem} |
  * | The caller's room author refused when the handler read it (`context.roomAuthor`) | the room routes' own problem, whatever the handler did next |
@@ -61,6 +62,7 @@ import {
   NETWORK_ACTION_REFUSAL,
 } from '../services/core/auth/sessions/network-level.js';
 import { networkTurnHeld } from '../services/core/auth/sessions/network-turn-ceiling.js';
+import { refuseNetworkUnlessOwnerLowers } from './network-owner-lowers.js';
 import { deviceIdOf } from '../services/core/auth/sessions/signed-in-devices.js';
 import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import { logger } from '../lib/logger.js';
@@ -239,6 +241,12 @@ export async function dispatchCapability(
   // the audience on every call, whatever door or network it came through.
   if (isFromNetwork(facts) && mountRefusesNetwork(capability)) {
     return problem(c, 'not_from_network', { detail: NETWORK_ACTION_REFUSAL });
+  }
+  // Behind the account-decision bar, `lowers-power` takes a connection's power away
+  // (DOR-4977): from the network, only the owner's own sign-in on a device they let run agents.
+  if (capability.network === 'lowers-power' && http?.callerBar === 'account-decision') {
+    const refusal = refuseNetworkUnlessOwnerLowers(facts, false);
+    if (refusal) return problem(c, 'not_from_network', { detail: refusal.error });
   }
   // An agent's ask on a person's capability goes on the owner's card where its
   // hand route put it there (DOR-4355 M4, A1 ruling R6), before `person_only`.
