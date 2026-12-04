@@ -1,15 +1,21 @@
 /** Prepare and hand off the ordinary OpenCode prompt after leased registration. */
 import type { OpencodeClient } from '@opencode-ai/sdk';
-import type { AgentRegistryPort, MessageOpts } from '@dorkos/shared/agent-runtime';
+import {
+  PackageCommandUnavailableError,
+  type AgentRegistryPort,
+  type MessageOpts,
+} from '@dorkos/shared/agent-runtime';
 import type { SessionSettings } from '@dorkos/shared/types';
 import { homeOf } from '@dorkos/shared/agent-facts';
+import { logger } from '../../../../lib/logger.js';
 import { runtimeFacts } from '../../agent-facts.js';
-import type { ConnectorRuntimeTools } from '../../connector-tools.js';
+import type { ConnectorRuntimeMcpInjection, ConnectorRuntimeTools } from '../../connector-tools.js';
 import type { AccountsAccessContext } from '../../shared/accounts-access-context.js';
 import { creditsPromptModel } from '../credits-mode.js';
 import type { OpenCodeSidecarPlan } from '../credits-sidecar.js';
 import type { EnsureManagedResult } from '../mcp/mcp-manager.js';
 import { keepDorkosAsks } from '../messaging/keep-asks.js';
+import type { OpenCodeCommandInputReceipts } from '../messaging/command-input-receipts.js';
 import { buildOpenCodeTurnParts } from '../messaging/turn-context.js';
 import {
   openCodeTurnBody,
@@ -19,6 +25,7 @@ import {
 import type { OpenCodeContextWindows } from '../providers/context-windows.js';
 import type { OpenCodeCommandRequest } from './command-request.js';
 import { sessionDirectoryOf } from '../sessions/session-directory.js';
+import { verifyPackageCommandAttachments } from '../../../../lib/uploads/package-command-attachments.js';
 
 interface PromptTurn {
   sessionId: string;
@@ -34,11 +41,14 @@ export interface PromptDispatch {
   client: OpencodeClient;
   ocSessionId: string;
   managed: EnsureManagedResult;
+  /** Advisory names from the bound tool list, read only for a managed DorkOS entry. */
+  offeredAgentTools?: ConnectorRuntimeMcpInjection['offeredAgentTools'];
   plan: OpenCodeSidecarPlan;
   publishToolTurn: () => void;
 }
 
 interface PromptDependencies {
+  commandInputs?: OpenCodeCommandInputReceipts;
   directoryByOcId: Map<string, string>;
   contextWindows: OpenCodeContextWindows;
   accountsAccess: AccountsAccessContext;
@@ -46,19 +56,40 @@ interface PromptDependencies {
   getConnectorRuntimeTools: () => ConnectorRuntimeTools | undefined;
 }
 
-/** Send the fully prepared native prompt with live tool facts at its synchronous handoff. */
+/**
+ * Send the fully prepared native prompt with live tool facts at its synchronous handoff.
+ * Only ordinary prompts confirmed by the sidecar can report a helper restriction.
+ */
 export async function dispatchOpenCodePrompt(
   { sessionId, content, cwd, forAgent, settings, opts }: PromptTurn,
-  { client, ocSessionId, managed, plan, publishToolTurn, command }: PromptDispatch,
   {
+    client,
+    ocSessionId,
+    managed,
+    offeredAgentTools,
+    plan,
+    publishToolTurn,
+    command,
+  }: PromptDispatch,
+  {
+    commandInputs,
     directoryByOcId,
     contextWindows,
     accountsAccess,
     getMeshCore,
     getConnectorRuntimeTools,
   }: PromptDependencies
-): Promise<void> {
+): Promise<boolean | void> {
   const { dorkosApplied, connectorApplied } = managed;
+  // OpenCode registers tools for this turn. A preflight carriesRoomTools check
+  // could only describe the previous registration, if the directory had one.
+  if (opts?.roomTurn && !dorkosApplied) {
+    logger.warn('[rooms] this OpenCode turn has no way to post', {
+      sessionId,
+      cwd,
+      reason: 'The DorkOS tool server did not connect for this turn.',
+    });
+  }
   // Build the prompt only after the leased MCP reconcile, so the room
   // verbs describe what this exact turn can actually call.
   // The agent this turn acts as — anchored, so a room worktree reads as its
@@ -68,7 +99,9 @@ export async function dispatchOpenCodePrompt(
     cwd,
     dorkosApplied,
     agentPath,
-    !!opts?.roomTurn
+    !!opts?.roomTurn,
+    undefined,
+    dorkosApplied ? await offeredAgentTools?.() : undefined
   );
   // On credits the prompt always names the credits provider: the
   // session's model when it is a credits model, else the default one.
@@ -94,14 +127,42 @@ export async function dispatchOpenCodePrompt(
   const at = await sessionDirectoryOf(directoryByOcId, client, ocSessionId);
   // A project's opencode.json must not switch DorkOS's asks off (DOR-4394),
   // and the model is told whenever its session refuses helpers (DOR-4447).
-  const asked = await keepDorkosAsks(client, ocSessionId, at, turnOpts);
+  const checked = await keepDorkosAsks(client, ocSessionId, at, turnOpts);
   const window = await contextWindows.lookup(client, at, model?.providerID, model?.modelID);
-  const body = openCodeTurnBody(content, asked, agentContext, window, model, at);
-  await command?.bind(ocSessionId, body);
+  const body = openCodeTurnBody(content, checked.options, agentContext, window, model, at);
+  const selection = opts?.packageCommand;
+  const attachments = selection?.attachments;
+  if (command && attachments?.length) {
+    const verified = await verifyPackageCommandAttachments(at, attachments);
+    if (!verified) throw new PackageCommandUnavailableError();
+    body.parts.unshift({
+      type: 'text',
+      text: verified.note,
+      synthetic: true,
+    });
+  }
+  const ocMessageId = await command?.bind(ocSessionId, body);
+  if (command && ocMessageId && selection?.selectedInput !== undefined) {
+    try {
+      if (!commandInputs) throw new Error('Command input receipts are unavailable.');
+      const scope = { sessionId, ocSessionId, ocMessageId, directory: at };
+      commandInputs.prepare(scope, {
+        content: selection.selectedInput,
+        name: selection.name,
+        reference: selection.reference,
+        ...(attachments && { attachments }),
+      });
+      command.discardIfUnsent(() => commandInputs.discardUnsent(scope));
+    } catch {
+      logger.warn('[OpenCodeRuntime] could not keep the selected command input', { sessionId });
+      throw new PackageCommandUnavailableError();
+    }
+  }
   // The exact body the sidecar is handed, for the turn's context record.
   recordOpenCodeTurn(sessionId, body, turnOpts, settings);
   publishToolTurn();
   if (command) {
+    selection?.beforeNativeDispatch?.();
     command.send(ocSessionId, accessContext?.commit);
     return;
   }
@@ -109,4 +170,5 @@ export async function dispatchOpenCodePrompt(
   if (prompted.error !== undefined)
     throw new Error(`OpenCode session.promptAsync failed: ${JSON.stringify(prompted.error)}`);
   accessContext?.commit();
+  return checked.explainHelpersOff;
 }

@@ -674,6 +674,8 @@ export const SessionEventSchema = z
       type: z.literal('project_addons_off'),
       ...ProjectAddonsOffEventSchema.shape,
     }),
+    // OpenCode never writes this chat notice to its own transcript.
+    z.object({ ...seqShape, type: z.literal('opencode_helpers_off') }),
     // Background commands a Stop could not end, and each one's later end
     // (DOR-3285). NOT fidelity members: both happen after the turn they belong
     // to, and the transcript records neither, so they are recorded eagerly

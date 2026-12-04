@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import type {} from 'vitest';
 import type { TestProject } from 'vitest/node';
+import type { CustodyInboxes } from './inbox-backend.js';
 import {
   openCustodyGeneration,
   type GenerationEndpoint,
@@ -22,16 +23,19 @@ type Project = Pick<TestProject, 'provide' | 'onTestsRerun'>;
 export function createCustodySetup(
   open: OpenCustodyEndpoint,
   parent = tmpdir(),
-  createEndpoint?: () => GenerationEndpoint
+  createEndpoint?: () => GenerationEndpoint,
+  inboxes?: CustodyInboxes
 ) {
   return async (project: Project): Promise<() => Promise<void>> => {
-    if (process.platform === 'win32') {
+    if (process.platform === 'win32' && !inboxes) {
       project.provide('openCodeCustody', { kind: 'unavailable', reason: 'windows-acl-unverified' });
       return async () => {};
     }
 
     const runId = randomBytes(16).toString('hex');
-    let generation = await openCustodyGeneration(parent, runId, createEndpoint?.() ?? open);
+    const openGeneration = () =>
+      openCustodyGeneration(parent, runId, createEndpoint?.() ?? open, inboxes);
+    let generation = await openGeneration();
     let stopped = false;
     let rotation = Promise.resolve();
     try {
@@ -45,7 +49,7 @@ export function createCustodySetup(
           if ((await generation.stop()) !== 'closed')
             throw new Error('OpenCode custody generation cleanup could not be confirmed');
           if (stopped) return;
-          generation = await openCustodyGeneration(parent, runId, createEndpoint?.() ?? open);
+          generation = await openGeneration();
           if (!stopped) project.provide('openCodeCustody', generation.provided);
         });
         return rotation;
@@ -79,6 +83,12 @@ export function createCustodySetup(
 
 /** Register the backend in the actual server project. Endpoint work stays lazy. */
 export default async function setup(project: Project) {
+  const proof = process.env.DORKOS_TEST_WINDOWS_VITEST_CUSTODY_PROOF;
+  if (process.platform === 'win32' && proof !== undefined) {
+    const { windowsVitestProofSelection, createWindowsVitestProofSetup } =
+      await import('./fixtures/windows-vitest-proof.js');
+    return (await createWindowsVitestProofSetup(windowsVitestProofSelection(proof)))(project);
+  }
   if (process.platform === 'darwin' || process.platform === 'linux') {
     const { createPosixCustodySetup } = await import('./posix-endpoint.js');
     return createPosixCustodySetup(() => {

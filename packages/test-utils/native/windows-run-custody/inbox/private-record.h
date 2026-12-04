@@ -24,6 +24,8 @@ typedef struct {
   DWORD expected_length;
   BYTE expected[DORKOS_RECORD_LIMIT];
   DWORD read_length;
+  const char *phase;
+  DWORD cleanup_error;
 } DorkosRecord;
 
 /* The binding supplies a verified inbox directory and one fixed protocol leaf. */

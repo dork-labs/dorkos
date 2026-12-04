@@ -24,7 +24,10 @@ vi.mock('../../../../core/runtime-registry.js', () => ({
   },
 }));
 
-const { resolveStartPermission } = await import('../session-start-permission.js');
+const { resolveStartPermission: resolvePermission } =
+  await import('../../../../session/chat-messages/spin-off/session-start-permission.js');
+const { runtimeRegistry: startRegistry } = await import('../../../../core/runtime-registry.js');
+const resolveStartPermission = resolvePermission.bind(null, startRegistry);
 
 /** A start from a Claude Code chat running at `mode`. */
 const start = (mode: string, requested: string | undefined, runtime = 'claude-code') =>
@@ -90,7 +93,7 @@ describe('a chat set to Never ask only starts chats that cannot ask', () => {
   });
 
   it('holds on a stranger’s turn too: the running mode stays Never ask', async () => {
-    const { runningPermissionMode } = await import('../session-start-permission.js');
+    const { runningPermissionMode } = await import('../../turn-permission.js');
     const running = runningPermissionMode({
       permissionMode: 'dontAsk',
       turnPermissionCeiling: 'runtime-default',

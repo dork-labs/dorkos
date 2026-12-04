@@ -78,27 +78,29 @@ describe('Admin routes', () => {
 
   /** Arm a reset the way the app does, and return the one-time token it was handed. */
   async function armReset(): Promise<string> {
-    const res = await request(fixtureServer).post('/api/admin/reset/prepare');
+    const res = await request(fixtureServer).post('/api/admin/reset-tokens');
     expect(res.status).toBe(200);
     return res.body.token;
   }
 
-  describe('POST /api/admin/reset', () => {
+  describe('POST /api/admin/resets', () => {
     it('returns 400 without confirm field', async () => {
-      const res = await request(fixtureServer).post('/api/admin/reset').send({});
+      const res = await request(fixtureServer).post('/api/admin/resets').send({});
       expect(res.status).toBe(400);
       expect(res.body.code).toBe('invalid_request');
       expect(res.body.detail).toContain('confirm');
     });
 
     it('returns 400 with wrong confirm value', async () => {
-      const res = await request(fixtureServer).post('/api/admin/reset').send({ confirm: 'delete' });
+      const res = await request(fixtureServer)
+        .post('/api/admin/resets')
+        .send({ confirm: 'delete' });
       expect(res.status).toBe(400);
     });
 
     it('resets on a freshly minted token', async () => {
       const res = await request(fixtureServer)
-        .post('/api/admin/reset')
+        .post('/api/admin/resets')
         .send({ confirm: 'reset', token: await armReset() });
 
       expect(res.status).toBe(200);
@@ -118,7 +120,7 @@ describe('Admin routes', () => {
     /** Post a reset with whatever token (or none) and assert nothing was deleted. */
     async function expectRefused(body: Record<string, unknown>) {
       const res = await request(fixtureServer)
-        .post('/api/admin/reset')
+        .post('/api/admin/resets')
         .send({ confirm: 'reset', ...body });
 
       expect(res.status).toBe(403);
@@ -166,14 +168,14 @@ describe('Admin routes', () => {
     it('refuses a token that already reset the machine', async () => {
       const token = await armReset();
       const first = await request(fixtureServer)
-        .post('/api/admin/reset')
+        .post('/api/admin/resets')
         .send({ confirm: 'reset', token });
       expect(first.status).toBe(200);
       await settle();
       vi.clearAllMocks();
 
       const replay = await request(fixtureServer)
-        .post('/api/admin/reset')
+        .post('/api/admin/resets')
         .send({ confirm: 'reset', token });
 
       expect(replay.status).toBe(403);
@@ -189,7 +191,7 @@ describe('Admin routes', () => {
       await expectRefused({ token: 'not-the-token' });
 
       const res = await request(fixtureServer)
-        .post('/api/admin/reset')
+        .post('/api/admin/resets')
         .send({ confirm: 'reset', token });
 
       expect(res.status).toBe(200);
@@ -230,7 +232,7 @@ describe('Admin routes', () => {
     });
 
     it('refuses a reset with 409 and never deletes the data directory', async () => {
-      const res = await request(fixtureServer).post('/api/admin/reset').send({ confirm: 'reset' });
+      const res = await request(fixtureServer).post('/api/admin/resets').send({ confirm: 'reset' });
       expect(res.status).toBe(409);
       expect(res.body.code).toBe('managed_by_desktop');
       expect(mockCloseDb).not.toHaveBeenCalled();
@@ -242,7 +244,7 @@ describe('Admin routes', () => {
     // intent. It deletes nothing, so giving it for a reset would send someone
     // away believing their data was wiped when it is all still there.
     it('does not tell a reset caller that reopening the app resets anything', async () => {
-      const res = await request(fixtureServer).post('/api/admin/reset').send({ confirm: 'reset' });
+      const res = await request(fixtureServer).post('/api/admin/resets').send({ confirm: 'reset' });
 
       expect(res.body.detail).toContain('Nothing was deleted');
       // A problem's detail never names a path.
@@ -253,7 +255,7 @@ describe('Admin routes', () => {
     // Arming a reset is refused for the same reason as finishing one, so it says
     // the same thing rather than the generic "not available here".
     it('gives the first step of a reset the same instructions as the second', async () => {
-      const res = await request(fixtureServer).post('/api/admin/reset/prepare');
+      const res = await request(fixtureServer).post('/api/admin/reset-tokens');
 
       expect(res.status).toBe(409);
       expect(res.body.detail).toContain('Nothing was deleted');
@@ -262,17 +264,17 @@ describe('Admin routes', () => {
 
     // Express 5 routes non-strictly and case-insensitively, so every spelling
     // below reaches the same handler while `req.path` differs. A path-keyed
-    // refusal missed the trailing-slash forms, and `POST /api/admin/reset/`
+    // refusal missed the trailing-slash forms, and `POST /api/admin/resets/`
     // ran `fs.rm(dorkHome, { recursive: true })` and exited — in the one mode
     // whose whole purpose is to prevent that, past a message promising
     // "Nothing has been deleted."
     it.each([
-      '/api/admin/reset',
-      '/api/admin/reset/',
+      '/api/admin/resets',
+      '/api/admin/resets/',
       '/api/admin/RESET',
       '/api/admin/RESET/',
-      '/api/admin/reset/prepare',
-      '/api/admin/reset/prepare/',
+      '/api/admin/reset-tokens',
+      '/api/admin/reset-tokens/',
       '/api/admin/restart',
       '/api/admin/restart/',
       '/api/admin/RESTART/',
@@ -320,7 +322,7 @@ describe('Admin routes', () => {
       const token = await armReset();
 
       const res = await request(fixtureServer)
-        .post('/api/admin/reset')
+        .post('/api/admin/resets')
         .send({ confirm: 'reset', token });
 
       expect(res.status).toBe(200);
@@ -332,14 +334,14 @@ describe('Admin routes', () => {
     it('does not spend the acting budget on a reset it refused', async () => {
       for (let i = 0; i < 3; i++) {
         const refused = await request(fixtureServer)
-          .post('/api/admin/reset')
+          .post('/api/admin/resets')
           .send({ confirm: 'reset' });
         expect(refused.status).toBe(403);
       }
 
       const token = await armReset();
       const reset = await request(fixtureServer)
-        .post('/api/admin/reset')
+        .post('/api/admin/resets')
         .send({ confirm: 'reset', token });
       const restart = await request(fixtureServer).post('/api/admin/restart');
 
@@ -353,7 +355,7 @@ describe('Admin routes', () => {
       await request(fixtureServer).post('/api/admin/restart');
       const token = await armReset();
       const reset = await request(fixtureServer)
-        .post('/api/admin/reset')
+        .post('/api/admin/resets')
         .send({ confirm: 'reset', token });
       const fourth = await request(fixtureServer).post('/api/admin/restart');
 

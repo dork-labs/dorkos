@@ -105,6 +105,8 @@ export interface CarriedTurn {
   /** The new chat's first turn's ceiling, when it has one. */
   permissionCeiling?: TurnPermissionCeiling;
   reservation: MoveReservation | null;
+  /** Release the provisional move only on a conclusive refusal or withdrawal. */
+  onNotStarted?: () => void;
   launch: {
     meshCore: MeshCore | undefined;
     roomSessionPlace: RoomSessionPlacePort | undefined;
@@ -127,7 +129,13 @@ export async function startCarriedTurn(turn: CarriedTurn): Promise<string> {
   // The space face first: the hand-over and the face come from the same run
   // record, so with no face there is no hand-over either, and the move takes
   // the direct path. With one, a run that waits can always be taken back.
-  const port = turn.launch.turns?.port();
+  let port: MoveRunPort | undefined;
+  try {
+    port = turn.launch.turns?.port();
+  } catch (err) {
+    turn.onNotStarted?.();
+    throw err;
+  }
   const handed =
     port &&
     turn.launch.turns?.handOver({
@@ -149,10 +157,14 @@ export async function startCarriedTurn(turn: CarriedTurn): Promise<string> {
     });
   if (!port || !handed) return startDirectly(turn);
   const answer = await handed;
-  if (answer.kind === 'refused') throw refusalOf(answer);
+  if (answer.kind === 'refused') {
+    turn.onNotStarted?.();
+    throw refusalOf(answer);
+  }
   if (answer.kind === 'waiting' && !turn.byPerson) {
     // The automatic move does not wait (§3.9): the person decides instead.
     if (port.withdraw(answer.runId, 'account_move_waiting')) {
+      turn.onNotStarted?.();
       throw new CarryOverError(409, 'NOT_STARTED', NOT_STARTED);
     }
     // The launch had begun: it goes on as handed.
@@ -252,10 +264,12 @@ async function startDirectly(turn: CarriedTurn): Promise<string> {
     ...(turn.permissionCeiling !== undefined ? { permissionCeiling: turn.permissionCeiling } : {}),
   });
   if (isSessionLaunchRefusal(result)) {
+    turn.onNotStarted?.();
     if (result.accountError) throw result.accountError;
     throw new CarryOverError(409, result.refused, result.message);
   }
   if (!result.accepted || !result.canonicalId) {
+    if (result.accepted === false) turn.onNotStarted?.();
     throw new CarryOverError(409, 'NOT_STARTED', NOT_STARTED);
   }
   if (result.canonicalId !== turn.newId) turn.reservation?.rekey(result.canonicalId);

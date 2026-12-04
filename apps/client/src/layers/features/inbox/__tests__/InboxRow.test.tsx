@@ -436,3 +436,27 @@ it('shows the write-upgrade notice in full and opens the affected account', asyn
   fireEvent.click(shown!);
   expect(onOpen).toHaveBeenCalledTimes(1);
 });
+
+it('reads the held agents’ notice in full, one folder a line, every space kept (DOR-5632)', () => {
+  // Two folders that differ only in spacing, one with a trailing space.
+  const body = [
+    'Nothing was picked for you. Ask for help before you change either folder.',
+    '/Users/demo/agents/x  y',
+    '/Users/demo/agents/x y ',
+  ].join('\n');
+  render(
+    <InboxRow
+      notification={build({
+        kind: 'install.id_missing',
+        subject: { type: 'system', id: 'install-id' },
+        title: 'Two records claim one agent’s id, so both agents keep only default settings.',
+        body,
+      })}
+    />
+  );
+  const shown = document.querySelector('[data-slot="inbox-row-body"]');
+  expect(shown!.textContent).toContain(body);
+  expect(shown).toHaveClass('whitespace-pre-wrap');
+  expect(shown).not.toHaveClass('whitespace-pre-line');
+  expect(shown).not.toHaveClass('truncate');
+});

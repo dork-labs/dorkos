@@ -36,7 +36,9 @@ import type { StreamEvent } from '@dorkos/shared/types';
 import { logger } from '../../../../lib/logger.js';
 import { logRefusal } from '../../../observability/refusals.js';
 import { PENDING_APPROVAL_TIMING } from '../../shared/timing/pending-approval-timing.js';
-import { PATCH_TOOL_NAME, SHELL_TOOL_NAME } from '../event-mapper.js';
+import type { CodexFilePolicy } from '../policy/protected-profile.js';
+import { SHELL_TOOL_NAME } from '../event-mapper.js';
+import { fileChangeApproval } from './approvals/file-change.js';
 import { refusalFor, type ServerRequest } from './protocol/methods.js';
 
 /** The card a request draws. */
@@ -47,14 +49,30 @@ export const PERMISSIONS_TOOL_NAME = 'Permissions';
 
 /** What the transport knows about the turn a request belongs to. */
 export interface ServerRequestTurnView {
-  /** The input a tool start carried for an item, if the turn saw one. */
-  inputOf(itemId: string): string | undefined;
+  /** The same policy roots the transport prepared for this turn. */
+  readonly fileRoots?: CodexFilePolicy['roots'];
+  /** The item's input, optionally requiring a start from a specific tool. */
+  inputOf(itemId: string, toolName?: string): string | undefined;
   /** The MCP tool calls of one server still running in the turn. */
   runningMcpCalls(server: string): Array<{ id: string; tool: string; arguments: unknown }>;
 }
 
+/** Keep the live item lookup and a private copy of the policy used for this turn. */
+export function requestTurnView(
+  mapper: ServerRequestTurnView,
+  roots?: CodexFilePolicy['roots']
+): ServerRequestTurnView {
+  return {
+    fileRoots: roots && structuredClone(roots),
+    inputOf: (id, name) => mapper.inputOf(id, name),
+    runningMcpCalls: (server) => mapper.runningMcpCalls(server),
+  };
+}
+
 /** How each answer is written back, per request. */
-interface ReplyPlan {
+export interface ReplyPlan {
+  /** Recheck just before granting. A message withdraws the card and explains the refusal. */
+  approvalRefusal?(): string | undefined;
   /** Approve, optionally for the rest of the session. */
   approve?(alwaysAllow: boolean): unknown;
   /** Deny. */
@@ -94,7 +112,7 @@ const str = (value: unknown): string | undefined =>
 
 /**
  * Map one server request to the card it draws and the replies it can take
- * (spec §10's table). Pure.
+ * (spec §10's table). File approvals also check the target paths.
  *
  * @param request - The request as it arrived.
  * @param turn - What the open turn has seen.
@@ -108,7 +126,7 @@ export function mapServerRequest(
     case 'item/commandExecution/requestApproval':
       return commandApproval(request, params, turn);
     case 'item/fileChange/requestApproval':
-      return fileChangeApproval(request, params, turn);
+      return fileChangeApproval(params, turn, interactionIdOf(request, params), decisionReplies);
     case 'item/permissions/requestApproval':
       return permissionsApproval(request, params);
     case 'mcpServer/elicitation/request':
@@ -206,31 +224,6 @@ function commandApproval(
       },
     },
     replies: decisionReplies(sessionScoped),
-  };
-}
-
-function fileChangeApproval(
-  request: ServerRequest,
-  params: Params,
-  turn: ServerRequestTurnView
-): MappedServerRequest {
-  const itemId = str(params.itemId);
-  return {
-    kind: 'approval',
-    interactionId: interactionIdOf(request, params),
-    toolName: PATCH_TOOL_NAME,
-    card: {
-      type: 'approval_required',
-      data: {
-        toolName: PATCH_TOOL_NAME,
-        input: (itemId && turn.inputOf(itemId)) ?? JSON.stringify({ changes: [] }),
-        ...(str(params.reason) ? { decisionReason: str(params.reason) } : {}),
-        ...(str(params.grantRoot) ? { blockedPath: str(params.grantRoot) } : {}),
-        hasSuggestions: true,
-        alwaysAllowScope: 'session',
-      },
-    },
-    replies: decisionReplies(true),
   };
 }
 
@@ -542,7 +535,7 @@ export class CodexServerRequestBroker {
 
   /**
    * A person approved or denied a card. `false` when nothing approvable is
-   * pending under that id (answered, cleared, expired, or not an approval).
+   * pending under that id, including an edit that no longer matches its card.
    *
    * @param sessionId - The session.
    * @param interactionId - The card's `toolCallId`.
@@ -558,6 +551,15 @@ export class CodexServerRequestBroker {
     const entry = this.peek(sessionId, interactionId);
     if (entry?.kind !== 'approval') return false;
     this.take(sessionId, interactionId);
+    const message = approved && entry.replies.approvalRefusal?.();
+    if (message) {
+      entry.settle(entry.replies.deny);
+      entry.emit([
+        interactionCancelled(interactionId, 'aborted'),
+        { type: 'system_status', data: { message } },
+      ]);
+      return false;
+    }
     entry.settle(approved ? entry.replies.approve!(alwaysAllow) : entry.replies.deny);
     return true;
   }

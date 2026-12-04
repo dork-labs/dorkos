@@ -45,8 +45,8 @@ export const AGENT_COMPUTER_WRITES: ReadonlyMap<string, string> = new Map([
   ['DELETE /api/sessions/:id/queue/:messageId', 'drops a message waiting its turn'],
   // Files: the work itself. An agent changes its folder with its own runtime's tools; the
   // file browser's writes on `/api/files` are a person's (DOR-4978), all but the copy, which
-  // stays a hand route until its path names a resource.
-  ['POST /api/files/copy', 'copies a file'],
+  // stays a hand route until it moves onto the mount.
+  ['POST /api/files/copies', 'copies a file'],
   ['POST /api/uploads', 'uploads a file for a message'],
   // Shared documents.
   ['POST /api/canvas/docs/:id/events', 'edits a shared document'],
@@ -73,7 +73,7 @@ export const AGENT_COMPUTER_WRITES: ReadonlyMap<string, string> = new Map([
   // Stopping an agent.
   ['POST /api/agents/:agentId/pause', 'pauses an agent; anyone may stop any agent'],
   // Finding agents, and saying this one is alive.
-  ['POST /api/agents/resolve', 'reads agents by path; a read sent as a POST'],
+  ['POST /api/agents/lookups', 'reads agents by path; a read sent as a POST'],
   ['POST /api/mesh/agents/:id/heartbeat', 'says an agent is alive'],
   // Capabilities run through `registry.invoke`, which refuses the hub's own.
   ['POST /api/capabilities/:id/invoke', 'runs a capability; the hub-owned ones refuse'],

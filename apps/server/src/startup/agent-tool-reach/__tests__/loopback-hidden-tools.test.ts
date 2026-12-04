@@ -6,32 +6,34 @@
  * @module startup/agent-tool-reach/__tests__/loopback-hidden-tools
  */
 import fs from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { setTasksEnabled } from '../../../services/tasks/task-state.js';
 import { TASKS_AGENT_TOOL_NAMES } from '../../../services/tasks/agent-tools/task-agent-capabilities.js';
 import { CORE_AGENT_TOOL_NAMES } from '../../../services/core/operator/agent-tools/core-agent-capabilities.js';
-import { RELAY_SETTINGS_TOOL_NAMES } from '../../../services/relay/agent-tools/relay-settings-capabilities.js';
-import { TRACE_TOOL_NAMES } from '../../../services/relay/agent-tools/trace-capabilities.js';
+import { RELAY_MESSAGE_TOOL_NAMES, RELAY_TRACE_TOOL_NAMES } from '@dorkos/shared/relay-schemas';
+import {
+  BINDING_TOOL_NAMES,
+  RELAY_SETTINGS_TOOL_NAMES,
+} from '../../../services/core/tool-names/tool-names.js';
 import { MESH_AGENT_TOOL_NAMES } from '../../../services/mesh/agent-tools/mesh-agent-capabilities.js';
 import {
   ACCOUNT_TOOL_NAMES,
   CREATE_AGENT_TOOL_NAMES,
 } from '../../../services/core/operator/agent-tools/account-agent-capabilities.js';
 import { EXTENSION_BUILDER_TOOL_NAMES } from '../../../services/extensions/builder-tools/builder-tool-capabilities.js';
-import {
-  BINDING_TOOL_NAMES,
-  RELAY_MESSAGE_TOOL_NAMES,
-} from '../../../services/relay/agent-tools/relay-message-capabilities.js';
 import { START_SPIN_OFF_TOOL_NAMES } from '../../../services/core/operator/agent-tools/start-spin-off-capability.js';
 import { USAGE_BREAKDOWN_TOOL_NAMES } from '../../../services/core/operator/agent-tools/usage-breakdown-capability.js';
-import { LOOPBACK_HIDDEN_TOOL_NAMES } from '../loopback-hidden-tools.js';
+import { LOOPBACK_HIDDEN_TOOL_NAMES, loopbackHiddenToolNames } from '../loopback-hidden-tools.js';
 
 describe('the tools hidden from the loopback runtimes', () => {
+  beforeEach(() => setTasksEnabled(true));
+  afterEach(() => setTasksEnabled(false));
   it('holds every converted group, and nothing else', () => {
     const groups = [
       TASKS_AGENT_TOOL_NAMES,
       CORE_AGENT_TOOL_NAMES,
       RELAY_SETTINGS_TOOL_NAMES,
-      TRACE_TOOL_NAMES,
+      RELAY_TRACE_TOOL_NAMES,
       MESH_AGENT_TOOL_NAMES,
       ACCOUNT_TOOL_NAMES,
       // Not converted, born a capability (DOR-3590), and hidden with the account tools.
@@ -46,11 +48,35 @@ describe('the tools hidden from the loopback runtimes', () => {
     expect([...LOOPBACK_HIDDEN_TOOL_NAMES].sort()).toEqual(groups.flat().sort());
   });
 
+  it.each(['codex', 'opencode', 'doe'])(
+    'shows only the directory, schedules, messaging, connection settings, chat routes and traces on %s',
+    (runtime) => {
+      const visible = [
+        ...RELAY_MESSAGE_TOOL_NAMES,
+        ...RELAY_SETTINGS_TOOL_NAMES,
+        ...RELAY_TRACE_TOOL_NAMES,
+        ...BINDING_TOOL_NAMES,
+        ...TASKS_AGENT_TOOL_NAMES,
+        ...MESH_AGENT_TOOL_NAMES,
+      ];
+      expect(loopbackHiddenToolNames(runtime)).toEqual(
+        LOOPBACK_HIDDEN_TOOL_NAMES.filter((name) => !visible.some((tool) => tool === name))
+      );
+    }
+  );
+
+  it.each(['computer-local', 'claude-code', undefined])(
+    'keeps the native rollout hidden on %s',
+    (runtime) => {
+      expect(loopbackHiddenToolNames(runtime)).toEqual(LOOPBACK_HIDDEN_TOOL_NAMES);
+    }
+  );
+
   it('is handed to the loopback listener before boot builds the agent server', () => {
     const source = fs.readFileSync(new URL('../../steps/capabilities.ts', import.meta.url), 'utf8');
-    const hidden = source.slice(source.indexOf('agentServerFactory'));
-    expect(hidden.indexOf('...LOOPBACK_HIDDEN_TOOL_NAMES')).toBeGreaterThan(-1);
-    expect(hidden.indexOf('...LOOPBACK_HIDDEN_TOOL_NAMES')).toBeLessThan(
+    const hidden = source.slice(source.indexOf('const agentServerFactory'));
+    expect(hidden.indexOf('...loopbackHiddenToolNames(')).toBeGreaterThan(-1);
+    expect(hidden.indexOf('...loopbackHiddenToolNames(')).toBeLessThan(
       hidden.indexOf('agentToolsServer(')
     );
   });

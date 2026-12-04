@@ -284,6 +284,7 @@ export const StreamEventTypeSchema = z
     'permission_denied',
     'model_substituted',
     'project_addons_off',
+    'opencode_helpers_off',
     'work_left_running',
     'work_left_ended',
     'interaction_cancelled',
@@ -1367,6 +1368,8 @@ export const QueuedMessageSchema = z
      * means the row is waiting in line.
      */
     restored: z.boolean().optional(),
+    /** The restored row has exact command input available on the chat history route. */
+    packageCommandRestored: z.literal(true).optional(),
   })
   .openapi('QueuedMessage');
 
@@ -1376,6 +1379,38 @@ export type QueuedMessage = z.infer<typeof QueuedMessageSchema>;
 /** Opaque identity for the current installed command in one workspace. */
 export const PackageCommandReferenceSchema = z.string().regex(/^[a-f0-9]{64}$/u);
 
+const PackageCommandUploadSchema = z
+  .object({
+    filename: z
+      .string()
+      .max(255)
+      .regex(/^[a-f0-9]{8}-[A-Za-z0-9._-]+$/u),
+    digest: PackageCommandReferenceSchema.optional(),
+  })
+  .strict();
+
+/** A workspace upload named and verified when the person sent a command. */
+export const PackageCommandAttachmentSchema = PackageCommandUploadSchema.required();
+
+/** A bounded list of verified uploads the command originally carried. */
+export const PackageCommandAttachmentsSchema = z.array(PackageCommandAttachmentSchema).max(50);
+
+/** A verified upload, identified by its generated filename and original bytes. */
+export type PackageCommandAttachment = z.infer<typeof PackageCommandAttachmentSchema>;
+
+/** Original input for an explicitly chosen command in one chat. */
+export const PackageCommandRetryInputSchema = z
+  .object({
+    content: z.string(),
+    name: z.string().min(1),
+    reference: PackageCommandReferenceSchema,
+    attachments: PackageCommandAttachmentsSchema.optional(),
+  })
+  .openapi('PackageCommandRetryInput');
+
+/** The original input an authenticated person can resubmit. */
+export type PackageCommandRetryInput = z.infer<typeof PackageCommandRetryInputSchema>;
+
 /**
  * An installed command a person's message names (DOR-4440): `typed` when the
  * words start with it, `selected` with the revision the menu listed. It never
@@ -1384,7 +1419,15 @@ export const PackageCommandReferenceSchema = z.string().regex(/^[a-f0-9]{64}$/u)
  */
 export const PackageCommandRequestSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('typed') }).strict(),
-  z.object({ kind: z.literal('selected'), reference: PackageCommandReferenceSchema }).strict(),
+  z
+    .object({
+      kind: z.literal('selected'),
+      reference: PackageCommandReferenceSchema,
+      attachments: z.array(PackageCommandUploadSchema).max(50).optional(),
+      /** Consume this exact restored command draft with the new queue row. */
+      restoredMessageId: z.string().min(1).max(256).optional(),
+    })
+    .strict(),
 ]);
 
 export const SendMessageRequestSchema = z
@@ -3310,6 +3353,7 @@ export const StreamEventSchema = z
       McpSigninRequiredEventSchema,
       McpSigninResolvedEventSchema,
       SessionImageEventSchema,
+      z.strictObject({}), // opencode_helpers_off carries no native data
     ]),
   })
   .openapi('StreamEvent');
@@ -3833,6 +3877,7 @@ export const MessagePartSchema = z.discriminatedUnion('type', [
   PermissionDeniedPartSchema,
   ModelSubstitutedPartSchema,
   ProjectAddonsOffPartSchema,
+  z.object({ type: z.literal('opencode_helpers_off') }).openapi('OpenCodeHelpersOffPart'),
   WorkLeftRunningPartSchema,
   CompactBoundaryPartSchema,
 ]);
@@ -3994,6 +4039,8 @@ export const HistoryReadSchema = z
   .object({
     messages: z.array(HistoryMessageSchema),
     tail: z.boolean().optional(),
+    /** Only for a person's explicit lookup of one accepted command by its message id. */
+    packageCommandRetry: PackageCommandRetryInputSchema.optional(),
     /**
      * How many messages precede the first one here, on a page (`before`) or the
      * newest window (`newest`). Absent means none, or that this is a tail.
@@ -4014,6 +4061,8 @@ export interface HistoryReadQuery {
   since?: string;
   before?: string;
   newest?: boolean;
+  packageCommandMessageId?: string;
+  packageCommandSource?: 'restored';
 }
 
 // === Command Types ===
@@ -4247,7 +4296,7 @@ export const RenameEntryRequestSchema = z
   .openapi('RenameEntryRequest');
 
 /**
- * Request for `POST /api/files/copy` — copy an entry (file or directory,
+ * Request for `POST /api/files/copies` — copy an entry (file or directory,
  * recursively) within a session's working directory. Both `from` and `to` are
  * boundary-validated. Rejects with 404 when `from` is missing, 409 when `to`
  * already exists, and 400 when a directory would be copied into itself.
@@ -5469,7 +5518,7 @@ export const ServerConfigSchema = z
       .object({
         engagedWindowMinutes: z.number().int().openapi({
           description:
-            'How long an agent on the `engaged` response mode keeps answering after it was @mentioned, in minutes. Read-only here: the cockpit states this number in the words it uses to describe the mode, and an operator who changed it would otherwise be shown a sentence that is false. `0` means the window never opens and `engaged` behaves like `mention-only`',
+            'How long an agent on the `engaged` response mode keeps answering after it was @mentioned, in minutes. Read-only here: the app states this number in the words it uses to describe the mode, and an operator who changed it would otherwise be shown a sentence that is false. `0` means the window never opens and `engaged` behaves like `mention-only`',
         }),
         engagedWindowPosts: z.number().int().openapi({
           description:
@@ -5502,21 +5551,21 @@ export const ServerConfigSchema = z
       .optional()
       .openapi({
         description:
-          'The two engaged-window ceilings, so the cockpit can describe the `engaged` response mode with the numbers actually in force (spec `rooms` §9.2), plus the five automatic-reply limits Settings offers (DOR-1430). The five are optional so a client can tell an older server that has no such panel from a server reporting a limit of zero',
+          'The two engaged-window ceilings, so the app can describe the `engaged` response mode with the numbers actually in force (spec `rooms` §9.2), plus the five automatic-reply limits Settings offers (DOR-1430). The five are optional so a client can tell an older server that has no such panel from a server reporting a limit of zero',
       }),
     welcomeBack: z
       .object({
         enabled: z.boolean().openapi({
           description:
-            'Whether agents may post to your team channel when you come back after being away. One of the two fields of this block the cockpit may write',
+            'Whether agents may post to your team channel when you come back after being away. One of the two fields of this block the app may write',
         }),
         offersEnabled: z.boolean().openapi({
           description:
-            'Whether a greeting may also carry a next-step offer. Writable from the cockpit, and on by default: an offer is the one part of a return that costs a model turn, because asking the agent is the only honest way to learn whether it has one, so the switch states that cost and turning it off is never undone by an upgrade or a reset',
+            'Whether a greeting may also carry a next-step offer. Writable from the app, and on by default: an offer is the one part of a return that costs a model turn, because asking the agent is the only honest way to learn whether it has one, so the switch states that cost and turning it off is never undone by an upgrade or a reset',
         }),
         absenceThresholdMinutes: z.number().int().openapi({
           description:
-            'How long you have to be away before coming back counts as a return, in minutes. Read-only here: the cockpit states this number in the sentence describing the switch, and an operator who changed it would otherwise be shown something false about their own install',
+            'How long you have to be away before coming back counts as a return, in minutes. Read-only here: the app states this number in the sentence describing the switch, and an operator who changed it would otherwise be shown something false about their own install',
         }),
         maxPosts: z.number().int().openapi({
           description:
@@ -5584,7 +5633,7 @@ export const ServerConfigSchema = z
         }),
       })
       .optional()
-      .openapi({ description: 'Cockpit UI preferences surfaced to the client' }),
+      .openapi({ description: 'The app’s display preferences, sent to the client' }),
     network: z
       .object({
         extraCaCertsPath: z.string().nullable().openapi({

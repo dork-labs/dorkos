@@ -84,6 +84,7 @@ export {
   type ClaudeAccountEntry,
   type ClaudeAccountsView,
 } from './server-config/use-claude-accounts';
+export { useAccountNamer, type NamedAccount } from './server-config/use-account-namer';
 export {
   cloudCreditsKeys,
   useCloudCredits,

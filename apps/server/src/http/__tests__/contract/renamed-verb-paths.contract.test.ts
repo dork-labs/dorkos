@@ -1,5 +1,5 @@
 /**
- * Contract (DOR-4982, A5): the old verb paths are gone. Each answers the API's
+ * Contract (DOR-4982, A5, and DOR-4978): the old verb paths are gone. Each answers the API's
  * own 404 on the fully composed server with the app's pages served, so none
  * falls through to the page fallback, a catch-all or a proxy with weaker gates.
  * The relay message reads use one name for their id, `messageId`, and a request
@@ -33,6 +33,17 @@ const OLD_PATHS = [
   'POST /api/connectors/connections/c1/remove',
   'POST /api/marketplace/packages/p1/preview',
   'POST /api/sessions/11111111-1111-4111-8111-111111111111/tasks/t1/stop',
+  // The hand routes renamed by DOR-4978.
+  'POST /api/admin/reset/prepare',
+  'POST /api/admin/reset',
+  'POST /api/cloud/seats/s1/release',
+  'POST /api/extensions/notes/forward/pending/p1/decline',
+  'PUT /api/extensions/notes/rooms/r1/threads/e1/read',
+  'POST /api/files/copy',
+  'POST /api/relay/adapters/reload',
+  'POST /api/relay/bindings/b1/test',
+  'POST /api/remote-access/close',
+  'POST /api/sign-in-landings/l1/retry',
 ] as const;
 
 /** Sent from the app's own origin, so the only thing that can refuse is the router. */

@@ -17,6 +17,7 @@ import {
   createProjectConfigActivityWriter,
   setProjectConfigActivity,
 } from '../../services/runtimes/codex/app-server/project-config-activity.js';
+import { setCodexAccountFolderActivity } from '../../services/runtimes/codex/transport/account-folder-notice.js';
 import {
   createSecretFileActivityWriter,
   setSecretFileActivity,
@@ -41,25 +42,9 @@ import {
 import { createMcpRevocationWatch } from '../../services/mesh/mcp-revocation.js';
 import { warmMcpOAuthTokens } from '../../services/mesh/warm-mcp-oauth-tokens.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
-import { visibleRoomsForCaller } from '../../services/rooms/visible-rooms-for-caller.js';
-import {
-  mergeSessionMcpServers,
-  toSdkMcpServers,
-} from '../../services/runtimes/claude-code/mcp-server-config.js';
-import { homeOf, resolveAgentHome } from '../../services/core/agent-identity/index.js';
-import { createDorkOsToolServer } from '../../services/runtimes/claude-code/mcp-tools/index.js';
-import { createTaskToolReach } from '../agent-tool-reach/task-tool-reach.js';
-import { createCoreToolReach } from '../agent-tool-reach/core-tool-reach.js';
-import { createRelayToolReach } from '../agent-tool-reach/relay-tool-reach.js';
-import { createMeshToolReach } from '../agent-tool-reach/mesh-tool-reach.js';
-import { createBuilderToolReach } from '../agent-tool-reach/builder-tool-reach.js';
-import { createAccountToolReach } from '../agent-tool-reach/account-tool-reach.js';
 import { configManager } from '../../services/core/config-manager.js';
-import type { McpServerFactory } from '../../routes/mcp.js';
-import { broadcastExtensionReloaded } from '../../routes/extensions.js';
-import { resolveToolVisibilityFor } from '../../services/runtimes/shared/permission-tool-filter.js';
-import { createExternalMcpServer, externalMcpCallerFacts } from '../../services/core/mcp-server.js';
 import type { HonoApiDeps } from '../../http/hono-api.js';
+import { wireMcpToolSurfaces } from '../agent-tool-reach/mcp-tool-surfaces.js';
 import { startTasks } from '../tasks.js';
 import {
   startSkillsWatcher,
@@ -115,9 +100,6 @@ export async function wireMcpTasksAndSkills(refs: ServerRefs, built: WireMcpTask
     dorkHome,
     PORT,
     approvalService,
-    roomBridges,
-    notifyDm,
-    roomService,
     connectorSignedIngress,
     docChannelHttp,
     docChannelMetrics,
@@ -166,6 +148,15 @@ export async function wireMcpTasksAndSkills(refs: ServerRefs, built: WireMcpTask
   setRepoConfigActivity(createRepoConfigActivityWriter(activityService));
   // A folder's own Codex settings that loaded at Full, by name (DOR-4408).
   setProjectConfigActivity(createProjectConfigActivityWriter(activityService));
+  setCodexAccountFolderActivity((summary) => {
+    void activityService.emit({
+      actorType: 'system',
+      actorLabel: 'DorkOS',
+      category: 'system',
+      eventType: 'codex_account_folder.nested',
+      summary,
+    });
+  });
   // A secret file that appeared during a Codex turn on macOS, by path (DOR-4358).
   setSecretFileActivity(createSecretFileActivityWriter(activityService));
   // OpenCode restarted because a folder gained its own plugins in a turn (DOR-4412).
@@ -292,108 +283,7 @@ export async function wireMcpTasksAndSkills(refs: ServerRefs, built: WireMcpTask
       runtime.setManagedMcpServers?.(refs.agentMcpServerService);
     }
   }
-  if (refs.claudeRuntime) {
-    refs.mcpToolDeps = {
-      transcriptReader: refs.claudeRuntime.getTranscriptReader(),
-      defaultCwd: env.DORKOS_DEFAULT_CWD ?? process.cwd(),
-      // Where `tasks_create` writes a global schedule's SKILL.md. Not optional:
-      // a create that cannot find the skills root writes a row with no file
-      // behind it, which is the orphan DOR-1568 closed.
-      dorkHome,
-      runtimeRegistry,
-      activityService,
-      // The approval primitive the in-session hold (DOR-939) waits on, so a fresh
-      // destructive capability call holds inline and resumes on the operator's yes.
-      approvals: approvalService,
-      ...(refs.taskStore && { taskStore: refs.taskStore }),
-      // What the tasks tools reach in other domains, handed in (C9a).
-      ...(refs.taskStore && { tasksReach: createTaskToolReach() }),
-      // What `get_session_count` and `get_agent` read in other domains (C9b).
-      coreReach: createCoreToolReach(),
-      // What the chat-connection tools read in other domains (C9b).
-      relayReach: createRelayToolReach(),
-      // What the agent directory tools read in other domains (C9b).
-      meshReach: createMeshToolReach(),
-      // What create_extension reads in other domains: the deny helpers among them (C9b).
-      extensionsReach: createBuilderToolReach(),
-      // What update_agent_execution reaches to propose an agent's account (DOR-3591).
-      accountReach: createAccountToolReach(),
-      // A getter, not the registrar: these deps are assembled ~120 lines before
-      // `TaskRegistrar` is constructed, so the value read here would be
-      // `undefined` for the life of the process — which is exactly why the task
-      // MCP tools used to write rows the scheduler never heard about
-      // (DOR-1493). Read at call time, by which point it exists.
-      resolveTaskRegistrar: () => refs.taskRegistrar ?? null,
-      // Read at call time for the same reason: the scheduler is built later.
-      nextRunOf: (taskId) => refs.schedulerService?.getNextRun(taskId) ?? null,
-      ...(refs.relayCore && { relayCore: refs.relayCore }),
-      ...(refs.adapterManager && { adapterManager: refs.adapterManager }),
-      ...(refs.adapterManager && { bindingStore: refs.adapterManager.getBindingStore() }),
-      ...(refs.adapterManager && { bindingRouter: refs.adapterManager.getBindingRouter() }),
-      bridgeStore: roomBridges,
-      ...(refs.traceStore && { traceStore: refs.traceStore }),
-      ...(refs.meshCore && { meshCore: refs.meshCore }),
-      // `create_extension`, `reload_extensions`, `test_extension` and the rest:
-      // without it an agent gets only `get_extension_api` in a chat, and every
-      // extension tool on `/mcp` answers that the system is not available, so
-      // no agent can build a mini app.
-      ...(refs.extensionManager && { extensionManager: refs.extensionManager }),
-      // What a reload tells every open app, so it loads the new bundle.
-      announceExtensionsReloaded: broadcastExtensionReloaded,
-      // The DorkOS-DM fallback, hoisted above so the notification pipeline's
-      // relay channel shares this one seam rather than building a second.
-      ...(notifyDm && { notifyDm }),
-      // What the two sidebar-section capabilities check a room reference against
-      // before they store one (DOR-2055). Scoped to the CALLER, resolved per
-      // call, and failing closed — all three decisions live in the named unit,
-      // with `rooms/__tests__/visible-rooms-for-caller.test.ts` driving it
-      // against a real `RoomService`. It is a unit rather than a closure here
-      // precisely so something executes it: as three lines of wiring, reverting
-      // the caller resolution to the owner's left 712 tests green.
-      listVisibleRooms: (caller) => visibleRoomsForCaller(roomService, caller),
-    };
-    refs.claudeRuntime.setMcpServerFactory((session, sessionId, launch) =>
-      // Managed servers first and `dorkos` last so it can never be shadowed —
-      // the ordering guarantee lives in `mergeSessionMcpServers`
-      // (spec `mcp-server-management` §6).
-      mergeSessionMcpServers({
-        // The agent's ENABLED managed servers, injected inline so no `.mcp.json`
-        // is written. Keyed on the agent the session acts as — its own folder
-        // even when it stands in a room worktree (DOR-2091) — so a non-agent or
-        // refused session has no manifest and contributes nothing.
-        managed: (() => {
-          // None while the agent's own file waits for a person (DOR-3068).
-          if (launch?.withholdAgentServers) return {};
-          const agentDir = launch?.identity
-            ? homeOf(launch.identity)
-            : homeOf(resolveAgentHome(session.cwd));
-          return agentDir && refs.agentMcpServerService
-            ? toSdkMcpServers(refs.agentMcpServerService.injectableServersForCwd(agentDir))
-            : {};
-        })(),
-        // `marketplaceMcpDeps` is populated later in boot (the relay-enabled
-        // marketplace-wiring block). This factory closure runs per query, so it
-        // reads the captured binding lazily — by the time any session dispatches
-        // a turn, it is either populated or intentionally undefined (marketplace
-        // disabled), in which case the in-session marketplace tools are omitted.
-        dorkos: createDorkOsToolServer(
-          refs.mcpToolDeps!,
-          session,
-          sessionId,
-          refs.marketplaceMcpDeps,
-          refs.capabilityRegistry,
-          launch?.hiddenToolNames,
-          // Whose identity the tools act as, as the launch resolved it — the
-          // agent a room worktree belongs to, not the worktree (DOR-2091).
-          launch?.identity,
-          // Whether the connector tools are listed, from facts that hold for
-          // the whole session, so a staged warm-up and the turn after it list
-          // the same tools (DOR-2685).
-          launch?.connectorTools
-        ),
-      })
-    );
-  }
+  const mcpServerFactory = wireMcpToolSurfaces(refs, built);
 
   // `/mcp` is always served — `requireMcpEnabled` answers the disabled case with
   // a clean 503. The routes, their gates and the transport are on the Hono
@@ -407,35 +297,6 @@ export async function wireMcpTasksAndSkills(refs: ServerRefs, built: WireMcpTask
     : configManager.get('auth')?.enabled
       ? 'auth: login gate + per-user keys'
       : 'auth: local token (read-only tools tokenless)';
-  const mcpServerFactory: McpServerFactory = async (caller) => {
-    if (!refs.claudeRuntime || !refs.mcpToolDeps) {
-      throw new Error(
-        'ClaudeCodeRuntime not available — external MCP server cannot handle requests'
-      );
-    }
-    // The server is rebuilt per request, so who is calling — the agent that
-    // presented a token, the person the auth middleware verified, or neither
-    // — is captured by the capability tool handlers it registers.
-    //
-    // What a Blocked permission hides from this caller (spec
-    // `agent-permissions` D15): its own settings when it identified itself,
-    // the install's defaults when it did not.
-    // And what this caller's level refuses (member-checks §7.4), for the facts its calls carry.
-    const visibility = await resolveToolVisibilityFor(
-      caller.identity?.agentPath,
-      { inactive: Boolean(caller.identity?.inactive) },
-      externalMcpCallerFacts(caller)
-    );
-    return createExternalMcpServer(
-      refs.mcpToolDeps,
-      refs.marketplaceMcpDeps,
-      refs.capabilityRegistry,
-      caller.identity,
-      caller,
-      caller.agentIdentityPresented,
-      visibility.hiddenToolNames
-    );
-  };
   logger.info(`[MCP] External MCP server mounted at /mcp (stateless, ${mcpAuthMode})`);
 
   // `deps` is what the route groups read (`http/hono-api.ts`), each set where

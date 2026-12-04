@@ -12,12 +12,15 @@ it('holds the selected revision and uploaded files until acceptance without clea
   store.updateSession(id, { input: text + ' Jones' });
   const clearFiles = vi.fn();
   const attempt = prepareInstalledCommandSend(id, text + ' Jones', async (content, files) => {
-    files?.('Read greeting.txt', clearFiles);
+    files?.(['f341d9d1-greeting.txt'], clearFiles);
     return content;
   })!;
   expect(await attempt.transform!(text + ' Jones')).toBe(text + ' Jones');
-  expect(attempt.choice).toEqual({ kind: 'selected', reference: choice.reference });
-  expect(attempt.context('Current turn')).toBe('Current turn\n\nRead greeting.txt');
+  expect(attempt.choice).toEqual({
+    kind: 'selected',
+    reference: choice.reference,
+    attachments: [{ filename: 'f341d9d1-greeting.txt' }],
+  });
   expect(clearFiles).not.toHaveBeenCalled();
   const replacement = { ...choice, reference: 'b'.repeat(64) };
   store.updateSession(id, { packageCommand: replacement });

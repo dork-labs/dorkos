@@ -36,27 +36,30 @@ const rootsFor = (cwd: string) => ({
   agentHomes: [],
 });
 
-function render(cwd: string, mode = 'acceptEdits', writable: string[] = []) {
+async function render(cwd: string, mode = 'acceptEdits', writable: string[] = []) {
   const policy = { roots: rootsFor(cwd), writable };
   fs.mkdirSync(policy.roots.home, { recursive: true });
   fs.mkdirSync(policy.roots.data, { recursive: true });
-  const config = codexProtectedConfig(cwd, policy, { permissionMode: mode });
+  const config = await codexProtectedConfig(cwd, policy, { permissionMode: mode });
   const profiles = config.permissions as Record<string, { filesystem: Record<string, string> }>;
   return profiles[codexPermissionProfile({ permissionMode: mode })]!.filesystem;
 }
 
 // Explicit literal restrictions survive an ancestor's broader writable temporary root.
 describe('Codex git metadata below Full (DOR-4485)', () => {
-  it.each(['default', 'acceptEdits'])('keeps an existing .git directory readable at %s', (mode) => {
-    const cwd = path.join(root, 'project');
-    fs.mkdirSync(path.join(cwd, '.git'), { recursive: true });
-    const files = render(cwd, mode);
-    expect(files[key(path.join(cwd, '.git'))]).toBe('read');
-    expect(files[key(path.join(root, 'data', 'host.key'))]).toBe('deny');
-    expect(files[cwd]).not.toBe('read');
-  });
+  it.each(['default', 'acceptEdits'])(
+    'keeps an existing .git directory readable at %s',
+    async (mode) => {
+      const cwd = path.join(root, 'project');
+      fs.mkdirSync(path.join(cwd, '.git'), { recursive: true });
+      const files = await render(cwd, mode);
+      expect(files[key(path.join(cwd, '.git'))]).toBe('read');
+      expect(files[key(path.join(root, 'data', 'host.key'))]).toBe('deny');
+      expect(files[cwd]).not.toBe('read');
+    }
+  );
 
-  it('protects the worktree pointer, its git directory and the shared common directory from a subfolder', () => {
+  it('protects the worktree pointer, its git directory and the shared common directory from a subfolder', async () => {
     const main = path.join(root, 'main');
     const tree = path.join(root, 'tree');
     fs.mkdirSync(main);
@@ -78,30 +81,30 @@ describe('Codex git metadata below Full (DOR-4485)', () => {
     fs.mkdirSync(cwd);
     const pointer = path.join(tree, '.git');
     const gitDir = fs.readFileSync(pointer, 'utf8').trim().slice('gitdir: '.length);
-    const files = render(cwd);
+    const files = await render(cwd);
     for (const target of [pointer, gitDir, path.join(main, '.git')]) {
       expect(files[key(target)], target).toBe('read');
     }
   });
 
-  it('protects existing metadata in an additional writable folder too', () => {
+  it('protects existing metadata in an additional writable folder too', async () => {
     const cwd = path.join(root, 'desk');
     const grant = path.join(root, 'grant');
     fs.mkdirSync(cwd);
     fs.mkdirSync(path.join(grant, '.git'), { recursive: true });
-    const files = render(cwd, 'acceptEdits', [grant]);
+    const files = await render(cwd, 'acceptEdits', [grant]);
     expect(files[key(path.join(grant, '.git'))]).toBe('read');
     expect(files[grant]).not.toBe('read');
     expect(files[cwd]).not.toBe('read');
   });
 
-  it('protects both a temporary folder alias and its canonical spelling', () => {
+  it('protects both a temporary folder alias and its canonical spelling', async () => {
     const real = path.join(root, 'real');
     const alias = path.join(root, 'alias');
     fs.mkdirSync(path.join(real, '.git', 'x'), { recursive: true });
     fs.writeFileSync(path.join(real, '.git', 'x', '.credentials.json'), 'made-up');
     fs.symlinkSync(real, alias, process.platform === 'win32' ? 'junction' : 'dir');
-    const files = render(alias);
+    const files = await render(alias);
     expect(files[key(path.join(alias, '.git'))]).toBe('read');
     expect(files[key(path.join(real, '.git'))]).toBe('read');
     // On macOS the deep rule names each match exactly (DOR-4358).
@@ -117,22 +120,22 @@ describe('Codex git metadata below Full (DOR-4485)', () => {
       ).toBe('deny');
   });
 
-  it('does not reopen metadata underneath a protected secret folder', () => {
+  it('does not reopen metadata underneath a protected secret folder', async () => {
     const cwd = path.join(root, 'desk');
     const secret = path.join(root, 'home', '.ssh');
     const grant = path.join(secret, 'repository');
     fs.mkdirSync(cwd);
     fs.mkdirSync(path.join(grant, '.git'), { recursive: true });
     if (process.platform === 'linux') {
-      expect(() => render(cwd, 'acceptEdits', [grant])).toThrow(/Choose another folder/);
+      await expect(render(cwd, 'acceptEdits', [grant])).rejects.toThrow(/Choose another folder/);
     } else {
-      const files = render(cwd, 'acceptEdits', [grant]);
+      const files = await render(cwd, 'acceptEdits', [grant]);
       expect(files[key(secret)]).toBe('deny');
       expect(files[key(path.join(grant, '.git'))]).toBe('deny');
     }
   });
 
-  it('starts at Full on Linux where Git files inside a protected folder refuse below it', () => {
+  it('starts at Full on Linux where Git files inside a protected folder refuse below it', async () => {
     const cwd = path.join(root, 'desk');
     const grant = path.join(root, 'home', '.ssh', 'repository');
     fs.mkdirSync(cwd);
@@ -140,8 +143,8 @@ describe('Codex git metadata below Full (DOR-4485)', () => {
     const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
     Object.defineProperty(process, 'platform', { value: 'linux' });
     try {
-      expect(() => render(cwd, 'default', [grant])).toThrow(/protected folder on Linux/);
-      expect(render(cwd, 'bypassPermissions', [grant])[':root']).toBe('write');
+      await expect(render(cwd, 'default', [grant])).rejects.toThrow(/protected folder on Linux/);
+      expect((await render(cwd, 'bypassPermissions', [grant]))[':root']).toBe('write');
     } finally {
       Object.defineProperty(process, 'platform', platform);
     }
@@ -174,11 +177,11 @@ describe('Codex git metadata below Full (DOR-4485)', () => {
     expect(mac[key(path.join(grant, '.git'))]).toBe('deny');
   });
 
-  it('keeps a .git file that is not a pointer read-only and starts', () => {
+  it('keeps a .git file that is not a pointer read-only and starts', async () => {
     const cwd = path.join(root, 'project');
     fs.mkdirSync(cwd);
     fs.writeFileSync(path.join(cwd, '.git'), 'not a git pointer');
-    expect(render(cwd)[key(path.join(cwd, '.git'))]).toBe('read');
+    expect((await render(cwd))[key(path.join(cwd, '.git'))]).toBe('read');
   });
 
   it.each([
@@ -187,27 +190,30 @@ describe('Codex git metadata below Full (DOR-4485)', () => {
     '{client}',
     // Windows cannot create names containing these characters.
     ...(process.platform === 'win32' ? [] : ['client*', 'client?']),
-  ])('protects metadata in a folder Codex would read as a pattern at every level: %s', (name) => {
-    const cwd = path.join(root, name);
-    fs.mkdirSync(path.join(cwd, '.git'), { recursive: true });
-    // Every glob character becomes a one-character class; a lone `]` is plain.
-    const escaped = key(cwd).replace(/[*?[{}]/g, (char) => `[${char}]`);
-    for (const mode of MODES) {
-      // Linux below Full can't match an escaped glob as written, so it refuses there (DOR-4542).
-      if (process.platform === 'linux' && mode !== 'bypassPermissions') {
-        expect(() => render(cwd, mode)).toThrow(/needs Full/);
-        continue;
+  ])(
+    'protects metadata in a folder Codex would read as a pattern at every level: %s',
+    async (name) => {
+      const cwd = path.join(root, name);
+      fs.mkdirSync(path.join(cwd, '.git'), { recursive: true });
+      // Every glob character becomes a one-character class; a lone `]` is plain.
+      const escaped = key(cwd).replace(/[*?[{}]/g, (char) => `[${char}]`);
+      for (const mode of MODES) {
+        // Linux below Full can't match an escaped glob as written, so it refuses there (DOR-4542).
+        if (process.platform === 'linux' && mode !== 'bypassPermissions') {
+          await expect(render(cwd, mode)).rejects.toThrow(/needs Full/);
+          continue;
+        }
+        const files = await render(cwd, mode);
+        // An exact path with glob characters takes the scoped spelling Codex reads as written.
+        expect(files[key(path.join(cwd, '.git'))]).toEqual(
+          mode === 'bypassPermissions' ? undefined : { '.': 'read' }
+        );
+        expect(files[`${escaped}/**/.credentials*`]).toBe('deny');
+        expect(files[`${escaped}/.git/**/.credentials*`]).toBe('deny');
+        expect(files[`${key(cwd)}/**/.credentials*`]).toBeUndefined();
       }
-      const files = render(cwd, mode);
-      // An exact path with glob characters takes the scoped spelling Codex reads as written.
-      expect(files[key(path.join(cwd, '.git'))]).toEqual(
-        mode === 'bypassPermissions' ? undefined : { '.': 'read' }
-      );
-      expect(files[`${escaped}/**/.credentials*`]).toBe('deny');
-      expect(files[`${escaped}/.git/**/.credentials*`]).toBe('deny');
-      expect(files[`${key(cwd)}/**/.credentials*`]).toBeUndefined();
     }
-  });
+  );
 
   // Pinned on every platform, so a Mac run covers the Linux rule too.
   it('refuses a glob over a pattern-character path only for Linux below Full', () => {
@@ -218,7 +224,7 @@ describe('Codex git metadata below Full (DOR-4485)', () => {
 
   it.skipIf(process.platform === 'win32')(
     'refuses a folder with a backslash at every level, and not its look-alike',
-    () => {
+    async () => {
       // Codex reads a backslash in a glob as an escape: `a\b/**/.env` would guard `ab`.
       const cwd = path.join(root, 'a\\b');
       const lookalike = path.join(root, 'ab');
@@ -230,15 +236,15 @@ describe('Codex git metadata below Full (DOR-4485)', () => {
           ? explicitDenyKeys(`${key(lookalike)}/.env`, false)![0]!
           : `${key(lookalike)}/**/.env`;
       for (const mode of MODES) {
-        expect(() => render(cwd, mode)).toThrow(
+        await expect(render(cwd, mode)).rejects.toThrow(
           'Codex can’t protect a folder with a backslash in its path. Choose another folder.'
         );
-        expect(render(lookalike, mode)[guard]).toBe('deny');
+        expect((await render(lookalike, mode))[guard]).toBe('deny');
       }
     }
   );
 
-  it('on Linux, refuses a folder Codex would read as a pattern below Full only', () => {
+  it('on Linux, refuses a folder Codex would read as a pattern below Full only', async () => {
     const cwd = path.join(root, 'site [old]');
     const plain = path.join(root, 'plain');
     for (const dir of [cwd, plain]) fs.mkdirSync(path.join(dir, '.git'), { recursive: true });
@@ -246,21 +252,21 @@ describe('Codex git metadata below Full (DOR-4485)', () => {
     Object.defineProperty(process, 'platform', { value: 'linux' });
     try {
       for (const mode of ['default', 'acceptEdits'])
-        expect(() => render(cwd, mode)).toThrow(
+        await expect(render(cwd, mode)).rejects.toThrow(
           'On Linux, Codex needs Full for a folder with * ? [ ] { } in its path.'
         );
-      expect(render(cwd, 'bypassPermissions')[':root']).toBe('write');
-      expect(render(plain, 'acceptEdits')[key(path.join(plain, '.git'))]).toBe('read');
+      expect((await render(cwd, 'bypassPermissions'))[':root']).toBe('write');
+      expect((await render(plain, 'acceptEdits'))[key(path.join(plain, '.git'))]).toBe('read');
       // Without a repository: the folder's own secret globs refuse alone.
       const bare = path.join(root, 'bare [old]');
       fs.mkdirSync(bare);
-      expect(() => render(bare, 'default')).toThrow(/needs Full/);
+      await expect(render(bare, 'default')).rejects.toThrow(/needs Full/);
     } finally {
       Object.defineProperty(process, 'platform', platform);
     }
   });
 
-  it('starts a worktree whose git folder is gone at every level, keeping its pointer read-only', () => {
+  it('starts a worktree whose git folder is gone at every level, keeping its pointer read-only', async () => {
     const cwd = path.join(root, 'tree');
     fs.mkdirSync(cwd);
     const pointer = path.join(cwd, '.git');
@@ -268,7 +274,7 @@ describe('Codex git metadata below Full (DOR-4485)', () => {
     const gone = path.join(path.parse(root).root, `dor-4542-gone-${path.basename(root)}`, 'tree');
     fs.writeFileSync(pointer, `gitdir: ${gone}\n`);
     for (const mode of MODES) {
-      const files = render(cwd, mode);
+      const files = await render(cwd, mode);
       expect(files[key(pointer)]).toBe(mode === 'bypassPermissions' ? undefined : 'read');
       expect(files[key(gone)]).toBeUndefined();
     }
@@ -276,60 +282,60 @@ describe('Codex git metadata below Full (DOR-4485)', () => {
     // takes, protects the restored git folder too.
     const restored = path.join(root, 'main', '.git', 'worktrees', 'tree');
     fs.writeFileSync(pointer, `gitdir: ${restored}\n`);
-    expect(render(cwd, 'default')[key(restored)]).toBeUndefined();
+    expect((await render(cwd, 'default'))[key(restored)]).toBeUndefined();
     fs.mkdirSync(restored, { recursive: true });
-    expect(render(cwd, 'default')[key(restored)]).toBe('read');
+    expect((await render(cwd, 'default'))[key(restored)]).toBe('read');
   });
 
-  it('refuses at Edit only a worktree whose missing git folder this chat could create', () => {
+  it('refuses at Edit only a worktree whose missing git folder this chat could create', async () => {
     const cwd = path.join(root, 'tree');
     fs.mkdirSync(cwd);
     fs.writeFileSync(path.join(cwd, '.git'), 'gitdir: ./restorable\n');
-    expect(() => render(cwd, 'acceptEdits')).toThrow(
+    await expect(render(cwd, 'acceptEdits')).rejects.toThrow(
       'This worktree’s Git folder is missing. Repair the worktree, or choose another folder.'
     );
     for (const mode of ['default', 'bypassPermissions'])
-      expect(() => render(cwd, mode)).not.toThrow();
+      await expect(render(cwd, mode)).resolves.toBeDefined();
     // A missing folder outside every writable folder can't be made by a command.
     expect(() =>
       gitMetadataReadRules([cwd], rootsFor(cwd), { writable: [path.join(root, 'other')] })
     ).not.toThrow();
   });
 
-  it.each(MODES)('still refuses a folder inside a .git folder at %s', (mode) => {
+  it.each(MODES)('still refuses a folder inside a .git folder at %s', async (mode) => {
     const cwd = path.join(root, 'project', '.git', 'worktrees', 'side');
     fs.mkdirSync(cwd, { recursive: true });
-    expect(() => render(cwd, mode)).toThrow(INSIDE_GIT);
+    await expect(render(cwd, mode)).rejects.toThrow(INSIDE_GIT);
   });
 
-  it('protects a git pointer target without a worktree common-directory marker', () => {
+  it('protects a git pointer target without a worktree common-directory marker', async () => {
     const cwd = path.join(root, 'submodule');
     const metadata = path.join(root, 'module-data');
     fs.mkdirSync(cwd);
     fs.mkdirSync(metadata);
     fs.writeFileSync(path.join(cwd, '.git'), 'gitdir: ../module-data\n');
-    const files = render(cwd);
+    const files = await render(cwd);
     expect(files[key(path.join(cwd, '.git'))]).toBe('read');
     expect(files[key(metadata)]).toBe('read');
   });
 
-  it('refuses a common-directory marker that exists but cannot be read as a file', () => {
+  it('refuses a common-directory marker that exists but cannot be read as a file', async () => {
     const cwd = path.join(root, 'tree');
     const metadata = path.join(root, 'metadata');
     fs.mkdirSync(cwd);
     fs.mkdirSync(path.join(metadata, 'commondir'), { recursive: true });
     fs.writeFileSync(path.join(cwd, '.git'), 'gitdir: ../metadata\n');
-    expect(() => render(cwd)).toThrow(
+    await expect(render(cwd)).rejects.toThrow(
       'Codex can’t read this folder’s Git files. Choose another folder.'
     );
   });
 
-  it('leaves Full git writes and a non-repository folder alone', () => {
+  it('leaves Full git writes and a non-repository folder alone', async () => {
     const cwd = path.join(root, 'project');
     fs.mkdirSync(cwd);
-    expect(render(cwd)[path.join(cwd, '.git')]).toBeUndefined();
+    expect((await render(cwd))[path.join(cwd, '.git')]).toBeUndefined();
     fs.mkdirSync(path.join(cwd, '.git'));
-    const full = render(cwd, 'bypassPermissions');
+    const full = await render(cwd, 'bypassPermissions');
     expect(full[key(path.join(cwd, '.git'))]).not.toBe('read');
     expect(full[':root']).toBe('write');
     expect(full[key(path.join(root, 'data', 'host.key'))]).toBe('deny');

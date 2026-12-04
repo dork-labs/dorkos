@@ -29,6 +29,7 @@ _openapi:
           conversation its runtime keeps inside the room's files), or because
           the account the new session would run on may not work in its folder's
           project (`account_not_allowed_here`, with `project` and `accountId`),
+          or because the open session's account is out of usage (`conflict`),
           and nothing was started. An id this server does not know is a `404
           SESSION_NOT_FOUND` and starts nothing, unless the body sends `create:
           true`, which starts a new session under that id (and is harmless on

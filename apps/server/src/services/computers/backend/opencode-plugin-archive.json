@@ -1,0 +1,8 @@
+{
+  "version": "1.19.0",
+  "target": "linux-arm64-glibc",
+  "filename": "opencode-plugin-1.19.0-linux-arm64.tar.gz",
+  "lockSha256": "7c89a643205e87c149896448896c654fbb2d6534922e123f866aadfbf515b2e7",
+  "bytes": 10467249,
+  "sha256": "8019c208e1b5bd96c9a2967f1d0671d590cbe872dfee91c7e3d3deaa6c29e6eb"
+}

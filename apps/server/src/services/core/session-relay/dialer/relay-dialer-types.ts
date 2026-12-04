@@ -17,6 +17,7 @@ import type { RelayHomeRefusal } from './relay-backoff.js';
 import type { RelayLinkState } from '../relay-presence.js';
 import type { ComputerReportSource } from '../wire-clients/status-reporter.js';
 import type { AgentComputerReadServer } from '../agent-computer-server.js';
+import type { AgentSyncServer } from '../agent-sync/agent-sync-server.js';
 
 /** The few things the dialer needs from a WebSocket, so tests can stand in for one. */
 export interface RelaySocket {
@@ -72,6 +73,11 @@ export interface RelayDialerDeps {
    * `hello` only on such a pin. None, no reads.
    */
   reads?: AgentComputerReadServer;
+  /**
+   * Keeps an agent-computer pin's copies of its agents' facts (step W11);
+   * named in `hello` only on such a pin. None, no copies.
+   */
+  agents?: Pick<AgentSyncServer, 'features' | 'handle'>;
   /** Open a WebSocket to `url` with these headers. */
   connect: (url: string, headers: Record<string, string>) => RelaySocket;
   /** The clock; injectable for tests. */

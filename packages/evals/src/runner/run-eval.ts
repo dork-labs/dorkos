@@ -35,13 +35,14 @@ import type {
 import { emptyApprovalLog } from '../types.js';
 import { ApprovalDriver, unansweredPromptWatcher } from './approval-driver.js';
 import { resolveClaudeConfigPin } from './claude-config.js';
-import { createSandbox, type Sandbox } from './sandbox.js';
-import { onInterrupt } from './interrupt.js';
+import { ownEvalServer } from './eval-server.js';
 import {
-  startInProcessServer,
   startChildProcessServer,
+  startInProcessServer,
   type HarnessServer,
 } from './harness-server.js';
+import { createSandbox, type Sandbox } from './sandbox.js';
+import { onInterrupt } from './interrupt.js';
 import type { IsolationLauncher } from './isolation/index.js';
 import { driveConversation, driveWidgetAction, DriveError, type TurnOutcome } from './drive.js';
 import { BudgetTracker, evalCostSignal, evalCostUsd } from './budget.js';
@@ -224,43 +225,37 @@ async function resolveCredentialFor(
   return credential ? { credential } : {};
 }
 
-/**
- * Boot the harness server for `tier`: in-process for `test-mode`, else the
- * credentialed child-process server (whose credential prerequisite the caller
- * has already checked via {@link credentialGateError}).
- *
- * @param tier - The runtime tier.
- * @param dorkHome - The sandbox `DORK_HOME`.
- * @param opts - The controlled Claude config dir, the model, the credential env,
- *   and the case's own server env.
- * @returns The running {@link HarnessServer}.
- */
-function bootServerForTier(
-  tier: RuntimeTier,
-  dorkHome: string,
-  opts: {
-    claudeConfigDir?: string;
-    model?: string;
-    runtime?: EvalRuntime;
-    provider?: string;
-    openCodeBinaryPath?: string;
-    credentialEnv?: Record<string, string>;
-    env?: Record<string, string>;
-    launcher?: IsolationLauncher;
-  }
+/** Seed the sandbox before booting the tier selected by the caller's credential gate. */
+async function bootServerForTier(
+  evalCase: EvalCase,
+  opts: RunEvalOptions,
+  sandbox: Sandbox,
+  credential: ModelCredential | undefined,
+  signal: AbortSignal
 ): Promise<HarnessServer> {
-  if (tier === 'test-mode') return startInProcessServer({ dorkHome });
+  await evalCase.seed?.(sandbox);
+  signal.throwIfAborted();
+  const { dorkHome } = sandbox;
+  if (opts.tier === 'test-mode') return startInProcessServer({ dorkHome });
+
+  const pin = await resolveClaudeConfigPin({
+    claudeConfigDir: sandbox.claudeConfigDir,
+    credentialIsPortable: credential?.portable ?? false,
+  });
+  signal.throwIfAborted();
+  const localOpenCode =
+    opts.runtime === 'opencode' && (!opts.launcher || opts.launcher.id === 'child-process');
   return startChildProcessServer({
     dorkHome,
-    ...(opts.claudeConfigDir !== undefined ? { claudeConfigDir: opts.claudeConfigDir } : {}),
-    model: opts.model,
+    ...(pin.pinned ? { claudeConfigDir: pin.configDir } : {}),
+    model: evalCase.model ?? opts.model,
     ...(opts.runtime ? { runtime: opts.runtime } : {}),
     ...(opts.provider ? { provider: opts.provider } : {}),
     ...(opts.openCodeBinaryPath ? { openCodeBinaryPath: opts.openCodeBinaryPath } : {}),
-    // The credential env goes FIRST so a case's own `serverEnv` stays the last
-    // word on everything else, exactly as before.
-    env: { ...opts.credentialEnv, ...opts.env },
+    // An explicit case override takes precedence over the credential environment.
+    env: { ...credential?.env, ...evalCase.serverEnv },
     ...(opts.launcher ? { launcher: opts.launcher } : {}),
+    ...(localOpenCode ? { signal } : {}),
   });
 }
 
@@ -373,7 +368,6 @@ export async function runEval(evalCase: EvalCase, opts: RunEvalOptions): Promise
   // a case lays down before the boot is what DECIDES which runtime serves its
   // turns — a rooms case's seeded agent manifest is the whole of DOR-2207.
   const sandbox = await createSandbox(opts.runtime ? { runtime: opts.runtime } : {});
-  let server: HarnessServer | undefined;
   let frames: SseFrame[] = [];
   let room: RoomFacts | undefined;
   let sessionId: string = randomUUID();
@@ -393,43 +387,13 @@ export async function runEval(evalCase: EvalCase, opts: RunEvalOptions): Promise
   // the eval may have spent money, whether or not it ever reports a cost.
   let turnAttempted = false;
 
-  // Ctrl-C mid-run must not leave a container running or a sandbox on disk. The
-  // handler disposes UNCONDITIONALLY (an interrupt is not a failure to debug).
-  const releaseInterrupt = onInterrupt(async () => {
-    await server?.dispose({ failed: false });
-    await sandbox.cleanup({ failed: false });
-  });
+  const owner = ownEvalServer(sandbox, (signal) =>
+    bootServerForTier(evalCase, opts, sandbox, credential, signal)
+  );
+  const releaseInterrupt = onInterrupt(owner.interrupt);
 
   try {
-    // Seed the sandbox BEFORE the server boots or any turn runs — a case that
-    // needs pre-existing on-disk state (e.g. the newborn agent the interview
-    // eval rewrites the soul of) installs it here into the fresh sandbox.
-    await evalCase.seed?.(sandbox);
-
-    // Decide the USER-level Claude configuration this turn is measured under,
-    // before the server that will read it boots. `test-mode` never spawns the
-    // `claude` binary, so it neither needs the pin nor should have a sign-in
-    // copied into its sandbox for nothing.
-    const configPin =
-      opts.tier === 'test-mode'
-        ? undefined
-        : await resolveClaudeConfigPin({
-            claudeConfigDir: sandbox.claudeConfigDir,
-            credentialIsPortable: credential?.portable ?? false,
-          });
-
-    server = await bootServerForTier(opts.tier, sandbox.dorkHome, {
-      ...(configPin?.pinned ? { claudeConfigDir: configPin.configDir } : {}),
-      // A case may pin its OWN model (the terminal-failure case needs an
-      // unreachable one) without moving the rest of the run off the pin.
-      model: evalCase.model ?? opts.model,
-      ...(opts.runtime ? { runtime: opts.runtime } : {}),
-      ...(opts.provider ? { provider: opts.provider } : {}),
-      ...(opts.openCodeBinaryPath ? { openCodeBinaryPath: opts.openCodeBinaryPath } : {}),
-      ...(credential ? { credentialEnv: credential.env } : {}),
-      ...(evalCase.serverEnv ? { env: evalCase.serverEnv } : {}),
-      ...(opts.launcher ? { launcher: opts.launcher } : {}),
-    });
+    const server = await owner.ready;
     // The cwd a turn runs in must be a path the SERVER can validate against its
     // own filesystem boundary. Local tiers see the host sandbox; the docker tier
     // sees it at its container mount point and reports that as `projectCwd`.
@@ -565,65 +529,47 @@ export async function runEval(evalCase: EvalCase, opts: RunEvalOptions): Promise
           : String(err);
     failed = true;
   } finally {
-    // Idempotent — already stopped on the happy path; this is the timeout/throw
-    // path, where an unstopped poll timer would keep the process alive.
-    await approvalDriver?.stop();
-    result.durationMs = Date.now() - start;
-    // A credentialed turn that never reported a cost SPENT something the harness
-    // cannot measure. Recorded here rather than beside `tracker.record` so the
-    // paths that skip it — a timeout, a thrown DriveError — are covered too:
-    // those are the expensive ones, and they were the ones reporting $0.0000.
-    result.costUnmetered =
-      turnAttempted && opts.tier !== 'test-mode' && evalCostSignal(frames) === null;
-    // Also the name the retained logs land under (below) — attempt-scoped, the
-    // same way `transcriptNameForAttempt` scopes the transcript, so a retry's
-    // second attempt cannot overwrite the first one's evidence (DOR-1241
-    // review, Important 2). Captured in a local rather than re-read off
-    // `result.transcript` so the type stays a plain `string` across the
-    // `await` below.
     const transcriptName = opts.transcriptName ?? `${evalCase.id}.jsonl`;
-    result.transcript = transcriptName;
-    await writeTranscript(opts.runDir, {
-      runId: opts.runId,
-      evalId: evalCase.id,
-      ...(opts.transcriptName ? { fileName: opts.transcriptName } : {}),
-      title: evalCase.title,
-      startedAt: startedAt.toISOString(),
-      prompts: turns,
-      frames,
-      oracleResults: result.oracleResults,
-      rubricResult: result.rubricResult,
-      ...(approvalDriver ? { approvals: approvalDriver.log } : {}),
-      ...(room ? { room } : {}),
-    });
-    // A failed outcome retains its evidence — GATING or QUARANTINED alike
-    // (DOR-1241). A quarantined case fails BY DESIGN on `test-mode` (its
-    // oracles need real MCP tools), but on a credentialed tier a quarantined
-    // red is exactly the failure someone needs to read next; deleting its
-    // sandbox took the server log that would have explained it (DOR-1229's
-    // hang was found by mirroring `{DORK_HOME}/logs/dorkos.log` out from under
-    // a live run). One retention rule, no quarantine exception — this also
-    // fixes container retention on the docker tier, whose `dispose({ failed
-    // })` reads the same flag.
-    const retain = failed;
-    // Nested try/finally (DOR-1241 review, Blocker 1): `retainLogs` no longer
-    // throws, but disposal/retention staying INSIDE its own try means a fault
-    // neither of them anticipated still cannot skip cleanup — a leaked sandbox
-    // and a leaked SIGTERM handler must never be the price of a best-effort
-    // debugging aid going wrong.
     try {
-      await server?.dispose({ failed: retain });
-      if (retain) {
-        result.retainedSandbox = sandbox.dorkHome;
-        result.retainedLogsPath = await retainLogs(
-          sandbox,
-          opts.runDir,
-          transcriptName.replace(/\.jsonl$/, '')
-        );
-      }
+      // Idempotent — already stopped on the happy path; this is the timeout/throw
+      // path, where an unstopped poll timer would keep the process alive.
+      await approvalDriver?.stop();
+      result.durationMs = Date.now() - start;
+      // A credentialed turn that never reported a cost SPENT something the harness
+      // cannot measure. Recorded here rather than beside `tracker.record` so the
+      // paths that skip it — a timeout, a thrown DriveError — are covered too:
+      // those are the expensive ones, and they were the ones reporting $0.0000.
+      result.costUnmetered =
+        turnAttempted && opts.tier !== 'test-mode' && evalCostSignal(frames) === null;
+      result.transcript = transcriptName;
+      await writeTranscript(opts.runDir, {
+        runId: opts.runId,
+        evalId: evalCase.id,
+        ...(opts.transcriptName ? { fileName: opts.transcriptName } : {}),
+        title: evalCase.title,
+        startedAt: startedAt.toISOString(),
+        prompts: turns,
+        frames,
+        oracleResults: result.oracleResults,
+        rubricResult: result.rubricResult,
+        ...(approvalDriver ? { approvals: approvalDriver.log } : {}),
+        ...(room ? { room } : {}),
+      });
     } finally {
-      await sandbox.cleanup({ failed: retain });
-      releaseInterrupt();
+      try {
+        // Keep evidence for every failed attempt, including quarantined cases.
+        // The interrupt path may already own cleanup when startup was cancelled.
+        if (await owner.finish(failed)) {
+          result.retainedSandbox = sandbox.dorkHome;
+          result.retainedLogsPath = await retainLogs(
+            sandbox,
+            opts.runDir,
+            transcriptName.replace(/\.jsonl$/, '')
+          );
+        }
+      } finally {
+        releaseInterrupt();
+      }
     }
   }
 

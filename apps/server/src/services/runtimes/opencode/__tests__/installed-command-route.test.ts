@@ -1,10 +1,10 @@
 /** The authenticated message route drives a real OpenCodeRuntime and a scripted SDK transport. */
 import { randomUUID } from 'node:crypto';
-import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { rm } from 'node:fs/promises';
 import path from 'node:path';
-import { createOpencodeClient } from '@opencode-ai/sdk';
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import type { Message as NativeMessage } from '@opencode-ai/sdk';
+import { createDb } from '@dorkos/db';
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 // A launch reads agent homes through the agent facts port, wired as boot does.
 import '../../../core/agent-identity/__tests__/wire-test-facts.js';
 import { registerClaudeCodeFacts } from '../../../../startup/register-claude-code-facts.js';
@@ -12,10 +12,11 @@ import {
   claudeCodeFacts,
   setClaudeCodeFacts,
 } from '../../../session/resolution/claude-code-facts.js';
-import { initBoundary } from '../../../../lib/boundary.js';
 import { frontDoorStepUpHarness } from '../../../../routes/__tests__/front-door-step-up-harness.js';
 import { createSessionRoutes } from '../../../../routes/sessions.js';
+import uploads from '../../../../routes/uploads.js';
 import { runtimeRegistry } from '../../../core/runtime-registry.js';
+import { sessionLocationStore } from '../../../core/runtime-seam/session-location-store.js';
 import {
   onDispatchLifecycle,
   resetMessageDispatcher,
@@ -24,141 +25,140 @@ import {
   MessageQueueStore,
   getMessageQueueStore,
   setMessageQueueStore,
+  toQueuedMessage,
 } from '../../../session/message-queue-store.js';
 import { disposeProjector, peekProjector } from '../../../session/session-state-projector.js';
 import {
-  OpenCodeInstalledCommandBindings,
   installedCommandAlias,
   installedCommandReference,
 } from '../messaging/installed-command-bindings.js';
+import {
+  readOpenCodePackageCommands,
+  type OpenCodePackageCommand,
+} from '../messaging/package-command-catalog.js';
 import { OpenCodeRuntime } from '../opencode-runtime.js';
 import { OpenCodeSessionMap } from '../sessions/session-map.js';
+import type { OpenCodeClientProvider } from '../sessions/session-mapper.js';
 import {
   assistantMessage,
+  messageUpdated,
   opencodeSimpleTurn,
   permissionAsked,
   permissionRequest,
   sessionIdle,
+  userMessage,
 } from './opencode-sse-fixtures.js';
-import { COMMAND, installFixture } from './installed-command-package-fixture.js';
-import { scriptedSidecar } from './tool-turn/sidecar.js';
+import {
+  COMMAND,
+  expectPrivateCommandInput,
+  installFixture,
+  uploadCommandFixture,
+} from './installed-command-package-fixture.js';
+import {
+  expectSingleDraftReplacement,
+  installedCommandWorkspace,
+  scriptedInstalledCommandSidecar,
+} from './installed-command-sidecar-fixture.js';
 
-const sessionId = randomUUID();
+let sessionId: string;
 let root: string, workspace: string, dorkHome: string;
 let runtime: OpenCodeRuntime;
-let sidecar: ReturnType<typeof scriptedSidecar>;
+let first: OpenCodePackageCommand;
+let provider: OpenCodeClientProvider;
+let sidecar: ReturnType<typeof scriptedInstalledCommandSidecar>['sidecar'];
+let nativeHistory: NativeMessage | undefined;
+let nativeReplyStatus: number;
+const preparedAtPost: { content: string; reference: string }[] = [];
 const posted =
   vi.fn<
     (request: Request, body: { command: string; arguments: string; messageID: string }) => void
   >();
 let releaseAnswer!: () => void;
-const answer = new Promise<void>((resolve) => {
-  releaseAnswer = resolve;
-});
+let answer: Promise<void>;
 
 beforeAll(async () => {
   // As boot does, but the agent's OpenCode runtime is a person's choice here, not one
   // held for their yes (DOR-3068): this file is about the command, not that consent.
   registerClaudeCodeFacts();
   setClaudeCodeFacts({ ...claudeCodeFacts(), runtimeUnlessHeld: (manifest) => manifest?.runtime });
-  root = await realpath(await mkdtemp(path.join(tmpdir(), 'oc-message-route-')));
-  workspace = path.join(root, 'workspace');
-  dorkHome = path.join(root, 'dork');
-  const home = path.join(root, 'home');
-  await Promise.all([workspace, dorkHome, home].map((dir) => mkdir(dir)));
-  vi.stubEnv('DORK_HOME', dorkHome);
-  vi.stubEnv('HOME', home);
-  vi.stubEnv('USERPROFILE', home);
-  vi.stubEnv('BETTER_AUTH_SECRET', undefined);
-  await initBoundary(root);
+  ({ root, workspace, dorkHome } = await installedCommandWorkspace());
 });
 
 const harness = frontDoorStepUpHarness(() => {
   const db = harness.db();
-  const binding = new OpenCodeInstalledCommandBindings(() => root);
-  type Publication = Awaited<ReturnType<typeof binding.publish>>;
-  let wanted: Publication | undefined;
-  let active: Publication | undefined;
-  sidecar = scriptedSidecar(workspace);
-  const sdk = createOpencodeClient({
-    baseUrl: 'http://opencode.example.test',
-    fetch: async (request) => {
-      const body = await request.json();
-      posted(request, body);
-      await answer;
-      const nativeId = request.url.split('/session/')[1]!.split('/')[0]!;
-      return Response.json({
-        info: { ...assistantMessage(nativeId), parentID: body.messageID },
-        parts: [],
-      });
-    },
-  });
-  Object.assign(sidecar.client.session, {
-    command: sdk.session.command.bind(sdk.session),
-    status: async () => ({ data: {} }),
-  });
-  Object.assign(sidecar.client, {
-    instance: {
-      dispose: async () => {
-        active = wanted;
-        return { data: true };
-      },
-    },
-    command: {
-      list: async () => ({
-        data: (active?.entries ?? []).map((entry) => ({
-          name: installedCommandAlias(entry),
-          template: entry.template,
-          description: entry.description,
-          agent: null,
-          model: null,
-          subtask: null,
-        })),
-      }),
-    },
-  });
+  ({ sidecar, provider } = scriptedInstalledCommandSidecar(root, workspace, async (request) => {
+    if (request.method === 'GET') {
+      return nativeHistory
+        ? Response.json({ info: nativeHistory, parts: [] })
+        : Response.json({ name: 'NotFoundError' }, { status: 404 });
+    }
+    const body = await request.json();
+    const input = db.$client
+      .prepare('SELECT content, reference FROM opencode_command_inputs WHERE oc_message_id = ?')
+      .get(body.messageID) as { content: string; reference: string } | undefined;
+    if (input) preparedAtPost.push(input);
+    posted(request, body);
+    await answer;
+    if (nativeReplyStatus !== 200)
+      return Response.json({ name: 'NotFoundError' }, { status: nativeReplyStatus });
+    const nativeId = request.url.split('/session/')[1]!.split('/')[0]!;
+    return Response.json({
+      info: { ...assistantMessage(nativeId), parentID: body.messageID },
+      parts: [],
+    });
+  }));
   runtime = new OpenCodeRuntime({
     modelDirectory: workspace,
     sessionMap: new OpenCodeSessionMap(db),
-    provider: {
-      getClient: async () => sidecar.sdk,
-      peekClient: () => sidecar.sdk,
-      installedCommands: {
-        bindMessage: binding.bindMessage.bind(binding),
-        publish: async (directory) => {
-          const published = await binding.publish(directory);
-          wanted = published;
-          return {
-            ...published,
-            registration: async () =>
-              active?.generation === published.generation
-                ? {
-                    generation: published.generation,
-                    registrationId: 'fixture',
-                    accepted: published.entries.map(installedCommandAlias),
-                    refused: [],
-                  }
-                : undefined,
-          };
-        },
-      },
-    },
+    provider,
   });
   runtimeRegistry.setDb(db);
   runtimeRegistry.register(runtime);
   runtimeRegistry.setDefault('opencode');
   runtime.setSessionSettings(runtimeRegistry);
   setMessageQueueStore(new MessageQueueStore(db));
-  return [{ path: '/api/sessions', routes: createSessionRoutes() }];
+  return [
+    {
+      path: '/api/sessions',
+      routes: createSessionRoutes({ personBirth: sessionLocationStore(db) }),
+    },
+    { path: '/api/uploads', routes: uploads },
+  ];
+});
+
+beforeAll(async () => {
+  first = (await installFixture(root, dorkHome, workspace, 1))[0]!;
+});
+
+beforeEach(async () => {
+  sessionId = randomUUID();
+  posted.mockClear();
+  preparedAtPost.length = 0;
+  nativeHistory = undefined;
+  nativeReplyStatus = 200;
+  answer = new Promise<void>((resolve) => {
+    releaseAnswer = resolve;
+  });
+  await runtimeRegistry.persistSessionRuntime(
+    sessionId,
+    'opencode',
+    { kind: 'interactive' },
+    workspace
+  );
+  await runtime.updateSession(sessionId, { permissionMode: 'default' });
+  runtime.ensureSession(sessionId, { cwd: workspace, permissionMode: 'default' });
+});
+
+afterEach(async () => {
+  releaseAnswer();
+  if (runtime) await runtime.interruptQuery(sessionId);
+  disposeProjector(sessionId);
 });
 
 afterAll(async () => {
-  releaseAnswer();
-  if (runtime) await runtime.interruptQuery(sessionId);
   sidecar?.end();
   resetMessageDispatcher();
   setMessageQueueStore(undefined);
-  disposeProjector(sessionId);
   vi.unstubAllEnvs();
   if (root) await rm(root, { recursive: true, force: true });
 });
@@ -176,21 +176,12 @@ function post(
 }
 
 it('routes a typed installed command to the native endpoint, answers its approval while HTTP is pending, and keeps queued revision identity', async () => {
-  const [first] = await installFixture(root, dorkHome, workspace, 1);
-  const reference = installedCommandReference(first!);
+  const reference = installedCommandReference(first);
   const settled = vi.fn();
   const unsubscribe = onDispatchLifecycle((event) => {
     if (event.phase === 'settled') settled(event);
   });
   try {
-    await runtimeRegistry.persistSessionRuntime(
-      sessionId,
-      'opencode',
-      { kind: 'interactive' },
-      workspace
-    );
-    await runtime.updateSession(sessionId, { permissionMode: 'default' });
-    runtime.ensureSession(sessionId, { cwd: workspace, permissionMode: 'default' });
     const initial = await post('/' + COMMAND + ' blue ribbon', {
       create: true,
       runtime: 'opencode',
@@ -203,7 +194,7 @@ it('routes a typed installed command to the native endpoint, answers its approva
     expect(new URL(request.url).pathname).toBe('/session/' + nativeId + '/command');
     expect(new URL(request.url).searchParams.get('directory')).toBe(workspace);
     expect(body).toMatchObject({
-      command: installedCommandAlias(first!),
+      command: installedCommandAlias(first),
       arguments: 'blue ribbon',
       messageID: expect.stringMatching(/^msg_/),
     });
@@ -241,6 +232,10 @@ it('routes a typed installed command to the native endpoint, answers its approva
       reference,
       name: COMMAND,
     });
+    const picked = await post('/' + COMMAND + ' pink ribbon', {
+      packageCommand: { kind: 'selected', reference },
+    });
+    expect(picked.status).toBe(202);
     await installFixture(root, dorkHome, workspace, 2);
     const stale = await post('/' + COMMAND, { packageCommand: { kind: 'selected', reference } });
     expect(stale.status).toBe(409);
@@ -264,6 +259,15 @@ it('routes a typed installed command to the native endpoint, answers its approva
       1
     );
     expect(posted).toHaveBeenCalledTimes(1);
+    expect(preparedAtPost).toEqual([]);
+    await vi.waitFor(() =>
+      expect(getMessageQueueStore()?.get(picked.body.messageId)).toMatchObject({
+        restored: true,
+        content: '/' + COMMAND + ' pink ribbon',
+        packageCommand: { reference, explicitlySelected: true },
+      })
+    );
+    expect(getMessageQueueStore()?.get(queued.body.messageId)).toBeUndefined();
 
     const plain = await post('/unregistered-note ordinary words');
     expect(plain.status).toBe(202);
@@ -289,3 +293,232 @@ it('routes a typed installed command to the native endpoint, answers its approva
     unsubscribe();
   }
 }, 15_000);
+
+it('reopens the original picked input only against its exact native user message', async () => {
+  const entry = (await readOpenCodePackageCommands(workspace)).find(({ name }) => name === COMMAND);
+  const reference = installedCommandReference(entry!);
+  const content = '/' + COMMAND + '  blue ribbon';
+  const attachment = await uploadCommandFixture(harness, workspace);
+  const sent = post(content, {
+    create: true,
+    packageCommand: {
+      kind: 'selected',
+      reference,
+      attachments: [{ filename: attachment.filename }],
+    },
+    seedContext: 'Background for this turn only',
+  }).then((response) => response);
+  await vi.waitFor(() => expect(posted).toHaveBeenCalledTimes(1));
+  expect(preparedAtPost).toEqual([{ content, reference }]);
+
+  const [request, { messageID }] = posted.mock.lastCall!;
+  const nativeId = request.url.split('/session/')[1]!.split('/')[0]!;
+  const reopened = createDb(harness.db().$client.name);
+  try {
+    await expect(runtime.readAcceptedCommandInput(workspace, sessionId, messageID)).rejects.toThrow(
+      'Could not confirm the OpenCode command message.'
+    );
+    releaseAnswer();
+    sidecar.emit(messageUpdated(userMessage(nativeId, messageID)));
+    for (const event of opencodeSimpleTurn(nativeId, 'Greeting delivered')) sidecar.emit(event);
+    const response = await sent;
+    expect(response.status, JSON.stringify(response.body)).toBe(202);
+    const freshRuntime = new OpenCodeRuntime({
+      modelDirectory: workspace,
+      sessionMap: new OpenCodeSessionMap(reopened),
+      provider,
+    });
+    const read = () => freshRuntime.readAcceptedCommandInput(workspace, sessionId, messageID);
+    for (const absent of [
+      undefined,
+      assistantMessage(nativeId, { id: messageID }),
+      userMessage('ses_other', messageID),
+      userMessage(nativeId, 'msg_other'),
+    ]) {
+      nativeHistory = absent;
+      await expect(read()).rejects.toThrow('Could not confirm the OpenCode command message.');
+    }
+    nativeHistory = userMessage(nativeId, messageID);
+    const recovered = { content, name: COMMAND, reference, attachments: [attachment] };
+    expect(await read()).toEqual(recovered);
+    const historyPath = '/api/sessions/' + sessionId + '/messages';
+    const query = { packageCommandMessageId: messageID };
+    const get = () => harness.call('get', historyPath);
+    await expectPrivateCommandInput(harness, historyPath, query, recovered);
+    expect((await get()).body).not.toHaveProperty('packageCommandRetry');
+    expect((await get().query({ ...query, cwd: root })).status).toBe(404);
+    expect((await get().query({ packageCommandMessageId: 'msg_unknown' })).status).toBe(404);
+    nativeHistory = undefined;
+    expect((await get().query(query)).status).toBe(503);
+    nativeHistory = userMessage(nativeId, messageID);
+    expect(await read()).toEqual(recovered);
+  } finally {
+    reopened.$client.close();
+  }
+});
+
+it('refuses before the native command when SQLite cannot keep the selected input', async () => {
+  const entry = (await readOpenCodePackageCommands(workspace)).find(({ name }) => name === COMMAND);
+  const reference = installedCommandReference(entry!);
+  const attachment = await uploadCommandFixture(harness, workspace);
+  const db = harness.db().$client;
+  db.exec(
+    'CREATE TEMP TRIGGER refused_command_input BEFORE INSERT ON opencode_command_inputs ' +
+      "BEGIN SELECT RAISE(ABORT, 'fixture cannot keep the input'); END"
+  );
+  const settled = vi.fn();
+  const unsubscribe = onDispatchLifecycle((event) => {
+    if (event.phase === 'settled') settled(event);
+  });
+  const issued = posted.mock.calls.length;
+  const plain = sidecar.client.session.promptAsync.mock.calls.length;
+  try {
+    const response = await post('/' + COMMAND + ' lavender ribbon', {
+      create: true,
+      packageCommand: {
+        kind: 'selected',
+        reference,
+        attachments: [{ filename: attachment.filename }],
+      },
+    });
+    expect(response.status, JSON.stringify(response.body)).toBe(202);
+    await vi.waitFor(() =>
+      expect(settled).toHaveBeenCalledWith(
+        expect.objectContaining({
+          messageId: response.body.messageId,
+          outcome: 'failed',
+          reason: 'package-command-unavailable',
+        })
+      )
+    );
+    expect(posted).toHaveBeenCalledTimes(issued);
+    expect(sidecar.client.session.promptAsync).toHaveBeenCalledTimes(plain);
+    const queue = getMessageQueueStore();
+    expect(queue?.list(sessionId)).toEqual([]);
+    expect(queue?.listShown(sessionId)).toMatchObject([
+      {
+        id: response.body.messageId,
+        restored: true,
+        content: '/' + COMMAND + ' lavender ribbon',
+        packageCommand: {
+          reference,
+          name: COMMAND,
+          explicitlySelected: true,
+          attachments: [attachment],
+        },
+      },
+    ]);
+    const projected = queue?.listShown(sessionId).map(toQueuedMessage);
+    expect(projected).toMatchObject([
+      { id: response.body.messageId, packageCommandRestored: true },
+    ]);
+    expect(projected?.[0]).not.toHaveProperty('canRestoreToComposer');
+    expect(projected?.[0]).not.toHaveProperty('packageCommand');
+    const query = {
+      packageCommandMessageId: response.body.messageId,
+      packageCommandSource: 'restored',
+    };
+    const historyPath = '/api/sessions/' + sessionId + '/messages';
+    await rm(path.join(workspace, '.dork', '.temp', 'uploads', attachment.filename));
+    const content = '/' + COMMAND + ' lavender ribbon';
+    await expectPrivateCommandInput(harness, historyPath, query, {
+      content,
+      reference,
+      name: COMMAND,
+      attachments: [attachment],
+    });
+    db.exec('DROP TRIGGER refused_command_input');
+    const fromDraft = { kind: 'selected', reference, restoredMessageId: response.body.messageId };
+    expect(
+      (await post(content, { packageCommand: { ...fromDraft, attachments: [attachment] } })).status
+    ).toBe(409);
+    expect(queue?.getRestoredCommand(sessionId, response.body.messageId)?.content).toBe(content);
+    await expectSingleDraftReplacement(
+      (client) => post(content, { packageCommand: fromDraft }, { 'X-Client-Id': client }),
+      releaseAnswer,
+      () => posted.mock.calls[issued],
+      sidecar
+    );
+    expect(queue?.getRestoredCommand(sessionId, response.body.messageId)).toBeUndefined();
+    expect(posted).toHaveBeenCalledTimes(issued + 1);
+  } finally {
+    unsubscribe();
+    db.exec('DROP TRIGGER IF EXISTS refused_command_input');
+  }
+}, 15_000);
+
+it('discards only the preparation its owner never posted', async () => {
+  const entry = (await readOpenCodePackageCommands(workspace)).find(({ name }) => name === COMMAND);
+  const reference = installedCommandReference(entry!);
+  const content = '/' + COMMAND + ' lilac ribbon';
+  const receipt = harness
+    .db()
+    .$client.prepare('SELECT content FROM opencode_command_inputs WHERE session_id = ?');
+  const count = posted.mock.calls.length;
+  const beforeNativeDispatch = vi.fn(() => {
+    expect(receipt.all(sessionId)).toEqual([{ content }]);
+    throw new Error('Fixture stopped before posting.');
+  });
+  const delivered = (async () => {
+    for await (const _event of runtime.sendMessage(sessionId, content, {
+      cwd: workspace,
+      packageCommand: {
+        name: COMMAND,
+        reference,
+        arguments: 'lilac ribbon',
+        selectedInput: content,
+        beforeNativeDispatch,
+      },
+    })) {
+      // Drive the normal runtime generator through its teardown.
+    }
+  })();
+
+  await expect(delivered).rejects.toThrow('Fixture stopped before posting.');
+  expect(beforeNativeDispatch).toHaveBeenCalledOnce();
+  expect(posted).toHaveBeenCalledTimes(count);
+  expect(receipt.all(sessionId)).toEqual([]);
+});
+
+it('keeps a submitted command out of the restored drafts when native replies without evidence', async () => {
+  const entry = (await readOpenCodePackageCommands(workspace)).find(({ name }) => name === COMMAND);
+  const reference = installedCommandReference(entry!);
+  nativeReplyStatus = 404;
+  const sent = post('/' + COMMAND + ' uncertain ribbon', {
+    create: true,
+    packageCommand: { kind: 'selected', reference },
+  }).then((response) => response);
+  await vi.waitFor(() => expect(posted).toHaveBeenCalledTimes(1));
+  const [request, { messageID }] = posted.mock.lastCall!;
+  const nativeId = new URL(request.url).pathname.split('/')[2]!;
+  expect(getMessageQueueStore()?.keptRowIds()).toEqual([]);
+  releaseAnswer();
+  const response = await sent;
+  expect(response.status).toBe(202);
+  const settled = vi.fn();
+  const unsubscribe = onDispatchLifecycle((event) => {
+    if (event.phase === 'settled') settled(event);
+  });
+  try {
+    sidecar.emit(sessionIdle(nativeId));
+    await vi.waitFor(() =>
+      expect(settled).toHaveBeenCalledWith(
+        expect.objectContaining({ messageId: response.body.messageId })
+      )
+    );
+    expect(getMessageQueueStore()?.listShown(sessionId)).toEqual([]);
+    await expect(runtime.readAcceptedCommandInput(workspace, sessionId, messageID)).rejects.toThrow(
+      'Could not confirm the OpenCode command message.'
+    );
+    expect(posted).toHaveBeenCalledTimes(1);
+    const row = harness
+      .db()
+      .$client.prepare(
+        'SELECT oc_message_id AS id FROM opencode_command_inputs WHERE session_id = ?'
+      )
+      .get(sessionId);
+    expect(row).toEqual({ id: messageID });
+  } finally {
+    unsubscribe();
+  }
+});

@@ -22,7 +22,8 @@ import {
   TURBO_RUNS,
   type VerificationOptions,
 } from '../verify-proof/cli.ts';
-import { planPreopen, runPreopen, type PreopenStep } from '../verify-proof/preopen.ts';
+import { planPreopen, type PreopenStep } from '../verify-proof/preopen.ts';
+import { SCRIPTS_BUILD_OUTPUTS } from '../verify-proof/scripts-build.ts';
 import { TURBO_SUMMARY_READ_AGAINST, watchTurboRuns } from '../verify-proof/turbo-runs.ts';
 
 const script = path.resolve(import.meta.dirname, '../verify-proof/cli.ts');
@@ -135,6 +136,11 @@ beforeEach(() => {
   git('add', '.');
   git('commit', '-qm', 'fixture');
   sha = git('rev-parse', 'HEAD');
+  appendFileSync(path.join(repo, '.git/info/exclude'), 'packages/*/dist/\n');
+  for (const file of SCRIPTS_BUILD_OUTPUTS) {
+    mkdirSync(path.dirname(path.join(repo, file)), { recursive: true });
+    writeFileSync(path.join(repo, file), '');
+  }
 });
 afterEach(() => rmSync(repo, { recursive: true, force: true }));
 
@@ -885,24 +891,6 @@ describe('what a preopen run checks (DOR-4728)', () => {
     expect(names(planPreopen(repo, root))).toEqual(['scripts-repo', 'typecheck-lint']);
     git('update-ref', '-d', 'refs/remotes/origin/main');
     expect(names(planPreopen(repo, root))).toEqual(['test:scripts', 'typecheck-lint']);
-  });
-
-  it('stops at the first failing step and returns its exit code', async () => {
-    const steps: PreopenStep[] = [
-      { name: 'test:scripts', args: ['run', 'test:scripts'] },
-      { name: 'lint:changed', args: ['exec', 'eslint'] },
-      { name: 'typecheck-lint', args: ['run', 'check:preopen:turbo'] },
-    ];
-    const ran: string[] = [];
-    const exec = (fail?: PreopenStep['name']) => (step: PreopenStep) => {
-      ran.push(step.name);
-      return step.name === fail ? 3 : 0;
-    };
-    expect(await runPreopen(steps, exec('lint:changed'))).toBe(3);
-    expect(ran).toEqual(['test:scripts', 'lint:changed']);
-    ran.length = 0;
-    expect(await runPreopen(steps, exec())).toBe(0);
-    expect(ran).toEqual(['test:scripts', 'lint:changed', 'typecheck-lint']);
   });
 });
 

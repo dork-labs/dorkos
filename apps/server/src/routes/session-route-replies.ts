@@ -112,6 +112,10 @@ export function launchRefusalReply(c: Context<ApiEnv>, result: SessionLaunchRefu
     return problem(c, 'protected_folder', { detail });
   }
   if (result.launcherRefused) return problem(c, 'desk_not_own', { detail, status: 403 });
+  if (result.refused === 'RESTORED_COMMAND_MISSING')
+    return problem(c, 'queued_message_not_found', { detail });
+  if (result.refused === 'RESTORED_COMMAND_WAITING')
+    return problem(c, 'temporarily_unavailable', { detail });
   // The installed command the person picked is gone or changed (DOR-4440).
   if (result.refused === PACKAGE_COMMAND_UNAVAILABLE) {
     return problem(c, 'package_command_unavailable', { detail });

@@ -17,7 +17,14 @@ import { composeRegistry, type CapabilityDeps } from '../../services/core/capabi
 import { INSTANCE_ID_FILENAME } from '../../lib/instance-id.js';
 import { spaceComputerStore } from '../../services/space-computers/index.js';
 import { spaceComputersDomain } from '../../services/space-computers/space-computer-capabilities.js';
-import { OWN_COMPUTER_NAME, installHostHash, startSpaceComputers } from '../space-computers.js';
+import { PlacementSync } from '../../services/space-computers/placement-sync.js';
+import { agentSync } from '../../services/core/hub-relay/agent-sync/agent-sync.js';
+import {
+  OWN_COMPUTER_NAME,
+  installHostHash,
+  startSpaceComputers,
+  watchPlacedAgentChanges,
+} from '../space-computers.js';
 
 /** The flow plugin's pinned provenance vector: an install id and its `dork:host:` hash. */
 const INSTALL_ID = '4f7c2c6e-1b0a-4c2a-9a1e-8d3b7f6e5c21';
@@ -82,5 +89,31 @@ describe('an agent computer', () => {
         error: 'This computer keeps no computer records; its home does.',
       });
     }
+  });
+});
+
+describe('an agent unregistered on the home', () => {
+  it('is taken off its computer at once: its folders forgotten and no run counts as its (W11)', async () => {
+    const db = createTestDb();
+    await startSpaceComputers({ db, dorkHome: home, role: 'computer' });
+    const hostId = spaceComputerStore()!.createLinked({
+      channelComputerId: 'computer-1',
+      name: 'Build box',
+      kind: 'added',
+      cloudComputerId: null,
+      linkedBy: null,
+      made: 'linked',
+    }).id;
+    const agentId = '01KJXYKJYW4N8QGQ5W4GB6YA01';
+    const placements = new PlacementSync(db);
+    placements.place(agentId, hostId);
+    placements.beginSync(hostId, agentId, 1);
+    placements.synced(hostId, agentId, 1, { homePath: '/c/home', deskPath: '/c/desk' });
+    expect(agentSync()!.claim(hostId, { agentId }).agentId).toBe(agentId);
+    let tell: (change: { kind: 'removed'; agentId: string }) => void = () => undefined;
+    watchPlacedAgentChanges({ onAgentsChanged: (callback) => void (tell = callback) });
+    tell({ kind: 'removed', agentId });
+    expect(placements.placement(agentId)?.homePath).toBeNull();
+    expect(agentSync()!.claim(hostId, { agentId }).agentId).toBeNull();
   });
 });

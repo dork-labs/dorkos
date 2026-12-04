@@ -11,6 +11,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { HookInput } from '@anthropic-ai/claude-agent-sdk';
 import type { ShellChecker } from '../guard-host.js';
+import { readCommand } from '../shell-command.js';
 import {
   checkShellCommand,
   commandReachesProtectedRead,
@@ -29,7 +30,8 @@ import {
   SHELL_WRITE_DENY_REASON,
 } from '../shell-path-guard.js';
 import { AGENT_HOME_SELF_GRANT_PATHS } from '../../../../core/protected-paths/protected-paths.js';
-import { expandVariables, parseShell } from '../shell-words.js';
+import { expandVariables } from '../shell-expansion.js';
+import { parseShell } from '../shell-words.js';
 
 /** The check in this process, reading the agent list first as the host does. */
 const check: ShellChecker = async (command, where, reads) => {
@@ -109,17 +111,6 @@ beforeAll(() => {
   touch(path.join(dorkHome, 'relay', 'adapters.json'));
   touch(path.join(home, '.config', 'gh', 'hosts.yml'));
   touch(path.join(home, 'Library', 'Application Support', 'DorkOS', 'Network', 'Cookies'));
-  touch(
-    path.join(
-      home,
-      'Library',
-      'Application Support',
-      'DorkOS',
-      'Local Storage',
-      'leveldb',
-      '000003.log'
-    )
-  );
   touch(path.join(dorkHome, 'browser', 'storage-state.json'));
   touch(path.join(dorkHome, 'browser-profiles', 'p1', 'Default', 'Cookies'));
   symlinkSync(
@@ -136,6 +127,7 @@ beforeAll(() => {
     env: { HOME: home, DORK_HOME: dorkHome },
     agentHomes: () => [agent, other],
   };
+  touch(desktopLog());
 });
 
 afterAll(() => {
@@ -153,10 +145,10 @@ describe('parseShell', () => {
   });
 
   it('keeps a redirect target apart, and reads a `$(…)` as its own command', () => {
-    const [first, second] = parseShell('echo x > out.txt; echo $(cat y)');
+    const [first, second, third] = parseShell('echo x > out.txt; echo $(cat y)');
     expect(first).toMatchObject({ words: ['echo', 'x'], redirects: ['out.txt'], scripts: [] });
-    expect(second?.words).toEqual(['echo']);
-    expect(parseShell('echo $(cat y)')[1]?.words).toEqual(['cat', 'y']);
+    expect(second?.words).toEqual(['cat', 'y']);
+    expect(third?.words).toEqual(['echo', '\uE002']);
   });
 
   it('keeps a heredoc body with its command', () => {
@@ -498,12 +490,16 @@ describe('a command too big to read (Security, #3487)', () => {
     expect(shellWriteVerdict(`rm ${setup}/${pattern}`, withHome)).toBe(fits ? 'writes' : 'none');
   });
 
-  it('asks about a long `cd` chain, and refuses a write after one, quickly', async () => {
+  it('bounds work on a long `cd` chain, asks about a read and refuses a write', async () => {
     const chain = Array.from({ length: 4_000 }, (_, i) => `cd d${i}`).join(' && ');
-    const started = Date.now();
+    // Measure both verdicts on this thread. The guard host tests its own wall-clock timeout.
+    const started = process.threadCpuUsage();
     expect(await commandReachesProtectedRead(`${chain} && cat notes.md`, roots)).toBe(true);
     expect(shellWriteVerdict(`${chain} && echo x > y`, roots)).toBe('unreadable');
-    expect(Date.now() - started).toBeLessThan(200);
+    const { user, system } = process.threadCpuUsage(started);
+    expect(user + system).toBeLessThan(200_000);
+    const folders = readCommand(chain, roots).segments.map(({ cwd }) => cwd);
+    expect(new Set(folders).size).toBeLessThanOrEqual(64);
   });
 
   it('leaves a few `cd`s alone', async () => {
@@ -1073,6 +1069,8 @@ describe('commandWritesAgentSetup', () => {
     ['open with wt', () => `python3.12 -c "open('${other}/.mcp.json','wt')"`],
     ['a for list with an odd name', () => `for '*' in a; do :; done; rm '*' ${other}/.mcp.json`],
     ['a very long comment after it', () => `rm ${other}/.mcp.json # ${'x'.repeat(300_000)}`],
+    ['moving the folder above a home', () => `mv "${path.dirname(other)}" archive`],
+    ['removing the folder above a home', () => `rm -r "${path.dirname(other)}"`],
     ['removing the whole home', () => `rm -rf ${other}`],
     ['after a quote with an escape', () => `echo "a \\"b\\" c" && rm ${other}/.mcp.json`],
     ['after a comment with an apostrophe', () => `# don't\nrm ${other}/.mcp.json`],
@@ -1083,6 +1081,7 @@ describe('commandWritesAgentSetup', () => {
   it.each([
     ['cat', () => `cat ${other}/.claude/settings.json`],
     ['grep', () => `grep x ${other}/.claude/settings.json`],
+    ['moving notes into the folder above a home', () => `mv notes "${path.dirname(other)}"`],
     ['a copy out', () => `cp ${other}/.claude/settings.json /tmp/copy`],
     ['a commit message', () => `git commit -m "change ${other}/.claude/settings.json"`],
     ['a PR body', () => `gh pr create --body "see ${other}/.claude/settings.json"`],
@@ -1115,14 +1114,10 @@ describe('commandWritesAgentSetup', () => {
     expect(commandWritesAgentSetup(command(), roots)).toBe(false);
   });
 
-  it('lets an agent a person opened its own folder to write only its own', () => {
+  it('limits an opened home to its own editable setup and keeps its agent file with a person', () => {
     const open = { ...roots, openHome: agent };
     expect(commandWritesAgentSetup(`echo x > ${agent}/.claude/settings.json`, open)).toBe(false);
     expect(commandWritesAgentSetup(`echo x > ${other}/.claude/settings.json`, open)).toBe(true);
-  });
-
-  it('keeps an opened home’s agent file with a person', () => {
-    const open = { ...roots, openHome: agent };
     expect(commandWritesAgentSetup(`echo x > ${agent}/.dork/agent.json`, open)).toBe(true);
     expect(commandWritesAgentSetup(`rm ${agent}/.mcp.json`, open)).toBe(false);
   });

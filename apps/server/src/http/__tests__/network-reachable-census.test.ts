@@ -84,7 +84,7 @@ describe('network-reachable hand routes', () => {
         // The four agent routes (this census's own ruling).
         'PATCH /api/agents/:agentId/permissions',
         'PATCH /api/agents/current',
-        'POST /api/agents/resolve',
+        'POST /api/agents/lookups',
         'POST /api/mesh/agents/:id/heartbeat',
         // The seven scheduled-task writes (the same ruling, #4450).
         'DELETE /api/tasks/:id',

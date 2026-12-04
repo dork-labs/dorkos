@@ -574,7 +574,7 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
   },
   {
     method: 'POST',
-    path: '/api/agents/resolve',
+    path: '/api/agents/lookups',
     category: 'network-reachable',
     reason: 'network-reachable by design, waits for A5 (API-key audience), DOR-5267',
   },

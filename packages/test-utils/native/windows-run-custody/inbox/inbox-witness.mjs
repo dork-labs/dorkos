@@ -10,22 +10,14 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
 import { promisify } from 'node:util';
-import { resolveWindowsInboxArtifact } from '../../../src/run-custody/windows/inbox-artifact.mjs';
+import { loadWindowsInboxAddon } from '../../../src/run-custody/windows/inbox-artifact.mjs';
 
 assert.equal(process.platform, 'win32', 'This fixture requires an actual Windows runner');
 const args = process.argv.slice(2);
 const prepared = args[0] === '--prepared' ? args.splice(0, 3) : [];
-const executionPath = prepared.length
-  ? (
-      await resolveWindowsInboxArtifact({
-        architecture: process.arch,
-        node: process.versions.node,
-        directory: prepared[1],
-        manifestSha256: prepared[2],
-      })
-    ).path
-  : './build/Release/custody_inbox.node';
-const native = createRequire(import.meta.url)(executionPath);
+const native = prepared.length
+  ? await loadWindowsInboxAddon({ directory: prepared[1], manifestSha256: prepared[2] })
+  : createRequire(import.meta.url)('./build/Release/custody_inbox.node');
 const execute = promisify(execFile);
 const ownerEnv = Object.fromEntries(
   Object.entries(process.env).filter(([name]) => /^(systemroot|windir|temp|tmp)$/i.test(name))
@@ -155,6 +147,7 @@ async function witness() {
       workerIdentityMatched: true,
       inheritedRecordAcl: true,
       metadataRecordsVerified: true,
+      preparedManifestSha256: prepared[2],
     }) + '\n'
   );
 }

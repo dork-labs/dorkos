@@ -49,6 +49,24 @@ describe('ExtensionDiscovery', () => {
       });
     });
 
+    it('refuses a plugin copy whose server entry names a file outside its folder (DOR-5638)', async () => {
+      const outside = path.join(dorkHome, 'cache', 'marketplace', 'elsewhere', 'server.ts');
+      await fs.mkdir(path.dirname(outside), { recursive: true });
+      await fs.writeFile(outside, 'export default function register() {}');
+      const dir = path.join(dorkHome, 'plugins', 'mail', '.dork', 'extensions', 'mail');
+      await writeManifest(dir, {
+        id: 'mail',
+        name: 'Mail',
+        version: '1.0.0',
+        serverCapabilities: { serverEntry: path.relative(dir, outside) },
+      });
+
+      const [found] = await discovery.discover(null, EMPTY_CONFIG, EMPTY_CORE);
+
+      expect(found).toMatchObject({ status: 'invalid', hasServerEntry: false });
+      expect(found.serverEntryPath).toBeUndefined();
+    });
+
     it('lets an extension installed directly win over a plugin copy of the same id', async () => {
       const direct = path.join(dorkHome, 'extensions', 'flow');
       await writeManifest(direct, { id: 'flow', name: 'Flow', version: '1.0.0' });

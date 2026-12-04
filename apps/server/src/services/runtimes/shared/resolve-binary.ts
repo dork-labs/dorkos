@@ -61,9 +61,20 @@ export interface SyncBinaryCandidate extends BinaryCandidate {
  * @returns The first existing binary path, or `null` when none resolves.
  */
 export async function resolveRuntimeBinary(candidates: BinaryCandidate[]): Promise<string | null> {
+  return (await resolveRuntimeBinaryCandidate(candidates))?.path ?? null;
+}
+
+/**
+ * Keep the winning source and path from one lookup. Different sources can
+ * supply the same file, so a caller cannot recover the source from its path.
+ */
+export async function resolveRuntimeBinaryCandidate<C extends BinaryCandidate>(
+  candidates: readonly C[]
+): Promise<{ candidate: C; path: string } | null> {
   for (const candidate of candidates) {
     const decided = decide(candidate, await candidate.resolve());
-    if (decided !== undefined) return decided;
+    if (decided === null) return null;
+    if (decided !== undefined) return { candidate, path: decided };
   }
   return null;
 }

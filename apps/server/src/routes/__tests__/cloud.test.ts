@@ -360,7 +360,7 @@ describe('cloud routes', () => {
 
     it('refuses a seat write while unlinked instead of pretending it worked', async () => {
       mockV1.isCloudLinked.mockReturnValue(false);
-      const res = await request(server).post('/api/cloud/seats/seat_0001/release').expect(200);
+      const res = await request(server).delete('/api/cloud/seats/seat_0001/assignment').expect(200);
       expect(res.body.ok).toBe(false);
       expect(res.body.message).toMatch(/not linked/i);
       expect(mockPlan.releaseSeat).not.toHaveBeenCalled();

@@ -155,6 +155,10 @@ is a Nit, open the summary with "No blocking issues."
   crossing as 🟡 and name the import. Starting a turn through
   `services/session/message-dispatcher.ts` or `launch/launch-session.ts` is the
   allowed door until the turn port exists.
+- New space data (a table or store for a kind of space data) lands with its
+  contract and a conformance case that the machine store passes; while the space
+  code is frozen, the PR names the ticket for the space store's half (ADR
+  `261122-173853`, amended 2026-12-02). Missing: 🟡.
 - No dates or launch gates as reasons in docs, issues or code comments: "before
   launch", "after launch" or a target day for our own work is a 🟡 finding
   (ADR `261124-150515`). A real outside deadline and a fact about the past stay.

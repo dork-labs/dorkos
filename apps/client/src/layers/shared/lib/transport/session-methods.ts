@@ -43,7 +43,7 @@ import {
 import type { PendingInteractionsResponse } from '@dorkos/shared/interaction-events';
 import type { RuntimeCommandIntentId } from '@dorkos/shared/command-intents';
 import { COMMAND_INTENT_REQUEST_TIMEOUT_MS } from '@dorkos/shared/command-intents';
-import { fetchJSON, buildQueryString } from './http-client';
+import { buildQueryString } from './http-client';
 import { createTransportApiClient } from './api-client';
 import {
   parsePendingInteractionsResponse,
@@ -190,16 +190,16 @@ export function createSessionMethods(
       })) as SessionUpdateResponse;
     },
 
-    forkSession(
+    async forkSession(
       id: string,
       opts?: { upToMessageId?: string; title?: string },
       cwd?: string
     ): Promise<Session> {
-      const qs = buildQueryString({ cwd });
-      return fetchJSON<Session>(baseUrl, `/sessions/${id}/fork${qs}`, {
-        method: 'POST',
-        body: JSON.stringify(opts ?? {}),
-      });
+      return (await api.call('sessions.fork', {
+        path: { sessionId: id },
+        query: { cwd },
+        body: opts ?? {},
+      })) as Session;
     },
 
     /**
@@ -212,10 +212,10 @@ export function createSessionMethods(
      */
     asClaudePluginTransport(sessionId: string): ClaudePluginTransport {
       return {
-        reloadPlugins(): Promise<ReloadPluginsResult> {
-          return fetchJSON<ReloadPluginsResult>(baseUrl, `/sessions/${sessionId}/reload-plugins`, {
-            method: 'POST',
-          });
+        async reloadPlugins(): Promise<ReloadPluginsResult> {
+          return (await api.call('sessions.reloadPlugins', {
+            path: { sessionId },
+          })) as ReloadPluginsResult;
         },
       };
     },
@@ -232,6 +232,8 @@ export function createSessionMethods(
         since: page?.since,
         before: page?.before,
         newest: page?.newest ? '1' : undefined,
+        packageCommandMessageId: page?.packageCommandMessageId,
+        packageCommandSource: page?.packageCommandSource,
       });
       const url = `/sessions/${sessionId}/messages${qs}`;
       // The ETag names the whole transcript, so only a whole read may use it or
@@ -354,11 +356,10 @@ export function createSessionMethods(
     },
 
     async switchSessionProcess(sessionId: string): Promise<{ switched: boolean }> {
-      const data = await fetchJSON<{ switched?: unknown }>(
-        baseUrl,
-        `/sessions/${sessionId}/process/switch`,
-        { method: 'POST', headers: { 'X-Client-Id': getClientId() } }
-      );
+      const data = (await api.call('sessions.createProcessSwitch', {
+        path: { sessionId },
+        headers: { 'X-Client-Id': getClientId() },
+      })) as { switched?: unknown };
       return { switched: data.switched === true };
     },
 

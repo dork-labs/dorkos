@@ -2,8 +2,11 @@
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { createHmac } from 'node:crypto';
+import { Duplex } from 'node:stream';
 import { test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { createOwnerAttemptPeer } from '../../../src/run-custody/windows/owner-attempt.mjs';
+import { openWindowsOwnerChannel } from '../../../src/run-custody/windows/owner-channel.mjs';
 
 const scopeId = '11'.repeat(16);
 const attemptId = '22'.repeat(16);
@@ -95,4 +98,69 @@ test('does not accept an otherwise valid frame once the owner closes', () => {
   const owner = peer();
   owner.dispose();
   assert.throws(() => owner.accept(frame()), /active attempt/);
+});
+
+function ownerChannel(startupSignal, signal = new globalThis.AbortController().signal) {
+  const sent = [];
+  const stream = new Duplex({
+    read() {},
+    write(chunk, _encoding, callback) {
+      sent.push(Buffer.from(chunk));
+      callback();
+    },
+  });
+  const channel = openWindowsOwnerChannel(
+    { scopeId, attemptId, role: 'main', capability: mainKey, signal, startupSignal },
+    (path) => {
+      assert.equal(path, `\\\\.\\pipe\\dorkos-run-custody-${scopeId}-main`);
+      return stream;
+    }
+  );
+  return { channel, stream, sent };
+}
+
+test('the owner pipe frames both acknowledgements and remains open through startup expiry', async () => {
+  const startup = new globalThis.AbortController();
+  const { channel, stream, sent } = ownerChannel(startup.signal);
+  const first = frame();
+  const second = { phase: 2, nonce: 0x66 };
+  stream.push(first.subarray(0, 17));
+  stream.push(Buffer.concat([first.subarray(17), frame({ kind: 3 }), frame(second)]));
+  assert.equal(await channel.admitted, true);
+  assert.deepEqual(sent, [frame({ kind: 2 }), frame({ ...second, kind: 2 })]);
+  stream.push(frame({ ...second, kind: 3 }));
+  assert.equal(await channel.confirmed, true);
+  startup.abort();
+  assert.equal(stream.destroyed, false);
+
+  stream.push(null);
+  await channel.closed;
+  assert.equal(stream.destroyed, true);
+  assert.equal(channel.close(), channel.closed);
+});
+
+test('startup timeout closes an incomplete owner exchange and settles both observations', async () => {
+  const { channel, stream } = ownerChannel(globalThis.AbortSignal.timeout(0));
+  stream.push(frame().subarray(0, 17));
+  const [admitted, confirmed] = await Promise.all([channel.admitted, channel.confirmed, delay(0)]);
+  assert.equal(admitted, false);
+  assert.equal(confirmed, false);
+  await channel.closed;
+  assert.equal(stream.destroyed, true);
+});
+
+test('owner cancellation and a transport failure each close their pending channel', async () => {
+  const owner = new globalThis.AbortController();
+  const cancelled = ownerChannel(undefined, owner.signal);
+  owner.abort();
+  await cancelled.channel.closed;
+  assert.equal(cancelled.stream.destroyed, true);
+  assert.equal(await cancelled.channel.admitted, false);
+  assert.equal(await cancelled.channel.confirmed, false);
+
+  const failed = ownerChannel();
+  failed.stream.destroy(new Error('Fixture pipe did not open'));
+  await assert.rejects(failed.channel.closed, /Fixture pipe did not open/);
+  assert.equal(await failed.channel.admitted, false);
+  assert.equal(await failed.channel.confirmed, false);
 });

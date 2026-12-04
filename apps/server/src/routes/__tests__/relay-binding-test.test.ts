@@ -1,5 +1,5 @@
 /**
- * Tests for POST /api/relay/bindings/:id/test — synthetic binding test probe.
+ * Tests for POST /api/relay/bindings/:id/tests — synthetic binding test probe.
  *
  * Exercises the test route's error handling (404, 409, 503), happy path,
  * and rate limiting.
@@ -93,10 +93,10 @@ function createTestApp(adapterManager?: AdapterManager): Server {
 }
 
 // ---------------------------------------------------------------------------
-// POST /api/relay/bindings/:id/test
+// POST /api/relay/bindings/:id/tests
 // ---------------------------------------------------------------------------
 
-describe('POST /api/relay/bindings/:id/test', () => {
+describe('POST /api/relay/bindings/:id/tests', () => {
   let app: Server;
   let mockBindingStore: {
     getAll: ReturnType<typeof vi.fn>;
@@ -142,7 +142,7 @@ describe('POST /api/relay/bindings/:id/test', () => {
     });
     app = createTestApp(adapterManager);
 
-    const res = await request(app).post('/api/relay/bindings/b-test-1/test').expect(200);
+    const res = await request(app).post('/api/relay/bindings/b-test-1/tests').expect(200);
 
     expect(res.body.ok).toBe(true);
     expect(res.body.resolved).toBe(true);
@@ -168,7 +168,7 @@ describe('POST /api/relay/bindings/:id/test', () => {
     });
     app = createTestApp(adapterManager);
 
-    const res = await request(app).post('/api/relay/bindings/b-test-1/test').expect(200);
+    const res = await request(app).post('/api/relay/bindings/b-test-1/tests').expect(200);
 
     expect(res.body.ok).toBe(false);
     expect(res.body.resolved).toBe(false);
@@ -184,7 +184,7 @@ describe('POST /api/relay/bindings/:id/test', () => {
     });
     app = createTestApp(adapterManager);
 
-    const res = await request(app).post('/api/relay/bindings/nonexistent/test').expect(404);
+    const res = await request(app).post('/api/relay/bindings/nonexistent/tests').expect(404);
 
     expect(res.headers['content-type']).toContain('application/problem+json');
     expect(res.body).toMatchObject({ code: 'not_found', detail: 'That chat route doesn’t exist.' });
@@ -201,7 +201,7 @@ describe('POST /api/relay/bindings/:id/test', () => {
     });
     app = createTestApp(adapterManager);
 
-    const res = await request(app).post('/api/relay/bindings/b-test-1/test').expect(409);
+    const res = await request(app).post('/api/relay/bindings/b-test-1/tests').expect(409);
 
     expect(res.body).toMatchObject({
       code: 'chat_route_paused',
@@ -216,7 +216,7 @@ describe('POST /api/relay/bindings/:id/test', () => {
     });
     app = createTestApp(adapterManager);
 
-    const res = await request(app).post('/api/relay/bindings/b-test-1/test').expect(503);
+    const res = await request(app).post('/api/relay/bindings/b-test-1/tests').expect(503);
 
     expect(res.body.code).toBe('temporarily_unavailable');
   });
@@ -231,7 +231,7 @@ describe('POST /api/relay/bindings/:id/test', () => {
     });
     app = createTestApp(adapterManager);
 
-    const res = await request(app).post('/api/relay/bindings/b-test-1/test').expect(503);
+    const res = await request(app).post('/api/relay/bindings/b-test-1/tests').expect(503);
 
     expect(res.body.code).toBe('temporarily_unavailable');
   });
@@ -249,7 +249,7 @@ describe('POST /api/relay/bindings/:id/test', () => {
     });
     app = createTestApp(adapterManager);
 
-    const res = await request(app).post('/api/relay/bindings/b-test-1/test').expect(500);
+    const res = await request(app).post('/api/relay/bindings/b-test-1/tests').expect(500);
 
     expect(res.body.code).toBe('internal_error');
     expect(JSON.stringify(res.body)).not.toContain('Unexpected adapter failure');
@@ -273,7 +273,7 @@ describe('POST /api/relay/bindings/:id/test', () => {
     });
     app = createTestApp(adapterManager);
 
-    await request(app).post('/api/relay/bindings/b-test-1/test').expect(200);
+    await request(app).post('/api/relay/bindings/b-test-1/tests').expect(200);
 
     // Verify no session creation happened — the test must not invoke the agent
     expect(mockCreateSession).not.toHaveBeenCalled();
@@ -284,7 +284,7 @@ describe('POST /api/relay/bindings/:id/test', () => {
 // Rate Limiting
 // ---------------------------------------------------------------------------
 
-describe('POST /api/relay/bindings/:id/test — rate limiting', () => {
+describe('POST /api/relay/bindings/:id/tests — rate limiting', () => {
   it('enforces rate limit after 10 requests per minute', async () => {
     const binding = createMockBinding();
     const mockBindingStore = {
@@ -313,11 +313,11 @@ describe('POST /api/relay/bindings/:id/test — rate limiting', () => {
 
     // Send 10 requests (all should succeed)
     for (let i = 0; i < 10; i++) {
-      await request(app).post('/api/relay/bindings/b-test-1/test').expect(200);
+      await request(app).post('/api/relay/bindings/b-test-1/tests').expect(200);
     }
 
     // 11th request should be rate-limited
-    const res = await request(app).post('/api/relay/bindings/b-test-1/test').expect(429);
+    const res = await request(app).post('/api/relay/bindings/b-test-1/tests').expect(429);
 
     expect(res.headers['content-type']).toContain('application/problem+json');
     expect(res.body).toMatchObject({

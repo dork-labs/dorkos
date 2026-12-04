@@ -1,5 +1,7 @@
 import type { OpenCodeClientProvider, OpenCodeSessionMapStore } from './sessions/session-mapper.js';
 import type { ConnectorRuntime } from '../../core/connections-lease/index.js';
+import type { MessageOpts } from '@dorkos/shared/agent-runtime';
+import type { OpenCodeSubagentState } from './events/subagent-mapper.js';
 import type { SessionAttachmentStore } from '../../session/attachments/index.js';
 
 /** Constructor dependencies for the OpenCode runtime (composition root). */
@@ -9,6 +11,11 @@ export interface OpenCodeRuntimeOptions {
    * production, a mock in tests (the `opencode` binary is never required).
    */
   provider: OpenCodeClientProvider;
+  /** Observe a live helper's results under the turn that launched it. */
+  helperTools?: (
+    sessionId: string,
+    turn?: Pick<MessageOpts, 'cwd' | 'forAgent' | 'roomTurn'>
+  ) => NonNullable<OpenCodeSubagentState['onHelperTool']>;
   /** Distinct instance identity; existing host runtime remains opencode. */
   runtimeId?: ConnectorRuntime;
   /** Instance-local inference choice; defaults to the host choice. */

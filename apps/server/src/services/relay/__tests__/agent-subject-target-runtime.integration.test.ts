@@ -97,6 +97,7 @@ let port: RelayPort;
 describe('a mesh agent subject runs on the target agent’s own runtime', () => {
   let claude: FakeAgentRuntime;
   let codex: FakeAgentRuntime;
+  let runtimes: Map<string, FakeAgentRuntime>;
   let agentDir: string;
   let adapter: RelayAdapter;
   /** The agent-key → SDK-session-id map, wired for real so the durable key can fail. */
@@ -107,8 +108,13 @@ describe('a mesh agent subject runs on the target agent’s own runtime', () => 
     port = await installRelayPort();
     claude = renamingItsOwnSessions(fakeRuntime('claude-code'), SDK_ID);
     codex = fakeRuntime('codex');
-    runtimeRegistry.register(claude);
-    runtimeRegistry.register(codex);
+    runtimes = new Map([
+      ['claude-code', claude],
+      ['codex', codex],
+      ['opencode', fakeRuntime('opencode')],
+      ['doe', fakeRuntime('doe')],
+    ]);
+    for (const runtime of runtimes.values()) runtimeRegistry.register(runtime);
     runtimeRegistry.setDefault('claude-code');
     agentDir = await mkdtemp(path.join(tmpdir(), 'dorkos-dor1627-agent-'));
 
@@ -122,10 +128,7 @@ describe('a mesh agent subject runs on the target agent’s own runtime', () => 
     const built = await createAdapter(
       config as AdapterConfig,
       {
-        agentRuntimes: new Map([
-          ['claude-code', claude],
-          ['codex', codex],
-        ]),
+        agentRuntimes: runtimes,
         traceStore: { insertSpan: vi.fn(), updateSpan: vi.fn() } as unknown as TraceStoreLike,
         agentSessionStore: {
           get: (agentId: string) => sessionStore.get(agentId),
@@ -147,16 +150,33 @@ describe('a mesh agent subject runs on the target agent’s own runtime', () => 
     await rm(agentDir, { recursive: true, force: true });
   });
 
-  it('answers a codex agent on codex, not on the default runtime', async () => {
-    await writeAgentManifest('codex', agentDir);
+  async function expectTargetRuntime(selected: string): Promise<void> {
+    await writeAgentManifest(selected, agentDir);
 
     const result = await adapter.deliver(MESH_SUBJECT, agentEnvelope(), {
       agent: { directory: agentDir, runtime: 'claude-code' },
     });
 
     expect(result.success).toBe(true);
-    expect(codex.sendMessage).toHaveBeenCalledOnce();
-    expect(claude.sendMessage).not.toHaveBeenCalled();
+    for (const [type, runtime] of runtimes) {
+      expect(runtime.sendMessage).toHaveBeenCalledTimes(type === selected ? 1 : 0);
+    }
+    expect(await runtimeRegistry.resolveSessionRuntime(AGENT_ID)).toEqual({
+      bound: true,
+      type: selected,
+    });
+  }
+
+  it('answers a codex agent on codex, not on the default runtime', async () => {
+    await expectTargetRuntime('codex');
+  });
+
+  it('answers an opencode agent on opencode despite the Claude Code default', async () => {
+    await expectTargetRuntime('opencode');
+  });
+
+  it('answers a doe agent on doe despite the Claude Code default', async () => {
+    await expectTargetRuntime('doe');
   });
 
   // Evidence for RT-RELAY-01 × claude-code in contributing/capabilities/runtimes.md.
@@ -173,7 +193,7 @@ describe('a mesh agent subject runs on the target agent’s own runtime', () => 
 
   it.each([
     ['the manifest names none', undefined, true],
-    ['the manifest names one this build did not start', 'opencode', true],
+    ['the manifest names one this build did not start', 'cursor', true],
     ['no agent directory resolved', undefined, false],
   ])('answers on the default runtime when %s', async (_label, runtime, withDir) => {
     await writeAgentManifest(runtime, agentDir);

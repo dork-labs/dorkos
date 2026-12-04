@@ -1,5 +1,6 @@
 import { PassThrough } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { logger } from '../../../../../lib/logger.js';
 import { CodexJsonRpcClient } from '../json-rpc-client.js';
 import {
   CodexProcessExitedError,
@@ -31,6 +32,7 @@ function makePeer(options: ConstructorParameters<typeof CodexJsonRpcClient>[1] =
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe('framing', () => {
@@ -286,6 +288,63 @@ describe('notifications', () => {
     expect(b).toEqual(['item/agentMessage/delta']);
     expect(proc).toEqual(['configWarning']);
     expect(peer.client.stats.unknownNotifications).toBe(1);
+  });
+
+  const item = (method: 'item/started' | 'item/completed', type: string) => ({
+    method,
+    params: {
+      threadId: 'A',
+      turnId: 'u',
+      item: { id: 'i', type, description: 'unrelated item text' },
+    },
+  });
+
+  it('logs unknown thread item types once and keeps routing known notifications', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+    const peer = makePeer();
+    const seen: unknown[] = [];
+    peer.client.subscribeThread('A', { notification: (n) => seen.push(n), closed: () => {} });
+    const unknownItems = [
+      item('item/started', 'futureActivity'),
+      item('item/completed', 'futureActivity'),
+      item('item/started', 'futureAccessory'),
+      item('item/completed', 'a'.repeat(65)),
+      item('item/started', 'free-form item text'),
+      item('item/started', 'futureActivity\n'),
+    ];
+    for (const notification of unknownItems) peer.send(notification);
+
+    const userMessage = item('item/completed', 'userMessage');
+    const done = {
+      method: 'turn/completed',
+      params: { threadId: 'A', turn: { id: 'u', status: 'completed' } },
+    };
+    peer.send(userMessage);
+    peer.send(done);
+    await peer.flush();
+
+    const message = '[CodexAppServer] ignoring unknown thread item type';
+    expect(warn.mock.calls).toEqual([
+      [message, { itemTypeFingerprint: '807aa3a5e2f1acb6' }],
+      [message, { itemTypeFingerprint: '0beb015cde913c33' }],
+      [message, { itemTypeFingerprint: '[invalid type name]' }],
+    ]);
+    expect(seen).toEqual([...unknownItems, userMessage, done]);
+    expect(peer.client.stats.invalidNotifications).toBe(0);
+    expect(peer.client.isClosed).toBe(false);
+  });
+
+  it('bounds the unknown thread item diagnostics per connection', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+    const peer = makePeer();
+    for (let index = 0; index < 64; index++) peer.send(item('item/started', `futureItem${index}`));
+    peer.send(item('item/completed', 'futureItem1'));
+    await peer.flush();
+
+    expect(warn).toHaveBeenCalledTimes(33);
+    expect(warn).toHaveBeenLastCalledWith('[CodexAppServer] ignoring unknown thread item type', {
+      itemTypeFingerprint: '[additional item types]',
+    });
   });
 
   it('drops a malformed notification instead of throwing it into a turn', async () => {

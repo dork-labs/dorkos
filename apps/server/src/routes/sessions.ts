@@ -75,6 +75,7 @@ import { readerFor } from '../services/audit/audit-capabilities.js';
 import { auditTrail } from '../services/audit/audit-trail.js';
 import { readableSessionIds } from '../services/audit/session-visibility.js';
 import { sessionUiActionHandler } from './session-ui-action-handler.js';
+import { sessionCommandRetry } from './session-command-retry.js';
 import { registerSessionQueueRoutes } from './session-queue-handler.js';
 import { sessionEventsHandler } from './session-events-handler.js';
 import { guardSessionParam } from './session-read-guard.js';
@@ -429,7 +430,17 @@ export function createSessionRoutes(
     const sessionId = parseSessionId(c.req.param('id'));
     if (!sessionId) return invalidSessionId(c);
 
-    const cwdParam = (readQuery(c).cwd as string) || undefined;
+    const query = readQuery(c);
+    const cwdParam = (query.cwd as string) || undefined;
+    if (query.packageCommandMessageId !== undefined || query.packageCommandSource !== undefined)
+      return sessionCommandRetry(
+        c,
+        deps,
+        sessionId,
+        query.packageCommandMessageId,
+        query.packageCommandSource,
+        cwdParam
+      );
 
     // Translate client-facing session ID to backend-internal session ID
     const runtime = await runtimeRegistry.resolveForSession(sessionId);
@@ -447,7 +458,7 @@ export function createSessionRoutes(
 
     const etag = await runtime.getSessionETag(cwd, internalSessionId);
     // Only a whole read answers by ETag: the tag names the whole transcript.
-    if (etag && !historyWindow.isPartialHistoryQuery(readQuery(c))) {
+    if (etag && !historyWindow.isPartialHistoryQuery(query)) {
       c.header('ETag', etag);
       if (c.req.header('if-none-match') === etag) {
         return c.body(null, 304);
@@ -468,7 +479,7 @@ export function createSessionRoutes(
     // window (DOR-2889).
     const ids = [...new Set([sessionId, internalSessionId])];
     const stamp: historyWindow.StampHistory = (slice) => stampHistory(ids, slice);
-    const read = historyWindow.answerHistory(filterKickoffHistory(messages), readQuery(c), stamp);
+    const read = historyWindow.answerHistory(filterKickoffHistory(messages), query, stamp);
     return read ? c.json(read) : problem(c, 'not_found', { detail: 'No message has that id.' });
   });
 

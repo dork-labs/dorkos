@@ -195,9 +195,9 @@ export function createAgentsRoutes(deps: AgentsRouterDeps = {}): Hono<ApiEnv> {
   // `GET /api/agents/current` is the mount's `agent.current`
   // (`services/mesh/doors/agent-current-capability.ts`, DOR-4978).
 
-  // POST /api/agents/resolve
+  // POST /api/agents/lookups
   // Batch resolve agents for multiple paths (avoids N+1 in DirectoryPicker)
-  router.post('/resolve', async (c) => {
+  router.post('/lookups', async (c) => {
     try {
       const result = ResolveAgentsRequestSchema.safeParse(readJsonBody(c));
       if (!result.success) {
@@ -216,7 +216,7 @@ export function createAgentsRoutes(deps: AgentsRouterDeps = {}): Hono<ApiEnv> {
       );
       return c.json({ agents });
     } catch (err) {
-      logger.error('[agents] POST /resolve failed', { err });
+      logger.error('[agents] POST /lookups failed', { err });
       return problem(c, 'internal_error');
     }
   });

@@ -537,6 +537,10 @@
       "types": "./src/wire/read-answers.ts",
       "default": "./dist/wire/read-answers.js"
     },
+    "./wire/agents": {
+      "types": "./src/wire/agents.ts",
+      "default": "./dist/wire/agents.js"
+    },
     "./session-relay-link": {
       "types": "./src/session-relay-link.ts",
       "default": "./dist/session-relay-link.js"

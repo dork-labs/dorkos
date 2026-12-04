@@ -91,6 +91,9 @@ export async function escalateCall(
   }
   const origin = originOf(supplied);
   const context: ToolCallContext = {
+    ...(supplied.serverPrincipal?.claims.kind === 'runtime'
+      ? { serverPrincipal: supplied.serverPrincipal }
+      : {}),
     ...(supplied.identity ? { identity: supplied.identity } : {}),
     origin,
     ...(supplied.sessionId ? { sessionId: supplied.sessionId } : {}),

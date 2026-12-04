@@ -12,6 +12,7 @@ export class OpenCodeCommandRequest {
   private binding?: CommandMessage;
   private committed?: () => void;
   private finished = false;
+  private discardPreparation?: () => void;
   private admitted = false;
 
   constructor(
@@ -19,8 +20,13 @@ export class OpenCodeCommandRequest {
     private readonly emit: (event: StreamEvent) => void
   ) {}
 
-  async bind(sessionId: string, body: OpenCodeTurnBody): Promise<void> {
+  async bind(sessionId: string, body: OpenCodeTurnBody): Promise<string> {
     this.binding = await this.registered.bind(sessionId, body);
+    return this.binding.messageID;
+  }
+
+  discardIfUnsent(discard: () => void): void {
+    this.discardPreparation = discard;
   }
 
   send(sessionID: string, commit?: () => void): void {
@@ -34,6 +40,8 @@ export class OpenCodeCommandRequest {
           data: { message: 'Waiting for OpenCode to confirm the command.' },
         });
     };
+    // Once the call starts, a native message may already exist even if its reply never lands.
+    this.discardPreparation = undefined;
     void binding.send().then((result) => {
       if (this.finished) return;
       // Once submitted, even a native 400/404 cannot identify a refusal of this
@@ -64,7 +72,13 @@ export class OpenCodeCommandRequest {
   async close(): Promise<void> {
     this.finished = true;
     this.committed = undefined;
-    await this.binding?.release();
+    const discard = this.discardPreparation;
+    this.discardPreparation = undefined;
+    try {
+      discard?.();
+    } finally {
+      await this.binding?.release();
+    }
   }
 }
 

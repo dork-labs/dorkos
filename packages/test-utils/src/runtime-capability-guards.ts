@@ -34,7 +34,7 @@ export const GUARD_CAPABILITIES: readonly RuntimeCapability[] = [
       codex: {
         status: 'planned',
         reason:
-          'The sandbox denies protected paths only under the folders DorkOS names (DOR-3790), and file-change approvals are not checked against the list.',
+          'File approvals check the shared list. Native reads are protected only under the folders DorkOS names (DOR-3790).',
         ticket: 'DOR-3597',
       },
       opencode: {

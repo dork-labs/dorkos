@@ -73,9 +73,7 @@ import {
   peekProjector,
   streamGenerationOf,
 } from '../../session/session-state-projector.js';
-import { readLogBackedHistory } from '../../session/log-backed-history.js';
-import { SessionDiscoveryUnavailableError } from '../../session/resolution/session-lookup-error.js';
-import { overlayRecordedHistory } from '../../session/overlays/recorded-history.js';
+import { readOpenCodeHistory } from './sessions/read-history.js';
 import { SessionLockManager } from '../../session/session-lock.js';
 import { DEFAULT_CWD } from '../../../lib/resolve-root.js';
 import { homeOf, runtimeFacts, turnAgentOf } from '../agent-facts.js';
@@ -88,17 +86,17 @@ import { subscribeOpenCodeTurn } from './tool-turn/subscription.js';
 import { mapOpenCodeTodos } from './events/session-event-mapper.js';
 import {
   OpenCodeSessionMapper,
-  isDerivedOpenCodeSessionId,
   unwrap,
   type OpenCodeClientProvider,
 } from './sessions/session-mapper.js';
 import { OpenCodeToolTurnContext } from './tool-turn/context.js';
 import {
-  installedCommandRegistry,
   prepareInstalledCommand,
   resolveInstalledCommand,
 } from './messaging/installed-command-dispatch.js';
+import { openCodeSkillMenu } from './messaging/skill-menu.js';
 import { releaseCommandRequest, type OpenCodeCommandRequest } from './tool-turn/command-request.js';
+import type { OpenCodeCommandInputReceipts } from './messaging/command-input-receipts.js';
 import { dispatchOpenCodePrompt, type PromptDispatch } from './tool-turn/prompt.js';
 import { isHostTurnEvent } from './tool-turn/host-events.js';
 import { OpenCodeGlobalEventHub } from './events/global-event-hub.js';
@@ -119,7 +117,7 @@ import { readOpenCodeTurnMode, type OpenCodeTurnOptions } from './messaging/turn
 import { validatedGrants } from './messaging/directory-grants.js';
 import { ProjectPluginsRefusedError } from './messaging/project-plugin-guard.js';
 import { ProjectPluginRecheck, killNow } from './messaging/project-plugin-recheck.js';
-import { projectAddonsNotice } from './messaging/project-addons-notice.js';
+import { projectAddonsNotice, helpersOffNotice } from './messaging/project-addons-notice.js';
 import { discoverOpenCodeModels } from './model-discovery.js';
 import { OpenCodeContextWindows } from './providers/context-windows.js';
 import { turnProtectedRoots } from '../shared/policy/turn-protected-roots.js';
@@ -130,7 +128,6 @@ import { captureOpenCodeMedia } from './events/media-capture.js';
 import { mapLiveOpenCodeTurn } from './events/model-wait-liveness.js';
 import type { SessionAttachmentStore } from '../../session/attachments/index.js';
 import {
-  connectorRuntimeHeaders,
   type ConnectorRuntimeMcpInjection,
   type ConnectorRuntimeTools,
 } from '../connector-tools.js';
@@ -159,7 +156,11 @@ import {
 } from '../../core/cloud/credits-models.js';
 import { creditsModelIdOf, creditsSelection } from './credits-mode.js';
 import type { ConnectorTurnLeaseSupervisorHandle } from '../connectors/connector-turn-lease-supervisor.js';
-import { openTurnOrSkip, startConnectorLease } from '../connectors/open-connector-turn.js';
+import {
+  connectorInjectionForTurn,
+  openTurnOrSkip,
+  startConnectorLease,
+} from '../connectors/open-connector-turn.js';
 
 import type { OpenCodeRuntimeOptions } from './runtime-options.js';
 export type { OpenCodeRuntimeOptions } from './runtime-options.js';
@@ -224,14 +225,16 @@ export class OpenCodeRuntime implements AgentRuntime {
    * its own reference for the injection half; see {@link setMeshCore}.
    */
   private meshCore: AgentRegistryPort | undefined;
+  private readonly commandInputs?: OpenCodeCommandInputReceipts;
 
-  constructor(options: OpenCodeRuntimeOptions) {
+  constructor(private readonly options: OpenCodeRuntimeOptions) {
     this.type = options.runtimeId ?? 'opencode';
     this.runsOnCredits = options.runsOnCredits ?? openCodeRunsOnCredits;
     this.modelDirectory = options.modelDirectory ?? DEFAULT_CWD;
     this.provider = options.provider;
     this.attachments = options.attachments ?? null;
     this.mapper = new OpenCodeSessionMapper(options.provider, options.sessionMap, this.attachments);
+    this.commandInputs = options.sessionMap?.commandInputs;
     this.hub = new OpenCodeGlobalEventHub(options.provider);
     this.mcp = new OpenCodeMcpManager(options.provider);
     this.approvalGate = {
@@ -444,6 +447,7 @@ export class OpenCodeRuntime implements AgentRuntime {
       opts?.title,
       (dispatch) =>
         dispatchOpenCodePrompt({ sessionId, content, cwd, forAgent, settings, opts }, dispatch, {
+          commandInputs: this.commandInputs,
           directoryByOcId: this.directoryByOcId,
           contextWindows: this.contextWindows,
           accountsAccess: this.accountsAccess,
@@ -549,7 +553,8 @@ export class OpenCodeRuntime implements AgentRuntime {
    * @param cwd - Working directory used to resolve the client and session.
    * @param title - Optional title used only when a new OpenCode session is created.
    * @param trigger - Fires after MCP registration and gets its actual result.
-   *   The prompt callback publishes live facts when its native request starts.
+   *   The prompt publishes live facts when its native request starts and returns
+   *   true if the accepted turn should explain why helpers are off.
    * @param opts - Marks a model prompt that receives connector runtime tools,
    *   and names the agent a room turn is for (DOR-2091).
    */
@@ -557,7 +562,7 @@ export class OpenCodeRuntime implements AgentRuntime {
     sessionId: string,
     cwd: string,
     title: string | undefined,
-    trigger: (dispatch: PromptDispatch) => Promise<void>,
+    trigger: (dispatch: PromptDispatch) => Promise<boolean | void>,
     opts?: OpenCodeTurnOptions
   ): AsyncGenerator<StreamEvent> {
     // A project's own plugins would run in the shared sidecar, flag or not
@@ -668,15 +673,11 @@ export class OpenCodeRuntime implements AgentRuntime {
       if (this.connectorRuntimeTools && opened) {
         turn.connectorBinding = opened;
         controller.signal.throwIfAborted();
-        connectorInjection = {
-          url: this.connectorRuntimeTools.listenerUrl,
-          agentToolsUrl: this.connectorRuntimeTools.agentToolsUrl,
-          headers: connectorRuntimeHeaders({
-            bearer: turn.connectorBinding.bearer,
-            runtime: this.type,
-            canonicalCwd: directory,
-          }),
-        };
+        connectorInjection = connectorInjectionForTurn(this.connectorRuntimeTools, opened, {
+          runtime: this.type,
+          cwd: directory,
+          signal: controller.signal,
+        });
       }
 
       // Registration and the lease use the sidecar's canonical directory. The
@@ -727,8 +728,8 @@ export class OpenCodeRuntime implements AgentRuntime {
         command
       );
       const { queue, ctx } = tap;
-      subscription = tap.subscription;
-      commandRequest = tap.request;
+      ({ subscription, request: commandRequest } = tap);
+      ctx.onHelperTool = this.options.helperTools?.(sessionId, opts);
 
       turn.phase = 'running';
       connectorRevokeReason = 'runtime_failed';
@@ -744,16 +745,17 @@ export class OpenCodeRuntime implements AgentRuntime {
             toolTurn.attach((event) => queue.push(event));
         }
       );
-      await pluginTurn.sent(
-        trigger({
-          client,
-          ocSessionId,
-          managed: mcpResult,
-          plan,
-          command: commandRequest,
-          publishToolTurn: onSend,
-        })
-      );
+      const dispatch = {
+        client,
+        ocSessionId,
+        managed: mcpResult,
+        offeredAgentTools: connectorInjection?.offeredAgentTools,
+        plan,
+        command: commandRequest,
+        publishToolTurn: onSend,
+      };
+      const helpersOff = await pluginTurn.sent(trigger(dispatch));
+      if (helpersOff) yield* helpersOffNotice(sessionId);
 
       const routing: ApprovalRouting = {
         ...opts,
@@ -1059,40 +1061,22 @@ export class OpenCodeRuntime implements AgentRuntime {
     return session;
   }
 
-  /**
-   * @inheritdoc
-   *
-   * OpenCode's store is durable — history comes from the sidecar through the
-   * mapper (booting it when needed), so revisits survive both DorkOS and
-   * sidecar restarts. A known native conversation reports unavailable when
-   * its store cannot be read; a partial EventLog cannot stand in for its
-   * transcript. Only an unbound draft may use the DorkOS-owned event stream.
-   */
-  async getMessageHistory(projectDir: string, sessionId: string): Promise<HistoryMessage[]> {
-    try {
-      // The sidecar's store names the model that ran and never one DorkOS
-      // credits put in place of the session's (DOR-2636), so that notice is
-      // put back from the durable event record, as for Claude Code.
-      // Its store keeps no compaction row at all, so a summary the agent asked
-      // for (DOR-2732) is drawn back from the same record.
-      // Nor which room post opened a turn (DOR-2113); all three come back here.
-      return overlayRecordedHistory(
-        sessionId,
-        await this.mapper.getMessageHistory(canonicalDirectory(projectDir), sessionId)
-      );
-    } catch (err) {
-      if (
-        this.mapper.getOpenCodeSessionId(sessionId) !== undefined ||
-        isDerivedOpenCodeSessionId(sessionId)
-      ) {
-        throw new SessionDiscoveryUnavailableError(this.type);
-      }
-      logger.debug(
-        '[OpenCodeRuntime] native history read failed — serving durable EventLog fallback',
-        logError(err)
-      );
-      return readLogBackedHistory(sessionId);
-    }
+  /** Read the original explicitly picked command only for an exact native user message. */
+  async readAcceptedCommandInput(projectDir: string, sessionId: string, ocMessageId: string) {
+    const ocSessionId = this.mapper.getOpenCodeSessionId(sessionId);
+    if (!ocSessionId || !this.commandInputs) return;
+    const directory = canonicalDirectory(projectDir);
+    return this.commandInputs.readAccepted(() => this.provider.getClient(directory), {
+      sessionId,
+      ocSessionId,
+      ocMessageId,
+      directory,
+    });
+  }
+
+  /** Native history is authoritative. Only an unbound draft may use the EventLog. */
+  getMessageHistory(projectDir: string, sessionId: string): Promise<HistoryMessage[]> {
+    return readOpenCodeHistory(this.mapper, this.type, projectDir, sessionId);
   }
 
   /**
@@ -1281,9 +1265,9 @@ export class OpenCodeRuntime implements AgentRuntime {
     return this.provider.installedCommands ? resolveInstalledCommand(cwd, name) : undefined;
   }
 
-  /** A local chat lists its verified installed commands without starting the sidecar. */
-  async getCommands(_refresh?: boolean, cwd?: string) {
-    return installedCommandRegistry(this.provider.installedCommands ? cwd : undefined);
+  /** List a local chat's skills and installed commands without starting the sidecar. */
+  async getCommands(_refresh?: boolean, cwd?: string, agentPath?: string) {
+    return openCodeSkillMenu(this.provider.installedCommands ? cwd : undefined, agentPath);
   }
 
   // --- MCP (read-only status + managed injection, delegated to OpenCodeMcpManager) ---
@@ -1300,35 +1284,6 @@ export class OpenCodeRuntime implements AgentRuntime {
    */
   getMcpStatus(cwd: string): McpServerEntry[] | null {
     return this.mcp.getStatus(cwd);
-  }
-
-  /**
-   * Whether the `dorkos` tool server is registered on this directory's sidecar
-   * right now (spec `tool-only-room-replies` §D2).
-   *
-   * The reconcile's own answer, not a configuration read: OpenCode surfaces a
-   * name collision as a `failed` roster entry rather than overwriting a user's
-   * server, and an add can simply fail, so "we are configured to inject it" and
-   * "it is there" are genuinely different facts here. A room asking whether to
-   * suppress a turn's words needs the second one.
-   *
-   * **That is also why this cannot drift from its injection gate the way codex's
-   * did.** `resolveDorkosServer` withholds the entry for a directory hosting no
-   * registered agent, so the name never reaches `mcp.add` and never lands in the
-   * record this reads — the mesh gate is upstream of the answer rather than
-   * restated beside it. There is no second reading of the gate here to keep in
-   * step, which is the strongest form of the property.
-   *
-   * `false` until this directory has reconciled once, which keeps the first turn
-   * on text-as-reply rather than betting an answer on a registration that has not
-   * happened yet.
-   *
-   * @param session.cwd - The session's working directory, canonicalized to the
-   * key used by MCP reconciliation.
-   * @returns Whether the tools are reachable from a turn there.
-   */
-  async carriesRoomTools(session: { cwd: string }): Promise<boolean> {
-    return this.mcp.dorkosApplied(canonicalDirectory(session.cwd));
   }
 
   // --- Lifecycle ---

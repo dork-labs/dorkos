@@ -71,10 +71,29 @@ const OPENCODE_SCRATCH: OpenCodeRule = {
   action: 'allow',
 };
 
-/** OpenCode's wildcard match on a permission name: `*` stands for anything. */
-function matchesKey(rulePermission: string, key: string): boolean {
+/** OpenCode's permission wildcard: `*` stands for anything. */
+function wildcard(rulePermission: string, flags = ''): RegExp {
   const pattern = rulePermission.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
-  return new RegExp(`^${pattern}$`).test(key);
+  return new RegExp(`^${pattern}$`, flags);
+}
+
+function matchesKey(rulePermission: string, key: string): boolean {
+  return wildcard(rulePermission).test(key);
+}
+
+// Search is a single ask for the root. Use the sidecar's last matching read
+// rule for each entry, including the example-file exception. The flags
+// follow OpenCode 1.19.3's Wildcard.match for these star-only patterns.
+const readRules = DORKOS_SESSION_RULES.filter((rule) => rule.permission === 'read')
+  .reverse()
+  .map(({ pattern, action }) => ({
+    match: wildcard(pattern, process.platform === 'win32' ? 'is' : 's'),
+    action,
+  }));
+
+/** Whether an entry in a search is refused by OpenCode's managed read rules. */
+export function nativeReadDenied(target: string): boolean {
+  return readRules.find(({ match }) => match.test(target))?.action === 'deny';
 }
 
 /** The index of the last rule `test` accepts, or -1. */
@@ -143,18 +162,19 @@ export const HELPERS_REFUSED_NOTE =
 /**
  * The rules a session needs added before a turn: DorkOS's asks when it does
  * not hold them yet (a new or older session), and a `task` deny for every
- * target when any agent's own rules would skip them. Empty when nothing is missing.
+ * target when any agent's own rules would skip them. Also reports when the
+ * resolved agents still require the helper restriction.
  * OpenCode only ever appends to a session's rules, so this never repeats one.
  *
  * @param session - The session's stored rules, if any.
  * @param agents - The project's agents, as the sidecar resolves them.
  * @param dataDir - The sidecar's data folder.
  */
-export function sessionRulesToAdd(
+export function planSessionRules(
   session: readonly OpenCodeRule[] | undefined,
   agents: readonly OpenCodeAgentRules[],
   dataDir: string
-): OpenCodeRule[] {
+): { added: OpenCodeRule[]; requiresHelperRestriction: boolean } {
   const current = session ?? [];
   const added = holdsDorkosAsks(current, dataDir) ? [] : dorkosSessionRules(dataDir);
   // `task` starts whichever agent it is named, a primary one too, and that
@@ -162,11 +182,11 @@ export function sessionRulesToAdd(
   // while `GET /agent` reports a display `name` a project can set to anything
   // (Security M2), so no single agent can be singled out: if any agent would
   // skip DorkOS's asks, every task target is refused for this session.
-  const unsafe = agents.some(
+  const requiresHelperRestriction = agents.some(
     (agent) => !holdsDorkosAsks(agent.permission, dataDir, [OPENCODE_SCRATCH])
   );
-  if (unsafe && !refusesTask(current)) {
+  if (requiresHelperRestriction && !refusesTask(current)) {
     added.push({ permission: 'task', pattern: '*', action: 'deny' });
   }
-  return added;
+  return { added, requiresHelperRestriction };
 }

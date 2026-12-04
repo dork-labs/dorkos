@@ -226,7 +226,10 @@ for label in ${extra[@]+"${extra[@]}"}; do
   fi
 done
 
-fragments=$(grep -E "$FRAGMENT_RE" <<<"$files" || true)
+# Match no-fragment-under-skip-label. A release consumes existing fragments,
+# and a repair can edit one in place. Only additions and renames arrive at a new path.
+fragments=$(git diff --name-only --diff-filter=AR "$merge_base" "$head_sha" -- ':/changelog/unreleased/') ||
+  die 2 "could not diff changelog fragments"
 user_facing_files=$(grep -vE "$NON_USER_FACING_RE" <<<"$files" | grep -vE "$FRAGMENT_RE" || true)
 want_skip=0
 for label in ${extra[@]+"${extra[@]}"}; do [ "$label" = "skip-changelog" ] && want_skip=1; done

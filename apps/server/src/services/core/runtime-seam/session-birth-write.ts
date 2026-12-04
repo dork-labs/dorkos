@@ -5,6 +5,7 @@ import {
   agents,
   and,
   authors,
+  chatLinks,
   chatMessages,
   eq,
   roomSessions,
@@ -13,22 +14,57 @@ import {
   sessionLocations,
   sessionMessageQueue,
   sessionMetadata,
+  sessionNativeBindings,
   type Db,
   type DbTransaction,
   type SessionBirthAllocation,
 } from '@dorkos/db';
 import { chatClientId } from '@dorkos/shared/chat-client-id';
 import type { RoomSeatSource } from '@dorkos/shared/turn-chat-box';
-import { primaryOf } from '../../session/resolution/session-key-registry.js';
+import type { ChatStartBirth } from '../../session/origin/chat-start-birth.js';
+import { primaryOf, queueKeyOf } from '../../session/resolution/session-key-registry.js';
 
 /** The exact pending source for a newly inserted room seat (`RoomSeatSource`). */
 export type RoomSeatBirthWriteContext = RoomSeatSource;
+
+/** The exact saved move, with the room's durable run witness for an automatic room move. */
+export interface ContinuationBirthWriteContext {
+  kind: 'continuation-link';
+  sessionId: string;
+  allocationCreatedAt: string;
+  movedRoomRunIsCurrent?: (tx: DbTransaction) => boolean;
+}
+
+/** The exact scheduled run that reserved its own new chat. */
+export interface TaskRunBirthWriteContext {
+  kind: 'task-run';
+  runId: string;
+  scheduleId: string;
+  sessionId: string;
+  runtime: string;
+  allocationCreatedAt: string;
+  /** The task store rechecks the run on this exact transaction. */
+  sourceIsCurrent: (tx: DbTransaction, context: TaskRunBirthWriteContext) => boolean;
+}
+
+/** The exact retained placement that requested a new computer chat. */
+interface ComputerMintBirthContext {
+  kind: 'computer-mint';
+  sessionId: string;
+  agentId: string;
+  anchor: string;
+  /** Re-read the same registered runtime and retained local placement at binding. */
+  placementIsCurrent(): boolean;
+}
 
 /** Prepared server inputs. These values describe an admitted owner and never grant admission themselves. */
 export type SessionBirthWriteContext = {
   allocationCreatedAt: string;
 } & (
   | RecoveryBirthContext
+  | ChatStartBirth
+  | ComputerMintBirthContext
+  | TaskRunBirthWriteContext
   | {
       kind: 'person-location';
       sessionId: string;
@@ -55,10 +91,34 @@ export type SessionBirthWriteContext = {
       targetAgent?: { id: string; path: string };
     }
   | RoomSeatBirthWriteContext
+  | ContinuationBirthWriteContext
 );
 
+/** Refuse a fresh birth at an alias or an ID already attached to a runtime session. */
+export function assertFreshSessionBirthKey(tx: DbTransaction, sessionId: string): void {
+  if (
+    primaryOf(sessionId) !== sessionId ||
+    queueKeyOf(sessionId) !== sessionId ||
+    tx
+      .select({ id: sessionNativeBindings.sessionId })
+      .from(sessionNativeBindings)
+      .where(eq(sessionNativeBindings.sessionId, sessionId))
+      .get()
+  )
+    throw new SessionBirthWriteError('metadata');
+}
+
+/** Copy prepared facts before an await, retaining trusted synchronous owner readers. */
+export function snapshotSessionBirth(context: SessionBirthWriteContext | undefined) {
+  if (context?.kind === 'continuation-link' || context?.kind === 'chat-start')
+    return { ...context };
+  return context?.kind === 'task-run' || context?.kind === 'computer-mint'
+    ? { ...context }
+    : structuredClone(context);
+}
+
 type InsertBirthFields = { readonly modelLaunchState?: 'pending-v1' };
-type BirthWritePurpose = 'room-seat-settings';
+type BirthWritePurpose = 'room-seat-settings' | 'computer-mint-binding' | 'chat-start-settings';
 type SyncWrite<T> = (
   tx: DbTransaction,
   insertBirth: InsertBirthFields
@@ -71,6 +131,28 @@ export class SessionBirthWriteError extends Error {
     super(`Session birth write refused: ${reason}`);
     this.name = 'SessionBirthWriteError';
   }
+}
+
+function assertContinuationLink(
+  tx: DbTransaction,
+  sessionId: string,
+  context: ContinuationBirthWriteContext
+): void {
+  if (
+    context.sessionId !== sessionId ||
+    primaryOf(sessionId) !== sessionId ||
+    queueKeyOf(sessionId) !== sessionId
+  )
+    throw new SessionBirthWriteError('source');
+  const link = tx.select().from(chatLinks).where(eq(chatLinks.toSessionId, sessionId)).get();
+  if (
+    !link ||
+    link.createdAt !== context.allocationCreatedAt ||
+    (link.why !== 'person' && link.why !== 'account_out') ||
+    (context.movedRoomRunIsCurrent &&
+      (link.why !== 'account_out' || context.movedRoomRunIsCurrent(tx) !== true))
+  )
+    throw new SessionBirthWriteError('source');
 }
 
 /** Re-read location, registration, receipt or seat generation through the caller's existing transaction. */
@@ -151,6 +233,52 @@ function assertSource(
   }
   if (allocation.sourceKind !== 'internal') throw new SessionBirthWriteError('source');
   const source = allocation.internalSource;
+  if (context.kind === 'chat-start') {
+    assertFreshSessionBirthKey(tx, sessionId);
+    if (
+      context.sessionId !== sessionId ||
+      context.sourceIsCurrent(tx, sessionId, allocation) !== true
+    )
+      throw new SessionBirthWriteError('source');
+    return;
+  }
+  if (context.kind === 'computer-mint') {
+    const agent = tx.select().from(agents).where(eq(agents.id, context.agentId)).get();
+    if (
+      source?.kind !== 'server-mint' ||
+      source.owner !== 'computer-local' ||
+      source.mintedSessionId !== sessionId ||
+      context.sessionId !== sessionId ||
+      primaryOf(sessionId) !== sessionId ||
+      agent?.projectPath !== context.anchor ||
+      agent.runtime !== 'opencode' ||
+      !context.placementIsCurrent()
+    )
+      throw new SessionBirthWriteError('source');
+    return;
+  }
+  if (context.kind === 'task-run') {
+    if (
+      source?.kind !== 'task-run' ||
+      source.runId !== context.runId ||
+      source.mintedSessionId !== sessionId ||
+      context.sessionId !== sessionId ||
+      primaryOf(sessionId) !== sessionId ||
+      context.sourceIsCurrent(tx, context) !== true
+    )
+      throw new SessionBirthWriteError('source');
+    return;
+  }
+  if (context.kind === 'continuation-link') {
+    if (
+      source?.kind !== 'server-mint' ||
+      source.owner !== 'carry-over' ||
+      source.mintedSessionId !== sessionId
+    )
+      throw new SessionBirthWriteError('source');
+    assertContinuationLink(tx, sessionId, context);
+    return;
+  }
   if (context.kind === 'chat-message') {
     const receipt = tx
       .select()
@@ -240,7 +368,37 @@ function writeWithin<T>(
 ): T {
   if (Object.prototype.toString.call(write) === '[object AsyncFunction]')
     throw new SessionBirthWriteError('async');
-  const prepared = context === undefined ? undefined : structuredClone(context);
+  const prepared = snapshotSessionBirth(context);
+  const computerMint = prepared?.kind === 'computer-mint' ? prepared : undefined;
+  if (Boolean(computerMint) !== (purpose === 'computer-mint-binding'))
+    throw new SessionBirthWriteError('source');
+  if (computerMint) {
+    const occupied = tx
+      .select({ sessionId: sessionNativeBindings.sessionId })
+      .from(sessionNativeBindings)
+      .where(eq(sessionNativeBindings.sessionId, sessionId))
+      .get();
+    if (occupied) throw new SessionBirthWriteError('metadata');
+    tx.insert(sessionBirthAllocations)
+      .values({
+        sessionId,
+        version: 1,
+        createdAt: computerMint.allocationCreatedAt,
+        sourceKind: 'internal',
+        internalSource: {
+          kind: 'server-mint',
+          owner: 'computer-local',
+          mintedSessionId: sessionId,
+        },
+      })
+      .run();
+  }
+  const start = prepared?.kind === 'chat-start' ? prepared : undefined;
+  if (Boolean(start) !== (purpose === 'chat-start-settings'))
+    throw new SessionBirthWriteError('source');
+  // A start without a recorded parent has no earlier start row. Its first
+  // settings INSERT owns the mint and consumption in this one transaction.
+  start?.mintAtFirstSettings?.(tx);
   const roomSeat = prepared?.kind === 'room-seat' ? prepared : undefined;
   const retainRoomSeat = purpose === 'room-seat-settings';
   if (retainRoomSeat && roomSeat?.delivery !== 'person-http')
@@ -251,6 +409,17 @@ function writeWithin<T>(
     .where(eq(sessionBirthAllocations.sessionId, sessionId))
     .get();
   if (!allocation) {
+    if (prepared?.kind === 'continuation-link') {
+      // Settings and binding can arrive together. Only the first stamps birth.
+      assertContinuationLink(tx, sessionId, prepared);
+      const row = tx
+        .select()
+        .from(sessionMetadata)
+        .where(eq(sessionMetadata.sessionId, sessionId))
+        .get();
+      if (!row?.modelLaunchState) throw new SessionBirthWriteError('context');
+      return runSync(write, tx, {});
+    }
     if (prepared) throw new SessionBirthWriteError('context');
     return runSync(write, tx, {});
   }
@@ -259,7 +428,7 @@ function writeWithin<T>(
     .from(sessionMetadata)
     .where(eq(sessionMetadata.sessionId, sessionId))
     .get();
-  if (before && !(roomSeat && isRoomSeatDraft(before)))
+  if (before && !(roomSeat && isPendingUnbound(before)))
     throw new SessionBirthWriteError('metadata');
   const source = assertSource(tx, sessionId, allocation, prepared);
   const result = runSync(write, tx, { modelLaunchState: 'pending-v1' });
@@ -279,10 +448,23 @@ function writeWithin<T>(
   if (!isDeepStrictEqual(source, assertSource(tx, sessionId, allocation, prepared)))
     throw new SessionBirthWriteError('source');
   if (retainRoomSeat) {
-    if (!isRoomSeatDraft(after)) throw new SessionBirthWriteError('write');
+    if (!isPendingUnbound(after)) throw new SessionBirthWriteError('write');
     return result;
   }
   if (roomSeat && (after.runtime === null || after.agentPath !== roomSeat.agentPath))
+    throw new SessionBirthWriteError('write');
+  if (
+    computerMint &&
+    (after.runtime !== 'computer-local' || after.agentPath !== computerMint.anchor)
+  )
+    throw new SessionBirthWriteError('write');
+  if (
+    start &&
+    (!isPendingUnbound(after) ||
+      (start.permissionMode !== null && after.permissionMode !== start.permissionMode))
+  )
+    throw new SessionBirthWriteError('write');
+  if (prepared?.kind === 'task-run' && after.runtime !== prepared.runtime)
     throw new SessionBirthWriteError('write');
   if (source && after.runtime === null) {
     const recorded = tx.insert(sessionDraftSources).values(source).run();
@@ -296,7 +478,7 @@ function writeWithin<T>(
   return result;
 }
 
-function isRoomSeatDraft(row: typeof sessionMetadata.$inferSelect): boolean {
+function isPendingUnbound(row: typeof sessionMetadata.$inferSelect): boolean {
   return (
     row.runtime === null &&
     row.modelLaunchState === 'pending-v1' &&
@@ -328,4 +510,15 @@ export function withSessionBirthWrite<T>(
   return db.transaction((tx) => writeWithin(tx, sessionId, context, write, purpose), {
     behavior: 'immediate',
   });
+}
+
+/** Bind with the same metadata transaction, reserving a new placement only for the computer mint. */
+export function withBindingBirthWrite<T>(
+  db: Db,
+  sessionId: string,
+  context: SessionBirthWriteContext | undefined,
+  write: SyncWrite<T>
+): T {
+  const purpose = context?.kind === 'computer-mint' ? 'computer-mint-binding' : undefined;
+  return withSessionBirthWrite(db, sessionId, context, write, purpose);
 }

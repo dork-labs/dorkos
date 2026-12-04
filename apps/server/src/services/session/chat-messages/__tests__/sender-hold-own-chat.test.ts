@@ -7,6 +7,7 @@
  *
  * Driven through the real level seam, the real live-turn count and a real chat record store.
  */
+import { startServices } from '../../../../startup/agent-tool-reach/session-start.js';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -29,7 +30,7 @@ import {
   registerTestHomes,
 } from '../../../core/agent-identity/__tests__/agent-home-fixture.js';
 import { parseCarriedHold, senderCeilingJson } from '../chat-message-ceiling.js';
-import { outsiderStartCeiling } from '../../../runtimes/claude-code/mcp-tools/session-start-facts.js';
+import { outsiderStartCeiling } from '../spin-off/facts.js';
 
 let root: string;
 let home: string;
@@ -113,11 +114,16 @@ describe('the hold a message carries comes from its own chat (DOR-4693)', () => 
     await running.next();
     try {
       const start = (sessionId: string) =>
-        outsiderStartCeiling({ agentPath: home, chat: { sessionId, chosenFull: false } });
+        outsiderStartCeiling(startServices, {
+          agentPath: home,
+          chat: { sessionId, chosenFull: false },
+        });
       expect(start(marked).carriedMarks).toEqual({ outsider: true });
       expect(start(clean).carriedMarks).toBeUndefined();
       // A caller that names no chat is still read through its agent.
-      expect(outsiderStartCeiling({ agentPath: home, chat: null }).carriedMarks).toEqual({
+      expect(
+        outsiderStartCeiling(startServices, { agentPath: home, chat: null }).carriedMarks
+      ).toEqual({
         outsider: true,
       });
     } finally {

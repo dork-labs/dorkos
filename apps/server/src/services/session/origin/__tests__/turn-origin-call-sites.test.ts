@@ -35,7 +35,7 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
   // It binds through the launch service, which forwards what it is told.
   'routes/session-send-message.ts': ['agent-launch', 'interactive'],
   // An owner opens a normal chat in the retained agent computer.
-  'startup/computers.ts': ['interactive'],
+  'startup/computers/session.ts': ['interactive'],
   // A room turn, carrying the one fact that decides its power.
   'services/rooms/room-turn-runner.ts': ['room'],
   // A task's run — the timer's, or a person's "Run now" — on either dispatch
@@ -50,7 +50,7 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
   // A connector event woke an agent up.
   'services/connectors/events/session-target.ts': ['connector-event'],
   // An agent started a session through the `session_start` tool.
-  'services/runtimes/claude-code/mcp-tools/session-tools.ts': ['agent-launch'],
+  'services/session/chat-messages/spin-off/session-tools.ts': ['agent-launch'],
   // An extension started work in a new chat (`api.startWork`, `ctx.sessions.start`).
   'services/extensions/start-work.ts': ['extension-start'],
   // An extension sent one of the person's agents a message (`ctx.agent.send`).

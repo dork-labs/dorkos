@@ -4,22 +4,18 @@
  * @module shared/lib/transport/sign-in-landing-methods
  */
 import type { SignInLanding, SignInRetryResult } from '@dorkos/shared/sign-in-landing';
-import { fetchJSON } from './http-client';
+import { createTransportApiClient } from './api-client';
 
 /** Create the sign-in landing methods bound to a base URL. */
 export function createSignInLandingMethods(baseUrl: string) {
+  const api = createTransportApiClient(baseUrl);
   return {
-    // Stays hand-written: `GET /api/sign-in-landings/{id}` has no operationId (DOR-5473).
-    getSignInLanding(id: string): Promise<SignInLanding> {
-      return fetchJSON(baseUrl, `/sign-in-landings/${encodeURIComponent(id)}`);
+    async getSignInLanding(id: string): Promise<SignInLanding> {
+      return api.call('signInLandings.get', { path: { id } });
     },
 
-    // Stays hand-written: `POST /api/sign-in-landings/{id}/retry` has no operationId (DOR-5473).
-    retrySignIn(id: string): Promise<SignInRetryResult> {
-      return fetchJSON(baseUrl, `/sign-in-landings/${encodeURIComponent(id)}/retry`, {
-        method: 'POST',
-        body: JSON.stringify({}),
-      });
+    async retrySignIn(id: string): Promise<SignInRetryResult> {
+      return api.call('signInLandings.createRetries', { path: { id } });
     },
   };
 }

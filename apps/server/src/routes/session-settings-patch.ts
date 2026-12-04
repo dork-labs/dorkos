@@ -10,6 +10,7 @@ import { DEFAULT_CWD } from '../lib/resolve-root.js';
 import { boundaryRefusal, parseSessionId } from '../lib/route-utils.js';
 import { sessionRunsOnCredits } from '../services/core/cloud/credits-model-gate.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
+import { getChatLinkStore } from '../services/session/fleet/chat-link-store.js';
 import {
   runPreparedDraftSettingsMutation,
   runPreparedSettingsMutation,
@@ -191,7 +192,16 @@ export function mountSessionSettingsPatch(
       model !== undefined ||
       fastMode !== undefined ||
       (runtime.type !== 'opencode' && effort !== undefined);
-    if (settingsSource && hasSettings && !PREPARED_SETTINGS_RUNTIMES.has(runtime.type))
+    const continuation =
+      !settingsSource && hasSettings && !bound && internalSessionId === sessionId
+        ? getChatLinkStore()?.pendingBirth(sessionId)
+        : undefined;
+    if (continuation) {
+      const outside = await boundaryRefusal(cwd, { allowDorkHome: true });
+      if (outside) return sendProblem(c, outside);
+    }
+    const firstWriteSource = settingsSource ?? (continuation ? { birth: continuation } : undefined);
+    if (firstWriteSource && hasSettings && !PREPARED_SETTINGS_RUNTIMES.has(runtime.type))
       return sendProblem(c, personChatMissing.body);
     const update = () =>
       runtime.updateSession(internalSessionId, {
@@ -201,11 +211,11 @@ export function mountSessionSettingsPatch(
         fastMode,
       });
     const updated = await (async () => {
-      if (!settingsSource || !hasSettings) return update();
+      if (!firstWriteSource || !hasSettings) return update();
       try {
-        return 'birth' in settingsSource
-          ? await runPreparedSettingsMutation(sessionId, settingsSource.birth, update)
-          : await runPreparedDraftSettingsMutation(sessionId, settingsSource.draft, update);
+        return 'birth' in firstWriteSource
+          ? await runPreparedSettingsMutation(sessionId, firstWriteSource.birth, update)
+          : await runPreparedDraftSettingsMutation(sessionId, firstWriteSource.draft, update);
       } catch (error) {
         if (isPersonChatWriteRefusal(error))
           return { updated: false, permissionModePendingUntilNextTurn: false };
@@ -215,7 +225,7 @@ export function mountSessionSettingsPatch(
     if (!updated.updated) return sessionNotFound(c);
     if (!roomSeat) notePersonMode(sessionId, requestedMode);
 
-    if (!settingsSource) {
+    if (!firstWriteSource) {
       const outside = await boundaryRefusal(cwd, { allowDorkHome: true });
       if (outside) return sendProblem(c, outside);
     }

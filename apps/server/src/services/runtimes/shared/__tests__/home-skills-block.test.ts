@@ -93,7 +93,7 @@ describe('the agent’s own skills outside its home', () => {
     expect(append.text).toContain('- triage: Sort new reports');
     expect(append.stable).toContain('- triage: Sort new reports');
     expect((await buildAgentContextAppend(home, home)).text).not.toContain('<agent_skills>');
-    const doe = await buildAgentContextAppend(home, project, undefined, true);
+    const doe = await buildAgentContextAppend(home, project, undefined, { homeSkills: false });
     expect(doe.text).not.toContain('<agent_skills>');
   });
 });

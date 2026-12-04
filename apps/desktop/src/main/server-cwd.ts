@@ -65,8 +65,12 @@ export interface ServerWorkingDirectory {
 }
 
 /** Whether `target` is `root` or sits inside it. Both must already be canonical. */
-function isInside(target: string, root: string): boolean {
-  return target === root || target.startsWith(root + path.sep);
+function isInside(target: string, root: string, configured: boolean): boolean {
+  return (
+    target === root ||
+    target.startsWith(root + path.sep) ||
+    (configured && path.parse(target).root === root)
+  );
 }
 
 /**
@@ -142,7 +146,7 @@ export function resolveServerCwd(): ServerWorkingDirectory {
     return { cwd: boundaryRoot, boundary };
   }
   const candidate = canonical(asked);
-  if (!isInside(candidate, boundaryRoot)) {
+  if (!isInside(candidate, boundaryRoot, boundary !== undefined)) {
     log.warn(
       `[server] Ignoring the configured working directory "${asked}"${
         candidate === asked ? '' : ` (really ${candidate})`

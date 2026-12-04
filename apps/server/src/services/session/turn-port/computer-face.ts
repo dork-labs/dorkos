@@ -10,8 +10,11 @@ import type { BackgroundStopAnswer } from '@dorkos/shared/agent-runtime';
 import type { InterruptReceipt } from '@dorkos/shared/schemas';
 import type { HandOverReceipt, HandOverRefusal } from '@dorkos/shared/turn-hand-over';
 import type {
+  ChatAccountOutRequest,
   ContinueChatAnswer,
   ContinueChatRequest,
+  FollowChatAnswer,
+  FollowChatRequest,
   TurnAccountFacts,
   TurnAccountFactsQuestion,
 } from '@dorkos/shared/turn-account';
@@ -100,6 +103,25 @@ export interface ComputerTurnPort {
    * @param request - The chat, and why its account cannot take the turn.
    */
   continueChat?(request: ContinueChatRequest): Promise<ContinueChatAnswer>;
+  /**
+   * Where an agent's run sent to a chat runs, when that chat's work already went
+   * on in a new chat because its account was out (DOR-5190): its automatic
+   * moves followed forward, bounded, to a chat the run may write into
+   * (`follow-moved-chat.ts`). Never throws. Absent on a face that cannot, and
+   * then every run runs where it was sent.
+   *
+   * @param request - The chat, and what started the run.
+   */
+  followChat?(request: FollowChatRequest): Promise<FollowChatAnswer>;
+  /**
+   * A person's own chat whose account is out (DOR-5190): admission refused
+   * their turn, and the computer writes the chat's usage limit, the same record
+   * a runtime writes when a turn runs into its limit, so the composer offers
+   * the continue choices. Never throws.
+   *
+   * @param request - The chat, its account and when that account is usable again.
+   */
+  chatAccountOut?(request: ChatAccountOutRequest): Promise<void>;
   /**
    * Stop every background task one chat holds, whichever reply started it
    * ("Stop all background work", DOR-3844). The one per-chat verb on this

@@ -3,7 +3,6 @@ import { randomUUID } from 'node:crypto';
 import { logger } from '../../../lib/logger.js';
 import { carrySessionMarks } from '../../core/turn-power/seat-marks.js';
 import type { RecoveryBirthContext } from '../../core/runtime-seam/recovery-birth-source.js';
-import { reseatSettings } from '../../session/fleet/carry-over-power.js';
 import type { NamedAccount } from '@dorkos/shared/turn-account';
 import type { ReseatNoticeReason } from '../notices/notice-copy.js';
 import type {
@@ -72,7 +71,11 @@ export async function replaceRoomSeat(
     ? undefined
     : await deps.effectiveModeOf(seat, plan.runtime);
   if (recovery && !recovery.currentAllowed()) throw new Error('Recovery admission changed.');
-  const replacementSettings = reseatSettings(settings, deps.declaredModes(plan.runtime), ranAt);
+  const replacementSettings = deps.reseatSettings(
+    settings,
+    deps.declaredModes(plan.runtime),
+    ranAt
+  );
   let seedContext: string | undefined;
   if (recovery) {
     if (old === null || !deps.requiredLaunches || !prepared || !recovery.currentAllowed())

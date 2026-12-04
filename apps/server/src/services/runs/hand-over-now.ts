@@ -15,7 +15,8 @@
  * - **waiting**: admission holds the run (a full machine, a full set of web
  *   chats, a paused agent), or the chat turned busy in between. The run waits
  *   with its reason and its place (§4.6), and the worker hands it over when
- *   it may go, as it does every waiting run. Nothing is refused for load.
+ *   it may go. Replacing a restored command row needs the computer's queue
+ *   acknowledgement in this call.
  * - **refused**: the computer face refused it at the door; the run is
  *   cancelled with the reason, and the answer carries the sentence the launch
  *   path gave, so the asker hears what it heard before.
@@ -33,7 +34,8 @@
  */
 import type { StartTurnInput, WaitReason } from '@dorkos/shared/turn-port';
 import { logger } from '../../lib/logger.js';
-import type { HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
+import { RESTORED_COMMAND_WAITING, type HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
+import { accountOutLine } from '@dorkos/shared/turn-account';
 import type { ComputerTurnPort, HandOverResult } from '../session/turn-port/index.js';
 import type { admit, AdmissionDeps } from './admission.js';
 import type { EffectStore } from './effects/effect-store.js';
@@ -42,12 +44,14 @@ import {
   accountVerdictOf,
   continueRefusedWait,
   continueRunElsewhere,
+  endOnAccount,
   goOnAccount,
   requestOf,
   waitForAccount,
   type RunSlots,
 } from './effects/handlers/start-turn.js';
 import { StartPayloadSchema } from './effects/start-payload.js';
+import { followMovedChat } from './effects/handlers/follow-moved-chat.js';
 import type { StartTurns } from './effects/start-turns.js';
 import type { RunStore, TurnRun } from './run-store.js';
 import { chatRunsOf } from './run-view.js';
@@ -92,22 +96,45 @@ export async function handOverNow(
     ...opts,
     handOverAt: deps.now() + HAND_OVER_NOW_GRACE_MS,
   });
-  return letGoNow(deps, input, saved, false);
+  return letGoNow(deps, input, saved, {});
 }
 
 /**
- * Admission and the hand-over for a saved run; once more in its new chat when
- * admission carried its work on there (`continue`), and never a second time.
+ * Admission and the hand-over for a saved run; once more in the chat it went
+ * to when it followed its chat's move there, or admission carried its work on
+ * in a new chat (`continue`), each at most once. A run whose chat another run
+ * moved on while it asked follows that move, once more.
  */
 async function letGoNow(
   deps: HandOverNowDeps,
   input: StartTurnInput,
   saved: { runId: string; queuePosition: number },
-  movedOnce: boolean
+  moved: { followed?: true; continued?: true; refollowed?: true }
 ): Promise<HandOverNowAnswer> {
   const { runId } = saved;
+  // Sent to a chat whose work went on elsewhere: it follows first, once (DOR-5190).
+  const followed = moved.followed ? 'stay' : await followMovedChat(deps, deps.runs.get(runId)!);
+  if (followed === 'refused') return { kind: 'refused', runId, reason: 'chat_moved' };
+  if (followed !== 'stay') return letGoNow(deps, input, saved, { ...moved, followed: true });
   const run = deps.runs.get(runId)!;
+  const start = StartPayloadSchema.parse(deps.effects.openStartOf(runId)?.payload);
+  const command = start.chatBox?.packageCommand;
+  const replacesDraft = command?.kind === 'selected' && command.restoredMessageId !== undefined;
   const waiting = (reason?: WaitReason): HandOverNowAnswer => {
+    if (replacesDraft) {
+      // The computer has not swapped the queue row. A waiting receipt would leave
+      // the same draft available to every other window and promise a second send.
+      deps.starts.cancel(runId, 'package_command_unavailable');
+      return {
+        kind: 'refused',
+        runId,
+        reason: 'package_command_unavailable',
+        refusal: {
+          code: RESTORED_COMMAND_WAITING.refused,
+          message: RESTORED_COMMAND_WAITING.message,
+        },
+      };
+    }
     if (reason !== undefined) deps.starts.waiting(runId, reason);
     toWorker(deps, runId);
     const view = deps.runs.get(runId);
@@ -119,9 +146,9 @@ async function letGoNow(
       runId,
       ...(view?.waitReason ? { waitReason: view.waitReason } : {}),
       queuePosition: shown?.queuePosition ?? saved.queuePosition,
+      ...followedOf(run),
     };
   };
-  const start = StartPayloadSchema.parse(deps.effects.openStartOf(runId)?.payload);
   // Read before admission, so nothing awaits between its answer and the slots' claim.
   const facts = await accountFactsOf(deps, run, start);
   const opened = deps.admit({ ...run, origin: run.origin! }, start, {
@@ -149,15 +176,34 @@ async function letGoNow(
     return verdict.wait === 'chat_busy' && start.endIfBusy ? refusedBusy() : waiting(verdict.wait);
   }
   if ('refuse' in verdict) {
-    // Only a task pinned to its account is refused, and no task hands its run over now.
-    deps.starts.cancel(runId, verdict.refuse, { account: verdict.account });
+    await endOnAccount(deps, run, verdict);
+    // A person's own chat whose account is out: their words go back to the
+    // composer, which offers the continue choices (DOR-5190).
+    if (verdict.refuse === 'account_out') {
+      const message = accountOutLine(verdict.account.name);
+      return {
+        kind: 'refused',
+        runId,
+        reason: 'account_out',
+        refusal: { code: 'ACCOUNT_OUT', message },
+      };
+    }
+    // A task pinned to its account; no task hands its run over now.
     return { kind: 'refused', runId, reason: 'account_not_allowed' };
   }
   // Its chat's account is out: the work goes on in a new chat made now, and this
   // hand-over goes on there; a run already moved once is never moved again.
   if ('continueIn' in verdict) {
-    const moved = movedOnce ? undefined : await continueRunElsewhere(deps, run, verdict.continueIn);
-    if (moved) return letGoNow(deps, input, saved, true);
+    if (replacesDraft) return waiting('account_out');
+    const went = moved.continued
+      ? undefined
+      : await continueRunElsewhere(deps, run, verdict.continueIn);
+    if (went === 'already_moved' && !moved.refollowed) {
+      return letGoNow(deps, input, saved, { refollowed: true });
+    }
+    if (went && went !== 'already_moved') {
+      return letGoNow(deps, input, saved, { ...moved, followed: true, continued: true });
+    }
     waitForAccount(
       deps.runs,
       deps.starts,
@@ -208,6 +254,7 @@ async function letGoNow(
       runId,
       ...(handed.receipt ? { receipt: handed.receipt } : {}),
       ...continuedOf(run),
+      ...followedOf(run),
     };
   }
   deps.slots.release(runId);
@@ -233,6 +280,11 @@ function toWorker(deps: Pick<HandOverNowDeps, 'effects' | 'now'>, runId: string)
   if (deps.effects.openStartOf(runId)?.state === 'pending') {
     deps.effects.reopenStartOf(runId, deps.now());
   }
+}
+
+/** The chat a run runs in, for its caller, when it followed its chat's move there. */
+function followedOf(run: Pick<TurnRun, 'sessionId' | 'endingDetail'>): { sessionId?: string } {
+  return run.endingDetail.sentTo !== undefined ? { sessionId: run.sessionId } : {};
 }
 
 /**

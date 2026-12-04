@@ -53,7 +53,7 @@ describe('Remote Access confirmation', () => {
     });
   });
 
-  it.each(['/close', '/withdraw'])('does not hold narrowing %s', async (path) => {
+  it.each(['/closures', '/withdraw'])('does not hold narrowing %s', async (path) => {
     expect(
       (await owner.call('post', `/api/remote-access${path}`, 'own-tunnel').send({})).status
     ).toBe(200);

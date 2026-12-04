@@ -4,6 +4,7 @@
  * same contract over the same script.
  */
 import { vi } from 'vitest';
+import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { GlobalEvent, Message, Part } from '@opencode-ai/sdk';
 import { TurnEventQueue } from '../events/global-event-hub.js';
 import type { OpenCodeWireEvent } from '../events/event-mapper.js';
@@ -11,6 +12,7 @@ import {
   OC_SESSION_A,
   assistantMessage,
   globalEvent,
+  opencodeSubagentTurn,
   serverConnected,
   sessionCompacted,
   sessionIdle,
@@ -124,4 +126,19 @@ export function opencodeCompactingTurn(sessionID: string): OpenCodeWireEvent[] {
     statusEvent(sessionID, { type: 'idle' }),
     sessionIdle(sessionID),
   ];
+}
+
+/** Drive shared compaction and helper cases with the existing native event sequences. */
+export function openCodeStreamEventConformance(
+  makeRuntime: (events: OpenCodeWireEvent[]) => AgentRuntime
+) {
+  return {
+    makeCompactingRuntime: () => makeRuntime(opencodeCompactingTurn(OC_SESSION_A)),
+    subagentTurn: () => ({
+      runtime: makeRuntime(opencodeSubagentTurn(OC_SESSION_A)),
+      taskId: 'call_task',
+      description: 'survey the routes',
+      parentReply: 'The explorer found 3 routes.',
+    }),
+  };
 }

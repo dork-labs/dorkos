@@ -41,6 +41,12 @@ export const APPARMOR_MOUNT_REFUSAL = /bwrap: Failed to make \/ slave: Permissio
 export const NAMESPACE_REFUSAL =
   /bwrap: (?:Creating new namespace failed: Operation not permitted|No permissions to create (?:a )?new namespace)/i;
 
+/** The Linux helper could not set up a hidden file or folder (DOR-3950). */
+export const PROTECTED_FILE_SETUP_REFUSAL = /bwrap: Can't create (?:file|directory) at /i;
+
+/** Codex refused a path because it crosses a writable link (DOR-3964). */
+export const LINKED_FOLDER_REFUSAL = /\bcrosses writable symlink\s+\S/i;
+
 /** The JSON-RPC code Codex answers `Server overloaded; retry later.` with. */
 export const OVERLOADED_CODE = -32001;
 
@@ -50,13 +56,11 @@ export const OVERLOADED_CODE = -32001;
  */
 const MESSAGE_PATTERNS: ReadonlyArray<readonly [RegExp, CodexRpcErrorKind]> = [
   // Linux can refuse the filesystem helper before thread/start reads AGENTS.md.
-  // Match the namespace refusal, not ordinary protected-file permission errors.
+  // These phrases identify helper setup refusals before a turn is running.
   [/bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted/i, 'sandbox-unavailable'],
   [NAMESPACE_REFUSAL, 'sandbox-unavailable'],
   [APPARMOR_MOUNT_REFUSAL, 'sandbox-unavailable'],
-  // bwrap could not build one of the masks while it set the sandbox up
-  // (DOR-3950). The turn stays refused; only the person's copy changes.
-  [/bwrap: Can't create (?:file|directory) at /i, 'sandbox-unavailable'],
+  [PROTECTED_FILE_SETUP_REFUSAL, 'sandbox-unavailable'],
   [/^Not initialized/i, 'not-initialized'],
   [/^Already initialized/i, 'already-initialized'],
   [/unknown variant/i, 'unknown-method'],

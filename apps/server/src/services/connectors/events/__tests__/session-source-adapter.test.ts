@@ -9,6 +9,8 @@ import {
   connections,
   agents,
   connectorEventInbox,
+  connectorEventSubscriptions,
+  sessionMetadata,
   eq,
   sessionMessageQueue,
   sessionMessageAcceptanceReceipts,
@@ -55,15 +57,7 @@ afterEach(() => {
   for (const dispose of disposers.splice(0)) dispose();
 });
 
-async function fixture() {
-  const dir = mkdtempSync(join(tmpdir(), 'dork-event-session-'));
-  const path = join(dir, 'events.sqlite');
-  const db = createDb(path);
-  runMigrations(db);
-  disposers.push(() => {
-    if (db.$client.open) db.$client.close();
-    rmSync(dir, { recursive: true, force: true });
-  });
+function writeAgent(dir: string) {
   mkdirSync(join(dir, '.dork'));
   writeFileSync(
     join(dir, '.dork/agent.json'),
@@ -75,6 +69,18 @@ async function fixture() {
       registeredBy: 'owner',
     })
   );
+}
+
+async function fixture() {
+  const dir = mkdtempSync(join(tmpdir(), 'dork-event-session-'));
+  const path = join(dir, 'events.sqlite');
+  const db = createDb(path);
+  runMigrations(db);
+  disposers.push(() => {
+    if (db.$client.open) db.$client.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  writeAgent(dir);
   db.insert(agents)
     .values({
       id: '01JQXYZAGENT0NE00000000000',
@@ -166,18 +172,6 @@ async function fixture() {
     expiresAt: '2026-09-14T12:00:00.000Z',
   };
   const inbox = new ConnectorEventInboxStore({ db, bootEpoch: 'boot-one' });
-  const queued = inbox.enqueue({
-    ...scope,
-    providerInstanceId: scope.providerInstanceId as never,
-    subscriptionVersion: 1,
-    receivedAt: BASE,
-    normalizedPayload: protector.protect(
-      { version: 1, title: 'Mail arrived', text: 'private message body' },
-      scope
-    ),
-    payloadProtection: 'encrypted',
-    payloadSchemaVersion: 1,
-  });
   const runtime = new FakeAgentRuntime('claude-code');
   function compose(database: Db, boot = 'boot-one') {
     const registry = new RuntimeRegistry();
@@ -210,25 +204,20 @@ async function fixture() {
     return { adapter, queue, acceptance, target, registry };
   }
   const composed = compose(db);
-  const lease = inbox.claimNext('lease-one', now, '2026-09-07T12:01:00.000Z')!;
-  const ref = {
-    kind: 'connector_event' as const,
-    inboxId: queued.id,
-    sourceGeneration: String(lease.subscriptionVersion),
-    leaseOwner: lease.leaseOwner,
-  };
   /** Receive, lease and reference one more event on the same notification. */
-  const nextEvent = (providerEventId: string, at: string) => {
+  const nextEvent = (
+    providerEventId: string,
+    at: string,
+    title = 'Second mail',
+    text = 'second private body'
+  ) => {
     const eventScope = { ...scope, providerEventId };
     const next = inbox.enqueue({
       ...eventScope,
       providerInstanceId: eventScope.providerInstanceId as never,
       subscriptionVersion: 1,
       receivedAt: at,
-      normalizedPayload: protector.protect(
-        { version: 1, title: 'Second mail', text: 'second private body' },
-        eventScope
-      ),
+      normalizedPayload: protector.protect({ version: 1, title, text }, eventScope),
       payloadProtection: 'encrypted',
       payloadSchemaVersion: 1,
     });
@@ -252,7 +241,7 @@ async function fixture() {
     store,
     managed,
     inbox,
-    ref,
+    ref: nextEvent(scope.providerEventId, BASE, 'Mail arrived', 'private message body'),
     nextEvent,
     subscriptionId,
     runtime,
@@ -262,6 +251,10 @@ async function fixture() {
       now = value;
     },
   };
+}
+
+function metadata(db: Db, id: string) {
+  return db.select().from(sessionMetadata).where(eq(sessionMetadata.sessionId, id)).get();
 }
 
 describe('event source through real durable private acceptance', () => {
@@ -304,12 +297,18 @@ describe('event source through real durable private acceptance', () => {
     const bind = vi.spyOn(f.target, 'bind');
     await f.adapter.prepareTarget(f.ref);
     const first = f.adapter.acceptPrepared(f.acceptance, f.ref);
+    expect(metadata(f.db, first.receipt.sessionId)).toMatchObject({
+      modelLaunchState: 'pending-v1',
+      launchOrigin: 'connector-event',
+      permissionMode: null,
+    });
     const firstPrepared = await f.acceptance.prepare(first.receipt.id);
     expect(f.acceptance.claim(first.receipt.id, firstPrepared).content).toMatch(
       /^New message: Mail arrived\n\nprivate message body$/
     );
     f.acceptance.markTurnStarted(first.receipt.id, 1);
 
+    f.db.update(sessionMetadata).set({ modelLaunchState: 'established-v1' }).run();
     const second = f.nextEvent('signed-event-two', '2026-09-07T12:05:00.000Z');
     await f.adapter.prepareTarget(second);
     const accepted = f.adapter.acceptPrepared(f.acceptance, second);
@@ -317,6 +316,7 @@ describe('event source through real durable private acceptance', () => {
     expect(accepted.created).toBe(true);
     expect(accepted.receipt.sessionId).toBe(first.receipt.sessionId);
     expect(bind).toHaveBeenCalledTimes(1);
+    expect(metadata(f.db, accepted.receipt.sessionId)?.modelLaunchState).toBe('established-v1');
     expect(readChatSession(f.db, f.subscriptionId)).toBe(first.receipt.sessionId);
   });
 
@@ -330,17 +330,7 @@ describe('event source through real durable private acceptance', () => {
     // to the old folder for good, so it cannot carry this agent's next event.
     const moved = mkdtempSync(join(tmpdir(), 'dork-event-moved-'));
     disposers.push(() => rmSync(moved, { recursive: true, force: true }));
-    mkdirSync(join(moved, '.dork'));
-    writeFileSync(
-      join(moved, '.dork/agent.json'),
-      JSON.stringify({
-        id: '01JQXYZAGENT0NE00000000000',
-        name: 'event-agent',
-        runtime: 'claude-code',
-        registeredAt: BASE,
-        registeredBy: 'owner',
-      })
-    );
+    writeAgent(moved);
     f.db.$client
       .prepare('UPDATE agents SET project_path = ?, updated_at = ? WHERE id = ?')
       .run(moved, '2026-09-07T12:04:00.000Z', '01JQXYZAGENT0NE00000000000');
@@ -354,86 +344,36 @@ describe('event source through real durable private acceptance', () => {
     expect(readChatSession(f.db, f.subscriptionId)).toBe(accepted.receipt.sessionId);
   });
 
-  it('opens a new chat, at the seed mode, once the owner has raised the kept chat’s mode', async () => {
+  it('keeps the same destination through mode edits at preparation, acceptance and dispatch', async () => {
     const f = await fixture();
     await f.adapter.prepareTarget(f.ref);
-    const first = f.adapter.acceptPrepared(f.acceptance, f.ref);
-    f.acceptance.claim(first.receipt.id, await f.acceptance.prepare(first.receipt.id));
-    f.acceptance.markTurnStarted(first.receipt.id, 1);
-    const modeOf = (sessionId: string) =>
-      (
-        f.db.$client
-          .prepare('SELECT permission_mode FROM session_metadata WHERE session_id = ?')
-          .get(sessionId) as { permission_mode: string | null }
-      ).permission_mode;
-    expect(modeOf(first.receipt.sessionId)).toBeNull();
-    // The owner opened the chat and gave their own turns full autonomy.
-    f.db.$client
-      .prepare(
-        "UPDATE session_metadata SET permission_mode = 'bypassPermissions' WHERE session_id = ?"
-      )
-      .run(first.receipt.sessionId);
+    const first = f.adapter.acceptPrepared(f.acceptance, f.ref).receipt;
+    f.acceptance.claim(first.id, await f.acceptance.prepare(first.id));
+    f.acceptance.markTurnStarted(first.id, 1);
 
-    const second = f.nextEvent('signed-event-two', '2026-09-07T12:05:00.000Z');
-    await f.adapter.prepareTarget(second);
-    const accepted = f.adapter.acceptPrepared(f.acceptance, second);
+    const { sessionId } = first;
+    const next = f.nextEvent('signed-event-two', '2026-09-07T12:05:00.000Z');
+    await f.registry.saveSessionSettings(sessionId, { permissionMode: 'bypassPermissions' });
+    await f.adapter.prepareTarget(next);
+    await f.registry.saveSessionSettings(sessionId, { permissionMode: 'plan' });
+    const { receipt } = f.adapter.acceptPrepared(f.acceptance, next);
+    expect(receipt.sessionId).toBe(sessionId);
+    f.db.$client.close();
 
-    expect(accepted.receipt.sessionId).not.toBe(first.receipt.sessionId);
-    expect(modeOf(accepted.receipt.sessionId)).toBeNull();
-    expect(readChatSession(f.db, f.subscriptionId)).toBe(accepted.receipt.sessionId);
-    expect(modeOf(first.receipt.sessionId)).toBe('bypassPermissions');
-  });
-
-  it('re-checks the kept chat’s mode at the claim and sends the event back to be retried', async () => {
-    const f = await fixture();
-    await f.adapter.prepareTarget(f.ref);
-    const first = f.adapter.acceptPrepared(f.acceptance, f.ref);
-    f.acceptance.claim(first.receipt.id, await f.acceptance.prepare(first.receipt.id));
-    f.acceptance.markTurnStarted(first.receipt.id, 1);
-
-    const second = f.nextEvent('signed-event-two', '2026-09-07T12:05:00.000Z');
-    await f.adapter.prepareTarget(second);
-    // Raised between preparation and the claim.
-    f.db.$client
-      .prepare(
-        "UPDATE session_metadata SET permission_mode = 'bypassPermissions' WHERE session_id = ?"
-      )
-      .run(first.receipt.sessionId);
-    expect(() => f.adapter.acceptPrepared(f.acceptance, second)).toThrow();
-    // The first's row is out of line once its turn started (spec `turns-survive-restarts` §4.3).
-    expect(
-      f.db
-        .select()
-        .from(sessionMessageQueue)
-        .all()
-        .filter((row) => row.state === 'waiting')
-        .map((row) => row.sessionId)
-    ).not.toContain(first.receipt.sessionId);
-    expect(
-      f.db
-        .select()
-        .from(connectorEventInbox)
-        .where(eq(connectorEventInbox.id, second.inboxId))
-        .get()?.state
-    ).toBe('leased');
-  });
-
-  it('cancels an accepted event whose chat mode was raised before it ran', async () => {
-    const f = await fixture();
-    await f.adapter.prepareTarget(f.ref);
-    const accepted = f.adapter.acceptPrepared(f.acceptance, f.ref);
-    const prepared = await f.acceptance.prepare(accepted.receipt.id);
-    f.db.$client
-      .prepare(
-        "UPDATE session_metadata SET permission_mode = 'bypassPermissions' WHERE session_id = ?"
-      )
-      .run(accepted.receipt.sessionId);
-    const dispatch = vi.fn();
-    expect(() => {
-      f.acceptance.claim(accepted.receipt.id, prepared);
-      dispatch();
-    }).toThrow();
-    expect(dispatch).not.toHaveBeenCalled();
+    const db = createDb(f.path);
+    disposers.unshift(() => db.$client.close());
+    const reboot = f.compose(db, 'boot-two');
+    const prepared = await reboot.acceptance.prepare(receipt.id);
+    await reboot.registry.saveSessionSettings(sessionId, { permissionMode: 'bypassPermissions' });
+    expect(reboot.acceptance.claim(receipt.id, prepared).content).toContain('second private body');
+    expect(reboot.acceptance.findByQueueMessageId(receipt.queueMessageId)).toMatchObject({
+      id: receipt.id,
+      sessionId,
+      sourceId: next.inboxId,
+      state: 'dispatching',
+    });
+    expect(metadata(db, sessionId)?.permissionMode).toBe('bypassPermissions');
+    expect(readChatSession(db, f.subscriptionId)).toBe(sessionId);
   });
 
   it('refuses revoked authority between prepare and the final dispatch transaction', async () => {
@@ -451,6 +391,28 @@ describe('event source through real durable private acceptance', () => {
     f.acceptance.cancel(accepted.receipt.id, 'authority_changed');
     expect(f.db.select().from(connectorEventInbox).get()?.normalizedPayload).toBe('');
   });
+
+  it.each(['scope', 'kept chat'])(
+    'rolls back a fresh binding when the %s changes',
+    async (changed) => {
+      const f = await fixture();
+      const bind = f.target.bind.bind(f.target);
+      vi.spyOn(f.target, 'bind').mockImplementationOnce((...args) => {
+        const binding = bind(...args);
+        // The registry awaits agent defaults before its write transaction.
+        f.db
+          .update(connectorEventSubscriptions)
+          .set(changed === 'scope' ? { scopeVersion: 2 } : { sessionId: 'winner' })
+          .run();
+        return binding;
+      });
+      await expect(f.adapter.prepareTarget(f.ref)).rejects.toThrow();
+      expect(f.db.select().from(sessionMetadata).all()).toEqual([]);
+      expect(readChatSession(f.db, f.subscriptionId)).toBe(
+        changed === 'scope' ? undefined : 'winner'
+      );
+    }
+  );
 
   it('refuses a stale preparer after another lease claims the same source', async () => {
     const f = await fixture();
@@ -525,6 +487,7 @@ describe('event source through real durable private acceptance', () => {
     expect(bind).not.toHaveBeenCalled();
     const replay = reboot.adapter.acceptPrepared(reboot.acceptance, f.ref);
     expect(replay.created).toBe(false);
+    expect(metadata(reopened, replay.receipt.sessionId)?.modelLaunchState).toBe('pending-v1');
     expect(replay.receipt.sessionId).toBe(accepted.receipt.sessionId);
     const prepared = await reboot.acceptance.prepare(replay.receipt.id);
     expect(reboot.acceptance.claim(replay.receipt.id, prepared).content).toContain(

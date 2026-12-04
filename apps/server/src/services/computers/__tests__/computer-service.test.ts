@@ -1,10 +1,21 @@
 import { createComputerRuntime } from '../../runtimes/opencode/computer/index.js';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import {
+  agents,
+  eq,
+  sessionBirthAllocations,
+  sessionMetadata,
+  sessionNativeBindings,
+} from '@dorkos/db';
+import { FakeAgentRuntime } from '@dorkos/test-utils';
+import { createTestDb } from '@dorkos/test-utils/db';
+import { RuntimeRegistry } from '../../core/runtime-registry.js';
+import { createComputerSession } from '../../../startup/computers/session.js';
 import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { ComputerService } from '../computer-service.js';
+import { ComputerService, type ComputerServiceOptions } from '../computer-service.js';
 import { ComputerStore } from '../store.js';
 import type { ComputerBackend } from '../backend/types.js';
 
@@ -16,7 +27,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true });
 });
-async function setup() {
+async function setup(createSession?: ComputerServiceOptions['createSession']) {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'computer-service-')));
   roots.push(root);
   let enabled = true;
@@ -62,7 +73,8 @@ async function setup() {
     enabled: () => enabled,
     supported: true,
     interruptTurns,
-    createSession: async (cwd) => ({ id: 'chat', cwd, runtime: 'computer-local' }),
+    createSession:
+      createSession ?? (async (cwd) => ({ id: 'chat', cwd, runtime: 'computer-local' })),
   });
   services.push(service);
   return {
@@ -342,4 +354,146 @@ describe('persistent local computer lifecycle and input authority', () => {
     );
     await expect(service.frame('observer')).rejects.toMatchObject({ code: 'unavailable' });
   });
+});
+
+it.each([
+  'fresh',
+  'allocation',
+  'metadata',
+  'native',
+  'moved-agent',
+  'replaced-runtime',
+  'replaced-during-settings',
+  'storage',
+] as const)('handles %s at the computer chat’s first durable write', async (scenario) => {
+  const db = createTestDb();
+  onTestFinished(() => {
+    db.$client.close();
+  });
+  const registry = new RuntimeRegistry();
+  registry.setDb(db);
+  const runtime = new FakeAgentRuntime('computer-local');
+  registry.register(runtime);
+  const registered = registry.get('computer-local');
+  const id = randomUUID();
+  const agentId = 'fixture-computer';
+  const timestamp = '2026-01-01T00:00:00.000Z';
+  const { service, backend, root } = await setup((anchor) =>
+    createComputerSession({
+      anchor,
+      registry,
+      runtime: registered,
+      ensureAgent: async () => agentId,
+      mintSessionId: () => {
+        if (scenario === 'replaced-runtime')
+          queueMicrotask(() => registry.register(new FakeAgentRuntime('computer-local')));
+        return id;
+      },
+    })
+  );
+  registry.configureComputerAgentBinding(agentId, service.anchor);
+  db.insert(agents)
+    .values({
+      id: agentId,
+      name: 'Fixture Computer',
+      runtime: 'opencode',
+      projectPath: scenario === 'moved-agent' ? join(root, 'old-placement') : service.anchor,
+      registeredAt: timestamp,
+      updatedAt: timestamp,
+    })
+    .run();
+  const readRows = () => ({
+    metadata: db.select().from(sessionMetadata).where(eq(sessionMetadata.sessionId, id)).get(),
+    allocation: db
+      .select()
+      .from(sessionBirthAllocations)
+      .where(eq(sessionBirthAllocations.sessionId, id))
+      .get(),
+    native: db
+      .select()
+      .from(sessionNativeBindings)
+      .where(eq(sessionNativeBindings.sessionId, id))
+      .get(),
+  });
+  if (scenario === 'allocation')
+    db.insert(sessionBirthAllocations)
+      .values({
+        sessionId: id,
+        version: 1,
+        createdAt: timestamp,
+        sourceKind: 'internal',
+        internalSource: { kind: 'server-mint', owner: 'chat-start', mintedSessionId: id },
+      })
+      .run();
+  if (scenario === 'metadata')
+    db.insert(sessionMetadata).values({ sessionId: id, createdAt: timestamp }).run();
+  if (scenario === 'native')
+    db.insert(sessionNativeBindings)
+      .values({ sessionId: id, runtime: 'codex', cwd: root, createdAt: timestamp })
+      .run();
+  if (scenario === 'storage')
+    db.$client.exec(
+      "CREATE TRIGGER fail_computer_bind BEFORE INSERT ON session_metadata BEGIN SELECT RAISE(ABORT, 'fixture storage failure'); END"
+    );
+
+  const replacement = new FakeAgentRuntime('computer-local');
+  if (scenario === 'replaced-during-settings') {
+    const readSettings = registry.getSessionSettings.bind(registry);
+    vi.spyOn(registry, 'getSessionSettings').mockImplementationOnce(async (sessionId) => {
+      expect(sessionId).toBe(id);
+      expect(readRows().metadata?.modelLaunchState).toBe('pending-v1');
+      const settings = await readSettings(sessionId);
+      registry.register(replacement);
+      return settings;
+    });
+  }
+  await ready(service);
+  const before = readRows();
+  if (scenario === 'fresh') {
+    runtime.ensureSession.mockImplementation(() => {
+      expect(readRows()).toEqual({
+        metadata: expect.objectContaining({
+          runtime: 'computer-local',
+          agentPath: service.anchor,
+          launchOrigin: 'interactive',
+          modelLaunchState: 'pending-v1',
+        }),
+        allocation: undefined,
+        native: undefined,
+      });
+    });
+    await expect(service.session()).resolves.toEqual({
+      id,
+      cwd: service.anchor,
+      runtime: 'computer-local',
+    });
+    expect(runtime.ensureSession).toHaveBeenCalledExactlyOnceWith(
+      id,
+      expect.objectContaining({ cwd: service.anchor })
+    );
+    const ordinary = randomUUID();
+    await expect(
+      registry.persistSessionRuntime(
+        ordinary,
+        'computer-local',
+        { kind: 'interactive' },
+        service.anchor
+      )
+    ).resolves.toBe(true);
+    expect(
+      db.select().from(sessionMetadata).where(eq(sessionMetadata.sessionId, ordinary)).get()
+        ?.modelLaunchState
+    ).toBe(null);
+  } else {
+    const refused = expect(service.session()).rejects;
+    if (scenario === 'replaced-during-settings') {
+      await refused.toThrow('COMPUTER_SESSION_BINDING_REFUSED');
+      expect(replacement.ensureSession).not.toHaveBeenCalled();
+    } else {
+      await refused.toBeInstanceOf(Error);
+    }
+    expect(runtime.ensureSession).not.toHaveBeenCalled();
+    expect(readRows()).toEqual(before);
+  }
+  expect(backend.exec).not.toHaveBeenCalled();
 });

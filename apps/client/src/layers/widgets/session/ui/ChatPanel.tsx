@@ -8,7 +8,7 @@ import { useRef, useMemo, useCallback, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { runtimeDisplayName } from '@dorkos/shared/agent-runtime';
 import type { TaskUpdateEvent } from '@dorkos/shared/types';
-import { useAgentBirthRecord, useSlotContributions } from '@/layers/shared/model';
+import { useSlotContributions } from '@/layers/shared/model';
 import {
   PermissionPrimer,
   useNotificationCues,
@@ -18,8 +18,8 @@ import { BottomSlot, PromptSuggestionChips, type BottomSlotCandidate } from '@/l
 import { useCommands } from '@/layers/entities/command';
 import {
   getSessionRouteContext,
-  useSessionChatStore,
   useSessionId,
+  useSessionRestoredDrafts,
   useSessions,
   useSessionStartedBy,
   useSessionStatus,
@@ -50,8 +50,6 @@ import {
   buildFileEntries,
   buildPaletteCommands,
   compactComposerGate,
-  resolveSigninResumeText,
-  resolveTransportRetryText,
   shouldShowTurnFailedNotice,
   useChatSession,
   useChatStatusSync,
@@ -59,7 +57,6 @@ import {
   useDorkBotSeed,
   useInputAutocomplete,
   useLaunchPrompt,
-  useSigninResumeClaim,
   useTaskState,
   useToolShortcuts,
 } from '@/layers/features/chat';
@@ -67,10 +64,12 @@ import { SESSION_CAPABILITIES } from '../model/session-capabilities';
 import { useChooseModel } from '../model/model-trigger';
 import { useDirectChatLog } from '../model/use-direct-chat-notes';
 import { useSessionLaneState } from '../model/use-session-lane-state';
+import { selectSessionPackageCommand, useSessionRetry } from '../model/use-session-retry';
 import { useSessionUploads } from '../model/use-session-uploads';
 import { useSessionSurface } from '../model/use-session-surface';
 import { useSessionWaitingQueue } from '../model/use-session-waiting-queue';
 import { useSessionTarget } from '../model/session-target';
+import { SessionCommandRecovery } from './SessionCommandRecovery';
 import { SessionNotices } from './SessionNotices';
 import { SessionComposer } from './SessionComposer';
 import { SessionTranscript } from './SessionTranscript';
@@ -422,36 +421,9 @@ export function ChatPanel({
     commands: allCommands,
     fileEntries: allFileEntries,
     onCommandPick: (row, value, leading) => {
-      if (!sessionId || !leading) return;
-      useSessionChatStore.getState().updateSession(sessionId, {
-        input: value,
-        packageCommand:
-          row.packageCommandReference && cwd
-            ? { token: row.fullCommand, reference: row.packageCommandReference, cwd }
-            : undefined,
-      });
+      if (sessionId && leading) selectSessionPackageCommand(sessionId, cwd, row, value);
     },
   });
-
-  /** Re-send the last user message after an inline execution_error. */
-  const handleRetry = useCallback(() => {
-    const lastUserMsg = [...messages].reverse().find((m) => m.role === 'user');
-    if (lastUserMsg?.content) {
-      submitContent(lastUserMsg.content);
-    }
-  }, [messages, submitContent]);
-
-  // The active session's birth record, so a failed onboarding first-message send
-  // can still be retried — its text lives only in the record, not the transcript.
-  const birthRecord = useAgentBirthRecord(sessionId ?? '');
-
-  /** Retry the last user message after a transport-level POST stream failure. */
-  const handleTransportRetry = useCallback(() => {
-    const text = resolveTransportRetryText(messages, birthRecord);
-    if (text) {
-      retryMessage(text);
-    }
-  }, [messages, birthRecord, retryMessage]);
 
   const showSuggestions = status === 'idle' && promptSuggestions.length > 0 && input.length === 0;
 
@@ -504,70 +476,21 @@ export function ChatPanel({
   // What the failed turn's typed error said, when it left one. The auth card
   // renders on two paths and only one of them folds an inline error part into
   // the turn; this is the other one's only evidence (see `TurnFailedNotice`).
-  const lastErrorCategory = useSessionStreamStatus(sessionId ?? '')?.lastError?.category;
+  const lastError = useSessionStreamStatus(sessionId ?? '')?.lastError;
 
-  // What the OTHER windows are doing about this session's failed turn. The
-  // once-only latch behind the resume is per-QueryClient, so it is per tab; a
-  // person who pressed Sign in in two windows gets both callbacks off the one
-  // attempt the server joined them onto. See the module for what this narrows
-  // and what it does not.
-  const resumeClaim = useSigninResumeClaim();
-
-  /**
-   * Put the failed message back on its way once a sign-in fixes what broke it —
-   * the whole point of signing in from the error card (DOR-1650). Someone who
-   * got signed out mid-task signs in once, and their message sends itself.
-   *
-   * Fires at most once per sign-in: the guarantee lives in
-   * `useDelegateRuntimeLogin`, keyed by mutation id in a per-QueryClient map, so
-   * a card that unmounts and remounts as the virtualized transcript scrolls
-   * rejoins the same settled attempt instead of announcing it again.
-   *
-   * `resolveSigninResumeText` owns the decision and every way it can be "no";
-   * this only carries it out, and reports back so the card claims to be sending
-   * only when it is. Deliberately no `clearInput` — the composer is untouched,
-   * and a draft in it is one of the reasons the rule declines in the first
-   * place. A re-send that fails is an ordinary failed turn from here: it draws
-   * its own error card with its own Retry, and nothing here tries again.
-   */
-  const handleSigninComplete = useCallback((): boolean => {
-    const sid = sessionId ?? '';
-    // Another window already said it is re-sending this turn. Standing down is
-    // free — its message is the same message this one would send.
-    if (resumeClaim.claimedElsewhere(sid)) return false;
-    const text = resolveSigninResumeText({
-      messages,
-      status,
-      lastErrorCategory,
-      // Use the raw server queue: the visible waiting chips hide its head while
-      // no turn is open, but a pending message must still block automatic resume.
-      queuedCount: serverQueue.length,
-      // Read from the store at the moment of the decision rather than closed
-      // over, and NOT for tidiness: this callback is threaded into the
-      // VIRTUALIZED transcript's row renderer, and the draft changes on every
-      // keystroke. Depending on it would mint a new identity per character,
-      // invalidate `renderRow`, and re-render every visible row while somebody
-      // types. Nothing else in that dependency list moves at typing speed. The
-      // live read is also the more correct one — the draft as it is when the
-      // sign-in lands is exactly the question the rule asks.
-      draft: useSessionChatStore.getState().getSession(sid).input,
-    });
-    if (text === null) return false;
-    // Announced above the send for readability, not for ordering: `submitContent`
-    // is async and yields at its first `await`, so both go out in this same
-    // synchronous block either way.
-    resumeClaim.claim(sid);
-    void submitContent(text);
-    return true;
-  }, [
+  const restoredDrafts = useSessionRestoredDrafts(sessionId ?? '');
+  const { handleRetry, handleTransportRetry, handleSigninComplete } = useSessionRetry({
+    sessionId,
+    cwd,
+    runtime: runtimeChip.runtime,
     messages,
     status,
-    lastErrorCategory,
-    serverQueue.length,
-    sessionId,
+    lastError,
+    serverQueue,
+    restoredDrafts,
     submitContent,
-    resumeClaim,
-  ]);
+    retryMessage,
+  });
   // Drawn as a session, or as a DM with one agent (DOR-3074), and what the
   // empty box says: the agent it reaches, or the generic invitation.
   const surface = useSessionSurface(sessionId, composerAgent);
@@ -782,6 +705,10 @@ export function ChatPanel({
           composerAgent={composerAgent}
           onRetry={handleTransportRetry}
         />
+
+        {sessionId && cwd && (
+          <SessionCommandRecovery sessionId={sessionId} cwd={cwd} restoredDrafts={restoredDrafts} />
+        )}
 
         {/* Directly above the box it pauses: who ran out, until when, and what
           to do about it (spec `claude-account-ui` §6.7). Its Continue sends

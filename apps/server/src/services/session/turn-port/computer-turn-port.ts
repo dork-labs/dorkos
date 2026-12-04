@@ -68,7 +68,10 @@ import {
   NO_ACCOUNT_LEDGER,
   type ResolvedAccountFactsQuestion,
   type TurnAccountFacts,
+  type ChatAccountOutRequest,
   type ContinueChatRequest,
+  type FollowChatAnswer,
+  type FollowChatRequest,
 } from '@dorkos/shared/turn-account';
 import { chatClientId } from '@dorkos/shared/chat-client-id';
 import { parseDorkReference } from '@dorkos/shared/dork-ref';
@@ -140,6 +143,10 @@ export interface ComputerTurnPortDeps {
    * Without it nothing continues elsewhere.
    */
   continueChat?: (request: ContinueChatRequest) => Promise<string>;
+  /** Follow a chat's automatic moves (`followMovedChat`); startup wires it. */
+  followChat?: (request: FollowChatRequest) => Promise<FollowChatAnswer>;
+  /** Write a person's out chat's usage limit (`recordChatAccountOut`); startup wires it. */
+  chatAccountOut?: (request: ChatAccountOutRequest) => void;
   /** The runtime a chat runs on; without it "Stop all background work" is `unsupported`. */
   runtimeOf?: (sessionId: string) => Promise<Pick<AgentRuntime, 'stopBackgroundWork'>>;
 }
@@ -153,6 +160,8 @@ const DOOR_REFUSALS: Record<SessionLaunchRefusal['refused'], RefusalReason> = {
   ACCOUNT_NOT_ALLOWED: 'account_not_allowed',
   AGENT_PAUSED: 'agent_paused',
   PACKAGE_COMMAND_UNAVAILABLE: 'package_command_unavailable',
+  RESTORED_COMMAND_MISSING: 'package_command_unavailable',
+  RESTORED_COMMAND_WAITING: 'package_command_unavailable',
 };
 
 /**
@@ -459,6 +468,14 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
       } catch (err) {
         const code = (err as { code?: unknown }).code;
         return { refused: typeof code === 'string' ? code : 'not_started' };
+      }
+    },
+    ...(deps.followChat ? { followChat: deps.followChat } : {}),
+    async chatAccountOut(request) {
+      try {
+        deps.chatAccountOut?.(request);
+      } catch {
+        // The limit is the composer's cue only: the run already ended, saying why.
       }
     },
   };

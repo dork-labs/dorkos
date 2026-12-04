@@ -430,7 +430,7 @@ const NETWORK_REFUSED_SURFACES: readonly [string, string, string][] = [
   ['/mcp by cookie', 'POST', '/mcp'],
   ['A2A by cookie', 'POST', '/a2a'],
   ['front-door setting', 'POST', '/api/lan-access'],
-  ['admin reset', 'POST', '/api/admin/reset'],
+  ['admin reset', 'POST', '/api/admin/resets'],
   ['sign-out-all', 'DELETE', '/api/devices/sessions'],
 ];
 

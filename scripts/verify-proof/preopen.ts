@@ -1,6 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { scriptsBuildArgs } from './scripts-build.ts';
 
 /**
  * The lighter checks `pnpm check preopen` runs before a PR opens (DOR-4728).
@@ -8,6 +9,7 @@ import path from 'node:path';
  * The full `pnpm check verify` runs four steps. Preopen keeps the one that catches the
  * most, the affected typecheck and lint, and narrows the rest:
  *
+ *   scripts-build    the build prerequisites when the full scripts suite needs them
  *   test:scripts      the whole scripts suite, when the change can reach it (the
  *                     scope `scripts/scripts-test-scope.sh` holds, plus `.agents/`,
  *                     `.claude/`, `.github/` and the root `package.json`)
@@ -28,7 +30,13 @@ import path from 'node:path';
 /** One preopen step: a name for the log, and the arguments `pnpm` gets. */
 export interface PreopenStep {
   /** What the step is, as the log names it. */
-  name: 'test:scripts' | 'scripts-repo' | 'lint:changed' | 'lint:root' | 'typecheck-lint';
+  name:
+    | 'scripts-build'
+    | 'test:scripts'
+    | 'scripts-repo'
+    | 'lint:changed'
+    | 'lint:root'
+    | 'typecheck-lint';
   /** Arguments to `pnpm`, run from the repository root. */
   args: readonly string[];
 }
@@ -148,22 +156,25 @@ export function lintableFiles(cwd: string, changed: readonly string[]): string[]
 export function planPreopen(cwd: string, root: string): PreopenStep[] {
   const top = git(cwd, 'rev-parse', '--show-toplevel').trim();
   const changed = changedPaths(top, preopenBase(top));
-  const steps: PreopenStep[] = [
-    needsScriptsSuite(root, changed)
-      ? { name: 'test:scripts', args: ['run', 'test:scripts'] }
-      : {
-          name: 'scripts-repo',
-          args: [
-            'exec',
-            'vitest',
-            'run',
-            '--config',
-            'scripts/vitest.config.ts',
-            '--project',
-            'scripts-repo',
-          ],
-        },
-  ];
+  const steps: PreopenStep[] = [];
+  if (needsScriptsSuite(root, changed)) {
+    const build = scriptsBuildArgs(top);
+    if (build) steps.push({ name: 'scripts-build', args: build });
+    steps.push({ name: 'test:scripts', args: ['run', 'test:scripts'] });
+  } else {
+    steps.push({
+      name: 'scripts-repo',
+      args: [
+        'exec',
+        'vitest',
+        'run',
+        '--config',
+        'scripts/vitest.config.ts',
+        '--project',
+        'scripts-repo',
+      ],
+    });
+  }
   const files = lintableFiles(top, changed);
   if (changed.some((file) => RELINTS_ROOT.test(file)) || files.length > MAX_LINT_FILES) {
     steps.push({ name: 'lint:root', args: ['run', 'lint:root'] });

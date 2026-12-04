@@ -16,7 +16,7 @@ const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..
 const CALLERS: Record<string, string> = {
   'services/core/session-relay/relay-request-server.ts': 'this.deps.handOverTurn(',
   'services/core/session-relay/live-deps.ts': 'wiring()?.handOverTurn(',
-  'services/runtimes/claude-code/mcp-tools/session-tools.ts': 'startSpinOffTurn,',
+  'services/session/chat-messages/spin-off/session-tools.ts': 'await startSpinOffTurn(',
   'services/session/chat-messages/startup/spin-off-startup.ts': 'await handOver(input',
   // Chat messages (T6b): sent, and those an earlier version held for a slot.
   'services/session/chat-messages/sending/chat-turn-hand-over.ts': 'turns?.handOver(',

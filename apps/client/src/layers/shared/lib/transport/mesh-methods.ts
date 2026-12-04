@@ -20,7 +20,6 @@ import type {
 import type { OperationInput } from '@dorkos/api-client';
 import { LIST_PAGE_LIMIT, readAllPages } from '../read-all-pages';
 import { createTransportApiClient } from './api-client';
-import { fetchAllPages, fetchJSON } from './http-client';
 
 /** Create all Mesh + Agent Identity methods bound to a base URL. */
 export function createMeshMethods(baseUrl: string) {
@@ -165,17 +164,15 @@ export function createMeshMethods(baseUrl: string) {
       return (await api.call('mesh.status', {})) as MeshStatus;
     },
 
-    // Stays hand-written: `GET /api/mesh/agents/{id}/health` has no operationId (DOR-5473).
-    getMeshAgentHealth(id: string): Promise<AgentHealth> {
-      return fetchJSON(baseUrl, `/mesh/agents/${encodeURIComponent(id)}/health`);
+    async getMeshAgentHealth(id: string): Promise<AgentHealth> {
+      return (await api.call('mesh.getAgentsHealth', { path: { id } })) as AgentHealth;
     },
 
-    // Stays hand-written: `POST /api/mesh/agents/{id}/heartbeat` has no operationId (DOR-5473).
-    sendMeshHeartbeat(id: string, event?: string): Promise<{ success: boolean }> {
-      return fetchJSON(baseUrl, `/mesh/agents/${encodeURIComponent(id)}/heartbeat`, {
-        method: 'POST',
-        body: JSON.stringify({ ...(event && { event }) }),
-      });
+    async sendMeshHeartbeat(id: string, event?: string): Promise<{ success: boolean }> {
+      return (await api.call('mesh.createAgentsHeartbeat', {
+        path: { id },
+        body: { ...(event && { event }) },
+      })) as { success: boolean };
     },
 
     // --- Mesh Topology ---
@@ -191,9 +188,10 @@ export function createMeshMethods(baseUrl: string) {
       return (await api.call('mesh.set_access_rule', { body })) as CrossNamespaceRule;
     },
 
-    // Stays hand-written: `GET /api/mesh/agents/{id}/access` has no operationId (DOR-5473).
-    getMeshAgentAccess(agentId: string): Promise<{ agents: AgentManifest[] }> {
-      return fetchJSON(baseUrl, `/mesh/agents/${encodeURIComponent(agentId)}/access`);
+    async getMeshAgentAccess(agentId: string): Promise<{ agents: AgentManifest[] }> {
+      return (await api.call('mesh.getAgentsAccess', { path: { id: agentId } })) as {
+        agents: AgentManifest[];
+      };
     },
 
     // --- Agent Identity ---
@@ -207,22 +205,16 @@ export function createMeshMethods(baseUrl: string) {
     },
 
     async resolveAgents(paths: string[]): Promise<Record<string, AgentManifest | null>> {
-      const data = await fetchJSON<{ agents: Record<string, AgentManifest | null> }>(
-        baseUrl,
-        '/agents/resolve',
-        {
-          method: 'POST',
-          body: JSON.stringify({ paths }),
-        }
-      );
+      const data = (await api.call('agents.createLookups', { body: { paths } })) as {
+        agents: Record<string, AgentManifest | null>;
+      };
       return data.agents;
     },
 
-    updateAgentByPath(path: string, updates: AgentManifestUpdate): Promise<AgentManifest> {
-      return fetchJSON<AgentManifest>(baseUrl, `/agents/current?path=${encodeURIComponent(path)}`, {
-        method: 'PATCH',
-        body: JSON.stringify(updates),
-      });
+    async updateAgentByPath(path: string, updates: AgentManifestUpdate): Promise<AgentManifest> {
+      // The cast: the app's update type is wider than the documented body (`UpdateAgentRequest`).
+      const body = updates as OperationInput<'agents.updateCurrent'>['body'];
+      return (await api.call('agents.updateCurrent', { query: { path }, body })) as AgentManifest;
     },
 
     async createAgent(opts: CreateAgentRequestBody): Promise<AgentManifest & { _path: string }> {

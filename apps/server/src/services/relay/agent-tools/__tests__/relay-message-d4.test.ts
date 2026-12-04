@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { noopLogger } from '@dorkos/shared/logger';
+import { RELAY_MESSAGE_TOOL_NAMES } from '@dorkos/shared/relay-schemas';
 import type { PermissionConfigInput } from '@dorkos/shared/permissions';
 import { createDorkOsToolServer } from '../../../runtimes/claude-code/mcp-tools/index.js';
 import { createExternalMcpServer } from '../../../core/mcp-server.js';
@@ -33,11 +34,8 @@ import {
 import type { AgentIdentity } from '../../../core/agent-identity/index.js';
 import { createRelayToolReach } from '../../../../startup/agent-tool-reach/relay-tool-reach.js';
 import { createWidens } from '../../../../lib/relay/chat-route-widening.js';
-import {
-  BINDING_TOOL_NAMES,
-  RELAY_MESSAGE_TOOL_NAMES,
-  relayMessageAgentToolsDomain,
-} from '../relay-message-capabilities.js';
+import { BINDING_TOOL_NAMES } from '../../../core/tool-names/tool-names.js';
+import { relayMessageAgentToolsDomain } from '../relay-message-capabilities.js';
 import { senderIdentityOf } from '../relay-message-tools.js';
 
 const NAMES = [...RELAY_MESSAGE_TOOL_NAMES, ...BINDING_TOOL_NAMES] as const;

@@ -1,16 +1,30 @@
 import { inject, expect, it, vi } from 'vitest';
 import { randomBytes } from 'node:crypto';
+import { renameSync, writeFileSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
+import {
+  confirmWindowsVitestWorkerObserver,
+  connectWindowsVitestProofWorker,
+  loadWindowsVitestProofInboxes,
+  windowsVitestProofSelection,
+} from './fixtures/windows-vitest-proof.js';
 import { validRunDescriptor } from './metadata.js';
 import { connectPosixWorker } from './posix-endpoint.js';
 import { acquireWorkerCustody } from './worker.js';
 import type {} from './global-setup.js';
 
+const windowsProofEnv = process.env.DORKOS_TEST_WINDOWS_VITEST_CUSTODY_PROOF;
+const windowsProof =
+  process.platform === 'win32' && windowsProofEnv !== undefined
+    ? windowsVitestProofSelection(windowsProofEnv)
+    : undefined;
+
 it('provides only cloneable custody metadata to the actual server project worker', async () => {
   const provided = inject('openCodeCustody');
   expect(provided).toEqual(structuredClone(provided));
-  if (process.platform === 'win32') {
+  if (process.platform === 'win32' && windowsProof === undefined) {
     expect(provided).toEqual({ kind: 'unavailable', reason: 'windows-acl-unverified' });
   } else {
     expect(provided.kind).toBe('available');
@@ -24,20 +38,69 @@ it('provides only cloneable custody metadata to the actual server project worker
     ]);
     expect(validRunDescriptor(provided.run)).toBe(true);
     expect(isAbsolute(provided.inbox)).toBe(true);
-    expect((await stat(provided.inbox)).mode & 0o077).toBe(0);
+    if (process.platform !== 'win32') expect((await stat(provided.inbox)).mode & 0o077).toBe(0);
   }
   const connect = vi.fn();
+  const loadInboxes = vi.fn();
   await expect(
     acquireWorkerCustody({
       admitted: false,
       provided,
       connect,
+      loadInboxes,
       deadline: null,
       signal: new AbortController().signal,
     })
   ).rejects.toThrow(/gate/);
   expect(connect).not.toHaveBeenCalled();
+  expect(loadInboxes).not.toHaveBeenCalled();
 });
+
+function writeWorkerProof(name: string, data: Record<string, number>) {
+  const path = join(tmpdir(), name);
+  writeFileSync(path + '.part', JSON.stringify(data), { flag: 'wx', mode: 0o600 });
+  renameSync(path + '.part', path + '.json');
+}
+
+it.runIf(windowsProof !== undefined)(
+  'opens a separate disposable owner channel through the stock Windows Vitest broker',
+  { timeout: 40_000 },
+  async ({ signal }) => {
+    if (!windowsProof) throw new Error('Expected a selected Windows Vitest custody proof');
+    const deadline = Date.now() + 15_000;
+    const worker = await acquireWorkerCustody({
+      admitted: true,
+      provided: inject('openCodeCustody'),
+      signal,
+      deadline,
+      loadInboxes: () => loadWindowsVitestProofInboxes(windowsProof),
+      connect: (reply, owner) => connectWindowsVitestProofWorker(windowsProof, reply, owner),
+    });
+    const identity = { pid: process.pid, parentPid: process.ppid };
+    const hold = windowsProof.holdWorkerMs;
+    try {
+      if (hold !== undefined) {
+        // The outside observer retains the exact live worker before starting the hold.
+        writeWorkerProof('worker-observing', { ...identity, deadline });
+        await confirmWindowsVitestWorkerObserver(worker.channel.endpointId, deadline, signal);
+        const stopAt = Date.now() + hold;
+        process.once('exit', (code) =>
+          writeWorkerProof('worker-exit', { ...identity, code, completedAt: Date.now() })
+        );
+        writeWorkerProof('worker-held', { ...identity, stopAt });
+        const cell = new Int32Array(new SharedArrayBuffer(4));
+        Atomics.wait(cell, 0, 0, Math.max(0, stopAt - Date.now()));
+        writeWorkerProof('worker-resumed', { ...identity, completedAt: Date.now() });
+      }
+      // The observer sees scope EOF even before request cancellation can retire the main.
+      await worker.channel.close();
+    } finally {
+      await worker.close();
+      if (hold !== undefined)
+        writeWorkerProof('worker-cleaned', { ...identity, completedAt: Date.now() });
+    }
+  }
+);
 
 const canOpenScope =
   process.platform === 'linux' ||

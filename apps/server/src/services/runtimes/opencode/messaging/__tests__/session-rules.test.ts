@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 import {
   dorkosSessionRules,
   holdsDorkosAsks,
-  sessionRulesToAdd,
+  planSessionRules,
   type OpenCodeRule,
 } from '../session-rules.js';
 
@@ -21,8 +21,8 @@ const holds = (rules: OpenCodeRule[], tolerated: OpenCodeRule[] = []) =>
   holdsDorkosAsks(rules, DATA, tolerated);
 const toAdd = (
   session: OpenCodeRule[] | undefined,
-  agents: Parameters<typeof sessionRulesToAdd>[1]
-) => sessionRulesToAdd(session, agents, DATA);
+  agents: Parameters<typeof planSessionRules>[1]
+) => planSessionRules(session, agents, DATA).added;
 
 const rule = (permission: string, pattern: string, action: OpenCodeRule['action']) => ({
   permission,

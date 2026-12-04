@@ -1,7 +1,7 @@
 /** Exercise the real private guardian with local Node subjects and independent owner peers. */
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
-import { fork } from 'node:child_process';
+import { fork, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { stat } from 'node:fs/promises';
@@ -13,6 +13,7 @@ import { witnessObservation } from './witness-reporter.mjs';
 import { fileURLToPath, URL } from 'node:url';
 import { launchWindowsGuardianFromPort } from '../../../src/run-custody/windows/guardian.mjs';
 import { stopWindowsGuardianFromPort } from '../../../src/run-custody/windows/guardian-timing.mjs';
+import { openWindowsOwnerChannel } from '../../../src/run-custody/windows/owner-channel.mjs';
 
 const ownerFixture = fileURLToPath(new URL('./owner-attempt-witness.mjs', import.meta.url));
 
@@ -62,9 +63,85 @@ const subject = [
   "process.stdin.on('end', () => { process.exitCode = 37; });",
 ].join('\n');
 
-async function verify(scenario, context) {
+async function observeExit(observed, signal, expectedCode, afterHold) {
+  const pid = observed.target.pid;
+  const child = spawn(resolve('owner-attempt-witness.exe'), ['--observe-subject'], {
+    env: environment(),
+    stdio: ['pipe', 'pipe', 'inherit'],
+  });
+  const observer = (observed.observer = { pid: child.pid });
+  const closed = once(child, 'close');
+  void closed.catch(() => undefined);
+  const events = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+  const id = Buffer.alloc(4);
+  id.writeUInt32LE(pid);
+  try {
+    const sent = once(child.stdin, 'finish');
+    child.stdin.end(id);
+    await within(sent, signal);
+    assert.equal((await within(events.next(), signal)).value, `held ${pid}`);
+    observer.heldPid = pid;
+    await afterHold(observer);
+    assert.equal((await within(events.next(), signal)).value, `terminal ${pid} ${expectedCode}`);
+    observer.code = expectedCode;
+    observer.exit = await within(closed, signal);
+    assert.deepEqual(observer.exit, [0, null]);
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) child.kill();
+    await within(closed, globalThis.AbortSignal.timeout(5_000));
+  }
+}
+
+async function observeGracefulExit(native, lines, signal, observed) {
+  await observeExit(observed, signal, 37, async (observer) => {
+    const stopped = await within(
+      stopWindowsGuardianFromPort({
+        deadline: Date.now() + 5000,
+        async waitForOrdinaryStop() {
+          // The echo after the hold proves the originally launched subject was still live.
+          native.stdin.end('fixture ordinary exit\n');
+          assert.equal((await within(lines.next(), signal)).value, 'fixture ordinary exit');
+          observer.echoAfterHold = true;
+          await within(native.terminal, signal);
+        },
+        requestNativeStop: (waitMs) => native.stop(waitMs),
+      }),
+      signal
+    );
+    observed.ordinary = stopped.ordinary.kind;
+    if (stopped.native.kind === 'reported') observed.terminal = stopped.native.result;
+    assert.equal(observed.ordinary, 'finished');
+    assert.equal(stopped.native.kind, 'reported');
+  });
+}
+
+async function observeForcedExit(control, signal) {
+  const child = fork(fileURLToPath(import.meta.url), ['--fixture-parent'], {
+    env: environment(),
+    execArgv: [],
+    stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
+  });
+  const closed = once(child, 'close');
+  try {
+    const [row] = await within(Promise.race([once(child, 'message'), closed]), signal);
+    assert.equal(row?.ownerPid, child.pid);
+    assert.notEqual(row.target.pid, control.target.pid);
+    control.forcedParent = row;
+    await observeExit(row, signal, 1223, async (observer) => {
+      child.send('held');
+      row.ownerExit = await within(closed, signal);
+      // Only the successful echo branch exits abruptly with this code.
+      assert.deepEqual(row.ownerExit, [42, null]);
+      observer.echoAfterHold = true;
+    });
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) child.kill();
+    await within(closed, globalThis.AbortSignal.timeout(5_000));
+  }
+}
+
+async function verify(scenario, context, observed) {
   const { signal } = context;
-  const observed = { ownerExits: [] };
   assert.equal(process.platform, 'win32');
   const binding = {
     scopeId: randomBytes(16).toString('hex'),
@@ -76,7 +153,16 @@ async function verify(scenario, context) {
     executable: process.execPath,
     cwd: process.cwd(),
     deadline: Date.now() + 10_000,
-    argv: ['-e', subject, '--', 'one "quoted" argument'],
+    // Keep the forced-exit target alive even if its stdin closes. Its watchdog
+    // has a different exit code from the native Job termination.
+    argv: [
+      '-e',
+      scenario === 'forced-parent'
+        ? subject + '\nsetTimeout(() => process.exit(38), 15000);'
+        : subject,
+      '--',
+      'one "quoted" argument',
+    ],
     env: environment(),
     stdio: { stdin: 'pipe', stdout: 'pipe', stderr: 'pipe' },
   };
@@ -90,6 +176,7 @@ async function verify(scenario, context) {
     binding,
   });
   const peers = [];
+  const channels = new Map();
   const stdout = createInterface({ input: native.stdout });
   const lines = stdout[Symbol.asyncIterator]();
   let stderr = '';
@@ -120,8 +207,25 @@ async function verify(scenario, context) {
       assert.deepEqual(await within(lines.next(), signal), { value: undefined, done: true });
     } else {
       const { scopeId, attemptId } = binding;
-      peers.push(owner({ scopeId, attemptId }, 'main', binding.mainCapability));
-      peers.push(owner({ scopeId, attemptId }, 'scope', binding.scopeCapability));
+      if (scenario === 'single-process' || scenario === 'forced-parent') {
+        observed.ownerPid = process.pid;
+        observed.confirmed = [];
+        for (const role of ['main', 'scope']) {
+          const capability = binding[`${role}Capability`];
+          channels.set(
+            role,
+            openWindowsOwnerChannel({ scopeId, attemptId, role, capability, signal })
+          );
+        }
+        for (const [role, channel] of channels) {
+          assert.equal(await within(channel.admitted, signal), true);
+          assert.equal(await within(channel.confirmed, signal), true);
+          observed.confirmed.push(role);
+        }
+      } else {
+        peers.push(owner({ scopeId, attemptId }, 'main', binding.mainCapability));
+        peers.push(owner({ scopeId, attemptId }, 'scope', binding.scopeCapability));
+      }
       const identity = await within(native.spawned, signal);
       observed.target = identity ?? null;
       if (scenario === 'spawn-failed') {
@@ -142,6 +246,22 @@ async function verify(scenario, context) {
           value: 'fixture ready one "quoted" argument',
           done: false,
         });
+        if (scenario === 'forced-parent') {
+          let ownerLost = false;
+          const markLost = () => {
+            ownerLost = true;
+          };
+          for (const channel of channels.values()) void channel.closed.then(markLost, markLost);
+          const held = once(process, 'message');
+          process.send(observed);
+          assert.equal((await within(held, signal))[0], 'held');
+          native.stdin.write('fixture parent exit\n');
+          assert.equal((await within(lines.next(), signal)).value, 'fixture parent exit');
+          signal.throwIfAborted();
+          assert.equal(ownerLost, false);
+          // No stop, channel closure or finally block may precede process loss.
+          process.exit(42);
+        }
         if (scenario === 'stop-after-resume') {
           await within(diagnostic, signal);
           assert.ok(
@@ -181,11 +301,19 @@ async function verify(scenario, context) {
             code: 1223,
           });
         } else {
-          native.stdin.end('fixture input\n');
-          assert.deepEqual(await within(lines.next(), signal), {
-            value: 'fixture input',
-            done: false,
-          });
+          if (scenario === 'single-process') {
+            // This original target must still echo and finish after its peer's loss.
+            await observeForcedExit(observed, signal);
+            await observeGracefulExit(native, lines, signal, observed);
+            for (const channel of channels.values()) await within(channel.closed, signal);
+            observed.channelsClosed = true;
+          } else {
+            native.stdin.end('fixture input\n');
+            assert.deepEqual(await within(lines.next(), signal), {
+              value: 'fixture input',
+              done: false,
+            });
+          }
           const terminal = await within(native.terminal, signal);
           observed.terminal = terminal;
           assert.deepEqual(terminal, {
@@ -211,17 +339,24 @@ async function verify(scenario, context) {
     await within(outputClosed, signal);
     observed.stdoutClosed = true;
   } finally {
-    witnessObservation(context, observed);
     binding.mainCapability.fill(0);
     binding.scopeCapability.fill(0);
     stdout.close();
     native.stdin.destroy();
     await within(native.stop(), globalThis.AbortSignal.timeout(6_000)).catch(() => undefined);
+    for (const channel of channels.values())
+      await within(channel.close(), globalThis.AbortSignal.timeout(5_000));
     for (const { child, closed } of peers) {
       if (child.exitCode === null && child.signalCode === null) child.kill();
       await within(closed, globalThis.AbortSignal.timeout(5_000));
     }
   }
+}
+
+if (process.argv[2] === '--fixture-parent') {
+  assert.ok(process.connected);
+  await verify('forced-parent', { signal: globalThis.AbortSignal.timeout(20_000) }, {});
+  assert.fail('Fixture parent returned instead of exiting');
 }
 
 for (const scenario of [
@@ -230,7 +365,16 @@ for (const scenario of [
   'stop-before-admission',
   'stop-after-resume',
 ]) {
-  test(`Windows private guardian launcher: ${scenario}`, { timeout: 30_000 }, (context) =>
-    verify(scenario, context)
-  );
+  test(`Windows private guardian launcher: ${scenario}`, { timeout: 30_000 }, async (context) => {
+    const observed = { ownerExits: [] };
+    try {
+      await verify(scenario, context, observed);
+      if (scenario === 'normal-stdio-exit') {
+        observed.singleProcess = {};
+        await verify('single-process', context, observed.singleProcess);
+      }
+    } finally {
+      witnessObservation(context, observed);
+    }
+  });
 }

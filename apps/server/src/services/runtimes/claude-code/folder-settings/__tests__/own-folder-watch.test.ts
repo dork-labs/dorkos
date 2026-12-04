@@ -12,10 +12,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setMarkedFullActivity } from '../../../../core/turn-power/full-autonomy.js';
 import {
   changedPaths,
-  noteOwnFolderChanges,
+  observeOwnFolder,
   resetOwnFolderWatch,
   snapshotOwnFolder,
-} from '../own-folder-watch.js';
+} from '../../../shared/policy/own-folder.js';
+import { CLAUDE_SETUP, noteOwnFolderChanges } from '../own-folder-watch.js';
 
 let home: string;
 const emit = vi.fn(async () => {});
@@ -45,6 +46,25 @@ describe('noteOwnFolderChanges', () => {
   it('only remembers the first look', async () => {
     await noteOwnFolderChanges(watch(), 'launch');
     expect(emit).not.toHaveBeenCalled();
+  });
+
+  it('keeps separate setup selections in one home and recognizes its other spelling', async () => {
+    const alias = path.join(home, 'alias');
+    fs.symlinkSync(home, alias, 'junction');
+    write('.mcp.json', '{}');
+    write('other.txt', 'before');
+    await noteOwnFolderChanges(watch(), 'launch');
+    expect(await observeOwnFolder(alias, ['other.txt'])).toEqual([]);
+    write('other.txt', 'after');
+    await noteOwnFolderChanges(watch(), 'turn-end');
+    expect(emit).not.toHaveBeenCalled();
+    expect(await observeOwnFolder(home, ['other.txt'])).toEqual(['other.txt']);
+    fs.rmSync(path.join(home, '.mcp.json'));
+    await noteOwnFolderChanges(watch(), 'turn-end');
+    expect(emit).toHaveBeenCalledOnce();
+    expect(emit).toHaveBeenCalledWith(
+      expect.objectContaining({ resourceLabel: 'changed its own folder setup: .mcp.json' })
+    );
   });
 
   it('logs a write no tool reported, at turn end, naming the files', async () => {
@@ -97,10 +117,10 @@ describe('snapshotOwnFolder', () => {
   it('hashes a link by where it points, without following it', async () => {
     fs.mkdirSync(path.join(home, '.claude', 'skills'), { recursive: true });
     fs.symlinkSync('../../.agents/skills/x', path.join(home, '.claude', 'skills', 'x'));
-    const before = await snapshotOwnFolder(home);
+    const before = await snapshotOwnFolder(home, CLAUDE_SETUP);
     expect(before.get(path.join('.claude', 'skills', 'x'))).toBe('link:../../.agents/skills/x:dir');
     write('.agents/skills/x/SKILL.md', 'changed');
-    expect(changedPaths(before, await snapshotOwnFolder(home))).toEqual([
+    expect(changedPaths(before, await snapshotOwnFolder(home, CLAUDE_SETUP))).toEqual([
       path.join('.agents', 'skills', 'x', 'SKILL.md'),
     ]);
   });
@@ -130,7 +150,7 @@ describe('snapshotOwnFolder', () => {
   it('leaves out everything outside the watched parts', async () => {
     write('notes.md', 'x');
     write('.dork/agent.json', '{}');
-    expect([...(await snapshotOwnFolder(home)).keys()].sort()).toEqual([
+    expect([...(await snapshotOwnFolder(home, CLAUDE_SETUP)).keys()].sort()).toEqual([
       path.join('.agents', 'skills', 'x', 'SKILL.md'),
       path.join('.claude', 'settings.json'),
     ]);

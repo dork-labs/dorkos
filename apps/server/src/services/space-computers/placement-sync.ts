@@ -1,0 +1,208 @@
+/**
+ * What the home records of each placed agent's sync to its computer (spec
+ * `space-computer-contract` §5.5 and §9, step W11, DOR-5290): the version of
+ * the facts it last made and sent, and the folders the computer answered
+ * with. The only writer of `space_computer_agents`: its one placement writer
+ * ({@link PlacementSync.place}) has no caller before W18's move.
+ *
+ * **"Synced to H"** is the home's own record of a put it sent and H
+ * acknowledged: the placement names H and its `home_path` is set. The paths
+ * are written only from H's answer, never from anything a computer reports.
+ *
+ * Each step is one transaction guarded by `host_id = H`, so an answer that
+ * arrives after the agent moved writes nothing:
+ *
+ * - {@link PlacementSync.beginSync} raises `facts_version` before the put is
+ *   sent, so a version is never sent twice for two sets of facts;
+ * - {@link PlacementSync.synced} writes the answered folders, only for the
+ *   version this home sent last;
+ * - {@link PlacementSync.leaving} forgets the folders before a remove is sent,
+ *   and raises the version, so from that moment nothing counts as synced to H
+ *   and no answer to an earlier put matches `synced`'s guard.
+ *
+ * **Every placement write goes through {@link PlacementSync.place}** (W18's
+ * move included): a change of computer forgets the folders and raises the
+ * version in the same transaction, so folders one computer answered never
+ * count for another.
+ *
+ * @module services/space-computers/placement-sync
+ */
+import { and, eq, lt, spaceComputerAgents, sql, type Db } from '@dorkos/db';
+
+/** One placed agent, as its sync stands. */
+export interface SyncedPlacement {
+  readonly agentId: string;
+  /** The computer it is placed on. */
+  readonly hostId: string;
+  /** The facts version this home last made and sent; 0 before the first. */
+  readonly factsVersion: number;
+  /** The computer's answer, or `null` until it answered (and after a remove). */
+  readonly homePath: string | null;
+  readonly deskPath: string | null;
+}
+
+/** The answered folders. */
+export interface SyncedPaths {
+  readonly homePath: string;
+  readonly deskPath: string;
+}
+
+const columns = {
+  agentId: spaceComputerAgents.agentId,
+  hostId: spaceComputerAgents.hostId,
+  factsVersion: spaceComputerAgents.factsVersion,
+  homePath: spaceComputerAgents.homePath,
+  deskPath: spaceComputerAgents.deskPath,
+};
+
+/** The sync columns of the placements, over one database. */
+export class PlacementSync {
+  /**
+   * Read and write the sync columns over one database.
+   *
+   * @param db - The server's database.
+   */
+  constructor(private readonly db: Db) {}
+
+  /**
+   * One agent's placement, or `null` when it runs on the home.
+   *
+   * @param agentId - The agent.
+   */
+  placement(agentId: string): SyncedPlacement | null {
+    return (
+      this.db
+        .select(columns)
+        .from(spaceComputerAgents)
+        .where(eq(spaceComputerAgents.agentId, agentId))
+        .get() ?? null
+    );
+  }
+
+  /**
+   * Place an agent on a computer: the one writer of who is placed where. A new
+   * computer forgets the folders the old one answered and raises the version,
+   * in one transaction; the same computer changes nothing.
+   *
+   * @param agentId - The agent.
+   * @param hostId - The computer's record id.
+   * @param placedAt - When, ISO 8601; now by default.
+   */
+  place(agentId: string, hostId: string, placedAt = new Date().toISOString()): void {
+    this.db.transaction((tx) => {
+      const found = tx
+        .select({ hostId: spaceComputerAgents.hostId })
+        .from(spaceComputerAgents)
+        .where(eq(spaceComputerAgents.agentId, agentId))
+        .get();
+      if (!found) {
+        tx.insert(spaceComputerAgents).values({ agentId, hostId, placedAt }).run();
+        return;
+      }
+      if (found.hostId === hostId) return;
+      tx.update(spaceComputerAgents)
+        .set({
+          hostId,
+          placedAt,
+          homePath: null,
+          deskPath: null,
+          factsVersion: sql`${spaceComputerAgents.factsVersion} + 1`,
+        })
+        .where(eq(spaceComputerAgents.agentId, agentId))
+        .run();
+    });
+  }
+
+  /**
+   * Every agent placed on one computer.
+   *
+   * @param hostId - The computer's record id.
+   */
+  placedOn(hostId: string): SyncedPlacement[] {
+    return this.db
+      .select(columns)
+      .from(spaceComputerAgents)
+      .where(eq(spaceComputerAgents.hostId, hostId))
+      .all();
+  }
+
+  /**
+   * Record a new version of the agent's facts before it is sent. Only a
+   * higher version than the one recorded, and only while the agent is placed
+   * on `hostId`.
+   *
+   * @param hostId - The computer it is sent to.
+   * @param agentId - The agent.
+   * @param version - The version about to be sent.
+   * @returns Whether it was recorded.
+   */
+  beginSync(hostId: string, agentId: string, version: number): boolean {
+    return this.db.transaction((tx) => {
+      const result = tx
+        .update(spaceComputerAgents)
+        .set({ factsVersion: version })
+        .where(
+          and(
+            eq(spaceComputerAgents.agentId, agentId),
+            eq(spaceComputerAgents.hostId, hostId),
+            lt(spaceComputerAgents.factsVersion, version)
+          )
+        )
+        .run();
+      return result.changes === 1;
+    });
+  }
+
+  /**
+   * Record the folders the computer answered a put with: only while the agent
+   * is placed on `hostId`, and only for the version this home sent last.
+   *
+   * @param hostId - The computer that answered.
+   * @param agentId - The agent.
+   * @param version - The version the answered put carried.
+   * @param paths - The folders it answered with.
+   * @returns Whether they were recorded.
+   */
+  synced(hostId: string, agentId: string, version: number, paths: SyncedPaths): boolean {
+    return this.db.transaction((tx) => {
+      const result = tx
+        .update(spaceComputerAgents)
+        .set({ homePath: paths.homePath, deskPath: paths.deskPath })
+        .where(
+          and(
+            eq(spaceComputerAgents.agentId, agentId),
+            eq(spaceComputerAgents.hostId, hostId),
+            eq(spaceComputerAgents.factsVersion, version)
+          )
+        )
+        .run();
+      return result.changes === 1;
+    });
+  }
+
+  /**
+   * Forget the folders before a remove is sent, and raise the version, so
+   * nothing counts the agent as synced to `hostId` from now on and no answer
+   * to an earlier put records them again. Only while it is placed there.
+   *
+   * @param hostId - The computer it leaves.
+   * @param agentId - The agent.
+   * @returns Whether a placement on `hostId` was changed.
+   */
+  leaving(hostId: string, agentId: string): boolean {
+    return this.db.transaction((tx) => {
+      const result = tx
+        .update(spaceComputerAgents)
+        .set({
+          homePath: null,
+          deskPath: null,
+          factsVersion: sql`${spaceComputerAgents.factsVersion} + 1`,
+        })
+        .where(
+          and(eq(spaceComputerAgents.agentId, agentId), eq(spaceComputerAgents.hostId, hostId))
+        )
+        .run();
+      return result.changes === 1;
+    });
+  }
+}

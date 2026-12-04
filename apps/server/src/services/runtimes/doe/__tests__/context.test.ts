@@ -22,8 +22,7 @@ describe('Doe context tool names', () => {
     expect(context).toContain('compact_my_session');
     expect(context).not.toContain('mcp__');
   });
-  // DOR-2790: Doe gets DorkOS tools only through the host server, which carries
-  // the capability tools. mesh_list and mesh_inspect never reach it.
+  // Directory guidance comes from the offered list, independently of the chat tools.
   it('names only the chat tools Doe really has loaded', () => {
     const line = chatToolsLine(true, true, new Set());
     expect(line).toContain('chat_send and chat_read are loaded');

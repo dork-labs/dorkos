@@ -22,7 +22,6 @@ import type {
 } from '@dorkos/shared/relay-schemas';
 import { LIST_PAGE_LIMIT, readAllPages } from '../read-all-pages';
 import { createTransportApiClient } from './api-client';
-import { fetchJSON, buildQueryString } from './http-client';
 import { responseError } from '../response-error';
 
 /**
@@ -122,19 +121,16 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       });
     },
 
-    listAggregatedDeadLetters(): Promise<{ groups: AggregatedDeadLetter[] }> {
-      return fetchJSON(baseUrl, '/relay/dead-letters/aggregated');
+    async listAggregatedDeadLetters(): Promise<{ groups: AggregatedDeadLetter[] }> {
+      return await api.call('relay.getDeadLettersAggregated', {});
     },
 
-    dismissDeadLetterGroup(source: string, reason: string): Promise<{ dismissed: number }> {
-      return fetchJSON(baseUrl, '/relay/dead-letters', {
-        method: 'DELETE',
-        body: JSON.stringify({ source, reason }),
-      });
+    async dismissDeadLetterGroup(source: string, reason: string): Promise<{ removed: number }> {
+      return await api.call('relay.deleteDeadLetters', { body: { source, reason } });
     },
 
-    listRelayConversations(): Promise<{ conversations: RelayConversation[] }> {
-      return fetchJSON(baseUrl, '/relay/conversations');
+    async listRelayConversations(): Promise<{ conversations: RelayConversation[] }> {
+      return await api.call('relay.getConversations', {});
     },
 
     // --- Relay Convergence ---
@@ -163,12 +159,12 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       return res.json();
     },
 
-    getRelayTrace(messageId: string): Promise<{ traceId: string; spans: TraceSpan[] }> {
-      return fetchJSON(baseUrl, `/relay/messages/${messageId}/trace`);
+    async getRelayTrace(messageId: string): Promise<{ traceId: string; spans: TraceSpan[] }> {
+      return await api.call('relay.getMessagesTrace', { path: { messageId } });
     },
 
-    getRelayDeliveryMetrics(): Promise<DeliveryMetrics> {
-      return fetchJSON(baseUrl, '/relay/trace/metrics');
+    async getRelayDeliveryMetrics(): Promise<DeliveryMetrics> {
+      return await api.call('relay.getTraceMetrics', {});
     },
 
     // --- Relay Adapters ---
@@ -187,10 +183,9 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       return rows;
     },
 
-    toggleRelayAdapter(id: string, enabled: boolean): Promise<{ ok: boolean }> {
-      return fetchJSON(baseUrl, `/relay/adapters/${id}/enabled`, {
-        method: enabled ? 'PUT' : 'DELETE',
-      });
+    async toggleRelayAdapter(id: string, enabled: boolean): Promise<{ ok: boolean }> {
+      const operation = enabled ? 'relay.enable_adapter' : 'relay.deleteAdaptersEnabled';
+      return (await api.call(operation, { path: { id } })) as { ok: boolean };
     },
 
     async getAdapterCatalog(): Promise<CatalogEntry[]> {
@@ -218,17 +213,15 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       return (await api.call('relay.remove_connection', { path: { id } })) as { ok: boolean };
     },
 
-    confirmRelayAdapterReferences(
+    async confirmRelayAdapterReferences(
       id: string,
       fingerprint: string | null
     ): Promise<{ ok: boolean }> {
-      const path = `/relay/adapters/${encodeURIComponent(id)}/confirm-references`;
-      if (fingerprint === null) return fetchJSON(baseUrl, path, { method: 'DELETE' });
-      return fetchJSON(baseUrl, path, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fingerprint }),
-      });
+      const path = { id };
+      if (fingerprint === null) {
+        return await api.call('relay.deleteAdaptersConfirmReferences', { path });
+      }
+      return await api.call('relay.confirmReferencesAdapters', { path, body: { fingerprint } });
     },
 
     async updateRelayAdapterConfig(
@@ -250,17 +243,16 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
     },
 
     /** Fetch adapter lifecycle events by adapter instance ID. */
-    getAdapterEvents(adapterId: string, limit?: number): Promise<{ events: AdapterEvent[] }> {
-      const qs = buildQueryString({ limit });
-      return fetchJSON(baseUrl, `/relay/adapters/${encodeURIComponent(adapterId)}/events${qs}`);
+    async getAdapterEvents(adapterId: string, limit?: number): Promise<{ events: AdapterEvent[] }> {
+      return await api.call('relay.listAdaptersEvents', {
+        path: { id: adapterId },
+        query: { limit },
+      });
     },
 
     /** Get observed chats for an adapter (for chatId picker). */
-    getObservedChats(adapterId: string): Promise<ObservedChat[]> {
-      return fetchJSON<{ chats: ObservedChat[] }>(
-        baseUrl,
-        `/relay/adapters/${encodeURIComponent(adapterId)}/chats`
-      ).then((r) => r.chats);
+    async getObservedChats(adapterId: string): Promise<ObservedChat[]> {
+      return (await api.call('relay.listAdaptersChats', { path: { id: adapterId } })).chats;
     },
 
     // --- Relay Bindings ---
@@ -303,13 +295,8 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       return (answer as { binding: AdapterBinding }).binding;
     },
 
-    // Stays hand-written: `POST /api/relay/bindings/{id}/test` has no operationId (DOR-5473).
-    testBinding(bindingId: string): Promise<BindingTestResult> {
-      return fetchJSON<BindingTestResult>(
-        baseUrl,
-        `/relay/bindings/${encodeURIComponent(bindingId)}/test`,
-        { method: 'POST' }
-      );
+    async testBinding(bindingId: string): Promise<BindingTestResult> {
+      return await api.call('relay.createBindingsTests', { path: { id: bindingId } });
     },
 
     // A move always widens, so it goes straight to the widening door, which asks the owner.

@@ -47,7 +47,7 @@ One question stays open and gets its own design note before the wire is built: t
 
 - "Headless DorkOS", "agent computer", "add a machine" and the local sealed computer become one thing run in different places.
 - An agent computer loads about 100,000 to 175,000 lines, not the whole server, and holds no space data to steal.
-- The one-space-model's move of the private space onto the space store gets a seam to move along.
+- The one-space-model's move of the private space onto the space store gets a seam to move along. (Since 2026-12-02 there is no such move: the private space stays on its machine store; see the amendment in 261122-173853.)
 - A feature built on the space side works in every space, and nothing reaches into a runtime to get it.
 - A clear answer to "should this be its own service": name the lifetime or the trust level, or it stays in.
 

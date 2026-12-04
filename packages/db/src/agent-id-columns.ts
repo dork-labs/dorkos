@@ -11,12 +11,12 @@
  * table cannot be left behind.
  *
  * What is not a column: an agent's folder and its files are named by its slug
- * and found by path, and its sign-in tokens are filed by path, so neither
- * moves. Its Relay mailbox and the access rules file name it by subject, and
- * the boot step moves both on disk. A person's yes to an agent folder's settings
- * or allow list (`config.json`) is keyed by agent id and digests the agent
- * file, so it lapses and the agent asks again, as it would after any edit to
- * that file.
+ * and found by path, so they do not move. What names it by id outside the
+ * database (its Relay mailbox and access rules, its MCP sign-ins, the
+ * permission records, the `config.json` keys) is moved on disk by the boot
+ * step's second half (`startup/steps/boot-upgrades/agent-id-fold/stores.ts`),
+ * which has a census of its own. That half finds each fold in the audit entry
+ * the first half writes, so it needs no install id (DOR-5632).
  *
  * @module db/agent-id-columns
  */

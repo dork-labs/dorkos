@@ -14,7 +14,9 @@ import { codexErrorCopy } from '../event-mapper.js';
 import type { AppServerTurnMapper } from '../app-server/notification-mapper.js';
 import {
   APPARMOR_MOUNT_REFUSAL,
+  LINKED_FOLDER_REFUSAL,
   NAMESPACE_REFUSAL,
+  PROTECTED_FILE_SETUP_REFUSAL,
   CodexProcessExitedError,
   isCodexRpcError,
 } from '../app-server/protocol/errors.js';
@@ -25,6 +27,12 @@ import { CodexGitMetadataPolicyError } from '../policy/git-metadata.js';
 /** The machine refused Linux isolation; retrying the reply cannot repair it. */
 const SANDBOX_UNAVAILABLE_COPY =
   'This computer blocks Codex’s sandbox. Its owner can check Linux setup: https://developers.openai.com/codex/concepts/sandboxing/#prerequisites';
+
+const PROTECTED_FILE_SETUP_COPY =
+  'Codex couldn’t hide a protected file or folder. Ask this computer’s owner for help.';
+const LINKED_FOLDER_COPY =
+  'Codex couldn’t start because of a folder link. Replace it with a regular folder.';
+const START_RETRY_COPY = 'Codex could not start this reply. Send your message again to retry.';
 
 /** The DorkOS guide section for Codex in Docker, linked from both Docker copies. */
 const DOCKER_GUIDE_LINE = `Running Codex in Docker: ${docsUrl('/self-hosting/docker#running-codex-in-docker')}`;
@@ -47,18 +55,30 @@ const DOCKER_NO_PROFILE_COPY = [
 ].join('\n');
 
 /**
- * The chat copy for a sandbox Codex could not start. Docker wording only
- * inside the Docker image; everywhere else, the Linux setup copy. The turn
- * ends either way: nothing here retries Codex with the sandbox off or in a
- * weaker mode (DOR-3800).
+ * Pick chat copy for an app-server sandbox refusal. Namespace and mount
+ * failures keep their distribution-specific guidance.
  *
- * @param err - The `sandbox-unavailable` refusal.
+ * @param detail - The `sandbox-unavailable` refusal text.
  */
-function sandboxRefusalCopy(err: unknown): string {
-  if (!runsInDockerImage() || !(err instanceof Error)) return SANDBOX_UNAVAILABLE_COPY;
-  if (APPARMOR_MOUNT_REFUSAL.test(err.message)) return DOCKER_APPARMOR_COPY;
-  if (NAMESPACE_REFUSAL.test(err.message)) return DOCKER_NO_PROFILE_COPY;
-  return SANDBOX_UNAVAILABLE_COPY;
+function sandboxRefusalCopy(detail: string): string {
+  if (APPARMOR_MOUNT_REFUSAL.test(detail))
+    return runsInDockerImage() ? DOCKER_APPARMOR_COPY : SANDBOX_UNAVAILABLE_COPY;
+  if (NAMESPACE_REFUSAL.test(detail))
+    return runsInDockerImage() ? DOCKER_NO_PROFILE_COPY : SANDBOX_UNAVAILABLE_COPY;
+  return PROTECTED_FILE_SETUP_REFUSAL.test(detail)
+    ? PROTECTED_FILE_SETUP_COPY
+    : SANDBOX_UNAVAILABLE_COPY;
+}
+
+function refusedStartCopy(err: unknown): { message: string; code: string } {
+  if (isCodexRpcError(err, 'sandbox-unavailable'))
+    return { message: sandboxRefusalCopy(err.message), code: 'codex_sandbox_unavailable' };
+
+  const linkedFolder = isCodexRpcError(err) && LINKED_FOLDER_REFUSAL.test(err.message);
+  return {
+    message: linkedFolder ? LINKED_FOLDER_COPY : START_RETRY_COPY,
+    code: 'codex_unavailable',
+  };
 }
 
 /**
@@ -111,14 +131,10 @@ export function* failedSetup(sessionId: string, err: unknown): Generator<StreamE
     };
   } else {
     logger.warn('[CodexAppServer] could not open the turn', { sessionId, err: String(err) });
-    const sandboxUnavailable = isCodexRpcError(err, 'sandbox-unavailable');
     yield {
       type: 'error',
       data: {
-        message: sandboxUnavailable
-          ? sandboxRefusalCopy(err)
-          : 'Codex could not start this reply. Send your message again to retry.',
-        code: sandboxUnavailable ? 'codex_sandbox_unavailable' : 'codex_unavailable',
+        ...refusedStartCopy(err),
         details: err instanceof Error ? err.message : String(err),
       },
     };
@@ -166,14 +182,5 @@ export function failedStart(mapper: AppServerTurnMapper, err: unknown): StreamEv
   logger.warn('[CodexAppServer] turn/start failed', { err: String(err) });
   if (err instanceof CodexGitMetadataPolicyError)
     return mapper.closeQuietly({ message: err.message, code: 'codex_git_metadata_unavailable' });
-  if (isCodexRpcError(err, 'sandbox-unavailable')) {
-    return mapper.closeQuietly({
-      message: sandboxRefusalCopy(err),
-      code: 'codex_sandbox_unavailable',
-    });
-  }
-  return mapper.closeQuietly({
-    message: 'Codex could not start this reply. Send your message again to retry.',
-    code: 'codex_unavailable',
-  });
+  return mapper.closeQuietly(refusedStartCopy(err));
 }

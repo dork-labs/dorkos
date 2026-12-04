@@ -17,7 +17,7 @@
  * @module services/core/agent-tool-kit/agent-tool-kit
  */
 import type { AgentAccountReach } from '../operator/agent-execution/agent-account-reach.js';
-import type { TranscriptReader } from '../../runtimes/claude-code/sessions/transcript-reader.js';
+import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { TaskStore } from '../../tasks/task-store.js';
 import type { TaskRegistrar } from '../../tasks/task-registrar.js';
 import type { TaskToolReach } from '../../tasks/agent-tools/task-tool-reach.js';
@@ -77,7 +77,8 @@ export type AnnounceExtensionsReloaded = (extensionIds: string[]) => void;
  * All service dependencies are typed here and injected at server startup.
  */
 export interface AgentToolDeps {
-  transcriptReader: TranscriptReader;
+  /** The folder-scoped session inventory used by the session count tool. */
+  transcriptReader: Pick<AgentRuntime, 'listSessions'>;
   /** The default working directory for the server */
   defaultCwd: string;
   /**

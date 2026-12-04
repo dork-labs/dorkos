@@ -20,6 +20,7 @@
  */
 import { opencodeSessions, eq, or, type Db } from '@dorkos/db';
 import { logger, logError } from '../../../../lib/logger.js';
+import { OpenCodeCommandInputReceipts } from '../messaging/command-input-receipts.js';
 
 /** One persisted DorkOS <-> OpenCode session binding. */
 export interface OpenCodeSessionBinding {
@@ -44,7 +45,12 @@ export interface OpenCodeSessionBinding {
  * `.claude/rules/dork-home.md`.
  */
 export class OpenCodeSessionMap {
-  constructor(private readonly db: Db) {}
+  /** Original explicit command input for chats on this adapter's database. */
+  readonly commandInputs: OpenCodeCommandInputReceipts;
+
+  constructor(private readonly db: Db) {
+    this.commandInputs = new OpenCodeCommandInputReceipts(db);
+  }
 
   /**
    * Persist a binding, authoritatively: any existing row for either key is

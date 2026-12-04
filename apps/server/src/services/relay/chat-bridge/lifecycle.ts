@@ -174,6 +174,8 @@ export interface BridgeLifecycleDeps {
    * a coordinator wired without it simply cannot create bridges.
    */
   adopter?: BridgeSessionAdopter;
+  /** Serialize adoption and the binding flip against its private chat key. */
+  withChatSessionHandoff?<T>(bindingId: string, chatId: string, work: () => Promise<T>): Promise<T>;
   /**
    * Refresh the freshly created bridge's `visibility` badge from the platform
    * (spec §8's task-1.13 refresh cadence: bridge create is one of the two
@@ -309,12 +311,23 @@ export class BridgeLifecycle {
         error: err instanceof Error ? err.message : String(err),
       });
     });
+    const flip = () => this.completeBridge(input, room, adopter);
+    return this.deps.withChatSessionHandoff?.(input.bindingId, input.chatId, flip) ?? flip();
+  }
+
+  private async completeBridge(
+    input: BridgeCreateInput,
+    room: ReturnType<BridgeRoomOps['createBridgedRoom']>,
+    adopter: BridgeSessionAdopter
+  ): Promise<{ id: string; adopted: boolean }> {
     // A replay's session was migrated the first time and its history notice
     // already posted, so do not re-probe or re-notice. But DO re-issue the flip:
     // if a first attempt committed the room and ledger and then the flip below
     // threw, the binding is still `'off'` over a live bridged room, and this is
     // the retry that heals it (idempotent when it was already bridged).
     if (!room.created) {
+      if (this.deps.withChatSessionHandoff)
+        await adopter.discardPrivateSession(input.bindingId, input.chatId);
       await this.deps.bindings.update(input.bindingId, { bridge: 'room', roomId: room.id });
       return { id: room.id, adopted: false };
     }

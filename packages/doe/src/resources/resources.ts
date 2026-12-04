@@ -12,6 +12,16 @@ function escapeXml(text: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 }
+
+/** The portable frontmatter opt-out accepts the same false spellings as authored skill menus. */
+function hidesUserInvocation(value: unknown): boolean {
+  return (
+    value === false ||
+    value === 0 ||
+    (typeof value === 'string' && /^(?:false|no|off|n|0)$/i.test(value.trim()))
+  );
+}
+
 async function textFile(file: string, signal?: AbortSignal): Promise<string> {
   signal?.throwIfAborted();
   if (!(await stat(file)).isFile()) throw new Error('Resource must be a regular file');
@@ -183,6 +193,9 @@ export class LocalResources implements Resources {
             description: metadata.description,
             location,
             disableModelInvocation: metadata['disable-model-invocation'] === true,
+            ...(root.userInvocable === false || hidesUserInvocation(metadata['user-invocable'])
+              ? { userInvocable: false as const }
+              : {}),
           });
           return;
         }

@@ -9,7 +9,7 @@
  * | `GET  /:id/rooms/:roomId/unread?threads=a,b`         | unread count per thread   | no agent   |
  * | `GET  /:id/rooms/:roomId/threads/:entryId/events`    | new replies, live (SSE)   | no agent   |
  * | `POST /:id/rooms/:roomId/threads/:entryId/replies`   | reply as the person       | room write |
- * | `PUT  /:id/rooms/:roomId/threads/:entryId/read`      | mark read                 | room write |
+ * | `PUT  /:id/rooms/:roomId/threads/:entryId/read-cursor` | mark read               | room write |
  * | `GET  /:id/room-access`                              | rooms the person picked   | no agent   |
  * | `PUT  /:id/room-access`                              | pick the rooms            | person bar; the network refuses (`network-level.ts`) |
  *
@@ -257,7 +257,7 @@ export function registerExtensionRoomRoutes(
     }
   });
 
-  router.put('/:id/rooms/:roomId/threads/:entryId/read', (c) => {
+  router.put('/:id/rooms/:roomId/threads/:entryId/read-cursor', (c) => {
     const caller = callerFor(c);
     if (caller instanceof Response) return caller;
     const refusal = refuseRoomWrite(honoRequestFacts(c));

@@ -2,8 +2,7 @@
 import type { RuntimeToolTurnFacts } from '../../../core/connections-lease/index.js';
 import type { CapabilityHoldSession } from '../../../core/capabilities/capability-approval-hold.js';
 import type { AgentSession } from '../agent-types.js';
-import { runningPermissionMode } from '../mcp-tools/session-start-permission.js';
-import { neverAsks } from '../turn-permission.js';
+import { neverAsks, runningPermissionMode } from '../turn-permission.js';
 import { chosenModeWithinOwnBounds } from '../../../core/turn-power/full-autonomy.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../runtime-constants.js';
 

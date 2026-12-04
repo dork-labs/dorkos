@@ -53,10 +53,46 @@ export const ContinueOnRuntimeResponseSchema = z
 /** A body of {@link ContinueOnRuntimeResponseSchema}. */
 export type ContinueOnRuntimeResponse = z.infer<typeof ContinueOnRuntimeResponseSchema>;
 
+/** Why a chat went on in a new one: a person moved it, or DorkOS did because its account was out. */
+export const ChatLinkWhySchema = z
+  .enum(['person', 'account_out'])
+  .describe(
+    '`person`: a person continued it on another runtime. `account_out`: its account was out.'
+  );
+
+/**
+ * The accounts an automatic move left and went on, by their registry ids, and
+ * why the first one could not take the turn (DOR-5190). The app names each
+ * account the way it names accounts everywhere; the names kept from the move
+ * only stand in for an account since removed. No email travels here.
+ */
+export const ChatLinkAccountsSchema = z
+  .object({
+    from: z.string().describe('The account the old chat ran on.'),
+    to: z.string().describe('The account the new chat runs on.'),
+    fromLabel: z
+      .string()
+      .nullable()
+      .describe('The old account’s name when the move was made, for one since removed.'),
+    toLabel: z
+      .string()
+      .nullable()
+      .describe('The new account’s name when the move was made, for one since removed.'),
+    reason: z
+      .enum(['out', 'nearly-out', 'signed-out'])
+      .describe('Why the old account could not take the turn.'),
+  })
+  .openapi('ChatLinkAccounts');
+
+/** A body of {@link ChatLinkAccountsSchema}. */
+export type ChatLinkAccounts = z.infer<typeof ChatLinkAccountsSchema>;
+
 /**
  * `GET /api/sessions/:id/links`: where this chat came from, and where it went.
  * Bounded, never a list: at most the one chat it continues and the newest chat
- * that continues it, with a count of the others.
+ * that continues it, with a count of the others. A move because an account was
+ * out (`why: 'account_out'`) keeps the runtime, so it names the accounts when
+ * the run record has them.
  */
 export const ChatLinksResponseSchema = z
   .object({
@@ -65,6 +101,8 @@ export const ChatLinksResponseSchema = z
         sessionId: z.string(),
         runtime: z.string(),
         at: z.string(),
+        why: ChatLinkWhySchema,
+        accounts: ChatLinkAccountsSchema.optional(),
         /** The old chat is no longer here; the link stays. */
         gone: z.boolean(),
       })
@@ -74,6 +112,8 @@ export const ChatLinksResponseSchema = z
         sessionId: z.string(),
         runtime: z.string(),
         at: z.string(),
+        why: ChatLinkWhySchema,
+        accounts: ChatLinkAccountsSchema.optional(),
         /** How many other chats also continue this one. */
         more: z.number().int().nonnegative(),
       })

@@ -437,7 +437,7 @@ describe('ChatPanel — the send owns the clear (DOR-1354)', () => {
                 ? resolve({ sessionId: SESSION_ID })
                 : reject(
                     Object.assign(new Error('This command has changed.'), {
-                      code: 'PACKAGE_COMMAND_UNAVAILABLE',
+                      code: 'package_command_unavailable',
                     })
                   );
           })
@@ -447,7 +447,7 @@ describe('ChatPanel — the send owns the clear (DOR-1354)', () => {
       runtimeChip.runtime = 'claude-code';
       setSessionRouteContext(SESSION_ID, { draft: true, cwd });
       renderPanel(createMockTransport({ getCommands, postMessage }), async () => [
-        cwd + '/greeting.txt',
+        cwd + '/f341d9d1-greeting.txt',
       ]);
       await waitFor(() =>
         expect(getCommands).toHaveBeenCalledWith(false, cwd, {
@@ -466,8 +466,11 @@ describe('ChatPanel — the send owns the clear (DOR-1354)', () => {
       const params = postMessage.mock.calls[0]!;
       expect(params.slice(0, 3)).toEqual([SESSION_ID, '/greet Alice', cwd]);
       expect(params[3]).toMatchObject({
-        packageCommand: { kind: 'selected', reference: row.packageCommandReference },
-        seedContext: expect.stringContaining('greeting.txt'),
+        packageCommand: {
+          kind: 'selected',
+          reference: row.packageCommandReference,
+          attachments: [{ filename: 'f341d9d1-greeting.txt' }],
+        },
       });
       expect(params[3]).not.toHaveProperty('runtime');
       expect(draft()).toBe('/greet Alice');

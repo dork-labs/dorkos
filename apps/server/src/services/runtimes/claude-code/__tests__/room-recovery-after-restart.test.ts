@@ -15,6 +15,7 @@ import type { SDKMessage, Options } from '@anthropic-ai/claude-agent-sdk';
 vi.mock('@anthropic-ai/claude-agent-sdk', () => ({ query: vi.fn() }));
 import type { ClaudeCodeRuntime } from '../claude-code-runtime.js';
 import type { Db } from '@dorkos/db';
+import { reseatSettings } from '../../../session/fleet/carry-over-power.js';
 
 interface Paths {
   scratch: string;
@@ -189,6 +190,7 @@ async function boot(p: Paths, ids: Ids, options: BootOptions = {}) {
   const notices = new HandoffTerminalNotices(h.store.handoffOutbox, terminalSource, acceptance);
   h.service.handoffs.initializeDurable(() => notices.flush());
   const mover: InstanceType<typeof RoomSeatMover> = new RoomSeatMover({
+    reseatSettings,
     recoveryCandidate: async (seat) => {
       options.onCandidate?.();
       if (options.candidateThrows) throw new Error('fixture fault between claim and move');

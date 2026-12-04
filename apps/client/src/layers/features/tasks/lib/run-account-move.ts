@@ -1,4 +1,5 @@
 import type { TaskRun } from '@dorkos/shared/types';
+import { ACCOUNT_LEAVE_WORDS } from '@/layers/shared/lib';
 
 /** An account as a person reads it: the name it had when the run moved, else its id. */
 function nameOf(account: NonNullable<TaskRun['accountMove']>['from']): string {
@@ -15,11 +16,7 @@ function nameOf(account: NonNullable<TaskRun['accountMove']>['from']): string {
 export function runAccountMoveLine(run: TaskRun): string | null {
   const move = run.accountMove;
   if (!move) return null;
-  const why =
-    move.reason === 'signed-out'
-      ? 'was signed out'
-      : move.reason === 'nearly-out'
-        ? 'was nearly out of usage'
-        : 'was out of usage';
+  // A task run says `limited` for the reason a chat's move says `out`.
+  const why = ACCOUNT_LEAVE_WORDS[move.reason === 'limited' ? 'out' : move.reason];
   return `Ran on ${nameOf(move.to)}: ${nameOf(move.from)} ${why}.`;
 }

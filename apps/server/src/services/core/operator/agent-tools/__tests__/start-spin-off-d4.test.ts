@@ -12,6 +12,12 @@ import fs from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { createTestDb } from '@dorkos/test-utils/db';
+import { FakeAgentRuntime } from '@dorkos/test-utils';
+import { liveTurnFixture } from '../../../../connectors/principal/__tests__/runtime-tool-turn.fixture.js';
+import { OPENCODE_CAPABILITIES } from '../../../../runtimes/opencode/runtime-constants.js';
+import { clearTestHomes } from '../../../agent-identity/__tests__/agent-home-fixture.js';
+import { RuntimeRegistry } from '../../../runtime-registry.js';
+import { isFullLevel } from '../../../turn-power/full-autonomy.js';
 import { noopLogger } from '@dorkos/shared/logger';
 import type { PermissionConfigInput } from '@dorkos/shared/permissions';
 import { createDorkOsToolServer } from '../../../../runtimes/claude-code/mcp-tools/index.js';
@@ -165,6 +171,58 @@ describe('session_start (D4)', () => {
 });
 
 describe('only the in-session server names a calling chat (Security S2)', () => {
+  it('pins a native start to the registered parent and applied level until handover', async () => {
+    const f = await liveTurnFixture();
+    try {
+      const runtimes = new RuntimeRegistry();
+      const runtime = new FakeAgentRuntime('opencode');
+      runtime.getCapabilities.mockReturnValue(OPENCODE_CAPABILITIES);
+      runtimes.register(runtime);
+      const native = composeRegistry([chatStartSpinOffToolsDomain], {
+        logger: noopLogger,
+        operatorDeps: { ...deps(), runtimeRegistry: runtimes },
+        spinOffTurn: { resolve: f.service.resolveToolTurn.bind(f.service), isFullLevel },
+      });
+      const start = () =>
+        invokeCapabilityAsMcpResult(
+          native,
+          'chat.start_spin_off',
+          { prompt: 'Summarize the draft', cwd: f.home },
+          {
+            mcpServer: 'in-session',
+            identity: { ...AGENT, agentPath: f.home },
+            serverPrincipal: f.principal,
+            sessionId: f.input.canonicalSessionId,
+          }
+        );
+      const facts = { ...f.facts!, effectiveMode: 'acceptEdits', chosenMode: 'bypassPermissions' };
+      f.facts = facts;
+      expect(payloadOf(await start())).toEqual({ status: 'started' });
+      const caller = lastCaller()!;
+      expect(caller).toMatchObject({
+        agentPath: f.home,
+        sessionId: f.input.canonicalSessionId,
+        runtime: 'opencode',
+        permissionMode: 'acceptEdits',
+        chosenFull: true,
+      });
+      await caller.assertCurrent!();
+      f.facts = { ...facts, effectiveMode: 'default' };
+      await expect(caller.assertCurrent!()).rejects.toMatchObject({
+        code: 'CALLER_CONTEXT_UNAVAILABLE',
+      });
+      f.facts = { ...facts, effectiveMode: undefined };
+      expect(payloadOf(await start()).code).toBe('CALLER_CONTEXT_UNAVAILABLE');
+      f.facts = facts;
+      f.abort.abort();
+      expect(payloadOf(await start()).code).toBe('CALLER_CONTEXT_UNAVAILABLE');
+      expect(startSpinOff).toHaveBeenCalledTimes(1);
+    } finally {
+      f.db.$client.close();
+      clearTestHomes();
+    }
+  });
+
   it('in session: the frozen facts name the chat, its runtime and its level', async () => {
     await call({ mcpServer: 'in-session', sessionId: 'ses-a', sessionTurnFacts: FULL_FACTS });
     expect(lastCaller()).toMatchObject({

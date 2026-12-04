@@ -7,9 +7,19 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { ApprovalEventSchema, StreamEventSchema } from '@dorkos/shared/schemas';
-import { makeAppServerHarness, PERSON_HOME } from '../../__tests__/app-server-harness.js';
+import {
+  approvalFileRoots,
+  makeAppServerHarness,
+  PERSON_HOME,
+} from '../../__tests__/app-server-harness.js';
 import { approvalTurn, REPLY, type FakeTurnScript } from '../../__tests__/fake-app-server.js';
-import { mapServerRequest, type ServerRequestTurnView } from '../server-requests.js';
+import { createCodexEventContext } from '../../event-mapper.js';
+import { AppServerTurnMapper } from '../notification-mapper.js';
+import {
+  mapServerRequest,
+  requestTurnView,
+  type ServerRequestTurnView,
+} from '../server-requests.js';
 
 type Harness = ReturnType<typeof makeAppServerHarness>;
 const harnesses: Harness[] = [];
@@ -119,26 +129,70 @@ describe('mapServerRequest (spec §10)', () => {
     });
   });
 
-  it('maps a file change to an ApplyPatch card carrying the item’s changes and grant root', () => {
-    const changes = JSON.stringify({ changes: [{ path: 'a.ts' }] });
-    const mapped = mapServerRequest(
-      {
-        id: 2,
-        method: 'item/fileChange/requestApproval',
-        params: { itemId: 'p1', grantRoot: '/outside', reason: 'Write outside?' },
-      },
-      { ...noTurn, inputOf: (id) => (id === 'p1' ? changes : undefined) }
-    );
+  it('offers exact-file session approval on the initial file change and one edit on a retry', () => {
+    const fileRoots = approvalFileRoots();
+    const mapper = new AppServerTurnMapper(createCodexEventContext('s1'));
+    const turn = requestTurnView(mapper, fileRoots);
+    const changes = [{ path: 'a.ts', kind: { type: 'add' }, diff: '' }];
+    const item = { type: 'fileChange', id: 'p1', changes };
+    mapper.map({ method: 'item/started', params: { item } });
+    const request = {
+      id: 2,
+      method: 'item/fileChange/requestApproval',
+      params: { itemId: 'p1', grantRoot: null },
+    } as const;
+    const mapped = mapServerRequest(request, turn);
     expect(mapped).toMatchObject({
       interactionId: 'p1',
       card: {
         data: {
           toolName: 'ApplyPatch',
-          input: changes,
-          blockedPath: '/outside',
-          decisionReason: 'Write outside?',
+          input: JSON.stringify({ changes }),
+          alwaysAllowScope: 'session',
         },
       },
+    });
+    if (!('kind' in mapped)) throw new Error('Expected a file change approval');
+    expect(mapped.replies.approve?.(true)).toEqual({ decision: 'acceptForSession' });
+    const retry = mapServerRequest(
+      {
+        ...request,
+        params: { ...request.params, reason: 'Try again?' },
+      },
+      turn
+    );
+    if (!('kind' in retry)) throw new Error('Expected a file change approval');
+    expect(retry.card.data).toMatchObject({ decisionReason: 'Try again?', hasSuggestions: false });
+    expect(retry.card.data).not.toHaveProperty('alwaysAllowScope');
+    expect(retry.replies.approve?.(true)).toEqual({ decision: 'accept' });
+
+    mapper.map({ method: 'item/completed', params: { item: { ...item, status: 'completed' } } });
+    expect(mapServerRequest(request, turn)).toMatchObject({ refuse: { decision: 'decline' } });
+  });
+
+  it('declines a file change without a matching item, known targets or turn roots', () => {
+    const request = {
+      id: 2,
+      method: 'item/fileChange/requestApproval',
+      params: { itemId: 'p1' },
+    } as const;
+    const fileRoots = approvalFileRoots();
+    for (const input of [undefined, '{}', '{"changes":[]}', '{"changes":[{}]}']) {
+      expect(
+        mapServerRequest(request, { ...noTurn, fileRoots, inputOf: () => input })
+      ).toMatchObject({ refuse: { decision: 'decline' } });
+    }
+    const inputOf = () =>
+      JSON.stringify({ changes: [{ path: 'draft.txt', kind: { type: 'add' } }] });
+    const grant = {
+      ...request,
+      params: { ...request.params, grantRoot: fileRoots.cwd },
+    };
+    expect(mapServerRequest(grant, { ...noTurn, inputOf, fileRoots })).toMatchObject({
+      refuse: { decision: 'decline' },
+    });
+    expect(mapServerRequest(request, { ...noTurn, inputOf })).toMatchObject({
+      refuse: { decision: 'decline' },
     });
   });
 
@@ -295,6 +349,53 @@ describe('mapServerRequest (spec §10)', () => {
 });
 
 describe('approvals over the fake app-server', () => {
+  it('checks every file change and move against this turn before offering an approval', async () => {
+    const h = harness();
+    const roots = approvalFileRoots();
+    const ordinary = { path: 'draft.txt', kind: { type: 'add' }, diff: '' };
+    const privateFile = `${roots.data}/config.json`;
+    const decisions: unknown[] = [];
+    h.host.home(PERSON_HOME).nextTurn(async (ctx) => {
+      for (const [id, changes] of [
+        ['mixed', [ordinary, { ...ordinary, path: privateFile }]],
+        ['move', [{ ...ordinary, kind: { type: 'update', move_path: privateFile } }]],
+        ['ordinary', [ordinary]],
+      ] as const) {
+        ctx.emit('item/started', {
+          item: { type: 'fileChange', id, changes, status: 'inProgress' },
+        });
+        if (id === 'ordinary') {
+          ctx.emit('item/fileChange/patchUpdated', {
+            itemId: id,
+            changes: [{ ...ordinary, path: 'revised.txt' }],
+          });
+        }
+        decisions.push(await ctx.serverRequest('item/fileChange/requestApproval', { itemId: id }));
+      }
+      ctx.complete('completed');
+    });
+    const request = h.request({ sessionId: 's1', cwd: roots.cwd });
+    const cards: string[] = [];
+    let shown: string | undefined;
+    for await (const event of h.transport.runTurn({
+      ...request,
+      tools: { ...request.tools, filePolicy: { roots, writable: [] } },
+    })) {
+      if (event.type !== 'approval_required') continue;
+      const { toolCallId, input } = ApprovalEventSchema.parse(event.data);
+      cards.push(toolCallId);
+      shown = input;
+      h.transport.answerApproval('s1', toolCallId, true);
+    }
+    expect(cards).toEqual(['ordinary']);
+    expect(shown).toContain('revised.txt');
+    expect(decisions).toEqual([
+      { decision: 'decline' },
+      { decision: 'decline' },
+      { decision: 'accept' },
+    ]);
+  });
+
   it('RT-TOOL-01: draws the card after its tool start, and runs the command once a person approves', async () => {
     const h = harness();
     h.host.home(PERSON_HOME).nextTurn(approvalTurn);

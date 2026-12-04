@@ -32,7 +32,7 @@ import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-ope
 import { env } from '../../env.js';
 import {
   registerDomainOpenApi,
-  registerStreamOpenApi,
+  registerLateDomainOpenApi,
   RoomStreamFrameSchema,
   SessionStreamFrameSchema,
 } from './openapi/domains.js';
@@ -719,6 +719,13 @@ registry.registerPath({
             'Answers only the newest 150 messages, as the stream snapshot carries them, ' +
             'with `earlierMessages` counting the rest (DOR-2889).',
         }),
+      packageCommandMessageId: z.string().max(256).optional().openapi({
+        description: 'Return an exact command input to the person using this chat.',
+      }),
+      packageCommandSource: z.literal('restored').optional().openapi({
+        description:
+          'Identify a restored draft by queue id. Otherwise the id names native history.',
+      }),
     }),
   },
   responses: {
@@ -733,8 +740,9 @@ registry.registerPath({
     404: problemResponse(
       "Could not determine this session's working directory (SESSION_CWD_REQUIRED); " +
         'retry with an explicit `cwd`. Or `before` names a message the history does ' +
-        'not hold (`not_found`).'
+        'not hold (`not_found`). A command input may also be absent (`not_found`).'
     ),
+    503: problemResponse('OpenCode could not confirm the requested command message.'),
   },
 });
 
@@ -904,6 +912,7 @@ registry.registerPath({
     'folder; `room_session_moved`: a room conversation its runtime keeps inside the ' +
     "room's files), or because the account the new session would run on may not work in " +
     "its folder's project (`account_not_allowed_here`, with `project` and `accountId`), " +
+    "or because the open session's account is out of usage (`conflict`), " +
     'and nothing was started. An id this server does not know is a `404 ' +
     'SESSION_NOT_FOUND` and starts nothing, unless the body sends `create: true`, which ' +
     'starts a new session under that id (and is harmless on one that exists). The `202` ' +
@@ -934,7 +943,8 @@ registry.registerPath({
     ),
     404: problemResponse(
       'No session has this id and the body did not send `create: true` ' +
-        '(`session_not_found`); nothing started'
+        '(`session_not_found`), or the exact restored draft is gone ' +
+        '(`queued_message_not_found`); nothing started'
     ),
     409: problemResponse(
       'Refused before anything started, for where the turn would run ' +
@@ -942,8 +952,11 @@ registry.registerPath({
         'this project (`account_not_allowed_here`, whose body also names `project` and ' +
         '`accountId`), or because the agent is paused (`agent_paused`, whose body also ' +
         'names `agentId`), or because the installed command the message runs is gone or ' +
-        'changed (`package_command_unavailable`); the body says what to do instead'
+        'changed (`package_command_unavailable`), or because the account an open chat runs ' +
+        'on is out of usage (`conflict`; the chat then holds a usage limit that offers ' +
+        'continuing on another account, or waiting); the body says what to do instead'
     ),
+    503: problemResponse('The chat could not accept a restored command draft right now.'),
   },
 });
 
@@ -5275,7 +5288,7 @@ registerExtensionDecisionsOpenApi(registry);
 registerExtensionApprovalSetOpenApi(registry);
 registerExtensionMediaOpenApi(registry);
 registerConfigBackupsOpenApi(registry);
-registerStreamOpenApi(registry);
+registerLateDomainOpenApi(registry);
 
 documentFrontDoorStepUps(registry);
 documentSpacesGate(registry);

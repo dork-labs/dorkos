@@ -24,6 +24,7 @@
  *
  * @module evals/runner/harness-server
  */
+import { setTimeout as delay } from 'node:timers/promises';
 import net, { type AddressInfo } from 'node:net';
 import { createServer, type Server } from 'node:http';
 import { bootInProcessTestServer } from '@dorkos/server/harness-boot';
@@ -205,11 +206,6 @@ function allocatePort(host: string): Promise<number> {
   });
 }
 
-/** Sleep for `ms`. */
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 /**
  * Poll `GET /api/health` until it returns 200 or the budget expires — the
  * `apps/e2e` webServer precedent. Rejects early (with the crash's stderr tail)
@@ -223,7 +219,7 @@ function delay(ms: number): Promise<void> {
  */
 async function waitForHealth(
   baseUrl: string,
-  opts: { timeoutMs: number; exited: Promise<ServerExit> }
+  opts: { timeoutMs: number; exited: Promise<ServerExit>; signal?: AbortSignal }
 ): Promise<void> {
   const deadline = Date.now() + opts.timeoutMs;
   let crashed: ServerExit | undefined;
@@ -232,18 +228,19 @@ async function waitForHealth(
   });
 
   while (Date.now() < deadline) {
+    opts.signal?.throwIfAborted();
     if (crashed) {
       throw new Error(
         `Harness server exited before becoming healthy (code=${crashed.code}, signal=${crashed.signal}).\n${crashed.stderr}`
       );
     }
     try {
-      const res = await fetch(`${baseUrl}/api/health`);
+      const res = await fetch(`${baseUrl}/api/health`, { signal: opts.signal });
       if (res.status === 200) return;
     } catch {
       // Not listening yet — keep polling until the deadline.
     }
-    await delay(HEALTH_POLL_INTERVAL_MS);
+    await delay(HEALTH_POLL_INTERVAL_MS, undefined, { signal: opts.signal });
   }
   throw new Error(`Harness server did not become healthy within ${opts.timeoutMs}ms at ${baseUrl}`);
 }
@@ -299,6 +296,8 @@ export interface StartChildProcessServerOptions {
   env?: Record<string, string>;
   /** Health-poll budget in ms. Defaults to {@link DEFAULT_HEALTH_TIMEOUT_MS}. */
   readyTimeoutMs?: number;
+  /** Cancel pending startup. Once healthy, the caller owns disposal. */
+  signal?: AbortSignal;
   /** The isolation launcher. Defaults to {@link ChildProcessLauncher}. */
   launcher?: IsolationLauncher;
 }
@@ -370,6 +369,7 @@ export async function startChildProcessServer(
   opts: StartChildProcessServerOptions
 ): Promise<HarnessServer> {
   const host = opts.host ?? '127.0.0.1';
+  opts.signal?.throwIfAborted();
   const launcher = opts.launcher ?? new ChildProcessLauncher();
   const port = await allocatePort(host);
 
@@ -386,7 +386,9 @@ export async function startChildProcessServer(
     ? { ANTHROPIC_MODEL: opts.model ?? DEFAULT_CHEAP_MODEL, ...opts.env }
     : { ...opts.env };
 
+  opts.signal?.throwIfAborted();
   if (runsOpenCode) await configureOpenCodeSandbox(opts);
+  opts.signal?.throwIfAborted();
 
   const launched = await launcher.launch({
     dorkHome: opts.dorkHome,
@@ -400,14 +402,18 @@ export async function startChildProcessServer(
     await waitForHealth(launched.baseUrl, {
       timeoutMs: opts.readyTimeoutMs ?? DEFAULT_HEALTH_TIMEOUT_MS,
       exited: launched.exited,
+      signal: opts.signal,
     });
+    opts.signal?.throwIfAborted();
   } catch (err) {
     // A server that never became healthy must still be torn down — otherwise a
     // half-booted process (and its port) leaks past the failed boot.
     await launched.kill();
+    opts.signal?.throwIfAborted();
     throw err;
   }
 
+  let disposal: Promise<void> | undefined;
   return {
     baseUrl: launched.baseUrl,
     dorkHome: opts.dorkHome,
@@ -415,6 +421,6 @@ export async function startChildProcessServer(
     // it; local tiers leave both undefined.
     ...(launched.projectCwd !== undefined ? { projectCwd: launched.projectCwd } : {}),
     ...(launched.containerId !== undefined ? { containerId: launched.containerId } : {}),
-    dispose: (disposeOpts) => launched.kill(disposeOpts),
+    dispose: (disposeOpts) => (disposal ??= launched.kill(disposeOpts)),
   };
 }

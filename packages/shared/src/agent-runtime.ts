@@ -26,6 +26,7 @@ import type { SessionSnapshot, SessionEvent, SessionListEvent } from './session-
 import type { RuntimeCommandIntentId } from './command-intents.js';
 import type { InterruptReceipt } from './types.js';
 import type { SessionCapacity } from './running-chats.js';
+import type { PackageCommandAttachment, PackageCommandRetryInput } from './schemas.js';
 
 /**
  * The message-delivery vocabulary of the runtime contract, re-exported here so
@@ -1143,14 +1144,15 @@ export interface PackageCommandInvocation {
   reference: string;
   name: string;
   arguments: string;
+  /** Original words of an explicit picker selection, before runtime context is added. */
+  selectedInput?: string;
+  /** Workspace uploads verified for the original selected input. */
+  attachments?: PackageCommandAttachment[];
+  /** Retire the queue row immediately before the exact selected request goes on the wire. */
+  beforeNativeDispatch?(): void;
 }
 
-/**
- * Thrown by a runtime's turn when the installed command it was handed cannot
- * run: the runtime cannot carry one here, or the verified install changed
- * since it was chosen (DOR-4440). The launch path turns it into the chat's
- * "isn't available" line; the words are never sent as plain text.
- */
+/** Refuse the exact installed command without sending its words as text (DOR-4440). */
 export class PackageCommandUnavailableError extends Error {
   /** Say which command could not run. */
   constructor() {
@@ -1578,6 +1580,12 @@ export interface SessionUpdateResult {
 export interface AgentRuntime {
   /** Present only when this runtime can carry an installed command through its normal turn. */
   resolvePackageCommand?(cwd: string | undefined, name: string): Promise<string | undefined>;
+  /** Read an explicit command's original input for an exact, accepted native user message. */
+  readAcceptedCommandInput?(
+    cwd: string,
+    sessionId: string,
+    messageId: string
+  ): Promise<PackageCommandRetryInput | undefined>;
 
   /** Runtime type identifier, e.g. 'claude-code' */
   readonly type: string;

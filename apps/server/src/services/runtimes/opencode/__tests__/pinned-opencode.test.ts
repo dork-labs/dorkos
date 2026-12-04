@@ -63,10 +63,12 @@ describe('the pinned OpenCode binary', () => {
 
   it('installs every pinned platform at exactly the pinned version, and nothing else', () => {
     const installed = openCodePins(testUtilsPackage);
+    const packages = [
+      ...Object.keys(OPENCODE_PIN.sha256),
+      ...OPENCODE_PIN.windowsLayout.map(({ key }) => key),
+    ];
     expect(Object.fromEntries(installed)).toEqual(
-      Object.fromEntries(
-        Object.keys(OPENCODE_PIN.sha256).map((key) => [`opencode-${key}`, OPENCODE_PIN.version])
-      )
+      Object.fromEntries(packages.map((key) => [`opencode-${key}`, OPENCODE_PIN.version]))
     );
   });
 

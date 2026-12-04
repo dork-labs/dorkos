@@ -447,6 +447,7 @@ describe('a list too long for its card (DOR-4455)', () => {
       accountRoot: path.join(home, 'claude-account'),
       neverAsk: false,
       chat: {},
+      grants: undefined,
     });
 
   const tooLongRows = () =>

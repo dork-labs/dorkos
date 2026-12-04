@@ -1,6 +1,7 @@
-import { writeSessionSettings } from './runtime-seam/save-session-settings.js';
+import { writeSessionSettings, type LimitMoveBirth } from './runtime-seam/save-session-settings.js';
 import type { PersonDraftWitness } from './runtime-seam/person-draft-settings.js';
-import { bindSessionWrite } from './runtime-seam/bind-session-write.js';
+import { bindSessionWrite, snapshotBindingBirth } from './runtime-seam/bind-session-write.js';
+import type { BindingBirth } from './runtime-seam/bind-session-write.js';
 import { writeNativeSession } from './runtime-seam/native-session-write.js';
 import {
   withSessionBirthWrite,
@@ -15,8 +16,10 @@ import { RequiredRoomLaunchStore } from '../rooms/reseat/required-launch-store.j
 import {
   assertNoOutstandingRekeyBirth,
   rekeySessionMetadata,
+  rekeyNotificationChatMetadata,
   rekeyRequiredSessionIdentity,
   moveSessionContext,
+  type NotificationChatRekey,
 } from '../session/recovery/rekey-metadata.js';
 import { ComputerAgentBinding, requireRegisteredRuntime } from '../computers/agent-binding.js';
 import { moveAlongside, moveScheduledChats } from '../session/origin/rekey-moves.js';
@@ -158,6 +161,7 @@ export class RuntimeRegistry {
   private db: Db | undefined;
   private recoveryLaunchStore: RequiredRoomLaunchStore | undefined;
   private stopRequiredRekey?: () => void;
+  private notificationChatRekey?: NotificationChatRekey;
 
   /**
    * Register a runtime implementation.
@@ -180,6 +184,7 @@ export class RuntimeRegistry {
    * session-scoped method. Session-scoped methods throw if called before this.
    */
   setDb(db: Db): void {
+    if (this.db !== db) this.notificationChatRekey = undefined;
     this.db = db;
     this.recoveryLaunchStore = new RequiredRoomLaunchStore(db);
     if (this === runtimeRegistry) {
@@ -193,6 +198,11 @@ export class RuntimeRegistry {
         );
       });
     }
+  }
+
+  /** Supply the notification source's exact transactional saved-chat move. */
+  setNotificationChatRekey(move?: NotificationChatRekey): void {
+    this.notificationChatRekey = move;
   }
 
   /** Server-owned recovery launch authority; unavailable storage never means unconstrained. */
@@ -327,12 +337,12 @@ export class RuntimeRegistry {
     runtime: string,
     origin: TurnOrigin,
     agentPath?: string,
-    birth?: SessionBirthWriteContext,
+    birth?: BindingBirth,
     draft?: PersonDraftWitness
   ): Promise<boolean> {
     const db = this.requireDb('persistSessionRuntime');
-    const preparedBirth = birth === undefined ? undefined : structuredClone(birth);
-    const preparedDraft = draft === undefined ? undefined : structuredClone(draft);
+    const preparedBirth = snapshotBindingBirth(birth);
+    const preparedDraft = structuredClone(draft);
     const required = this.requiredLaunches().forSession(sessionId);
     if (required && required.destinationSessionId !== sessionId)
       throw new RequiredSessionIdentityError('Recovery alias requires its canonical chat.');
@@ -342,10 +352,9 @@ export class RuntimeRegistry {
     // Read unconditionally rather than only for a row that turns out to be new:
     // the INSERT is what decides that, and it cannot await mid-statement.
     const agent = await readAgentExecutionDefaults(agentPath);
-    // Asked once, here, and handed down to both branches of the statement —
-    // they honour different halves of the same answer.
     const seedPolicy = permissionSeedForOrigin(origin);
     const seed = this.seedForNewRow(runtime, { agent, seedPolicy });
+    const configuredMode = seedPolicy === 'configured-stop' ? seed.permissionMode : undefined;
     return bindSessionWrite(
       db,
       sessionId,
@@ -353,10 +362,7 @@ export class RuntimeRegistry {
       origin,
       agentPath,
       seed,
-      this.claimedPermissionMode(
-        runtime,
-        seedPolicy === 'configured-stop' ? seed.permissionMode : undefined
-      ),
+      this.claimedPermissionMode(runtime, configuredMode),
       required?.id,
       preparedBirth,
       preparedDraft
@@ -746,7 +752,7 @@ export class RuntimeRegistry {
   async saveSessionSettings(
     sessionId: string,
     settings: SessionSettings,
-    birth?: SessionBirthWriteContext
+    birth?: SessionBirthWriteContext | LimitMoveBirth
   ): Promise<void> {
     writeSessionSettings(this.requireDb('saveSessionSettings'), sessionId, settings, birth);
   }
@@ -972,63 +978,42 @@ export class RuntimeRegistry {
     } catch (error) {
       throw new RequiredSessionIdentityError(error);
     }
-    if (
-      rekeyRequiredSessionIdentity(db, fromId, toId, () =>
-        this.requiredLiveOwner(fromId, toId, sdkOwner)
-      )
-    )
-      return;
+    const ownsProducer = () => this.requiredLiveOwner(fromId, toId, sdkOwner);
+    if (rekeyRequiredSessionIdentity(db, fromId, toId, ownsProducer)) return;
     assertNoOutstandingRekeyBirth(db, fromId, toId);
-    const rowFor = (id: string) =>
-      db.select().from(sessionMetadata).where(eq(sessionMetadata.sessionId, id)).get();
-    const source = rowFor(fromId);
-    const destination = rowFor(toId);
+    const [source, destination] = [fromId, toId].map((id) =>
+      db.select().from(sessionMetadata).where(eq(sessionMetadata.sessionId, id)).get()
+    );
     if (refuseAgentChange(fromId, toId, source?.agentPath, destination?.agentPath)) {
       if (source?.requiredLaunchId || destination?.requiredLaunchId)
         throw new RequiredSessionIdentityError('Recovery agent identity conflicts.');
       return;
     }
-    // A usage limit the session hit under its old id moves with it (spec
-    // claude-account-fleet D4), whether or not it has a settings row.
-    // `rekeyProjector` moves the same table, and both are needed: the row is
-    // keyed by the SDK id the runtime knew when the limit was hit, and this is
-    // the only rekey keyed by that id (previous SDK id -> next). The projector
-    // rekey moves the id a turn was ASKED with to the canonical one, which is
-    // a different id after a resume, and it moves nothing when no projector is
-    // live under the old id. `rekeySession` is idempotent, so the second call
-    // on the same move finds no source row and does nothing.
-    withSessionLimitStore('rekey', (store) => store.rekeySession(fromId, toId));
-    // The context reading moves with the session whether or not it has a
-    // settings row (a session can be opened, and so hold a reading, before any
-    // setting is chosen).
-    // A failure here costs the reading, never the settings row below, which
-    // carries the session's runtime binding.
-    try {
-      moveSessionContext(db, fromId, toId);
-    } catch (err) {
-      logger.warn('[RuntimeRegistry] could not move a session context reading', {
-        fromId,
-        toId,
-        err: err instanceof Error ? err.message : String(err),
-      });
-    }
-    // Who started the chat moves with it too (spec `flow-multiproject` §7.7):
-    // its first line and its place in an extension's start limits both hang
-    // off the row. Same isolation as the reading above.
-    moveAlongside('who started a session', fromId, toId, () =>
-      getSessionStartedByStore()?.move(fromId, toId)
+    const notificationRekeyed = rekeyNotificationChatMetadata(
+      db,
+      { from: fromId, to: toId, source, destination },
+      sdkOwner && this.notificationChatRekey,
+      ownsProducer
     );
-    // When you opened or wrote in it moves too (spec `your-activity-first`
-    // D1): the chat page can mark a chat opened under the id it was asked
-    // with, before the runtime settles on its own.
-    moveAlongside('when you touched a session', fromId, toId, () =>
+    // This moves usage limits under the previous SDK id, even without settings
+    // or a live projector (spec claude-account-fleet D4). Projector rekey uses
+    // the id the turn was asked with, which can differ after resume. The move
+    // is idempotent when both paths use the same source id.
+    withSessionLimitStore('rekey', (store) => store.rekeySession(fromId, toId));
+    const moveWithSettings = (what: string, move: () => void) =>
+      moveAlongside(what, fromId, toId, move);
+    // Context readings can precede settings. Their failure leaves the settings write independent.
+    moveWithSettings('a session context reading', () => moveSessionContext(db, fromId, toId));
+    // Who started the chat determines its first line and extension start limits.
+    moveWithSettings('who started a session', () => getSessionStartedByStore()?.move(fromId, toId));
+    // Opening the chat can record activity before the runtime settles on its id.
+    moveWithSettings('when you touched a session', () =>
       getSessionTouchStore()?.move(fromId, toId)
     );
-    // A run's and a beat's rows name their chat as started-by rows do (DOR-3703).
-    moveAlongside('a scheduled chat', fromId, toId, () => moveScheduledChats(db, fromId, toId));
+    moveWithSettings('a scheduled chat', () => moveScheduledChats(db, fromId, toId));
     if (!source) return;
     try {
-      rekeySessionMetadata(db, fromId, toId, source, destination);
+      if (!notificationRekeyed) rekeySessionMetadata(db, fromId, toId, source, destination);
     } catch (error) {
       if (source.requiredLaunchId || destination?.requiredLaunchId)
         throw new RequiredSessionIdentityError(error);

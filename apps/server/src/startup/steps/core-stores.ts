@@ -82,8 +82,9 @@ import {
   runtimeMoveTargets,
 } from '../../services/session/fleet/continue-on-runtime.js';
 import { setRuntimeMove } from '../../services/core/runtime-doors/runtime-move-capabilities.js';
+import { accountMoveInto } from '../../services/runs/account-move-of.js';
 import { carryMovedChatMarks } from '../../services/core/turn-power/seat-marks.js';
-import { writeSessionSettings } from '../../services/core/runtime-seam/save-session-settings.js';
+import { writeContinuationSettings } from '../../services/core/runtime-seam/save-session-settings.js';
 import { readableSessionIds } from '../../services/audit/session-visibility.js';
 import { readerFor } from '../../services/audit/audit-capabilities.js';
 import { auditTrail } from '../../services/audit/audit-trail.js';
@@ -128,6 +129,7 @@ import { startForwardingRuntimes } from '../reads/forwarding-runtimes.js';
 import { currentServerRole } from '../../lib/server-role.js';
 import { requireRecordSink } from '../../services/session/turn-port/index.js';
 import { RoomTurnAnswers } from '../../services/rooms/turn-answers/turn-answers.js';
+import { setStoredUsageLimitReader } from '../../services/rooms/notices/usage-limit.js';
 
 /** What {@link wireCoreStores} reads from the startup steps before it. */
 export interface WireCoreStoresInput {
@@ -209,14 +211,13 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   // starts (spec `turns-survive-restarts` §6.1). Before anything can launch a turn.
   // Its outbox names a chat by the folder it runs in, when the emitter's own
   // naming did not travel with the notice.
-  // A person's move to another runtime saves its seed here (ADR 261130-135004);
-  // the port takes it with the new chat's first message.
+  // A move saves its seed here (ADR 261130-135004); its lines read the run record (DOR-5190).
   const chatLinks = new ChatLinkStore(db);
   setChatLinkStore(chatLinks);
   installRuntimeMove({
     carryMarks: carryMovedChatMarks,
     registry: runtimeRegistry,
-    writeSettings: writeSessionSettings,
+    writeSettings: writeContinuationSettings,
   });
   setRuntimeMove({
     // The session read guard's rule, as the turn controls fold it in.
@@ -226,7 +227,7 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
       ),
     targets: runtimeMoveTargets,
     move: continueOnRuntime,
-    links: chatLinkLines,
+    links: (chatId) => chatLinkLines(chatId, accountMoveInto),
   });
   const runs = installRunRecord(db, {
     epoch: ulid(),
@@ -350,6 +351,12 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   // claude-account-fleet D4).
   const sessionLimitStore = new SessionLimitStore(db);
   setSessionLimitStore(sessionLimitStore);
+  // Rooms read a chat's stored limit through this, never the store itself.
+  setStoredUsageLimitReader((sessionId) => {
+    const stored = sessionLimitStore.get(sessionId);
+    if (!stored || stored.state === 'reset-ready' || stored.state === 'moved') return null;
+    return { resetsAt: stored.limit.resetsAt ?? null };
+  });
   // How past limits ended is kept for 30 days (spec claude-account-ui §7.1).
   try {
     sessionLimitStore.sweepHistory();

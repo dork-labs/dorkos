@@ -25,14 +25,15 @@ import {
 } from '@/layers/shared/lib';
 import {
   accountKeys,
+  useAccountNamer,
   useClaudeAccounts,
   useCloudCredits,
   useTransport,
+  type NamedAccount,
 } from '@/layers/shared/model';
 import { canOpenPicker, isSelectable } from '../lib/continue-picker';
 import { isCarryOverRefused } from '../lib/limit-banner';
 import type { ModelName } from '../lib/limit-marker';
-import { useAccountNamer, type NamedAccount } from './use-account-namer';
 import { useContinuedHere } from './continue-here-store';
 import { useContinueOptions } from './use-continue-options';
 

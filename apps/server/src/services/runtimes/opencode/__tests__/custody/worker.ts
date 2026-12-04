@@ -1,7 +1,8 @@
 /** Worker rendezvous contains metadata only. A caller opens its own authenticated scope. */
 import { randomBytes } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { openOwnedInbox } from './inbox.js';
+import type { CustodyInboxes, WorkerInbox } from './inbox-backend.js';
+import { posixInboxes } from './inbox.js';
 import {
   decodeReply,
   encodeMetadata,
@@ -41,6 +42,10 @@ interface WorkerOptions<Channel extends ScopeChannel> {
   signal: AbortSignal;
   deadline: number | null;
   scopeId?: string;
+  /** Locally prepared metadata backend. No addon selection travels in the descriptor. */
+  inboxes?: CustodyInboxes;
+  /** Select the worker backend only after this caller has passed its gate. */
+  loadInboxes?: () => Promise<CustodyInboxes>;
   connect(reply: ConnectionDescriptor, signal: AbortSignal): Promise<Channel>;
 }
 
@@ -63,16 +68,22 @@ export async function acquireWorkerCustody<Channel extends ScopeChannel>(
       (!Number.isSafeInteger(options.deadline) || options.deadline <= 0))
   )
     throw new Error('Invalid OpenCode custody worker metadata');
-  if (options.signal.aborted || (options.deadline !== null && options.deadline <= Date.now()))
-    throw new Error('OpenCode custody worker deadline or owner expired');
+  function requireOwner() {
+    if (options.signal.aborted || (options.deadline !== null && options.deadline <= Date.now()))
+      throw new Error('OpenCode custody worker deadline or owner expired');
+  }
+  requireOwner();
+  const inboxes = options.inboxes ?? (await options.loadInboxes?.()) ?? posixInboxes;
+  requireOwner();
 
   const controller = new AbortController();
   const requestId = randomBytes(16).toString('hex');
-  const inbox = await openOwnedInbox(options.provided.inbox);
+  const inbox = await inboxes.open(options.provided.inbox);
   const coordinates = { requestId, scopeId };
   let timer: ReturnType<typeof setTimeout> | undefined;
   let connectionAttempt: Promise<Channel | undefined> | undefined;
-  let requested = false;
+  let request: Promise<boolean> | undefined;
+  let replyRead: ReturnType<WorkerInbox['readReply']> | undefined;
   let closing: Promise<void> | undefined;
 
   function expired() {
@@ -102,13 +113,20 @@ export async function acquireWorkerCustody<Channel extends ScopeChannel>(
         await candidate?.close();
       }),
       runStep('request', async () => {
-        if (!requested) return;
-        await inbox.write(
-          'cancel',
-          requestId,
-          encodeMetadata(run, { ...coordinates, kind: 'cancel' }),
-          new AbortController().signal
-        );
+        try {
+          if (request) {
+            await request.catch(() => undefined);
+            await inbox.write(
+              'cancel',
+              requestId,
+              encodeMetadata(run, { ...coordinates, kind: 'cancel' }),
+              new AbortController().signal
+            );
+          }
+        } finally {
+          await replyRead?.catch(() => undefined);
+          await inbox.close();
+        }
       }),
     ]);
     let joinTimer: ReturnType<typeof setTimeout> | undefined;
@@ -172,17 +190,18 @@ export async function acquireWorkerCustody<Channel extends ScopeChannel>(
     if (options.signal.aborted || process.connected === false) ownerLost();
     requireCurrent();
     armDeadline();
-    // Mark before starting publication so cancellation cannot miss an in-flight request.
-    requested = true;
-    await inbox.write(
+    // Join publication before cancellation so a late native write cannot follow its cancel.
+    request = inbox.write(
       'request',
       requestId,
       encodeMetadata(run, { ...coordinates, kind: 'acquire', deadline: options.deadline }),
       controller.signal
     );
+    await request;
     while (true) {
       requireCurrent();
-      const bytes = await inbox.readReply(requestId);
+      replyRead = inbox.readReply(requestId);
+      const bytes = await replyRead;
       requireCurrent();
       if (!bytes) {
         await sleep(POLL_MS, undefined, { signal: controller.signal });

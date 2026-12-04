@@ -291,8 +291,8 @@ function tagsIn(text: string): string[] {
  * @returns The blocks, and the tags they were confirmed to contain.
  */
 async function sharedBlocks(): Promise<{ blocks: string[]; tags: string[] }> {
-  const agentContext = (await buildAgentContextAppend(testHome(CWD), CWD)).text;
-  const blocks = [GEN_UI_CONTEXT, agentContext];
+  const agent = await buildAgentContextAppend(testHome(CWD), CWD, undefined, { rosterHint: true });
+  const blocks = [GEN_UI_CONTEXT, agent.text];
   return { blocks, tags: blocks.flatMap(tagsIn) };
 }
 

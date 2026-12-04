@@ -1,7 +1,7 @@
 /** Register the isolated runtime before broadcasters, without warming or booting the guest. */
 import { constants } from 'node:fs';
 import { open } from 'node:fs/promises';
-import { randomUUID } from 'node:crypto';
+import { createComputerSession } from './computers/session.js';
 import { join } from 'node:path';
 import type { SessionAttachmentStore } from '../services/session/attachments/index.js';
 import { configManager } from '../services/core/config-manager.js';
@@ -84,26 +84,8 @@ async function composeComputerRuntime(
       bridgePort: mcpBridge.port,
     }),
     enabled,
-    async createSession(cwd) {
-      await ensureAgent();
-      const id = randomUUID();
-      await runtimeRegistry.persistSessionRuntime(
-        id,
-        'computer-local',
-        { kind: 'interactive' },
-        anchor
-      );
-      const settings = await runtimeRegistry.getSessionSettings(id);
-      bridge.runtime.ensureSession(id, {
-        ...settings,
-        cwd: cwd ?? anchor,
-        permissionMode:
-          settings?.permissionMode ??
-          bridge.runtime.getCapabilities().permissionModes.default ??
-          'default',
-      });
-      return { id, cwd, runtime: 'computer-local' };
-    },
+    createSession: () =>
+      createComputerSession({ ensureAgent, anchor, registry: runtimeRegistry, runtime }),
     async interruptTurns() {
       if (service.acceptingWork()) await bridge.interruptTurns();
       await bridge.revoke();
@@ -125,6 +107,7 @@ async function composeComputerRuntime(
   });
   bridge.runtime.setSessionSettings?.(runtimeRegistry);
   runtimeRegistry.register(bridge.runtime);
+  const runtime = runtimeRegistry.get('computer-local');
   current = service;
   const unsubscribe = configManager.onChange((change) => {
     if (!change.sections.includes('computers')) return;

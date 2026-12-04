@@ -9,6 +9,7 @@ import type { SessionSettings } from '@dorkos/shared/types';
 import { PROTECTED_PATHS } from '../../../core/protected-paths/protected-paths.js';
 import {
   isProtectedPath,
+  protectedPathTest,
   type ProtectedPathRoots,
 } from '../../../core/protected-paths/protected-path-check.js';
 import { turnProtectedRoots } from '../../shared/policy/turn-protected-roots.js';
@@ -33,14 +34,25 @@ export interface CodexFilePolicy {
   writable: readonly string[];
 }
 
+/** A write must respect both read and write restrictions. Resolve paths afresh at answer time. */
+export function allowsFileApproval(roots: ProtectedPathRoots, paths: readonly string[]): boolean {
+  try {
+    const noRead = protectedPathTest(roots, 'read');
+    const noWrite = protectedPathTest(roots, 'write');
+    return paths.every((path) => !noRead(path) && !noWrite(path));
+  } catch {
+    return false;
+  }
+}
+
 /** Render the shared protected list in Codex's absolute path/glob spelling. */
-function protectedEntries(
+async function protectedEntries(
   { roots, writable }: CodexFilePolicy,
   onMissingTargets?: (targets: string[]) => void,
   metadataFolders: readonly string[] = [],
   linuxBelowFull = false,
   sessionId?: string
-): Record<string, CodexFilesystemValue> {
+): Promise<Record<string, CodexFilesystemValue>> {
   const entries: Record<string, 'read' | 'deny'> = {};
   // The keys built as globs; any other key is an exact path, whatever it holds.
   const globs = new Set<string>();
@@ -188,7 +200,7 @@ function protectedEntries(
   // `:workspace` also opens /tmp and $TMPDIR (what os.tmpdir() reads) for
   // writes, so they count as opened too.
   const tmp = [...new Set(['/tmp', os.tmpdir()])];
-  const scanned = keepScansOutOfHiddenFolders(collapsed, [
+  const scanned = await keepScansOutOfHiddenFolders(collapsed, [
     ...activeFolders,
     ...writable.flatMap(spellings),
     ...tmp.flatMap(spellings),
@@ -224,13 +236,13 @@ function protectedEntries(
  * Anywhere rules are bounded to the captured roots: other volumes or temporary
  * folders outside every prefix are not covered by those native shell denies.
  */
-export function codexProtectedConfig(
+export async function codexProtectedConfig(
   cwd: string,
   policy: CodexFilePolicy = { roots: turnProtectedRoots(cwd), writable: [] },
   settings: Pick<SessionSettings, 'permissionMode'> = {},
   onMissingTargets?: (targets: string[]) => void,
   sessionId?: string
-): NonNullable<CodexOptions['config']> {
+): Promise<NonNullable<CodexOptions['config']>> {
   const mode = MODE_TO_SANDBOX[settings.permissionMode ?? 'default'] ?? 'read-only';
   const metadataRules = gitMetadataReadRules([cwd, ...policy.writable], policy.roots, {
     enforced: mode !== 'danger-full-access',
@@ -244,7 +256,7 @@ export function codexProtectedConfig(
   );
   // Measured in CI: bubblewrap below Full misses an escaped glob over such a path.
   const linuxBelowFull = process.platform === 'linux' && mode !== 'danger-full-access';
-  const protectedFiles = protectedEntries(
+  const protectedFiles = await protectedEntries(
     policy,
     onMissingTargets,
     metadataFolders,

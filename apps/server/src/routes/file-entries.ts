@@ -1,7 +1,7 @@
 /**
  * The one file change that stays by hand: copying an entry in a session's
- * working directory, until its path names a resource (the API lint's verb rule).
- * Making, deleting, moving and showing an entry are capabilities the mount
+ * working directory (`POST /api/files/copies`), until it moves onto the
+ * capability mount (`http/hand-routes/pending.json`). Making, deleting, moving and showing an entry are capabilities the mount
  * serves (`services/core/directory/file-entry-capabilities.ts`, DOR-4978).
  * `routes/files.ts` mounts it.
  *
@@ -30,7 +30,7 @@ const INTO_ITSELF = 'A folder can’t be copied into itself.';
  * its own subtree is refused (400), because the copy would otherwise recurse
  * into the destination it is still writing.
  */
-router.post('/copy', async (c) => {
+router.post('/copies', async (c) => {
   const parsed = CopyEntryRequestSchema.safeParse(readJsonBody(c));
   if (!parsed.success) {
     return validationProblem(c, parsed.error);
@@ -48,7 +48,7 @@ router.post('/copy', async (c) => {
     // ancestor — a `..` escape and a symlinked parent are both rejected.
     ({ resolved: toResolved } = await resolveWithinCwd(cwd, to));
   } catch (err) {
-    return pathCheckFailure(c, err, 'POST /copy', { cwd, from, to });
+    return pathCheckFailure(c, err, 'POST /copies', { cwd, from, to });
   }
 
   if (fromResolved === validatedCwd || toResolved === validatedCwd) {
@@ -112,7 +112,7 @@ router.post('/copy', async (c) => {
     if (code === 'EACCES') {
       return problem(c, 'forbidden', { detail: NOT_ALLOWED_TO_CHANGE });
     }
-    logger.error('[files] POST /copy failed', { err, fromResolved, toResolved });
+    logger.error('[files] POST /copies failed', { err, fromResolved, toResolved });
     return problem(c, 'internal_error', { detail: 'Couldn’t copy that. Try again.' });
   }
 

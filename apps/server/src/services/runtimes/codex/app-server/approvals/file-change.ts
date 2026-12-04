@@ -1,0 +1,81 @@
+/** File approvals use the change list from the current turn's ApplyPatch item. */
+import { z } from 'zod';
+import { PATCH_TOOL_NAME } from '../../event-mapper.js';
+import { allowsFileApproval } from '../../policy/protected-profile.js';
+import type { MappedServerRequest, ReplyPlan, ServerRequestTurnView } from '../server-requests.js';
+
+const target = z.string().min(1);
+const changeList = z.object({
+  changes: z
+    .array(
+      z.object({
+        path: target,
+        kind: z.object({ type: z.enum(['add', 'delete', 'update']), move_path: target.nullish() }),
+      })
+    )
+    .nonempty(),
+});
+
+/** Only the concrete edit in a current file item can be approved. */
+export function fileChangeApproval(
+  params: Record<string, unknown>,
+  turn: ServerRequestTurnView,
+  interactionId: string,
+  decisionReplies: (sessionScoped: boolean) => ReplyPlan
+): MappedServerRequest {
+  const { itemId, grantRoot, reason } = params;
+  // Codex 0.163.0 (core/src/tools/approvals.rs) caches each path only on the
+  // initial ask. A grantRoot would authorize a subtree this item cannot describe.
+  const sessionScoped = reason == null;
+  const replies = decisionReplies(sessionScoped);
+  const refused = {
+    refuse: replies.deny,
+    why: 'This file change has protected or unknown targets',
+    notice: 'DorkOS declined this edit because it couldn’t confirm access to every file.',
+  };
+  if (grantRoot != null) {
+    return {
+      refuse: replies.deny,
+      why: 'File approval requested a folder grant',
+      notice: 'DorkOS declined access to the whole folder. Ask Codex to edit individual files.',
+    };
+  }
+  const roots = turn.fileRoots;
+  if (!roots || typeof itemId !== 'string' || !itemId) return refused;
+  const input = turn.inputOf(itemId, PATCH_TOOL_NAME);
+  if (!input) return refused;
+  const paths: string[] = [];
+  try {
+    const { changes } = changeList.parse(JSON.parse(input));
+    for (const { path, kind } of changes) {
+      paths.push(path);
+      if (kind.move_path) paths.push(kind.move_path);
+    }
+  } catch {
+    return refused;
+  }
+  if (!allowsFileApproval(roots, paths)) return refused;
+  return {
+    kind: 'approval',
+    interactionId,
+    toolName: PATCH_TOOL_NAME,
+    card: {
+      type: 'approval_required',
+      data: {
+        toolName: PATCH_TOOL_NAME,
+        input,
+        ...(typeof reason === 'string' && reason ? { decisionReason: reason } : {}),
+        hasSuggestions: sessionScoped,
+        ...(sessionScoped ? { alwaysAllowScope: 'session' } : {}),
+      },
+    },
+    replies: {
+      ...replies,
+      approvalRefusal: () => {
+        if (turn.inputOf(itemId, PATCH_TOOL_NAME) !== input)
+          return 'The edit changed or ended. DorkOS declined it.';
+        return allowsFileApproval(roots, paths) ? undefined : refused.notice;
+      },
+    },
+  };
+}

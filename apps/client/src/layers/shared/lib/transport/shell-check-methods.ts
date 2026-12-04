@@ -5,7 +5,6 @@
  */
 import type { ShellCheckStatus } from '@dorkos/shared/notification-schemas';
 import { createTransportApiClient } from './api-client';
-import { fetchJSON } from './http-client';
 
 /**
  * The methods.
@@ -19,11 +18,8 @@ export function createShellCheckMethods(baseUrl: string) {
       return (await api.call('system.shell_check', {})) as ShellCheckStatus;
     },
 
-    // Stays hand-written: `POST /api/system/shell-check/continue` has no operationId (DOR-5473).
-    continueWithoutShellCheck(): Promise<ShellCheckStatus> {
-      return fetchJSON<ShellCheckStatus>(baseUrl, '/system/shell-check/continue', {
-        method: 'POST',
-      });
+    async continueWithoutShellCheck(): Promise<ShellCheckStatus> {
+      return (await api.call('system.continueWithoutShellCheck', {})) as ShellCheckStatus;
     },
   };
 }

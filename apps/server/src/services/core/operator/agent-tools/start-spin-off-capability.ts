@@ -16,10 +16,9 @@
  *   session's agent; on the external `/mcp` server, the agent its token names.
  *   One that presented an identity nobody could verify is not an agent, and is
  *   refused.
- * - **The level.** The calling chat's live facts come only from the in-session
- *   server's own frozen `sessionTurnFacts`, never from input; every other
- *   surface has none, which means no chat: not Full, and the agent's own stop
- *   (Security S2). Whether the call came through a card is the gate's own view
+ * - **The level.** Claude Code supplies its own frozen `sessionTurnFacts`.
+ *   A native runtime needs its exact live turn. An operator without a chat
+ *   keeps the agent's own stop. Whether the call came through a card is the gate's own view
  *   (`permissionAsked`), never resolved again in the handler.
  * - **Who is offered it.** Claude Code's in-session server and the external
  *   `/mcp` server; the loopback listener hides it from Codex, OpenCode and Doe
@@ -31,15 +30,29 @@
  * @module services/core/operator/agent-tools/start-spin-off-capability
  */
 import { z } from 'zod';
+import { RuntimeToolContextUnavailableError } from '@dorkos/shared/connections-lease';
+import { levelOfMode } from '@dorkos/shared/permission-semantics';
 import { SessionStartInputShape } from '../../../../lib/session-start/input.js';
 import {
   CapabilityToolError,
   defineCapability,
   unwrapMcpEnvelope,
+  type CapabilityDeps,
   type CapabilityDomain,
 } from '../../capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../../capabilities/registry.js';
+import type { ConnectorRuntimePrincipalPort } from '../../connections-lease/index.js';
 import { coreReachOf } from './core-tool-reach.js';
+
+declare module '../../capabilities/capability-definition.js' {
+  interface CapabilityDeps {
+    /** Resolve the invoking turn only for a native spin-off request. */
+    spinOffTurn?: {
+      resolve: ConnectorRuntimePrincipalPort['resolveToolTurn'];
+      isFullLevel: (level: ReturnType<typeof levelOfMode>) => boolean;
+    };
+  }
+}
 
 /** `session_start`'s MCP name, which the loopback listener hides until C12c. */
 export const START_SPIN_OFF_TOOL_NAMES = ['session_start'] as const;
@@ -68,12 +81,61 @@ export const START_SPIN_OFF_DESCRIPTION =
   'the tool that lists running chats reports capacity and the same wait message. ' +
   'Do not restart the server.';
 
-/**
- * Who is calling, from what the registry verified, never from the input: the verified agent's
- * home, and the calling chat's live facts only when the in-session server handed them in.
- *
- * @param context - What the registry verified about this call.
- */
+/** Pin the applied level for this decision. A changed or ended turn cannot start the child. */
+async function nativeCaller(deps: CapabilityDeps, context: CapabilityHandlerContext) {
+  const proof = context.serverPrincipal;
+  if (proof?.claims.kind !== 'runtime') return;
+  const { runtime, canonicalSessionId, agentPath } = proof.claims;
+  if (runtime !== 'codex' && runtime !== 'opencode' && runtime !== 'doe') return;
+  // request_permission retains the principal and MCP retry channel when forwarding a call.
+  const forwarded = !context.mcpServer && context.retryChannel === 'mcp-argument';
+  if (context.mcpServer !== 'in-session' && !forwarded) return;
+  const runtimes = deps.operatorDeps?.runtimeRegistry;
+  const turn = deps.spinOffTurn;
+  if (
+    !turn ||
+    !runtimes?.has(runtime) ||
+    context.identity?.inactive ||
+    context.identity?.agentPath !== agentPath ||
+    context.sessionId !== canonicalSessionId
+  ) {
+    throw new RuntimeToolContextUnavailableError();
+  }
+
+  const owner = await turn.resolve(proof);
+  const modes = runtimes.get(runtime).getCapabilities().permissionModes;
+  const { effectiveMode, chosenMode, neverAsks, unattended, signal } = owner.read();
+  if (!effectiveMode || !levelOfMode(modes, effectiveMode)) {
+    throw new RuntimeToolContextUnavailableError();
+  }
+  return {
+    agentPath,
+    sessionId: canonicalSessionId,
+    runtime,
+    permissionMode: effectiveMode,
+    chosenFull: turn.isFullLevel(levelOfMode(modes, chosenMode)),
+    neverAsks,
+    unattended,
+    raisedCard: context.permissionAsked === true,
+    async assertCurrent() {
+      await owner.assertCurrent();
+      const now = owner.read();
+      if (
+        signal.aborted ||
+        context.signal?.aborted ||
+        now.signal !== signal ||
+        now.effectiveMode !== effectiveMode ||
+        now.chosenMode !== chosenMode ||
+        now.neverAsks !== neverAsks ||
+        now.unattended !== unattended
+      ) {
+        throw new RuntimeToolContextUnavailableError();
+      }
+    },
+  };
+}
+
+/** Claude Code supplies its own frozen chat facts. An operator has only the verified home. */
 function callerOf(context: CapabilityHandlerContext) {
   const identity = context.identity && !context.identity.inactive ? context.identity : undefined;
   if (!identity) return undefined;
@@ -131,8 +193,16 @@ export const chatStartSpinOffToolsDomain: CapabilityDomain = {
         } catch (err) {
           throw new CapabilityToolError({ error: (err as Error).message, code: 'CORE_UNWIRED' });
         }
-        const caller = callerOf(context);
-        return unwrapMcpEnvelope(await reach.startSpinOff(tools, input, () => caller));
+        try {
+          const caller = (await nativeCaller(deps, context)) ?? callerOf(context);
+          return unwrapMcpEnvelope(await reach.startSpinOff(tools, input, () => caller));
+        } catch (err) {
+          if (!(err instanceof RuntimeToolContextUnavailableError)) throw err;
+          throw new CapabilityToolError({
+            code: err.code,
+            error: 'Could not confirm this turn’s permission level. Try again in a new message.',
+          });
+        }
       },
     }),
   ],

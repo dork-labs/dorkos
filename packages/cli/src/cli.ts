@@ -13,7 +13,7 @@ import { LOG_LEVEL_MAP } from '@dorkos/shared/config-schema';
 import { attachTunnelPrintout } from './tunnel-printout.js';
 import { env } from './env.js';
 import { checkNodeVersion, diagnoseStartupError, formatDiagnostic } from './startup-diagnostics.js';
-import { classifyBoundary } from './boundary-warning.js';
+import { classifyBoundary, startupBoundary, startupCwdFits } from './boundary-warning.js';
 import {
   initCliErrorReporting,
   installCliErrorHandlers,
@@ -797,7 +797,7 @@ if (cliBoundary) {
 // distinguishes a boundary that sits *above* home (grants system dirs — a real
 // warning) from one that is merely outside home, like the documented
 // `/workspace` Docker mount (scoped access — informational, not alarming).
-const boundaryVal = process.env.DORKOS_BOUNDARY;
+const boundaryVal = startupBoundary(process.env.DORKOS_BOUNDARY);
 const home = os.homedir();
 if (boundaryVal) {
   const notice = classifyBoundary(boundaryVal, home);
@@ -806,9 +806,9 @@ if (boundaryVal) {
 }
 
 // Validate default CWD is within boundary
-const effectiveBoundary = process.env.DORKOS_BOUNDARY || home;
+const effectiveBoundary = boundaryVal || home;
 const resolvedDir = process.env.DORKOS_DEFAULT_CWD!;
-if (resolvedDir !== effectiveBoundary && !resolvedDir.startsWith(effectiveBoundary + path.sep)) {
+if (!startupCwdFits(resolvedDir, home, boundaryVal)) {
   console.warn(
     `[Warning] Default CWD "${resolvedDir}" is outside boundary "${effectiveBoundary}". ` +
       `Falling back to boundary root.`

@@ -277,12 +277,12 @@ describe('Agents Routes', () => {
     });
   });
 
-  describe('POST /api/agents/resolve', () => {
+  describe('POST /api/agents/lookups', () => {
     it('returns agents map for mixed registered/unregistered paths', async () => {
       mockReadManifest.mockResolvedValueOnce(mockManifest).mockResolvedValueOnce(null);
 
       const res = await request(testServer)
-        .post('/api/agents/resolve')
+        .post('/api/agents/lookups')
         .send({ paths: ['/home/user/project-a', '/home/user/project-b'] });
 
       expect(res.status).toBe(200);
@@ -292,7 +292,7 @@ describe('Agents Routes', () => {
     });
 
     it('returns 400 for invalid request body', async () => {
-      const res = await request(testServer).post('/api/agents/resolve').send({ paths: [] });
+      const res = await request(testServer).post('/api/agents/lookups').send({ paths: [] });
 
       expect(res.status).toBe(400);
       expect(res.body.code).toBe('invalid_request');
@@ -300,7 +300,7 @@ describe('Agents Routes', () => {
 
     it('returns 400 when paths is not an array', async () => {
       const res = await request(testServer)
-        .post('/api/agents/resolve')
+        .post('/api/agents/lookups')
         .send({ paths: 'not-an-array' });
 
       expect(res.status).toBe(400);
@@ -317,7 +317,7 @@ describe('Agents Routes', () => {
       mockReadManifest.mockResolvedValueOnce(mockManifest);
 
       const res = await request(testServer)
-        .post('/api/agents/resolve')
+        .post('/api/agents/lookups')
         .send({ paths: ['/home/user/good-path', '/etc/shadow'] });
 
       expect(res.status).toBe(200);

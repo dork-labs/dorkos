@@ -1043,6 +1043,13 @@ export type TurnStartRequest = z.infer<typeof TurnStartRequestSchema>;
  *   is placed on a computer that runs another (`COMPUTER_RUNTIME_MISMATCH` in
  *   `launch-session.ts`). Asking again cannot change that, so it is a refusal,
  *   not a failure retried with backoff.
+ * - `chat_moved`: an agent's run was sent to a chat whose work already went on
+ *   in a new chat because its account was out, and the moves cannot be
+ *   followed: they lead in a circle, too far, or to a chat the run may not
+ *   write into (DOR-5190). Admission's own refusal, never the computer's.
+ * - `account_out`: a person's own turn in a chat whose account is out
+ *   (DOR-5190). It is never moved without them: the chat's usage limit is
+ *   written, so the composer offers the continue choices. Admission's own.
  *
  * Every reason but `already_held` and `chat_busy` cancels the run, with the
  * reason kept in `ending_detail`. None is ever carried as `ended` with
@@ -1065,6 +1072,8 @@ export const RefusalReasonSchema = z.enum([
   'account_not_allowed',
   'runtime_mismatch',
   'package_command_unavailable',
+  'chat_moved',
+  'account_out',
 ]);
 
 /** Why a start was refused. See {@link RefusalReasonSchema}. */
@@ -1161,11 +1170,11 @@ export const RunFactSchema = z.discriminatedUnion('kind', [
     runId: RunIdSchema,
     sessionId: SessionIdSchema,
     openedBy: z.enum(['caller', 'runtime']),
-    /** The agent, by its Mesh id, when the chat has one. */
+    /** The agent, by its Mesh id; from another computer, kept by `synced-agents.ts` (W11). */
     agentId: RelayAgentIdSchema.optional(),
     /**
-     * The agent whose home the turn's folder belongs to, as this computer
-     * resolved it (§3.4.1). For labels and grouping only; never `agentId`.
+     * The agent whose home the turn's folder belongs to, as this computer resolved it (§3.4.1),
+     * kept like `agentId`. For labels and grouping only; never `agentId`.
      */
     folderAgentId: RelayAgentIdSchema.optional(),
     runtime: z.string().min(1),

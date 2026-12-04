@@ -24,7 +24,9 @@
  * set (Security M2 on #3319). So does every link in the open parts that leads
  * outside the home, and the file behind it (M1): a person's shared rule linked
  * in stays theirs. When any of those can't be named in a rule, the folder stays
- * closed. Those are guarded against file tools only.
+ * closed. Those are guarded against file tools only. The one thing left out of
+ * the set is a folder the turn was granted to write: a room member's own copy
+ * of the room's files (DOR-5640).
  *
  * Every change to the open files is logged (`own-folder-watch.ts`), and a later
  * drop below Full puts what the agent wrote back behind a person: its hooks and
@@ -38,7 +40,7 @@
 import type { Options, PermissionMode } from '@anthropic-ai/claude-agent-sdk';
 import { realpath } from 'node:fs/promises';
 import path from 'node:path';
-import type { RuntimeCapabilities } from '@dorkos/shared/agent-runtime';
+import type { DirectoryGrant, RuntimeCapabilities } from '@dorkos/shared/agent-runtime';
 import { logger } from '../../../../lib/logger.js';
 import { resolveDorkHome } from '../../../../lib/dork-home.js';
 import { marksOf } from '../../../core/turn-power/turn-levels.js';
@@ -49,9 +51,13 @@ import {
 } from '../../../session/resolution/resolve-session-defaults.js';
 import { writeDenyRules } from '../messaging/directory-grants.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../runtime-constants.js';
+import {
+  linksOutsideHome,
+  resolveOwnFolderOpen as resolveSetup,
+} from '../../shared/policy/own-folder.js';
 import { ownExtensionsWritable } from './agent-extensions-deny.js';
 import { selfGrantDenyRules } from './apply-folder-allows.js';
-import { linksOutsideHome, noteOwnFolderChanges } from './own-folder-watch.js';
+import { CLAUDE_SETUP, noteOwnFolderChanges } from './own-folder-watch.js';
 
 /** Claude Code's Full autonomy mode. */
 const FULL_MODE = 'bypassPermissions';
@@ -77,26 +83,20 @@ export interface OwnFolderTurn {
  * @param turn - Who the turn is for, its mode and its marks.
  */
 export async function resolveOwnFolderOpen(turn: OwnFolderTurn): Promise<boolean> {
-  const { home } = turn;
-  if (!home || turn.turnMode !== FULL_MODE) return false;
-  if (ownExtensionsWritable(turn.session, turn.sessionId, home) === undefined) return false;
-  if (marksHold(marksOf(turn.sessionId, home))) return false;
-  try {
-    // The agent's own stop only: a preset's or the global Full is not a person's choice for it.
-    const { filesAndCommands } = await readAgentExecutionDefaults(home);
-    if (filesAndCommands !== 'autonomy') return false;
-    const mode = resolveUnattendedPermissionMode({
-      capabilities: 'capabilities' in turn ? turn.capabilities : CLAUDE_CODE_CAPABILITIES,
-      agent: { filesAndCommands },
-    });
-    return mode === FULL_MODE;
-  } catch (err) {
-    logger.warn("[OwnFolder] Could not read the agent's level; its folder stays closed", {
-      home,
-      error: err instanceof Error ? err.message : String(err),
-    });
-    return false;
-  }
+  return resolveSetup({
+    home: turn.home,
+    turnMode: turn.turnMode,
+    fullMode: FULL_MODE,
+    held: (home) =>
+      ownExtensionsWritable(turn.session, turn.sessionId, home) === undefined ||
+      marksHold(marksOf(turn.sessionId, home)),
+    readDefaults: readAgentExecutionDefaults,
+    agentMode: (filesAndCommands) =>
+      resolveUnattendedPermissionMode({
+        capabilities: 'capabilities' in turn ? turn.capabilities : CLAUDE_CODE_CAPABILITIES,
+        agent: { filesAndCommands },
+      }),
+  });
 }
 
 /**
@@ -144,11 +144,17 @@ export interface OwnFolderLaunch {
  * and tell the agent what it may edit ({@link appendOwnFolderBlock}).
  *
  * @param sdkOptions - The launch options, mutated when the folder is open.
- * @param turn - The turn, its Claude Code account folder, and what to call its agent in the log.
+ * @param turn - The turn, its Claude Code account folder, what to call its agent in the log, and
+ *   its folder grants.
  */
 export async function prepareOwnFolder(
   sdkOptions: Options,
-  turn: OwnFolderTurn & { accountRoot: string; agentName?: string | null | undefined }
+  turn: OwnFolderTurn & {
+    accountRoot: string;
+    agentName?: string | null | undefined;
+    /** Required, so a launch that leaves its grants out fails to build (DOR-5640). */
+    grants: readonly DirectoryGrant[] | undefined;
+  }
 ): Promise<OwnFolderLaunch> {
   const closed = (): OwnFolderLaunch => ({
     open: false,
@@ -156,7 +162,12 @@ export async function prepareOwnFolder(
     atTurnEnd: async () => {},
   });
   if (!turn.home || !(await resolveOwnFolderOpen(turn))) return closed();
-  const deny = await openFolderDenyRules(turn.home, resolveDorkHome(), turn.accountRoot);
+  const deny = await openFolderDenyRules(
+    turn.home,
+    resolveDorkHome(),
+    turn.accountRoot,
+    turn.grants
+  );
   if (!deny) {
     logger.warn(
       "[OwnFolder] A path it must keep can't be named in a rule; the folder stays closed",
@@ -190,18 +201,20 @@ export async function prepareOwnFolder(
  * @param home - The agent home.
  * @param dorkHome - DorkOS's data folder.
  * @param accountRoot - The launch's Claude Code account folder.
+ * @param grants - The turn's folder grants: a `write` one stays writable (DOR-5640).
  */
 export async function openFolderDenyRules(
   home: string,
   dorkHome: string,
-  accountRoot: string
+  accountRoot: string,
+  grants?: readonly DirectoryGrant[]
 ): Promise<string[] | undefined> {
-  const base = selfGrantDenyRules({ home, dorkHome, accountRoot, ownFolderOpen: true });
+  const base = selfGrantDenyRules({ home, dorkHome, accountRoot, ownFolderOpen: true, grants });
   if (!base) return undefined;
   const rules = [...base];
   const resolved = path.resolve(home);
   const real = await realpath(resolved).catch(() => resolved);
-  for (const { link, target, folder } of await linksOutsideHome(home)) {
+  for (const { link, target, folder } of await linksOutsideHome(home, CLAUDE_SETUP)) {
     const kind = folder ? 'folder' : 'file';
     const spellings = new Set([link, target]);
     if (real !== resolved && link.startsWith(`${resolved}${path.sep}`)) {

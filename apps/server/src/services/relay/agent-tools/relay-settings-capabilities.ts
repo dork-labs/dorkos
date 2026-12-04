@@ -22,13 +22,13 @@
  *   (`requires: ['chat-connections']`): off, or on a hub or an agent computer,
  *   they are listed nowhere and a call answers one named refusal, as Claude
  *   Code's session left them out before.
- * - **Who is offered them.** Claude Code's in-session server and the external
- *   `/mcp` server; the loopback listener hides them from Codex, OpenCode and
- *   Doe ({@link RELAY_SETTINGS_TOOL_NAMES}) until C12f.
+ * - **Who is offered them.** Claude Code, Codex, OpenCode, Doe and the
+ *   external `/mcp` server, subject to the same service and caller checks.
  *
  * @module services/relay/agent-tools/relay-settings-capabilities
  */
 import { z } from 'zod';
+import { RELAY_SETTINGS_TOOL_NAMES } from '../../core/tool-names/tool-names.js';
 import {
   CapabilityToolError,
   defineCapability,
@@ -47,13 +47,7 @@ import {
   RELOAD_ADAPTERS_DESCRIPTION,
 } from './adapter-tools.js';
 
-/** The four tools' MCP names, which the loopback listener hides until C12f. */
-export const RELAY_SETTINGS_TOOL_NAMES = [
-  'relay_list_adapters',
-  'relay_enable_adapter',
-  'relay_disable_adapter',
-  'relay_reload_adapters',
-] as const;
+const [LIST_ADAPTERS, ENABLE_ADAPTER, DISABLE_ADAPTER, RELOAD_ADAPTERS] = RELAY_SETTINGS_TOOL_NAMES;
 
 /** What a call answers when the registry was composed without the tool deps. */
 const NOTHING_WIRED = 'The DorkOS tools are still starting on this server.';
@@ -120,8 +114,8 @@ export const relaySettingsAgentToolsDomain: CapabilityDomain = {
       input: z.object({}),
       output: z.unknown(),
       // Needs the local token on the login-off `/mcp` server (`GUARDED_READ_ONLY_TOOL_NAMES`).
-      surfaces: { mcp: surfaceOf('relay_list_adapters', { idempotentHint: true }) },
-      invoke: (deps, input) => runTool(deps, 'relay_list_adapters', input),
+      surfaces: { mcp: surfaceOf(LIST_ADAPTERS, { idempotentHint: true }) },
+      invoke: (deps, input) => runTool(deps, LIST_ADAPTERS, input),
     }),
     defineCapability({
       id: 'relay.enable_adapter',
@@ -139,10 +133,10 @@ export const relaySettingsAgentToolsDomain: CapabilityDomain = {
       input: z.object(ENABLE_ADAPTER_INPUT),
       output: z.unknown(),
       surfaces: {
-        mcp: surfaceOf('relay_enable_adapter', { idempotentHint: true, openWorldHint: true }),
+        mcp: surfaceOf(ENABLE_ADAPTER, { idempotentHint: true, openWorldHint: true }),
       },
       escalate: (deps, call) => escalateEnableAdapter(deps.operatorDeps, call),
-      invoke: (deps, input) => runTool(deps, 'relay_enable_adapter', input),
+      invoke: (deps, input) => runTool(deps, ENABLE_ADAPTER, input),
     }),
     defineCapability({
       id: 'relay.disable_adapter',
@@ -157,8 +151,8 @@ export const relaySettingsAgentToolsDomain: CapabilityDomain = {
       requires: CHAT_CONNECTIONS,
       input: z.object(DISABLE_ADAPTER_INPUT),
       output: z.unknown(),
-      surfaces: { mcp: surfaceOf('relay_disable_adapter', { idempotentHint: true }) },
-      invoke: (deps, input) => runTool(deps, 'relay_disable_adapter', input),
+      surfaces: { mcp: surfaceOf(DISABLE_ADAPTER, { idempotentHint: true }) },
+      invoke: (deps, input) => runTool(deps, DISABLE_ADAPTER, input),
     }),
     defineCapability({
       id: 'relay.reload_adapters',
@@ -175,9 +169,9 @@ export const relaySettingsAgentToolsDomain: CapabilityDomain = {
       input: z.object({}),
       output: z.unknown(),
       surfaces: {
-        mcp: surfaceOf('relay_reload_adapters', { idempotentHint: true, openWorldHint: true }),
+        mcp: surfaceOf(RELOAD_ADAPTERS, { idempotentHint: true, openWorldHint: true }),
       },
-      invoke: (deps, input) => runTool(deps, 'relay_reload_adapters', input),
+      invoke: (deps, input) => runTool(deps, RELOAD_ADAPTERS, input),
     }),
   ],
 };

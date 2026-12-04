@@ -17,13 +17,16 @@ import type { ChatMessage } from '../chat-types';
 /** The notice events {@link noticePart} turns into a part. */
 type NoticeEvent = Extract<
   SessionEvent,
-  { type: 'model_substituted' | 'project_addons_off' | 'work_left_running' }
+  {
+    type: 'model_substituted' | 'project_addons_off' | 'opencode_helpers_off' | 'work_left_running';
+  }
 >;
 
 /** The event types {@link noticePart} folds, one lasting row each. */
 const NOTICE_TYPES: ReadonlySet<string> = new Set([
   'model_substituted',
   'project_addons_off',
+  'opencode_helpers_off',
   'work_left_running',
 ]);
 
@@ -39,9 +42,10 @@ export function isNoticeEvent(event: SessionEvent): event is NoticeEvent {
 /**
  * The part one notice event becomes.
  *
- * @param event - A `model_substituted`, `project_addons_off` or `work_left_running` event.
+ * @param event - A lasting notice event.
  */
 export function noticePart(event: NoticeEvent): MessagePart {
+  if (event.type === 'opencode_helpers_off') return { type: event.type };
   if (event.type === 'project_addons_off') {
     return {
       type: 'project_addons_off',

@@ -52,8 +52,10 @@ interface UseConfigureFormOptions {
    * placeholder it always was.
    */
   faceSeed?: string | null;
-  /** Runtime to seed the picker with (a seed's runtime, or `claude-code`). */
+  /** The offer's explicit runtime, when it chooses one. */
   runtimeSeed?: AgentRuntime;
+  /** The inherited runtime shown until the person makes a choice. */
+  runtimeFallback?: AgentRuntime;
 }
 
 /**
@@ -66,7 +68,8 @@ export function useConfigureForm({
   templateName,
   seedDisplayName = null,
   faceSeed = null,
-  runtimeSeed = 'claude-code',
+  runtimeSeed,
+  runtimeFallback = 'claude-code',
 }: UseConfigureFormOptions) {
   const transport = useTransport();
 
@@ -94,7 +97,7 @@ export function useConfigureForm({
   const [probe, setProbe] = useState<{ directory: string; status: ConflictStatus } | null>(null);
   const [icon, setIconState] = useState('');
   const [iconUserSet, setIconUserSet] = useState(false);
-  const [runtime, setRuntime] = useState<AgentRuntime>(runtimeSeed);
+  const [runtime, setRuntime] = useState(runtimeSeed);
 
   // Pre-fill the name from an offer seed the moment it appears (render-phase
   // "adjust state on prop change"). Fills once per seed — later user edits stick
@@ -110,7 +113,7 @@ export function useConfigureForm({
   }
 
   // Adopt the seed's runtime the moment it appears (same one-time pattern).
-  const [prevRuntimeSeed, setPrevRuntimeSeed] = useState<AgentRuntime>(runtimeSeed);
+  const [prevRuntimeSeed, setPrevRuntimeSeed] = useState(runtimeSeed);
   if (runtimeSeed !== prevRuntimeSeed) {
     setPrevRuntimeSeed(runtimeSeed);
     setRuntime(runtimeSeed);
@@ -247,7 +250,7 @@ export function useConfigureForm({
     canSubmit,
     icon,
     setIcon,
-    runtime,
+    runtime: runtime ?? runtimeFallback,
     setRuntime,
     reset,
   };

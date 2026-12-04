@@ -32,7 +32,7 @@ interface LiveTurnFixture {
 }
 
 /** Real SQLite bindings and canonical authority with explicit mutable external metadata. */
-export async function liveTurnFixture(): Promise<LiveTurnFixture> {
+export async function liveTurnFixture(canonicalSessionId = 'session-a'): Promise<LiveTurnFixture> {
   const db = createDb(':memory:');
   runMigrations(db);
   const home = '/test/live-tool-agent';
@@ -74,7 +74,7 @@ export async function liveTurnFixture(): Promise<LiveTurnFixture> {
   await service.initializeBoot();
   const input = {
     runtime: 'opencode' as const,
-    canonicalSessionId: 'session-a',
+    canonicalSessionId,
     agentPath: home,
     canonicalCwd: '/test/desk',
     signal: abort.signal,

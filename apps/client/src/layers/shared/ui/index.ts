@@ -366,7 +366,7 @@ export type { ContributedIconProps } from './contributed-icon';
 export { Textarea } from './textarea';
 export { Toaster } from './sonner';
 export * from './tooltip';
-export { AccountDot, type AccountDotProps } from './account-dot';
+export * from './account-dot';
 export {
   UsageBar,
   UsageMiniBars,

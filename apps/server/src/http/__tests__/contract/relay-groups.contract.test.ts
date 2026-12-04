@@ -464,7 +464,7 @@ contractSuite('the Relay groups, login off, nothing set up', [
   {
     name: 'POST test on an unknown chat route is a 404, counted by the limiter',
     method: 'POST',
-    path: '/api/relay/bindings/contract-nobody/test',
+    path: '/api/relay/bindings/contract-nobody/tests',
     expect: {
       status: 404,
       headers: { ...RATE_LIMIT_HEADERS, 'ratelimit-remaining': '9' },
@@ -1047,7 +1047,7 @@ describe('contract: the Relay groups, driven by hand (login off)', () => {
     });
     await check(server, {
       method: 'POST',
-      path: `/api/relay/bindings/${binding.id}/test`,
+      path: `/api/relay/bindings/${binding.id}/tests`,
       expect: {
         status: 200,
         headers: RATE_LIMIT_HEADERS,
@@ -1062,7 +1062,7 @@ describe('contract: the Relay groups, driven by hand (login off)', () => {
     });
     await check(server, {
       method: 'POST',
-      path: `/api/relay/bindings/${binding.id}/test`,
+      path: `/api/relay/bindings/${binding.id}/tests`,
       expect: {
         status: 409,
         body: problemBody('chat_route_paused', {
@@ -1167,7 +1167,7 @@ describe('contract: the Relay groups with login on', () => {
       ['GET', '/api/relay/endpoints'],
       ['GET', '/api/relay/adapters'],
       ['GET', '/api/relay/bindings'],
-      ['POST', '/api/relay/bindings/x/test'],
+      ['POST', '/api/relay/bindings/x/tests'],
       ['GET', '/api/relay/unclaimed-chats'],
       ['POST', '/api/relay/webhooks/any-hook'],
       ['GET', '/api/relay/not-a-route'],

@@ -16,7 +16,7 @@ export async function prepareCodexFilePolicy(request: CodexTurnRequest, mountTar
     await reconcileMountTargets(policy.roots.data);
     if (['bypassPermissions', 'acceptEdits'].includes(request.settings.permissionMode ?? '')) {
       prepareProjectFolders(policy);
-      codexProtectedConfig(request.cwd, policy, request.settings, (targets) =>
+      await codexProtectedConfig(request.cwd, policy, request.settings, (targets) =>
         refuseMissingWritableTargets(request.settings, targets, policy)
       );
     }

@@ -93,10 +93,13 @@ import { diskContextSource, type AgentContextSource } from './source/agent-conte
  * `llms-full.txt` is the whole corpus (~875 KB) and would swallow the context
  * window.
  */
-function buildDorkosContextBlock(): string {
+function buildDorkosContextBlock(nameRosterTool = false): string {
+  const directory = nameRosterTool
+    ? 'the tool whose name ends in `mesh_list`'
+    : 'the agent directory';
   return `<dorkos_context>
 DorkOS is a workspace for people and agents. You are a co-worker on this team, not an assistant.
-Your job is your description and persona; the tool whose name ends in \`mesh_list\` shows who else does what.
+Your job is your description and persona; ${directory} shows who else does what.
 Work toward the goals your team sets: in the message you are answering, the task, or the project files.
 When you tell a person about a chat, agent, ticket or pull request, name it by its title and link it.
 Never show a raw id. A chat link is [Chat title](/r/dork:chat:<full id>). The chat tools return
@@ -575,7 +578,8 @@ export function personaText(soulContent: string, traits?: Record<string, number>
  */
 async function buildAgentBlock(
   home: AgentHome,
-  source: AgentContextSource = diskContextSource
+  source: AgentContextSource = diskContextSource,
+  nameRosterTool = false
 ): Promise<AgentContextAppend> {
   const manifest = await source.manifest(home);
   if (!manifest) return EMPTY_APPEND;
@@ -651,7 +655,7 @@ async function buildAgentBlock(
     tail.push(
       {
         block: 'dorkos_context',
-        text: buildDorkosContextBlock(),
+        text: buildDorkosContextBlock(nameRosterTool),
         kept: buildDorkosContextGuard(),
       },
       { block: 'dorkos_areas', text: buildDorkosAreasBlock() }
@@ -744,25 +748,30 @@ const EMPTY_APPEND: AgentContextAppend = { text: '', stable: '', memory: '', par
  * @param source - Where the facts are read from. A turn never passes one; the
  *   context viewer passes the template source so the same builders write the
  *   template (`agent-context-source.ts`).
- * @param loadsHomeSkills - The runtime loads the home's skills itself (Doe), so they aren't listed.
+ * @param tools - How this runtime loads home skills and whether the stable prefix names the
+ *   roster tool. Native runtimes name tools separately from the current turn's offered list.
  * @returns The joined blocks, or `''` when nothing could be built.
  */
 export async function buildAgentContextAppend(
   home: AgentHome | undefined,
   cwd: string,
   source: AgentContextSource = diskContextSource,
-  loadsHomeSkills = false
+  tools: {
+    homeSkills?: ((home: AgentHome, cwd: string) => string) | false;
+    rosterHint?: boolean;
+  } = {}
 ): Promise<AgentContextAppend> {
   const [agent, profile, envBlock] = await Promise.all([
-    home ? settle(buildAgentBlock(home, source), EMPTY_APPEND) : EMPTY_APPEND,
+    home ? settle(buildAgentBlock(home, source, tools.rosterHint), EMPTY_APPEND) : EMPTY_APPEND,
     settle(Promise.resolve(buildUserProfileBlockFromConfig(source)), ''),
     settle(buildEnvBlock(cwd, source), ''),
   ]);
 
   const rules = agent.text ? '' : buildWorkingRulesBlock(); // a session with no agent too
   // Its own skills, outside its home (DOR-3941); not in the template.
-  const listSkills = home && agent.text && !loadsHomeSkills && source === diskContextSource;
-  const skills = listSkills ? buildHomeSkillsBlock(home, cwd) : '';
+  const homeSkills = tools.homeSkills ?? buildHomeSkillsBlock;
+  const skills =
+    home && agent.text && homeSkills && source === diskContextSource ? homeSkills(home, cwd) : '';
   // Assembled twice from the same parts: `buildAgentBlock` says why `stable` has no memory.
   const rest = [rules, skills, profile, envBlock].filter(Boolean);
   const append = {

@@ -85,14 +85,14 @@ it.each([
       },
     });
     const recordMissing = vi.fn();
-    expect(() =>
+    await expect(
       buildLoadOverrides(turn, {
         threadKey: undefined,
         trust: undefined,
         realCwd: cwd,
         onMissingTargets: recordMissing,
       })
-    ).toThrow(CodexWritableMissingTargetsError);
+    ).rejects.toThrow(CodexWritableMissingTargetsError);
     expect(recordMissing).not.toHaveBeenCalled();
     expect(acquire).not.toHaveBeenCalled();
     expect(h.host.spawns).toEqual([]);

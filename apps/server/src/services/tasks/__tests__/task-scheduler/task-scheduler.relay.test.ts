@@ -20,6 +20,8 @@ import {
   createMockMeshCore,
   freshHarness,
   relayStub,
+  runtimeHarness,
+  holdsOnly,
 } from './task-scheduler.fixtures.js';
 import type { MockRelay, Dispatchable } from './task-scheduler.fixtures.js';
 import { registerClaudeCodeFacts } from '../../../../startup/register-claude-code-facts.js';
@@ -74,6 +76,46 @@ describe('TaskSchedulerService — the relay path', () => {
     task: ReturnType<TaskStore['createTask']>,
     when = TICK
   ) => (service as unknown as Dispatchable).dispatch(task, when);
+
+  describe.each([true, false])('named runtime enabled: %s', (enabled) => {
+    async function check(runtime: string) {
+      const input = taskInput({ name: runtime, runtime, cron: '0 * * * *', timezone: 'UTC' });
+      const task = store.createTask(input);
+      const { managers, scheduler } = runtimeHarness(store);
+      const service = scheduler(
+        enabled ? ['claude-code', runtime] : ['claude-code'],
+        mockRelay as unknown as RelayCore,
+        holdsOnly('claude-code')
+      );
+      try {
+        await fire(service, task, ON_TIME_HOURLY);
+        const rows = store.listRuns({ taskId: task.id });
+        expect(rows).toHaveLength(1);
+        const row = rows[0]!;
+        expect(row).toMatchObject({ trigger: 'scheduled', scheduleId: task.id });
+        expect(mockRelay.publish).not.toHaveBeenCalled();
+        expect(managers['claude-code']!.ensureSession).not.toHaveBeenCalled();
+        expect(managers['claude-code']!.sendMessage).not.toHaveBeenCalled();
+        if (enabled) {
+          expect(row).toMatchObject({ status: 'completed', resolvedRuntime: runtime, error: null });
+          expect(row.sessionId).toMatch(SESSION_UUID_RE);
+          const selected = managers[runtime]!;
+          expect(selected.ensureSession).toHaveBeenCalledOnce();
+          expect(selected.sendMessage).toHaveBeenCalledOnce();
+          expect(vi.mocked(selected.ensureSession).mock.calls[0]?.[0]).toBe(row.sessionId);
+          expect(vi.mocked(selected.sendMessage).mock.calls[0]?.[0]).toBe(row.sessionId);
+        } else {
+          expect(row).toMatchObject({ status: 'failed', resolvedRuntime: null, sessionId: null });
+          expect(row.error).toContain(`set to run on ${runtime}`);
+          expect(row.error).toContain('not turned on');
+        }
+      } finally {
+        await service.stop();
+      }
+    }
+    it('runs a scheduled task only on OpenCode or records its absence', () => check('opencode'));
+    it('runs a scheduled task only on Doe or records its absence', () => check('doe'));
+  });
 
   /** The n-th task_dispatch payload published (stop requests excluded). */
   const dispatches = () =>

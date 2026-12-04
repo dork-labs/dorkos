@@ -142,7 +142,7 @@ import {
   turnStarterOf,
   withRunOrigin,
 } from '../../agent-mode/agent-mode-run-origin.js';
-import { RuntimeRegistry } from '../../../core/runtime-registry.js';
+import { runtimeRegistry } from '../../../core/runtime-registry.js';
 import { noteSteeredInto } from '../../../session/chat-messages/chat-started-turns.js';
 import { capRunIfFileChanged } from '../../agent-mode/file-cap/run-cap.js';
 import { undoAgentModeChange } from '../../agent-mode/agent-mode-undo.js';
@@ -188,7 +188,9 @@ describe('tasks_update and a SKILL file changed outside the tools (M4)', () => {
 
   beforeEach(async () => {
     flag.on = false;
-    store = new TaskStore(createTestDb());
+    const taskDb = createTestDb();
+    runtimeRegistry.setDb(taskDb);
+    store = new TaskStore(taskDb);
     emit = vi.fn();
     dorkHome = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'dor3703-tools-')));
     homeA = path.join(dorkHome, 'agents', 'a');
@@ -719,9 +721,7 @@ describe('tasks_update and a SKILL file changed outside the tools (M4)', () => {
           createdAt: new Date().toISOString(),
         });
         // The runtime settles on its own id for the run's chat; the rekey moves both rows.
-        const registry = new RuntimeRegistry();
-        registry.setDb((store as unknown as { db: Db }).db);
-        await registry.rekeySessionSettings('run-key', 'run-sdk');
+        await runtimeRegistry.rekeySessionSettings('run-key', 'run-sdk');
         // The row moved with the chat before the run ended, so a restart now would still find it.
         expect(store.getRun(run.id)!.sessionId).toBe('run-sdk');
         expect(startedBy.get('spin')?.startedBySessionId).toBe('run-sdk');

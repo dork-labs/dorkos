@@ -256,8 +256,11 @@ router.get('/orgs/:orgId/members', async (c) => {
 
 // POST /api/cloud/seats/:seatId/assign is `cloud.assign_seat` on the capability mount (DOR-4978).
 
-/** POST /api/cloud/seats/:seatId/release — hand a seat back. */
-router.post('/seats/:seatId/release', async (c) => {
+/**
+ * DELETE /api/cloud/seats/:seatId/assignment — hand a seat back: its
+ * assignment goes away. The service still names this a release.
+ */
+router.delete('/seats/:seatId/assignment', async (c) => {
   const refusal = problemRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.seats);
   if (refusal) return sendProblem(c, refusal);
   if (!isCloudLinked()) return c.json(NOT_LINKED);

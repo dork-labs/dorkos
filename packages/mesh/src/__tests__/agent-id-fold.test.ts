@@ -15,7 +15,11 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import type { Db } from '@dorkos/db';
 import type { Logger } from '@dorkos/shared/logger';
 import { seedAgentFace } from '@dorkos/shared/agent-face';
-import { installAgentIdFold } from '@dorkos/shared/agent-id-fold';
+import {
+  foldAgentId,
+  installAgentIdFold,
+  installRecordedFolds,
+} from '@dorkos/shared/agent-id-fold';
 import { createHash } from 'node:crypto';
 import { MeshCore } from '../mesh-core.js';
 import type { AgentIdSet } from '../agent-id-write-back.js';
@@ -74,6 +78,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   installAgentIdFold(undefined);
+  installRecordedFolds([]);
   for (const dir of tempDirs.splice(0)) await fs.rm(dir, { recursive: true, force: true });
 });
 
@@ -230,6 +235,81 @@ describe('a hand-written agent id', () => {
 
     expect(db.$client.prepare('SELECT id FROM agents').all()).toEqual([{ id: OLD }]);
     expect((await onDisk(dir)).id).toBe(OLD);
+    mesh.close();
+  });
+
+  // DOR-5632, S-A: support-bot's move failed, so its row keeps the old name and
+  // its folded id is still free. A second folder carrying it is refused at
+  // every door, and the first agent keeps its row for the next start to move.
+  const doors: [string, (mesh: MeshCore, dir: string, base: string) => Promise<unknown>][] = [
+    [
+      'scan',
+      async (mesh, _dir, base) => {
+        for await (const _ of mesh.discover([base])) void _;
+      },
+    ],
+    ['adopt', (mesh, dir) => mesh.registerByPath(dir, {}).catch((err: Error) => err.message)],
+    ['sync', (mesh, dir) => mesh.syncFromDisk(dir)],
+  ];
+  for (const foldOn of [true, false]) {
+    for (const [door, use] of doors) {
+      it(`refuses a second folder the old name at ${door}, fold ${foldOn ? 'on' : 'off'} (S-A)`, async () => {
+        const base = await makeTempDir();
+        const first = path.join(base, 'support');
+        const second = path.join(base, 'copy');
+        await handWritten(first);
+        // With the fold off, the copy carries the folded id itself.
+        const folded = foldAgentId(OLD)!;
+        await handWritten(second, foldOn ? {} : { id: folded });
+        if (!foldOn) installAgentIdFold(undefined);
+        db.$client
+          .prepare(
+            "INSERT INTO agents (id, name, runtime, project_path, registered_at, updated_at) VALUES (?, 'support-bot', 'claude-code', ?, '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')"
+          )
+          .run(OLD, first);
+        const logger = quietLogger();
+        const mesh = new MeshCore({ db, defaultScanRoot: base, logger });
+
+        const outcome = await use(mesh, second, base);
+
+        if (door === 'sync') expect(outcome).toBe('duplicate-id');
+        if (door === 'adopt') expect(outcome).toMatch(/already registered|Two directories/);
+        expect(db.$client.prepare('SELECT id FROM agents').all()).toEqual([{ id: OLD }]);
+        expect((await onDisk(second)).id).toBe(foldOn ? OLD : folded);
+        // The refusal leaves a trace, so an agent that never appears can be found.
+        expect(logger.warn).toHaveBeenCalledWith(
+          expect.any(String),
+          expect.objectContaining({ event: 'mesh.identity.held_by_old_name', projectPath: second })
+        );
+        mesh.close();
+      });
+    }
+  }
+
+  it('resolves reportsTo by a recorded fold only when it may carry grants (P3)', async () => {
+    const base = await makeTempDir();
+    const report = path.join(base, 'report');
+    const lead = foldAgentId('lead-bot')!;
+    installAgentIdFold(undefined);
+    db.$client
+      .prepare(
+        "INSERT INTO agents (id, name, runtime, project_path, registered_at, updated_at) VALUES (?, 'lead', 'claude-code', ?, '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')"
+      )
+      .run(lead, path.join(base, 'lead'));
+    await handWritten(report, {
+      id: '01JQXYZREP0RTAGENT00000000',
+      name: 'report',
+      reportsTo: 'lead-bot',
+    });
+    const mesh = new MeshCore({ db, defaultScanRoot: base, logger: quietLogger() });
+
+    installRecordedFolds([{ oldId: 'lead-bot', newId: lead, trusted: false }]);
+    await mesh.registerByPath(report, {});
+    expect(mesh.get('01JQXYZREP0RTAGENT00000000')?.reportsTo).toBe('lead-bot');
+
+    installRecordedFolds([{ oldId: 'lead-bot', newId: lead, trusted: true }]);
+    await mesh.syncFromDisk(report);
+    expect(mesh.get('01JQXYZREP0RTAGENT00000000')?.reportsTo).toBe(lead);
     mesh.close();
   });
 

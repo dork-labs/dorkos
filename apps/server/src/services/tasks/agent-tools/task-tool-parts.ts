@@ -226,9 +226,10 @@ export function createGetRunHistoryHandler(
   return async (args: { schedule_id: string; limit?: number }) => {
     const err = requireTasks(deps);
     if (err) return err;
-    if (resolveProvenance && !readsOthers()) {
+    const caller = resolveProvenance?.();
+    if (caller && (caller.narrowedReads || !readsOthers())) {
       const task = deps.taskStore!.getTask(args.schedule_id);
-      const { agentPath } = resolveProvenance();
+      const { agentPath } = caller;
       if (task?.agentId && task.agentId !== callerIdOf(deps, agentPath)) {
         const error = agentPath ? NOT_YOUR_SCHEDULE_RUNS_MESSAGE : UNIDENTIFIED_RUNS_MESSAGE;
         return jsonContent({ error, code: 'not_your_schedule' }, true);
@@ -238,8 +239,7 @@ export function createGetRunHistoryHandler(
       taskId: args.schedule_id,
       limit: args.limit ?? 20,
     });
-    if (resolveProvenance?.().narrowedReads !== true)
-      return jsonContent({ runs, count: runs.length });
+    if (caller?.narrowedReads !== true) return jsonContent({ runs, count: runs.length });
     const withoutSummaries = runs.map(({ outputSummary: _left, ...run }) => run);
     return jsonContent({
       runs: withoutSummaries,

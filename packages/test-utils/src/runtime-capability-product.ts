@@ -8,12 +8,26 @@ import type { MatrixCell, RuntimeCapability } from './runtime-capability-types.j
 const ROOM_CONTEXT =
   'apps/server/src/services/runtimes/shared/__tests__/room-context-runtime-neutrality.test.ts';
 const ROOM_REPLIES = 'apps/e2e/tests/rooms/room-tool-only-replies.spec.ts';
+const CODEX_ROOM_REPLIES =
+  'apps/server/src/services/runtimes/codex/__tests__/tool-turn/room-timeline.test.ts';
+const OPENCODE_ROOM_REPLIES =
+  'apps/server/src/services/runtimes/opencode/__tests__/tool-turn/room-timeline.test.ts';
+const DOE_ROOM_REPLIES =
+  'apps/server/src/services/runtimes/doe/__tests__/registered-room-dispatch.test.ts';
 const TASK_RUN =
   'apps/server/src/services/tasks/__tests__/task-scheduler/task-scheduler.runtimes.test.ts';
+const SCHEDULED_RUN =
+  'apps/server/src/services/tasks/__tests__/task-scheduler/task-scheduler.relay.test.ts';
 const RELAY_DELIVERY =
   'apps/server/src/services/relay/__tests__/agent-subject-target-runtime.integration.test.ts';
 const EXTENSION_LIST =
   'apps/server/src/services/runtimes/claude-code/mcp-tools/__tests__/extension-tool-listing.test.ts';
+const CODEX_EXTENSION_LIST =
+  'apps/server/src/services/runtimes/codex/__tests__/tool-turn/extension-tool-listing.test.ts';
+const OPENCODE_EXTENSION_LIST =
+  'apps/server/src/services/runtimes/opencode/__tests__/tool-turn/extension-tool-listing.test.ts';
+const DOE_EXTENSION_LIST =
+  'apps/server/src/services/runtimes/doe/__tests__/extension-tool-listing.test.ts';
 const KEEP_AWAKE = 'apps/server/src/services/core/keep-awake/__tests__/hold-during-turn.test.ts';
 const CODEX_KEEP_AWAKE =
   'apps/server/src/services/runtimes/codex/__tests__/codex-keep-awake.test.ts';
@@ -31,13 +45,7 @@ function unverified(reason: string): MatrixCell {
 }
 
 const ROOM_REPLY_UNVERIFIED = unverified('The browser cases drive scripted test-mode replies.');
-const NAMED_TASK_UNVERIFIED = unverified('The scheduler cases use Codex as the named runtime.');
-const RELAY_TARGET_UNVERIFIED = unverified(
-  'The target-manifest delivery cases register Claude Code and Codex.'
-);
-const EXTENSION_LIST_UNVERIFIED = unverified(
-  'The extension tool-listing case exercises the Claude Code transport.'
-);
+const NAMED_TASK_UNVERIFIED = unverified('The scheduler cases name Codex, OpenCode and Doe.');
 
 // All five runtimes enter the same registry decorator before a streamed turn.
 const SHARED_CHAT_HOLD = tested(
@@ -85,9 +93,22 @@ export const PRODUCT_RUNTIME_CAPABILITIES: readonly RuntimeCapability[] = [
       'A reply posted through the room capability appears once, and a quiet turn nobody asked for leaves the room unchanged.',
     cells: {
       'claude-code': ROOM_REPLY_UNVERIFIED,
-      codex: ROOM_REPLY_UNVERIFIED,
-      opencode: ROOM_REPLY_UNVERIFIED,
-      doe: ROOM_REPLY_UNVERIFIED,
+      codex: tested(
+        'U',
+        CODEX_ROOM_REPLIES,
+        'posts one addressed Codex room reply and keeps an unaddressed turn private'
+      ),
+      opencode: tested(
+        'U',
+        OPENCODE_ROOM_REPLIES,
+        'posts one addressed OpenCode room reply and keeps an unaddressed turn private'
+      ),
+      doe: tested(
+        'U',
+        DOE_ROOM_REPLIES,
+        'persists exactly one addressed Doe room reply from the ordinary dispatcher',
+        'settles an unaddressed Doe room turn privately and clears its working claim'
+      ),
       'test-mode': tested(
         'E',
         ROOM_REPLIES,
@@ -110,8 +131,12 @@ export const PRODUCT_RUNTIME_CAPABILITIES: readonly RuntimeCapability[] = [
         'runs on the runtime the task names, and stamps the resolved runtime and model',
         'fails the run loudly when the named runtime is not turned on, and starts no turn'
       ),
-      opencode: NAMED_TASK_UNVERIFIED,
-      doe: NAMED_TASK_UNVERIFIED,
+      opencode: tested(
+        'U',
+        SCHEDULED_RUN,
+        'runs a scheduled task only on OpenCode or records its absence'
+      ),
+      doe: tested('U', SCHEDULED_RUN, 'runs a scheduled task only on Doe or records its absence'),
       'test-mode': NAMED_TASK_UNVERIFIED,
     },
   },
@@ -128,9 +153,17 @@ export const PRODUCT_RUNTIME_CAPABILITIES: readonly RuntimeCapability[] = [
         RELAY_DELIVERY,
         'answers a codex agent on codex, not on the default runtime'
       ),
-      opencode: RELAY_TARGET_UNVERIFIED,
-      doe: RELAY_TARGET_UNVERIFIED,
-      'test-mode': RELAY_TARGET_UNVERIFIED,
+      opencode: tested(
+        'U',
+        RELAY_DELIVERY,
+        'answers an opencode agent on opencode despite the Claude Code default'
+      ),
+      doe: tested(
+        'U',
+        RELAY_DELIVERY,
+        'answers a doe agent on doe despite the Claude Code default'
+      ),
+      'test-mode': unverified('The target-manifest delivery cases do not register Test Mode.'),
     },
   },
   {
@@ -145,10 +178,22 @@ export const PRODUCT_RUNTIME_CAPABILITIES: readonly RuntimeCapability[] = [
         EXTENSION_LIST,
         'lists every core tool and the accepted extension tools, and never the refused one'
       ),
-      codex: EXTENSION_LIST_UNVERIFIED,
-      opencode: EXTENSION_LIST_UNVERIFIED,
-      doe: EXTENSION_LIST_UNVERIFIED,
-      'test-mode': EXTENSION_LIST_UNVERIFIED,
+      codex: tested(
+        'U',
+        CODEX_EXTENSION_LIST,
+        'keeps Codex built-in tools and lists an accepted extension until unregistration'
+      ),
+      opencode: tested(
+        'U',
+        OPENCODE_EXTENSION_LIST,
+        'keeps OpenCode built-in tools and lists an accepted extension until unregistration'
+      ),
+      doe: tested(
+        'U',
+        DOE_EXTENSION_LIST,
+        'keeps Doe built-ins and discovers only accepted extension tools until unregistration'
+      ),
+      'test-mode': unverified('Extension listing tests cover the native runtimes.'),
     },
   },
   {

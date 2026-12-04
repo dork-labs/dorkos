@@ -754,10 +754,7 @@ describe('the first-use prompt', () => {
 
   it('on decline drops the text', async () => {
     const { consent } = await firstForward();
-    const no = await request(server)
-      .post(`${FORWARD}/pending/${consent.id}/decline`)
-      .set(APP)
-      .send({});
+    const no = await request(server).delete(`${FORWARD}/pending/${consent.id}`).set(APP).send({});
     expect(no.status).toBe(204);
     const late = await request(server)
       .post(`${FORWARD}/pending/${consent.id}/allow`)

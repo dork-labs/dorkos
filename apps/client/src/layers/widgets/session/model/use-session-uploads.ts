@@ -8,7 +8,7 @@ export function useSessionUploads(cwd: string | null) {
   const fileTransformContent = useCallback(
     async (
       content: string,
-      commandFiles?: (note: string, accepted: () => void) => void
+      commandFiles?: (filenames: string[], accepted: () => void) => void
     ): Promise<string> => {
       let result = content;
 
@@ -24,7 +24,11 @@ export function useSessionUploads(cwd: string | null) {
           const consumed = () => {
             for (const file of fileUpload.pendingFiles) fileUpload.removeFile(file.id);
           };
-          if (commandFiles) commandFiles(note, consumed);
+          if (commandFiles)
+            commandFiles(
+              savedPaths.map((path) => path.split(/[\\/]/u).at(-1)!),
+              consumed
+            );
           else {
             result = note + '\n\n' + result;
             consumed();

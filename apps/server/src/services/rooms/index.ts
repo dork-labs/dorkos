@@ -64,7 +64,7 @@ import { RoomTurnBudget, type TurnBudgetLimits } from './limits/turn-budget.js';
 import { rememberTurnBudget } from './limits/shared-turn-budget.js';
 import { createSessionRoomTurnRunner } from './room-turn-runner.js';
 import { storedUsageLimit } from './notices/usage-limit.js';
-import { getRoomSeatMover } from './reseat/create-seat-mover.js';
+import { getRoomSeatMover } from './reseat/seat-mover-slot.js';
 import { roomOutsidersReader } from './reseat/room-outsiders.js';
 import { clearStaleReceipts } from './receipts/turn-receipts.js';
 import { lastPersonSignalAt, WelcomeBackGreeter } from './welcome-back/greeter.js';
