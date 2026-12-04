@@ -1,11 +1,14 @@
 import { execFileSync } from 'node:child_process';
-import { constants } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { mkdtemp, readFile, mkdir, readdir, writeFile, open } from 'node:fs/promises';
+import { mkdtemp, readFile, mkdir, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readBrowserNativeArtifactManifest } from './browser-native-artifact.ts';
+import {
+  readWindowsOwnerHandoffManifest,
+  windowsOwnerManifestName,
+} from './release-gate/windows-owner-artifact.mjs';
 import {
   parseReleaseBranchArgs,
   printUnescaped,
@@ -13,17 +16,17 @@ import {
   type ReleaseBranchRequest,
 } from './release-branch/proof.ts';
 import { checkShipProof } from './release-gate/ship-proof.ts';
+import { discoverBrowserNativeProducer, type ProducerRun } from './release-gate/native-dispatch.ts';
+
+export {
+  discoverBrowserNativeProducer,
+  retainBrowserNativeDispatch,
+} from './release-gate/native-dispatch.ts';
 
 const workflow = 'browser-native-release-artifact.yml';
 // Reassigned only by a release-branch build's --root, so main's copy of this
 // script can prove and build a release checkout it treats as data (DOR-4638).
 let root = resolve(fileURLToPath(new URL('../../../', import.meta.url)));
-interface ProducerRun {
-  databaseId: number;
-  headSha: string;
-  status: string;
-  conclusion: string;
-}
 /** Run metadata chooses a candidate; exact source/workflow attestation is still mandatory. */
 export function selectBrowserNativeArtifactRun(
   runs: readonly ProducerRun[],
@@ -110,105 +113,6 @@ export function assertBrowserNativeArtifactAttestation(value: unknown, pin: stri
   if (!matches)
     throw Error('The original verified attestation did not match these native artifact bytes.');
 }
-interface NativeDispatchBinding {
-  head: string;
-  tag: string;
-  repository: string;
-  workflow: string;
-}
-/** Resume discovery of an entered original dispatch; never replace an ambiguous attempt. */
-export async function retainBrowserNativeDispatch(
-  markerPath: string,
-  binding: NativeDispatchBinding,
-  dispatch: () => void | Promise<void>
-): Promise<'entered' | 'retained'> {
-  const marker = { version: 1, ...binding, status: 'original-dispatch-entering' };
-  try {
-    await writeFile(markerPath, JSON.stringify(marker) + '\n', { flag: 'wx' });
-  } catch (reason) {
-    if (!reason || typeof reason !== 'object' || !('code' in reason) || reason.code !== 'EEXIST')
-      throw reason;
-    const original = await open(
-      markerPath,
-      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
-    );
-    try {
-      const before = await original.stat();
-      if (!before.isFile() || before.size > 4096)
-        throw Error('The retained native dispatch record is invalid.', { cause: reason });
-      const bytes = Buffer.alloc(before.size + 1);
-      const read = await original.read(bytes, 0, bytes.length, 0);
-      const after = await original.stat();
-      if (
-        read.bytesRead !== before.size ||
-        before.dev !== after.dev ||
-        before.ino !== after.ino ||
-        before.size !== after.size ||
-        before.mtimeMs !== after.mtimeMs ||
-        before.ctimeMs !== after.ctimeMs
-      )
-        throw Error('The retained native dispatch record changed during its original read.', {
-          cause: reason,
-        });
-      const value: unknown = JSON.parse(bytes.subarray(0, read.bytesRead).toString('utf8'));
-      if (
-        !value ||
-        typeof value !== 'object' ||
-        JSON.stringify(Object.keys(value).sort()) !== JSON.stringify(Object.keys(marker).sort()) ||
-        Object.entries(marker).some(
-          ([key, expected]) =>
-            !Object.prototype.hasOwnProperty.call(value, key) ||
-            Reflect.get(value, key) !== expected
-        )
-      )
-        throw Error('The retained native dispatch record does not match this exact release.', {
-          cause: reason,
-        });
-    } finally {
-      await original.close();
-    }
-    return 'retained';
-  }
-  try {
-    await dispatch();
-  } catch (reason) {
-    throw Error(
-      'The original native release dispatch outcome is uncertain. Retry this release command to resume Actions discovery; it will not request another producer. If no run appears, inspect Actions and the retained dispatch record before operator recovery.',
-      { cause: reason }
-    );
-  }
-  return 'entered';
-}
-
-/** Poll only the entered original producer after an ambiguous or delayed dispatch. */
-export async function discoverBrowserNativeProducer(
-  markerPath: string,
-  binding: NativeDispatchBinding,
-  originals: {
-    list: () => ProducerRun[];
-    admit: () => void;
-    dispatch: () => void | Promise<void>;
-    wait: () => Promise<void>;
-  }
-): Promise<ProducerRun[]> {
-  let runs = originals.list();
-  if (runs.length) return runs;
-  // Known admission refusal occurs before the exclusive original dispatch record.
-  originals.admit();
-  await retainBrowserNativeDispatch(markerPath, binding, originals.dispatch);
-  for (let attempt = 0; attempt < 30 && !runs.length; attempt++) {
-    await originals.wait();
-    runs = originals.list();
-  }
-  if (!runs.length)
-    throw Error(
-      'The requested original native release producer is not visible yet. Retry the release command to resume Actions discovery; no second producer was requested. If Actions cannot establish the original outcome, inspect the retained dispatch record at ' +
-        markerPath +
-        ' before operator recovery.'
-    );
-  return runs;
-}
-
 function output(command: string, args: string[]) {
   return execFileSync(command, args, {
     cwd: root,
@@ -401,53 +305,75 @@ export async function releaseCLI(
     throw Error('The selected native browser producer is not this original release workflow.');
   const retainedDirectory = await mkdtemp(join(tmpdir(), 'dorkos-cli-release-'));
   const artifact = join(retainedDirectory, 'artifact');
-  await mkdir(artifact);
-  proveMerged();
-  execFileSync(
-    'gh',
-    [
-      'run',
-      'download',
-      String(run),
-      '--repo',
-      repository,
-      '--name',
-      'browser-darwin-arm64-' + head,
-      '--dir',
-      artifact,
-    ],
-    { cwd: root, stdio: 'inherit' }
+  async function acquireArtifact(
+    directory: string,
+    name: string,
+    manifestName: string,
+    readManifest: (path: string) => Promise<Uint8Array>
+  ) {
+    await mkdir(directory);
+    proveMerged();
+    execFileSync(
+      'gh',
+      ['run', 'download', String(run), '--repo', repository, '--name', name, '--dir', directory],
+      {
+        cwd: root,
+        stdio: 'inherit',
+      }
+    );
+    const manifest = join(directory, manifestName);
+    const pin = createHash('sha256')
+      .update(await readManifest(manifest))
+      .digest('hex');
+    // Bind the attested bytes to the exact source, tag and original release workflow.
+    const verified: unknown = JSON.parse(
+      output('gh', [
+        'attestation',
+        'verify',
+        manifest,
+        '--repo',
+        repository,
+        '--signer-workflow',
+        `${repository}/.github/workflows/${workflow}`,
+        '--source-digest',
+        head,
+        '--signer-digest',
+        head,
+        '--source-ref',
+        'refs/tags/' + tag,
+        '--format',
+        'json',
+      ])
+    );
+    assertBrowserNativeArtifactAttestation(verified, pin);
+    return pin;
+  }
+  const pin = await acquireArtifact(
+    artifact,
+    'browser-darwin-arm64-' + head,
+    'handoff-manifest.json',
+    readBrowserNativeArtifactManifest
   );
-  const manifest = join(artifact, 'handoff-manifest.json');
-  // The trusted attestation pins the bytes to the exact source/tag/original workflow,
-  // independently of artifact names or a caller-supplied digest file.
-  const bytes = await readBrowserNativeArtifactManifest(manifest);
-  const pin = createHash('sha256').update(bytes).digest('hex');
-  const verified: unknown = JSON.parse(
-    output('gh', [
-      'attestation',
-      'verify',
-      manifest,
-      '--repo',
-      repository,
-      '--signer-workflow',
-      `${repository}/.github/workflows/${workflow}`,
-      '--source-digest',
-      head,
-      '--signer-digest',
-      head,
-      '--source-ref',
-      'refs/tags/' + tag,
-      '--format',
-      'json',
-    ])
-  );
-  assertBrowserNativeArtifactAttestation(verified, pin);
-  const env = {
+  const env: NodeJS.ProcessEnv = {
     ...process.env,
     DORKOS_BROWSER_DARWIN_ARTIFACT_DIRECTORY: artifact,
     DORKOS_BROWSER_DARWIN_ARTIFACT_SHA256: pin,
   };
+  // Main's script can also build older release sources that predate the Windows owner.
+  const ownerPath = 'packages/cli/scripts/release-gate/windows-owner-artifact.mjs';
+  if (output('git', ['ls-tree', head, '--', ownerPath])) {
+    const directory = join(retainedDirectory, 'windows-owner');
+    env.DORKOS_WINDOWS_OWNER_ARTIFACT_SHA256 = await acquireArtifact(
+      directory,
+      'opencode-windows-owner-' + head,
+      windowsOwnerManifestName,
+      readWindowsOwnerHandoffManifest
+    );
+    env.DORKOS_WINDOWS_OWNER_ARTIFACT_DIRECTORY = directory;
+  } else {
+    delete env.DORKOS_WINDOWS_OWNER_ARTIFACT_DIRECTORY;
+    delete env.DORKOS_WINDOWS_OWNER_ARTIFACT_SHA256;
+  }
   // A release-branch build runs in CI; its build steps never need the GitHub token.
   if (branch) for (const name of ['GH_TOKEN', 'GITHUB_TOKEN']) Reflect.deleteProperty(env, name);
   clean();
@@ -485,6 +411,7 @@ export async function releaseCLI(
         version: pkg.version,
         producerRun: run,
         manifestSHA256: pin,
+        windowsOwnerManifestSHA256: env.DORKOS_WINDOWS_OWNER_ARTIFACT_SHA256,
         tarball,
         published: false,
       }) + '\n',

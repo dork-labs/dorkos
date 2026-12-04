@@ -25,9 +25,15 @@ it('scripts/release-branch imports only its own files and node: builtins', async
 it('loads the trusted release CLI under plain Node before any install or build', async () => {
   const root = await mkdtemp(join(tmpdir(), 'release-imports-'));
   onTestFinished(() => rm(root, { recursive: true, force: true }));
-  const trusted = join(root, 'trusted', 'packages');
-  for (const source of ['cli/scripts', 'shared/src/links.ts']) {
-    await cp(new URL(`../../../${source}`, import.meta.url), join(trusted, source), {
+  const trusted = join(root, 'trusted');
+  // The release workflow checks out these sources together and installs only the release checkout.
+  for (const source of [
+    'packages/cli/scripts',
+    'packages/shared/src/links.ts',
+    'packages/test-utils/src/run-custody/windows',
+    'scripts/windows-opencode-owner.mjs',
+  ]) {
+    await cp(new URL(`../../../../${source}`, import.meta.url), join(trusted, source), {
       recursive: true,
     });
   }

@@ -4,7 +4,10 @@ import { execFileSync } from 'node:child_process';
 import { realpath, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import process from 'node:process';
-import { checkPackagedOwner } from '../../apps/desktop/scripts/windows-opencode-owner.mjs';
+import {
+  builtOwnerEntryDigest,
+  checkPackagedOwner,
+} from '../../apps/desktop/scripts/windows-opencode-owner.mjs';
 import { checkedBytes } from '../../packages/test-utils/src/run-custody/windows/artifact-files.mjs';
 import {
   WINDOWS_CUSTODY_PROTOCOL,
@@ -42,7 +45,9 @@ assert.ok(
   Number.isSafeInteger(artifactBytes) && artifactBytes > 0 && artifactBytes <= 8 * 1024 * 1024
 );
 const receiptSha256 = windowsCustodySha256(receipt);
+const serverEntrySha256 = await builtOwnerEntryDigest(desktop, receiptSha256);
 await checkPackagedOwner(join(desktop, 'release', 'win-unpacked'), {
+  entry: serverEntrySha256,
   image: artifactSha256,
   receipt: receiptSha256,
   bytes: artifactBytes,
@@ -56,6 +61,7 @@ const proof = JSON.stringify({
   compiler,
   sdk,
   receiptSha256,
+  serverEntrySha256,
   artifactSha256,
   artifactBytes,
 });

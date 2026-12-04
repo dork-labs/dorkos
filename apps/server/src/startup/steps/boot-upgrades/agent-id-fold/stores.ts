@@ -499,6 +499,8 @@ export const AGENT_ID_STORES: Readonly<Record<string, AgentIdStore>> = {
   'official-space.json': notKeyed('the official space'),
   'openapi.json': notKeyed('the API document'),
   'opencode.json': notKeyed("OpenCode's config file, by path"),
+  'opencode-owner-win32-arm64.json': notKeyed('a packaged Windows ARM64 build receipt'),
+  'opencode-owner-win32-x64.json': notKeyed('a packaged Windows x64 build receipt'),
   'owner.json': notKeyed('the owner record'),
   'package-lock.json': notKeyed('a project file'),
   'package.json': notKeyed('a project file'),
