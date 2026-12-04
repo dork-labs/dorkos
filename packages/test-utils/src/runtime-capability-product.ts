@@ -44,9 +44,6 @@ function unverified(reason: string): MatrixCell {
   return { status: 'unverified', reason };
 }
 
-const ROOM_REPLY_UNVERIFIED = unverified('The browser cases drive scripted test-mode replies.');
-const NAMED_TASK_UNVERIFIED = unverified('The scheduler cases name Codex, OpenCode and Doe.');
-
 // All five runtimes enter the same registry decorator before a streamed turn.
 const SHARED_CHAT_HOLD = tested(
   'U',
@@ -69,19 +66,11 @@ export const PRODUCT_RUNTIME_CAPABILITIES: readonly RuntimeCapability[] = [
       'claude-code': tested('U', ROOM_CONTEXT, 'carries room context for Claude Code'),
       codex: tested('U', ROOM_CONTEXT, 'carries room context for Codex'),
       opencode: tested('U', ROOM_CONTEXT, 'carries room context for OpenCode'),
-      doe: {
-        status: 'partial',
-        reason:
-          'The formatter case checks the room block and its label, leaving message text unchecked.',
-        evidence: ['U'],
-        references: [
-          {
-            tier: 'U',
-            file: 'apps/server/src/services/runtimes/doe/__tests__/context.test.ts',
-            title: 'carries neutral $kind context through its shared formatter',
-          },
-        ],
-      },
+      doe: tested(
+        'U',
+        'apps/server/src/services/runtimes/doe/__tests__/context.test.ts',
+        'carries neutral $kind context through its shared formatter'
+      ),
       'test-mode': unverified('The browser room cases check delivery after the scripted turn.'),
     },
   },
@@ -92,7 +81,11 @@ export const PRODUCT_RUNTIME_CAPABILITIES: readonly RuntimeCapability[] = [
     expected:
       'A reply posted through the room capability appears once, and a quiet turn nobody asked for leaves the room unchanged.',
     cells: {
-      'claude-code': ROOM_REPLY_UNVERIFIED,
+      'claude-code': tested(
+        'U',
+        'apps/server/src/services/runtimes/claude-code/__tests__/room-timeline.test.ts',
+        'posts one addressed Claude Code room reply and keeps an unaddressed turn private'
+      ),
       codex: tested(
         'U',
         CODEX_ROOM_REPLIES,
@@ -124,7 +117,7 @@ export const PRODUCT_RUNTIME_CAPABILITIES: readonly RuntimeCapability[] = [
     expected:
       'A scheduled run uses its named runtime and records a failure without starting a turn elsewhere when that runtime is disabled.',
     cells: {
-      'claude-code': NAMED_TASK_UNVERIFIED,
+      'claude-code': tested('U', SCHEDULED_RUN, 'runs only on Claude Code or records its absence'),
       codex: tested(
         'U',
         TASK_RUN,
@@ -137,7 +130,7 @@ export const PRODUCT_RUNTIME_CAPABILITIES: readonly RuntimeCapability[] = [
         'runs a scheduled task only on OpenCode or records its absence'
       ),
       doe: tested('U', SCHEDULED_RUN, 'runs a scheduled task only on Doe or records its absence'),
-      'test-mode': NAMED_TASK_UNVERIFIED,
+      'test-mode': unverified('The named task cases cover the four product runtimes.'),
     },
   },
   {
