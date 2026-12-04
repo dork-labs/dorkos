@@ -99,6 +99,7 @@ export interface ConnectionOwnerServices {
   readonly connectorManagementReviews: ConnectionOwnerDeps['reviews'];
   readonly connectorReconciliation: ConnectionOwnerDeps['reconciliation'];
   readonly connectorGrantExclusions: ConnectionOwnerDeps['exclusions'];
+  readonly connectorAgentAllowances: ConnectionOwnerDeps['allowances'];
   readonly connectorAccess: ConnectionOwnerDeps['usage'];
 }
 
@@ -122,6 +123,7 @@ export function connectionOwnerDepsFor(
     reviews: services.connectorManagementReviews,
     reconciliation: services.connectorReconciliation,
     exclusions: services.connectorGrantExclusions,
+    allowances: services.connectorAgentAllowances,
     usage: services.connectorAccess,
     cloudRefusalCode,
     ...(agentRequests && { agentRequests }),

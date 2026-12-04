@@ -13,6 +13,7 @@
  */
 import type { ProblemCode } from '@dorkos/shared/problem';
 import type { ManagedConnectorCloudErrorCode } from '../../core/auth/cloud-link-client.js';
+import type { ConnectorAgentAllowanceErrorCode } from '../access/agent-allowances.js';
 import type { ConnectorGrantExclusionErrorCode } from '../access/grant-exclusions.js';
 import type { ConnectorAgentRequestError } from '../agent-request-service.js';
 import type { ConnectorSubscriptionError } from '../events/subscription-store.js';
@@ -208,6 +209,16 @@ export const GRANT_EXCLUSION_PROBLEM: Record<ConnectorGrantExclusionErrorCode, C
   agent_not_found: AGENT_GONE,
 };
 
+/** A person's yes for one agent to change things in one app unasked (DOR-5645). */
+export const AGENT_ALLOWANCE_PROBLEM: Record<ConnectorAgentAllowanceErrorCode, ConnectorProblem> = {
+  connection_not_found: CONNECTION_GONE,
+  agent_not_found: AGENT_GONE,
+  app_not_supported: {
+    code: 'app_not_supported',
+    detail: 'Agents always ask before changing things in this app.',
+  },
+};
+
 /** Saving which agents may use what. */
 export const RECONCILIATION_PROBLEM: Record<ConnectorReconciliationErrorCode, ConnectorProblem> = {
   connection_not_found: CONNECTION_GONE,
@@ -290,6 +301,7 @@ const REFUSAL_FAMILIES = {
   AGENT_REQUEST: AGENT_REQUEST_PROBLEM,
   SUBSCRIPTION: SUBSCRIPTION_PROBLEM,
   EXCLUSION: GRANT_EXCLUSION_PROBLEM,
+  ALLOWANCE: AGENT_ALLOWANCE_PROBLEM,
   RECONCILIATION: RECONCILIATION_PROBLEM,
   SIGN_IN: AUTHENTICATION_FLOW_PROBLEM,
   USAGE: ACCESS_QUERY_PROBLEM,

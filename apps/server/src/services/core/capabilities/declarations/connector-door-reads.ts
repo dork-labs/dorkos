@@ -1,0 +1,52 @@
+/**
+ * How the owner's connector doors class what they return, for `DORKOS_TOOL_READS`
+ * (`../dorkos-tool-reads.ts`, which spreads this table in). Split out of that file so it stays under
+ * the line limit. Agents are refused every door here; each is still classed, because the census
+ * names every capability once.
+ *
+ * @module services/core/capabilities/declarations/connector-door-reads
+ */
+import type { DorkosToolRead } from '../dorkos-tool-reads.js';
+
+/** The owner's connector doors on `/api/connectors`, each with what it returns. */
+export const CONNECTOR_OWNER_DOOR_READS: Readonly<Record<string, DorkosToolRead>> = {
+  // The owner's connection doors (DOR-4978): agents are refused; counts and lifecycle states only.
+  'connectors.disconnect_impact': 'local',
+  'connectors.rename_connection': 'local',
+  'connectors.remove_connection': 'local',
+  'connectors.get_sign_in': 'local',
+  // A program's requested change carries the program's words and the app's own action text.
+  'connectors.get_review': 'outside',
+  'connectors.get_agent_request_sign_in': 'local',
+  'connectors.stop_every_agent_share': 'local',
+  'connectors.leave_agent_out': 'local',
+  'connectors.list_usage': 'local',
+  'connectors.let_agent_back_in': 'local',
+  // An agent's request carries its own words and the app's own action text.
+  'connectors.answer_agent_request': 'outside',
+  'connectors.start_agent_request_sign_in': 'local',
+  'connectors.list_every_agent_grants': 'local',
+  'connectors.list_agent_connections': 'local',
+  'connectors.list_session_connections': 'local',
+  // A program's requested changes carry the program's words and the app's own action text.
+  'connectors.list_reviews': 'outside',
+  'connectors.list_exclusions': 'local',
+  'connectors.list_connections': 'local',
+  'connectors.get_connection': 'local',
+  'connectors.disconnect_connection': 'local',
+  'connectors.pause_connection': 'local',
+  // The owner's access doors and the provider statuses (DOR-4978): agents are refused the doors;
+  // an access change carries the agent's own reason, the rest are switches, ids and statuses.
+  'connectors.list_owner_access_changes': 'outside',
+  'connectors.get_owner_access_change': 'outside',
+  'connectors.get_writes_back': 'local',
+  'connectors.list_mini_app_access': 'local',
+  'connectors.get_spending': 'local',
+  'connectors.revoke_mini_app_access': 'local',
+  'connectors.set_chat_connection': 'local',
+  'connectors.list_providers': 'local',
+  // Which agents change an app without asking (DOR-5645): agent ids, names and team ids.
+  'connectors.list_agent_allowances': 'local',
+  'connectors.allow_agent_writes': 'local',
+  'connectors.stop_agent_allowance': 'local',
+};

@@ -53,6 +53,7 @@ export default defineConfig({
     './src/schema/connectors/connector-local-state.ts',
     './src/schema/connectors/extension-connection-approvals.ts',
     './src/schema/connectors/connection-grant-exclusions.ts',
+    './src/schema/connectors/connection-agent-allowances.ts',
     './src/schema/connectors/connection-grant-changes.ts',
     './src/schema/connectors/spending.ts',
     './src/schema/rooms.ts',
