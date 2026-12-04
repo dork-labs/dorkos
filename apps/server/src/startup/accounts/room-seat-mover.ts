@@ -41,7 +41,7 @@ import {
   RoomSeatMover,
   type ReseatActivity,
 } from '../../services/rooms/reseat/seat-mover.js';
-import { failedSeatCandidate } from '../../services/rooms/reseat/failed-seat-candidate.js';
+import { failedSeatCandidate } from './room-failed-seat-candidate.js';
 import { reseatSettings } from '../../services/session/fleet/carry-over-power.js';
 import {
   hasTestAccountWorld,
