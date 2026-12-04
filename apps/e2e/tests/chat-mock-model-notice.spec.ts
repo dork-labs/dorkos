@@ -21,13 +21,13 @@ test('account model notice lasts through the first reply and a reopened chat', a
     page.getByTestId('transcript-feed').getByText('Reply after model replacement.', { exact: true })
   ).toBeVisible();
   await expect(notice).toHaveCount(1);
-  await expect(notice).toHaveText('Using Available. old-model isn’t available on this account.');
+  await expect(notice).toHaveText('DorkOS chose Available. This account doesn’t offer old-model.');
   await page.reload();
   await expect(
     page.getByTestId('transcript-feed').getByText('Reply after model replacement.', { exact: true })
   ).toBeVisible();
   await expect(notice).toHaveCount(1);
-  await expect(notice).toHaveText('Using Available. old-model isn’t available on this account.');
+  await expect(notice).toHaveText('DorkOS chose Available. This account doesn’t offer old-model.');
   const history = await request.get(
     `${MOCK_API_URL}/api/sessions/${sessionId}/messages?cwd=${encodeURIComponent(agentDir())}`
   );

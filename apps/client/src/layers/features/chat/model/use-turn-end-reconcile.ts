@@ -17,6 +17,7 @@ import { useEffect, useRef } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import type { useTransport } from '@/layers/shared/model';
 import {
+  sessionKeys,
   useSessionStreamStore,
   type SessionScopedCwd,
   type SessionStreamState,
@@ -31,7 +32,7 @@ interface UseTurnEndReconcileParams {
   /** Where this session's own transcript lives — see `useSessionScopedCwd`. */
   sessionCwd: SessionScopedCwd;
   streamState: SessionStreamState;
-  /** Used to re-sync canonical task state (`['tasks']`) after the turn settles. */
+  /** Refresh settled tasks and any saved model change. */
   queryClient: QueryClient;
   /** Called once per settled turn (e.g. notification sound). */
   onStreamingDone?: () => void;
@@ -149,9 +150,15 @@ export function useTurnEndReconcile({
     // Capture the settling turn's answered approvals NOW, before the await: a
     // new turn starting while the reload is in flight replaces `inProgressTurn`
     // and would take this turn's answers with it.
-    const settledReceipts = collectApprovalReceipts(
-      projectInProgressTurn(useSessionStreamStore.getState().getSession(reloadId).inProgressTurn)
+    const parts = projectInProgressTurn(
+      useSessionStreamStore.getState().getSession(reloadId).inProgressTurn
     );
+    const settledReceipts = collectApprovalReceipts(parts);
+    // A notice can precede a failed save or describe a one-turn selection.
+    // Ask for the saved choice only when this turn carried a notice.
+    if (parts.some((part) => part.type === 'model_substituted')) {
+      void queryClient.invalidateQueries({ queryKey: sessionKeys.bySession(reloadId) });
+    }
 
     void readTurnHistory(
       transport,
