@@ -24,6 +24,8 @@ vi.mock('../../observability/index.js', () => ({
   setAiMetadataBridge: mockSetBridge,
 }));
 
+import { telemetryDropCounts } from '@dorkos/shared/telemetry-registry';
+
 import type { AiTurnMetadata } from '../../observability/index.js';
 import {
   registerAiMetadataReporter,
@@ -148,6 +150,22 @@ describe('ai-metadata reporter wire shape', () => {
     expect('$ai_model' in props).toBe(false);
     expect('$ai_input_tokens' in props).toBe(false);
     expect('$ai_total_cost_usd' in props).toBe(false);
+  });
+
+  it('reports a computer turn as OpenCode, the runtime that ran the model', async () => {
+    registerAiMetadataReporter(baseOptions());
+    reportAiTurn({ runtime: 'computer-local', latencyMs: 900 });
+    await flushAiMetadata();
+    expect((sentEvents()[0].properties as Record<string, unknown>).$ai_provider).toBe('opencode');
+  });
+
+  it('drops and counts a turn from a runtime the registry does not list', async () => {
+    const before = telemetryDropCounts().$ai_generation ?? 0;
+    registerAiMetadataReporter(baseOptions());
+    reportAiTurn({ runtime: 'test-mode', latencyMs: 900 });
+    await flushAiMetadata();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(telemetryDropCounts().$ai_generation).toBe(before + 1);
   });
 });
 

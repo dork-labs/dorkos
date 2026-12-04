@@ -19,13 +19,13 @@
  *     fact about the caller's own rate, not about the backend, so the contract
  *     holds; the reporters drop a failed batch rather than re-queueing it, so a
  *     `429` starts no retry storm either.
- *   - **Per-event allowlist validation.** Each event is validated against the
- *     route-LOCAL schema below, which MIRRORS the shared registry at
- *     `packages/shared/src/telemetry-events.ts`. The site may import
- *     `@dorkos/shared` (the install route does); this route still keeps a local
- *     mirror, and the two carry cross-reference comments so a reviewer catches
- *     drift. Keep them in lockstep — every strict property allowlist here must
- *     match the registry.
+ *   - **Per-event allowlist validation.** Each event is validated against its
+ *     entry in the telemetry registry (`@dorkos/shared/telemetry-registry`,
+ *     DOR-5001): the very schema the app's sender checks before sending.
+ *     Those schemas are strict at every level, so an event carrying an
+ *     unknown key or a content key (a path, a prompt, an email) is refused:
+ *     dropped, counted out of `accepted`, and never forwarded. Feedback is not
+ *     telemetry and keeps its own schema (`@dorkos/shared/telemetry-events`).
  *   - **Accept-and-drop when unconfigured.** With `POSTHOG_PROJECT_KEY` unset,
  *     valid events are accepted and simply not forwarded (zero errors, zero
  *     PostHog requests).
@@ -42,273 +42,29 @@
  * @module app/api/telemetry/events
  */
 
-import { z } from 'zod';
+import {
+  FeedbackEventSchema,
+  TELEMETRY_EVENT_BATCH_MAX,
+  type FeedbackEvent,
+} from '@dorkos/shared/telemetry-events';
+import {
+  isTelemetryIngestEventName,
+  parseTelemetryPayload,
+  type TelemetryIngestEventName,
+  type TelemetryWirePayloads,
+} from '@dorkos/shared/telemetry-registry';
 
 import { env } from '@/env';
 import { consumeEventsTelemetryQuota } from '@/lib/telemetry/events-rate-limit';
-import { INSTALL_REF_TOKEN_PATTERN, INSTALL_REF_UTM_PATTERN } from '@/lib/telemetry/install-ref';
 
 export const runtime = 'edge';
 
-const MAX_STRING_LEN = 64;
-const MAX_BATCH = 100;
-
-// --- Route-local mirror of `@dorkos/shared/telemetry-events` (ADR-0235) --------
-// MUST match the shared registry's property allowlists and event names exactly.
-// If you add/rename an event or property there, mirror it here (and vice versa).
-
 /**
- * Mirrors `sendTimeUsageFields` in the shared registry (DOR-4989): the server
- * sets `$process_person_profile: false` unless the install is linked to an
- * account with analytics linking on. It spreads through to PostHog unchanged.
+ * Any registered event this ingest accepts (a usage event, a `$exception`
+ * crash, an `$ai_generation` summary). All ride {@link forwardToPostHog},
+ * which spreads `properties` through unchanged.
  */
-const sendTimeUsageFields = {
-  $process_person_profile: z.literal(false).optional(),
-};
-
-/** Mirrors `AppStartedProperties` (plus the send-time fields) in the shared registry. */
-const AppStartedProperties = z
-  .object({
-    os: z.string().min(1).max(MAX_STRING_LEN),
-    runtimesConfigured: z.number().int().min(0).max(64),
-    ...sendTimeUsageFields,
-  })
-  .strict();
-
-/** Mirrors `SessionCreatedProperties` (plus the send-time fields) in the shared registry. */
-const SessionCreatedProperties = z
-  .object({
-    runtime: z.string().min(1).max(MAX_STRING_LEN),
-    ...sendTimeUsageFields,
-  })
-  .strict();
-
-/** Mirrors `FirstRunCompletedProperties` in the shared registry (DOR-2862). */
-const FirstRunCompletedProperties = z
-  .object({
-    installRef: z.string().regex(INSTALL_REF_TOKEN_PATTERN).optional(),
-    utmSource: z.string().regex(INSTALL_REF_UTM_PATTERN).optional(),
-    utmCampaign: z.string().regex(INSTALL_REF_UTM_PATTERN).optional(),
-    ...sendTimeUsageFields,
-  })
-  .strict();
-
-/** Mirrors `InstanceActiveProperties` in the shared registry (DOR-2862). */
-const InstanceActiveProperties = z.object({ ...sendTimeUsageFields }).strict();
-
-/** Mirrors the envelope fields in the shared registry. */
-const envelopeFields = {
-  distinctId: z.string().uuid(),
-  timestamp: z.string().datetime(),
-  dorkosVersion: z.string().min(1).max(MAX_STRING_LEN),
-};
-
-/** Mirrors `TelemetryEventSchema` (strict, discriminated on `event`). */
-const TelemetryEventSchema = z.discriminatedUnion('event', [
-  z
-    .object({
-      event: z.literal('app_started'),
-      properties: AppStartedProperties,
-      ...envelopeFields,
-    })
-    .strict(),
-  z
-    .object({
-      event: z.literal('session_created'),
-      properties: SessionCreatedProperties,
-      ...envelopeFields,
-    })
-    .strict(),
-  z
-    .object({
-      event: z.literal('first_run_completed'),
-      properties: FirstRunCompletedProperties,
-      ...envelopeFields,
-    })
-    .strict(),
-  z
-    .object({
-      event: z.literal('instance_active'),
-      properties: InstanceActiveProperties,
-      ...envelopeFields,
-    })
-    .strict(),
-]);
-
-type TelemetryEvent = z.infer<typeof TelemetryEventSchema>;
-
-// --- Exception events (crash reporting) — mirrors the shared `$exception` -------
-// section in `@dorkos/shared/telemetry-events` (DOR-318, ADR 260713-143958
-// Phase 6). PostHog-native `$exception` events ride the SAME batch endpoint but
-// are a documented carve-out from the `[object]_[verb]` convention. Keep this in
-// lockstep with the shared `ExceptionEventSchema`.
-
-const MAX_FRAME_STRING_LEN = 1024;
-const MAX_STACK_FRAMES = 200;
-
-/** Mirrors `ExceptionStackFrameSchema` in the shared registry. */
-const ExceptionStackFrameSchema = z
-  .object({
-    platform: z.string().min(1).max(MAX_STRING_LEN),
-    filename: z.string().max(MAX_FRAME_STRING_LEN),
-    function: z.string().max(MAX_FRAME_STRING_LEN),
-    lineno: z.number().int().min(0).optional(),
-    colno: z.number().int().min(0).optional(),
-    in_app: z.boolean(),
-  })
-  .strict();
-
-/** Mirrors `ExceptionValueSchema` in the shared registry. */
-const ExceptionValueSchema = z
-  .object({
-    type: z.string().max(MAX_FRAME_STRING_LEN),
-    value: z.string().max(MAX_STRING_LEN),
-    mechanism: z.object({ handled: z.boolean(), synthetic: z.boolean() }).strict(),
-    stacktrace: z
-      .object({
-        type: z.literal('raw'),
-        frames: z.array(ExceptionStackFrameSchema).max(MAX_STACK_FRAMES),
-      })
-      .strict(),
-  })
-  .strict();
-
-/** Mirrors `ExceptionEventPropertiesSchema` in the shared registry. */
-const ExceptionEventPropertiesSchema = z
-  .object({
-    $exception_list: z.array(ExceptionValueSchema).min(1).max(10),
-    $exception_level: z.literal('error'),
-    $process_person_profile: z.literal(false),
-    surface: z.string().min(1).max(MAX_STRING_LEN),
-    release: z.string().min(1).max(MAX_STRING_LEN),
-    environment: z.string().min(1).max(MAX_STRING_LEN),
-    os: z.string().min(1).max(MAX_STRING_LEN),
-  })
-  .strict();
-
-/** Mirrors `ExceptionEventSchema` (strict, shares the envelope fields). */
-const ExceptionEventSchema = z
-  .object({
-    event: z.literal('$exception'),
-    properties: ExceptionEventPropertiesSchema,
-    ...envelopeFields,
-  })
-  .strict();
-
-type ExceptionEvent = z.infer<typeof ExceptionEventSchema>;
-
-// --- AI-run metadata events — mirrors the shared `$ai_generation` section in
-// `@dorkos/shared/telemetry-events` (DOR-319, ADR 260713-143958 Phase 7). Another
-// PostHog-native `$`-prefixed carve-out that rides the SAME batch endpoint. It is
-// METADATA ONLY (model, provider, token counts, latency, cost) — the strict
-// allowlist below is the receive-side half of the no-content contract. Keep in
-// lockstep with the shared `AiGenerationEventSchema`.
-
-/** Mirrors `AiGenerationEventPropertiesSchema` in the shared registry. */
-const AiGenerationEventPropertiesSchema = z
-  .object({
-    $ai_trace_id: z.string().uuid(),
-    $ai_provider: z.string().min(1).max(MAX_STRING_LEN),
-    $ai_model: z.string().min(1).max(MAX_STRING_LEN).optional(),
-    $ai_input_tokens: z.number().int().min(0).optional(),
-    $ai_output_tokens: z.number().int().min(0).optional(),
-    $ai_latency: z.number().min(0),
-    $ai_total_cost_usd: z.number().min(0).optional(),
-    $process_person_profile: z.literal(false),
-  })
-  .strict();
-
-/** Mirrors `AiGenerationEventSchema` (strict, shares the envelope fields). */
-const AiGenerationEventSchema = z
-  .object({
-    event: z.literal('$ai_generation'),
-    properties: AiGenerationEventPropertiesSchema,
-    ...envelopeFields,
-  })
-  .strict();
-
-type AiGenerationEvent = z.infer<typeof AiGenerationEventSchema>;
-
-/**
- * Any event this ingest accepts on the non-feedback path: a curated usage event,
- * a `$exception` crash, or an `$ai_generation` metadata event. All three ride
- * {@link forwardToPostHog}, which spreads `properties` through unchanged.
- */
-type AcceptedEvent = TelemetryEvent | ExceptionEvent | AiGenerationEvent;
-
-// --- end mirror ----------------------------------------------------------------
-
-// --- Route-local mirror of the FEEDBACK section of `@dorkos/shared/telemetry-events`
-// (ADR-0235; DOR-317). Self-contained: keep in lockstep with the shared registry's
-// feedback schemas. Feedback carries the ONLY free-text this ingest accepts —
-// `message`/`contact` are user-volunteered and deliberately submitted, so the
-// no-PII allowlist that governs usage events above does not apply to them.
-
-const MAX_FEEDBACK_MESSAGE_LEN = 4000;
-const MAX_FEEDBACK_CONTACT_LEN = 254;
-const MAX_FEEDBACK_ROUTE_LEN = 256;
-const MAX_REPORTER_NAME_LEN = 128;
-
-/**
- * Mirrors `FeedbackSubmittedProperties` in the shared registry — including the
- * server-resolved `reporterEmail`/`reporterName` fields (feedback-pipeline spec
- * Part 1, ADR 260803-205037). This ingest never resolves identity itself; it
- * only mirrors the allowlist so a cockpit-forwarded event carrying these fields
- * is accepted rather than silently dropped by `.strict()`.
- */
-const FeedbackSubmittedProperties = z
-  .object({
-    kind: z.enum(['feedback', 'bug']),
-    message: z.string().min(1).max(MAX_FEEDBACK_MESSAGE_LEN),
-    contact: z.string().min(1).max(MAX_FEEDBACK_CONTACT_LEN).optional(),
-    surface: z.enum(['cockpit', 'site']),
-    route: z.string().min(1).max(MAX_FEEDBACK_ROUTE_LEN).optional(),
-    dorkosVersion: z.string().min(1).max(MAX_STRING_LEN).optional(),
-    reporterEmail: z.string().min(1).max(MAX_FEEDBACK_CONTACT_LEN).optional(),
-    reporterName: z.string().min(1).max(MAX_REPORTER_NAME_LEN).optional(),
-  })
-  .strict();
-
-/** Mirrors `FeatureRequestedProperties` in the shared registry (see above). */
-const FeatureRequestedProperties = z
-  .object({
-    message: z.string().min(1).max(MAX_FEEDBACK_MESSAGE_LEN),
-    contact: z.string().min(1).max(MAX_FEEDBACK_CONTACT_LEN).optional(),
-    surface: z.enum(['cockpit', 'site']),
-    route: z.string().min(1).max(MAX_FEEDBACK_ROUTE_LEN).optional(),
-    dorkosVersion: z.string().min(1).max(MAX_STRING_LEN).optional(),
-    reporterEmail: z.string().min(1).max(MAX_FEEDBACK_CONTACT_LEN).optional(),
-    reporterName: z.string().min(1).max(MAX_REPORTER_NAME_LEN).optional(),
-  })
-  .strict();
-
-/** Mirrors the lighter feedback envelope (no envelope `dorkosVersion`, lenient id). */
-const feedbackEnvelopeFields = {
-  distinctId: z.string().min(1).max(200),
-  timestamp: z.string().datetime(),
-};
-
-/** Mirrors `FeedbackEventSchema` (strict, discriminated on `event`). */
-const FeedbackEventSchema = z.discriminatedUnion('event', [
-  z
-    .object({
-      event: z.literal('feedback_submitted'),
-      properties: FeedbackSubmittedProperties,
-      ...feedbackEnvelopeFields,
-    })
-    .strict(),
-  z
-    .object({
-      event: z.literal('feature_requested'),
-      properties: FeatureRequestedProperties,
-      ...feedbackEnvelopeFields,
-    })
-    .strict(),
-]);
-
-type FeedbackEvent = z.infer<typeof FeedbackEventSchema>;
-
-// --- end feedback mirror -------------------------------------------------------
+type AcceptedEvent = TelemetryWirePayloads[TelemetryIngestEventName];
 
 /**
  * Handle a usage-event batch POST. Always returns `200 { ok: true, accepted }`
@@ -352,31 +108,23 @@ export async function POST(request: Request): Promise<Response> {
       ? (body as { events: unknown[] }).events
       : [];
 
-  // Four event families, each validated independently so a mixed batch is
-  // fine: the curated usage union, then feedback (user-volunteered, the only
-  // free-text; DOR-317), then the `$exception` crash carve-out (DOR-318), then
-  // the `$ai_generation` metadata carve-out (DOR-319). Anything matching none of
-  // the strict schemas is silently dropped (allowlist rejection), never persisted.
+  // Each event is validated on its own, so a mixed batch is fine. An event
+  // whose `event` names a registered telemetry event is checked against that
+  // registry entry's schema (DOR-5001); anything else may only be feedback
+  // (user-volunteered, the only free text; DOR-317). Anything matching neither
+  // is silently dropped (allowlist rejection), never persisted.
   const valid: AcceptedEvent[] = [];
   const validFeedback: FeedbackEvent[] = [];
-  for (const raw of rawEvents.slice(0, MAX_BATCH)) {
-    const usage = TelemetryEventSchema.safeParse(raw);
-    if (usage.success) {
-      valid.push(usage.data);
+  for (const raw of rawEvents.slice(0, TELEMETRY_EVENT_BATCH_MAX)) {
+    const name = raw != null && typeof raw === 'object' ? (raw as { event?: unknown }).event : null;
+    if (isTelemetryIngestEventName(name)) {
+      // Forward what the schema parsed, never the raw body.
+      const parsed = parseTelemetryPayload(name, raw);
+      if (parsed) valid.push(parsed);
       continue;
     }
     const feedback = FeedbackEventSchema.safeParse(raw);
-    if (feedback.success) {
-      validFeedback.push(feedback.data);
-      continue;
-    }
-    const exception = ExceptionEventSchema.safeParse(raw);
-    if (exception.success) {
-      valid.push(exception.data);
-      continue;
-    }
-    const aiGeneration = AiGenerationEventSchema.safeParse(raw);
-    if (aiGeneration.success) valid.push(aiGeneration.data);
+    if (feedback.success) validFeedback.push(feedback.data);
   }
 
   if (valid.length > 0) {

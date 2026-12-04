@@ -28,6 +28,7 @@
 
 import { siteUrl } from '@dorkos/shared/links';
 import type { HeartbeatCounts, HeartbeatPayload } from '@dorkos/shared/telemetry-payloads';
+import { checkTelemetryPayload, formatTelemetryDrop } from '@dorkos/shared/telemetry-registry';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { getOrCreateInstanceId } from '../../lib/instance-id.js';
@@ -105,7 +106,9 @@ export function isHeartbeatDue(lastSentMs: number | null, nowMs: number): boolea
 
 /**
  * POST a heartbeat payload to the endpoint. Errors are swallowed — telemetry
- * must never surface to the user or destabilize the server.
+ * must never surface to the user or destabilize the server. A payload that
+ * fails the telemetry registry's check is dropped and counted, never sent; in
+ * debug mode the failing field paths (never values) are printed (DOR-5001).
  *
  * In debug mode (`DORKOS_TELEMETRY_DEBUG`), the exact payload is written to
  * stderr and the network call is skipped, so a power user can audit the wire
@@ -115,10 +118,17 @@ export function isHeartbeatDue(lastSentMs: number | null, nowMs: number): boolea
  * @param debug - When true, print the payload to stderr instead of sending it.
  */
 export async function sendHeartbeat(payload: HeartbeatPayload, debug = false): Promise<void> {
+  const printDrop = (paths: string[]): void => {
+    process.stderr.write(
+      `[Telemetry] DORKOS_TELEMETRY_DEBUG: ${formatTelemetryDrop('heartbeat_sent', paths)}\n`
+    );
+  };
+  const checked = checkTelemetryPayload('heartbeat_sent', payload, debug ? printDrop : undefined);
+  if (!checked) return;
   if (debug) {
     process.stderr.write(
       `[Telemetry] DORKOS_TELEMETRY_DEBUG: heartbeat NOT sent. Would POST to ${HEARTBEAT_ENDPOINT}:\n` +
-        `${JSON.stringify(payload, null, 2)}\n`
+        `${JSON.stringify(checked, null, 2)}\n`
     );
     return;
   }
@@ -126,7 +136,7 @@ export async function sendHeartbeat(payload: HeartbeatPayload, debug = false): P
     await fetch(HEARTBEAT_ENDPOINT, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(checked),
     });
   } catch {
     // Telemetry must never fail user operations.
@@ -186,7 +196,10 @@ export interface HeartbeatOptions {
 
 /**
  * Send a heartbeat if consent is on and one is due. No-op (zero disk, zero
- * network) when `consent` is false. Returns whether a heartbeat was sent.
+ * network) when `consent` is false. Returns whether one was due and built: true
+ * also when debug mode printed it instead, or the telemetry registry check
+ * dropped it (that day still counts as sent, so it is not retried until the
+ * next day).
  *
  * @param options - Consent, identity, and count-collection inputs.
  */

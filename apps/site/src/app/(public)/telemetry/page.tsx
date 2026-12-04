@@ -8,6 +8,8 @@ import {
 import { siteConfig } from '@/config/site';
 import { rssFeedAlternateTypes, twitterFromOpenGraph } from '@/lib/metadata';
 
+import { TelemetryEventTable } from './_components/TelemetryEventTable';
+
 const description =
   'Exactly what DorkOS can send, word for word: off until you turn it on today, how to turn it off, and what changes next.';
 
@@ -57,7 +59,7 @@ export default function TelemetryPage() {
       <article className="space-y-8">
         <header className="space-y-2">
           <h1 className="text-charcoal font-mono text-3xl font-bold">Telemetry</h1>
-          <p className="text-warm-gray text-lg">Last updated: December 2, 2026</p>
+          <p className="text-warm-gray text-lg">Last updated: December 3, 2026</p>
           <p className="text-warm-gray leading-relaxed">
             DorkOS is made by {company.legalName}. Today it sends us no usage data unless you turn
             it on. If you choose to help, you can share a little anonymous data so we can see
@@ -251,27 +253,13 @@ export default function TelemetryPage() {
           <p className="text-warm-gray leading-relaxed">
             This channel is off by default too. Turn it on and DorkOS sends a short list of named
             events, so we can see which features get used and where people get stuck. Each one
-            carries your random install id, a timestamp, and your DorkOS version, plus only the
-            fields below:
+            carries your random install id, a timestamp, and your DorkOS version, plus only its
+            fields in the{' '}
+            <a href="#every-event" className="text-charcoal hover:text-brand-orange underline">
+              table of every event
+            </a>
+            .
           </p>
-          <ul className="text-warm-gray ml-5 list-disc space-y-1.5 leading-relaxed">
-            <li>
-              <span className="font-mono">app_started</span>, each time DorkOS starts: your platform
-              and chip type, and how many agent runtimes you have on.
-            </li>
-            <li>
-              <span className="font-mono">session_created</span>, when you start a new chat: which
-              runtime runs it, like Claude Code.
-            </li>
-            <li>
-              <span className="font-mono">first_run_completed</span>, once per install, after you
-              finish or skip setup: the install tag, if your install command carried one.
-            </li>
-            <li>
-              <span className="font-mono">instance_active</span>, at most once a day while DorkOS
-              runs: nothing beyond the id, time, and version.
-            </li>
-          </ul>
           <p className="text-warm-gray leading-relaxed">
             Each event also carries{' '}
             <span className="font-mono">$process_person_profile: false</span>, which tells our
@@ -338,6 +326,19 @@ export default function TelemetryPage() {
             until you turn it on with <span className="font-mono">telemetry.aiMetadata: true</span>{' '}
             or the Privacy and Data tab.
           </p>
+        </section>
+
+        <section id="every-event" className="scroll-mt-32 space-y-4">
+          <h2 className="text-charcoal font-mono text-xl font-semibold">
+            Every event DorkOS can send
+          </h2>
+          <p className="text-warm-gray leading-relaxed">
+            This table comes straight from a list in the DorkOS code. Before a message leaves your
+            computer, DorkOS checks it against that list and drops it if it does not match. Our
+            server checks again and refuses any field that is not on the list. Fields appear here by
+            the names they have in the message. Feedback you write and send is separate.
+          </p>
+          <TelemetryEventTable />
         </section>
 
         <section className="space-y-4">

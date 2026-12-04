@@ -20,6 +20,7 @@ import {
   MAX_INSTALL_NAME_LEN,
   type InstallTelemetryPackageType,
 } from '@dorkos/shared/marketplace-install-telemetry';
+import { checkTelemetryPayload, formatTelemetryDrop } from '@dorkos/shared/telemetry-registry';
 import { getOrCreateInstanceId } from '../../../lib/instance-id.js';
 import {
   DIRECT_SOURCE_LABEL,
@@ -110,7 +111,8 @@ export interface TelemetryPayload {
  *
  * In debug mode (`DORKOS_TELEMETRY_DEBUG`), each install event's exact payload
  * is printed to stderr and the network call is skipped, so a power user can
- * audit the wire format for themselves.
+ * audit the wire format for themselves. A payload that fails the telemetry
+ * registry's check is not sent; debug mode prints its failing field paths.
  *
  * @param consent - The final send decision for the install channel. Must already
  *   fold in `config.telemetry.install`, the env kill switch (via
@@ -131,17 +133,30 @@ export function registerDorkosCommunityTelemetry(
   const reporter: TelemetryReporter = async (event) => {
     const installId = await getOrCreateInstanceId(dorkHome);
     const payload = buildPayload(event, installId, dorkosVersion);
+    // The registry check (DOR-5001): a payload the site would refuse is
+    // dropped and counted here instead, never sent.
+    const printDrop = (paths: string[]): void => {
+      process.stderr.write(
+        `[Telemetry] DORKOS_TELEMETRY_DEBUG: ${formatTelemetryDrop('package_installed', paths)}\n`
+      );
+    };
+    const checked = checkTelemetryPayload(
+      'package_installed',
+      payload,
+      debug ? printDrop : undefined
+    );
+    if (!checked) return;
     if (debug) {
       process.stderr.write(
         `[Telemetry] DORKOS_TELEMETRY_DEBUG: install event NOT sent. Would POST to ${TELEMETRY_ENDPOINT}:\n` +
-          `${JSON.stringify(payload, null, 2)}\n`
+          `${JSON.stringify(checked, null, 2)}\n`
       );
       return;
     }
     await fetch(TELEMETRY_ENDPOINT, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(checked),
     });
   };
 

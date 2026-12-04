@@ -25,6 +25,7 @@ vi.mock('node:fs/promises', () => ({
 }));
 
 import { InstallTelemetryEventSchema } from '@dorkos/shared/marketplace-install-telemetry';
+import { telemetryDropCounts } from '@dorkos/shared/telemetry-registry';
 
 import {
   _resetTelemetryReporter,
@@ -129,6 +130,33 @@ describe('telemetry-reporter', () => {
       const parsed = InstallTelemetryEventSchema.safeParse(JSON.parse(init.body as string));
       expect(parsed.error?.issues).toBeUndefined();
       expect(parsed.success).toBe(true);
+    });
+
+    it('drops and counts an event the telemetry registry refuses, sending nothing', async () => {
+      mockReadFile.mockRejectedValue(Object.assign(new Error('ENOENT'), { code: 'ENOENT' }));
+      const before = telemetryDropCounts().package_installed ?? 0;
+
+      registerDorkosCommunityTelemetry(true, DORK_HOME, DORKOS_VERSION);
+      await reportInstallEvent({ ...sampleFailureEvent, errorCode: 'E'.repeat(80) });
+
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(telemetryDropCounts().package_installed).toBe(before + 1);
+    });
+
+    it('in debug mode names the failing field, never its value', async () => {
+      mockReadFile.mockRejectedValue(Object.assign(new Error('ENOENT'), { code: 'ENOENT' }));
+      const writeSpy = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+
+      registerDorkosCommunityTelemetry(true, DORK_HOME, DORKOS_VERSION, true);
+      await reportInstallEvent({
+        ...sampleFailureEvent,
+        errorCode: 'Could not reach acme-internal',
+      });
+
+      const printed = writeSpy.mock.calls.map(([line]) => String(line)).join('');
+      writeSpy.mockRestore();
+      expect(printed).toContain('dropped: package_installed, failed registry check at errorCode');
+      expect(printed).not.toContain('acme-internal');
     });
   });
 
