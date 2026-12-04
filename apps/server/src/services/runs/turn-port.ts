@@ -349,6 +349,12 @@ export type RunSessionEventsWatch = (
   ended: (err?: Error) => void
 ) => () => void;
 
+type StartOptions = {
+  runId?: string;
+  handOverAt?: number;
+  recordExtensionStarter?: (sessionId: string) => void;
+};
+
 /** The space face. See the module documentation. */
 export class SpaceTurnPort {
   /** Words held for runs with no source, by run id, until they start or end. */
@@ -369,20 +375,15 @@ export class SpaceTurnPort {
    * Start a turn: save the run and its `start_turn` and answer at once.
    *
    * @param input - A {@link StartTurnInput}; parsed here, so a caller cannot pass more.
-   * @param opts.runId - The run's id, when the caller minted it (a ULID): a caller
-   *   that keeps the words in its own row names the run by that row's id, so the
-   *   row, the run, the queue row its words become and the caller's receipt share
-   *   one id. Not part of the port's payload; the space side mints every run id.
+   * @param opts.runId - An existing space-side ULID shared with the source, queue and receipt.
+   * @param opts.recordExtensionStarter - Local starter write inside the new run's transaction.
    * @param opts.handOverAt - Epoch ms before which the worker leaves its hand-over
    *   alone: a caller handing the run over now (`hand-over-now.ts`) goes first.
    * @returns The run's id, its status (`queued`) and its place among the chat's waiting runs.
    *   A start under a `startKey` that already made a run saves nothing and answers that run.
    * @throws {TurnStartRefusedError} When the start is refused before anything is saved.
    */
-  start(
-    input: StartTurnInput,
-    opts: { runId?: string; handOverAt?: number } = {}
-  ): StartTurnResult {
+  start(input: StartTurnInput, opts: StartOptions = {}): StartTurnResult {
     // Only the server's own save marks a start protected, and only its claim carries a
     // page's events (T11b): never a caller.
     const serverOnly = (['protectedWords', 'docEvents'] as const).find(
@@ -413,10 +414,7 @@ export class SpaceTurnPort {
     return this.save(input, {});
   }
 
-  private save(
-    input: StartTurnInput,
-    opts: { runId?: string; handOverAt?: number }
-  ): StartTurnResult {
+  private save(input: StartTurnInput, opts: StartOptions): StartTurnResult {
     const parsed = StartTurnInputSchema.safeParse(input);
     if (!parsed.success) {
       const tooLong =
@@ -469,6 +467,7 @@ export class SpaceTurnPort {
       // One key, one run (§6.4): a source asking again is answered, never doubled.
       const made = start.startKey !== undefined ? runs.findByStartKey(start.startKey) : undefined;
       if (made) return [made, true];
+      if (start.origin.kind === 'extension-start') opts.recordExtensionStarter?.(start.sessionId);
       let created = runs.create({
         ...(opts.runId !== undefined ? { id: opts.runId } : {}),
         chatKey: start.sessionId,
