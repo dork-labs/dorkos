@@ -1,5 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { rm } from 'node:fs/promises';
+import type { DorkosSidecar } from '@dorkos/marketplace';
+import type { MarketplaceSource } from '../../types.js';
 import { securityFixesFor } from '../update-security.js';
+import { UpdateFlow } from '../update.js';
+import {
+  buildDeps,
+  buildMarketplaceJson,
+  buildPluginManifest,
+  buildSource,
+  checkAll,
+  stageInstalledPlugin,
+} from './update-flow.fixtures.js';
 
 /** An update check from `installed` to `latest`. */
 function offered(installed: string, latest: string) {
@@ -56,5 +68,149 @@ describe('securityFixesFor', () => {
     expect(securityFixesFor(offered('1.0.0', '1.1.0'), releases)).toEqual([
       { version: '1.1.0', summary: 'first' },
     ]);
+  });
+});
+
+describe('UpdateFlow security fixes (DOR-3069)', () => {
+  const cleanupDirs: string[] = [];
+
+  afterEach(async () => {
+    for (const dir of cleanupDirs.splice(0)) await rm(dir, { recursive: true, force: true });
+  });
+
+  /** Build deps and register the temp dorkHome for cleanup. */
+  async function setup(opts: Parameters<typeof buildDeps>[0]) {
+    const ctx = await buildDeps(opts);
+    cleanupDirs.push(ctx.dorkHome);
+    return ctx;
+  }
+
+  /** A sidecar marking the given releases of `flow` as security fixes. */
+  function sidecarMarking(...versions: string[]): DorkosSidecar {
+    return {
+      schemaVersion: 1,
+      plugins: {
+        flow: {
+          securityReleases: versions.map((version) => ({ version, summary: `fix ${version}` })),
+        },
+      },
+    };
+  }
+
+  it('marks an update that reaches a security release, even one it skips past', async () => {
+    // Purpose: someone on 1.3.0 offered 1.5.0 still hears that 1.4.2 was a
+    // security fix; releases outside (1.3.0, 1.5.0] are not theirs.
+    const ctx = await setup({
+      marketplaceJson: buildMarketplaceJson([{ name: 'flow' }]),
+      sidecar: sidecarMarking('1.5.0', '1.2.0', '1.4.2', '1.6.0', '1.3.0'),
+      latest: { flow: '1.5.0' },
+    });
+    await stageInstalledPlugin({
+      dorkHome: ctx.dorkHome,
+      manifest: buildPluginManifest({ name: 'flow', version: '1.3.0' }),
+    });
+
+    const [check] = (await checkAll(new UpdateFlow(ctx.deps), ctx.dorkHome)).checks;
+
+    expect(check).toMatchObject({ status: 'update-available', latestVersion: '1.5.0' });
+    expect(check?.securityFixes).toEqual([
+      { version: '1.4.2', summary: 'fix 1.4.2' },
+      { version: '1.5.0', summary: 'fix 1.5.0' },
+    ]);
+  });
+
+  it('carries no mark when the update reaches no marked release', async () => {
+    // Purpose: an ordinary update stays ordinary; the field is absent, not empty.
+    const ctx = await setup({
+      marketplaceJson: buildMarketplaceJson([{ name: 'flow' }]),
+      sidecar: sidecarMarking('1.0.0'),
+      latest: { flow: '1.5.0' },
+    });
+    await stageInstalledPlugin({
+      dorkHome: ctx.dorkHome,
+      manifest: buildPluginManifest({ name: 'flow', version: '1.3.0' }),
+    });
+
+    const [check] = (await checkAll(new UpdateFlow(ctx.deps), ctx.dorkHome)).checks;
+
+    expect(check?.status).toBe('update-available');
+    expect(check).not.toHaveProperty('securityFixes');
+  });
+
+  it("never reads the sidecar for a package that's up to date", async () => {
+    // Purpose: the mark rides only on an offered update; a current package
+    // costs no extra fetch.
+    const ctx = await setup({
+      marketplaceJson: buildMarketplaceJson([{ name: 'flow' }]),
+      sidecar: sidecarMarking('1.3.0'),
+      latest: { flow: '1.3.0' },
+    });
+    await stageInstalledPlugin({
+      dorkHome: ctx.dorkHome,
+      manifest: buildPluginManifest({ name: 'flow', version: '1.3.0' }),
+    });
+
+    const [check] = (await checkAll(new UpdateFlow(ctx.deps), ctx.dorkHome)).checks;
+
+    expect(check?.status).toBe('current');
+    expect(check).not.toHaveProperty('securityFixes');
+    expect(ctx.fetcher.fetchDorkosSidecar).not.toHaveBeenCalled();
+  });
+
+  it('reads the mark only from the marketplace the update comes from', async () => {
+    // Purpose: one marketplace can't mark (or unmark) a package another
+    // marketplace supplies.
+    const scoped = buildSource({ name: 'scoped-marketplace' });
+    const other = buildSource({ name: 'other-marketplace' });
+    const ctx = await setup({
+      marketplaceJson: buildMarketplaceJson([{ name: 'flow' }]),
+      sources: [scoped, other],
+      latest: { flow: '1.5.0' },
+    });
+    ctx.fetcher.fetchDorkosSidecar.mockImplementation(async (source: MarketplaceSource) =>
+      source.name === 'other-marketplace' ? sidecarMarking('1.5.0') : null
+    );
+    await stageInstalledPlugin({
+      dorkHome: ctx.dorkHome,
+      manifest: buildPluginManifest({ name: 'flow', version: '1.3.0' }),
+      installedFrom: 'scoped-marketplace',
+    });
+
+    const [check] = (await checkAll(new UpdateFlow(ctx.deps), ctx.dorkHome)).checks;
+
+    expect(check).toMatchObject({
+      status: 'update-available',
+      marketplace: 'scoped-marketplace',
+    });
+    expect(check).not.toHaveProperty('securityFixes');
+    expect(ctx.fetcher.fetchDorkosSidecar).toHaveBeenCalledWith(scoped);
+    expect(ctx.fetcher.fetchDorkosSidecar).not.toHaveBeenCalledWith(other);
+  });
+
+  it('reads each marketplace sidecar once per memo window', async () => {
+    // Purpose: checking many packages from one marketplace costs one fetch.
+    const ctx = await setup({
+      marketplaceJson: buildMarketplaceJson([{ name: 'flow' }, { name: 'other' }]),
+      sidecar: sidecarMarking('1.5.0'),
+      latest: { flow: '1.5.0', other: '2.0.0' },
+    });
+    await stageInstalledPlugin({
+      dorkHome: ctx.dorkHome,
+      manifest: buildPluginManifest({ name: 'flow', version: '1.3.0' }),
+    });
+    await stageInstalledPlugin({
+      dorkHome: ctx.dorkHome,
+      manifest: buildPluginManifest({ name: 'other', version: '1.0.0' }),
+    });
+
+    const { checks } = await checkAll(new UpdateFlow(ctx.deps), ctx.dorkHome);
+
+    expect(checks.map((c) => [c.packageName, c.securityFixes?.length ?? 0])).toEqual(
+      expect.arrayContaining([
+        ['flow', 1],
+        ['other', 0],
+      ])
+    );
+    expect(ctx.fetcher.fetchDorkosSidecar).toHaveBeenCalledTimes(1);
   });
 });
