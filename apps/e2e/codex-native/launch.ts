@@ -31,12 +31,17 @@ async function assertApiHome(dorkHome: string, signal: AbortSignal): Promise<voi
 
 async function launch(): Promise<void> {
   assertSealedLane();
-  if (process.argv[2] === '--host-restart' && process.platform !== 'linux')
-    throw new Error('The host restart check requires the sealed Linux fixture.');
-  const restart =
+  if (
+    ['--host-restart', '--image-input'].includes(process.argv[2] ?? '') &&
+    process.platform !== 'linux'
+  )
+    throw new Error('The API checks require the sealed Linux fixture.');
+  const scenario =
     process.argv[2] === '--host-restart'
       ? (await import('./host-restart.js')).restartScenario()
-      : undefined;
+      : process.argv[2] === '--image-input'
+        ? (await import('./image-input.js')).imageScenario()
+        : undefined;
   const root = realpathSync(mkdtempSync('/tmp/dorkos-codex-native-'));
   const dorkHome = join(root, 'data');
   const home = throwawayHomeOf(dorkHome);
@@ -52,7 +57,7 @@ async function launch(): Promise<void> {
     PATH: CLEAN_PATH,
     TMPDIR: tmp,
   };
-  const provider = responsesFixture(dorkHome, project, restart?.reply);
+  const provider = responsesFixture(dorkHome, project, scenario?.reply);
   const children: { child: ChildProcess; stopped: Promise<void> }[] = [];
   const controller = new AbortController();
   const { signal } = controller;
@@ -179,8 +184,8 @@ async function launch(): Promise<void> {
       await assertApiHome(dorkHome, AbortSignal.any([signal, AbortSignal.timeout(90_000)]));
       return host;
     }
-    if (restart) {
-      await restart.run(boot, dorkHome, project, signal);
+    if (scenario) {
+      await scenario.run(boot, dorkHome, project, signal);
       signal.throwIfAborted();
       return;
     }
@@ -226,3 +231,5 @@ if (process.argv[2] === '--host-restart')
   console.log(
     'RT-SES-03 Codex: two clean API exits, three text turns, resumed history and a separate fresh thread.'
   );
+if (process.argv[2] === '--image-input')
+  console.log('RT-MEDIA-01 Codex received the uploaded PNG pixels in one completed turn.');

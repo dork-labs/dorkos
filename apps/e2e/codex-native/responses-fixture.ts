@@ -4,8 +4,18 @@ import { PARENT_REPLY } from './lane.js';
 interface NativeRequest {
   input?: unknown;
   client_metadata?: { thread_id?: string };
-  tools?: Array<{ name?: string; tools?: Array<{ name?: string }> }>;
+  tools?: Array<{ type?: string; name?: string; tools?: Array<{ name?: string }> }>;
 }
+
+type ImageCall = { tool: 'view_image'; args: { path: string } };
+
+/** An API-only fixture can answer with text or ask for its one uploaded picture. */
+export type HostReply = (
+  thread: string,
+  input: unknown,
+  tools: NativeRequest['tools'],
+  callId: string
+) => string | ImageCall;
 
 function event(type: string, data: object): string {
   return `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
@@ -15,7 +25,10 @@ function event(type: string, data: object): string {
 function finish(
   res: ServerResponse,
   id: string,
-  output: { text: string } | { tool: 'spawn_agent' | 'wait_agent'; args: Record<string, string> }
+  output:
+    | { text: string }
+    | ImageCall
+    | { tool: 'spawn_agent' | 'wait_agent'; args: Record<string, string> }
 ): void {
   if ('text' in output) {
     const item = { type: 'message', id: `msg_${id}`, role: 'assistant' };
@@ -48,7 +61,7 @@ function finish(
       type: 'function_call',
       id: `fc_${id}`,
       call_id: `call_${id}`,
-      namespace: 'collaboration',
+      ...(output.tool !== 'view_image' && { namespace: 'collaboration' }),
       name: output.tool,
     };
     res.write(
@@ -90,12 +103,8 @@ async function requestBody(req: IncomingMessage): Promise<NativeRequest> {
   return JSON.parse(body) as NativeRequest;
 }
 
-/** Serve the browser's helper exchange, or only text for the host restart check. */
-export function responsesFixture(
-  dorkHome: string,
-  project: string,
-  textReply?: (threadId: string, input: unknown) => string
-) {
+/** Serve the browser's helper exchange or one explicit API scenario. */
+export function responsesFixture(dorkHome: string, project: string, reply?: HostReply) {
   let parentThreadId: string | undefined;
   let parentRequests = 0;
   let childRequests = 0;
@@ -174,10 +183,10 @@ export function responsesFixture(
       res.write(event('response.created', { response: { id: responseId } }));
     }
 
-    if (textReply) {
-      const text = textReply(threadId, payload.input);
+    if (reply) {
+      const output = reply(threadId, payload.input, payload.tools, `call_${responseId}`);
       begin();
-      finish(res, responseId, { text });
+      finish(res, responseId, typeof output === 'string' ? { text: output } : output);
       return;
     }
     if (isParent && index === 1 && offered('spawn_agent')) {
