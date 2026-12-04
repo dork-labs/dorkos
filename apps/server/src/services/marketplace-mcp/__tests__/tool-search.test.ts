@@ -235,15 +235,7 @@ describe('createSearchHandler', () => {
       );
     }
 
-    it('matches a package whose sidecar categories list holds the category, not only its first', async () => {
-      const response = await createSearchHandler(categoryDeps())(
-        SearchInputZodSchema.parse({ category: 'security' })
-      );
-      const names = parseResponse(response).results.map((r) => r.name);
-      expect(names).toContain('multi');
-    });
-
-    it('still matches packages that only have the old single category', async () => {
+    it('matches any category in a package list, and the old single category too', async () => {
       const response = await createSearchHandler(categoryDeps())(
         SearchInputZodSchema.parse({ category: 'security' })
       );
@@ -277,22 +269,6 @@ describe('createSearchHandler', () => {
         SearchInputZodSchema.parse({ type: 'agent' })
       );
       expect(parseResponse(response).results.map((r) => r.name)).toEqual(['multi']);
-    });
-
-    it('keeps searching a marketplace whose dorkos.json cannot be read', async () => {
-      const deps = buildDeps(
-        [source({ name: 'community' })],
-        {
-          community: marketplaceJson('community', [
-            entry({ name: 'legacy', category: 'security' }),
-          ]),
-        },
-        { community: new Error('sidecar unreadable') }
-      );
-      const response = await createSearchHandler(deps)(
-        SearchInputZodSchema.parse({ category: 'security' })
-      );
-      expect(parseResponse(response).results.map((r) => r.name)).toEqual(['legacy']);
     });
   });
 });

@@ -3,8 +3,11 @@
  *
  * Aggregates `marketplace.json` entries across every configured marketplace
  * source, merged with each source's `dorkos.json` sidecar (where a package's
- * `type`, `categories` and `featured` flag live), and applies filters (type, category, tags, free-text query) before
- * returning a JSON-encoded result list. Used by the external `/mcp` server so
+ * `type`, `categories` and `featured` flag live), and applies filters (type,
+ * category, tags, free-text query) before returning a JSON-encoded result
+ * list. A source whose sidecar cannot be read (offline: the sidecar has no
+ * cache) is searched on its `marketplace.json` alone, as the package listing
+ * does. Used by the external `/mcp` server so
  * client agents (Claude Code, Cursor, etc.) can discover installable
  * DorkOS packages.
  *
@@ -23,6 +26,7 @@ import {
   type MergedMarketplaceEntry,
 } from '@dorkos/marketplace';
 
+import type { MarketplaceSource } from '../marketplace/types.js';
 import type { MarketplaceMcpDeps } from './marketplace-mcp-tools.js';
 
 /**
@@ -152,10 +156,14 @@ async function collectEntries(
   return aggregated;
 }
 
-/** Read a source's sidecar, treating any failure as no sidecar. */
+/**
+ * Read a source's sidecar. The real fetcher already answers `null` for any
+ * failure; the catch keeps a fetcher that throws from dropping the whole
+ * source, since its `marketplace.json` is still searchable without it.
+ */
 async function fetchSidecar(
   deps: MarketplaceMcpDeps,
-  source: Parameters<MarketplaceMcpDeps['fetcher']['fetchDorkosSidecar']>[0]
+  source: MarketplaceSource
 ): Promise<DorkosSidecar | null> {
   try {
     return await deps.fetcher.fetchDorkosSidecar(source);
