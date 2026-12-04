@@ -33,7 +33,6 @@ import {
   ConflictError,
   DisclosureChangedError,
   InvalidPackageError,
-  needsNewerDorkosError,
 } from '../marketplace/installer/errors.js';
 import { disclosedEffectsOf } from '../marketplace/preview/disclosed-effects.js';
 import type { InstallResult } from '../marketplace/types.js';
@@ -204,13 +203,12 @@ export function createInstallHandler(deps: MarketplaceMcpDeps) {
         projectPath,
       });
     } catch (err) {
+      // A package the preview refuses, one that needs a newer DorkOS included
+      // (DOR-4254), is refused before any card, with the reasons.
+      if (err instanceof InvalidPackageError) {
+        return errorContent(err, 'INVALID_PACKAGE', { errors: err.errors, codes: err.codes });
+      }
       return errorContent(err, 'INSTALL_FAILED');
-    }
-    // A package this DorkOS can't run is refused before any card: approving
-    // one would only end in the install's own refusal (DOR-4254).
-    if (preview.needsNewerDorkos) {
-      const err = needsNewerDorkosError(preview.needsNewerDorkos);
-      return errorContent(err, 'INVALID_PACKAGE', { errors: err.errors, codes: err.codes });
     }
     // The staged files the card is about: bound into the approval, and what
     // the installed copy must hash the same as to be recorded (DOR-2306).

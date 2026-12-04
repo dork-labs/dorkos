@@ -42745,6 +42745,9 @@
                           },
                           "note": {
                             "type": "string"
+                          },
+                          "needsDorkosVersion": {
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -43161,6 +43164,9 @@
                             ]
                           },
                           "note": {
+                            "type": "string"
+                          },
+                          "needsDorkosVersion": {
                             "type": "string"
                           },
                           "installPath": {
@@ -44041,6 +44047,9 @@
                             ]
                           },
                           "note": {
+                            "type": "string"
+                          },
+                          "needsDorkosVersion": {
                             "type": "string"
                           },
                           "installPath": {

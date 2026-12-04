@@ -46,7 +46,7 @@ import type { UninstallFlow } from '../flows/uninstall/uninstall.js';
 import { readInstallMetadata } from '../installed-metadata.js';
 import { recordPackageChange, type PackageVersionFacts } from '../lib/record-package-change.js';
 import { locateInstallRoot } from '../lib/locate-install.js';
-import { needsNewerDorkos } from '../lib/dorkos-compat.js';
+import { assertRunsOnThisDorkos, needsNewerDorkos } from '../lib/dorkos-compat.js';
 import {
   hostOf,
   resolvedFromSourceKey,
@@ -61,7 +61,6 @@ import type {
   PermissionPreview,
   ResolveLatestOptions,
 } from '../types.js';
-import type { NeedsNewerDorkos } from './errors.js';
 import { InstallDispatcher } from './install-dispatch.js';
 import { buildResolverInput, PackageStager } from './staging.js';
 import { InstallUpdater } from './update.js';
@@ -145,12 +144,6 @@ export interface PreviewResult {
   preview: PermissionPreview;
   manifest: MarketplacePackageManifest;
   packagePath: string;
-  /**
-   * Set when the package's `minDorkosVersion` is above the running DorkOS
-   * (DOR-4254). The preview still succeeds, so its detail page opens; an
-   * install refuses, and an approval card should never be raised for it.
-   */
-  needsNewerDorkos?: NeedsNewerDorkos;
 }
 
 /**
@@ -241,15 +234,19 @@ export class MarketplaceInstaller implements InstallerLike {
    *
    * @param req - The install request to preview (never dispatched to a flow).
    * @returns The permission preview, the parsed manifest, and the staged package path.
-   * @throws {InvalidPackageError} If the staged package fails validation.
+   * @throws {InvalidPackageError} If the staged package fails validation, or
+   *   needs a newer DorkOS than this one.
    */
   async preview(req: InstallRequest): Promise<PreviewResult> {
     const { manifest, packagePath } = await this.stager.resolveAndValidate(req);
+    // A package this DorkOS can't run is refused here too, so every surface
+    // stops before an Install button, a confirm step or an approval card: the
+    // detail page shows the refusal instead (DOR-4254).
+    assertRunsOnThisDorkos(manifest, this.deps.dorkosVersion);
     const preview = await this.deps.previewBuilder.build(packagePath, manifest, {
       projectPath: req.projectPath,
     });
-    const needs = needsNewerDorkos(manifest, this.deps.dorkosVersion);
-    return { preview, manifest, packagePath, ...(needs && { needsNewerDorkos: needs }) };
+    return { preview, manifest, packagePath };
   }
 
   /**

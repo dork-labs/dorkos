@@ -1,7 +1,10 @@
 /**
  * Whether a package can run on this DorkOS, by the `minDorkosVersion` its
- * manifest declares (DOR-4254). An install refuses a package that needs a
- * newer DorkOS, and an update check never offers one.
+ * manifest declares (DOR-4254). An install and its preview refuse a package
+ * that needs a newer DorkOS, and an update check never offers one.
+ *
+ * A dev link (DOR-2696) is not checked: it runs the person's own folder, and
+ * skips every content check an install makes, schedules included.
  *
  * @module services/marketplace/lib/dorkos-compat
  */

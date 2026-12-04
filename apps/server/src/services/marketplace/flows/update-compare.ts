@@ -98,6 +98,7 @@ function holdForDorkos(
     ...check,
     hasUpdate: false,
     status: 'current',
+    needsDorkosVersion: needs.required,
     note:
       `${check.latestVersion} needs DorkOS ${needs.required} or newer, and this computer has ` +
       `${needs.running}. Update DorkOS to get it.`,

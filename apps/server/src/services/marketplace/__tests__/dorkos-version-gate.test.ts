@@ -1,8 +1,8 @@
 /**
  * A package's `minDorkosVersion` against the running DorkOS (DOR-4254): an
- * install refuses a package that needs a newer DorkOS, an update refuses it
- * before removing the old version, the agent install tool refuses it before
- * any approval card, and an update check never offers it.
+ * install and its preview refuse a package that needs a newer DorkOS, an
+ * update refuses it before removing the old version, the agent install tool
+ * refuses it before any approval card, and an update check never offers it.
  *
  * Runs the real installer over real package folders (see `installer-harness`).
  *
@@ -13,7 +13,12 @@ import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { initBoundary } from '../../../lib/boundary.js';
-import { InvalidPackageError, NEEDS_NEWER_DORKOS } from '../installer/errors.js';
+import {
+  InvalidPackageError,
+  NEEDS_NEWER_DORKOS,
+  needsNewerDorkosError,
+} from '../installer/errors.js';
+import { marketplaceProblemOf } from '../lib/error-problem.js';
 import { compareVersions } from '../flows/update-compare.js';
 import { createInstallHandler } from '../../marketplace-mcp/tool-install.js';
 import type { MarketplaceMcpDeps } from '../../marketplace-mcp/marketplace-mcp-tools.js';
@@ -109,13 +114,25 @@ describe('install', () => {
     expect(await installedVersion('dev-build')).toBe('1.0.0');
   });
 
-  it('still previews it, so its page opens, and says what it needs', async () => {
+  it('refuses the preview too, so no surface offers an Install button for it', async () => {
     const { installer } = buildInstallerForTests(dorkHome, { dorkosVersion: RUNNING });
     const source = await writePlugin('too-new', '1.0.0', '0.200.0');
 
-    const result = await installer.preview({ name: source });
+    const err = await installer.preview({ name: source }).catch((e: unknown) => e);
 
-    expect(result.needsNewerDorkos).toEqual({ required: '0.200.0', running: RUNNING });
+    expect((err as InvalidPackageError).codes).toEqual([NEEDS_NEWER_DORKOS]);
+  });
+
+  it('puts the sentence in the HTTP refusal a person sees, not a generic "isn\'t valid"', () => {
+    const problem = marketplaceProblemOf(
+      needsNewerDorkosError({ required: '0.200.0', running: RUNNING })
+    );
+
+    expect(problem.status).toBe(400);
+    expect(problem.detail).toBe(
+      'This package needs DorkOS 0.200.0 or newer, and this computer has 0.150.0. ' +
+        'Update DorkOS, then try again.'
+    );
   });
 });
 
@@ -126,8 +143,9 @@ describe('update', () => {
     await installer.install({ name: source });
     await writePlugin('flow-like', '2.0.0', '0.200.0');
 
-    await expect(installer.update({ name: source })).rejects.toBeInstanceOf(InvalidPackageError);
+    const err = await installer.update({ name: source }).catch((e: unknown) => e);
 
+    expect((err as InvalidPackageError).codes).toEqual([NEEDS_NEWER_DORKOS]);
     expect(await installedVersion('flow-like')).toBe('1.0.0');
   });
 
@@ -159,7 +177,12 @@ describe('update check', () => {
       needsNewerDorkos: needs,
     });
 
-    expect(check).toMatchObject({ status: 'current', hasUpdate: false, latestVersion: '2.0.0' });
+    expect(check).toMatchObject({
+      status: 'current',
+      hasUpdate: false,
+      latestVersion: '2.0.0',
+      needsDorkosVersion: '0.200.0',
+    });
     expect(check.note).toBe(
       '2.0.0 needs DorkOS 0.200.0 or newer, and this computer has 0.150.0. Update DorkOS to get it.'
     );
