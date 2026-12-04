@@ -37,6 +37,10 @@ export const CHAT_AND_APP_PROBLEM_CODES = [
     title: 'This conversation runs in the room’s files now.',
   },
   { code: 'desk_not_own', status: 409, title: 'That place isn’t yours to run a chat in.' },
+  /** Agent messaging (Relay) is off, and the marketplace needs it: turn it on, then restart. */
+  { code: 'marketplace_needs_relay', status: 503, title: 'The marketplace needs agent messaging.' },
+  /** Relay was on, but extensions or Relay failed to start, so the marketplace did not. */
+  { code: 'marketplace_not_started', status: 503, title: 'The marketplace didn’t start.' },
   {
     code: 'package_command_unavailable',
     status: 409,
