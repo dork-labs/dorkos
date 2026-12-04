@@ -148,7 +148,9 @@ export interface ComputerTurnPortDeps {
   /** Write a person's out chat's usage limit (`recordChatAccountOut`); startup wires it. */
   chatAccountOut?: (request: ChatAccountOutRequest) => void;
   /** The runtime a chat runs on; without it "Stop all background work" is `unsupported`. */
-  runtimeOf?: (sessionId: string) => Promise<Pick<AgentRuntime, 'stopBackgroundWork'>>;
+  runtimeOf?: (
+    sessionId: string
+  ) => Promise<Pick<AgentRuntime, 'stopBackgroundWork' | 'holdsBackgroundWork'>>;
 }
 
 /** The launch path's refusals, as the port names them. */
@@ -432,6 +434,14 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
       return stopRunTurn(runId);
     },
     stopBackgroundWork: (sessionId) => stopChatBackground(deps.runtimeOf, sessionId),
+    async holdsBackgroundWork(sessionId) {
+      try {
+        const runtime = await deps.runtimeOf?.(sessionId);
+        return runtime?.holdsBackgroundWork?.(sessionId) === true;
+      } catch {
+        return false;
+      }
+    },
     async start(input) {
       const handed = await handOver(input);
       // The worker's hand-over retries with its backoff, as it always has.

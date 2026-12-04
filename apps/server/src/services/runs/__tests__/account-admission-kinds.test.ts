@@ -56,6 +56,7 @@ const face: ComputerTurnPort = {
   removeQueued: () => false,
   stop: async () => undefined,
   stopBackgroundWork: async () => 'unsupported',
+  holdsBackgroundWork: async () => false,
   accountFacts: async () => facts,
 };
 

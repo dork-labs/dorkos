@@ -38,6 +38,13 @@
  *
  * @module services/runs/turn-port
  */
+import { RunWatchers, type RunWatchFilter } from './run-watchers.js';
+import {
+  followLateRuns,
+  lateRunsMark,
+  LateRunWords,
+  type FollowLateRunsOptions,
+} from './late-runs.js';
 import {
   RunIdSchema,
   StartTurnInputSchema,
@@ -276,7 +283,7 @@ export type BuiltTurn =
   | { kind: 'busy'; retryAt?: number; wait?: WaitReason };
 
 /** Which runs a watcher hears. */
-export type RunWatchFilter = { runId: string } | { sessionId: string } | undefined;
+export type { RunWatchFilter } from './run-watchers.js';
 
 /** What {@link SpaceTurnPort} needs. */
 export interface SpaceTurnPortDeps {
@@ -356,7 +363,9 @@ export class SpaceTurnPort {
   /** A room turn's context, by run id, kept like its words (`RoomTurnSchema`). */
   private readonly roomContexts = new Map<string, RoomTurn['context']>();
   private readonly sources = new Map<string, WordSource>();
-  private readonly watchers = new Set<{ filter: RunWatchFilter; hear: (run: TurnRun) => void }>();
+  private readonly watchers = new RunWatchers((runId) => this.deps.runs.get(runId), chatKeyOf);
+  /** What runtime-opened runs say, for {@link followLateRuns}; built after the watchers, heard first. */
+  readonly lateRunWords: LateRunWords = new LateRunWords(this);
 
   /**
    * Build the space face over the run record and its outbox.
@@ -658,6 +667,44 @@ export class SpaceTurnPort {
   }
 
   /**
+   * Whether a chat's runtime still holds background work that may bring a later
+   * turn, as the computer face answers it (§3.4.1, T17b part 2c). No computer
+   * face, or a read that fails, answers no.
+   *
+   * @param chatId - The chat.
+   */
+  async holdsBackgroundWork(chatId: string): Promise<boolean> {
+    return (
+      (await this.deps
+        .computer?.()
+        ?.holdsBackgroundWork(chatId)
+        .catch(() => false)) ?? false
+    );
+  }
+
+  /**
+   * Follow a chat's later turns the agent opens on its own (`late-runs.ts`,
+   * §3.4.1, T17b part 2c), until it holds no more work, the window closes,
+   * other work reaches the chat, or the caller stops.
+   *
+   * @param opts - What to follow, for how long, and who to tell.
+   * @returns Stops following.
+   */
+  followLateRuns(opts: FollowLateRunsOptions): () => void {
+    return followLateRuns(this, opts);
+  }
+
+  /**
+   * A chat's mark for {@link followLateRuns}' `sinceMark`: the newest place
+   * among the runs somebody other than the agent opened.
+   *
+   * @param chatId - The chat.
+   */
+  lateRunsMark(chatId: string): number {
+    return lateRunsMark(this, chatId);
+  }
+
+  /**
    * Hear every event of a run's turn from now on: what its runtime says, as
    * the chat's stream shows it. Nothing before the call is replayed.
    *
@@ -710,7 +757,8 @@ export class SpaceTurnPort {
 
   /**
    * Hear every committed status change of the runs `filter` names (all, when
-   * absent), and every change of a run's `waitingOnPerson`, as the run reads
+   * absent), the creation of a run the runtime opened included, and every
+   * change of a run's `waitingOnPerson`, as the run reads
    * after the transaction that changed it. One run may be heard more than once
    * in one status. A
    * listener that throws is logged and never stops the others.
@@ -720,12 +768,7 @@ export class SpaceTurnPort {
    * @returns A function that stops listening.
    */
   watch(hear: (run: TurnRun) => void, filter?: RunWatchFilter): () => void {
-    const watcher = {
-      filter: filter && 'sessionId' in filter ? { sessionId: chatKeyOf(filter.sessionId) } : filter,
-      hear,
-    };
-    this.watchers.add(watcher);
-    return () => this.watchers.delete(watcher);
+    return this.watchers.add(hear, filter);
   }
 
   /**
@@ -1081,21 +1124,18 @@ export class SpaceTurnPort {
       }
       this.roomContexts.delete(run.id);
     }
-    if (this.watchers.size === 0) return;
-    // After the synchronous transaction it was called inside: a rolled-back
-    // move is then read as it really stands, never as it was asked for.
-    queueMicrotask(() => this.tell(run.id));
+    this.watchers.tellAfterCommit(run.id);
   }
 
   /**
-   * A run's `waitingOnPerson` changed though its status did not (§3.4.1):
-   * tell the watchers after the transaction commits, as {@link moved} does.
+   * A run the runtime opened was created, or a run's `waitingOnPerson`
+   * changed, though no transition moved it (§3.4.1): tell the watchers after
+   * the transaction commits, as {@link moved} does.
    *
    * @param runId - The run.
    */
-  waitingChanged(runId: string): void {
-    if (this.watchers.size === 0) return;
-    queueMicrotask(() => this.tell(runId));
+  readingChanged(runId: string): void {
+    this.watchers.tellAfterCommit(runId);
   }
 
   /**
@@ -1107,27 +1147,7 @@ export class SpaceTurnPort {
    * @param fromChat - The chat it left.
    */
   changedChat(runId: string, fromChat: string): void {
-    if (this.watchers.size === 0) return;
-    queueMicrotask(() => this.tell(runId, fromChat));
-  }
-
-  /** Tell the watchers how a run reads now, and those of a chat it left. */
-  private tell(runId: string, leftChat?: string): void {
-    const run = this.deps.runs.get(runId);
-    if (!run) return;
-    for (const { filter, hear } of [...this.watchers]) {
-      if (filter && 'runId' in filter && filter.runId !== run.id) continue;
-      if (filter && 'sessionId' in filter && ![run.sessionId, leftChat].includes(filter.sessionId))
-        continue;
-      try {
-        hear(run);
-      } catch (err) {
-        logger.warn('[runs] a run watcher threw', {
-          runId,
-          error: err instanceof Error ? err.message : String(err),
-        });
-      }
-    }
+    this.watchers.tellAfterCommit(runId, fromChat);
   }
 
   /**

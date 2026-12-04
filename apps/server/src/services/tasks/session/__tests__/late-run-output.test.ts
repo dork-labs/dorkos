@@ -1,62 +1,65 @@
 /**
  * A run's later words are credited to the run (DOR-2717): an agent that hands
  * work to a background helper answers in a turn it starts itself later. Real
- * run-terminal hook and runtime-turn projection; only the runtime is faked.
+ * run-terminal hook, real run record and facts sink (spec
+ * `turns-survive-restarts` §3.4.1, T17b part 2c); the computer face is a
+ * stand-in that answers `holdsBackgroundWork`.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { FakeAgentRuntime } from '@dorkos/test-utils';
+import { ulid } from 'ulidx';
 import type { StreamEvent } from '@dorkos/shared/types';
+import type { RunFact } from '@dorkos/shared/turn-port';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { TaskStore } from '../../task-store.js';
 import { createRunTerminalListener } from '../../run-terminal-broadcaster.js';
-import { subscribeRuntimeTurns } from '../../../session/runtime-turns/runtime-turn.js';
-import { resetLateTurnFollowers } from '../../../session/runtime-turns/late-turns.js';
-import { resetMessageDispatcher } from '../../../session/message-dispatcher.js';
-import { getOrCreateProjector } from '../../../session/session-state-projector.js';
+import {
+  getRunRecord,
+  installRunRecord,
+  turnPort,
+  uninstallRunRecord,
+  type RunRecord,
+} from '../../../runs/index.js';
+import { createRunFactsSink } from '../../../runs/run-facts-sink.js';
+import { resetLateRunFollowers } from '../../../runs/late-runs.js';
+import { holdRun, releaseRun } from '../../../session/turn-port/facts.js';
+import { runEventTeller } from '../../../session/turn-port/run-events.js';
+import type { ComputerTurnPort } from '../../../session/turn-port/index.js';
 
 vi.mock('../../../notifications/emitters/run-completed.js', () => ({
   notifyRunCompleted: vi.fn().mockResolvedValue(undefined),
 }));
 
-/** Let microtasks and the detached projection settle. */
-async function flush(): Promise<void> {
-  for (let i = 0; i < 50; i += 1) await Promise.resolve();
-}
-
-/** One finished turn's events, as a runtime hands them over. */
-async function* turnSaying(text: string, sessionId: string): AsyncGenerator<StreamEvent> {
-  yield { type: 'text_delta', data: { text } } as StreamEvent;
-  yield { type: 'done', data: { sessionId } } as StreamEvent;
-}
+/** Let the watchers' microtasks and the face's answers settle. */
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 let counter = 0;
 
 describe('a run whose agent reports back after its turn ended', () => {
   let store: TaskStore;
-  let runtime: FakeAgentRuntime;
+  let record: RunRecord;
+  let report: (fact: RunFact) => void;
   let sessionId: string;
-  let unsubscribe: (() => void) | undefined;
+  let holds: boolean;
+  const held: string[] = [];
 
   beforeEach(() => {
-    resetMessageDispatcher();
     counter += 1;
     sessionId = `late-run-session-${counter}`;
+    holds = true;
+    installRunRecord(createTestDb(), {
+      epoch: '01BOOTEPOCHLATEOUTPUT00000',
+      computer: () => ({ holdsBackgroundWork: async () => holds }) as unknown as ComputerTurnPort,
+    });
+    record = getRunRecord()!;
+    report = createRunFactsSink(record.store).report;
     store = new TaskStore(createTestDb());
-    runtime = new FakeAgentRuntime();
-    getOrCreateProjector(sessionId);
-    unsubscribe = subscribeRuntimeTurns(runtime);
-    store.setOnRunTerminal(
-      createRunTerminalListener(null, {
-        store,
-        runtimeFor: (type) => (type === 'claude-code' ? runtime : undefined),
-      })
-    );
+    store.setOnRunTerminal(createRunTerminalListener(null, { store, turns: turnPort }));
   });
 
   afterEach(() => {
-    unsubscribe?.();
-    resetLateTurnFollowers();
-    resetMessageDispatcher();
+    resetLateRunFollowers();
+    for (const runId of held.splice(0)) releaseRun(runId);
+    uninstallRunRecord();
   });
 
   /** Create a run and finish it the way both dispatch paths do. */
@@ -78,14 +81,30 @@ describe('a run whose agent reports back after its turn ended', () => {
     return run.id;
   }
 
+  /** A turn the agent opens by itself in the run's chat: it says `text`, then ends. */
+  async function agentTurn(text: string): Promise<void> {
+    const runId = ulid();
+    holdRun(runId);
+    held.push(runId);
+    report({
+      kind: 'started',
+      runId,
+      sessionId,
+      openedBy: 'runtime',
+      runtime: 'claude-code',
+      runtimeTurnRef: 1,
+    });
+    await flush();
+    runEventTeller(runId)({ type: 'text_delta', data: { text } } as StreamEvent);
+    report({ kind: 'ended', runId, ending: 'completed' });
+    await flush();
+  }
+
   it('adds what the agent said later to the run it belongs to', async () => {
-    runtime.holdsBackgroundWork.mockReturnValue(true);
     const runId = finishRun();
     await flush();
-
-    runtime.holdsBackgroundWork.mockReturnValue(false);
-    runtime.emitRuntimeTurn(sessionId, turnSaying('The build is green.', sessionId));
-    await flush();
+    holds = false;
+    await agentTurn('The build is green.');
 
     const output = store.getRun(runId)?.outputSummary ?? '';
     expect(output).toContain('Started a helper on it');
@@ -95,17 +114,12 @@ describe('a run whose agent reports back after its turn ended', () => {
   });
 
   it('keeps following while the agent still holds work, and stops when it holds none', async () => {
-    runtime.holdsBackgroundWork.mockReturnValue(true);
     const runId = finishRun();
     await flush();
-
-    runtime.emitRuntimeTurn(sessionId, turnSaying('Half done.', sessionId));
-    await flush();
-    runtime.holdsBackgroundWork.mockReturnValue(false);
-    runtime.emitRuntimeTurn(sessionId, turnSaying('All done.', sessionId));
-    await flush();
-    runtime.emitRuntimeTurn(sessionId, turnSaying('Unrelated chatter.', sessionId));
-    await flush();
+    await agentTurn('Half done.');
+    holds = false;
+    await agentTurn('All done.');
+    await agentTurn('Unrelated chatter.');
 
     const output = store.getRun(runId)?.outputSummary ?? '';
     expect(output).toContain('Half done.');
@@ -113,31 +127,85 @@ describe('a run whose agent reports back after its turn ended', () => {
     expect(output).not.toContain('Unrelated chatter.');
   });
 
+  it('follows nothing for a run whose agent holds no work, or a cancelled run', async () => {
+    holds = false;
+    const quiet = finishRun();
+    await flush();
+    holds = true;
+    const cancelled = finishRun('cancelled');
+    await flush();
+    await agentTurn('Something later.');
+    expect(store.getRun(quiet)?.outputSummary).not.toContain('Something later.');
+    expect(store.getRun(cancelled)?.outputSummary).not.toContain('Something later.');
+  });
+
   it('credits nothing said after somebody else gave the session new work', async () => {
-    runtime.holdsBackgroundWork.mockReturnValue(true);
     const runId = finishRun();
     await flush();
-
     // A person opens the run's conversation and asks something of their own.
-    for await (const _event of runtime.sendMessage(sessionId, 'a question of my own')) {
-      // drained
-    }
-    runtime.emitRuntimeTurn(sessionId, turnSaying('My answer to that person.', sessionId));
+    const theirs = record.store.create({
+      chatKey: sessionId,
+      status: 'queued',
+      openedBy: 'caller',
+      origin: null,
+    });
+    holdRun(theirs.id);
+    held.push(theirs.id);
+    report({
+      kind: 'started',
+      runId: theirs.id,
+      sessionId,
+      openedBy: 'caller',
+      runtime: 'claude-code',
+      runtimeTurnRef: 2,
+    });
     await flush();
+    await agentTurn('My answer to that person.');
 
     expect(store.getRun(runId)?.outputSummary).not.toContain('My answer to that person.');
   });
 
+  it('credits a later turn that opened while the run was still asking whether more may come', async () => {
+    // Every ask waits on the same answer, given once the turn has opened.
+    let answer: (holds: boolean) => void = () => undefined;
+    const answered = new Promise<boolean>((resolve) => (answer = resolve));
+    installRunRecord(createTestDb(), {
+      epoch: '01BOOTEPOCHLATEOUTPUT00001',
+      computer: () => ({ holdsBackgroundWork: () => answered }) as unknown as ComputerTurnPort,
+    });
+    record = getRunRecord()!;
+    report = createRunFactsSink(record.store).report;
+    const runId = finishRun();
+    // The agent opens its report before the computer has answered.
+    const turnId = ulid();
+    holdRun(turnId);
+    held.push(turnId);
+    report({
+      kind: 'started',
+      runId: turnId,
+      sessionId,
+      openedBy: 'runtime',
+      runtime: 'claude-code',
+      runtimeTurnRef: 1,
+    });
+    await flush();
+    runEventTeller(turnId)({
+      type: 'text_delta',
+      data: { text: 'Opened in the gap.' },
+    } as StreamEvent);
+    answer(true);
+    await flush();
+    report({ kind: 'ended', runId: turnId, ending: 'completed' });
+    await flush();
+
+    expect(store.getRun(runId)?.outputSummary).toContain('Opened in the gap.');
+  });
+
   it('keeps no more than a bounded amount of later output, however much the agent says', async () => {
-    runtime.holdsBackgroundWork.mockReturnValue(true);
     const runId = finishRun();
     await flush();
     const settled = store.getRun(runId)!.outputSummary!.length;
-
-    for (let i = 0; i < 5; i += 1) {
-      runtime.emitRuntimeTurn(sessionId, turnSaying('x'.repeat(800), sessionId));
-      await flush();
-    }
+    for (let i = 0; i < 5; i += 1) await agentTurn('x'.repeat(800));
 
     const output = store.getRun(runId)!.outputSummary!;
     // Separators included: the bound is on everything added after the summary.

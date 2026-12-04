@@ -244,8 +244,6 @@ export class CodexRuntime implements AgentRuntime {
     string,
     AbortController & { toolTurn?: CodexToolTurnContext }
   >();
-  /** Told when a dispatched turn opens (DOR-2717), on a transport with background work. */
-  private readonly dispatchedTurnListeners = new Set<(sessionId: string) => void>();
   /**
    * Model turns each session's background work started in a row with no
    * dispatched turn between them; see {@link MAX_CONSECUTIVE_WAKES}.
@@ -329,8 +327,6 @@ export class CodexRuntime implements AgentRuntime {
   onDispatchGateChange?: (listener: (sessionId: string) => void) => () => void;
   /** Whether the session still holds work that can wake it after its turn. */
   holdsBackgroundWork?: (sessionId: string) => boolean;
-  /** Told when a turn somebody dispatched opens on a session. */
-  onDispatchedTurn?: (listener: (sessionId: string) => void) => () => void;
   /** Whether the open turn has helper agents working (inside the ceiling). */
   isHelperWorking?: (sessionId: string) => boolean;
   /** Take a session for a turn the agent started (the reserved holder). */
@@ -360,10 +356,6 @@ export class CodexRuntime implements AgentRuntime {
       transport.onDispatchGateChange?.(listener) ?? (() => {});
     this.holdsBackgroundWork = (sessionId) => transport.holdsBackgroundWork?.(sessionId) ?? false;
     this.isHelperWorking = (sessionId) => transport.isHelperWorking?.(sessionId) ?? false;
-    this.onDispatchedTurn = (listener) => {
-      this.dispatchedTurnListeners.add(listener);
-      return () => void this.dispatchedTurnListeners.delete(listener);
-    };
     this.acquireRuntimeLock = (sessionKey, res, token) =>
       this.locks.acquireRuntimeLock(sessionKey, res, token);
   }
@@ -775,15 +767,6 @@ export class CodexRuntime implements AgentRuntime {
     content: string,
     opts?: MessageOpts
   ): AsyncGenerator<StreamEvent> {
-    // A dispatched turn opening ends every follow of this session's later
-    // turns (DOR-2717): from here on a wake may be answering this work.
-    for (const listener of this.dispatchedTurnListeners) {
-      try {
-        listener(sessionId);
-      } catch (err) {
-        logger.warn('[CodexRuntime] a dispatched-turn listener threw', { sessionId, err });
-      }
-    }
     // A dispatched turn is somebody's word: the agent may wake again.
     this.consecutiveWakes.delete(sessionId);
     yield* this.runTurn(sessionId, content, opts, 'dispatched');
