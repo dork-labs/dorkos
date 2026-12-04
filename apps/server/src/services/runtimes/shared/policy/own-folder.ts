@@ -6,7 +6,15 @@
  * @module services/runtimes/shared/policy/own-folder
  */
 import { createHash } from 'node:crypto';
-import { lstat, readdir, readFile, readlink, realpath, stat as statFile } from 'node:fs/promises';
+import {
+  lstat,
+  opendir,
+  readdir,
+  readFile,
+  readlink,
+  realpath,
+  stat as statFile,
+} from 'node:fs/promises';
 import path from 'node:path';
 import { logger } from '../../../../lib/logger.js';
 
@@ -126,6 +134,40 @@ export async function snapshotOwnFolder(
 ): Promise<OwnFolderSnapshot> {
   const snapshot: OwnFolderSnapshot = new Map();
   for (const part of parts) await walk(home, part, snapshot);
+  return snapshot;
+}
+
+/**
+ * Observe only regular-file metadata in a canonical Home. Never hash file
+ * contents or walk links. A touch may register as a change. Reject an
+ * incomplete look rather than reporting files beyond the limit as removed.
+ */
+export async function snapshotSetupMetadata(
+  home: string,
+  setup: { directories: readonly string[]; files: readonly string[] }
+): Promise<OwnFolderSnapshot> {
+  const snapshot: OwnFolderSnapshot = new Map();
+  const files = setup.files.map((part) => path.join(home, part));
+  const pending = [...files, ...setup.directories.map((part) => path.join(home, part))];
+  for (const file of pending) {
+    const rel = path.relative(home, file);
+    if (!rel || rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) continue;
+    try {
+      const parent = path.dirname(file);
+      if (!(await lstat(parent)).isDirectory() || (await realpath(parent)) !== parent) continue;
+      const info = await lstat(file, { bigint: true });
+      if (info.isDirectory() && !files.includes(file)) {
+        for await (const entry of await opendir(file)) {
+          if (pending.length >= MAX_FILES) throw new Error('Too many setup entries');
+          pending.push(path.join(file, entry.name));
+        }
+      } else if (info.isFile()) {
+        snapshot.set(rel, [info.dev, info.ino, info.size, info.mtimeNs, info.ctimeNs].join(':'));
+      }
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
+    }
+  }
   return snapshot;
 }
 

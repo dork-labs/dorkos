@@ -206,6 +206,30 @@ export function setMarkedFullActivity(next: Pick<ActivityService, 'emit'> | unde
   activity = next;
 }
 
+/** Report a turn's setup changes without attributing their authorship to the agent. */
+export function recordSetupObservation(
+  sessionId: string,
+  runtimeLabel: string,
+  changed: readonly string[]
+): void {
+  void activity?.emit({
+    actorType: 'system',
+    actorLabel: 'DorkOS',
+    category: 'agent',
+    eventType: 'agent.setup_changed',
+    resourceType: 'action',
+    resourceId: 'files.own-folder',
+    summary: `Detected setup file changes during this ${runtimeLabel} turn.`,
+    linkPath: sessionPath({ session: sessionId }),
+    metadata: {
+      sessionId,
+      changed: changed.slice(0, 50),
+      changedCount: changed.length,
+      seenAt: 'turn-end',
+    },
+  });
+}
+
 /** One action a marked turn in a Full chat ran without asking. */
 export interface MarkedFullAction {
   /** The capability id or hand-registered tool name. */
