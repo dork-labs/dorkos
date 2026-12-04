@@ -41,7 +41,7 @@ describe('the person gate, unwired', () => {
   });
 
   it('refuses every upgrade at the network level', () => {
-    expect(personGate().refusesUpgradeFromWifi(upgrade, '/api/terminal/ws')).toBe(true);
+    expect(personGate().refusesUpgradeFromNetwork(upgrade, '/api/terminal/ws')).toBe(true);
   });
 
   it('knows no owner, no stored sign-in, and may not be exposed', () => {

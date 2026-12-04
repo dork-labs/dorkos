@@ -22,7 +22,7 @@
  * | The chat-turn bar refused (`http.callerBar: 'chat-turn'`, run in `registry.invoke`) | `403` problem, `chat_token_required`, before the input is read |
  * | The program bar refused (`http.callerBar: 'program'`, run in `registry.invoke`) | `403` problem, `program_key_required`, before the input is read |
  * | The gate refused for good | `403` problem, {@link gateRefusalProblem} |
- * | A network sign-in asked for an `act` or `destructive` one that declares no network mode (`wifi`) | `403` problem, `not_from_wifi` |
+ * | A network sign-in asked for an `act` or `destructive` one that declares no network mode (`network`) | `403` problem, `not_from_network` |
  * | The input failed the capability's schema | `400` problem, `invalid_request` |
  * | The capability refused (`CapabilityToolError`) | problem, {@link toolRefusalProblem} |
  * | The caller's room author refused when the handler read it (`context.roomAuthor`) | the room routes' own problem, whatever the handler did next |
@@ -56,8 +56,11 @@ import {
   type CapabilityRegistry,
   type CapabilityRequestFacts,
 } from '../services/core/capabilities/index.js';
-import { isFromWifi, WIFI_ACTION_REFUSAL } from '../services/core/auth/sessions/wifi-level.js';
-import { wifiTurnHeld } from '../services/core/auth/sessions/wifi-turn-ceiling.js';
+import {
+  isFromNetwork,
+  NETWORK_ACTION_REFUSAL,
+} from '../services/core/auth/sessions/network-level.js';
+import { networkTurnHeld } from '../services/core/auth/sessions/network-turn-ceiling.js';
 import { deviceIdOf } from '../services/core/auth/sessions/signed-in-devices.js';
 import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import { logger } from '../lib/logger.js';
@@ -74,11 +77,11 @@ import {
 } from '../lib/caller-authority.js';
 import { presentsProgramCredential } from '../lib/http/program-credential.js';
 import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
-import { heldWifiOwner, personProof } from '../services/todos/caller.js';
+import { heldNetworkOwner, personProof } from '../services/todos/caller.js';
 import { gateResponse, loggableRefusal, toolRefusalProblem } from './capability-refusals.js';
 import { holdConfirmFirst } from './capability-confirm-first.js';
 import { agentCardAnswer, type AgentCardPort } from './capability-agent-card.js';
-import { mountRefusesWifi } from './capability-wifi.js';
+import { mountRefusesNetwork } from './capability-network.js';
 import { requestAbortSignal } from './connector-owner-boundary.js';
 import { isDocOperatorAccount } from '../services/canvas/doc-channel/doc-source-policy.js';
 import { readCallerPrincipal } from '../lib/caller-principal.js';
@@ -231,11 +234,11 @@ export async function dispatchCapability(
   // asserted at compose) and which the request facts below hold to the network
   // hold: a held device never proves the owner, and is named as held; or it
   // is a hand route that answered the network on purpose (`handler-rules`), whose
-  // handler keeps its own network rules through `fromWifi` and `wifiTurnHeld`.
+  // handler keeps its own network rules through `fromNetwork` and `networkTurnHeld`.
   // The person bar does not depend on this line: `registry.invoke` re-checks
   // the audience on every call, whatever door or network it came through.
-  if (isFromWifi(facts) && mountRefusesWifi(capability)) {
-    return problem(c, 'not_from_wifi', { detail: WIFI_ACTION_REFUSAL });
+  if (isFromNetwork(facts) && mountRefusesNetwork(capability)) {
+    return problem(c, 'not_from_network', { detail: NETWORK_ACTION_REFUSAL });
   }
   // An agent's ask on a person's capability goes on the owner's card where its
   // hand route put it there (DOR-4355 M4, A1 ruling R6), before `person_only`.
@@ -540,7 +543,7 @@ export function capabilityRequestFacts(
   let ownerProven: boolean | undefined;
   let local: boolean | undefined;
   let held: boolean | undefined;
-  let wifi: boolean | undefined;
+  let network: boolean | undefined;
   let turnHeld: boolean | undefined;
   let manages: boolean | undefined;
   let origin: boolean | undefined;
@@ -561,14 +564,14 @@ export function capabilityRequestFacts(
     get atThisComputerWithoutProgramKey() {
       return (local ??= isAtThisComputer(facts) && !presentsProgramCredential(facts));
     },
-    get heldWifiOwner() {
-      return (held ??= heldWifiOwner(facts));
+    get heldNetworkOwner() {
+      return (held ??= heldNetworkOwner(facts));
     },
-    get fromWifi() {
-      return (wifi ??= isFromWifi(facts));
+    get fromNetwork() {
+      return (network ??= isFromNetwork(facts));
     },
-    get wifiTurnHeld() {
-      return (turnHeld ??= wifiTurnHeld(facts));
+    get networkTurnHeld() {
+      return (turnHeld ??= networkTurnHeld(facts));
     },
     get frontDoorOwner() {
       return frontDoorAnswer() === undefined;

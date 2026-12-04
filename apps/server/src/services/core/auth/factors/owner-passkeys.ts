@@ -63,7 +63,7 @@ export type PasskeyPurpose =
       readonly kind: 'confirm';
       readonly userId: string;
       readonly sessionId: string;
-      /** The one action it confirms, e.g. `wifi-sign-in-approve:<id>`. */
+      /** The one action it confirms, e.g. `network-sign-in-approve:<id>`. */
       readonly action: string;
     };
 

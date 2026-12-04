@@ -684,10 +684,10 @@ describe('who may confirm', () => {
   });
 
   it('never takes a password over plain http from another device', async () => {
-    const id = await hold({ user: SESSION_A, ingress: 'wifi' });
-    const view = await request(app({ user: SESSION_A, ingress: 'wifi' })).get(`/api/step-up/${id}`);
+    const id = await hold({ user: SESSION_A, ingress: 'lan' });
+    const view = await request(app({ user: SESSION_A, ingress: 'lan' })).get(`/api/step-up/${id}`);
     expect(view.body).toMatchObject({ methods: [], passwordUnavailable: 'insecure-connection' });
-    const res = await confirm(id, PASSWORD, { user: SESSION_A, ingress: 'wifi' });
+    const res = await confirm(id, PASSWORD, { user: SESSION_A, ingress: 'lan' });
     expect(res.status).toBe(403);
     expect(res.body).toMatchObject({
       code: 'insecure_connection',

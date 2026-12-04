@@ -21,7 +21,7 @@ const TASK_PROBLEM_CODES: Readonly<Record<string, ProblemCode>> = {
   person_only: 'person_only',
   owner_only: 'owner_only',
   operator_cookie_required: 'person_only',
-  NOT_FROM_WIFI: 'not_from_wifi',
+  NOT_FROM_NETWORK: 'not_from_network',
   not_your_agent: 'forbidden',
   not_your_schedule: 'forbidden',
   PROTECTED_FOLDER: 'protected_folder',

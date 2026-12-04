@@ -1541,7 +1541,7 @@ registry.registerPath({
       },
     },
     403: problemResponse(
-      "`reserved_sender`, `reserved_subject` (a destination or reply address DorkOS keeps), `room_conversation` (post in the room instead), `person_only` (a person's address, sent by someone other than the person), `desk_not_own` (a chat a verified agent may not send into, or a place it may not start one), `protected_folder` (a new chat whose folder holds private files) or `not_from_wifi`."
+      "`reserved_sender`, `reserved_subject` (a destination or reply address DorkOS keeps), `room_conversation` (post in the room instead), `person_only` (a person's address, sent by someone other than the person), `desk_not_own` (a chat a verified agent may not send into, or a place it may not start one), `protected_folder` (a new chat whose folder holds private files) or `not_from_network`."
     ),
     503: problemResponse(
       '`temporarily_unavailable`: delivery status storage is unavailable before acceptance, or the answer is unavailable after it. After acceptance the problem carries `messageId` and `statusUrl`; a retained locator does not permit replay.'
@@ -3278,8 +3278,8 @@ const PERMISSION_WRITE_REFUSALS = {
   401: problemResponse('`unauthenticated`: login is enabled and the caller is not signed in'),
   403: problemResponse(
     '`person_only`: only a person can change permissions; an agent, the caller holding an ' +
-      'approval token, and with login on a per-user API key are refused. `not_from_wifi`: a ' +
-      'raise from Wi-Fi'
+      'approval token, and with login on a per-user API key are refused. `not_from_network`: a ' +
+      'raise from your network'
   ),
   412: problemResponse(
     '`precondition_failed`: permissions changed while the person was choosing; look again'
@@ -3895,7 +3895,7 @@ registry.registerPath({
     ),
     401: roomAgentUnverified,
     403: problemResponse(
-      "An agent caller tried to change a handle (`operator_only`), or a person on a plain-http network sign-in tried to change an agent's (`not_from_wifi`)"
+      "An agent caller tried to change a handle (`operator_only`), or a person on a plain-http network sign-in tried to change an agent's (`not_from_network`)"
     ),
     404: problemResponse('No author carries that id (`not_found`)'),
     409: problemResponse(

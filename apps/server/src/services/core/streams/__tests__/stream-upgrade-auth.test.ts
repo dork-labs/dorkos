@@ -181,7 +181,7 @@ describe('authorizeStreamUpgrade', () => {
     verifyRequestAuth.mockResolvedValue(null);
 
     for (const from of [
-      { peerAddress: '192.168.1.31', ingress: 'wifi' as const },
+      { peerAddress: '192.168.1.31', ingress: 'lan' as const },
       { ingress: 'own-tunnel' as const },
       { ingress: 'managed' as const },
       { peerAddress: '192.168.1.31' },

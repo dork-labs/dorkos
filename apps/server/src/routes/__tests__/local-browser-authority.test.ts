@@ -87,7 +87,7 @@ const service = {
 };
 let user = { userId: 'user_owner', credential: 'cookie' as 'cookie' | 'api-key' };
 let managed = false;
-let wifi = false;
+let network = false;
 const listener = honoGroupListener(
   {
     path: '/api/local-browser',
@@ -119,7 +119,7 @@ const listener = honoGroupListener(
 );
 const markedListener: RequestListener = (incoming, response) => {
   if (managed) markIngress(incoming, 'managed');
-  else if (wifi) markIngress(incoming, 'wifi');
+  else if (network) markIngress(incoming, 'lan');
   listener(incoming, response);
 };
 const server = listeningServer(markedListener);
@@ -154,7 +154,7 @@ beforeEach(() => {
   selectedControls.clear();
   user = { userId: 'user_owner', credential: 'cookie' };
   managed = false;
-  wifi = false;
+  network = false;
 });
 
 describe('person page selection', () => {
@@ -206,11 +206,11 @@ describe('person page selection', () => {
 });
 
 describe.each(endpoints)('%s %s authority', (method, path, body, effect) => {
-  it.each(['owner', 'managed', 'wifi', 'non-owner', 'api-key', 'agent'] as const)(
+  it.each(['owner', 'managed', 'lan', 'non-owner', 'api-key', 'agent'] as const)(
     '%s caller',
     async (caller) => {
       managed = caller === 'managed';
-      wifi = caller === 'wifi';
+      network = caller === 'lan';
       if (caller === 'non-owner') user.userId = 'user_guest';
       if (caller === 'api-key') user.credential = 'api-key';
       const call = request(server)
@@ -227,7 +227,7 @@ describe.each(endpoints)('%s %s authority', (method, path, body, effect) => {
         expect(response.status).toBe(403);
         expect(response.headers['content-type']).toContain('application/problem+json');
         expect(response.body.code).toBe(
-          caller === 'managed' || caller === 'wifi' ? 'operator_only' : 'owner_only'
+          caller === 'managed' || caller === 'lan' ? 'operator_only' : 'owner_only'
         );
         for (const spy of Object.values(spies)) expect(spy).not.toHaveBeenCalled();
       }

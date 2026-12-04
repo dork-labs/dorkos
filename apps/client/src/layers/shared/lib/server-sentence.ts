@@ -31,11 +31,11 @@ export function serverSentence(error: unknown): string | null {
 
 /**
  * Refusal codes for an action this device may not take by design: the network
- * level (`not_from_wifi`) and the owner-at-this-computer bar (`operator_only`).
+ * level (`not_from_network`) and the owner-at-this-computer bar (`operator_only`).
  * Neither is a fault, so a surface shows the server's sentence calmly, never
  * as an error.
  */
-const AWAY_FROM_THE_COMPUTER_CODES = new Set(['not_from_wifi', 'operator_only']);
+const AWAY_FROM_THE_COMPUTER_CODES = new Set(['not_from_network', 'operator_only']);
 
 /**
  * The server's sentence for an action refused because of where this device

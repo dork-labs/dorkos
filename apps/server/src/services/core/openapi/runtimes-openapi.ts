@@ -85,7 +85,7 @@ const notHere = problemResponse('`operator_only`: not at this computer');
 /** The refusals of a key check, which saves nothing. */
 const checkRefusals = {
   403: problemResponse(
-    '`operator_only`: not at this computer; `not_from_wifi`: a network sign-in, refused before ' +
+    '`operator_only`: not at this computer; `not_from_network`: a network sign-in, refused before ' +
       'the route'
   ),
   500: INTERNAL_ERROR_RESPONSE,
@@ -95,7 +95,7 @@ const checkRefusals = {
 const ownerRefusals = problemResponse(
   '`operator_only`: not at this computer, or a caller the front-door bar turns away (an agent, ' +
     'an API key, a program); `owner_only`: signed in, but not the owner; `person_only`: no ' +
-    'person; `not_from_wifi`: a network sign-in, refused before the route'
+    'person; `not_from_network`: a network sign-in, refused before the route'
 );
 
 /** The DorkOS model setup: its key, its credits models and its settings. */

@@ -9,7 +9,7 @@
  * gate let in may call them, as on the hand routes: the CLI an agent runs
  * (`dorkos cache prune`, `dorkos marketplace check-files`) calls them too. A
  * sign-in on the network may as well (`handler-rules`, with no rule of
- * its own, `http/hand-routes/wifi-reach.baseline.json`). Raising a card only
+ * its own, `http/hand-routes/network-reach.baseline.json`). Raising a card only
  * asks a person; deciding it stays the person's hand route. No MCP surface.
  *
  * Previewing a package stays by hand: an invalid package's refusal carries
@@ -80,7 +80,7 @@ export const marketplaceClearCacheCapability = defineCapability({
   input: z.object({}),
   output: z.null(),
   surfaces: { http: { method: 'delete', path: '/api/marketplace/cache', success: 204 } },
-  wifi: 'handler-rules',
+  network: 'handler-rules',
   invoke: async (deps) => {
     const { cache } = marketplaceOf(deps);
     try {
@@ -112,7 +112,7 @@ export const marketplacePruneCacheCapability = defineCapability({
     freedBytes: z.number().int().nonnegative(),
   }),
   surfaces: { http: { method: 'post', path: '/api/marketplace/cache/prune' } },
-  wifi: 'handler-rules',
+  network: 'handler-rules',
   invoke: async (deps) => {
     const { cacheRetention } = marketplaceOf(deps);
     try {
@@ -157,7 +157,7 @@ export const marketplaceReviewHeldBackCapability = defineCapability({
   surfaces: {
     http: { method: 'post', path: '/api/marketplace/held-back/{name}/review', success: 202 },
   },
-  wifi: 'handler-rules',
+  network: 'handler-rules',
   httpErrors: {
     409: { description: '`conflict`: not held back, or it can’t be shown on a card.' },
   },
@@ -220,7 +220,7 @@ export const marketplaceCheckFilesCapability = defineCapability({
   surfaces: {
     http: { method: 'post', path: '/api/marketplace/packages/{name}/check-files' },
   },
-  wifi: 'handler-rules',
+  network: 'handler-rules',
   httpErrors: { 404: { description: '`not_found`: the package isn’t installed here.' } },
   invoke: async (deps, { name, projectPath, installRoot }) => {
     const { dorkHome, fetcher } = marketplaceOf(deps);

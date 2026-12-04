@@ -6,7 +6,7 @@ import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
 import {
   grantsPower,
-  refuseApprovalYesFromWifi,
+  refuseApprovalYesFromNetwork,
 } from '../services/core/approvals/model/approval-answer-policy.js';
 import { toolApprovalHash } from '../services/core/approvals/model/tool-approval-binding.js';
 import type { StepUpCommitResult } from '../services/core/auth/step-up/step-up-holds.js';
@@ -49,8 +49,8 @@ export function holdRemoteToolApproval(
   run: (facts: RequestFacts, hash: string) => Promise<StepUpCommitResult>
 ): Response | undefined {
   const facts = honoRequestFacts(c);
-  const wifi = refuseApprovalYesFromWifi(facts);
-  if (wifi) return problem(c, 'not_from_wifi', { detail: wifi.error });
+  const network = refuseApprovalYesFromNetwork(facts);
+  if (network) return problem(c, 'not_from_network', { detail: network.error });
   if (!grantsPower({ kind: action.always ? 'runtime-tool-always' : 'runtime-tool-once' }))
     return undefined;
   if (deskGoesOnWithoutSheet(facts)) return undefined;

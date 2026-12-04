@@ -273,7 +273,7 @@ export function registerExtensionRoomsOpenApi(registry: OpenAPIRegistry): void {
       ),
       403: error(
         '`person_only` (an agent, a page from another site, or not signed in while login is on) ' +
-          'or `not_from_wifi` (sent from another device on your network)'
+          'or `not_from_network` (sent from another device on your network)'
       ),
       404: error('`not_found`: no such mini app'),
       428: {

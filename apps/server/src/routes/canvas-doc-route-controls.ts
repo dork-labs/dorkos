@@ -203,8 +203,8 @@ export function createCanvasDocRouteControlRoutes(
     // Allowing a route gives an agent a standing event route, and from the network a
     // person's yes is never a standing one (DOR-2969). Review and turning off
     // stay open there: one changes nothing, the other only narrows.
-    if (honoRequestFacts(c).ingress === 'wifi') {
-      return problem(c, 'not_from_wifi', { detail: 'Allow document routes at this computer.' });
+    if (honoRequestFacts(c).ingress === 'lan') {
+      return problem(c, 'not_from_network', { detail: 'Allow document routes at this computer.' });
     }
     const person = personOrRefuse(c);
     if (person instanceof Response) return person;

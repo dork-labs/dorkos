@@ -30,7 +30,7 @@ import { TASK_ON_CREDITS } from './task-credits-wording.js';
 import { Hono } from 'hono';
 import { CancelTaskRunRequestSchema, TriggerTaskRequestSchema } from '@dorkos/shared/schemas';
 import type { Task } from '@dorkos/shared/schemas';
-import { wifiRunNowRefusal } from './task-wifi-guard.js';
+import { networkRunNowRefusal } from './task-network-guard.js';
 import {
   trialRunMode,
   TRIAL_TOO_LOOSE_REFUSAL,
@@ -195,8 +195,8 @@ export function createTasksRoutes(deps: TasksRouterDeps): Hono<ApiEnv> {
       );
     }
 
-    const wifiRefusal = wifiRunNowRefusal(caller, store.getTask(id) ?? undefined);
-    if (wifiRefusal) return taskProblem(c, wifiRefusal, 403);
+    const networkRefusal = networkRunNowRefusal(caller, store.getTask(id) ?? undefined);
+    if (networkRefusal) return taskProblem(c, networkRefusal, 403);
     const creditsRefusal =
       store.getTask(id)?.account === CREDITS_ACCOUNT_ID
         ? errorRefusalUnlessOwner(caller, TASK_ON_CREDITS)

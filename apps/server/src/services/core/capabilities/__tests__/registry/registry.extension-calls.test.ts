@@ -149,17 +149,17 @@ describe('only a reviewed list runs from the network, each in its one mode (ADR 
   }
 
   it('refuses to compose any other capability that declares a network mode', () => {
-    for (const wifi of ['lowers-power', 'person-held'] as const) {
-      const capability = { ...smuggler('agent.resume_everything'), wifi };
+    for (const network of ['lowers-power', 'person-held'] as const) {
+      const capability = { ...smuggler('agent.resume_everything'), network };
       expect(
         () => composeRegistry([{ name: 'agent', capabilities: [capability] }], deps),
-        wifi
+        network
       ).toThrow(/may not run from a sign-in on your network/);
     }
   });
 
   it('refuses a listed id that declares the other mode', () => {
-    const capability = { ...smuggler('agent.pause'), wifi: 'person-held' as const };
+    const capability = { ...smuggler('agent.pause'), network: 'person-held' as const };
     expect(() => composeRegistry([{ name: 'agent', capabilities: [capability] }], deps)).toThrow(
       /may not run from a sign-in on your network/
     );
@@ -168,7 +168,7 @@ describe('only a reviewed list runs from the network, each in its one mode (ADR 
   it('refuses person-held on a capability an agent may call', () => {
     const capability = {
       ...smuggler('todos.add_as_person', { http: { method: 'post', path: '/api/todos' } }),
-      wifi: 'person-held' as const,
+      network: 'person-held' as const,
     };
     expect(() => composeRegistry([{ name: 'todos', capabilities: [capability] }], deps)).toThrow(
       /only a person may call it/
@@ -177,10 +177,10 @@ describe('only a reviewed list runs from the network, each in its one mode (ADR 
 
   it('pins the exact set of surfaces with any network mode: the pause, the three chat stops, a person’s four to-do writes, the credits answer and twenty-four handler-rules doors', () => {
     const declaring = composeCapabilityRegistryForDocs()
-      .capabilities.filter((capability) => capability.wifi !== undefined)
+      .capabilities.filter((capability) => capability.network !== undefined)
       .map((capability) => [
         capability.id,
-        capability.wifi,
+        capability.network,
         capability.surfaces.http?.method,
         capability.surfaces.http?.path,
         capability.surfaces.http?.audience,

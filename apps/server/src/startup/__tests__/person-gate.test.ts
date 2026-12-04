@@ -17,7 +17,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { inServices, sideOf } from '../../../eslint-rules/computer-wall.js';
 import { canExpose } from '../../services/core/auth/exposure-guard.js';
 import { closeForSession } from '../../services/core/auth/sessions/live-connections.js';
-import { refuseUpgradeFromWifi } from '../../services/core/auth/sessions/wifi-level.js';
+import { refuseUpgradeFromNetwork } from '../../services/core/auth/sessions/network-level.js';
 import {
   UNWIRED_PERSON_GATE,
   personGate,
@@ -90,8 +90,8 @@ describe('the person gate over core/auth', () => {
       ['192.168.1.20', '/api/terminal/ws'],
       ['192.168.1.20', '/api/events/ws'],
     ] as const) {
-      expect(gate.refusesUpgradeFromWifi(upgrade(peer, url), url)).toBe(
-        refuseUpgradeFromWifi(upgrade(peer, url), url) !== undefined
+      expect(gate.refusesUpgradeFromNetwork(upgrade(peer, url), url)).toBe(
+        refuseUpgradeFromNetwork(upgrade(peer, url), url) !== undefined
       );
     }
     expect(gate.canExpose()).toBe(canExpose());

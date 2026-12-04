@@ -27,9 +27,9 @@
  *   for "Confirm it's you" through `runAccountWrite`, whose front-door half
  *   refuses anyone not at this computer, and which runs both bars again on the
  *   confirm and refuses a confirm after the account link changed.
- * - **Not from the network** (no `wifi` mode): the mount refuses a network sign-in
- *   `not_from_wifi` before the hold, where the hold's front-door half refused it
- *   (`http/hand-routes/wifi-reach.baseline.json`, `refused`).
+ * - **Not from the network** (no `network` mode): the mount refuses a network sign-in
+ *   `not_from_network` before the hold, where the hold's front-door half refused it
+ *   (`http/hand-routes/network-reach.baseline.json`, `refused`).
  *
  * A call the hand route answered without holding still is not held: each
  * hold's `when` holds only a call that would reach the account, so an unlinked

@@ -21,7 +21,7 @@
  * `session_not_found`, the same answer as a chat that does not exist.
  *
  * Both stops only lower an agent's power, so they work from a sign-in on your
- * network (`wifi: 'lowers-power'`), as the hand routes did.
+ * network (`network: 'lowers-power'`), as the hand routes did.
  *
  * The work runs on the computer side and is wired in by the composition layer
  * ({@link setTurnControl}), so this front-door module imports no runtime or
@@ -170,7 +170,7 @@ export const turnControlDomain: CapabilityDomain = {
       tier: 'act',
       area: null,
       areaNote: STOP_NOTE,
-      wifi: 'lowers-power',
+      network: 'lowers-power',
       input: z.object({ id: ChatIdSchema }),
       output: z.object({
         receipt: InterruptReceiptSchema,
@@ -200,7 +200,7 @@ export const turnControlDomain: CapabilityDomain = {
       tier: 'act',
       area: null,
       areaNote: STOP_NOTE,
-      wifi: 'lowers-power',
+      network: 'lowers-power',
       httpErrors: { 409: { description: '`task_not_running`: that task already stopped' } },
       input: z.object({ id: ChatIdSchema, taskId: z.string().min(1).describe('The task.') }),
       output: z.object({ receipt: InterruptReceiptSchema, taskId: z.string() }),
@@ -278,7 +278,7 @@ export const stopBackgroundWorkCapability = defineCapability({
   tier: 'act',
   area: null,
   areaNote: STOP_NOTE,
-  wifi: 'lowers-power',
+  network: 'lowers-power',
   input: z.object({
     id: ChatIdSchema,
     requestId: z

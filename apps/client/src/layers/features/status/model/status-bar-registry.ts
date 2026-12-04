@@ -117,7 +117,7 @@ export interface StatusPromotionContext {
    * on the line whatever the chat's own mode: it is what a person acts on
    * there. Absent reads as not the network.
    */
-  onWifi?: boolean;
+  onNetwork?: boolean;
   /**
    * The way of working this runtime offers and whether the session is in it, or
    * `null` when the runtime offers none (most of them) — the same rule every
@@ -629,7 +629,7 @@ export const STATUS_BAR_REGISTRY: readonly StatusBarItemConfig[] = [
     // On the network it shows whatever the mode (DOR-3037): the chip says the level
     // every turn sent from here runs at, and is how a person changes it.
     promote: (ctx) =>
-      isElevatedPermissionMode(ctx) || ctx.permissionPickerOpen === true || ctx.onWifi === true,
+      isElevatedPermissionMode(ctx) || ctx.permissionPickerOpen === true || ctx.onNetwork === true,
     severity: (ctx) => {
       const bypassed = ctx.permissionDescriptor
         ? isBypassSemantics(ctx.permissionDescriptor)
@@ -637,7 +637,7 @@ export const STATUS_BAR_REGISTRY: readonly StatusBarItemConfig[] = [
       if (bypassed) return SEVERITY.PERMISSION_BYPASS;
       return isElevatedPermissionMode(ctx) ||
         ctx.permissionPickerOpen === true ||
-        ctx.onWifi === true
+        ctx.onNetwork === true
         ? SEVERITY.PERMISSION_ELEVATED
         : SEVERITY.QUIET;
     },

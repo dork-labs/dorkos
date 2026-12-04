@@ -87,7 +87,7 @@ export function registerExtensionDecisionsOpenApi(registry: OpenAPIRegistry): vo
       400: error(
         '`invalid_request`: the answer does not fit the decision, or a note is over 2000 characters'
       ),
-      403: error('`person_only`: not a person; `not_from_wifi`: a yes sent over Wi-Fi'),
+      403: error('`person_only`: not a person; `not_from_network`: a yes sent over your network'),
       404: error('`not_found`: no such decision'),
       409: error(
         '`not_running` (the extension is off), `already_resolved` (settled already), or ' +
@@ -119,7 +119,7 @@ export function registerExtensionDecisionsOpenApi(registry: OpenAPIRegistry): vo
         content: json(DecisionOfferResponseSchema),
       },
       400: error('`invalid_request`: not `{ accept: true | false }`'),
-      403: error('`person_only`: not a person; `not_from_wifi`: a yes sent over Wi-Fi'),
+      403: error('`person_only`: not a person; `not_from_network`: a yes sent over your network'),
       404: error('`not_found`: no such decision'),
       409: error(
         '`already_resolved` (the offer was used, dismissed or is over 15 minutes old), ' +
@@ -166,7 +166,7 @@ export function registerExtensionDecisionsOpenApi(registry: OpenAPIRegistry): vo
       428: remoteConfirmation,
       200: { description: 'What the answer came to', content: json(DecisionActionResponseSchema) },
       400: error('`invalid_request`: the answer does not fit the decision'),
-      403: error('`person_only`: not a person; `not_from_wifi`: a yes sent over Wi-Fi'),
+      403: error('`person_only`: not a person; `not_from_network`: a yes sent over your network'),
       404: error('`not_found`: no such decision for this extension'),
       409: error('`not_running` or `already_resolved`'),
       412: error('`precondition_failed`: the question changed since it was shown'),

@@ -11,7 +11,7 @@ function refused(message: string, code?: string): Error {
 }
 
 describe('awayFromTheComputerSentence', () => {
-  it.each(['not_from_wifi', 'operator_only'])('passes the sentence of %s', (code) => {
+  it.each(['not_from_network', 'operator_only'])('passes the sentence of %s', (code) => {
     expect(
       awayFromTheComputerSentence(refused('The terminal opens only at this computer.', code))
     ).toBe('The terminal opens only at this computer.');
@@ -21,13 +21,13 @@ describe('awayFromTheComputerSentence', () => {
     expect(
       awayFromTheComputerSentence(refused('Too many terminals.', 'terminal_limit'))
     ).toBeNull();
-    expect(awayFromTheComputerSentence(refused('HTTP 403', 'not_from_wifi'))).toBeNull();
+    expect(awayFromTheComputerSentence(refused('HTTP 403', 'not_from_network'))).toBeNull();
     // The old spellings are gone with the routes that sent them (DOR-4979).
     expect(
-      awayFromTheComputerSentence(refused('Only at this computer.', 'NOT_FROM_WIFI'))
+      awayFromTheComputerSentence(refused('Only at this computer.', 'NOT_FROM_NETWORK'))
     ).toBeNull();
     expect(awayFromTheComputerSentence(refused('Forbidden.'))).toBeNull();
-    expect(awayFromTheComputerSentence('not_from_wifi')).toBeNull();
+    expect(awayFromTheComputerSentence('not_from_network')).toBeNull();
   });
 });
 

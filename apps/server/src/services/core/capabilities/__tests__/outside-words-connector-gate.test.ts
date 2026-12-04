@@ -256,7 +256,7 @@ describe('a destructive connected-app call from a turn that answered outside wor
     trusted: () => true,
     describeAgent: async () => AGENT,
     turnLevel: () => FULL,
-    plainWifiOpen: () => false,
+    plainNetworkOpen: () => false,
     chosenFull: () => true,
   };
 

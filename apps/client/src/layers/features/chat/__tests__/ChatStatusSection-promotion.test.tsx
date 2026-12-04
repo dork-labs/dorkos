@@ -160,7 +160,7 @@ describe('ChatStatusSection — lineHidden', () => {
       <div data-testid="status-line">{trailing}</div>
     );
     harness.status.UsageRevealPopover = () => <div data-testid="usage-reveal" />;
-    harness.status.WifiTurnCapPill = () => <span data-testid="wifi-cap" />;
+    harness.status.NetworkTurnCapPill = () => <span data-testid="network-cap" />;
     harness.status.SessionPopover = ({ open }: { open: boolean }) => (
       <div data-testid="session-popover" data-open={String(open)} />
     );
@@ -180,7 +180,9 @@ describe('ChatStatusSection — lineHidden', () => {
 
   it('keeps why every turn asks on the network in view in a DM', () => {
     render(<ChatStatusSection {...props} lineHidden />);
-    expect(screen.getByTestId('dm-safety-line')).toContainElement(screen.getByTestId('wifi-cap'));
+    expect(screen.getByTestId('dm-safety-line')).toContainElement(
+      screen.getByTestId('network-cap')
+    );
   });
 
   it('warns of a nearly full context in a DM, with the way to compact it', () => {

@@ -166,14 +166,14 @@ describe('a person reads an area agents are Blocked in (DOR-4978)', () => {
     sessionId?: string;
   }): MiddlewareHandler<ApiEnv> {
     return async (c, next) => {
-      markIngress(c.env.incoming, 'wifi');
+      markIngress(c.env.incoming, 'lan');
       if (caller) {
         c.set('user', {
           userId: 'owner',
           credential: caller.credential,
           ...(caller.credential === 'api-key' && { credentialId: 'key-1' }),
           sessionId: c.req.header('X-Test-Sign-In') ?? caller.sessionId ?? 's',
-          route: 'wifi',
+          route: 'lan',
         });
       }
       await next();
@@ -295,18 +295,18 @@ describe('a person reads an area agents are Blocked in (DOR-4978)', () => {
       'accountOwner',
       'atThisComputerWithoutProgramKey',
       'clearsAgentBar',
-      'fromWifi',
+      'fromNetwork',
       'frontDoorElsewhere',
       'frontDoorOwner',
-      'heldWifiOwner',
+      'heldNetworkOwner',
       'managesNotifications',
       'markedCrossSite',
+      'networkTurnHeld',
       'notAnAgentCaller',
       'ownerOrNoAccount',
       'ownerProven',
       'personOnRestPath',
       'trustedOrigin',
-      'wifiTurnHeld',
     ]);
     expect(JSON.stringify(context)).not.toMatch(/sign-in:|address:|readGroup/);
   });

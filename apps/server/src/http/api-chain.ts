@@ -81,7 +81,7 @@ import { problem, sendProblem, underMount, type BodyRule } from '@dorkos/http-ki
 import { PROBLEM_CONTENT_TYPE } from '@dorkos/shared/problem';
 import { apiRequestBody } from './request-body.js';
 import { answerUnclaimed } from './unclaimed.js';
-import { wifiLevelMiddleware } from '../services/core/auth/sessions/wifi-level.js';
+import { networkLevelMiddleware } from '../services/core/auth/sessions/network-level.js';
 import { personSessionRefusal } from './person-session-refusal.js';
 import { buildMcpAuthThrottle } from '../middleware/mcp-auth-throttle.js';
 import { refuseWhileRemoteAccessOff } from '../middleware/remote-access-switch.js';
@@ -219,9 +219,9 @@ export function createApiApp(options: ApiChainOptions): Hono<ApiEnv> {
     await next();
   });
 
-  // The network level (`services/core/auth/sessions/wifi-level.ts`), ahead of Better Auth
+  // The network level (`services/core/auth/sessions/network-level.ts`), ahead of Better Auth
   // so its API key and sign-out endpoints are covered too.
-  app.use(wifiLevelMiddleware());
+  app.use(networkLevelMiddleware());
   // A change from a page older than this server is refused before any route runs (DOR-5515).
   app.use(appVersionStep(SERVER_VERSION));
 

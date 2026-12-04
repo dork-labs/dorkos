@@ -64,7 +64,7 @@ describe('access change undo confirmation', () => {
   );
 
   it('keeps an undo from the network refused', async () => {
-    const res = await owner.call('post', UNDO, 'wifi').send({});
+    const res = await owner.call('post', UNDO, 'lan').send({});
     expect(res.status).toBe(403);
     expect(res.body.heldActionId).toBeUndefined();
     expect(narrowing.undo).not.toHaveBeenCalled();

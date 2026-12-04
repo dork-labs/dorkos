@@ -210,7 +210,7 @@ describe('connected-app decision confirmation', () => {
 
   it('keeps approving a review from the network refused', async () => {
     const res = await owner
-      .call('post', '/api/connectors/reviews/review-a/decision', 'wifi')
+      .call('post', '/api/connectors/reviews/review-a/decision', 'lan')
       .send({ decision: 'approved' });
     expect(res.status).toBe(403);
     expect(res.body.heldActionId).toBeUndefined();

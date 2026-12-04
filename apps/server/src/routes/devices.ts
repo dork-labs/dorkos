@@ -29,10 +29,10 @@ import { personProofMatches } from '../services/core/auth/person-proof.js';
 import { Hono, type Context } from 'hono';
 import { PageQuerySchema } from '@dorkos/shared/paging';
 import {
-  WifiSignInDecisionSchema,
+  NetworkSignInDecisionSchema,
   type SignedInDevice,
   type SignOutEverywhereElseResult,
-  type WifiSignInRequestList,
+  type NetworkSignInRequestList,
 } from '@dorkos/shared/signed-in-devices';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
@@ -56,12 +56,12 @@ import {
   signOutOtherSessions,
   signOutSession,
 } from '../services/core/auth/sessions/signed-in-devices.js';
-import { setWifiAgentTurns } from '../services/core/auth/sessions/wifi-agent-turns.js';
+import { setNetworkAgentTurns } from '../services/core/auth/sessions/network-agent-turns.js';
 import {
-  approveWifiSignIn,
-  declineWifiSignIn,
-  listWifiSignInRequests,
-} from '../services/core/auth/sessions/wifi-sign-in-requests.js';
+  approveNetworkSignIn,
+  declineNetworkSignIn,
+  listNetworkSignInRequests,
+} from '../services/core/auth/sessions/network-sign-in-requests.js';
 import { passkeyChecked } from '../http/sign-in/passkey-check.js';
 import { classifyRequest } from '../lib/request-classifier.js';
 import { currentServerRole } from '../lib/server-role.js';
@@ -239,10 +239,15 @@ export function createDevicesRoutes(auth: () => Auth | undefined = getAuth): Hon
     if (!sessionId) return notFound();
     // Turning it on needs a fresh passkey check; turning it off only takes power away.
     if (on) {
-      const checked = await passkeyChecked(c, owner, `wifi-runs-agents:${deviceId}`, body.passkey);
+      const checked = await passkeyChecked(
+        c,
+        owner,
+        `network-runs-agents:${deviceId}`,
+        body.passkey
+      );
       if (checked !== true) return checked;
     }
-    if (!setWifiAgentTurns(owner.userId, sessionId, on)) return notFound();
+    if (!setNetworkAgentTurns(owner.userId, sessionId, on)) return notFound();
     recordSignInTrustChange(owner.userId, on ? 'device-runs-agents-on' : 'device-runs-agents-off');
     return c.body(null, 204);
   });
@@ -250,7 +255,7 @@ export function createDevicesRoutes(auth: () => Auth | undefined = getAuth): Hon
   router.get('/sign-in-requests', async (c) => {
     const owner = await ownerAtTheMac(c, false);
     if (owner instanceof Response) return owner;
-    return c.json({ requests: listWifiSignInRequests() } satisfies WifiSignInRequestList);
+    return c.json({ requests: listNetworkSignInRequests() } satisfies NetworkSignInRequestList);
   });
 
   // One door for the owner's answer. Approve needs a fresh passkey check bound to
@@ -260,23 +265,30 @@ export function createDevicesRoutes(auth: () => Auth | undefined = getAuth): Hon
     if (owner instanceof Response) return owner;
     const viewId = c.req.param('id');
     // Strict: a decline carrying a passkey, or any extra key, is refused before anything happens.
-    const parsed = WifiSignInDecisionSchema.safeParse(readJsonBody(c) ?? null);
+    const parsed = NetworkSignInDecisionSchema.safeParse(readJsonBody(c) ?? null);
     if (!parsed.success) return validationProblem(c, parsed.error);
     const body = parsed.data;
     if (body.answer === 'decline') {
-      declineWifiSignIn(viewId);
+      declineNetworkSignIn(viewId);
       return c.body(null, 204);
     }
     const gone = (): Response =>
       problem(c, 'not_found', { detail: 'That request has ended. Ask the device to try again.' });
-    if (!listWifiSignInRequests().some((request) => request.id === viewId && !request.approved)) {
+    if (
+      !listNetworkSignInRequests().some((request) => request.id === viewId && !request.approved)
+    ) {
       return gone();
     }
-    const checked = await passkeyChecked(c, owner, `wifi-sign-in-approve:${viewId}`, body.passkey);
+    const checked = await passkeyChecked(
+      c,
+      owner,
+      `network-sign-in-approve:${viewId}`,
+      body.passkey
+    );
     if (checked !== true) return checked;
-    const approved = approveWifiSignIn(viewId, owner.userId);
+    const approved = approveNetworkSignIn(viewId, owner.userId);
     if (!approved) return gone();
-    recordSignInTrustChange(owner.userId, 'wifi-sign-in-approved');
+    recordSignInTrustChange(owner.userId, 'network-sign-in-approved');
     c.header('Cache-Control', 'no-store');
     return c.json(approved);
   });

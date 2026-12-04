@@ -992,7 +992,7 @@
         }
       ]
     },
-    "services/core/auth/sessions/wifi-turn-ceiling.ts": {
+    "services/core/auth/sessions/network-turn-ceiling.ts": {
       "readOwnerAccount": [
         {
           "class": "c",

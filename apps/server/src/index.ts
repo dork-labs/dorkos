@@ -387,7 +387,7 @@ async function start() {
       // closed live by its switch, into the same front door and upgrade router.
       void lanAccess.attach({
         port: PORT,
-        createServer: () => createFrontDoorServer(frontDoor, { ingress: 'wifi' }),
+        createServer: () => createFrontDoorServer(frontDoor, { ingress: 'lan' }),
         attachUpgrades: (lan) =>
           attachUpgradeRouter(lan, upgradeRoutes, mainRequestAdmission, upgradeGuards),
       });

@@ -7,7 +7,7 @@
  */
 import { createStepUpRoutes } from '../../../../routes/step-up.js';
 import { confirmAuthFixture } from './confirm-write.js';
-import { wifiSignInCookie } from './wifi-test-sign-in.js';
+import { networkSignInCookie } from './network-test-sign-in.js';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -122,7 +122,7 @@ function headersVia(ingress: RequestIngress, cookie: string): Record<string, str
 const USER_AGENT: Partial<Record<RequestIngress, string>> = {
   direct:
     'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36',
-  wifi: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+  lan: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
 };
 
 /**
@@ -132,8 +132,8 @@ const USER_AGENT: Partial<Record<RequestIngress, string>> = {
 async function signInVia(ingress: RequestIngress, browser = true): Promise<string> {
   const userAgent = browser ? USER_AGENT[ingress] : undefined;
   // The network takes no password; a device signs in by code (DOR-4744).
-  if (ingress === 'wifi') {
-    return wifiSignInCookie(getAuth()!, String(headersVia(ingress, '').host ?? ''), userAgent);
+  if (ingress === 'lan') {
+    return networkSignInCookie(getAuth()!, String(headersVia(ingress, '').host ?? ''), userAgent);
   }
   const res = await request(target.server)
     .post('/api/auth/sign-in/email')
@@ -303,7 +303,7 @@ describe('signing out ends what that sign-in had open', () => {
 
   it('lists your own sign-ins without a single token', async () => {
     const here = await signInVia('direct');
-    const phone = await signInVia('wifi');
+    const phone = await signInVia('lan');
     const res = await devices('get', '/sessions', 'direct', here);
     expect(res.status).toBe(200);
     expect(res.body.canSignOutOthers).toBe(true);
@@ -320,9 +320,9 @@ describe('signing out ends what that sign-in had open', () => {
     const current = res.body.sessions.filter((s: { current: boolean }) => s.current);
     expect(current).toHaveLength(1);
     expect(res.body.sessions[0]).toMatchObject({ current: true, route: 'local' });
-    expect(res.body.sessions.map((s: { route: string }) => s.route)).toContain('wifi');
+    expect(res.body.sessions.map((s: { route: string }) => s.route)).toContain('lan');
 
-    const fromPhone = await devices('get', '/sessions', 'wifi', phone);
+    const fromPhone = await devices('get', '/sessions', 'lan', phone);
     expect(fromPhone.status).toBe(200);
     expect(fromPhone.body.canSignOutOthers).toBe(false);
   });
@@ -333,7 +333,7 @@ describe('signing out ends what that sign-in had open', () => {
     db.update(user).set({ createdAt: setUp }).where(eq(user.id, ownerId)).run();
     db.update(session).set({ createdAt: setUp }).where(eq(session.userAgent, '')).run();
     const here = await signInVia('direct');
-    await signInVia('wifi');
+    await signInVia('lan');
     // A sign-in made later with no browser (a script with the password) stays.
     await signInVia('direct', false);
     const noBrowser = () =>
@@ -360,21 +360,21 @@ describe('signing out ends what that sign-in had open', () => {
 
   it('signs out another device only from this computer, and your own from anywhere', async () => {
     const here = await signInVia('direct');
-    const phone = await signInVia('wifi');
-    const tablet = await signInVia('wifi');
-    const phoneStream = await openStream('wifi', phone);
-    const tabletStream = await openStream('wifi', tablet);
-    const tabletId = await idOf(tablet, 'wifi');
+    const phone = await signInVia('lan');
+    const tablet = await signInVia('lan');
+    const phoneStream = await openStream('lan', phone);
+    const tabletStream = await openStream('lan', tablet);
+    const tabletId = await idOf(tablet, 'lan');
 
-    const refused = await devices('delete', `/sessions/${tabletId}`, 'wifi', phone);
+    const refused = await devices('delete', `/sessions/${tabletId}`, 'lan', phone);
     expect(refused.status).toBe(403);
     expect(refused.body.code).toBe('operator_only');
-    expect((await devices('delete', '/sessions', 'wifi', phone)).status).toBe(403);
+    expect((await devices('delete', '/sessions', 'lan', phone)).status).toBe(403);
     expect(tabletStream.closed()).toBe(false);
 
     // Your own, from the network.
-    const phoneId = await idOf(phone, 'wifi');
-    expect((await devices('delete', `/sessions/${phoneId}`, 'wifi', phone)).status).toBe(204);
+    const phoneId = await idOf(phone, 'lan');
+    expect((await devices('delete', `/sessions/${phoneId}`, 'lan', phone)).status).toBe(204);
     await settle();
     expect(phoneStream.closed()).toBe(true);
     expect(tabletStream.closed()).toBe(false);
@@ -401,9 +401,9 @@ describe('signing out ends what that sign-in had open', () => {
 
   it('signs out everywhere else from this computer, keeping this one', async () => {
     const here = await signInVia('direct');
-    const away = await signInVia('wifi');
+    const away = await signInVia('lan');
     const hereStream = await openStream('direct', here);
-    const awayStream = await openStream('wifi', away);
+    const awayStream = await openStream('lan', away);
     const res = await confirmAuthFixture(
       devices('delete', '/sessions', 'direct', here),
       target.server,
@@ -421,8 +421,8 @@ describe('signing out ends what that sign-in had open', () => {
 
   it("closes the others when Better Auth's revoke-other-sessions runs", async () => {
     const here = await signInVia('direct');
-    const away = await signInVia('wifi');
-    const awayStream = await openStream('wifi', away);
+    const away = await signInVia('lan');
+    const awayStream = await openStream('lan', away);
     expect(
       (
         await confirmAuthFixture(
@@ -439,9 +439,9 @@ describe('signing out ends what that sign-in had open', () => {
 
   it('closes every stream after a reset outside this process, within a sweep', async () => {
     const a = await signInVia('direct');
-    const b = await signInVia('wifi');
+    const b = await signInVia('lan');
     const aStream = await openStream('direct', a);
-    const bStream = await openStream('wifi', b);
+    const bStream = await openStream('lan', b);
     // What `dorkos auth reset-password` does: delete the rows directly.
     db.delete(session).where(eq(session.userId, ownerId)).run();
     expect(aStream.closed()).toBe(false);

@@ -96,6 +96,15 @@ Decided with Security and the architect on DOR-5594 and DOR-5595. It lands with 
 
 Terminology (2026-12-01): this record says Wi-Fi; the product now says network, since the same listener carries wired and VPN (Tailscale) devices (DOR-5135). A later change renames the code names.
 
+Names (2026-12-02, DOR-5598): the code names above now say network. The text above keeps the old ones, so read them this way:
+
+- `isFromWifi` is `isFromNetwork`; `matchWifiRefusedRoute` and `WIFI_REFUSED_ROUTES` are `matchNetworkRefusedRoute` and `NETWORK_REFUSED_ROUTES`, in `services/core/auth/sessions/network-level.ts`.
+- The request facts `fromWifi`, `wifiTurnHeld` and `heldWifiOwner` are `fromNetwork`, `networkTurnHeld` and `heldNetworkOwner`.
+- `routes/capability-wifi.ts` and `mountRefusesWifi` are `routes/capability-network.ts` and `mountRefusesNetwork`; `CapabilityWifiMode` and `WIFI_MODE_CAPABILITY_IDS` are `CapabilityNetworkMode` and `NETWORK_MODE_CAPABILITY_IDS`.
+- `services/core/auth/sessions/wifi-raise-guard.ts` is `network-raise-guard.ts`; `wifi-reach-proofs.ts` and `wifi-reach-census.test.ts` are `network-reach-proofs.ts` and `network-reach-census.test.ts`.
+- The capability's network mode field, `wifi`, is `network`, with the same three values. The server reads it and never sends it.
+- `http/hand-routes/wifi-reach.baseline.json` is `network-reach.baseline.json`, its rows unchanged.
+
 ## Consequences
 
 ### Positive

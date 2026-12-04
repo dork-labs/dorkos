@@ -49,8 +49,7 @@ export type RequestKind = 'this-computer' | 'other-device' | 'relayed' | 'hub' |
  * (ADR 261015-125850 rule 5). `network` is any other way: a non-loopback bind,
  * a Docker port, or a proxy.
  */
-export type RequestRoute =
-  'local' | 'wifi' | 'own-tunnel' | 'managed' | 'relay' | 'hub' | 'network';
+export type RequestRoute = 'local' | 'lan' | 'own-tunnel' | 'managed' | 'relay' | 'hub' | 'network';
 
 /** The first rule that made a request `other-device`. */
 export type OtherDeviceReason =

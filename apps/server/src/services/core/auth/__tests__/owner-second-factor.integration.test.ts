@@ -895,7 +895,7 @@ describe('with a passkey set up', () => {
   });
 
   it('is never offered over the network', async () => {
-    const res = await post('/api/owner-sign-in/passkey/options', 'wifi').send({});
+    const res = await post('/api/owner-sign-in/passkey/options', 'lan').send({});
     expect(res.status).toBe(404);
   });
 
@@ -903,7 +903,7 @@ describe('with a passkey set up', () => {
     const asked = await post('/api/owner-sign-in/passkey/options', 'direct').send({});
     expect(asked.status).toBe(200);
     const proof = key.assert({ challenge: asked.body.options.challenge });
-    const res = await post('/api/owner-sign-in/passkey/finish', 'wifi').send({
+    const res = await post('/api/owner-sign-in/passkey/finish', 'lan').send({
       response: {
         id: proof.credentialId,
         rawId: proof.credentialId,

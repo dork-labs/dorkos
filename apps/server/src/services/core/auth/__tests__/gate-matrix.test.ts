@@ -84,7 +84,11 @@ import { requestSessionRoute, SESSION_ROUTES } from '../sessions/session-route.j
 import { decideMcpAuth } from '../../../../middleware/mcp-auth.js';
 import { authorizeStreamUpgrade } from '../../streams/stream-upgrade-auth.js';
 import { markIngress, type IngressKind } from '../../remote/ingress-mark.js';
-import { NOT_FROM_WIFI, refuseUpgradeFromWifi, wifiLevelRefusal } from '../sessions/wifi-level.js';
+import {
+  NOT_FROM_NETWORK,
+  refuseUpgradeFromNetwork,
+  networkLevelRefusal,
+} from '../sessions/network-level.js';
 import type { RequestFacts } from '../../../../http/request-facts.js';
 import '../../../../startup/__tests__/wire-person-gate.js';
 
@@ -113,7 +117,7 @@ const CALLERS: CallerKind[] = [
   {
     name: 'Wi-Fi',
     atThisComputer: false,
-    facts: { headers: { host: '192.168.1.20:4243' }, peerAddress: '192.168.1.31', ingress: 'wifi' },
+    facts: { headers: { host: '192.168.1.20:4243' }, peerAddress: '192.168.1.31', ingress: 'lan' },
     expected: () => 'credential',
   },
   {
@@ -298,7 +302,7 @@ describe('who counts as at this computer', () => {
 
   it('never counts a tunnel, the network, managed or relayed request, even under the container flag', () => {
     posture.insecureBind = true;
-    for (const ingress of ['wifi', 'own-tunnel', 'managed', 'relay'] as const) {
+    for (const ingress of ['lan', 'own-tunnel', 'managed', 'relay'] as const) {
       expect(
         isAtThisComputer({ headers: LOCAL_HEADERS, peerAddress: '127.0.0.1', ingress }),
         ingress
@@ -439,7 +443,7 @@ describe("a container's published port, as the Remote Access switch and API keys
  * every caller kind. Only the network caller is refused, and only by the network
  * level; every other caller's answer is the gate's, unchanged above.
  */
-const WIFI_REFUSED_SURFACES: readonly [string, string, string][] = [
+const NETWORK_REFUSED_SURFACES: readonly [string, string, string][] = [
   ['terminal (HTTP)', 'POST', '/api/terminal'],
   ['file write', 'PUT', '/api/files/content'],
   ['API key', 'POST', '/api/auth/api-key/create'],
@@ -458,16 +462,16 @@ describe('the network level: every refused surface × every caller kind', () => 
   });
 
   const rows = CALLERS.flatMap((caller) =>
-    WIFI_REFUSED_SURFACES.map(
+    NETWORK_REFUSED_SURFACES.map(
       ([surface, method, path]) => [`${caller.name}, ${surface}`, caller, method, path] as const
     )
   );
 
   it.each(rows)('%s', (_label, caller, method, path) => {
     posture.insecureBind = caller.insecureBind === true;
-    const refusal = wifiLevelRefusal({ method, paths: [path], facts: caller.facts });
+    const refusal = networkLevelRefusal({ method, paths: [path], facts: caller.facts });
     if (caller.name === 'Wi-Fi')
-      expect(refusal).toMatchObject({ status: 403, code: NOT_FROM_WIFI });
+      expect(refusal).toMatchObject({ status: 403, code: NOT_FROM_NETWORK });
     else expect(refusal).toBe(undefined);
   });
 
@@ -477,19 +481,19 @@ describe('the network level: every refused surface × every caller kind', () => 
       posture.insecureBind = caller.insecureBind === true;
       const req = upgradeRequest(caller.facts) as IncomingMessage & { url: string };
       req.url = '/api/terminal/t1/socket';
-      const refusal = refuseUpgradeFromWifi(req, '/api/terminal/t1/socket');
+      const refusal = refuseUpgradeFromNetwork(req, '/api/terminal/t1/socket');
       expect(refusal !== undefined).toBe(caller.name === 'Wi-Fi');
     }
   );
 
   it('keeps chat and its streams for a network sign-in', () => {
-    const wifi = CALLERS.find((caller) => caller.name === 'Wi-Fi')!.facts;
+    const network = CALLERS.find((caller) => caller.name === 'Wi-Fi')!.facts;
     for (const [method, path] of [
       ['POST', '/api/sessions/s1/messages'],
       ['GET', '/api/sessions/s1/events'],
       ['POST', '/api/approvals/a1/decide'],
     ] as const) {
-      expect(wifiLevelRefusal({ method, paths: [path], facts: wifi })).toBe(undefined);
+      expect(networkLevelRefusal({ method, paths: [path], facts: network })).toBe(undefined);
     }
   });
 });

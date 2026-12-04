@@ -571,7 +571,7 @@ async function main(argv: string[]): Promise<number> {
   const root = resolve(value('--root') ?? process.cwd());
   const counts = measure(root);
   // Loaded here, never at the top: see "imports nothing relative" above.
-  const { compare, describe, raisedAgainst, seedableRules } =
+  const { compare, describe, raisedAgainst, renamesSince, seedableRules } =
     await import('./design-tokens/compare.ts');
 
   if (argv.includes('--init')) {
@@ -606,7 +606,7 @@ async function main(argv: string[]): Promise<number> {
     findings.push(...rules.findings);
     if (before) {
       const seedable = seedableRules(RULES, rules.baseIds);
-      findings.push(...raisedAgainst(baseline, before, seedable, counts));
+      findings.push(...raisedAgainst(baseline, before, seedable, counts, renamesSince(root, base)));
     }
   }
 

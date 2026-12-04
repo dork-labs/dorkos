@@ -163,7 +163,7 @@ describe('watch-only browser viewer', () => {
     ['person_only', 'Sign in to DorkOS as its owner to watch.'],
     ['owner_only', 'Sign in to DorkOS as its owner to watch.'],
     ['operator_only', 'Open DorkOS on your computer to watch.'],
-    ['not_from_wifi', 'Open DorkOS on your computer to watch.'],
+    ['not_from_network', 'Open DorkOS on your computer to watch.'],
     ['temporarily_unavailable', 'The live view stopped.'],
   ])('explains %s without hiding the recovery action', async (code, message) => {
     const f = fixture();

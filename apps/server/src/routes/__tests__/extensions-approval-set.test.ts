@@ -135,12 +135,12 @@ describe('POST /api/extensions/approve-set, part-way', () => {
         { path: '/api/extensions', routes },
         {
           before: async (c, next) => {
-            markIngress(c.env.incoming, 'wifi');
+            markIngress(c.env.incoming, 'lan');
             c.set('user', {
               userId: 'owner',
               credential: 'cookie',
               sessionId: 'phone',
-              route: 'wifi',
+              route: 'lan',
             });
             await next();
           },
@@ -154,7 +154,7 @@ describe('POST /api/extensions/approve-set, part-way', () => {
     expect(response.status).toBe(403);
     expect(response.headers['content-type']).toBe('application/problem+json');
     expect(response.body).toMatchObject({
-      code: 'not_from_wifi',
+      code: 'not_from_network',
       detail: 'Answer at your computer or over Remote Access.',
     });
     expect(approveExtensionSet).not.toHaveBeenCalled();

@@ -21,7 +21,7 @@
  * Taking back a mini app's yes and turning one app on or off for one chat
  * answered a network sign-in on the hand routes, behind the same bar, so each
  * declares `handler-rules` with no rule of its own
- * (`http/hand-routes/wifi-reach.baseline.json`). Undoing an agent's access
+ * (`http/hand-routes/network-reach.baseline.json`). Undoing an agent's access
  * change and turning writes back on wait for "Confirm it's you" on their own
  * terms, so they stay hand routes.
  *
@@ -240,7 +240,7 @@ export const revokeMiniAppAccessCapability = defineCapability({
       ...OWNER_BAR,
     },
   },
-  wifi: 'handler-rules',
+  network: 'handler-rules',
   httpErrors: { 404: { description: '`not_found`: no live yes under that id.' } },
   invoke: async (deps, { approvalId }, context) => {
     ownerOf(context);
@@ -281,7 +281,7 @@ export const setChatConnectionCapability = defineCapability({
       ...OWNER_BAR,
     },
   },
-  wifi: 'handler-rules',
+  network: 'handler-rules',
   httpErrors: {
     404: { description: 'The chat is gone, or the agent was not given that app account-wide.' },
     409: {

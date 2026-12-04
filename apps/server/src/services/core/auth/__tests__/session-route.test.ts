@@ -9,25 +9,25 @@ import {
   sessionMaxSeconds,
   sessionRouteOf,
   sessionWorksOn,
-  WIFI_SESSION_IDLE_SECONDS,
-  WIFI_SESSION_MAX_SECONDS,
+  NETWORK_SESSION_IDLE_SECONDS,
+  NETWORK_SESSION_MAX_SECONDS,
   withoutSessionCookies,
 } from '../sessions/session-route.js';
 
 const NOW = Date.parse('2026-10-17T12:00:00Z');
-const WEEK = WIFI_SESSION_MAX_SECONDS * 1000;
+const WEEK = NETWORK_SESSION_MAX_SECONDS * 1000;
 
 describe('sessionWorksOn', () => {
   it('holds a session to its own route', () => {
     expect(sessionWorksOn({ route: 'tunnel', createdAt: new Date(NOW) }, 'tunnel', NOW)).toBe(true);
-    expect(sessionWorksOn({ route: 'tunnel', createdAt: new Date(NOW) }, 'wifi', NOW)).toBe(false);
+    expect(sessionWorksOn({ route: 'tunnel', createdAt: new Date(NOW) }, 'lan', NOW)).toBe(false);
     expect(sessionWorksOn({ route: 'hub', createdAt: new Date(NOW) }, 'hub', NOW)).toBe(true);
   });
 
   it('keeps a session with no route to this computer', () => {
     expect(sessionWorksOn({ route: null }, 'local', NOW)).toBe(true);
     expect(sessionWorksOn({}, 'local', NOW)).toBe(true);
-    expect(sessionWorksOn({ route: null }, 'wifi', NOW)).toBe(false);
+    expect(sessionWorksOn({ route: null }, 'lan', NOW)).toBe(false);
     expect(sessionWorksOn({ route: null }, 'hub', NOW)).toBe(false);
   });
 
@@ -40,28 +40,28 @@ describe('sessionWorksOn', () => {
     const inUse = new Date(NOW);
     expect(
       sessionWorksOn(
-        { route: 'wifi', createdAt: new Date(NOW - WEEK), lastActiveAt: inUse },
-        'wifi',
+        { route: 'lan', createdAt: new Date(NOW - WEEK), lastActiveAt: inUse },
+        'lan',
         NOW
       )
     ).toBe(true);
     expect(
       sessionWorksOn(
-        { route: 'wifi', createdAt: new Date(NOW - WEEK - 1), lastActiveAt: inUse },
-        'wifi',
+        { route: 'lan', createdAt: new Date(NOW - WEEK - 1), lastActiveAt: inUse },
+        'lan',
         NOW
       )
     ).toBe(false);
-    expect(sessionWorksOn({ route: 'wifi' }, 'wifi', NOW)).toBe(false);
+    expect(sessionWorksOn({ route: 'lan' }, 'lan', NOW)).toBe(false);
   });
 
   it('ends a network session left unused for 12 hours (DOR-4744)', () => {
-    const idle = WIFI_SESSION_IDLE_SECONDS * 1000;
+    const idle = NETWORK_SESSION_IDLE_SECONDS * 1000;
     const signedIn = new Date(NOW - 2 * idle);
     const used = (ago: number) =>
       sessionWorksOn(
-        { route: 'wifi', createdAt: signedIn, lastActiveAt: new Date(NOW - ago) },
-        'wifi',
+        { route: 'lan', createdAt: signedIn, lastActiveAt: new Date(NOW - ago) },
+        'lan',
         NOW
       );
     expect(used(idle)).toBe(true);
@@ -71,7 +71,7 @@ describe('sessionWorksOn', () => {
   it('ends a network session with no use time, however new (DOR-4744)', () => {
     for (const lastActiveAt of [null, undefined]) {
       expect(
-        sessionWorksOn({ route: 'wifi', createdAt: new Date(NOW), lastActiveAt }, 'wifi', NOW)
+        sessionWorksOn({ route: 'lan', createdAt: new Date(NOW), lastActiveAt }, 'lan', NOW)
       ).toBe(false);
     }
   });
@@ -89,15 +89,15 @@ describe('sessionWorksOn', () => {
   it('a recent use never stretches a network session past 7 days', () => {
     expect(
       sessionWorksOn(
-        { route: 'wifi', createdAt: new Date(NOW - WEEK - 1), lastActiveAt: new Date(NOW) },
-        'wifi',
+        { route: 'lan', createdAt: new Date(NOW - WEEK - 1), lastActiveAt: new Date(NOW) },
+        'lan',
         NOW
       )
     ).toBe(false);
   });
 
   it('puts no idle limit on other routes', () => {
-    const longAgo = new Date(NOW - 2 * WIFI_SESSION_IDLE_SECONDS * 1000);
+    const longAgo = new Date(NOW - 2 * NETWORK_SESSION_IDLE_SECONDS * 1000);
     for (const route of ['tunnel', 'managed', 'local'] as const) {
       expect(sessionWorksOn({ route, createdAt: longAgo, lastActiveAt: longAgo }, route, NOW)).toBe(
         true

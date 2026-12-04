@@ -213,7 +213,7 @@ describe('computer routes from the network', () => {
     const config = UserConfigSchema.parse({ version: 1 });
     vi.mocked(configManager.get).mockImplementation((key) => config[key] as never);
   });
-  const cells = (['wifi', 'own-tunnel', 'managed'] as const).flatMap((via) =>
+  const cells = (['lan', 'own-tunnel', 'managed'] as const).flatMap((via) =>
     (['input', 'frame'] as const).map((route) => ({ via, route }))
   );
 

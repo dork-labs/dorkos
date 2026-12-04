@@ -16,10 +16,10 @@
 import { clearsTheAgentBar } from '../../lib/caller-authority.js';
 import { isInstallOwner } from '../core/auth/install-owner.js';
 import {
-  isOwnerSignInOnWifi,
-  wifiTurnHeld,
-  type WifiTurnFacts,
-} from '../core/auth/sessions/wifi-turn-ceiling.js';
+  isOwnerSignInOnNetwork,
+  networkTurnHeld,
+  type NetworkTurnFacts,
+} from '../core/auth/sessions/network-turn-ceiling.js';
 import { presentsAgentIdentity } from '../../lib/http/agent-identity-header.js';
 
 /** The verified identity a caller presented, as the capability context and request facts carry it. */
@@ -54,16 +54,16 @@ export function callerAgentId(
  * Whether a request proves the owner in person: no agent identity, no approval token, the
  * owner's own session cookie (the sign-in, or the step-up that leaves the same cookie), and not
  * a network request the network hold holds. From the network only a sign-in the owner let run agents
- * proves the person, the same rule every path that starts a turn asks (`wifiTurnHeld`).
+ * proves the person, the same rule every path that starts a turn asks (`networkTurnHeld`).
  *
  * @param facts - The request's facts.
  */
 export function personProof(
-  facts: Parameters<typeof clearsTheAgentBar>[0] & WifiTurnFacts
+  facts: Parameters<typeof clearsTheAgentBar>[0] & NetworkTurnFacts
 ): boolean {
   if (presentsAgentIdentity(facts)) return false;
   if (!clearsTheAgentBar(facts)) return false;
-  if (wifiTurnHeld(facts)) return false;
+  if (networkTurnHeld(facts)) return false;
   return facts.user?.credential === 'cookie' && isInstallOwner(facts.user);
 }
 
@@ -72,7 +72,7 @@ export function personProof(
  * Security's option 1): their cookie, from the app's own page, on a device not let run agents.
  * It never proves the person ({@link personProof} stays false), so it mints no `person`
  * authority. The capability mount hands it to a `person-held` capability as a request fact
- * (`context.request.heldWifiOwner`), and a person's to-do writes treat it as an unproven person
+ * (`context.request.heldNetworkOwner`), and a person's to-do writes treat it as an unproven person
  * with the no-owner allowance: it may also finish, reopen, note or reorder a to-do assigned to the
  * person (`todo-policy`). It may make a to-do for the person, at the lowest power, but never give
  * an agent work: a to-do for an agent, or a change or answer on an agent's promise, is refused
@@ -80,9 +80,9 @@ export function personProof(
  *
  * @param facts - The request's facts.
  */
-export function heldWifiOwner(
-  facts: Parameters<typeof clearsTheAgentBar>[0] & WifiTurnFacts
+export function heldNetworkOwner(
+  facts: Parameters<typeof clearsTheAgentBar>[0] & NetworkTurnFacts
 ): boolean {
   if (!clearsTheAgentBar(facts)) return false;
-  return wifiTurnHeld(facts) && isOwnerSignInOnWifi(facts);
+  return networkTurnHeld(facts) && isOwnerSignInOnNetwork(facts);
 }

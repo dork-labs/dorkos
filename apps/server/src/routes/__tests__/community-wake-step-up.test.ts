@@ -103,7 +103,7 @@ describe('who can reach and wake your agents in a space waits for the owner', ()
 
   it('keeps connecting from the network refused, with nothing held', async () => {
     const res = await owner
-      .call('post', '/api/community-connections', 'wifi')
+      .call('post', '/api/community-connections', 'lan')
       .send({ url: 'https://northwind.example.test', installName: 'Northwind desk' });
     expect(res.status).toBe(403);
     expect(res.body.heldActionId).toBeUndefined();

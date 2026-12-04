@@ -81,7 +81,7 @@ describe('scheduled task credits confirmation', () => {
     }
   );
   it('refuses the network and program credentials before holding', async () => {
-    for (const via of ['wifi', 'own-tunnel'] as const) {
+    for (const via of ['lan', 'own-tunnel'] as const) {
       const request = owner.call('post', '/api/tasks', via);
       if (via === 'own-tunnel') {
         const held = await owner

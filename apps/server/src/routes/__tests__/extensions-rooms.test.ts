@@ -70,7 +70,7 @@ import {
 import { AuditLog } from '../../services/audit/audit-log.js';
 import { AccountIds } from '../../services/audit/account-ids.js';
 import { initAuditTrail, resetAuditTrail } from '../../services/audit/audit-trail.js';
-import { matchWifiRefusedRoute } from '../../services/core/auth/sessions/wifi-level.js';
+import { matchNetworkRefusedRoute } from '../../services/core/auth/sessions/network-level.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import type { RoomTurnRequest } from '../../services/rooms/room-turn-port.js';
 import { setEntryMarksStore } from '../../services/core/turn-power/turn-levels.js';
@@ -199,7 +199,7 @@ beforeEach(async () => {
       {
         before: async (c, next) => {
           if (signedInUser) c.set('user', signedInUser as never);
-          if (c.req.header('x-test-via') === 'wifi') markIngress(c.env.incoming, 'wifi');
+          if (c.req.header('x-test-via') === 'lan') markIngress(c.env.incoming, 'lan');
           await next();
         },
       }
@@ -357,18 +357,18 @@ describe('replying as the person', () => {
     // The network always asks for a password: a signed-in person who is in the room,
     // on a thread started after they joined.
     state.authEnabled = true;
-    signedInUser = { userId: 'acct-wifi', credential: 'cookie' };
-    const member = service.authorRegistry.human('acct-wifi').id;
+    signedInUser = { userId: 'acct-network', credential: 'cookie' };
+    const member = service.authorRegistry.human('acct-network').id;
     service.addMember(roomId, viewerOf(service, personId), { authorId: member });
     const thread = postAs(service, roomId, { authorId: anaId, text: 'Wed post' }).id;
-    const wifi = await request(server)
+    const sent = await request(server)
       .post(`${base(roomId, thread)}/replies`)
       .set(APP)
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .send({ text: 'from the phone' });
-    expect(wifi.status).toBe(201);
-    expect(heldOf(wifi.body.id)).toBe(true);
-    expect(createEntryMarksStore(db).read(roomId, wifi.body.id)).toMatchObject({ outsider: true });
+    expect(sent.status).toBe(201);
+    expect(heldOf(sent.body.id)).toBe(true);
+    expect(createEntryMarksStore(db).read(roomId, sent.body.id)).toMatchObject({ outsider: true });
 
     const here = await request(server)
       .post(`${base(roomId, thread)}/replies`)
@@ -621,13 +621,13 @@ describe('choosing rooms', () => {
 
   it('is on the network refused list, so rooms are picked only at the computer', () => {
     expect(
-      matchWifiRefusedRoute('PUT', ['/api/extensions/social/room-access'], false)
+      matchNetworkRefusedRoute('PUT', ['/api/extensions/social/room-access'], false)
     ).toMatchObject({ surface: 'host' });
     // Reading the choice, replying and marking read stay allowed on the network.
     expect(
-      matchWifiRefusedRoute('GET', ['/api/extensions/social/room-access'], false)
+      matchNetworkRefusedRoute('GET', ['/api/extensions/social/room-access'], false)
     ).toBeUndefined();
-    expect(matchWifiRefusedRoute('POST', [`${base()}/replies`], false)).toBeUndefined();
+    expect(matchNetworkRefusedRoute('POST', [`${base()}/replies`], false)).toBeUndefined();
   });
 
   it('lists and counts only the rooms picked for it, never all of the person’s', async () => {

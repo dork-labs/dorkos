@@ -37,7 +37,7 @@ vi.mock('../../runtime-registry.js', () => ({
   },
 }));
 // The request is not from the network: only the agent's own turn can carry a hold.
-vi.mock('../../auth/sessions/wifi-turn-ceiling.js', () => ({ wifiTurnCeiling: () => ({}) }));
+vi.mock('../../auth/sessions/network-turn-ceiling.js', () => ({ networkTurnCeiling: () => ({}) }));
 vi.mock('../../auth/index.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../auth/index.js')>()),
   readOwnerAccount: () => null,
