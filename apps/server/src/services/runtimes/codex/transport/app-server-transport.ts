@@ -93,7 +93,7 @@ import type {
   CodexTurnTools,
 } from './codex-transport.js';
 import { prepareCodexFilePolicy } from './prepare-file-policy.js';
-import { acquireCodexProcess } from './acquire-codex-process.js';
+import { acquireCodexProcess, personalProcessCurrent } from './acquire-codex-process.js';
 import { failedCompaction, failedSetup, failedStart } from './app-server-turn-failures.js';
 import { threadKeyTurn } from './thread-key-turn.js';
 import { RUNTIME_STOP_ACK_TIMEOUT_MS } from '../../shared/timing/stop-ack.js';
@@ -256,7 +256,9 @@ export class AppServerCodexTransport implements CodexTransport {
   /** Relay keys per credits process, revoked when it stops. */
   private readonly relayKeys = new Map<string, { baseUrl: string; key: string }>();
   /** Personal model selection and reporting, independent of turn routing. */
-  private readonly launchModels = new CodexLaunchModels();
+  private readonly launchModels = new CodexLaunchModels((p) =>
+    personalProcessCurrent(p, this.options)
+  );
   /** Config warnings to say once, per process, in its next turn. */
   private readonly pendingWarnings = new Map<string, string[]>();
   private readonly watched = new WeakSet<CodexAppServerProcess>();
@@ -514,6 +516,8 @@ export class AppServerCodexTransport implements CodexTransport {
           this.requests.cancelSession(sessionId);
           this.trackLeftovers(request, process, loaded.threadId, mapper, notification);
         }
+        if (bound && !turn.abandoned)
+          modelChoice.observe(notification, loaded.threadId, sink.turnId);
         queue.push(mapper.map(notification));
         if (mapper.isFinished) queue.end();
       },
@@ -555,10 +559,7 @@ export class AppServerCodexTransport implements CodexTransport {
 
     try {
       const modelError = yield* modelChoice.report();
-      if (modelError) {
-        yield* finish(mapper.closeQuietly(modelError));
-        return;
-      }
+      if (modelError) return yield* finish(mapper.closeQuietly(modelError));
       if (loaded.notice) yield loaded.notice;
       for (const message of this.takeWarnings(process)) {
         yield { type: 'system_status', data: { message } };
@@ -566,10 +567,7 @@ export class AppServerCodexTransport implements CodexTransport {
       keyTurn.attach();
       // Its commands count in the machine's line while they run (DOR-4743).
       channel.open(this.heavyAsks.running.watch(sink, turn));
-      if (request.signal.aborted) {
-        yield* finish(mapper.closeQuietly());
-        return;
-      }
+      if (request.signal.aborted) return yield* finish(mapper.closeQuietly());
       if (mode === 'compact') {
         yield* this.startCompaction(process, loaded.threadId, turn, mapper, queue, adoption, early);
         return;
@@ -577,11 +575,10 @@ export class AppServerCodexTransport implements CodexTransport {
       request.onToolEvents?.(turn.deliver);
       let turnId: string;
       try {
-        const result = await process.client.request(
-          'turn/start',
-          codexTurnParams(request, loaded.threadId, loaded.modelNote)
-        );
-        turnId = result.turn.id;
+        const params = codexTurnParams(request, loaded.threadId, loaded.modelNote);
+        const refusal = modelChoice.begin();
+        if (refusal) return yield* finish(mapper.closeQuietly(refusal));
+        turnId = (await process.client.request('turn/start', params)).turn.id;
       } catch (err) {
         yield* finish(failedStart(mapper, err));
         return;
@@ -1271,6 +1268,8 @@ export class AppServerCodexTransport implements CodexTransport {
   ): void {
     const params = notification.params as Record<string, unknown> | undefined;
     switch (notification.method) {
+      case 'account/updated':
+        return this.launchModels.accountChanged(process);
       case 'account/rateLimits/updated':
         if (this.rateLimits.has(process.key)) {
           this.rateLimits.set(

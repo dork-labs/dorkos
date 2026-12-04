@@ -341,10 +341,8 @@ export interface SessionSettingsPort {
   /**
    * Persist (UPSERT) the provided settings fields for a session.
    *
-   * Settings only: this write stores what the person chose and asserts nothing
-   * about the session itself. A session whose first message has not been sent
-   * has no runtime yet, and a settings change is not what decides one — the
-   * first turn is (ADR-0255, DOR-812).
+   * Settings record the person's preferences. The first turn decides the
+   * runtime even when settings were saved earlier (ADR-0255, DOR-812).
    */
   saveSessionSettings(sessionId: string, settings: SessionSettings): Promise<void>;
   /** Capture an existing Codex/unbound row for a later model-only conditional save. */
@@ -352,6 +350,8 @@ export interface SessionSettingsPort {
     | {
         readonly model: string | null;
         replaceIfCurrent(model: string): boolean;
+        /** Commit an owned attempt. Only its attributed reply can use the returned callback. */
+        attempt?(): (() => void) | undefined;
       }
     | undefined;
   /**
