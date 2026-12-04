@@ -24,10 +24,10 @@ import { openedChatToolWarnings } from '../services/session/launch/session-tool-
 import { ForkSessionRequestSchema } from '@dorkos/shared/schemas';
 import type { InterruptReceipt } from '@dorkos/shared/types';
 import type { MeshCore } from '@dorkos/mesh';
-import { getChatMessageService } from '../services/session/chat-messages/chat-message-current.js';
+import { getChatMessageService } from '../services/conversations/chat-messages/chat-message-current.js';
 import type { ChatActivityResponse } from '@dorkos/shared/chat-messages';
-import { stampHistory } from '../services/session/chat-messages/chat-message-stamps.js';
-import * as historyWindow from '../services/session/chat-messages/screen/history-window.js';
+import { stampHistory } from '../services/conversations/chat-messages/chat-message-stamps.js';
+import * as historyWindow from '../services/conversations/chat-messages/screen/history-window.js';
 import { filterKickoffHistory } from '@dorkos/shared/kickoff';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody, sendProblem, validationProblem } from '@dorkos/http-kit';
@@ -80,12 +80,12 @@ import { registerSessionQueueRoutes } from './session-queue-handler.js';
 import { sessionEventsHandler } from './session-events-handler.js';
 import { guardSessionParam } from './session-read-guard.js';
 import { getComputerTurnPort } from '../services/session/turn-port/computer-face.js';
-import { getChatMessageStore } from '../services/session/chat-messages/chat-message-store.js';
+import { getChatMessageStore } from '../services/conversations/chat-messages/chat-message-store.js';
 import {
   canonicalChatId,
   emitChatActivity,
-} from '../services/session/chat-messages/chat-message-wiring.js';
-import { recordBackgroundStop } from '../services/session/chat-messages/stops/background-stop-record.js';
+} from '../services/conversations/chat-messages/chat-message-wiring.js';
+import { recordBackgroundStop } from '../services/conversations/chat-messages/stops/background-stop-record.js';
 import { mountWindowSignalRoutes } from './session-touch-handler.js';
 import { mountSessionListRoutes } from './session-lists.js';
 import { sessionCommandIntentHandler } from './session-command-intent-handler.js';

@@ -64,13 +64,13 @@ describe('the turn port ratchet', { timeout: LINT_TIMEOUT_MS }, () => {
 
   it('lets a space-side domain reach the turn port, chat messages and its own folders', async () => {
     // Purpose: fails if the rule matched text instead of resolving paths: `tasks/session/` and
-    // `session/chat-messages/` are not turn code.
+    // `conversations/chat-messages/` are not turn code.
     expect(
       await boundary(
         'src/services/extensions/scratch-example.ts',
         [
           "import { turnPort } from '../runs/index.js';",
-          "import { defuseMarkers } from '../session/chat-messages/chat-message-fence.js';",
+          "import { defuseMarkers } from '../conversations/chat-messages/chat-message-fence.js';",
         ].join('\n')
       )
     ).toEqual([]);

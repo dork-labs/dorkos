@@ -15,7 +15,7 @@ import type { RoomService } from '../rooms/room-service.js';
 import { authorRoomViewer } from '../core/member-checks/member-gate.js';
 import { deliverNotifyDm, type NotifyDmDeps } from '../relay/notify-dm.js';
 import { deliverOverRelay, type RelayChannelDeps } from '../notifications/channels/relay.js';
-import { getChatMessageService } from '../session/chat-messages/chat-message-current.js';
+import { getChatMessageService } from '../conversations/chat-messages/chat-message-current.js';
 import type { BeatAgent } from './beat-runner.js';
 import type { RecipientCheck } from './heartbeat-capabilities.js';
 import { noteBeatRoomPost } from './event-wakes.js';

@@ -15,7 +15,7 @@ import {
   type RoomSeatBirthWriteContext,
   type SessionBirthWriteContext,
 } from '../../core/runtime-seam/session-birth-write.js';
-import type { FreshDmBirth } from '../chat-messages/sending/chat-message-birth.js';
+import type { FreshDmBirth } from '../../conversations/chat-messages/sending/chat-message-birth.js';
 import { getChatLinkStore } from '../fleet/chat-link-store.js';
 import { recordedAgentOf } from './session-tool-warnings.js';
 import {

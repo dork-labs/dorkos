@@ -554,10 +554,10 @@
       "guide": "program-claims.md",
       "description": "Claims held by a program (a per-user API key) from a session outside DorkOS: getting a key, the three doors, the `program` caller bar, claim spaces, lapse and history",
       "patterns": [
-        "services/session/claims/program-claim",
+        "services/conversations/claims/program-claim",
         "context/program-bar",
         "schema/session/work-program-claims",
-        "services/session/claims/claim-others"
+        "services/conversations/claims/claim-others"
       ]
     },
     {
@@ -1070,7 +1070,7 @@
       "doc": "docs/guides/spin-off-chats.mdx",
       "description": "Spin-off chats: starting one, who sent a message, report-back, stopping one, helpers vs spin-offs",
       "patterns": [
-        "services/session/chat-messages/",
+        "services/conversations/chat-messages/",
         "packages/operating-skills/"
       ]
     },

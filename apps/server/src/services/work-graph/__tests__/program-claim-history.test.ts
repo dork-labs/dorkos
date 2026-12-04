@@ -16,8 +16,11 @@ import { AccountIds } from '../../audit/account-ids.js';
 import { liveProgramIds } from '../../core/auth/programs/program-store.js';
 import { wireClaimLinks } from '../../../startup/steps/work-graph.js';
 import { installWorkLinkStore, uninstallWorkLinkStore } from '../index.js';
-import { ProgramClaimService } from '../../session/claims/program-claim-service.js';
-import { CLAIM_IDLE_LIMIT_MS, WorkClaimService } from '../../session/claims/work-claim-service.js';
+import { ProgramClaimService } from '../../conversations/claims/program-claim-service.js';
+import {
+  CLAIM_IDLE_LIMIT_MS,
+  WorkClaimService,
+} from '../../conversations/claims/work-claim-service.js';
 
 const TICKET = { kind: 'ticket', id: 'DOR-1234' } as const;
 /** Two programs of one owner, and one of another account. */

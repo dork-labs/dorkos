@@ -29,7 +29,7 @@ import type { createAgentWorkspace } from '../../agent-creator.js';
 import type {
   SessionStartHandler,
   SessionStartCallerResolver,
-} from '../../../session/chat-messages/spin-off/session-tools.js';
+} from '../../../conversations/chat-messages/spin-off/session-tools.js';
 import type { UsageBreakdownReach } from './usage-breakdown-tool.js';
 
 /** The helpers the core tools call in other domains. */

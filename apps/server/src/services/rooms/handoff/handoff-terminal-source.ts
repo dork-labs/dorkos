@@ -15,13 +15,13 @@ import {
 } from '@dorkos/db';
 import { stableStringify } from '@dorkos/shared/capabilities';
 import { defuseUntrustedPrompt } from '@dorkos/shared/untrusted-text';
-import { isChatSendable } from '../../session/chat-messages/chat-target.js';
+import { isChatSendable } from '../../conversations/chat-messages/chat-target.js';
 import {
   PrivateSessionMessageRefusalError,
   type PrivateSessionMessageSourceAdapter,
   type PrivateSessionMessageSourceRef,
   type PreparedPrivateSessionMessage,
-} from '../../session/private-messages/acceptance.js';
+} from '../../conversations/private-messages/acceptance.js';
 import { decodeHandoffEnvelope, joinHandoffCurrentCarry } from './handoff-envelope.js';
 import { captureAdmissionRecipient } from './outbox/admission-recipient.js';
 import { HandoffOutboxStore, decodeSavedHandoffScope } from './outbox/handoff-outbox-store.js';

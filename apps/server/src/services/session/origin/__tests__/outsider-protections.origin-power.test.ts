@@ -146,7 +146,7 @@ describe('outsider-origin sessions seed no power, even at the most permissive se
       const id = `starter-${origin.kind}-${chatMode ?? 'none'}`;
       await reg.persistSessionRuntime(id, 'fake', origin);
       const { resolveStartPermission } =
-        await import('../../chat-messages/spin-off/session-start-permission.js');
+        await import('../../../conversations/chat-messages/spin-off/session-start-permission.js');
       return resolveStartPermission(
         reg,
         requested,

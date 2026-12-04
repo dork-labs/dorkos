@@ -12,7 +12,7 @@ import { ceilingHoldsForOutsider } from '@dorkos/shared/permission-semantics';
 import { CLAUDE_CODE_CAPABILITIES } from '../../runtime-constants.js';
 import { recordTurnLevels } from '../../../../core/turn-power/turn-levels.js';
 import { marksOfCeiling } from '../../../../core/turn-power/turn-marks.js';
-import { outsiderStartCeiling } from '../../../../session/chat-messages/spin-off/facts.js';
+import { outsiderStartCeiling } from '../../../../conversations/chat-messages/spin-off/facts.js';
 
 vi.mock('../../../../core/runtime-registry.js', () => ({
   runtimeRegistry: {
@@ -24,7 +24,7 @@ vi.mock('../../../../core/runtime-registry.js', () => ({
 }));
 
 const { resolveStartPermission: resolvePermission } =
-  await import('../../../../session/chat-messages/spin-off/session-start-permission.js');
+  await import('../../../../conversations/chat-messages/spin-off/session-start-permission.js');
 const { runtimeRegistry: startRegistry } = await import('../../../../core/runtime-registry.js');
 const resolveStartPermission = resolvePermission.bind(null, startRegistry);
 

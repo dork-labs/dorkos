@@ -3,7 +3,7 @@
  * side's half of the running-chats read. It reads only the projectors on this
  * computer, so `get_session_count` can ask it during a turn; the read a person
  * or an agent sees, filtered by who may see each chat, is
- * `session/chat-messages/screen/running-chats.ts` on the space side (spec
+ * `conversations/chat-messages/screen/running-chats.ts` on the space side (spec
  * `computer-side-starts-alone` §5.12).
  *
  * @module services/session/running-chats/background-work

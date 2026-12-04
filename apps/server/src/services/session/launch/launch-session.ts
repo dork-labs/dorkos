@@ -26,7 +26,7 @@ import type { SendMessageRequest, SessionLaunchWarning } from '@dorkos/shared/sc
 import { newDispatchId } from '../../../lib/identity/dispatch-id.js';
 import { sanitizeWorkspaceKey } from '@dorkos/shared/workspace';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
-import type { FreshDmBirth } from '../chat-messages/sending/chat-message-birth.js';
+import type { FreshDmBirth } from '../../conversations/chat-messages/sending/chat-message-birth.js';
 import { sessionAgentFacts } from '../turn-port/agent-facts.js';
 import { reportUsageEvent } from '../../core/usage-reporter.js';
 import { recordDispatchEnd, recordDispatchStart } from '../../observability/dispatch-buffers.js';

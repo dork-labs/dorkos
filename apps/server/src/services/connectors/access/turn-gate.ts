@@ -22,7 +22,7 @@ import {
   chatTurnSendersOf,
   isChatStartedTurn,
   steeredTurnSendersOf,
-} from '../../session/chat-messages/chat-started-turns.js';
+} from '../../conversations/chat-messages/chat-started-turns.js';
 
 /** Refusal codes the gate answers with. */
 export type TurnGateRefusal =

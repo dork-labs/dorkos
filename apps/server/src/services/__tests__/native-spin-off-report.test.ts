@@ -27,13 +27,13 @@ import { OPENCODE_CAPABILITIES } from '../runtimes/opencode/runtime-constants.js
 import {
   setChatMessageService,
   stopChatReports,
-} from '../session/chat-messages/chat-message-current.js';
+} from '../conversations/chat-messages/chat-message-current.js';
 import {
   ChatMessageStore,
   setChatMessageStore,
-} from '../session/chat-messages/chat-message-store.js';
-import { wireChatMessaging } from '../session/chat-messages/chat-message-wiring.js';
-import { setSpinOffTurnPort } from '../session/chat-messages/startup/spin-off-startup.js';
+} from '../conversations/chat-messages/chat-message-store.js';
+import { wireChatMessaging } from '../conversations/chat-messages/chat-message-wiring.js';
+import { setSpinOffTurnPort } from '../conversations/chat-messages/startup/spin-off-startup.js';
 import {
   SessionStartedByStore,
   setSessionStartedByStore,

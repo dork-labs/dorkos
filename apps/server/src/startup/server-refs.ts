@@ -38,8 +38,8 @@ import type { DevLinkWatcher } from '../services/marketplace/dev-links/index.js'
 import type { SearchIndexer } from '../services/search/index.js';
 import type { TodoWiring } from '../services/todos/todo-wiring.js';
 import type { WorkQueueWiring } from '../services/work-queue/work-queue-wiring.js';
-import type { WorkClaimWiring } from '../services/session/claims/work-claim-wiring.js';
-import type { ProgramClaimWiring } from '../services/session/claims/program-claim-wiring.js';
+import type { WorkClaimWiring } from '../services/conversations/claims/work-claim-wiring.js';
+import type { ProgramClaimWiring } from '../services/conversations/claims/program-claim-wiring.js';
 import type { JitteredSchedule } from '../lib/jittered-schedule.js';
 import type { TerminalManager } from '../services/terminal/index.js';
 import type { CapabilityRegistry } from '../services/core/capabilities/index.js';

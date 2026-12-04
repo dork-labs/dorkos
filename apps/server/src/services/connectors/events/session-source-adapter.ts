@@ -22,7 +22,7 @@ import {
   type PrivateSessionMessageSourceRef,
   type PreparedPrivateSessionMessage,
   type PrivateSessionMessageAcceptanceService,
-} from '../../session/private-messages/acceptance.js';
+} from '../../conversations/private-messages/acceptance.js';
 
 type EventRef = Extract<PrivateSessionMessageSourceRef, { kind: 'connector_event' }>;
 type InboxRow = typeof connectorEventInbox.$inferSelect;

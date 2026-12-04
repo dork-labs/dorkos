@@ -41,7 +41,7 @@ describe('countCrossings', () => {
   it('never counts the turn port, chat messages, a package, or a folder named session elsewhere', () => {
     const text = [
       "import { turnPort } from '../runs/index.js';",
-      "import { fence } from '../session/chat-messages/chat-message-fence.js';",
+      "import { fence } from '../conversations/chat-messages/chat-message-fence.js';",
       "import { z } from 'zod';",
       "import { run } from './session/run-session.js';",
     ].join('\n');

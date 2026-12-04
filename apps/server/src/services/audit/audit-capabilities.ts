@@ -45,7 +45,7 @@ import {
   listRunningChats,
   runningChatsHandOutsideWords,
   type RunningChatSources,
-} from '../session/chat-messages/screen/running-chats.js';
+} from '../conversations/chat-messages/screen/running-chats.js';
 import { markCallerTurnOutsider } from '../core/capabilities/mark-caller-turn.js';
 import type { MeshCore } from '@dorkos/mesh';
 import type { AuditLog } from './audit-log.js';

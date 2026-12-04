@@ -1,6 +1,6 @@
 /** Immutable handoff types and agent-facing presentation; no admission or dispatch effects. */
 import type { RoomCore } from '../service/room-core.js';
-import { isChatSendable } from '../../session/chat-messages/chat-target.js';
+import { isChatSendable } from '../../conversations/chat-messages/chat-target.js';
 import type { Room } from '@dorkos/shared/room-schemas';
 import { defuseFileReferences, sanitizeIdentity } from '@dorkos/shared/untrusted-text';
 import {

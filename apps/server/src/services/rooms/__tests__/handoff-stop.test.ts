@@ -137,7 +137,7 @@ describe('owned handoff shutdown', () => {
       if (closing) return;
       const messaging = await import('../../../startup/stop-agent-messages.js');
       if (closing) return;
-      const seatRoutes = await import('../../session/chat-messages/chat-message-current.js');
+      const seatRoutes = await import('../../conversations/chat-messages/chat-message-current.js');
       clearSeatRoutes = () => {
         try {
           seatRoutes.setRoomSeatReports(undefined);

@@ -29,8 +29,8 @@ import { coreRanking } from '../core/usage/account-ranking.js';
 import type {
   bindSessionStart,
   SessionStartResult,
-} from '../session/chat-messages/spin-off/session-tools.js';
-import { reasonOf } from '../session/chat-messages/chat-report-back.js';
+} from '../conversations/chat-messages/spin-off/session-tools.js';
+import { reasonOf } from '../conversations/chat-messages/chat-report-back.js';
 import {
   isAgentLaunchCapFull,
   resolveRuntimeTypeForNewSession,

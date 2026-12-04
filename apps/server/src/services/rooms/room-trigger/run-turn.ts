@@ -9,7 +9,7 @@
  */
 import { readOwnerAccount } from '../../core/auth/index.js';
 import { roomTurnStarter } from './turn-starter.js';
-import { noteRoomTurnWakers } from '../../session/chat-messages/chat-started-turns.js';
+import { noteRoomTurnWakers } from '../../conversations/chat-messages/chat-started-turns.js';
 import type { Room, RoomEntry } from '@dorkos/shared/room-schemas';
 import { logger } from '../../../lib/logger.js';
 import { recordDispatchStart } from '../../observability/dispatch-buffers.js';

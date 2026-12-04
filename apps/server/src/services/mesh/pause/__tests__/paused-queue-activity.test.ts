@@ -5,7 +5,7 @@ import {
   clearTestHomes,
   registerTestHomes,
 } from '../../../core/agent-identity/__tests__/agent-home-fixture.js';
-import { ChatMessageStore } from '../../../session/chat-messages/chat-message-store.js';
+import { ChatMessageStore } from '../../../conversations/chat-messages/chat-message-store.js';
 import { MessageQueueStore } from '../../../session/message-queue-store.js';
 import { recordPausedQueueActivity } from '../paused-queue-activity.js';
 

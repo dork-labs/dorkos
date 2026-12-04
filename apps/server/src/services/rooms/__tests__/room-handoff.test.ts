@@ -22,7 +22,7 @@ import { mockInterruptReceipt } from '@dorkos/test-utils';
 import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { CLAUDE_CODE_CAPABILITIES } from '../../runtimes/claude-code/runtime-constants.js';
-import type { ChatMessageService } from '../../session/chat-messages/chat-message-service.js';
+import type { ChatMessageService } from '../../conversations/chat-messages/chat-message-service.js';
 import type { CapabilityRegistry } from '../../core/capabilities/index.js';
 import type { AgentIdentity } from '../../core/agent-identity/index.js';
 
@@ -36,7 +36,7 @@ import type { ScenarioContext } from '../../runtimes/test-mode/interaction-gate.
 import type { ScenarioWorld } from '../../runtimes/test-mode/scenario-world.js';
 import { postAs, viewerOf } from './room-viewers.js';
 
-let setChatMessageService: (typeof import('../../session/chat-messages/chat-message-current.js'))['setChatMessageService'];
+let setChatMessageService: (typeof import('../../conversations/chat-messages/chat-message-current.js'))['setChatMessageService'];
 let composeRegistry: (typeof import('../../core/capabilities/index.js'))['composeRegistry'];
 let roomsDomain: (typeof import('../room-capabilities.js'))['roomsDomain'];
 let resetFreshnessForTests: (typeof import('../messages/room-freshness.js'))['resetFreshnessForTests'];
@@ -165,7 +165,7 @@ describe('one seat per agent per room, and the hand-off', () => {
   let db: Db;
   let durableHarness: RoomHarness;
   let terminalSource: import('../handoff/handoff-terminal-source.js').HandoffTerminalSource;
-  let terminalAcceptance: import('../../session/private-messages/acceptance.js').PrivateSessionMessageAcceptanceService;
+  let terminalAcceptance: import('../../conversations/private-messages/acceptance.js').PrivateSessionMessageAcceptanceService;
   let setupPromise: Promise<void> | undefined;
   let ownedService: RoomService | undefined;
 
@@ -215,7 +215,7 @@ describe('one seat per agent per room, and the hand-off', () => {
     vi.stubEnv('DORK_HOME', temporaryHome);
     ({ lastTurnLevelOf, recordTurnLevels } = await import('../../core/turn-power/turn-levels.js'));
     ({ setChatMessageService } =
-      await import('../../session/chat-messages/chat-message-current.js'));
+      await import('../../conversations/chat-messages/chat-message-current.js'));
     ({ composeRegistry } = await import('../../core/capabilities/index.js'));
     ({ roomsDomain } = await import('../room-capabilities.js'));
     ({ resetFreshnessForTests } = await import('../messages/room-freshness.js'));
@@ -250,7 +250,7 @@ describe('one seat per agent per room, and the hand-off', () => {
     const { HandoffTerminalSource } = await import('../handoff/handoff-terminal-source.js');
     const { HandoffTerminalNotices } = await import('../handoff/handoff-terminal-notices.js');
     const { PrivateSessionMessageAcceptanceService } =
-      await import('../../session/private-messages/acceptance.js');
+      await import('../../conversations/private-messages/acceptance.js');
     const { MessageQueueStore } = await import('../../session/message-queue-store.js');
     terminalSource = new HandoffTerminalSource(db, store.handoffOutbox);
     terminalAcceptance = new PrivateSessionMessageAcceptanceService(
@@ -311,7 +311,7 @@ describe('one seat per agent per room, and the hand-off', () => {
     try {
       if (ownedService) await settle();
     } finally {
-      const routes = await import('../../session/chat-messages/chat-message-current.js');
+      const routes = await import('../../conversations/chat-messages/chat-message-current.js');
       routes.setRoomSeatReports(undefined);
       routes.disposeRoomSeatMessages();
       permission?.resetPermissionGate();

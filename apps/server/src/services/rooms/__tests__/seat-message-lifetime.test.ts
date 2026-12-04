@@ -1,14 +1,14 @@
 /** A disposed messaging generation must not retain closed stores or stop its successor. */
 import { afterEach, expect, it } from 'vitest';
-import { ChatMessageService } from '../../session/chat-messages/chat-message-service.js';
-import { ChatMessageStore } from '../../session/chat-messages/chat-message-store.js';
+import { ChatMessageService } from '../../conversations/chat-messages/chat-message-service.js';
+import { ChatMessageStore } from '../../conversations/chat-messages/chat-message-store.js';
 import {
   disposeRoomSeatMessages,
   setRoomSeatMessageFactory,
   wireRoomSeatMessageLifetime,
-} from '../../session/chat-messages/chat-message-current.js';
+} from '../../conversations/chat-messages/chat-message-current.js';
 import { agentLookupFor, createRoomHarness, outcomeRunner } from './room-test-harness.js';
-import { turnsOver } from '../../session/chat-messages/__tests__/chat-turns.fixture.js';
+import { turnsOver } from '../../conversations/chat-messages/__tests__/chat-turns.fixture.js';
 
 const agents = agentLookupFor({
   '/agents/bo': { name: 'bo', displayName: 'Bo', responseMode: 'mention-only' },

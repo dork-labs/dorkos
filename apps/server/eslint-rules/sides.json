@@ -1,5 +1,5 @@
 {
-  "$comment": "The side map (spec computer-side-starts-alone §1.1, §4 and §6, DOR-5158). Every folder and root file under apps/server/src/services/ is on exactly one side: computer (runs turns), space (an agent's identity, rules, conversations and schedules), kernel (both sides use it; no space data, no turn) or frontDoor (sign-in, remote access, cloud link, usage, hub serving, reporters). The longest path that matches wins, so session/chat-messages is space inside a computer-side session. A new folder picks its side here in the pull request that adds it; computer-wall.js fails a file this map does not place. Every table @dorkos/db exports is on exactly one of the two table lists, by its Drizzle export name (the SQL name in camel case); computer-wall-lint.test.ts fails a name that does not resolve. The turn-port rule keeps its own side list.",
+  "$comment": "The side map (spec computer-side-starts-alone §1.1, §4 and §6, DOR-5158). Every folder and root file under apps/server/src/services/ is on exactly one side: computer (runs turns), space (an agent's identity, rules, conversations and schedules), kernel (both sides use it; no space data, no turn) or frontDoor (sign-in, remote access, cloud link, usage, hub serving, reporters). The longest path that matches wins, so session/reads is space inside a computer-side session. A new folder picks its side here in the pull request that adds it; computer-wall.js fails a file this map does not place. Every table @dorkos/db exports is on exactly one of the two table lists, by its Drizzle export name (the SQL name in camel case); computer-wall-lint.test.ts fails a name that does not resolve. The turn-port rule keeps its own side list.",
   "sides": {
     "computer": [
       "browser",
@@ -35,6 +35,7 @@
       "canvas",
       "communities",
       "connectors",
+      "conversations",
       "core-extensions",
       "decisions",
       "extensions",
@@ -60,9 +61,6 @@
       "tools-port",
       "work-graph",
       "work-queue",
-      "session/chat-messages",
-      "session/claims",
-      "session/private-messages",
       "session/reads",
       "core/agent-created-hook.ts",
       "core/agent-creator.ts",

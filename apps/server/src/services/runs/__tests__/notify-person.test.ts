@@ -19,7 +19,7 @@ import { watchSessionLifecycle } from '../../notifications/emitters/session-life
 import {
   noteChatTurnStarted,
   resetChatStartedTurns,
-} from '../../session/chat-messages/chat-started-turns.js';
+} from '../../conversations/chat-messages/chat-started-turns.js';
 import { registerBeatTurn, resetBeatTurns } from '../../heartbeats/beat-turns.js';
 import { SessionStateProjector } from '../../session/session-state-projector.js';
 import { resetAgentPathLookup, setAgentPathLookup } from '../../mesh/agent-path-lookup.js';

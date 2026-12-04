@@ -18,7 +18,7 @@ import {
   noteRoomTurnWakers,
   noteSteeredInto,
   resetChatStartedTurns,
-} from '../../../session/chat-messages/chat-started-turns.js';
+} from '../../../conversations/chat-messages/chat-started-turns.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import {
   SessionStartedByStore,

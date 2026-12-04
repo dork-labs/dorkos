@@ -14,7 +14,7 @@ import {
   PrivateSessionMessageRefusalError,
   type PrivateSessionMessageSourceAdapter,
   type PrivateSessionMessageSourceRef,
-} from '../../session/private-messages/acceptance.js';
+} from '../../conversations/private-messages/acceptance.js';
 import { choseFullAutonomy } from '../../core/turn-power/full-autonomy.js';
 import { lastTurnLevelOf } from '../../core/turn-power/turn-levels.js';
 import { launchPermissionLimit } from '../../session/launch/protected-launch.js';
@@ -24,7 +24,7 @@ import { getOrCreateProjector } from '../../session/session-state-projector.js';
 import {
   PAGE_HOST_EXPIRED,
   PAGE_HOST_EXPIRY_MS,
-} from '../../session/private-messages/protected-starts.js';
+} from '../../conversations/private-messages/protected-starts.js';
 import { wireProtectedStarts } from '../../../startup/protected-starts.js';
 import { TurnStartRefusedError } from '../turn-port.js';
 import { failuresOf } from '../effects/worker.js';

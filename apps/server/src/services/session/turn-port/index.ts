@@ -7,7 +7,9 @@
  * space side imports), the facts sink the run record registers with, and the few
  * reads the space side needs of this computer: how a chat is named the way
  * its queue rows are, whether a queue row still holds a run's words, and
- * whether every launch slot is taken (admission, §3.5). Recovery (§7) reaches
+ * whether every launch slot is taken (admission, §3.5). A protected source's
+ * acceptance service (`services/conversations/private-messages`) reaches the queue store's
+ * types and a protected row's lock identity through here too. Recovery (§7) reaches
  * the launch gate's seat, a restarted turn's queue row and the lost-work wake
  * through here too.
  *
@@ -41,6 +43,10 @@ export {
   type HandOverResult,
 } from './computer-face.js';
 export { queueKeyOf as chatKeyOf } from '../resolution/session-key-registry.js';
+// What a protected source's acceptance service (`services/conversations/private-messages`, space side) needs of
+// this computer: the queue store it hands a claimed message to, and a protected row's lock identity.
+export type { MessageQueueStore, QueuedMessageRecord } from '../message-queue-store.js';
+export { privateSourceRowId } from '../message-dispatcher/private-source-row.js';
 export { runTurnWaitsOnPerson, watchRunEvents, watchRunSessionEvents } from './run-events.js';
 export { isAgentLaunchCapFull } from '../launch/launch-cap.js';
 export { setLaunchGate, wakeChat, type LaunchGate } from './launch-gate.js';

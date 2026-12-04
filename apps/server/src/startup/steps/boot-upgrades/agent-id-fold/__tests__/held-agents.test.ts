@@ -59,7 +59,7 @@ import {
 import { permissionsDomain } from '../../../../../services/core/permissions/permission-capabilities.js';
 import { AgentPauseService } from '../../../../../services/mesh/pause/agent-pause.js';
 import { agentPauseDomain } from '../../../../../services/mesh/pause/pause-capabilities.js';
-import { startLevelFacts } from '../../../../../services/session/chat-messages/spin-off/facts.js';
+import { startLevelFacts } from '../../../../../services/conversations/chat-messages/spin-off/facts.js';
 import { resolveAgentLaunchLevel } from '../../../../../services/session/resolution/agent-launch-level.js';
 import { resolveUnattendedDefaultStop } from '../../../../../services/session/resolution/resolve-session-defaults.js';
 import { finishAgentIdFoldOnBoot, foldAgentIdsOnBoot } from '../../fold-agent-ids.js';

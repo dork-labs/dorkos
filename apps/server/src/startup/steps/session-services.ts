@@ -36,14 +36,14 @@ import {
   canonicalChatId,
   emitChatActivity,
   wireChatMessaging,
-} from '../../services/session/chat-messages/chat-message-wiring.js';
-import { backgroundEndingWriter } from '../../services/session/chat-messages/stops/background-stop-record.js';
+} from '../../services/conversations/chat-messages/chat-message-wiring.js';
+import { backgroundEndingWriter } from '../../services/conversations/chat-messages/stops/background-stop-record.js';
 import { backgroundEndingReport } from '../../services/session/turn-cutoff/background-ended.js';
 import { connectBackgroundEndingReporter } from '../../services/runtimes/shared/background/background-endings.js';
-import { setSpinOffTurnPort } from '../../services/session/chat-messages/startup/spin-off-startup.js';
+import { setSpinOffTurnPort } from '../../services/conversations/chat-messages/startup/spin-off-startup.js';
 import { getRunRecord, handOverTurn, turnPort } from '../../services/runs/index.js';
 import { continuedRoomRunIsCurrent } from '../../services/runs/effects/move-waiting-run.js';
-import { ChatMessageStore } from '../../services/session/chat-messages/chat-message-store.js';
+import { ChatMessageStore } from '../../services/conversations/chat-messages/chat-message-store.js';
 import { wireChatRowsPort } from '../space-views.js';
 import { wireTodos } from '../../services/todos/todo-wiring.js';
 import { wakeChat } from '../../services/runs/index.js';
@@ -52,8 +52,8 @@ import {
   createSessionStartHandler,
 } from '../agent-tool-reach/session-start.js';
 import { wireWorkQueue } from '../../services/work-queue/work-queue-wiring.js';
-import { wireWorkClaims } from '../../services/session/claims/work-claim-wiring.js';
-import { wireProgramClaims } from '../../services/session/claims/program-claim-wiring.js';
+import { wireWorkClaims } from '../../services/conversations/claims/work-claim-wiring.js';
+import { wireProgramClaims } from '../../services/conversations/claims/program-claim-wiring.js';
 import { liveProgramIds } from '../../services/core/auth/programs/program-store.js';
 import { onProgramKeyVerified } from '../../services/core/auth/session-gate.js';
 import { recordAudit } from '../../services/audit/audit-trail.js';
@@ -121,7 +121,7 @@ import { followMovedChat } from '../../services/session/turn-port/follow-moved-c
 import { recordChatAccountOut } from '../../services/session/turn-port/chat-account-out.js';
 import { outAccountOf } from '../accounts/out-account.js';
 import { describeSessionFor } from '../../services/extensions/agent-send/agent-send-defaults.js';
-import { isChatSendable } from '../../services/session/chat-messages/chat-target.js';
+import { isChatSendable } from '../../services/conversations/chat-messages/chat-target.js';
 import type { OpenConfigAndDatabaseResult } from './config-and-database.js';
 import { requireOutboxLeases, type WireCoreStoresResult } from './core-stores.js';
 import type { ClaimDataDirectoryResult } from './data-directory.js';

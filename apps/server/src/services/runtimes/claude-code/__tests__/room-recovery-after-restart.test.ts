@@ -94,14 +94,14 @@ async function boot(p: Paths, ids: Ids, options: BootOptions = {}) {
   const { setSessionEventStore, disposeProjector } =
     await import('../../../session/session-state-projector.js');
   const { setRoomSeatReports, disposeRoomSeatMessages } =
-    await import('../../../session/chat-messages/chat-message-current.js');
+    await import('../../../conversations/chat-messages/chat-message-current.js');
   const { claudeTranscriptPath } = await import('../sessions/project-slug.js');
   const { HandoffTerminalSource } =
     await import('../../../rooms/handoff/handoff-terminal-source.js');
   const { HandoffTerminalNotices } =
     await import('../../../rooms/handoff/handoff-terminal-notices.js');
   const { PrivateSessionMessageAcceptanceService } =
-    await import('../../../session/private-messages/acceptance.js');
+    await import('../../../conversations/private-messages/acceptance.js');
   const { MessageQueueStore } = await import('../../../session/message-queue-store.js');
   const { initPermissionGate, resetPermissionGate } =
     await import('../../../core/capabilities/permission-enforcement.js');

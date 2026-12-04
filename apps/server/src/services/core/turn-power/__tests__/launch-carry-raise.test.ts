@@ -51,7 +51,8 @@ vi.mock('../../config-manager.js', async (importOriginal) => ({
 }));
 
 const { launcherTurnCeiling } = await import('../../../../routes/session-launcher.js');
-const { outsiderStartCeiling } = await import('../../../session/chat-messages/spin-off/facts.js');
+const { outsiderStartCeiling } =
+  await import('../../../conversations/chat-messages/spin-off/facts.js');
 const { resolveOwnFolderOpen } =
   await import('../../../runtimes/claude-code/folder-settings/own-folder-open.js');
 

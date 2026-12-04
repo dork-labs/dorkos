@@ -31,7 +31,7 @@ import {
   setQueuedChatCeilingResolver,
 } from '../../session/message-dispatcher.js';
 import { onDispatchLifecycle } from '../../session/message-dispatcher/state.js';
-import { reportLostChatMessage } from '../../session/chat-messages/chat-message-current.js';
+import { reportLostChatMessage } from '../../conversations/chat-messages/chat-message-current.js';
 import {
   getMessageQueueStore,
   MessageQueueStore,
