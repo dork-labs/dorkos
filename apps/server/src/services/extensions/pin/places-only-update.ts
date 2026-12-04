@@ -46,9 +46,6 @@ import fs from 'fs/promises';
 import path from 'path';
 import type { ExtensionRecord } from '@dorkos/extension-api';
 import type { ExtensionApprovedSource } from '@dorkos/shared/config-schema';
-import { auditTrail, recordAudit } from '../../audit/audit-trail.js';
-import { configManager } from '../../core/config-manager.js';
-import { logConfigWrite } from '../../core/operator/config-write.js';
 import { fileSha256Hex } from '../../marketplace/lib/records/tree-scan.js';
 import {
   coveredTreeOf,
@@ -66,6 +63,7 @@ import { digestRootOf } from './extension-content-pin.js';
 import { ensureSnapshot, snapshotRootOf } from './extension-snapshots.js';
 import { isPathTrustApproval } from './extension-path-trust.js';
 import { placesOnlyManifestMove } from './places-only-manifest.js';
+import { writePinMoves } from './pin-moves.js';
 import {
   DORK_APPS_BUILD_RULE,
   rebuildOnlyRestamps,
@@ -330,50 +328,44 @@ export async function repinPlacesOnlyUpdates(
     movedRecords.push({ record, from: source.digest, to: currentDigest, move });
   }
   if (movedRecords.length === 0) return approvals;
-  const before = configManager.get('extensions');
-  const dismissedApprovals = carriedDismissals(before, movedRecords);
+  let dismissedApprovals: Dismissals | null = null;
+  let after: ExtensionApprovals | null;
   try {
     // One write: each pin, its person's yes and their "Not now" land
     // together or not at all.
-    configManager.set('extensions', {
-      ...before,
-      approvedSources: { ...(before.approvedSources ?? {}), ...moved },
-      ...(dismissedApprovals ? { dismissedApprovals } : {}),
+    after = writePinMoves({
+      next: (before) => {
+        dismissedApprovals = carriedDismissals(before, movedRecords);
+        return {
+          ...before,
+          approvedSources: { ...(before.approvedSources ?? {}), ...moved },
+          ...(dismissedApprovals ? { dismissedApprovals } : {}),
+        };
+      },
+      subsystem: 'keeping an app approved through an update that only adds places',
+      action: 'extension.pin_moved_places_only',
+      summary: PIN_MOVED_SUMMARY,
+      audits: (before) =>
+        movedRecords.map(({ record, from, to, move }) => ({
+          id: record.id,
+          change: [
+            { field: 'digest', before: from, after: to },
+            { field: 'version', before: move.version.from, after: move.version.to },
+            ...(move.commit
+              ? [{ field: 'commit', before: move.commit.from, after: move.commit.to }]
+              : []),
+            // A "Not now" this write re-keyed, so the log says it was kept.
+            ...(dismissedApprovals &&
+            dismissedApprovals[record.id] !== before.dismissedApprovals?.[record.id]
+              ? [{ field: 'dismissedVersion', before: move.version.from, after: move.version.to }]
+              : []),
+          ],
+        })),
     });
   } catch (err) {
     logger.warn('[Extensions] Could not move a pin for an update that only adds places', err);
     return approvals;
   }
-  logConfigWrite(
-    'keeping an app approved through an update that only adds places',
-    'extensions',
-    before,
-    configManager.get('extensions')
-  );
-  const system = auditTrail()?.accounts.system();
-  for (const { record, from, to, move } of movedRecords) {
-    record.pinnedDigest = to;
-    recordAudit({
-      ...(system ? { actor: system } : {}),
-      source: { surface: 'system' },
-      action: 'extension.pin_moved_places_only',
-      operation: 'modify',
-      outcome: 'ok',
-      target: { type: 'extension', id: record.id, name: record.id },
-      change: [
-        { field: 'digest', before: from, after: to },
-        { field: 'version', before: move.version.from, after: move.version.to },
-        ...(move.commit
-          ? [{ field: 'commit', before: move.commit.from, after: move.commit.to }]
-          : []),
-        // A "Not now" this write re-keyed, so the log says it was kept.
-        ...(dismissedApprovals &&
-        dismissedApprovals[record.id] !== before.dismissedApprovals?.[record.id]
-          ? [{ field: 'dismissedVersion', before: move.version.from, after: move.version.to }]
-          : []),
-      ],
-      summary: PIN_MOVED_SUMMARY,
-    });
-  }
-  return configManager.get('extensions');
+  for (const { record, to } of movedRecords) record.pinnedDigest = to;
+  return after ?? approvals;
 }

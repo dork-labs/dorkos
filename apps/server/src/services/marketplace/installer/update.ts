@@ -72,6 +72,21 @@ export class InstallUpdater {
       }
     }
 
+    // The extensions the new version still carries. For an update a person
+    // approved by its files, plan now, while the old files are whole, which of
+    // their approvals the update may move to the new ones (DOR-4987): the
+    // update card's yes then covers the new code too, instead of a second ask
+    // in Activity.
+    const retainedExtensionIds = await discoverExtensionIds(staged.packagePath);
+    const approvalCarry =
+      req.approvedContentHash !== undefined && staged.manifest.type === 'plugin'
+        ? await this.deps.pluginFlow.planApprovalCarry(
+            staged.manifest,
+            req.projectPath,
+            retainedExtensionIds
+          )
+        : undefined;
+
     // 2. Uninstall as the first half of a replace (DOR-2245): only the
     //    package's own files leave, in place and journaled; the person's files
     //    and the pruned installed-files record stay in the root. `replacing`
@@ -85,7 +100,7 @@ export class InstallUpdater {
       purge: false,
       projectPath: req.projectPath,
       replacing: true,
-      retainedExtensionIds: await discoverExtensionIds(staged.packagePath),
+      retainedExtensionIds,
       ...(req.installRoot !== undefined && { installRoot: req.installRoot }),
     });
 
@@ -99,7 +114,10 @@ export class InstallUpdater {
     //    `ui.shapes.active` still points at it; the next apply 404s honestly
     //    and the switcher offers a re-install, where an auto-clear would
     //    silently discard the person's place.
-    const installResult = await this.dispatcher.installStaged({ ...req, force: true }, staged);
+    const installResult = await this.dispatcher.installStaged(
+      { ...req, force: true, ...(approvalCarry && { approvalCarry }) },
+      staged
+    );
 
     // 4. If the updated package is the currently-applied Shape, re-apply it so
     //    the app picks up the new version's extensions, schedules, and

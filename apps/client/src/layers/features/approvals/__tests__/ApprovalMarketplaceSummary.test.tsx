@@ -152,7 +152,7 @@ describe('ApprovalCard with a Marketplace summary', () => {
   it('shows a package-wide note under the verdict, outside every row (DOR-4895)', () => {
     const summary = structuredClone(UPDATE);
     summary.packages[0]!.note =
-      'All 5 mini apps: any new code waits in Activity, unless you trust its source.';
+      'All 5 mini apps: ones you allowed before keep running on the new code; others wait in Activity unless you trust their source.';
     renderCard(buildApproval(summary));
     const note = screen.getByText(summary.packages[0]!.note);
     expect(note).toHaveAttribute('data-slot', 'marketplace-package-note');

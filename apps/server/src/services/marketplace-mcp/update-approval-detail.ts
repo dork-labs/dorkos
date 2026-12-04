@@ -23,14 +23,16 @@ export const UPDATE_DETAIL_MAX_LENGTH = APPROVAL_DETAIL_MAX_LENGTH;
 
 /**
  * Said under each app an update brings. An app's code runs only on a person's
- * yes to its exact files, so new code waits in Activity however an earlier
- * version was approved (DOR-4895). A source the person trusts outright
- * (`extensions.trustedSources`) runs without asking. An update that only adds
- * places brings no new code, keeps running and asks only for those places
- * (`places-only-update.ts`), which "any" leaves true.
+ * yes to its exact files (DOR-4895). This card binds the new version's files,
+ * so for an app the person already allowed, and whose files were still the
+ * ones they allowed, a yes here is that yes: its approval moves to the new
+ * files (DOR-4987, `extensions/pin/update-carry.ts`). Anything it asks to
+ * reach beyond what was allowed, or an app never allowed, still waits in
+ * Activity. A source the person trusts outright (`extensions.trustedSources`)
+ * runs without asking.
  */
 export const UPDATE_APP_WAITS =
-  'Any new code waits for your OK in Activity, unless you trust its source.';
+  'If you allowed it before, this OK covers its new code. Otherwise, or if it asks for more, it waits in Activity unless you trust its source.';
 
 /**
  * The most apps an update says {@link UPDATE_APP_WAITS} under one by one. Past
@@ -45,7 +47,7 @@ export const UPDATE_APP_NOTE_PER_APP_MAX = 3;
  * @param count - How many apps it brings.
  */
 export function updateAppsWait(count: number): string {
-  return `All ${count.toLocaleString('en-US')} mini apps: any new code waits in Activity, unless you trust its source.`;
+  return `All ${count.toLocaleString('en-US')} mini apps: ones you allowed before keep running on the new code; others wait in Activity unless you trust their source.`;
 }
 
 /**
