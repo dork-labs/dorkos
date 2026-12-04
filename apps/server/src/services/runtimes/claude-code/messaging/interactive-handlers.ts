@@ -522,7 +522,7 @@ export function createCanUseTool(
       log.debug('[canUseTool] auto-allow safe tool', { toolName, toolUseID: context.toolUseID });
       return { behavior: 'allow', updatedInput: input };
     }
-    // A Linear write an agent's allowance covers (DOR-5645), asked only where a card would show.
+    // A Linear write or archive an agent's yes covers (DOR-5645), asked only where a card shows.
     const wouldCard = decision === 'ask' && !refusing && isAllowanceTool(toolName);
     if (wouldCard && (await allowanceSkipsClaudeCard(session, toolName, input, resolveIdentity)))
       return { behavior: 'allow', updatedInput: input };

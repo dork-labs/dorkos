@@ -34,8 +34,8 @@
  *
  * A Linear write by an agent a person let change issues there unasked: the rule is in
  * `agent-allowance.ts`. {@link connectorWriteAnswer} asks both connector kinds, for the DorkOS
- * gate; {@link allowanceSkipsCard} asks the allowance alone, for a runtime's own gate before the
- * tool runs, through the write tool's own preflight.
+ * gate's card; {@link allowanceAllows} asks the allowance alone, for a runtime's own gate before
+ * the tool runs and for an archive's cancel window, on the tool's own preflight.
  *
  * @module services/core/prompts/should-ask
  */
@@ -51,6 +51,7 @@ import { turnStart } from '../turn-power/turn-start-marks.js';
 import type { ConnectorGateFacts } from './connector-gate-facts.js';
 import { writesBackSupported } from './writes-back-toolkits.js';
 import {
+  ALLOWANCE_ARCHIVE_ACTION,
   ALLOWANCE_WRITE_ACTION,
   allowanceWhy,
   recordAllowance,
@@ -61,6 +62,7 @@ import {
 import { connectorGateFacts } from './connector-gate-facts.js';
 import type { CapabilityPreflightResult } from '../capabilities/registry.js';
 import type { ServerPrincipalProof } from '../connections-lease/index.js';
+import type { AgentAllowanceTool } from '@dorkos/shared/connector-agent-allowance-schemas';
 
 export type { ConnectorGateFacts } from './connector-gate-facts.js';
 
@@ -151,24 +153,34 @@ export function connectorWriteAnswer(
   facts: SameSourceWriteFacts & AgentAllowanceFacts
 ): PromptDecision {
   if (shouldAsk('connector.write.marked-same-source', facts).decision === 'allow') return 'allow';
+  // An archive is decided at its cancel window, which skips this gate when it allows.
+  if (facts.action.id !== ALLOWANCE_WRITE_ACTION) return 'ask';
   return shouldAsk('connector.write.agent-allowance', facts).decision;
 }
 
+/** The two tools an allowance covers calls of: a write, or a destructive call (an archive). */
+export type AllowanceTool = AgentAllowanceTool;
+
 /**
- * Whether an agent's allowance lets one `connectors.execute_write` call skip a runtime's own card,
- * decided by the same rule as the DorkOS gate, on the write tool's own preflight result.
+ * Whether an agent's allowance lets one call through unasked, decided on the tool's own preflight
+ * result by the same rule at every gate.
  *
- * @param preflight - The write tool's preflight for this exact call, as the agent in this turn.
+ * @param tool - The tool the call runs: the write tool, or the destructive tool for an archive.
+ * @param preflight - That tool's preflight for this exact call, as the agent in this turn.
  * @param identity - The calling agent, for the Activity line.
+ * @param gate - `runtime` or `probe` for a runtime's own gate, asked before the tool runs
+ *   (`AgentAllowanceFacts.gate`); absent for DorkOS's.
  */
-export function allowanceSkipsCard(
+export function allowanceAllows(
+  tool: AllowanceTool,
   preflight: CapabilityPreflightResult,
-  identity?: { agentPath: string; displayName?: string }
+  identity?: { agentPath: string; displayName?: string },
+  gate?: 'runtime' | 'probe'
 ): boolean {
   const { allowance } = connectorGateFacts(preflight);
   const facts = {
-    action: { id: ALLOWANCE_WRITE_ACTION },
-    gate: 'runtime' as const,
+    action: { id: tool },
+    ...(gate ? { gate } : {}),
     ...(identity ? { identity } : {}),
     ...(allowance ? { allowance } : {}),
   };
@@ -176,20 +188,31 @@ export function allowanceSkipsCard(
 }
 
 /**
- * The answer a runtime's own gate asks before its card (`runtimes/allowance-card.ts`): the write
- * tool's own preflight, then {@link allowanceSkipsCard}. Boot wires it with the real preflight.
+ * The answer a runtime's own gate asks before its card (`runtimes/allowance-card.ts`): the tool's
+ * own preflight, then {@link allowanceAllows}. Boot wires it with the real preflight.
  *
- * @param preflight - Runs the write tool's own preflight for one call, as the turn's principal.
+ * @param preflight - Runs the tool's own preflight for one call, as the turn's principal.
  */
 export function allowanceCardCheck(
-  preflight: (principal: ServerPrincipalProof, input: unknown) => Promise<CapabilityPreflightResult>
+  preflight: (
+    principal: ServerPrincipalProof,
+    tool: AllowanceTool,
+    input: unknown
+  ) => Promise<CapabilityPreflightResult>
 ): (
   principal: ServerPrincipalProof,
+  tool: AllowanceTool,
   input: unknown,
   agent?: { agentPath: string; displayName?: string }
 ) => Promise<boolean> {
-  return async (principal, input, agent) =>
-    allowanceSkipsCard(await preflight(principal, input), agent);
+  // An archive's cancel-window step always decides it again and writes its line: this one is silent.
+  return async (principal, tool, input, agent) =>
+    allowanceAllows(
+      tool,
+      await preflight(principal, tool, input),
+      agent,
+      tool === ALLOWANCE_ARCHIVE_ACTION ? 'probe' : 'runtime'
+    );
 }
 
 /** Whether a key is the same-source kind, the only one this module decides today. */

@@ -173,6 +173,37 @@ export async function holdRequesterFor(
   };
 }
 
+/**
+ * Whether a Linear archive an agent's allowance covers (DOR-5645) may skip its card and this
+ * window. The allowance stands in only for the person's answer and the 60 seconds, so the rest of
+ * the window's rules still hold: conditions 1, 2, 3 and 7 above (Trusted, an agent in a chat, an
+ * agent DorkOS knows and has not switched off, and network access closed unless the chat is set to
+ * Full). Condition 4 does not apply: skipping the ask is what the person allowed. Condition 5 is
+ * decided by who started the turn's chain, which the allowance checks itself.
+ *
+ * @param context - The invocation context the surface supplied.
+ * @param sources - What to read; the live server by default.
+ */
+export async function allowanceMayRunUnasked(
+  context: CapabilityInvocationContext,
+  sources: HoldEligibilitySources = LIVE_SOURCES
+): Promise<boolean> {
+  if (context.approvalToken || context.trusted) return false;
+  const principal = context.serverPrincipal;
+  if (!principal || !isServerPrincipal(principal) || principal.claims.kind !== 'runtime') {
+    return false;
+  }
+  if (!sources.trusted()) return false;
+  const { agentPath, canonicalSessionId } = principal.claims;
+  const chosenFull = sources.chosenFull ?? choseFullAutonomy;
+  const full = [canonicalSessionId, context.sessionId].some(
+    (sessionId) => typeof sessionId === 'string' && sessionId !== '' && chosenFull(sessionId)
+  );
+  if (!full && sources.plainWifiOpen()) return false;
+  const identity = context.identity ?? (await sources.describeAgent(agentPath));
+  return identity !== undefined && !identity.inactive;
+}
+
 /** What a call kept to its card only because network access is open says on the card. */
 export const WIFI_KEEPS_CARD = Object.freeze({ keptCardBecause: 'wifi-open' as const });
 
