@@ -367,6 +367,10 @@ export async function runAutoProjection(
     const withheld = await withProjectLock(projectPath, () =>
       scaffoldAndProject({ ...ctx, projectPath }, opts)
     );
+    // Nothing may be awaited between the turn ending and the two raises below:
+    // each marks its packages as asked about before its first `await`, and that
+    // is what stops a projection queued behind this turn raising a second card
+    // for the same package. J-12 pins it (`auto-project-serialization.test.ts`).
     if (opts.asks && withheld.length > 0) {
       const askOpts = {
         projectPath,

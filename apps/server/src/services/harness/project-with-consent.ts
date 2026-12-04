@@ -62,11 +62,10 @@
  *    reading `.codex/hooks.json` while a sync rewrites it gets the whole old file
  *    or the whole new one.
  * 2. **Two projections into one repo IN THIS PROCESS take turns.**
- *    {@link withProjectLock} serializes them per repository, which matters
- *    because a projection is not one synchronous act: `runAutoProjection` builds
- *    and applies a plan, AWAITS a person's answer about a package's hooks, then
- *    projects again. Without the lock a second install's whole projection could
- *    run inside that gap.
+ *    {@link withProjectLock} serializes them per repository, one turn per
+ *    pass. The wait for a person's answer about a package's hooks holds no turn
+ *    (DOR-3436): a projection that runs in that gap is one complete write, and
+ *    the pass a yes makes plans from the repo as it then is.
  * 3. **The end state converges anyway.** The engine's output is deterministic —
  *    two applies of the same plan write identical bytes — so whichever writer
  *    renames last leaves the same tree.

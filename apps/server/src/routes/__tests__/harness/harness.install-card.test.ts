@@ -205,17 +205,18 @@ describe('Sync now while an install’s hook card waits (DOR-3436)', () => {
       expect(stored().refusedHooks).toHaveLength(0);
       expect(stored().approvedHooks).toHaveLength(0);
 
-      // The card Sync now raises here never gets an answer; end it so its wait
-      // does not outlive the case.
-      const res = await syncProject(repo);
-      vi.spyOn(syncGateway, 'consume').mockReturnValue({
+      // The card this Sync now raises expires on its first look, and the case
+      // waits for that, so its wait cannot outlive the case.
+      const consume = vi.spyOn(syncGateway, 'consume').mockReturnValue({
         outcome: 'expired',
         approvalId: 'approval-1',
       } as ApprovalConsumeResult);
+      const res = await syncProject(repo);
 
       expect(res.status).toBe(200);
       expect(res.body.askedAbout).toEqual(['acme']);
       expect(syncGateway.requested).toEqual(['acme']);
+      await vi.waitFor(() => expect(consume).toHaveBeenCalledTimes(1), { timeout: 2_000 });
     }
   );
 
