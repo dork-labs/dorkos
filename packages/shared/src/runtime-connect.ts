@@ -455,6 +455,13 @@ export interface ClaudeSigninPolicyView {
     path: string;
     name: string;
     identity: AccountSigninIdentityView;
+    /**
+     * An opaque key for the Claude login the folder holds: two folders on one
+     * login share it, and one plan (DOR-3115). It names no account,
+     * organization or email, and changes when the server restarts. Absent when
+     * the sign-in can't be read.
+     */
+    login?: string;
   }>;
 }
 /** Every change is the person's own, in the app; agents are refused. */
