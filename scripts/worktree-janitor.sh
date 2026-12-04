@@ -34,12 +34,12 @@
 # Requires git, jq and an authenticated gh. All three are checked up front: a
 # missing one is a hard error, never a quiet empty plan.
 #
-# Known limit: a gh call that SUCCEEDS and returns `[]` is indistinguishable from
-# a repo that genuinely has no pull requests, so it is taken at face value and
-# every branch reports "NONE". What bounds that is rule 2's second half — a ref is
-# only reaped under NONE when origin also carries no branch of its name, and a
-# branch with a live pull request is on origin by definition. So the damage from a
-# wrongly-empty listing is bounded to refs whose branch origin has already
+# Known limit: a lookup that SUCCEEDS and says a branch has zero pull requests is
+# indistinguishable from a branch that genuinely has none, so it is taken at face
+# value and that branch reports "NONE". What bounds that is rule 2's second half —
+# a ref is only reaped under NONE when origin also carries no branch of its name,
+# and a branch with a live pull request is on origin by definition. So the damage
+# from a wrongly-empty answer is bounded to refs whose branch origin has already
 # deleted, which are merged or abandoned. It is a bound, not a proof, and it is
 # the reason that second half is not optional.
 #
@@ -209,34 +209,81 @@ if [[ -z "${ORIGIN_HEADS// /}" ]]; then
 fi
 
 # "No pull request has ever carried this branch" and "I could not ask GitHub" are
-# different facts, and the gate refuses the second. Both the query FAILING and the
-# query being TRUNCATED collapse into "I could not ask", so both set PR_OK=false
-# and every branch then reports UNKNOWN.
-PR_LIMIT=5000
-PR_OK=true
-PR_RAW=$(gh pr list --state all --limit "$PR_LIMIT" --json headRefName,state,headRefOid 2>/dev/null)
-if [[ -z "$PR_RAW" ]] || ! jq -e 'type == "array"' >/dev/null 2>&1 <<<"$PR_RAW"; then
-  PR_OK=false
-  note "could not read pull requests from GitHub; every branch will report pr-state-unknown"
-  PR_MAP='{}'
-elif [[ $(jq 'length' <<<"$PR_RAW") -ge $PR_LIMIT ]]; then
-  # A truncated page would turn every PR beyond the cut into "nobody proposed it".
-  PR_OK=false
-  note "pull request listing hit the $PR_LIMIT limit and may be truncated; every branch will report pr-state-unknown"
-  PR_MAP='{}'
-else
-  # Rank OPEN highest, then CLOSED, then MERGED — the CONSERVATIVE order, not the
+# different facts, and the gate refuses the second. PR_MAP holds an answer only
+# for a branch GitHub answered for in full; every branch missing from it reports
+# UNKNOWN. So a failed call, a malformed reply and a truncated page all land on
+# the KEEP side without a flag to forget.
+#
+# GitHub is asked only about the branches this run will judge, by head name, in
+# batches. The first version listed every PR in the repo with a 5000 cap and
+# treated hitting the cap as "could not ask". Once the repo passed 5000 PRs every
+# branch reported pr-state-unknown and each daily run removed nothing, while
+# about 76 merged worktrees held 287 GB (2026-12-04).
+#
+# The default and data branches are protected whatever their PRs say, and a
+# branch on a missing disk is never judged, so neither is asked about.
+PR_BATCH=${DORKOS_JANITOR_PR_BATCH:-40}
+PR_PAGE=100
+PR_MAP='{}'
+PR_BRANCHES=()
+while IFS= read -r b; do
+  [[ -z "$b" || "$b" == "$DEFAULT_BRANCH" || "$b" == "$DATA_BRANCH" ]] && continue
+  [[ "$HELD_BRANCHES" == *" $b "* ]] && continue
+  PR_BRANCHES+=("$b")
+done < <(git for-each-ref --format='%(refname:short)' refs/heads)
+
+# One GraphQL call for a batch of head names. Names travel as variables (-f is a
+# raw string: no type guessing, no @file reads), never inside the query text.
+# Prints a JSON object {map, partial}: map has one entry per branch whose PRs all
+# fit on one page, partial lists those that did not. Fails, printing nothing,
+# when the reply is not a complete answer for every alias asked.
+lookup_pr_batch() {
+  local query='query($owner: String!, $name: String!' body='' i=0 b raw
+  local fields=()
+  for b in "$@"; do
+    query+=", \$h$i: String!"
+    body+=" b$i: pullRequests(headRefName: \$h$i, states: [OPEN, CLOSED, MERGED], first: $PR_PAGE) { totalCount nodes { state headRefOid } }"
+    fields+=(-f "h$i=$b")
+    i=$((i + 1))
+  done
+  query+=") { repository(owner: \$owner, name: \$name) {$body } }"
+  raw=$(gh api graphql -F owner='{owner}' -F name='{repo}' -f query="$query" "${fields[@]}" 2>/dev/null) || return 1
+  # Rank OPEN highest, then CLOSED, then MERGED: the CONSERVATIVE order, not the
   # chronological one. A branch carrying both an old merged PR and a live open one
   # must reach `KEEP pr-open`, not be judged under rule 1 against the old merge.
   # `<=` rather than `<` so that among equals the LAST record wins deterministically
-  # instead of depending on gh's undocumented newest-first ordering.
-  PR_MAP=$(jq -c 'reduce .[] as $p ({};
-    ($p.state) as $s
-    | (if $s == "OPEN" then 3 elif $s == "CLOSED" then 2 else 1 end) as $rank
-    | if (.[$p.headRefName] // {rank: 0}).rank <= $rank
-      then .[$p.headRefName] = {state: $s, sha: ($p.headRefOid // ""), rank: $rank}
-      else . end)' <<<"$PR_RAW")
-fi
+  # instead of depending on GitHub's ordering. No PRs at all is NONE, which is
+  # only ever written for a branch GitHub answered for.
+  jq -ce --argjson n "$i" '
+    if has("errors") or (.data.repository | type) != "object" then error("no answer") else . end
+    | .data.repository as $r
+    | reduce range(0; $n) as $k ({map: {}, partial: []};
+        $r["b\($k)"] as $c
+        | $ARGS.positional[$k] as $branch
+        | if ($c | type) != "object" or ($c.nodes | type) != "array" or ($c.totalCount | type) != "number"
+          then error("alias b\($k) missing")
+          elif $c.totalCount != ($c.nodes | length) then .partial += [$branch]
+          else .map[$branch] = (reduce $c.nodes[] as $p ({state: "NONE", sha: "", rank: 0};
+            ($p.state) as $s
+            | (if $s == "OPEN" then 3 elif $s == "CLOSED" then 2 else 1 end) as $rank
+            | if .rank <= $rank then {state: $s, sha: ($p.headRefOid // ""), rank: $rank} else . end))
+          end)' --args "$@" <<<"$raw" 2>/dev/null
+}
+
+pr_failed=0
+for ((start = 0; start < ${#PR_BRANCHES[@]}; start += PR_BATCH)); do
+  batch=("${PR_BRANCHES[@]:start:PR_BATCH}")
+  if ! reply=$(lookup_pr_batch "${batch[@]}") || [[ -z "$reply" ]]; then
+    pr_failed=$((pr_failed + ${#batch[@]}))
+    continue
+  fi
+  PR_MAP=$(jq -c --argjson r "$reply" '. + $r.map' <<<"$PR_MAP")
+  while IFS= read -r b; do
+    [[ -n "$b" ]] && note "'$b' has more than $PR_PAGE pull requests; it will report pr-state-unknown"
+  done < <(jq -r '.partial[]' <<<"$reply")
+done
+[[ "$pr_failed" -gt 0 ]] &&
+  note "could not read pull requests for $pr_failed of ${#PR_BRANCHES[@]} branches from GitHub; they will report pr-state-unknown"
 
 # Ignored paths that this repo can rebuild from source or from the worktree-setup
 # hook. Anything ignored and NOT matching this is treated as work: the dev data
@@ -296,11 +343,9 @@ SEEN_BRANCHES="$HELD_BRANCHES"
 add_entry() {
   local branch=$1 sha=$2 localonly=$3 dirty=$4 ignored=$5 current=$6 protected=$7 detached=$8 wt=$9 active=${10}
   local pr_state pr_sha on_origin payload verdict
-  if [[ "$PR_OK" != true ]]; then
-    pr_state="UNKNOWN"
-    pr_sha=""
-  elif [[ -n "$branch" ]]; then
-    pr_state=$(jq -r --arg b "$branch" '(.[$b].state // "NONE")' <<<"$PR_MAP")
+  if [[ -n "$branch" ]]; then
+    # Absent from the map means GitHub did not answer for it in full: UNKNOWN.
+    pr_state=$(jq -r --arg b "$branch" '(.[$b].state // "UNKNOWN")' <<<"$PR_MAP")
     pr_sha=$(jq -r --arg b "$branch" '(.[$b].sha // "")' <<<"$PR_MAP")
   else
     # A detached checkout has no branch a pull request could name.
