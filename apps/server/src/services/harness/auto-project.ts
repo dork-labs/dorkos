@@ -35,12 +35,16 @@
  * actions.
  *
  * Concurrency: this runs fire-and-forget from the install route, so two
- * project-scoped installs into the SAME repo can start in the same tick. They
- * no longer overlap. The whole body — first pass, the wait for a person's answer
- * about a package's hooks, second pass — runs inside one `withProjectLock` turn
- * (DOR-1854), so a second install queues behind the first instead of projecting
- * into a tree the first has half-written and half-approved. Different repos
- * never wait on each other.
+ * project-scoped installs into the SAME repo can start in the same tick. Each
+ * PASS runs inside its own `withProjectLock` turn (DOR-1854), so no two writes
+ * into one repo overlap and no reader sees a tree half-written. The wait for a
+ * person's answer about a package's hooks runs BETWEEN the turns, never inside
+ * one (DOR-3436): a card can sit unanswered for the whole approval window, and
+ * while it held the lock, Sync now and every other projection into that repo
+ * queued behind it for hours. A projection that lands in the gap is harmless,
+ * because the second pass re-reads the packages and the decisions from disk and
+ * projects the whole repo again. `POST /api/harness/syncs` has always split its
+ * turns the same way. Different repos never wait on each other.
  *
  * That lock is IN-PROCESS. A `dorkos harness sync --fix` in a terminal, or a
  * second DorkOS on the same repo, is not serialized with this one; what protects
@@ -229,20 +233,21 @@ async function projectAndLog(
 }
 
 /**
- * Scaffold if needed, project, ask about any withheld hooks, and project again.
+ * Scaffold if needed and project once: the first pass, which the caller runs
+ * inside one `withProjectLock` turn.
  *
- * Split out of {@link runAutoProjection} so the WHOLE of it — both passes and the
- * approval wait between them — runs inside ONE `withProjectLock` turn. Its
- * failures are the caller's to catch and log; it decides nothing about install
- * scope or the `harness.autoSync` flag, which are settled before the lock is
- * taken so a no-op never queues behind somebody else's projection.
+ * It asks nobody. What it withheld goes back to the caller, which asks about it
+ * once the lock is released (DOR-3436). Its failures are the caller's to catch
+ * and log; it decides nothing about install scope or the `harness.autoSync`
+ * flag, which are settled before the lock is taken so a no-op never queues
+ * behind somebody else's projection.
  *
  * @param ctx - the plugin change that occurred, with a project root.
  * @param opts - resolved dork home and the approval service.
- * @returns What the first pass withheld, for the passive rows the caller raises
- *   once the lock is released (DOR-3427).
+ * @returns What the first pass withheld, for the cards and passive rows the
+ *   caller raises once the lock is released.
  */
-async function projectAndAsk(
+async function scaffoldAndProject(
   ctx: PluginChangeContext & { projectPath: string },
   opts: RunAutoProjectionOptions
 ): Promise<readonly WithheldHooks[]> {
@@ -299,18 +304,6 @@ async function projectAndAsk(
     });
     return [];
   }
-
-  // The asking itself is `ask-withheld-hooks.ts`, shared with the sync route.
-  // What stays here is the second pass, which is where this trigger's package
-  // name and install/uninstall action live — so nothing about these log lines
-  // changes when the same question is asked from a button.
-  await askAboutWithheldHooks(withheld, {
-    projectPath,
-    asks: opts.asks,
-    reproject: async () => {
-      await projectAndLog(ctx, opts.dorkHome);
-    },
-  });
   return withheld;
 }
 
@@ -365,26 +358,33 @@ export async function runAutoProjection(
   }
 
   try {
-    // One turn per repository, held across BOTH passes and the approval wait
-    // between them — a second install into this repo would otherwise be able to
-    // run its whole projection inside that gap, and the `.agents/skills` watcher
-    // (DOR-1850) will call this seam at file-event frequency. The wait is
-    // bounded: `askForHookProjection` gives up at the card's expiry, so a card
-    // nobody answers cannot hold a repository for ever. Different repositories
-    // never wait on each other, and what happens between PROCESSES is stated in
+    // One turn per PASS, never one across the wait between them (DOR-3436). A
+    // card nobody answers waits out the whole approval window, and a lock held
+    // across it made Sync now, and every other projection into this repo,
+    // queue behind that card for hours. Different repositories never wait on
+    // each other, and what happens between PROCESSES is stated in
     // `project-with-consent.ts`.
     const withheld = await withProjectLock(projectPath, () =>
-      projectAndAsk({ ...ctx, projectPath }, opts)
+      scaffoldAndProject({ ...ctx, projectPath }, opts)
     );
-    // After the lock, never inside it: a passive row's wait has no end, and its
-    // yes takes the lock itself to project again (DOR-3427).
-    if (opts.asks) {
-      raisePassiveHookRows(withheld, {
+    if (opts.asks && withheld.length > 0) {
+      const askOpts = {
         projectPath,
         asks: opts.asks,
         dorkHome: opts.dorkHome,
+        // Takes the lock for that pass alone, and re-reads the packages and the
+        // decisions, so whatever landed while the card was open is projected
+        // again rather than written over with a stale plan.
         reproject: () => projectAgainAfterYes({ ...ctx, projectPath }, opts.dorkHome),
-      });
+      };
+      // A passive row's wait has no end, and its yes takes the lock itself to
+      // project again (DOR-3427). Raised first, so no card holds it up.
+      raisePassiveHookRows(withheld, askOpts);
+      // The asking itself is `ask-withheld-hooks.ts`, shared with the sync
+      // route. This promise still stays unresolved while a card is open, which
+      // is why the install route treats it as fire-and-forget; what changed is
+      // that nothing else waits with it.
+      await askAboutWithheldHooks(withheld, askOpts);
     }
   } catch (err) {
     logger.warn('[HarnessSync] Auto-projection failed (non-fatal)', {

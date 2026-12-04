@@ -230,12 +230,10 @@ function projectLockKey(projectPath: string): string {
  * Run `fn` with no other projection into the same repository running in this
  * process.
  *
- * A projection is not one synchronous act. `runAutoProjection` applies a plan,
- * AWAITS a person's answer about a package's hooks, and applies again; the
- * `.agents/skills` watcher (DOR-1850) will call the seam at file-event
- * frequency. Both of those can overlap another install's passes into the same
- * repo, and the two would then be reading each other's half-finished view of the
- * tree. This makes them take turns instead.
+ * Installs, Sync now and the `.agents/skills` watcher (DOR-1850) can all
+ * project into one repo at once, and the watcher does it at file-event
+ * frequency. Unserialized, one would plan from a tree another is half-way
+ * through writing. This makes each pass take its turn instead.
  *
  * Different repositories never wait on each other. A thrown or rejecting `fn`
  * releases the lock exactly like a successful one, so one failure cannot wedge a
@@ -247,13 +245,15 @@ function projectLockKey(projectPath: string): string {
  * left the map entry pinned for the life of the process. It now rejects
  * immediately with the path in the message.
  *
- * **A turn can be long.** `runAutoProjection` holds one across an approval card,
- * and `ApprovalService` gives a person up to two hours to answer it. Everything
- * else projecting into that ONE repository waits that long; other repositories
- * are unaffected. That is accepted for v1 because the alternative — releasing
- * between the two passes — reopens the interleaving this exists to close, and
- * because the queue is per repo rather than global. If it ever bites, the fix is
- * to make the watcher coalesce rather than to shorten the turn.
+ * **A turn never waits on a person.** A hook card can sit unanswered for the
+ * two hours `ApprovalService` allows, so every caller that asks one, the
+ * install trigger and Sync now alike, takes one turn for its first pass,
+ * releases it, waits for the answer, and takes a second turn for the pass a yes
+ * makes. Holding one turn across the card is what made Sync now hang for hours
+ * behind an install's card (DOR-3436). Releasing between the passes is safe
+ * because each pass plans from the whole repo as it is on disk, with the
+ * decisions as they stand: a projection that lands in the gap is one complete,
+ * consistent write, and the second pass projects over it.
  *
  * This is the IN-PROCESS half only; the module docs above state what happens
  * between processes, and why nothing here takes a lock file.
