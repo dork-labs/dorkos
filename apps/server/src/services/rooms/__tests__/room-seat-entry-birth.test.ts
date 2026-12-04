@@ -3,14 +3,19 @@ import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { eq, roomSessions, sessionBirthAllocations, sessionMetadata } from '@dorkos/db';
+import { MeshCore } from '@dorkos/mesh';
 import type { StreamEvent } from '@dorkos/shared/types';
+import { FakeAgentRuntime } from '@dorkos/test-utils';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import request from '@dorkos/test-utils/supertest';
 import { honoGroupListener } from '../../../http/__tests__/hono-group-listener.js';
 import { createDirectChatRoutes } from '../../../routes/direct-chats.js';
 import { createSessionRoutes } from '../../../routes/sessions.js';
 import { initConfigManager } from '../../core/config-manager.js';
+import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { handOverTurn, setRoomSlotSeat, turnPort } from '../../runs/index.js';
+import { todoDirectChatPort } from '../../todos/todo-direct-chat.js';
+import { wireTodos } from '../../todos/todo-wiring.js';
 import {
   createAgentLookup,
   createRoomSubsystem,
@@ -108,6 +113,11 @@ function expectBound(id: string, origin: 'interactive' | 'room') {
   expect(world.runtime.sendMessage.mock.calls.filter(([sentId]) => sentId === id)).toHaveLength(1);
 }
 
+async function* orchardUpdate(): AsyncGenerator<StreamEvent> {
+  yield { type: 'text_delta', data: { text: 'The orchard update is ready.' } };
+  yield { type: 'done', data: {} };
+}
+
 it('opens Direct on its own seat and hands its draft to a different fresh room seat', async () => {
   const { authors, store, service } = rooms;
   const agents = createAgentLookup(world.db);
@@ -136,13 +146,7 @@ it('opens Direct on its own seat and hands its draft to a different fresh room s
   const caller = pendingSeat(opened.body.roomId, author.id);
   expect(opened.body.sessionId).toBe(caller);
   expect((await open()).body).toEqual(opened.body);
-  world.runtime.withScenarios([
-    async function* (): AsyncGenerator<StreamEvent> {
-      yield { type: 'text_delta', data: { text: 'The orchard update is ready.' } };
-      yield { type: 'done', data: {} };
-    },
-    world.script,
-  ]);
+  world.runtime.withScenarios([orchardUpdate, world.script]);
   const sent = await request(server).post(`/api/sessions/${caller}/messages`).send({
     content: 'Prepare an orchard update',
     create: true,
@@ -203,4 +207,65 @@ it('uses the new seat for the welcome-back offer after the agent posts its statu
   }
   expectBound(seat, 'room');
   expect(world.runtime.sendMessage).toHaveBeenCalledTimes(1);
+});
+
+it('runs a person’s first and next to-do on the same Direct seat', async () => {
+  const { authors, store, service } = rooms;
+  const direct = wireDirectChats({ authors, store, rooms: service, turns: world.record.port });
+  const mesh = new MeshCore({ db: world.db, defaultScanRoot: REAL_ROOT });
+  const runtime = new FakeAgentRuntime(mesh.get(ANA.id)!.runtime);
+  runtime.withScenarios([orchardUpdate, orchardUpdate]);
+  runtimeRegistry.register(runtime);
+  const todos = wireTodos({ db: world.db, meshCore: () => mesh, wake: world.record.wake });
+  try {
+    const ceiling = await todoDirectChatPort(world.db).agentLevel(ANA.home, runtime.type);
+    const assign = async (what: string) => {
+      const todo = todos.todos.create(
+        { kind: 'person', proven: true },
+        { what, assignee: { kind: 'agent', agentId: ANA.id } }
+      );
+      return vi.waitFor(() => {
+        const chat = todos.todoTurns.lastSessionOf(todo.id);
+        if (!chat) throw new Error('Waiting for the to-do and its wake');
+        return { chat, todoId: todo.id };
+      });
+    };
+    const { chat: id, todoId } = await assign('Describe the orchard');
+    const seat = direct.forSession(id)!;
+    expect(pendingSeat(seat.roomId, seat.agentAuthorId)).toBe(id);
+    const run = async (count: number, askedBy: string) => {
+      await world.record.worker.runOnce();
+      const latest = world.record.port.list(id).at(-1)!;
+      expect(world.record.store.get(latest.id)?.askedByRef).toBe(`dork:todo:${askedBy}`);
+      expect(world.record.effects.openStartOf(latest.id)?.outcome ?? {}).not.toHaveProperty(
+        'error'
+      );
+      await vi.waitFor(() => {
+        const runs = world.record.port.list(id);
+        expect(runs).toHaveLength(count);
+        expect(runs.at(-1)).toMatchObject({
+          origin: { kind: 'chat-message' },
+          ending: 'completed',
+        });
+      });
+      expect(runtime.sendMessage).toHaveBeenCalledTimes(count);
+      expect(runtime.sendMessage.mock.lastCall?.[0]).toBe(id);
+      expect(runtime.sendMessage.mock.lastCall?.[2]?.permissionCeiling).toEqual(ceiling);
+      expect(allocation(id)).toBeUndefined();
+      expect(metadata(id)).toMatchObject({
+        agentPath: ANA.home,
+        runtime: runtime.type,
+        launchOrigin: 'chat-message',
+        modelLaunchState: 'pending-v1',
+      });
+    };
+    await run(1, todoId);
+    const next = await assign('Summarize the orchard update');
+    expect(next.chat).toBe(id);
+    expect(allocation(id)).toBeUndefined();
+    await run(2, next.todoId);
+  } finally {
+    todos.stop();
+    mesh.close();
+  }
 });

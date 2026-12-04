@@ -1,0 +1,82 @@
+/** Chat messages and personal to-do wakes keep distinct senders and birth receipts. */
+import { chatClientId } from '@dorkos/shared/chat-client-id';
+import { parseDorkReference } from '@dorkos/shared/dork-ref';
+import type { TurnStartRequest } from '@dorkos/shared/turn-port';
+import type { RoomSessionPlacePort } from '../../workspace/room-session-place.js';
+import type { DispatchSessionMessageOpts } from '../launch/launch-session.js';
+import { turnPortClientId } from './client-id.js';
+
+type MessageLaunch = Pick<
+  DispatchSessionMessageOpts,
+  'clientId' | 'freshDmBirth' | 'chatBirthSource'
+>;
+
+/**
+ * Resolve a message's lock and first-bind receipt together. Only the actual
+ * sending chat can open a fresh DM on its first attempt (T6b).
+ */
+export function chatMessageLaunchOf(
+  request: TurnStartRequest,
+  agentPath: string | undefined,
+  place: RoomSessionPlacePort | undefined
+): MessageLaunch | undefined {
+  const chat = request.newDirectChat;
+  if (chat && (request.origin.kind !== 'chat-message' || request.attempt !== 1)) {
+    throw new Error('Only a chat message’s first attempt opens a direct chat');
+  }
+  if (request.origin.kind !== 'chat-message') return;
+  const sender = parseDorkReference(request.askedByRef);
+  if (sender.ok && sender.value.kind === 'todo')
+    return directTodoLaunchOf(request, agentPath, place);
+  if (!sender.ok || sender.value.kind !== 'chat') {
+    throw new Error('A chat message names the chat that sent it');
+  }
+  const clientId = chatClientId(sender.value.id);
+  if (!chat) return { clientId };
+  if (sender.value.id !== chat.fromSessionId) {
+    throw new Error('A direct chat is opened only by the chat that sent its message');
+  }
+  return {
+    clientId,
+    freshDmBirth: {
+      kind: 'chat-message',
+      delivery: 'live-fresh',
+      allocationCreatedAt: chat.allocationCreatedAt,
+      receiptId: chat.receiptId,
+      queueMessageId: request.runId,
+      fromSessionId: chat.fromSessionId,
+      fromAgentPath: chat.fromAgentPath,
+      targetAgent: chat.targetAgent,
+    },
+  };
+}
+
+/** Use the run's own identity for a to-do wake. There is no sending chat. */
+function directTodoLaunchOf(
+  request: TurnStartRequest,
+  agentPath: string | undefined,
+  place: RoomSessionPlacePort | undefined
+): MessageLaunch {
+  const seat = place?.directSeat?.(request.sessionId);
+  if (
+    !seat ||
+    seat.agentPath !== agentPath ||
+    request.newDirectChat ||
+    !request.unattended ||
+    request.permissionCeiling === undefined ||
+    request.carriedMarks ||
+    request.tier !== 'owner'
+  )
+    throw new Error('This to-do needs its agent’s Direct chat and saved level.');
+  const clientId = turnPortClientId(request.runId);
+  const birth = place?.pendingSeatBirth?.(request.sessionId);
+  if (!birth) return { clientId };
+  if (
+    request.attempt !== 1 ||
+    birth.roomId !== seat.roomId ||
+    birth.authorId !== seat.authorId ||
+    birth.agentPath !== seat.agentPath
+  )
+    throw new Error('This to-do’s Direct chat changed before it could start.');
+  return { clientId, chatBirthSource: { roomSeat: { ...birth, directTodo: true } } };
+}

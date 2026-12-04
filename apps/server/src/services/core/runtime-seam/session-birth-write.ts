@@ -24,8 +24,8 @@ import type { RoomSeatSource } from '@dorkos/shared/turn-chat-box';
 import type { ChatStartBirth } from '../../session/origin/chat-start-birth.js';
 import { primaryOf, queueKeyOf } from '../../session/resolution/session-key-registry.js';
 
-/** The exact pending source for a newly inserted room seat (`RoomSeatSource`). */
-export type RoomSeatBirthWriteContext = RoomSeatSource;
+/** The seat's exact receipt. Only the launch path adds `directTodo`, never the wire. */
+export type RoomSeatBirthWriteContext = RoomSeatSource & { readonly directTodo?: true };
 
 /** The exact saved move, with the room's durable run witness for an automatic room move. */
 export interface ContinuationBirthWriteContext {
@@ -322,7 +322,7 @@ function assertSource(
   }
   if (
     source?.kind !== 'room-seat' ||
-    (context.delivery === 'person-http' && primaryOf(sessionId) !== sessionId) ||
+    ((context.delivery || context.directTodo) && primaryOf(sessionId) !== sessionId) ||
     source.roomId !== context.roomId ||
     source.authorId !== context.authorId ||
     source.boundSessionId !== sessionId ||
