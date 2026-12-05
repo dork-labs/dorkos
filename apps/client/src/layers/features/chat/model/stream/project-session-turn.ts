@@ -32,12 +32,13 @@ import {
 import type { ChatMessage } from '../chat-types';
 import { approvalFieldsOf } from './approval-fields';
 import { deriveFromParts } from './stream-event-helpers';
-import { mapHistoryMessages } from './stream-history-helpers';
+import { mapHistoryMessages, trailingAssistantRun } from './stream-history-helpers';
 import { foldCapabilityApproval, foldCapabilityApprovalResolved } from './capability-approval-fold';
 import { foldMcpSignin, foldMcpSigninResolved } from './mcp-signin-fold';
 import { isPromptResolution, settledInteractionIds } from './turn-resolutions';
 import { resolvedToolStatus } from './resolved-tool-status';
 import { applyWorkLeftEnded, isNoticeEvent, noticePart } from './notice-folds';
+import { reconcileHelperCards } from './reconcile-helper-cards';
 
 /** Stable id for the synthesized trailing in-progress assistant bubble. */
 const IN_PROGRESS_ASSISTANT_ID = '__in_progress_turn__';
@@ -1139,21 +1140,6 @@ function withoutEmptyDuplicateToolCalls(
 }
 
 /**
- * Index of the first message in the trailing run of assistant records — the
- * only stretch of history the still-open turn can overlap.
- *
- * Anything before the last person's message belongs to a turn that has closed,
- * so a matching id there is a DIFFERENT call that happens to share a number.
- *
- * @param messages - Mapped history, in order.
- */
-function trailingAssistantRun(messages: readonly ChatMessage[]): number {
-  let start = messages.length;
-  while (start > 0 && messages[start - 1].role === 'assistant') start -= 1;
-  return start;
-}
-
-/**
  * Project the per-session stream store's server state into the rendered
  * {@link ChatMessage}[]: completed history mapped via {@link mapHistoryMessages},
  * followed by the in-progress turn ({@link projectInProgressSegments}) — one
@@ -1207,6 +1193,5 @@ export function projectSessionMessages(
     messages.push(buildOptimisticUserMessage(optimisticUserMessage.content));
   }
   messages.push(...segments);
-  // A Stop's line updates in place as each command it left running ends (DOR-3285).
-  return applyWorkLeftEnded(messages, inProgressTurn);
+  return applyWorkLeftEnded(reconcileHelperCards(messages, inProgressTurn), inProgressTurn);
 }
