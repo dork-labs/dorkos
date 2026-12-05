@@ -196,6 +196,7 @@ export const HERMETIC_SUITES = [
   '__tests__/verify-proof.test.ts',
   '__tests__/verify-scripts-build.test.ts',
   '__tests__/vitest-flake-reporter.test.ts',
+  '__tests__/worktree-janitor-pr-lookup.test.ts',
   '__tests__/worktree-janitor-volumes.test.ts',
   'agent-computer/__tests__/runtime-readiness.test.ts',
   'q3-contention/__tests__/canary.test.ts',
