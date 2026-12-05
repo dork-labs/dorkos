@@ -25,6 +25,7 @@ import { configManager } from '../services/core/config-manager.js';
 import { initCloudLinkManager } from '../services/core/auth/cloud-link.js';
 import { startCreditsRelay, type CreditsRelay } from '../services/core/cloud/credits-relay.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
+import { writeNativeSession } from '../services/core/runtime-seam/native-session-write.js';
 import {
   applyAndWatchConfiguredDefaultRuntime,
   registerOptionalRuntime,
@@ -110,7 +111,7 @@ function registerOpenCode(
     watchSetup: watchOpenCodeSetup,
     // Durable sessionId <-> OpenCode-session-id map on the shared Drizzle
     // handle, so DorkOS-facing ids survive a server restart (DOR-251).
-    sessionMap: new OpenCodeSessionMap(db),
+    sessionMap: new OpenCodeSessionMap(db, writeNativeSession),
     // Where images a turn produces are kept. Wiring it here is what
     // makes the runtime declare `mediaOutput: 'attachments'` — the
     // composition root owns the deployment decision, and the adapter
@@ -375,7 +376,7 @@ function registerAgentComputerRuntimes(deps: RuntimeStartupDeps): RegisteredRunt
   });
   const openCodeRuntime = new OpenCodeRuntime({
     provider: openCodeServerManager,
-    sessionMap: new OpenCodeSessionMap(deps.db),
+    sessionMap: new OpenCodeSessionMap(deps.db, writeNativeSession),
     attachments: sessionAttachmentStore,
   });
   openCodeRuntime.setSessionSettings(runtimeRegistry);
