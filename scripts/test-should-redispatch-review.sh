@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fixture suite for scripts/should-redispatch-review.sh, the gate that decides
-# whether .github/workflows/merge-tail.yml re-requests a lost Claude review.
+# whether .github/workflows/review-redispatch.yml re-requests a lost Claude review.
 #
 # It exists for the mirror image of the reason its sibling
 # scripts/test-should-arm-automerge.sh does. There, the dangerous bug is a SKIP
@@ -104,9 +104,21 @@ check "files as bare strings"           "SKIP edits-review-workflow"  '.files = 
 check "review green"                    "SKIP review-green"           '.checks[1].bucket = "pass"'
 check "review pending"                  "SKIP review-in-flight"       '.checks[1].bucket = "pending"'
 check "review cancelled"                "SKIP review-not-failed"      '.checks[1].bucket = "cancel"'
-check "review skipped"                  "SKIP review-not-failed"      '.checks[1].bucket = "skipping"'
+check "review skipped after failure"    "RETRY"      '.checks[1].bucket = "skipping"'
 check "no review check at all"          "SKIP no-review-check"        '.checks = [{"name": "typecheck", "bucket": "fail"}]'
 check "another check failing"           "RETRY"                       '.checks[0].bucket = "fail"'
+
+# A later no-op check must not hide the latest real same-head attempt (#5192).
+check "masked quota still waits" "SKIP quota" '.checks[1].bucket = "skipping" | .reviewClass = "quota_weekly" | .reviewRuns += [{"status":"completed","conclusion":"skipped","updated_at":"2026-09-20T11:59:00Z"}]'
+check "masked quota after wait" "RETRY" '.checks[1].bucket = "skipping" | .reviewClass = "quota_weekly" | .now = "2026-09-20T17:00:00Z" | .reviewRuns += [{"status":"completed","conclusion":"skipped","updated_at":"2026-09-20T16:59:00Z"}]'
+check "skipped-only is not failure" "SKIP no-runs" '.checks[1].bucket = "skipping" | .reviewRuns[0].conclusion = "skipped"'
+check "masked newer success" "SKIP review-green" '.checks[1].bucket = "skipping" | .reviewRuns += [{"status":"completed","conclusion":"success","updated_at":"2026-09-20T11:30:00Z"}]'
+check "stale red after success" "SKIP review-green" '.reviewRuns += [{"status":"completed","conclusion":"success","updated_at":"2026-09-20T11:30:00Z"}]'
+check "masked pending run" "SKIP run-in-flight" '.checks[1].bucket = "skipping" | .reviewRuns += [{"status":"in_progress","conclusion":null,"updated_at":"2026-09-20T11:59:00Z"}]'
+check "masked ceiling remains" "SKIP retry-ceiling" '.checks[1].bucket = "skipping" | .reviewRuns[0] as $r | .reviewRuns = [$r,$r,$r,$r]'
+check "masked unknown result refuses" "SKIP review-not-failed" '.checks[1].bucket = "skipping" | .reviewRuns[0].conclusion = "neutral"'
+
+check "5192 weekly failure then label skip" "RETRY" '.number = 5192 | .checks[1].bucket = "skipping" | .reviewClass = "quota_weekly" | .reviewRuns = [{"id":47303968489,"status":"completed","conclusion":"failure","run_attempt":1,"updated_at":"2026-12-04T09:11:09Z"},{"id":47366152469,"status":"completed","conclusion":"skipped","run_attempt":1,"updated_at":"2026-12-04T15:33:36Z"}] | .now = "2026-12-04T16:00:00Z"'
 
 # A run still going means a review is already happening; the check bucket can
 # lag a completed run by a minute or two, and a retry here would cancel the very
@@ -311,6 +323,82 @@ for field in status conclusion run_attempt updated_at; do
   expect "review-redispatch sends .$field" present "$(presence "$field" "$projection")"
   expect "the gate still reads .$field" present "$(presence ".$field" "$gate_src")"
 done
+
+# Execute the workflow's actual early-selection block, stopping before any gh API.
+# This observes both check selection and the if guard, not a copied predicate.
+selection=$(awk '/review_bucket=\$\(jq/ { take=1 } /# Every review run for THIS head/ { exit } take { print }' "$mt")
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+workflow_candidate() {
+  local name=$1 expected=$2 mutation=$3 got
+  green | jq "$mutation" | jq '.headRefOid = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"' > "$work/meta.json"
+  jq '.checks' "$work/meta.json" > "$work/checks.json"
+  got=$(CAN_READ_RUNS=yes work="$work" bash -c "$selection
+    echo candidate
+    fi" 2>/dev/null)
+  expect "$name" "$expected" "${got:-skip}"
+}
+expect "workflow selection was extracted" yes "$([[ -n "$selection" ]] && echo yes || echo no)"
+workflow_candidate "workflow failed check enters" candidate '.'
+workflow_candidate "workflow masked check enters" candidate '.checks[1].bucket = "skipping"'
+workflow_candidate "workflow success avoids run API" skip '.checks[1].bucket = "pass"'
+workflow_candidate "workflow pending avoids run API" skip '.checks[1].bucket = "pending"'
+workflow_candidate "workflow pending wins over masked" skip '.checks += [{"name":"review","bucket":"pending"}] | .checks[1].bucket = "skipping"'
+workflow_candidate "workflow pass wins over masked" skip '.checks += [{"name":"review","bucket":"pass"}] | .checks[1].bucket = "skipping"'
+workflow_candidate "workflow draft noop avoids API" skip '.checks[1].bucket = "skipping" | .isDraft = true'
+workflow_candidate "mixed-case stranded still enters" candidate '.checks[1].bucket = "skipping" | .mergeStateStatus = "DIRTY" | .labels = ["Re-Review"]'
+workflow_candidate "workflow opted out avoids API" skip '.checks[1].bucket = "skipping" | .labels = ["skip-review"]'
+workflow_candidate "workflow requested avoids API" skip '.checks[1].bucket = "skipping" | .labels = ["re-review"]'
+
+workflow_candidate "workflow passed gate avoids API" skip '.checks[1].bucket = "skipping" | .checks += [{"name":"pr-gates","bucket":"pass"}]'
+
+# Exercise the real post-runs early guard before any file/annotation API reads.
+attempt_selection=$(awk '/newest_run=\$\(jq/ { take=1 } /# The COMPLETE changed-file list/ { exit } take { print }' "$mt")
+workflow_attempt() {
+  local name=$1 expected=$2 mutation=$3 got
+  green | jq '.reviewRuns[0].id = 1' | jq "$mutation" | jq '.reviewRuns' > "$work/runs.json"
+  got=$(work="$work" review_bucket=skipping stranded="${4:-no}" pr=1 bash -c "for fixture in once; do
+    $attempt_selection
+    echo eligible
+    done" 2>/dev/null)
+  case "$got" in *eligible*) got=eligible ;; *) got=skip ;; esac
+  expect "$name" "$expected" "$got"
+}
+expect "workflow attempt guard extracted" yes "$([[ -n "$attempt_selection" ]] && echo yes || echo no)"
+workflow_attempt "real failure before noop is eligible" eligible '.reviewRuns += [{"id":2,"status":"completed","conclusion":"skipped","updated_at":"2026-09-20T11:59:00Z"}]'
+workflow_attempt "stranded cleanup survives noop" eligible '.reviewRuns[0].conclusion = "skipped"' yes
+workflow_attempt "success avoids file and class reads" skip '.reviewRuns[0].conclusion = "success"'
+workflow_attempt "skipped-only avoids expensive reads" skip '.reviewRuns[0].conclusion = "skipped"'
+workflow_attempt "newer success avoids expensive reads" skip '.reviewRuns += [{"id":2,"status":"completed","conclusion":"success","updated_at":"2026-09-20T11:59:00Z"}]'
+workflow_attempt "pending avoids expensive reads" skip '.reviewRuns += [{"id":2,"status":"queued","conclusion":null,"updated_at":"2026-09-20T11:59:00Z"}]'
+
+# Only a stub gh is in this block's PATH: no fixture can change a real PR.
+mkdir -p "$work/bin"
+cat > "$work/bin/gh" <<'GH'
+#!/usr/bin/env bash
+printf '%s\n' "$2" >> "$GH_CALLS"
+case "$1 $2" in
+  'pr view') [[ "$HEAD_REPLY" != unreadable ]] || exit 1; printf '%s\n' "$HEAD_REPLY" ;;
+  'pr edit') exit 0 ;;
+  *) exit 99 ;;
+esac
+GH
+chmod +x "$work/bin/gh"
+retry_write=$(awk '/if \[\[ "\$rverdict" == "RETRY" &&/ { take=1 } /# A conflicting PR produces/ { exit } take { print }' "$mt")
+workflow_write() {
+  local name=$1 reply=$2 dry=$3 expected=$4
+  : > "$work/gh-calls"
+  PATH="$work/bin:$PATH" GH_CALLS="$work/gh-calls" HEAD_REPLY="$reply" \
+    rverdict=RETRY DRY_RUN="$dry" head_sha=old-head REPO=fixture/repo pr=1 rereviewed=0 review_failed=0 \
+    bash -c "$retry_write
+    fi" > "$work/write-output" 2>&1
+  expect "$name" "$expected" "$(tr '\n' ' ' < "$work/gh-calls")"
+}
+expect "workflow write branch extracted" yes "$([[ -n "$retry_write" ]] && echo yes || echo no)"
+workflow_write "same head permits one label" old-head false 'view edit '
+workflow_write "changed head never labels" new-head false 'view '
+workflow_write "unreadable head never labels" unreadable false 'view '
+workflow_write "dry run never reads or writes" old-head true ''
 
 echo
 echo "should-redispatch-review fixtures: $pass passed, $fail failed"
