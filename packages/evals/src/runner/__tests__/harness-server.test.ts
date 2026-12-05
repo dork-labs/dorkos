@@ -318,8 +318,12 @@ describe('startChildProcessServer (isolation seam)', () => {
 
   it('rejects — and kills the launch — when the server exits before becoming healthy', async () => {
     const baseUrl = await closedBaseUrl();
+    const exit: ServerExit = { code: 1, signal: null, stderr: '' };
     const fake = fakeLaunched(baseUrl, {
-      exited: Promise.resolve({ code: 1, signal: null, stderr: 'boom: boot crashed' }),
+      exited: Promise.resolve(exit),
+      onKill() {
+        exit.stderr = 'last line';
+      },
     });
 
     await expect(
@@ -329,7 +333,7 @@ describe('startChildProcessServer (isolation seam)', () => {
         launcher: fake.launcher,
         readyTimeoutMs: 3_000,
       })
-    ).rejects.toThrow(/exited before becoming healthy/);
+    ).rejects.toThrow(/exited before becoming healthy .*\nlast line/);
     // A failed boot must still tear the launch down — no leaked process/port.
     expect(fake.killed()).toBe(true);
   });

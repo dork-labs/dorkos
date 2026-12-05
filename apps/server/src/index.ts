@@ -5,7 +5,7 @@ import { createFrontDoorServer, frontDoorListener } from './http/front-door.js';
 import { startTlsListener } from './http/tls-listener.js';
 import { resolveDorkHome } from './lib/dork-home.js';
 import { composeFrontDoor } from './http/hono-api.js';
-import { shutdownRuntimes } from './startup/shutdown-runtimes.js';
+import { shutdownRuntimes, type ShutdownReason } from './startup/shutdown-runtimes.js';
 import { previewListeners } from './services/workbench-serve/index.js';
 import { runtimeRegistry } from './services/core/runtime-registry.js';
 import { canExpose, checkBindAllowed } from './services/core/auth/exposure-guard.js';
@@ -16,7 +16,7 @@ import { closeSessionRelay } from './services/core/session-relay/index.js';
 import { lanAccess } from './services/core/lan-access/index.js';
 import { registerRemoteListener } from './middleware/remote-access-switch.js';
 import { exitOnPortConflict } from './services/core/lifecycle/port-conflict.js';
-import { createSignalShutdown } from './lib/shutdown-signal.js';
+import { registerProcessShutdown } from './startup/shutdown/process.js';
 import { stopCloudLinkManager } from './services/core/auth/cloud-link.js';
 import { stopCreditsLifecycle } from './services/core/cloud/credits-inference.js';
 import { configManager } from './services/core/config-manager.js';
@@ -469,13 +469,12 @@ async function start() {
   await startAfterListen(refs, upToCoreRoutes);
 }
 
-// Ordered teardown of all running services WITHOUT calling process.exit().
-// Extracted so the admin router can invoke it before a restart.
 let docNotificationCleanup: (() => void) | undefined;
 /** DorkOS's own https listener, when its settings opened one (DOR-3172). */
 let tlsServer: import('node:http').Server | null = null;
 
-async function shutdownServices(reason: 'authority' | 'shutdown' = 'shutdown') {
+// Ordered teardown shared by process shutdown and the admin restart.
+async function shutdownServices(reason: ShutdownReason = 'shutdown', onOpenCodeStop?: () => void) {
   mainRequestAdmission.close();
   await workspaceReconcilerLifecycle.dispose();
   await localBrowserHost.close();
@@ -588,7 +587,7 @@ async function shutdownServices(reason: 'authority' | 'shutdown' = 'shutdown') {
     refs.meshCore.stopPeriodicReconciliation();
     refs.meshCore.close();
   }
-  await shutdownRuntimes(refs.creditsRelay, reason);
+  await shutdownRuntimes(refs.creditsRelay, reason, onOpenCodeStop);
   refs.creditsRelay = null;
   // Stream cancelled, managed access drained within its deadline, what is owed kept (DOR-2086).
   await managedRemoteCommands.shutdown();
@@ -609,11 +608,8 @@ async function shutdownServices(reason: 'authority' | 'shutdown' = 'shutdown') {
   refs.releaseInstanceLock = undefined;
 }
 
-// Graceful shutdown on the first signal; a second one exits at once.
-const shutdown = createSignalShutdown(shutdownServices);
-
-process.on('SIGINT', shutdown);
-process.on('SIGTERM', shutdown);
+// Graceful shutdown is shared by the process signals and an owned eval.
+registerProcessShutdown((onOpenCodeStopped) => shutdownServices('shutdown', onOpenCodeStopped));
 
 // Safety nets for what nothing caught (DOR-3229). An outbound connection that
 // drops or is reset is survived with one warning; anything else — a TypeError,
