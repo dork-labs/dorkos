@@ -182,7 +182,7 @@ describe('the wake-up seam over the real store', () => {
       } as unknown as Transport;
       mountOverStore(transport, vi.fn());
       const helper = { taskId: 'scout', taskType: 'agent', startedAt: 1 } as const;
-      const parent = (status: 'running' | 'completed'): HistoryMessage => ({
+      const parent = (status: 'running' | 'complete'): HistoryMessage => ({
         ...HISTORY[0]!,
         parts: [
           { type: 'background_task', ...helper, status },
@@ -190,7 +190,7 @@ describe('the wake-up seam over the real store', () => {
         ],
       });
       const finished: HistoryMessage[] = [
-        parent('completed'),
+        parent('complete'),
         {
           id: 'wake',
           role: 'assistant',
@@ -206,7 +206,7 @@ describe('the wake-up seam over the real store', () => {
       applyBatch([{ type: 'turn_end', seq: 4 }]);
       applyBatch([
         { type: 'turn_start', seq: 5, origin: 'runtime' },
-        { type: 'subagent_update', seq: 6, taskId: helper.taskId, status: 'completed' },
+        { type: 'subagent_update', seq: 6, taskId: helper.taskId, status: 'complete' },
         { type: 'text_delta', seq: 7, text: CONTINUATION },
       ]);
       applyBatch([{ type: 'turn_end', seq: 8 }]);
