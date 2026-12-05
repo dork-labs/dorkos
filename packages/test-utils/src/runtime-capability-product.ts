@@ -61,6 +61,27 @@ export const OPENCODE_RESUME_EVIDENCE: MatrixCell = {
     'Offline checks cover an [OpenCode restart](../../apps/server/src/services/runtimes/opencode/__tests__/package-grants.binary.test.ts) and a [graceful DorkOS restart on Linux x64](../../apps/e2e/README.md#native-opencode-restart-test). Only the resumed chat sent its earlier exchange to the scripted model. Resume with a live model remains unverified.',
 };
 
+/** The OpenCode chat is listed with its original ID and resumes with the same native ID. */
+export const OPENCODE_SESSION_ID_EVIDENCE: MatrixCell = {
+  status: 'supported',
+  evidence: ['U'],
+  reason:
+    'After a graceful restart, the [offline Linux x64 check](../../apps/e2e/README.md#native-opencode-restart-test) received the original chat ID on the live list before another fetch. The next send to the scripted model kept both the DorkOS and OpenCode IDs.',
+  references: [
+    {
+      tier: 'U',
+      file: 'apps/server/src/services/runtimes/opencode/__tests__/session-map.test.ts',
+      title: 're-lists the same OpenCode session under its ORIGINAL DorkOS id after a restart',
+    },
+    {
+      tier: 'U',
+      file: 'apps/server/src/services/runtimes/opencode/__tests__/cold-session-list.test.ts',
+      title:
+        'finishes a timed-out cold list through the registry stream once, sharing the owned project read',
+    },
+  ],
+};
+
 function unverified(reason: string): MatrixCell {
   return { status: 'unverified', reason };
 }

@@ -41,6 +41,7 @@ import {
   CODEX_RESUME_EVIDENCE,
   CODEX_SESSION_ID_EVIDENCE,
   OPENCODE_RESUME_EVIDENCE,
+  OPENCODE_SESSION_ID_EVIDENCE,
   PRODUCT_RUNTIME_CAPABILITIES,
 } from './runtime-capability-product.js';
 import { renderRuntimeCapabilityRows } from './runtime-capability-renderer.js';
@@ -127,20 +128,7 @@ export const RUNTIME_CAPABILITIES: readonly RuntimeCapability[] = [
     cells: {
       'claude-code': yes,
       codex: CODEX_SESSION_ID_EVIDENCE,
-      opencode: {
-        status: 'partial',
-        evidence: U,
-        reason:
-          'A fresh mapper re-lists the original DorkOS id. The [offline Linux x64 check](../../apps/e2e/README.md#native-opencode-restart-test) kept both the DorkOS and OpenCode ids on the next send after restart. Listing through the API after restart remains unverified.',
-        references: [
-          {
-            tier: 'U',
-            file: 'apps/server/src/services/runtimes/opencode/__tests__/session-map.test.ts',
-            title:
-              're-lists the same OpenCode session under its ORIGINAL DorkOS id after a restart',
-          },
-        ],
-      },
+      opencode: OPENCODE_SESSION_ID_EVIDENCE,
       doe: yes,
       'test-mode': { status: 'unverified', reason: TEST_FIXTURE },
     },
