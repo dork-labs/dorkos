@@ -34,7 +34,7 @@ const inputs = [
   'guardian-io.h',
   'suspended-target.h',
   'owned-job.h',
-  'docker-pipe-peer.h',
+  'tests/docker-pipe-peer.h',
 ];
 
 /** A stock npipe client negotiates once. Only its version response knows this nonce. */

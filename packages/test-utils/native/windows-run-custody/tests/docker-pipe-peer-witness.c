@@ -1,4 +1,4 @@
-#include "../docker-pipe-peer.h"
+#include "docker-pipe-peer.h"
 #include "../guardian-io.h"
 #include "../owner-attempt.h"
 #include "../owner-pipe.h"
