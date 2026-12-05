@@ -5,7 +5,7 @@
  * isolation tier (the judgment suite Phase 3 builds on). No build step is
  * required; the workspace source is the entry, same as `pnpm dev`.
  *
- * The subprocess is detached so a stop can signal the server's process group.
+ * The subprocess is detached so a stop can signal the server's POSIX process group.
  * This launcher can confirm only the direct child's exit.
  *
  * @module evals/runner/isolation/child-process-launcher
@@ -307,8 +307,9 @@ export class ChildProcessLauncher implements IsolationLauncher {
         child.once('exit', onExit);
       });
       try {
-        // Negative pid ⇒ signal the whole process group (detached leader).
-        process.kill(-child.pid, 'SIGKILL');
+        // Windows stops the exact child handle. POSIX can signal its detached group.
+        if (process.platform === 'win32') child.kill('SIGKILL');
+        else process.kill(-child.pid, 'SIGKILL');
       } catch {
         // The child may have just exited. Its own exit event still decides the wait.
       }
