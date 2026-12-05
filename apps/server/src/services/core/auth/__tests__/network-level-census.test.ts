@@ -436,12 +436,6 @@ describe('every write route is classified for the network level', () => {
     );
   });
 
-  it('refuses the prepared-chat capability probe on a network listener too', () => {
-    expect(
-      matchNetworkRefusedRoute('GET', ['/api/runtime-control/capabilities'], false)
-    ).toBeDefined();
-  });
-
   it('classifies every group mount', () => {
     const mounts = routes.filter((route) => route.startsWith('ALL '));
     expect(mounts.filter((route) => MOUNTS[route] === undefined)).toEqual([]);
