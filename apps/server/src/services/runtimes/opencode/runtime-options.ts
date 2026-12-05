@@ -1,8 +1,25 @@
 import type { OpenCodeClientProvider, OpenCodeSessionMapStore } from './sessions/session-mapper.js';
-import type { ConnectorRuntime } from '../../core/connections-lease/index.js';
+import type {
+  ConnectorRuntime,
+  OpenConnectorTurnResult,
+} from '../../core/connections-lease/index.js';
+import type { ConnectorTurnLeaseSupervisorHandle } from '../connectors/connector-turn-lease-supervisor.js';
+import type { OpenCodeToolTurnContext } from './tool-turn/context.js';
 import type { MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { OpenCodeSubagentState } from './events/subagent-mapper.js';
 import type { SessionAttachmentStore } from '../../session/attachments/index.js';
+
+/** One in-flight turn, identity-matched on teardown. */
+export interface ActiveTurn {
+  ocSessionId: string;
+  cwd: string;
+  controller: AbortController;
+  phase: 'waiting' | 'setup' | 'running';
+  connectorBinding?: OpenConnectorTurnResult;
+  connectorSupervisor?: ConnectorTurnLeaseSupervisorHandle;
+  connectorRevocation?: Promise<void>;
+  toolTurn?: OpenCodeToolTurnContext;
+}
 
 /** Constructor dependencies for the OpenCode runtime (composition root). */
 export interface OpenCodeRuntimeOptions {
@@ -11,6 +28,12 @@ export interface OpenCodeRuntimeOptions {
    * production, a mock in tests (the `opencode` binary is never required).
    */
   provider: OpenCodeClientProvider;
+  /** Observe the registered home's setup through one turn. An expired owner has no mode. */
+  watchSetup?: (
+    sessionId: string,
+    home: string,
+    mode: () => string | undefined
+  ) => Promise<(() => Promise<void>) | undefined>;
   /** Observe a live helper's results under the turn that launched it. */
   helperTools?: (
     sessionId: string,

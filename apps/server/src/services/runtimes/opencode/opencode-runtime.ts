@@ -102,6 +102,7 @@ import { isHostTurnEvent } from './tool-turn/host-events.js';
 import { OpenCodeGlobalEventHub } from './events/global-event-hub.js';
 import { OpenCodeSessionRegistry } from './sessions/session-registry.js';
 import {
+  effectiveApprovalMode,
   enforceApprovals,
   PendingApprovalStore,
   sendAskFacts,
@@ -133,7 +134,6 @@ import {
 } from '../connector-tools.js';
 import type {
   ConnectorRuntime,
-  OpenConnectorTurnResult,
   RevokeConnectorTurnReason,
 } from '../../core/connections-lease/index.js';
 import { ConnectorTurnLeaseManager, type ConnectorTurnLease } from './mcp/connector-turn-lease.js';
@@ -155,27 +155,14 @@ import {
   type CreditsModelDecision,
 } from '../../core/cloud/credits-models.js';
 import { creditsModelIdOf, creditsSelection } from './credits-mode.js';
-import type { ConnectorTurnLeaseSupervisorHandle } from '../connectors/connector-turn-lease-supervisor.js';
 import {
   connectorInjectionForTurn,
   openTurnOrSkip,
   startConnectorLease,
 } from '../connectors/open-connector-turn.js';
 
-import type { OpenCodeRuntimeOptions } from './runtime-options.js';
+import type { ActiveTurn, OpenCodeRuntimeOptions } from './runtime-options.js';
 export type { OpenCodeRuntimeOptions } from './runtime-options.js';
-
-/** One in-flight turn (identity-matched on teardown, like Codex's controllers). */
-interface ActiveTurn {
-  ocSessionId: string;
-  cwd: string;
-  controller: AbortController;
-  phase: 'waiting' | 'setup' | 'running';
-  connectorBinding?: OpenConnectorTurnResult;
-  connectorSupervisor?: ConnectorTurnLeaseSupervisorHandle;
-  connectorRevocation?: Promise<void>;
-  toolTurn?: OpenCodeToolTurnContext;
-}
 
 /** A turn started but not yet tracked as active, by its session. Identity-compared. */
 type SettingUpTurn = { sessionId: string };
@@ -622,12 +609,13 @@ export class OpenCodeRuntime implements AgentRuntime {
     };
     this.activeTurns.get(sessionId)?.toolTurn?.close();
     this.activeTurns.set(sessionId, turn);
-    const toolTurn = new OpenCodeToolTurnContext(
-      () => this.activeTurns.get(sessionId) === turn && turn.phase === 'running',
-      () => readOpenCodeTurnMode(this.registry, sessionId, opts?.sendPermissionMode),
-      opts,
-      controller.signal
-    );
+    const current = () => this.activeTurns.get(sessionId) === turn && turn.phase === 'running';
+    const mode = () => readOpenCodeTurnMode(this.registry, sessionId, opts?.sendPermissionMode);
+    const toolTurn = new OpenCodeToolTurnContext(current, mode, opts, controller.signal);
+    let endWatch: (() => Promise<void>) | undefined;
+    const unavailable = (): undefined => {
+      logger.warn('[OpenCodeRuntime] Setup observation unavailable', { sessionId });
+    };
     turn.toolTurn = toolTurn;
     this.settingUp.delete(settingUp);
     // Once per chat: the project's own add-ons the sidecar kept off (DOR-4404).
@@ -732,6 +720,15 @@ export class OpenCodeRuntime implements AgentRuntime {
       ctx.onHelperTool = this.options.helperTools?.(sessionId, opts);
 
       turn.phase = 'running';
+      const { watchSetup } = this.options;
+      if (watchSetup && meshAgent && agentPath) {
+        const observedMode = () =>
+          current() && !controller.signal.aborted && registeredAgent()?.id === meshAgent.id
+            ? effectiveApprovalMode(mode(), opts?.permissionCeiling)
+            : undefined;
+        endWatch = await watchSetup(sessionId, agentPath, observedMode).catch(unavailable);
+        controller.signal.throwIfAborted();
+      }
       connectorRevokeReason = 'runtime_failed';
       let sawRuntimeError = false;
       // Trigger only once the stream is observably live (or the bounded wait
@@ -812,6 +809,7 @@ export class OpenCodeRuntime implements AgentRuntime {
       } finally {
         lease?.release();
         subscription?.unsubscribe();
+        if (connectorRevokeReason === 'turn_terminal') await endWatch?.().catch(unavailable);
         // Identity guard: only the session's ACTIVE turn may tear down shared
         // per-session state. A stale turn racing a newer one must clear neither
         // the newer turn's record nor its pending approvals — unconditionally
