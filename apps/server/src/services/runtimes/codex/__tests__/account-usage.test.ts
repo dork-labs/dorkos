@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
-import type { LedgerObservation } from '@dorkos/shared/account-usage';
+import { mergeLedger, type LedgerObservation } from '@dorkos/shared/account-usage';
 import { setAccountUsageStore } from '../../../core/usage/current-usage-store.js';
 import { AccountUsageStore } from '../../../core/usage/account-usage-store.js';
 import {
@@ -12,7 +12,9 @@ import {
   setSessionLimitStore,
 } from '../../../session/fleet/session-limit-store.js';
 import { codexLimitOf, isCodexUsageLimitMessage, noteCodexTurnUsage } from '../account-usage.js';
+import { ProcessRateLimits } from '../app-server/rate-limits.js';
 import { makeAppServerHarness } from './app-server-harness.js';
+import type { FakeTurnContext } from './fake-app-server.js';
 
 const NOW = new Date('2026-09-10T23:50:36.000Z');
 
@@ -262,6 +264,91 @@ describe('isCodexUsageLimitMessage', () => {
   });
 });
 
+it('a late initial read fills missing windows without displacing a rolling update', () => {
+  const processLimits = new ProcessRateLimits('/fixture/work');
+  processLimits.observe({ primary: { usedPercent: 80, windowDurationMins: 300 } });
+  const primary = { usedPercent: 12, windowDurationMins: 300 };
+  processLimits.seed(
+    {
+      rateLimits: { primary },
+      rateLimitsByLimitId: {
+        spark: { primary },
+        codex: { primary, secondary: { usedPercent: 70, windowDurationMins: 10080 } },
+      },
+    },
+    NOW
+  );
+  processLimits.observe({ primary: null });
+  expect(record).toHaveBeenCalledTimes(3);
+  expect(record).toHaveBeenLastCalledWith('codex', { path: '/fixture/work' }, [
+    expect.objectContaining({ key: 'seven_day', usedPct: 70, observedAt: NOW.toISOString() }),
+  ]);
+  expect(processLimits.current()).toEqual([
+    expect.objectContaining({ key: 'five_hour', usedPct: 80 }),
+    expect.objectContaining({ key: 'seven_day', usedPct: 70, observedAt: NOW.toISOString() }),
+    expect.objectContaining({ key: 'model:spark', usedPct: 12 }),
+  ]);
+});
+
+it('keeps an unplaced rejection unknown until an outstanding read identifies its window', () => {
+  const processLimits = new ProcessRateLimits('/fixture/work');
+  const started = new Date(Date.now() - 1_000);
+  processLimits.observe({ rateLimitReachedType: 'rate_limit_reached' });
+  processLimits.observe({ primary: { usedPercent: 95, windowDurationMins: 300, resetsAt: 1e99 } });
+  expect(record).not.toHaveBeenCalled();
+  expect(processLimits.current()).toEqual([]);
+  processLimits.seed(
+    { rateLimits: { primary: { usedPercent: 85, windowDurationMins: 300 } } },
+    started
+  );
+  const [share, status] = recorded();
+  expect(share).toMatchObject({ key: 'five_hour', usedPct: 85, observedAt: started.toISOString() });
+  expect(status).toMatchObject({ key: 'five_hour', status: 'rejected' });
+  expect(status).not.toHaveProperty('usedPct');
+  expect(Date.parse(status!.observedAt)).toBeGreaterThan(started.getTime());
+  processLimits.observe({ primary: { usedPercent: 10, windowDurationMins: 300 } });
+  expect(codexLimitOf(processLimits.current(), false)).toBeNull();
+});
+
+it('publishes a model bucket only when its winning window is measured or changes', () => {
+  const bucket = new ProcessRateLimits('/fixture/work');
+  const secondary = (usedPercent: number) => ({ usedPercent, windowDurationMins: 10080 });
+  const time = (step: number) => new Date(NOW.getTime() + step * 1000);
+  function check(step: number, usedPct: number, status: 'rejected' | null = null) {
+    const expected = { usedPct, observedAt: time(step).toISOString(), status };
+    const saved = mergeLedger(null, recorded(), new Date(), {
+      runtime: 'codex',
+      accountId: 'work',
+    });
+    expect(saved.ledger).toMatchObject({ windows: { 'model:spark': expected } });
+    expect(bucket.current()).toMatchObject([expected]);
+  }
+  function update(step: number, fields: Record<string, unknown>) {
+    vi.setSystemTime(time(step));
+    bucket.observe({ limitId: 'spark', ...fields });
+  }
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    update(-1, { secondary: secondary(70) });
+    const primary = { usedPercent: 85, windowDurationMins: 300 };
+    vi.setSystemTime(time(0));
+    bucket.seed({ rateLimits: { limitId: 'spark', primary, secondary: secondary(95) } }, time(-2));
+    check(0, 85);
+    update(1, { secondary: secondary(71) });
+    check(0, 85);
+    expect(record).toHaveBeenCalledTimes(2);
+    update(2, { secondary: secondary(90) });
+    check(2, 90);
+    update(3, { secondary: secondary(10) });
+    check(3, 85);
+    update(4, { rateLimitReachedType: 'rate_limit_reached' });
+    check(3, 85, 'rejected');
+    expect(recorded().at(-1)).not.toHaveProperty('usedPct');
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('attributes a personal turn to its process home even if the selected home changes', async () => {
   const dorkHome = await mkdtemp(join(tmpdir(), 'codex-usage-'));
   const main = join(dorkHome, 'machine');
@@ -270,6 +357,7 @@ it('attributes a personal turn to its process home even if the selected home cha
   const h = makeAppServerHarness({ personHome: () => selected });
   const store = new AccountUsageStore({
     dorkHome,
+    timings: { flushDebounceMs: 5 },
     readConfig: async () => ({
       runtimes: {
         codex: {
@@ -285,8 +373,32 @@ it('attributes a personal turn to its process home even if the selected home cha
   try {
     await store.load();
     setAccountUsageStore(store);
+    const folder = join(dorkHome, 'runtimes', 'codex', 'usage');
+    const workLedger = async () => JSON.parse(await readFile(join(folder, 'work.json'), 'utf8'));
+    let active: FakeTurnContext | undefined;
     h.host.home(work).nextTurn((turn) => {
-      selected = main;
+      active = turn;
+    });
+    const running = h.run(h.request({ sessionId: 'work-chat' }));
+    const turn = await vi.waitFor(() => {
+      if (!active) throw new Error('Waiting for the personal turn');
+      return active;
+    });
+    selected = main;
+    let beforeEnd;
+    try {
+      turn.server.send({
+        method: 'account/rateLimits/updated',
+        params: { rateLimits: { secondary: { usedPercent: 80, windowDurationMins: 10080 } } },
+      });
+      const first = await vi.waitFor(async () => {
+        const ledger = await workLedger();
+        expect(ledger.windows).toMatchObject({
+          five_hour: { usedPct: 12 },
+          seven_day: { usedPct: 80 },
+        });
+        return ledger;
+      });
       turn.server.send({
         method: 'account/rateLimits/updated',
         params: {
@@ -296,19 +408,55 @@ it('attributes a personal turn to its process home even if the selected home cha
           },
         },
       });
+      beforeEnd = await vi.waitFor(async () => {
+        const ledger = await workLedger();
+        expect(ledger.windows.five_hour.usedPct).toBe(100);
+        return ledger;
+      });
+      const measuredAt = beforeEnd.windows.five_hour.observedAt;
+      turn.server.send({
+        method: 'account/rateLimits/updated',
+        params: { rateLimits: { rateLimitReachedType: 'rate_limit_reached' } },
+      });
+      turn.server.send({
+        method: 'account/rateLimits/updated',
+        params: {
+          rateLimits: { limitId: 'spark', primary: { usedPercent: 20, windowDurationMins: 300 } },
+        },
+      });
+      beforeEnd = await vi.waitFor(async () => {
+        const ledger = await workLedger();
+        expect(ledger.windows['model:spark']).toMatchObject({ usedPct: 20 });
+        return ledger;
+      });
+      expect(beforeEnd.windows.five_hour).toMatchObject({
+        status: 'rejected',
+        usedPct: 100,
+        observedAt: measuredAt,
+      });
+      expect(Date.parse(beforeEnd.windows.five_hour.statusObservedAt)).toBeGreaterThan(
+        Date.parse(measuredAt)
+      );
+      expect(beforeEnd.windows.seven_day).toEqual(first.windows.seven_day);
+      expect(limits.get('work-chat')).toBeUndefined();
+    } finally {
       turn.agentMessage('Done');
       turn.complete('completed');
-    });
-    const events = await h.run(h.request({ sessionId: 'work-chat' }));
+      await running;
+    }
+    const events = await running;
     expect(events).toContainEqual(
       expect.objectContaining({
         type: 'session_status',
-        data: { sessionId: 'work-chat', limit: expect.objectContaining({ accountId: 'work' }) },
+        data: {
+          sessionId: 'work-chat',
+          limit: expect.objectContaining({ accountId: 'work', window: 'five_hour' }),
+        },
       })
     );
     expect(limits.get('work-chat')).toMatchObject({ accountPath: work });
     await store.flush();
-    const folder = join(dorkHome, 'runtimes', 'codex', 'usage');
+    expect(await workLedger()).toEqual(beforeEnd);
     expect(await readdir(folder)).toEqual(['work.json']);
     expect(JSON.parse(await readFile(join(folder, 'work.json'), 'utf8'))).toMatchObject({
       accountId: 'work',
@@ -319,6 +467,11 @@ it('attributes a personal turn to its process home even if the selected home cha
       accountId: 'personal',
       windows: [expect.objectContaining({ usedPct: 12 })],
     });
+
+    const mainBefore = store.peek('codex', ['default'])[0]!.windows;
+    await h.run(h.request({ sessionId: 'main-chat' }));
+    expect(store.peek('codex', ['default'])[0]!.windows).toEqual(mainBefore);
+    expect(h.host.home(main).processes[0]!.requestsOf('account/rateLimits/read')).toHaveLength(1);
 
     selected = join(dorkHome, 'unregistered');
     // A hard refusal can arrive before the first reading for a new home.
