@@ -2,11 +2,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mkdtemp, rm, readFile, writeFile, access, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import {
-  ensurePersonalMarketplace,
-  personalMarketplaceRoot,
-  PERSONAL_MARKETPLACE_NAME,
-} from '../personal-marketplace.js';
+import { ensurePersonalMarketplace, PERSONAL_MARKETPLACE_NAME } from '../personal-marketplace.js';
+import { personalMarketplaceRoot } from '../../../lib/dork-home.js';
 import type { MarketplaceSourceManager } from '../../marketplace/sources/marketplace-source-manager.js';
 import type { MarketplaceSource } from '../../marketplace/types.js';
 import type { Logger } from '@dorkos/shared/logger';
