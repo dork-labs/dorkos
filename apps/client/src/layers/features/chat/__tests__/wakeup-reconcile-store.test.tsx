@@ -202,6 +202,71 @@ describe('the wake-up seam over the real store', () => {
     expect(texts).toContain(CONTINUATION);
   });
 
+  it.each(['wake reload', 'reconnect snapshot', 'failed wake reload'])(
+    'keeps the wake reply when the parent reload arrives after a %s',
+    async (outcome) => {
+      const store = useSessionStreamStore.getState();
+      store.applySnapshot(SESSION_ID, snapshot());
+      const reads: {
+        resolve: (messages: HistoryMessage[]) => void;
+        reject: (err: Error) => void;
+      }[] = [];
+      const transport = {
+        getMessages: () =>
+          new Promise((resolve, reject) => {
+            reads.push({ resolve: (messages) => resolve({ messages }), reject });
+          }),
+      } as unknown as Transport;
+      mountOverStore(transport, vi.fn());
+      const helper = { taskId: 'scout', taskType: 'agent', startedAt: 1 } as const;
+      const parent = (status: 'running' | 'complete'): HistoryMessage => ({
+        ...HISTORY[0]!,
+        parts: [
+          { type: 'background_task', ...helper, status },
+          { type: 'text', text: REPLY },
+        ],
+      });
+      const finished: HistoryMessage[] = [
+        parent('complete'),
+        {
+          id: 'wake',
+          role: 'assistant',
+          content: CONTINUATION,
+          parts: [{ type: 'text', text: CONTINUATION }],
+        },
+      ];
+      applyBatch([
+        { type: 'turn_start', seq: 1, userMessage: 'do the thing' },
+        { type: 'subagent_update', seq: 2, ...helper, status: 'running' },
+        { type: 'text_delta', seq: 3, text: REPLY },
+      ]);
+      applyBatch([{ type: 'turn_end', seq: 4 }]);
+      applyBatch([
+        { type: 'turn_start', seq: 5, origin: 'runtime' },
+        { type: 'subagent_update', seq: 6, taskId: helper.taskId, status: 'complete' },
+        { type: 'text_delta', seq: 7, text: CONTINUATION },
+      ]);
+      applyBatch([{ type: 'turn_end', seq: 8 }]);
+      expect(reads).toHaveLength(2);
+      const earlier = [parent('running')];
+      if (outcome === 'reconnect snapshot') {
+        act(() =>
+          store.applySnapshot(SESSION_ID, { ...snapshot(), cursor: 8, messages: finished })
+        );
+        await act(async () => reads[1]!.resolve(earlier));
+      } else if (outcome === 'failed wake reload') {
+        await act(async () => reads[1]!.reject(new Error('History temporarily unavailable')));
+      } else {
+        await act(async () => reads[1]!.resolve(finished));
+      }
+      await act(async () => reads[0]!.resolve(earlier));
+      expect(store.getSession(SESSION_ID).messages).toEqual(
+        outcome === 'failed wake reload' ? earlier : finished
+      );
+      expect(renderedTexts()).toEqual([REPLY, CONTINUATION]);
+    }
+  );
+
   it('keeps the wake-up window intact when the reload lands', async () => {
     // The other half of the same rule: trimming must take the finished window's
     // prefix and nothing else. A trim that ate the live window would blank the
