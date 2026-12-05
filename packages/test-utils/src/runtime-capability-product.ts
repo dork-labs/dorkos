@@ -44,7 +44,7 @@ function tested(tier: 'U' | 'E', file: string, ...titles: string[]): MatrixCell 
 export const OPENCODE_RESUME_EVIDENCE: MatrixCell = {
   status: 'partial',
   reason:
-    'An [offline native test](../../apps/server/src/services/runtimes/opencode/__tests__/package-grants.binary.test.ts) verifies history after an OpenCode restart. A full DorkOS server restart remains unverified.',
+    'Offline checks cover an [OpenCode restart](../../apps/server/src/services/runtimes/opencode/__tests__/package-grants.binary.test.ts) and a [graceful DorkOS restart on Linux x64](../../apps/e2e/README.md#native-opencode-restart-test). Only the resumed chat sent its earlier exchange to the scripted model. Resume with a live model remains unverified.',
 };
 
 function unverified(reason: string): MatrixCell {
