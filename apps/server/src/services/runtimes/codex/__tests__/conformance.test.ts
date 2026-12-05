@@ -766,7 +766,7 @@ runtimeConformance(
     projectDir,
     // `turns-survive-restarts` §7.2; the real binary's side is measured in §7.6 (T19a).
     restartContinueTurn: codexAppServerRestartDriver(),
-    expectHistory: false,
+    catalogFixture: () => makeAppServerRuntime({ installed: false }),
     durableHistory: (runtime, sessionId, content) =>
       driveDurableTurn(runtime, sessionId, content, projectDir),
     presenceTurn: (runtime, sessionId, content, probes) =>
