@@ -181,10 +181,112 @@ finish:
   return puts(cancel ? "selected-cancelled-control-completed" : "exact-peer-only") == EOF ? 1 : 0;
 }
 
+/* Use only the hosted image's installed CLI. Never search PATH or inherit Docker
+ * settings. The private pipe and Job already exist when this child starts. */
+static BOOL start_docker(LPCWSTR scope, LPCWSTR file, DorkosSuspendedTarget *target) {
+  WCHAR exe[MAX_PATH], root[MAX_PATH], cwd[MAX_PATH], args[256];
+  WCHAR env[4 * MAX_PATH + 64] = {0};
+  UINT bin = GetSystemDirectoryW(exe, ARRAYSIZE(exe));
+  UINT system = GetWindowsDirectoryW(root, ARRAYSIZE(root));
+  DWORD directory = GetCurrentDirectoryW(ARRAYSIZE(cwd), cwd);
+  if (!bin || bin >= ARRAYSIZE(exe) || !system || system >= ARRAYSIZE(root) ||
+      !directory || directory >= ARRAYSIZE(cwd) ||
+      FAILED(StringCchCatW(exe, ARRAYSIZE(exe), L"\\docker.exe")) ||
+      _wcsicmp(exe, file) != 0 || !CreateDirectoryW(L"config", NULL) ||
+      FAILED(StringCchPrintfW(args, ARRAYSIZE(args),
+          L"docker --config config --host npipe:////./pipe/dorkos-run-custody-%ls-scope "
+          L"version --format {{.Server.Version}}", scope)))
+    return FALSE;
+  LPCWSTR names[] = {L"SystemRoot", L"TEMP", L"TMP", L"USERPROFILE"};
+  size_t offset = 0;
+  for (size_t i = 0; i < ARRAYSIZE(names); ++i) {
+    if (FAILED(StringCchPrintfW(env + offset, ARRAYSIZE(env) - offset - 1, L"%ls=%ls",
+                                names[i], i == 0 ? root : cwd)))
+      return FALSE;
+    offset += wcslen(env + offset) + 1;
+  }
+  DorkosTargetStdio stream = {GetStdHandle(STD_INPUT_HANDLE), GetStdHandle(STD_OUTPUT_HANDLE),
+                             GetStdHandle(STD_ERROR_HANDLE)};
+  BOOL member = FALSE;
+  return dorkos_create_suspended_target(file, args, cwd, env, &stream, target) &&
+         IsProcessInJob(target->process.hProcess, target->job, &member) && member &&
+         ResumeThread(target->process.hThread) == 1;
+}
+
+/* The two requests have no body. Forward the original header blocks verbatim
+ * to Node. Only the version reply has a body, one length-delimited JSON line. */
+static BOOL relay_block(HANDLE from, HANDLE to, HANDLE peer, ULONGLONG deadline,
+                        BOOL body, BOOL *disconnected) {
+  BYTE block[4096];
+  for (DWORD n = 1; n <= sizeof(block); ++n) {
+    if (!dorkos_pipe_transfer(from, &block[n - 1], 1, FALSE, deadline, peer)) {
+      DWORD error = GetLastError();
+      if (disconnected != NULL && n == 1)
+        *disconnected = error == ERROR_BROKEN_PIPE || error == ERROR_NO_DATA;
+      return FALSE;
+    }
+    if (body ? block[n - 1] == '\n' : (n >= 4 && memcmp(block + n - 4, "\r\n\r\n", 4) == 0))
+      return dorkos_pipe_transfer(to, block, n, TRUE, deadline, peer);
+  }
+  return FALSE;
+}
+
+static int docker_version(LPCWSTR scope, LPCWSTR file) {
+  DorkosSuspendedTarget child = {0};
+  ULONGLONG deadline = GetTickCount64() + FIXTURE_MS;
+  HANDLE pipe = dorkos_create_owner_pipe(scope, DORKOS_SCOPE_OWNER);
+  HANDLE lane = (HANDLE)_get_osfhandle(3);
+  HANDLE peer = NULL;
+  BOOL reconnected = FALSE;
+  const char *phase = "launch";
+  if (pipe == INVALID_HANDLE_VALUE || !private_pipe(pipe) ||
+      GetFileType(lane) != FILE_TYPE_PIPE || !start_docker(scope, file, &child))
+    goto finish;
+  peer = child.process.hProcess;
+  phase = "ping";
+  if (!dorkos_connect_owner_attempt_pipe(pipe, deadline, peer) ||
+      !dorkos_is_docker_pipe_peer(pipe, peer) ||
+      !relay_block(pipe, lane, peer, deadline, FALSE, NULL) ||
+      !relay_block(lane, pipe, peer, deadline, FALSE, NULL))
+    goto finish;
+  phase = "version";
+  if (!relay_block(pipe, lane, peer, deadline, FALSE, &reconnected)) {
+    /* A different connection gets a fresh parser and a new kernel peer check.
+     * Never retry after any partial request or an ambiguous write. */
+    lane = (HANDLE)_get_osfhandle(4);
+    if (!reconnected || GetFileType(lane) != FILE_TYPE_PIPE || !DisconnectNamedPipe(pipe) ||
+        !dorkos_connect_owner_attempt_pipe(pipe, deadline, peer) ||
+        !dorkos_is_docker_pipe_peer(pipe, peer) ||
+        !relay_block(pipe, lane, peer, deadline, FALSE, NULL))
+      goto finish;
+  }
+  if (!dorkos_is_docker_pipe_peer(pipe, peer) ||
+      !relay_block(lane, pipe, peer, deadline, FALSE, NULL) ||
+      !relay_block(lane, pipe, peer, deadline, TRUE, NULL))
+    goto finish;
+  phase = "exit";
+  if (!exited(peer, 0) || dorkos_is_docker_pipe_peer(pipe, peer)) goto finish;
+  phase = NULL;
+finish:
+  if (pipe != INVALID_HANDLE_VALUE) CloseHandle(pipe);
+  if (child.job != NULL) {
+    if (!CloseHandle(child.job)) phase = "close-job";
+    if (WaitForSingleObject(child.process.hProcess, FIXTURE_MS) != WAIT_OBJECT_0) phase = "join";
+    CloseHandle(child.process.hThread);
+    CloseHandle(child.process.hProcess);
+  }
+  if (phase != NULL) {
+    fprintf(stderr, "Private version witness failed during %s\n", phase);
+    return 1;
+  }
+  return puts(reconnected ? "reconnected" : "reused") == EOF ? 1 : 0;
+}
+
 int wmain(int argc, WCHAR **argv) {
-  if ((argc != 2 && argc != 3) || wcslen(argv[1]) != 32 ||
+  if ((argc != 2 && argc != 3 && argc != 4) || wcslen(argv[1]) != 32 ||
       wcsspn(argv[1], L"0123456789abcdef") != 32)
     return 2;
+  if (argc == 4) return wcscmp(argv[2], L"--version") == 0 ? docker_version(argv[1], argv[3]) : 2;
   if (argc == 2) return witness(argv[1], FALSE, FALSE);
   if (wcscmp(argv[2], L"--cancel") == 0) return witness(argv[1], TRUE, FALSE);
   if (wcscmp(argv[2], L"--http") == 0) return witness(argv[1], FALSE, TRUE);

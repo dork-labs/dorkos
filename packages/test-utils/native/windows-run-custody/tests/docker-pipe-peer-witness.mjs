@@ -1,4 +1,4 @@
-/** Native Windows witness with two synthetic children and no Docker daemon. */
+/** Native Windows witness with owned children and no Docker daemon. */
 import { execFile, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
@@ -37,10 +37,69 @@ const inputs = [
   'docker-pipe-peer.h',
 ];
 
-// The checked synthetic peer is the only source of request bytes. The Node HTTP
+/** A stock npipe client negotiates once. Only its version response knows this nonce. */
+export function dockerVersionExchange() {
+  const version = 'fixture-' + randomBytes(16).toString('hex');
+  let count = 0;
+  let client;
+  let firstSocket;
+  let connection;
+  return {
+    request(req, res) {
+      const agent = /^Docker-Client\/(\d+\.\d+\.\d+) \(windows\)$/.exec(
+        req.headers['user-agent'] ?? ''
+      )?.[1];
+      if (
+        !agent ||
+        req.headers.host !== 'api.moby.localhost' ||
+        req.headers.authorization !== undefined ||
+        req.headers['x-registry-auth'] !== undefined ||
+        req.headers['transfer-encoding'] !== undefined ||
+        (req.headers['content-length'] ?? '0') !== '0'
+      ) {
+        count = -1;
+        res.destroy();
+        return;
+      }
+      res.sendDate = false;
+      res.setHeader('API-Version', '1.52');
+      if (count === 0 && req.method === 'HEAD' && req.url === '/_ping') {
+        count = 1;
+        client = agent;
+        firstSocket = req.socket;
+        res.end();
+      } else if (
+        count === 1 &&
+        client === agent &&
+        req.method === 'GET' &&
+        req.url === '/v1.52/version'
+      ) {
+        count = 2;
+        connection = firstSocket === req.socket ? 'reused' : 'reconnected';
+        const line = JSON.stringify({ Version: version, ApiVersion: '1.52' }) + '\n';
+        res.setHeader('Content-Type', 'application/json');
+        res.setHeader('Content-Length', line.length);
+        res.end(line);
+      } else {
+        count = -1;
+        res.destroy();
+      }
+    },
+    confirm(stdout) {
+      if (count !== 2 || stdout.replaceAll('\r\n', '\n') !== version + '\n' + connection + '\n')
+        throw new Error('The installed Docker client did not complete the exact version exchange');
+      return { client, connection, result: 'private-docker-version-completed' };
+    },
+  };
+}
+
+// The checked pipe peer is the only source of request bytes. The Node HTTP
 // parser gets a new inherited duplex, with no network listener or client config.
-async function observeHttp(file, args, options) {
-  const child = spawn(file, args, { ...options, stdio: ['ignore', 'pipe', 'pipe', 'overlapped'] });
+async function observeHttp(file, args, options, version) {
+  const child = spawn(file, args, {
+    ...options,
+    stdio: ['ignore', 'pipe', 'pipe', 'overlapped', ...(version ? ['overlapped'] : [])],
+  });
   let failure = false;
   child.once('error', () => {
     failure = true;
@@ -56,11 +115,8 @@ async function observeHttp(file, args, options) {
   child.stderr.on('data', (chunk) => {
     stderr = (stderr + chunk).slice(0, 128);
   });
-  const lane = child.stdio[3];
-  lane.on('error', () => {
-    failure = true;
-  });
   const server = createServer((req, res) => {
+    if (version) return version.request(req, res);
     if (
       ++count !== 1 ||
       req.method !== 'HEAD' ||
@@ -75,9 +131,21 @@ async function observeHttp(file, args, options) {
     res.setHeader('API-Version', '1.52');
     res.end();
   });
-  server.emit('connection', lane);
+  for (const lane of child.stdio.slice(3)) {
+    lane.on('error', () => {
+      failure = true;
+    });
+    server.emit('connection', lane);
+  }
   const code = await close;
-  if (failure || code !== 0 || count !== 1)
+  if (version && (failure || code !== 0 || stderr)) {
+    const phase =
+      /Private version witness failed during (launch|ping|version|exit|close-job|join)/.exec(
+        stderr
+      )?.[1];
+    throw new Error('Installed Docker fixture failed during ' + (phase ?? 'private HTTP'));
+  }
+  if (failure || code !== 0 || (!version && count !== 1))
     throw new Error('Private HTTP witness failed: ' + (stderr.trim() || 'incomplete exchange'));
   return { stdout, stderr };
 }
@@ -115,23 +183,28 @@ export async function runDockerPipePeerWitness() {
     }
     const file = join(scratch, artifact);
     const artifactSha256 = windowsCustodySha256(await checkedBytes(file, 8 * 1024 * 1024));
-    async function observe(args, expected) {
+    async function observe(args, expected, version) {
       const current = await checkedBytes(file, 8 * 1024 * 1024);
       if (windowsCustodySha256(current) !== artifactSha256)
         throw new Error('The private pipe witness executable changed');
-      const execute = args[0] === '--http' ? observeHttp : promisify(execFile);
-      const { stdout, stderr } = await execute(file, [randomBytes(16).toString('hex'), ...args], {
+      const argv = [randomBytes(16).toString('hex'), ...args];
+      const options = {
         cwd: scratch,
         env: { SystemRoot: owner.env.SYSTEMROOT },
         windowsHide: true,
         timeout: 45_000,
         maxBuffer: 4096,
-      });
+      };
+      const { stdout, stderr } =
+        version || args[0] === '--http'
+          ? await observeHttp(file, argv, options, version)
+          : await promisify(execFile)(file, argv, options);
+      if (version) return version.confirm(stdout);
       if (stdout.trim() !== expected || stderr)
         throw new Error('Unexpected private pipe witness result');
       return stdout.trim();
     }
-    return {
+    const receipt = {
       artifact,
       artifactSha256,
       sourceSha256,
@@ -141,6 +214,24 @@ export async function runDockerPipePeerWitness() {
       cancellation: await observe(['--cancel'], 'selected-cancelled-control-completed'),
       http: await observe(['--http'], 'private-http-completed'),
     };
+    // The Windows 2022 runner image installs Docker CE directly in System32.
+    // Local hosts keep the synthetic checks and never probe an installation.
+    if (
+      process.env.GITHUB_ACTIONS === 'true' &&
+      process.env.RUNNER_ENVIRONMENT === 'github-hosted'
+    ) {
+      const installed = join(owner.env.SYSTEMROOT, 'System32', 'docker.exe');
+      const docker = await realpath(installed);
+      if (docker.toLowerCase() !== installed.toLowerCase())
+        throw new Error('Unexpected installed Docker client location');
+      const digest = async () =>
+        windowsCustodySha256(await checkedBytes(docker, 128 * 1024 * 1024));
+      const sha256 = await digest();
+      const exchange = await observe(['--version', docker], undefined, dockerVersionExchange());
+      if ((await digest()) !== sha256) throw new Error('Installed Docker client changed');
+      receipt.docker = { sha256, ...exchange };
+    }
+    return receipt;
   } finally {
     await rm(scratch, { recursive: true });
   }
