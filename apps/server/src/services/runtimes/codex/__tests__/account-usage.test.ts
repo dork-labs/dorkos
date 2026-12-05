@@ -1,18 +1,18 @@
-/**
- * Codex's rate limits reach the usage store as (`codex`, `default`), and a
- * limit they imply becomes the session's `limit` (spec `claude-account-fleet`
- * §6 R, D4).
- */
+/** Codex usage and session limits for the active process and legacy default. */
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { LedgerObservation } from '@dorkos/shared/account-usage';
 import { setAccountUsageStore } from '../../../core/usage/current-usage-store.js';
-import type { AccountUsageStore } from '../../../core/usage/account-usage-store.js';
+import { AccountUsageStore } from '../../../core/usage/account-usage-store.js';
 import {
   SessionLimitStore,
   setSessionLimitStore,
 } from '../../../session/fleet/session-limit-store.js';
 import { codexLimitOf, isCodexUsageLimitMessage, noteCodexTurnUsage } from '../account-usage.js';
+import { makeAppServerHarness } from './app-server-harness.js';
 
 const NOW = new Date('2026-09-10T23:50:36.000Z');
 
@@ -260,4 +260,85 @@ describe('isCodexUsageLimitMessage', () => {
     expect(isCodexUsageLimitMessage('command failed with exit code 1')).toBe(false);
     expect(isCodexUsageLimitMessage('Reconnecting... 2/5')).toBe(false);
   });
+});
+
+it('attributes a personal turn to its process home even if the selected home changes', async () => {
+  const dorkHome = await mkdtemp(join(tmpdir(), 'codex-usage-'));
+  const main = join(dorkHome, 'machine');
+  const work = join(dorkHome, 'work');
+  let selected = work;
+  const h = makeAppServerHarness({ personHome: () => selected });
+  const store = new AccountUsageStore({
+    dorkHome,
+    readConfig: async () => ({
+      runtimes: {
+        codex: {
+          accounts: [
+            { id: 'personal', path: main, label: 'Personal' },
+            { id: 'work', path: work, label: 'Work' },
+          ],
+        },
+      },
+    }),
+    resolveDefaultRoot: (runtime) => ({ path: runtime === 'codex' ? main : null, warnings: [] }),
+  });
+  try {
+    await store.load();
+    setAccountUsageStore(store);
+    h.host.home(work).nextTurn((turn) => {
+      selected = main;
+      turn.server.send({
+        method: 'account/rateLimits/updated',
+        params: {
+          rateLimits: {
+            limitId: 'codex',
+            primary: { usedPercent: 100, windowDurationMins: 300, resetsAt: 1_900_000_000 },
+          },
+        },
+      });
+      turn.agentMessage('Done');
+      turn.complete('completed');
+    });
+    const events = await h.run(h.request({ sessionId: 'work-chat' }));
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        type: 'session_status',
+        data: { sessionId: 'work-chat', limit: expect.objectContaining({ accountId: 'work' }) },
+      })
+    );
+    expect(limits.get('work-chat')).toMatchObject({ accountPath: work });
+    await store.flush();
+    const folder = join(dorkHome, 'runtimes', 'codex', 'usage');
+    expect(await readdir(folder)).toEqual(['work.json']);
+    expect(JSON.parse(await readFile(join(folder, 'work.json'), 'utf8'))).toMatchObject({
+      accountId: 'work',
+      windows: { five_hour: { usedPct: 100 } },
+    });
+    await h.run(h.request({ sessionId: 'main-chat' }));
+    expect(store.peek('codex', ['default'])[0]).toMatchObject({
+      accountId: 'personal',
+      windows: [expect.objectContaining({ usedPct: 12 })],
+    });
+
+    selected = join(dorkHome, 'unregistered');
+    // A hard refusal can arrive before the first reading for a new home.
+    expect(store.usageAtPath('codex', selected)).toBeNull();
+    noteCodexTurnUsage({ sessionId: 'no-reading' }, [], true, NOW, selected);
+    const anonymous = { limit: { accountId: null }, accountPath: selected };
+    expect(limits.get('no-reading')).toMatchObject(anonymous);
+    h.host.home(selected).nextTurn((turn) => {
+      turn.complete('failed', {
+        message: 'Usage limit reached',
+        codexErrorInfo: 'usageLimitExceeded',
+      });
+    });
+    await h.run(h.request({ sessionId: 'unregistered-chat' }));
+    expect(limits.get('unregistered-chat')).toMatchObject(anonymous);
+    await store.flush();
+    expect((await readdir(folder)).sort()).toEqual(['personal.json', 'work.json']);
+  } finally {
+    await h.pool.shutdown();
+    store.stop();
+    await rm(dorkHome, { recursive: true, force: true });
+  }
 });
