@@ -275,8 +275,9 @@ describe('the dev loop stays free after one approval, for the approved files', (
       path: '/fake/dork-home/extensions/my-ext',
       grants: expect.any(String),
       digest: D1,
-      // A person gave this yes by hand (DOR-3547).
+      // A person gave this yes by hand (DOR-3547), to this version (DOR-4984).
       personApprovedDigest: D1,
+      personApprovedVersion: '1.0.0',
     },
   };
   /** The same approval, given before DOR-3068 and pinned on the first scan. */

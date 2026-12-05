@@ -116,6 +116,14 @@ export const ExtensionApprovedSourceSchema = z.object({
    */
   personApprovedDigest: z.string().min(1).optional(),
   /**
+   * The manifest version a person approved by hand, written only by
+   * `approveToRun` (DOR-4984). A pin DorkOS moves on its own (an approved
+   * update, a places-only update) keeps it, so a later version that asks for
+   * more can say which version the person last allowed. Display only: it
+   * never decides whether anything runs.
+   */
+  personApprovedVersion: z.string().min(1).optional(),
+  /**
    * Set once, by the `'0.126.1'` config migration, on an approval written
    * before approvals named content (DOR-3068). Only such an approval is pinned
    * to the files the next scan finds; a digest-less approval written since is
