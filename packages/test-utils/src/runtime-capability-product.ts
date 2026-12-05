@@ -40,6 +40,20 @@ function tested(tier: 'U' | 'E', file: string, ...titles: string[]): MatrixCell 
   };
 }
 
+const CODEX_RESTART = '[offline Linux ARM64 test](../../apps/e2e/codex-native/host-restart.ts)';
+
+/** The resumed Codex turn receives the earlier exchange after the server restarts. */
+export const CODEX_RESUME_EVIDENCE: MatrixCell = {
+  status: 'partial',
+  reason: `In an ${CODEX_RESTART}, the resumed Codex turn receives the earlier messages after the DorkOS server restarts. Live models remain unverified.`,
+};
+
+/** The same chat and native thread IDs survive a server restart and another send. */
+export const CODEX_SESSION_ID_EVIDENCE: MatrixCell = {
+  status: 'partial',
+  reason: `In an ${CODEX_RESTART}, reopening the chat and sending another message preserves the DorkOS chat ID and Codex thread ID. Session listing remains unverified.`,
+};
+
 /** The OpenCode session restores native history from a reopened binding. */
 export const OPENCODE_RESUME_EVIDENCE: MatrixCell = {
   status: 'partial',
