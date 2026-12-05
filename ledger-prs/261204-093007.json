@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261204-093007",
+ "file": "ci/ledger/261204-093007-janitor-pr-lookup-by-head.md",
+ "pr": 5206,
+ "merged_at": "2026-12-05T07:21:14Z",
+ "sha": "e0f2df1d5ceb55ba1a1aa705fd69518ecd513e2f",
+ "resolved_at": "2026-12-05T14:09:23.018Z"
+}

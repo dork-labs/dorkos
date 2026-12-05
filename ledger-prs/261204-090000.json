@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261204-090000",
+ "file": "ci/ledger/261204-090000-guard-path-resolution.md",
+ "pr": 5209,
+ "merged_at": "2026-12-05T07:21:14Z",
+ "sha": "c71354565adad306de04519ed7b18d9087485f30",
+ "resolved_at": "2026-12-05T14:09:23.018Z"
+}
