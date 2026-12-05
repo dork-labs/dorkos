@@ -74,9 +74,9 @@ export interface UsageReporterOptions {
    * Live consent, read on every report and flush: the `telemetry.usage` setting
    * through the env kill switch, as it is NOW. `enabled` is only the boot-time
    * snapshot, so without this a person turning usage off mid-run would keep
-   * sending until the next restart. Defaults to always-true (tests).
+   * sending until the next restart. Required, so no caller can leave it out.
    */
-  isConsentLive?: () => boolean;
+  isConsentLive: () => boolean;
   /**
    * Whether this computer's analytics may join a person in PostHog, read on
    * every flush: true only when it is linked to an account AND
@@ -153,7 +153,7 @@ export function registerUsageReporter(options: UsageReporterOptions): void {
     timer: null,
     instanceId: null,
     flushing: false,
-    isConsentLive: options.isConsentLive ?? (() => true),
+    isConsentLive: options.isConsentLive,
     isAnalyticsLinkedToAccount: options.isAnalyticsLinkedToAccount ?? (() => false),
   };
 

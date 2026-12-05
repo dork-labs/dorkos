@@ -436,7 +436,7 @@ export default function TelemetryPage() {
               A computer linked to a DorkOS account checks in every 15 minutes with its name,
               platform, and DorkOS version. Unlinking it stops this.
             </li>
-            <li>Feedback goes out only when you press Send.</li>
+            <li>Feedback goes out only when you press Send, with this install’s random id.</li>
           </ul>
           <p className="text-warm-gray leading-relaxed">
             The{' '}

@@ -29,6 +29,7 @@ function makeDorkHome(): string {
 
 function baseOptions(fetchImpl: typeof fetch, extra?: { debug?: boolean }) {
   return {
+    isConsentLive: () => true,
     version: '0.46.0',
     environment: 'production',
     cwd: '/srv/dorkos',
@@ -43,6 +44,7 @@ afterEach(() => {
   // Tear down the module singleton so tests don't leak state into each other.
   registerServerErrorReporting({
     consent: false,
+    isConsentLive: () => false,
     version: '0',
     environment: 'test',
     cwd: '/',

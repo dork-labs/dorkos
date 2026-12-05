@@ -333,8 +333,7 @@ async function start() {
   startSecretFileScanOnBoot(refs);
   // A placed agent's new facts reach its computer (W11).
   watchPlacedAgentChanges(refs.meshCore);
-  const { deps, activityService, telemetryConfig, telemetryEnv, tier1SendGate, telemetryDebug } =
-    upToCoreRoutes;
+  const { deps, activityService, telemetryEnv, tier1SendGate, telemetryDebug } = upToCoreRoutes;
 
   const host = env.DORKOS_HOST;
 
@@ -425,20 +424,21 @@ async function start() {
         summary: 'DorkOS started',
       });
 
-      // Register the anonymous daily heartbeat (Tier 1 opt-out; ADR 260713-143958).
-      // `config.telemetry.heartbeat` defaults OFF, and the send folds in the env
-      // kill switch AND the `tier1SendGate` captured at boot (BEFORE the first-run
-      // notice wrote `lastPromptedVersion`), so a first-notice boot sends nothing.
-      // Payload documented at https://dorkos.ai/telemetry (DOR-293).
+      // The anonymous daily heartbeat (Tier 1, opt-in; ADR 260713-143958, DOR-293).
+      // It folds in the env kill switch AND the `tier1SendGate` captured before the
+      // first-run notice, so a first-notice boot sends nothing; `heartbeatOn` is
+      // read again before each send, so turning it off stops it at once (DOR-4406).
       const runtimesConfig = configManager.get('runtimes');
       const runtimesConfigured = [
         'claude-code',
         ...(runtimesConfig.codex.enabled ? ['codex'] : []),
         ...(runtimesConfig.opencode.enabled ? ['opencode'] : []),
       ];
+      const heartbeatOn = () =>
+        resolveTier1ChannelConsent(configManager.get('telemetry'), 'heartbeat', telemetryEnv);
       registerHeartbeat({
-        consent:
-          resolveTier1ChannelConsent(telemetryConfig, 'heartbeat', telemetryEnv) && tier1SendGate,
+        consent: heartbeatOn() && tier1SendGate,
+        isConsentLive: heartbeatOn,
         debug: telemetryDebug,
         dorkHome,
         dorkosVersion: SERVER_VERSION,

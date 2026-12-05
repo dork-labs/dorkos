@@ -76,6 +76,14 @@ export interface AiMetadataReporterOptions {
    * complete no-op and the observability bridge is torn down.
    */
   enabled: boolean;
+  /**
+   * Live consent, read on every report and flush: `telemetry.aiMetadata`
+   * through the env kill switch, as it is NOW. `enabled` is only the boot-time
+   * snapshot, so without this turning the channel off mid-run would keep it
+   * sending until the next restart (DOR-4406). A reader that throws counts as
+   * no. Required, so no caller can leave it out.
+   */
+  isConsentLive: () => boolean;
   /** Debug mode (`DORKOS_TELEMETRY_DEBUG`): print each batch to stderr, send nothing. */
   debug: boolean;
   /** Resolved dorkHome path (for the anonymous per-install instance id). */
@@ -97,6 +105,8 @@ interface ReporterState {
   dorkosVersion: string;
   endpoint: string;
   fetchImpl: typeof fetch;
+  /** See {@link AiMetadataReporterOptions.isConsentLive}. */
+  isConsentLive: () => boolean;
   queue: QueuedTurn[];
   timer: NodeJS.Timeout | null;
   /** Cached anonymous instance id, resolved lazily on the first flush. */
@@ -135,6 +145,7 @@ export function registerAiMetadataReporter(options: AiMetadataReporterOptions): 
     dorkosVersion: options.dorkosVersion,
     endpoint: options.endpoint ?? AI_METADATA_ENDPOINT,
     fetchImpl: options.fetchImpl ?? fetch,
+    isConsentLive: options.isConsentLive,
     queue: [],
     timer: null,
     instanceId: null,
@@ -159,6 +170,15 @@ export function registerAiMetadataReporter(options: AiMetadataReporterOptions): 
   logger.info('[Telemetry] AI-metadata reporter registered (owned ingest → PostHog, opt-in)');
 }
 
+/** Read live consent; a reader that throws counts as no. */
+function liveConsent(s: ReporterState): boolean {
+  try {
+    return s.isConsentLive();
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Enqueue one completed turn's metadata for the next flush. Installed as the
  * observability bridge sink; a no-op when the reporter is not registered.
@@ -167,7 +187,7 @@ export function registerAiMetadataReporter(options: AiMetadataReporterOptions): 
  * @param metadata - The non-content turn metadata harvested at the runtime seam.
  */
 export function reportAiTurn(metadata: AiTurnMetadata): void {
-  if (!state) return;
+  if (!state || !liveConsent(state)) return;
   state.queue.push({ metadata, timestamp: new Date().toISOString() });
   if (state.queue.length > AI_METADATA_QUEUE_MAX) {
     state.queue.splice(0, state.queue.length - AI_METADATA_QUEUE_MAX);
@@ -252,6 +272,11 @@ function buildAiGenerationEvent(
 export async function flushAiMetadata(): Promise<void> {
   const s = state;
   if (!s || s.flushing || s.queue.length === 0) return;
+  // Consent withdrawn since these were queued: drop them, send nothing.
+  if (!liveConsent(s)) {
+    s.queue.length = 0;
+    return;
+  }
   s.flushing = true;
   try {
     const drained = s.queue.splice(0, AI_METADATA_BATCH_MAX);
