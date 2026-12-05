@@ -2,8 +2,8 @@
  * DOR-2724. In a sealed loopback-only lane with the workspace already built:
  * pnpm heavy pnpm --dir apps/e2e exec tsx opencode-native/run.ts
  *
- * Both boots use normal local HTTP and the private test-mode native fixture.
- * The provider replies with made-up text and never requests a tool.
+ * The restart scenario replies only with text. Add --image-input for one
+ * ordinary upload and a single native read of the picture instead.
  */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -28,7 +28,7 @@ import {
   type FixtureHost,
 } from './host.js';
 import { openSessionListEvents } from './session-list-events.js';
-import { startTextModel, type TextMessage } from './text-model.js';
+import { startFixtureModel, type TextMessage } from './text-model.js';
 
 const SEED = 'Please remember the cedar box.';
 const FOLLOW_UP = 'Please record this new line.';
@@ -42,7 +42,7 @@ function writeJson(path: string, data: object) {
   writeFileSync(path, JSON.stringify(data), { mode: 0o600 });
 }
 
-function profile(root: string, modelUrl: string) {
+function profile(root: string, modelUrl: string, images: boolean) {
   const dorkHome = join(root, 'data');
   const project = join(root, 'project');
   const home = throwawayHomeOf(dorkHome);
@@ -71,7 +71,16 @@ function profile(root: string, modelUrl: string) {
       fake: {
         npm: '@ai-sdk/openai-compatible',
         options: { baseURL: modelUrl, apiKey: 'fixture-only' },
-        models: { x: { name: 'x', tool_call: true } },
+        models: {
+          x: {
+            name: 'x',
+            tool_call: true,
+            ...(images && {
+              attachment: true,
+              modalities: { input: ['text', 'image'], output: ['text'] },
+            }),
+          },
+        },
       },
     },
   });
@@ -120,10 +129,11 @@ function configure(dorkHome: string, binaryPath: string, sidecarPort: number) {
 
 function apiOf(host: FixtureHost, interrupted: AbortSignal) {
   return async function api<T>(path: string, status: number, data?: object): Promise<T> {
+    const form = data instanceof FormData;
     const response = await fetch(host.origin + path, {
       signal: AbortSignal.any([interrupted, AbortSignal.timeout(TURN_MS)]),
-      headers: { 'X-Client-Id': CLIENT, 'Content-Type': 'application/json' },
-      ...(data && { method: 'POST', body: JSON.stringify(data) }),
+      headers: { 'X-Client-Id': CLIENT, ...(!form && { 'Content-Type': 'application/json' }) },
+      ...(data && { method: 'POST', body: form ? data : JSON.stringify(data) }),
     });
     assert.equal(response.status, status, `HTTP ${path}`);
     return (await response.json()) as T;
@@ -195,7 +205,7 @@ async function send(
       const { runs } = await api<{ runs: ChatRun[] }>(`/api/sessions/${chat}/runs`, 200);
       const run = runs.at(-1);
       if (!run || run.id === input.previousRun) return false;
-      assert.equal(run.waitingOnPerson, false, 'An ordinary text turn must need no approval.');
+      assert.equal(run.waitingOnPerson, false, 'Unexpected approval on the fixture turn.');
       if (!run.ending) return false;
       assert.equal(run.ending, 'completed');
       assert.equal(run.openedBy, 'caller');
@@ -230,7 +240,11 @@ function nativeIds(dorkHome: string) {
 }
 
 async function run() {
-  assertNativeFixtureLoopback('native OpenCode restart fixture');
+  assertNativeFixtureLoopback('native OpenCode host fixture');
+  const image =
+    process.argv[2] === '--image-input'
+      ? (await import('./image-input.js')).imageScenario()
+      : undefined;
   const binary = pinnedOpenCode();
   assert.ok(binary, 'This platform has no checked-in OpenCode executable pin.');
   const root = realpathSync(mkdtempSync('/tmp/dorkos-opencode-restart-'));
@@ -240,12 +254,12 @@ async function run() {
   process.once('SIGTERM', stop);
   const { signal } = controller;
   const hosts: FixtureHost[] = [];
-  let model: Awaited<ReturnType<typeof startTextModel>> | undefined;
+  let model: Awaited<ReturnType<typeof startFixtureModel>> | undefined;
   const failures: unknown[] = [];
 
-  try {
-    model = await startTextModel();
-    const env = profile(root, model.url);
+  const drive = async () => {
+    model = await startFixtureModel(image?.reply);
+    const env = profile(root, model.url, !!image);
     const { DORK_HOME: dorkHome, DORKOS_DEFAULT_CWD: project } = env;
     const [seedReply, resumedReply, freshReply] = model.replies;
     const seed: TextMessage = { role: 'user', content: SEED };
@@ -260,15 +274,29 @@ async function run() {
     configure(dorkHome, binary, ports[1]);
     const first = await bootHost(ports, env, join(root, 'host-1.log'), hosts, signal);
     const before = apiOf(first, signal);
+    const content = image
+      ? await image.upload(project, (form) =>
+          before(`/api/uploads?cwd=${encodeURIComponent(project)}`, 200, form)
+        )
+      : SEED;
     const original = await send(
       before,
       project,
-      { chat: randomUUID(), content: SEED, create: true, detail: false },
+      { chat: randomUUID(), content, create: true, detail: image ? undefined : false },
       signal
     );
-    assert.deepEqual(await history(before, original.chat), initialHistory);
-    assert.deepEqual(model.requests, [[seedInput]]);
-    await expectListed(before, project, original.chat);
+    if (image) {
+      const { messages } = await before<{ messages: HistoryMessage[] }>(
+        `/api/sessions/${original.chat}/messages`,
+        200
+      );
+      await image.verify(messages);
+      assert.deepEqual(model.failures, []);
+    } else {
+      assert.deepEqual(await history(before, original.chat), initialHistory);
+      assert.deepEqual(model.requests, [[seedInput]]);
+      await expectListed(before, project, original.chat);
+    }
     assert.equal(await isListening(first.sidecarPort), true);
     await stopHost(first, true);
     hosts.pop();
@@ -276,6 +304,7 @@ async function run() {
     assert.equal(initialIds.size, 1);
     const nativeId = initialIds.get(original.chat);
     assert.match(nativeId ?? '', /^ses_/);
+    if (image) return;
 
     const second = await bootHost(ports, env, join(root, 'host-2.log'), hosts, signal);
     assert.notEqual(first.child.pid, second.child.pid);
@@ -345,8 +374,12 @@ async function run() {
     assert.equal(finalIds.get(original.chat), nativeId);
     assert.match(finalIds.get(fresh.chat) ?? '', /^ses_/);
     assert.notEqual(finalIds.get(fresh.chat), nativeId);
+  };
+  try {
+    await drive();
   } catch (error) {
     failures.push(error);
+    if (image && model?.failures.length) failures.push(new Error(model.failures[0]));
   } finally {
     process.off('SIGINT', stop);
     process.off('SIGTERM', stop);
@@ -360,11 +393,13 @@ async function run() {
   }
   if (failures.length) {
     console.error(`Private fixture logs retained at ${root}`);
-    throw new AggregateError(failures, 'OpenCode host restart witness failed.');
+    throw new AggregateError(failures, 'OpenCode host witness failed.');
   }
   rmSync(root, { recursive: true });
   console.log(
-    'OpenCode kept earlier text after a DorkOS host restart. The fresh chat received only its own text.'
+    image
+      ? 'OpenCode sent the uploaded PNG pixels in one completed turn.'
+      : 'OpenCode kept earlier text after a DorkOS host restart. The fresh chat received only its own text.'
   );
 }
 

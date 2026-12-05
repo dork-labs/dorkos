@@ -1,3 +1,4 @@
+import { AssertionError } from 'node:assert';
 import { once } from 'node:events';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -11,21 +12,25 @@ export interface TextMessage {
 const REPLIES = ['Cedar recorded', 'Maple recorded', 'Birch recorded'];
 const REQUEST_BYTES = 512 * 1024;
 
-interface CompletionRequest {
-  tools?: unknown[];
+/** Fields used to check the native conversation at the local model endpoint. */
+export interface CompletionRequest {
+  tools?: Array<{ type: string; function?: { name: string } }>;
   messages: Array<{
     role: string;
-    content?: string | Array<{ type: string; text?: string }>;
+    tool_call_id?: string;
+    content?: string | Array<{ type: string; text?: string; image_url?: { url: string } }>;
   }>;
 }
 
-function chunk(delta: object, finish: 'stop' | null = null): string {
+type ImageReply = (request: CompletionRequest) => string | { callId: string; filePath: string };
+
+function chunk(delta: object, finish: 'tool_calls' | 'stop' | null = null): string {
   const body = { id: 'fixture-chat', object: 'chat.completion.chunk', created: 0, model: 'x' };
   return `data: ${JSON.stringify({ ...body, choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
 }
 
 /** The checked-in native suite and this witness both use a local chat-completions stream. */
-export async function startTextModel() {
+export async function startFixtureModel(imageReply?: ImageReply) {
   const requests: TextMessage[][] = [];
   const failures: string[] = [];
 
@@ -41,10 +46,12 @@ export async function startTextModel() {
         throw new Error('Request exceeded fixture limit.');
     }
     const { messages, tools } = JSON.parse(body) as CompletionRequest;
-    let answer = 'Fixture chat';
+    let answer: ReturnType<ImageReply> = 'Fixture chat';
     // OpenCode can make a separate title request. The ordinary turn advertises
-    // its available tools. The fixture only ever returns text.
-    if (tools?.length) {
+    // its available tools. Only the explicit image scenario can request a read.
+    if (tools?.length && imageReply) {
+      answer = imageReply({ messages, tools });
+    } else if (tools?.length) {
       if (messages.at(-1)?.role !== 'user' || messages.some(({ role }) => role === 'tool')) {
         throw new Error('Expected an ordinary text-only turn.');
       }
@@ -67,12 +74,31 @@ export async function startTextModel() {
       requests.push(words);
     }
     res.writeHead(200, { 'content-type': 'text/event-stream' });
-    res.end(chunk({ role: 'assistant', content: answer }) + chunk({}, 'stop') + 'data: [DONE]\n\n');
+    if (typeof answer === 'string') {
+      res.write(chunk({ role: 'assistant', content: answer }) + chunk({}, 'stop'));
+    } else {
+      res.write(
+        chunk({
+          role: 'assistant',
+          tool_calls: [
+            {
+              index: 0,
+              id: answer.callId,
+              type: 'function',
+              function: { name: 'read', arguments: JSON.stringify({ filePath: answer.filePath }) },
+            },
+          ],
+        }) + chunk({}, 'tool_calls')
+      );
+    }
+    res.end('data: [DONE]\n\n');
   }
 
   const server = createServer((req, res) => {
-    void reply(req, res).catch(() => {
-      failures.push('The script received an invalid or non-text model request.');
+    void reply(req, res).catch((error) => {
+      failures.push(
+        error instanceof AssertionError ? error.message : 'Invalid fixture model request.'
+      );
       res.writeHead(400).end();
     });
   });
