@@ -81,8 +81,9 @@ it.each([
   ['codex', 'directly', CODEX_CAPABILITIES],
   ['doe', 'directly', DOE_CAPABILITIES],
   ['codex', 'after the level drops during approval', CODEX_CAPABILITIES],
+  ['doe', 'after the person declines', DOE_CAPABILITIES],
 ] as const)(
-  '%s starts one child %s at the applied level and reopens one report from it',
+  '%s handles a child request %s with the matching permission and launch result',
   async (type, when, capabilities) => {
     const parent = randomUUID();
     const runtime = new FakeAgentRuntime(type);
@@ -222,7 +223,8 @@ it.each([
         expect(runtime.sendMessage).not.toHaveBeenCalled();
         return start();
       }
-      async function approveAfterLowering() {
+      const refusal = 'Keep the checklist in this chat.';
+      async function settleChildApproval(decision: 'granted' | 'denied') {
         await runtimeRegistry.saveSessionSettings(parent, { permissionMode: 'acceptEdits' });
         const saved = await runtimeRegistry.getSessionSettings(parent);
         expect(saved?.permissionMode).toBe('acceptEdits');
@@ -264,13 +266,17 @@ it.each([
           expect(approvals.getPending(approval.approvalId)).toBeDefined();
           expect(starts.childrenOf(parent)).toEqual([]);
           expect(runtime.sendMessage).not.toHaveBeenCalled();
-          // The saved preference stays higher. Only the level applied to this turn changes.
-          effectiveMode = 'default';
-          expect(approvals.grant(approval.approvalId)).toBeUndefined();
+          if (decision === 'granted') {
+            // The saved preference stays higher. Only the level applied to this turn changes.
+            effectiveMode = 'default';
+            expect(approvals.grant(approval.approvalId)).toBeUndefined();
+          } else {
+            expect(approvals.deny(approval.approvalId, refusal)).toBeUndefined();
+          }
           const child = await pending;
           expect(
             session.eventQueue.filter((row) => row.type === 'capability_approval_resolved')
-          ).toMatchObject([{ data: { approvalId: approval.approvalId, outcome: 'granted' } }]);
+          ).toMatchObject([{ data: { approvalId: approval.approvalId, outcome: decision } }]);
           expect(approvals.listPending()).toEqual([]);
           expect(await runtimeRegistry.getSessionSettings(parent)).toEqual(saved);
           return child;
@@ -283,7 +289,20 @@ it.each([
           resetCapabilityTierGate();
         }
       }
-      const child = when === 'directly' ? await startDirectly() : await approveAfterLowering();
+      if (when === 'after the person declines') {
+        expect(await settleChildApproval('denied')).toMatchObject({
+          status: 'denied',
+          reason: 'operator_denied',
+          message: expect.stringContaining(refusal),
+        });
+        expect(starts.childrenOf(parent)).toEqual([]);
+        expect(runtime.sendMessage).not.toHaveBeenCalled();
+        expect(principals.isPrincipalCurrent(principal)).toBe(true);
+        return;
+      }
+
+      const child =
+        when === 'directly' ? await startDirectly() : await settleChildApproval('granted');
       expect(child).toMatchObject({
         runtime: type,
         status: 'started',
