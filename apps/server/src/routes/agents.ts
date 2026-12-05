@@ -40,8 +40,8 @@ import {
 } from '../middleware/agent-execution-gate.js';
 import { logger } from '../lib/logger.js';
 import { homeOf, resolveAgentHome } from '../services/core/agent-identity/index.js';
-import type { ActivityService } from '../services/activity/activity-service.js';
-import { readActivityActor } from '../services/activity/activity-actor.js';
+import type { ActivityService } from '../services/record/activity/activity-service.js';
+import { readActivityActor } from '../services/record/activity/activity-actor.js';
 import type { SyncFromDiskResult } from '@dorkos/mesh';
 import { trustedCaller } from '../services/core/capabilities/index.js';
 import { clearsTheAgentBar, readCallerAuthority } from '../lib/caller-authority.js';

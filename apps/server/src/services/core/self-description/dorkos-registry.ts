@@ -31,7 +31,7 @@ import {
   type CapabilityRegistry,
 } from '../capabilities/index.js';
 import { operatorDomain } from '../operator/operator-capabilities.js';
-import { operatorActivityDomain } from '../../activity/activity-capability.js';
+import { operatorActivityDomain } from '../../record/activity/activity-capability.js';
 import { marketplaceDomain } from '../../marketplace-mcp/marketplace-capabilities.js';
 import { marketplaceReadsDomain } from '../../marketplace/doors/marketplace-read-capabilities.js';
 import { marketplaceDoorsDomain } from '../../marketplace/doors/marketplace-door-capabilities.js';
@@ -60,7 +60,7 @@ import { extensionListDomain } from '../../extensions/http-capabilities/extensio
 import { notificationReadDomain } from '../../notifications/reads/notification-read-capabilities.js';
 import { pushDoorDomain } from '../../notifications/doors/push-door-capabilities.js';
 import { continueOptionsDomain } from '../../core/runtime-doors/continue-options-capability.js';
-import { clientErrorDomain } from '../telemetry/client-error-capability.js';
+import { clientErrorDomain } from '../../telemetry/reporters/client-error-capability.js';
 import { workbenchPortCheckDomain } from '../runtime-doors/port-check-capability.js';
 import { terminalCloseDomain } from '../runtime-doors/terminal-close-capability.js';
 import { profileDoorDomain } from '../../identity/doors/profile-capabilities.js';
@@ -96,7 +96,7 @@ import {
   type CapabilityService,
 } from '../capabilities/declarations/requires.js';
 import { createSessionReadsDomain } from '../../session/reads/session-read-capabilities.js';
-import { auditTrail } from '../../audit/audit-trail.js';
+import { auditTrail } from '../../record/audit/audit-trail.js';
 import { runtimeRegistry } from '../runtime-registry.js';
 import { runtimeReadsDomain } from '../runtime-doors/runtime-read-capabilities.js';
 import { computerReadsDomains } from '../runtime-doors/computer-read-capabilities.js';
@@ -120,8 +120,8 @@ import { capabilitiesDomain } from './capabilities-domain.js';
 import { instructionsDomain } from '../../runtimes/context-preview/instructions-capability.js';
 import { permissionsDomain } from '../permissions/permission-capabilities.js';
 import { permissionViewsDomain } from '../permissions/agent-permission-views.js';
-import { auditDomain, readerFor } from '../../audit/audit-capabilities.js';
-import { readableSessionIds } from '../../audit/session-visibility.js';
+import { auditDomain, readerFor } from '../../record/audit/audit-capabilities.js';
+import { readableSessionIds } from '../../record/audit/session-visibility.js';
 import { chatTitleOf } from '../../conversations/chat-messages/chat-message-wiring.js';
 import { chatHoldsOutsideText } from '../turn-power/chat-outside-words.js';
 import { markCallerTurnOutsider } from '../capabilities/mark-caller-turn.js';

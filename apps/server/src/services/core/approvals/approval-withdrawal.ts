@@ -16,7 +16,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { and, eq, gte, isNull, approvals, type Db } from '@dorkos/db';
-import { recordAudit } from '../../audit/audit-trail.js';
+import { recordAudit } from '../../record/audit/audit-trail.js';
 import { discardAgentRaise } from './agent-raise/agent-raise-cards.js';
 import { settleApproval } from './approval-settle.js';
 

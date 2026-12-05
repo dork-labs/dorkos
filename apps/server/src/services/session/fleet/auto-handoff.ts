@@ -24,7 +24,7 @@
  */
 import type { ContinueSessionResponse } from '@dorkos/shared/schemas';
 import { logger } from '../../../lib/logger.js';
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 import { mayAutoPick, rankAccounts } from '../../core/usage/account-ranking.js';
 import { notifyAutoMoveFailed } from '../../notifications/emitters/session-lifecycle.js';
 import type { MeshCore } from '@dorkos/mesh';

@@ -85,9 +85,9 @@ import { setRuntimeMove } from '../../services/core/runtime-doors/runtime-move-c
 import { accountMoveInto } from '../../services/runs/account-move-of.js';
 import { carryMovedChatMarks } from '../../services/core/turn-power/seat-marks.js';
 import { writeContinuationSettings } from '../../services/core/runtime-seam/save-session-settings.js';
-import { readableSessionIds } from '../../services/audit/session-visibility.js';
-import { readerFor } from '../../services/audit/audit-capabilities.js';
-import { auditTrail } from '../../services/audit/audit-trail.js';
+import { readableSessionIds } from '../../services/record/audit/session-visibility.js';
+import { readerFor } from '../../services/record/audit/audit-capabilities.js';
+import { auditTrail } from '../../services/record/audit/audit-trail.js';
 import { DEFAULT_CWD } from '../../lib/resolve-root.js';
 import { onSessionAccountLaunched } from '../../services/runtimes/claude-code/accounts/account-usage-feed.js';
 import {
@@ -114,8 +114,8 @@ import {
   wireTodoLinks,
   wireWorktreeLinks,
 } from './work-graph.js';
-import { ActivityService } from '../../services/activity/activity-service.js';
-import { wireAuditTrail } from '../../services/audit/index.js';
+import { ActivityService } from '../../services/record/activity/activity-service.js';
+import { wireAuditTrail } from '../../services/record/audit/index.js';
 import { wireAgentPause } from '../../services/mesh/pause/index.js';
 import { agentPause } from '../../services/mesh/pause/agent-pause.js';
 import { isAgentLaunchCapFull } from '../../services/session/launch/launch-cap.js';

@@ -6,7 +6,10 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CallerPrincipal } from '../../../lib/caller-principal.js';
-import { initSessionVisibility, resetSessionVisibility } from '../../audit/session-visibility.js';
+import {
+  initSessionVisibility,
+  resetSessionVisibility,
+} from '../../record/audit/session-visibility.js';
 import { wireSessionListSpaceView } from '../../../startup/space-views.js';
 import {
   sessionListAudience,

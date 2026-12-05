@@ -2,11 +2,11 @@
 import { expect, it, vi } from 'vitest';
 import { UserConfigSchema } from '@dorkos/shared/config-schema';
 import type { ConfigReadWrite } from '../persist-provider-credential.js';
-vi.mock('../../../audit/audit-trail.js', async (original) => ({
-  ...(await original<typeof import('../../../audit/audit-trail.js')>()),
+vi.mock('../../../record/audit/audit-trail.js', async (original) => ({
+  ...(await original<typeof import('../../../record/audit/audit-trail.js')>()),
   recordAudit: vi.fn(),
 }));
-import { recordAudit } from '../../../audit/audit-trail.js';
+import { recordAudit } from '../../../record/audit/audit-trail.js';
 import { logger } from '../../../../lib/logger.js';
 import { storeDoeCredential } from '../doe-credentials.js';
 const inference = {

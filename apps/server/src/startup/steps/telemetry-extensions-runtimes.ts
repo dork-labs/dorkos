@@ -27,17 +27,17 @@ import { configManager } from '../../services/core/config-manager.js';
 import {
   decideTier1Boot,
   formatFirstRunTelemetryNotice,
-} from '../../services/core/telemetry-first-run.js';
+} from '../../services/telemetry/reporters/telemetry-first-run.js';
 import { SERVER_VERSION } from '../../lib/version.js';
 import { registerDorkosCommunityTelemetry } from '../../services/marketplace/telemetry/telemetry-reporter.js';
 import { logConfigWrite } from '../../services/core/operator/config-write.js';
-import { registerUsageReporter } from '../../services/core/usage-reporter.js';
+import { registerUsageReporter } from '../../services/telemetry/reporters/usage-reporter.js';
 import { getCloudLinkManager } from '../../services/core/auth/cloud-link.js';
 import { isAnalyticsLinkedToAccount } from '../../services/core/auth/link-telemetry.js';
-import { startInstallFunnel } from '../../services/core/telemetry/install-funnel.js';
-import { startUsageChannel } from '../../services/core/telemetry/usage-channel.js';
-import { registerServerErrorReporting } from '../../services/core/error-reporter.js';
-import { registerAiMetadataReporter } from '../../services/core/ai-metadata-reporter.js';
+import { startInstallFunnel } from '../../services/telemetry/reporters/install-funnel.js';
+import { startUsageChannel } from '../../services/telemetry/reporters/usage-channel.js';
+import { registerServerErrorReporting } from '../../services/telemetry/reporters/error-reporter.js';
+import { registerAiMetadataReporter } from '../../services/telemetry/reporters/ai-metadata-reporter.js';
 import type { CoreExtensionInfo } from '../../services/extensions/extension-enable-resolution.js';
 import { ensureCoreExtensions } from '../../services/core-extensions/ensure-core-extensions.js';
 import { warnRedundantEnabledEntries } from '../../services/core-extensions/warn-redundant-enabled.js';

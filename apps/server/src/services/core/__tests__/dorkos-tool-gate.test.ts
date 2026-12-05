@@ -67,9 +67,9 @@ import { eventFanOut } from '../event-fan-out.js';
 import type { AgentIdentity } from '../agent-identity/index.js';
 import type { AgentToolDeps } from '../agent-tool-kit/agent-tool-kit.js';
 import { auditEvents, type Db } from '@dorkos/db';
-import { AuditLog } from '../../audit/audit-log.js';
-import { AccountIds } from '../../audit/account-ids.js';
-import { initAuditTrail, resetAuditTrail } from '../../audit/audit-trail.js';
+import { AuditLog } from '../../record/audit/audit-log.js';
+import { AccountIds } from '../../record/audit/account-ids.js';
+import { initAuditTrail, resetAuditTrail } from '../../record/audit/audit-trail.js';
 import { isConnectorRuntimeCapabilityId } from '../../connectors/runtime-capability-scope.js';
 
 /** The agent every probe calls as: unrestricted ceiling, so only the tier gates it. */

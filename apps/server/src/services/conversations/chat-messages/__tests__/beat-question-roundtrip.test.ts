@@ -11,7 +11,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { HistoryMessage } from '@dorkos/shared/types';
 
-vi.mock('../../../audit/audit-trail.js', () => ({ recordAudit: vi.fn(), auditTrail: () => null }));
+vi.mock('../../../record/audit/audit-trail.js', () => ({
+  recordAudit: vi.fn(),
+  auditTrail: () => null,
+}));
 
 import type { DispatchSessionMessageResult } from '../../../session/launch/launch-session.js';
 import { MessageQueueStore, setMessageQueueStore } from '../../../session/message-queue-store.js';
@@ -19,7 +22,7 @@ import type { SessionFacts } from '../../../extensions/agent-send/agent-send-def
 import {
   initSessionVisibility,
   resetSessionVisibility,
-} from '../../../audit/session-visibility.js';
+} from '../../../record/audit/session-visibility.js';
 import { ChatMessageStore } from '../chat-message-store.js';
 import { ChatMessageService } from '../chat-message-service.js';
 import { mayReadChat } from '../chat-message-wiring.js';

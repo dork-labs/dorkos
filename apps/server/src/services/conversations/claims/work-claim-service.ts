@@ -29,7 +29,7 @@ import { and, eq, workClaims, type Db, type DbTransaction, type WorkClaimRow } f
 import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
 import { CLAIM_NOTE_MAX_LENGTH } from '@dorkos/shared/work-graph-reads';
 import { logger } from '../../../lib/logger.js';
-import { recordAudit } from '../../audit/audit-trail.js';
+import { recordAudit } from '../../record/audit/audit-trail.js';
 import {
   workClaimRecorder,
   type WorkClaimChange,

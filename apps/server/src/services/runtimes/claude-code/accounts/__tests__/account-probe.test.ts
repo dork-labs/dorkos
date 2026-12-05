@@ -16,8 +16,8 @@ import {
   setRuntimeSigninSink,
   watchRuntimeSignin,
   type RuntimeSigninSink,
-} from '../../../../observability/index.js';
-import { accountSigninState } from '../../../../observability/account-signin-state.js';
+} from '../../../../telemetry/index.js';
+import { accountSigninState } from '../../../../telemetry/account-signin-state.js';
 import {
   AccountUsageUnavailableError,
   PROBE_FLOOR_MS,

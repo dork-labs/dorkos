@@ -20,7 +20,7 @@ import {
 import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
-import { readActivityActor } from '../services/activity/activity-actor.js';
+import { readActivityActor } from '../services/record/activity/activity-actor.js';
 import {
   WritesBackConnectionNotFoundError,
   WritesBackUnsupportedAppError,

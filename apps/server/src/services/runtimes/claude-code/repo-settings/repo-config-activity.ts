@@ -10,7 +10,7 @@
  *
  * @module services/runtimes/claude-code/repo-settings/repo-config-activity
  */
-import type { ActivityService } from '../../../activity/activity-service.js';
+import type { ActivityService } from '../../../record/activity/activity-service.js';
 import type { RepoConfigKind } from './repo-config-consent.js';
 
 /** One line for the feed. */

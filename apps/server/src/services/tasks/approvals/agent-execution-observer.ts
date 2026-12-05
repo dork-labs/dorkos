@@ -35,7 +35,7 @@
  */
 import { readManifest } from '@dorkos/shared/manifest';
 
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 import {
   OutsideChangeObserver,
   type ObservedAgentRef,

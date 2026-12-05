@@ -27,7 +27,7 @@ import {
   type RunCommand,
 } from '../gatherers/index.js';
 import { triageByRules } from '../triage-rules.js';
-import { AuditLog } from '../../audit/audit-log.js';
+import { AuditLog } from '../../record/audit/audit-log.js';
 import { eq } from 'drizzle-orm';
 import { env } from '../../../env.js';
 

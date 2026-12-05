@@ -42,7 +42,8 @@ const SERVICES = 'apps/server/src/services';
  * One declared move.
  *
  * @typedef {object} Move
- * @property {string} from - The old folder, as a path under `services/` (`session/private-messages`).
+ * @property {string} from - The old folder, as a path under `services/` (`session/private-messages`),
+ *   or one file with its extension (`core/usage-reporter.ts`).
  * @property {string} to - The domain its files now make (`private-messages`, or `core/x`).
  * @property {string} ticket - The ticket that made the move.
  */
@@ -117,8 +118,16 @@ export function parseMoves(text) {
 const under = (rel, prefix) => rel === prefix || rel.startsWith(`${prefix}/`);
 
 /**
- * The domain of a path with each move applied: a file under a move's old folder is in its new
- * domain.
+ * A move's old path the way `inServices` spells a file: an entry for one file (`core/x.ts`) loses
+ * its extension; a folder entry is unchanged.
+ *
+ * @param {string} from - A move's `from`.
+ */
+const fromKey = (from) => from.replace(/\.(?:[cm]?js|tsx?)$/u, '');
+
+/**
+ * The domain of a path with each move applied: a file under a move's old folder, or the one file
+ * a move names, is in its new domain.
  *
  * @param {string} path - An absolute path.
  * @param {readonly Move[]} moves - The moves to apply.
@@ -127,7 +136,7 @@ const under = (rel, prefix) => rel === prefix || rel.startsWith(`${prefix}/`);
 export function movedDomainOf(path, moves) {
   const rel = inServices(path);
   if (rel === null) return null;
-  return moves.find((m) => under(rel, m.from))?.to ?? domainOf(path);
+  return moves.find((m) => under(rel, fromKey(m.from)))?.to ?? domainOf(path);
 }
 
 const PORT_PATHS = new Set(PORTS.map((entry) => entry.path));

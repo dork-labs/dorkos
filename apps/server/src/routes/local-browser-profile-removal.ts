@@ -7,7 +7,7 @@ import { honoRequestFacts } from '../http/request-facts.js';
 import { problem, readJsonBody } from '@dorkos/http-kit';
 import { personHereRefusal } from '../lib/caller-authority.js';
 import { computerOwner } from '../services/core/computer-owner/computer-owner.js';
-import { recordAudit } from '../services/audit/audit-trail.js';
+import { recordAudit } from '../services/record/audit/audit-trail.js';
 import type { LocalBrowserService } from '../services/session/local-browser/service.js';
 import type { LocalBrowserProfileRouteDeps } from './local-browser-profiles.js';
 

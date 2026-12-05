@@ -18,7 +18,7 @@
 import { z } from 'zod';
 import type { ProblemCode } from '@dorkos/shared/problem';
 import { INVALID_CURSOR_DETAIL } from '@dorkos/shared/paging';
-import type { DocChannelRejectionClass } from '../../../observability/doc-channel-metrics.js';
+import type { DocChannelRejectionClass } from '../../../telemetry/doc-channel-metrics.js';
 import { DOC_SAVE_REFUSED_BECAUSE } from '@dorkos/shared/file-save/recovery';
 import { DocChannelNotFoundError, disclosableRefusalReason } from '../authorization.js';
 

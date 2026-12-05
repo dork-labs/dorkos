@@ -7,7 +7,7 @@ import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js';
 import { noopLogger } from '@dorkos/shared/logger';
 import { createMockSessionWithReading, FakeAgentRuntime } from '@dorkos/test-utils';
 import { expect, it } from 'vitest';
-import { ActivityService } from '../../../services/activity/activity-service.js';
+import { ActivityService } from '../../../services/record/activity/activity-service.js';
 import { ApprovalService } from '../../../services/core/approvals/index.js';
 import { initConfigManager } from '../../../services/core/config-manager.js';
 import { RuntimeRegistry } from '../../../services/core/runtime-registry.js';

@@ -13,9 +13,9 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { auditEvents, notifications, type Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
-import { AccountIds } from '../../services/audit/account-ids.js';
-import { AuditLog } from '../../services/audit/audit-log.js';
-import { initAuditTrail, resetAuditTrail } from '../../services/audit/audit-trail.js';
+import { AccountIds } from '../../services/record/audit/account-ids.js';
+import { AuditLog } from '../../services/record/audit/audit-log.js';
+import { initAuditTrail, resetAuditTrail } from '../../services/record/audit/audit-trail.js';
 import { HomeComputers } from '../../services/core/hub-relay/computer-status/home-computers.js';
 import {
   HubRelayRegistry,

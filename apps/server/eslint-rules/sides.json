@@ -30,8 +30,6 @@
       "core/upload-handler.ts"
     ],
     "space": [
-      "activity",
-      "audit",
       "canvas",
       "communities",
       "connectors",
@@ -49,6 +47,7 @@
       "mesh",
       "notifications",
       "projects",
+      "record",
       "relay",
       "rooms",
       "runs",
@@ -90,7 +89,7 @@
     ],
     "kernel": [
       "health",
-      "observability",
+      "telemetry",
       "core/agent-tool-kit",
       "core/child-bundle",
       "core/codex-rollouts",
@@ -99,7 +98,6 @@
       "core/config-manager.ts",
       "core/config-migrations",
       "core/doc-frame-shim",
-      "core/error-reporter.ts",
       "core/event-fan-out.ts",
       "core/lifecycle",
       "core/openapi",
@@ -111,17 +109,16 @@
       "core/room-worktree-name",
       "core/server-role",
       "core/skills-ledger",
-      "core/telemetry",
-      "core/telemetry-first-run.ts",
       "core/tool-names",
       "core/untrusted-text"
     ],
     "frontDoor": [
-      "core/ai-metadata-reporter.ts",
+      "telemetry/reporters/ai-metadata-reporter.ts",
+      "telemetry/reporters/feedback-reporter.ts",
+      "telemetry/reporters/heartbeat-reporter.ts",
+      "telemetry/reporters/usage-reporter.ts",
       "core/auth",
       "core/cloud",
-      "core/feedback-reporter.ts",
-      "core/heartbeat-reporter.ts",
       "core/hub",
       "core/hub-relay",
       "core/lan-access",
@@ -133,8 +130,7 @@
       "core/sign-in-landing",
       "core/tunnel-manager.ts",
       "core/update-checker.ts",
-      "core/usage",
-      "core/usage-reporter.ts"
+      "core/usage"
     ]
   },
   "tables": {
