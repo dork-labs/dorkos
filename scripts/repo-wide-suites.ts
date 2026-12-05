@@ -173,6 +173,7 @@ export const HERMETIC_SUITES = [
   '__tests__/harness-smoke-oracles.test.ts',
   '__tests__/harness-smoke-user-tier-oracle.test.ts',
   '__tests__/harness-smoke-user-tier.test.ts',
+  '__tests__/harness-smoke-windows.test.ts',
   '__tests__/harness-smoke.test.ts',
   '__tests__/heavy-turbo-slot.test.ts',
   '__tests__/knip-ratchet.test.ts',
