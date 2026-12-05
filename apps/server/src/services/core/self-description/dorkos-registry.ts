@@ -85,7 +85,7 @@ import { claimFeedDomain } from '../../relay/claim-feed/claim-feed-capabilities.
 import { meshAgentToolsDomain } from '../../mesh/agent-tools/mesh-agent-capabilities.js';
 import { extensionBuilderToolsDomain } from '../../extensions/builder-tools/builder-tool-capabilities.js';
 import { relayMessageAgentToolsDomain } from '../../relay/agent-tools/relay-message-capabilities.js';
-import { chatStartSpinOffToolsDomain } from '../operator/agent-tools/start-spin-off-capability.js';
+import { spinOffDomains } from '../operator/agent-tools/managed-start-capabilities.js';
 import {
   agentsCreateAgentToolsDomain,
   runtimesAccountToolsDomain,
@@ -370,7 +370,7 @@ export function composeDorkOsCapabilityRegistry(
   // only while the service it needs runs (`requires`).
   domains.push(relayMessageAgentToolsDomain);
   // Unconditional too (C9b): `session_start`, which refuses with nothing wired.
-  domains.push(chatStartSpinOffToolsDomain);
+  domains.push(...spinOffDomains(Boolean(deps.preparedStarts)));
   // The app's simplest chat reads (DOR-4978); each folds in the session read guard.
   domains.push(sessionReadsDomain);
   // The app's runtime setup reads and this computer's own reads (DOR-4978); they say so
@@ -461,7 +461,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     agentsCreateAgentToolsDomain,
     extensionBuilderToolsDomain,
     relayMessageAgentToolsDomain,
-    chatStartSpinOffToolsDomain,
+    ...spinOffDomains(true),
     marketplaceDomain,
     marketplaceReadsDomain,
     marketplaceDoorsDomain,

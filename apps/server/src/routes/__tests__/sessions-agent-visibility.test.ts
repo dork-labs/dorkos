@@ -441,11 +441,11 @@ describe('the guard in front of every session route', () => {
   // `/limit-history` answers its own 404 for a session that never hit a limit.
   const pastTheGuard = everyRoute.filter(([, tail]) => tail !== '/limit-history');
   it.each(pastTheGuard)('%s /:id%s on agent work passes the guard', async (verb, tail) => {
-    const res = await request(server)
-      [verb](`/api/sessions/${WORK}${tail}`)
-      .set(AGENT)
-      .send({ content: 'hello' });
-
+    const target = tail === '/fork' ? '/fork?cwd=/mock/home/project' : tail;
+    const path = `/api/sessions/${WORK}${target}`;
+    if (tail === '/fork') fakeRuntime.forkSession.mockResolvedValueOnce(sessionRow('fixture-fork'));
+    const res = await request(server)[verb](path).set(AGENT).send({ content: 'hello' });
+    if (tail === '/fork') expect(fakeRuntime.forkSession.mock.calls[0]?.[1]).toBe(WORK);
     expect(res.body.code).not.toBe('session_not_found');
   });
 

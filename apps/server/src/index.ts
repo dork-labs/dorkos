@@ -485,6 +485,8 @@ async function shutdownServices(reason: ShutdownReason = 'shutdown', onOpenCodeS
   logger.info('[DorkOS] shutting down services');
   // Before every drain: a kept-up agent-computer link must not dial its home mid-teardown.
   closeSessionRelay();
+  await refs.preparedStarts?.close();
+  refs.preparedStarts = undefined;
   // Drain owned turns while their tool, account and room dependencies remain live.
   await refs.doeRuntime?.shutdown();
   refs.doeRuntime = null;
@@ -513,9 +515,7 @@ async function shutdownServices(reason: ShutdownReason = 'shutdown', onOpenCodeS
   testComposioFixture = undefined;
   await refs.connectorRuntimeMcpListener?.close();
   refs.connectorRuntimeMcpListener = undefined;
-  if (refs.healthCheckInterval) {
-    clearInterval(refs.healthCheckInterval);
-  }
+  if (refs.healthCheckInterval) clearInterval(refs.healthCheckInterval);
   if (refs.dailySnapshotInterval) {
     clearInterval(refs.dailySnapshotInterval);
   }

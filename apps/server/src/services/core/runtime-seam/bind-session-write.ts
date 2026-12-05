@@ -13,6 +13,7 @@ import {
   readDraftSource,
   type PersonDraftWitness,
 } from './person-draft-settings.js';
+import { reservedChats } from '../../../lib/session-start/reserved-chats.js';
 import { RequiredSessionIdentityError } from '../../../lib/replay/required-session-identity-error.js';
 import { RequiredRoomLaunchStore } from '../../rooms/reseat/required-launch-store.js';
 import type { TurnOrigin } from '../../session/origin/turn-origin.js';
@@ -100,17 +101,30 @@ export interface SubscriptionBindingBirth {
   keepChat(tx: DbTransaction): boolean;
 }
 
+/** Supplied only by dispatch after it adopted the computer's exact reserved slot. */
+interface PreparedSpinOffBinding {
+  kind: 'prepared-spin-off';
+  attemptId: string;
+  current(): boolean;
+}
+
 /** Birth evidence from an admitted owner at the runtime metadata write. */
 export type BindingBirth =
   | SessionBirthWriteContext
   | RelayBindingBirth
   | SubscriptionBindingBirth
-  | ExtensionStartBindingBirth;
+  | ExtensionStartBindingBirth
+  | PreparedSpinOffBinding;
 
 /** Copy first-write facts while preserving synchronous transaction ports. */
 export function snapshotBindingBirth(birth: BindingBirth | undefined) {
   if (birth?.kind === 'relay-binding') return birth;
-  if (birth?.kind === 'connector-event' || birth?.kind === 'extension-start') return { ...birth };
+  if (
+    birth?.kind === 'connector-event' ||
+    birth?.kind === 'extension-start' ||
+    birth?.kind === 'prepared-spin-off'
+  )
+    return { ...birth };
   return snapshotSessionBirth(birth);
 }
 
@@ -130,7 +144,7 @@ export function bindSessionWrite(
   const fresh = context?.kind === 'relay-binding' || context?.kind === 'connector-event';
   const extensionStart = context?.kind === 'extension-start' ? context : undefined;
   const ownsFirstInsert = fresh || context?.kind === 'extension-start';
-  const birth = ownsFirstInsert ? undefined : context;
+  const birth = ownsFirstInsert || context?.kind === 'prepared-spin-off' ? undefined : context;
   assertBindingSource(runtime, origin, agentPath, birth);
   if (fresh && (origin.kind !== context.kind || !agentPath || draft))
     throw new SessionBirthWriteError('source');
@@ -149,6 +163,17 @@ export function bindSessionWrite(
   if (birth?.kind === 'computer-mint' && expectedRequiredId !== undefined)
     throw new SessionBirthWriteError('metadata');
   const bound = withBindingBirthWrite(db, sessionId, birth, (tx, insertBirth) => {
+    const reservation = reservedChats(tx, [sessionId]).get(sessionId);
+    if (context?.kind === 'prepared-spin-off') {
+      if (
+        origin.kind !== 'agent-launch' ||
+        draft ||
+        reservation?.attemptId !== context.attemptId ||
+        reservation.ownerAgentPath !== agentPath ||
+        !context.current()
+      )
+        throw new SessionBirthWriteError('source');
+    } else if (reservation) throw new SessionBirthWriteError('source');
     const storedDraft = readDraftSource(tx, sessionId);
     if (draft) {
       if (
@@ -243,7 +268,8 @@ export function bindSessionWrite(
         setWhere: isNull(sessionMetadata.runtime),
       })
       .run();
-    if (ownsFirstInsert && result.changes !== 1) throw new SessionBirthWriteError('write');
+    if ((ownsFirstInsert || reservation) && result.changes !== 1)
+      throw new SessionBirthWriteError('write');
     if (context?.kind === 'connector-event' && context.keepChat(tx) !== true)
       throw new SessionBirthWriteError('source');
     if (extensionStart && !extensionStart.consume(tx)) throw new SessionBirthWriteError('source');

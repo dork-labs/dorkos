@@ -1695,6 +1695,13 @@
       "when": 1796369814196,
       "tag": "20261204073654_dor1692_extension_start",
       "breakpoints": true
+    },
+    {
+      "idx": 242,
+      "version": "6",
+      "when": 1796425454284,
+      "tag": "20261204230414_dor4745_prepared_chat_starts",
+      "breakpoints": true
     }
   ]
 }

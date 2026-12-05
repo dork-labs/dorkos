@@ -1,4 +1,5 @@
 /** Explicit settings writes and their optional scoped synchronous publication edge. */
+import { reservedChats } from '../../../lib/session-start/reserved-chats.js';
 import { isDeepStrictEqual } from 'node:util';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { SessionUpdateResult } from '@dorkos/shared/agent-runtime';
@@ -58,7 +59,8 @@ function writeSettingsRow(
   birth: { readonly modelLaunchState?: 'pending-v1' },
   conflict: 'update' | 'reject' = 'update'
 ) {
-  if (readDraftSource(tx, sessionId)) throw new PreparedSettingsWriteError();
+  if (reservedChats(tx, [sessionId]).has(sessionId) || readDraftSource(tx, sessionId))
+    throw new PreparedSettingsWriteError();
   const insert = tx.insert(sessionMetadata).values({
     sessionId,
     // The first turn, rather than its saved settings, binds the runtime.
