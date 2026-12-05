@@ -43,12 +43,14 @@ export function confirmAnchor(
   ownedPid: number,
   guardianPid: number
 ): OwnedAnchor | undefined;
+type GroupPresence = 'present' | 'absent' | 'permission-denied' | 'unknown';
 export function observeClosedGroup(
   anchor: OwnedAnchor | undefined,
   anchorWaited: boolean,
-  queryGroupPresence: (group: number) => 'present' | 'absent' | 'unknown'
-): 'cleaned-owned' | 'cleanup-uncertain';
-export function queryGroupPresence(group: number): 'present' | 'absent' | 'unknown';
+  queryGroupPresence: (group: number) => GroupPresence,
+  deadline: number
+): Promise<'cleaned-owned' | 'cleanup-uncertain'>;
+export function queryGroupPresence(group: number): GroupPresence;
 
 type AnchorClose = { code: number | null; signal: NodeJS.Signals | null };
 export function openGuardianAnchor(options: {
