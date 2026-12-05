@@ -38,6 +38,8 @@ import {
 import { GUARD_CAPABILITIES } from './runtime-capability-guards.js';
 import { MEDIA_CAPABILITIES } from './runtime-capability-media.js';
 import {
+  CODEX_RESUME_EVIDENCE,
+  CODEX_SESSION_ID_EVIDENCE,
   OPENCODE_RESUME_EVIDENCE,
   PRODUCT_RUNTIME_CAPABILITIES,
 } from './runtime-capability-product.js';
@@ -110,10 +112,7 @@ export const RUNTIME_CAPABILITIES: readonly RuntimeCapability[] = [
     flag: flag('supportsResume'),
     cells: {
       'claude-code': yes,
-      codex: {
-        status: 'unverified',
-        reason: 'Resumes its thread by id; no test pins a resumed turn seeing earlier history.',
-      },
+      codex: CODEX_RESUME_EVIDENCE,
       opencode: OPENCODE_RESUME_EVIDENCE,
       doe: yes,
       'test-mode': { status: 'unverified', reason: TEST_FIXTURE },
@@ -127,10 +126,7 @@ export const RUNTIME_CAPABILITIES: readonly RuntimeCapability[] = [
       'The id DorkOS hands out for a new session is the id it is stored, listed and messaged under for its whole life (DOR-2712).',
     cells: {
       'claude-code': yes,
-      codex: {
-        status: 'unverified',
-        reason: 'DorkOS keeps its own id and maps the thread to it; no test pins the round trip.',
-      },
+      codex: CODEX_SESSION_ID_EVIDENCE,
       opencode: {
         status: 'partial',
         evidence: U,

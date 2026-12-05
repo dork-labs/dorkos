@@ -19,7 +19,11 @@ export const MEDIA_CAPABILITIES: readonly RuntimeCapability[] = [
     expected: 'Images the person attaches reach the agent with the message.',
     cells: {
       'claude-code': IMAGE_INPUT_UNVERIFIED,
-      codex: IMAGE_INPUT_UNVERIFIED,
+      codex: {
+        status: 'partial',
+        reason:
+          'In an [offline Linux ARM64 test](../../apps/e2e/codex-native/image-input.ts), the uploaded PNG reached a scripted local model with its original pixels. Delivery to a live model remains unverified.',
+      },
       opencode: IMAGE_INPUT_UNVERIFIED,
       doe: { status: 'not-supported', reason: 'Images cannot be attached to Doe messages yet.' },
       'test-mode': { status: 'n/a', reason: 'Test mode has no backend to receive images.' },
