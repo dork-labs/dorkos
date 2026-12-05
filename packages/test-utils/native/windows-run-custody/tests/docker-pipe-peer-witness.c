@@ -1,0 +1,160 @@
+#include "../docker-pipe-peer.h"
+#include "../guardian-io.h"
+#include "../owner-attempt.h"
+#include "../owner-pipe.h"
+#include "../suspended-target.h"
+
+#include <aclapi.h>
+#include <stdio.h>
+#include <strsafe.h>
+#include <wchar.h>
+
+#define FIXTURE_MS 10000
+
+/* Each client has its own bounded read, even if the parent disappears. */
+static int client(LPCWSTR scope, LPCWSTR role) {
+  WCHAR name[96];
+  if ((wcscmp(role, L"scope") != 0 && wcscmp(role, L"main") != 0) ||
+      FAILED(StringCchPrintfW(name, ARRAYSIZE(name), L"\\\\.\\pipe\\dorkos-run-custody-%ls-%ls",
+                              scope, role)))
+    return 2;
+  HANDLE pipe = CreateFileW(name, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING,
+                            FILE_FLAG_OVERLAPPED | SECURITY_SQOS_PRESENT | SECURITY_ANONYMOUS,
+                            NULL);
+  if (pipe == INVALID_HANDLE_VALUE) return 3;
+  BYTE marker = 0;
+  BOOL read = dorkos_pipe_transfer(pipe, &marker, 1, FALSE, GetTickCount64() + FIXTURE_MS, NULL);
+  CloseHandle(pipe);
+  return read && marker == 1 ? 0 : 4;
+}
+
+/* Match the existing native launcher's creation-time Job and retained handle. */
+static BOOL start_client(LPCWSTR scope, LPCWSTR role, DorkosSuspendedTarget *target) {
+  WCHAR self[MAX_PATH];
+  WCHAR cwd[MAX_PATH];
+  WCHAR args[96];
+  WCHAR environment[] = L"DORKOS_DOCKER_PIPE_WITNESS=1\0";
+  DWORD length = GetModuleFileNameW(NULL, self, ARRAYSIZE(self));
+  DWORD directory = GetCurrentDirectoryW(ARRAYSIZE(cwd), cwd);
+  if (length == 0 || length >= ARRAYSIZE(self) || directory == 0 || directory >= ARRAYSIZE(cwd) ||
+      FAILED(StringCchPrintfW(args, ARRAYSIZE(args), L"fixture %ls %ls", scope, role)))
+    return FALSE;
+  HANDLE discard = CreateFileW(L"NUL", GENERIC_READ | GENERIC_WRITE,
+                               FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+  if (discard == INVALID_HANDLE_VALUE) return FALSE;
+  DorkosTargetStdio stdio_handles = {discard, discard, discard};
+  BOOL created = dorkos_create_suspended_target(self, args, cwd, environment, &stdio_handles, target);
+  CloseHandle(discard);
+  BOOL member = FALSE;
+  return created && IsProcessInJob(target->process.hProcess, target->job, &member) && member &&
+         ResumeThread(target->process.hThread) == 1;
+}
+
+static BOOL exited(HANDLE process, DWORD expected) {
+  DWORD code = 0;
+  return WaitForSingleObject(process, FIXTURE_MS) == WAIT_OBJECT_0 &&
+         GetExitCodeProcess(process, &code) && code == expected;
+}
+
+/* Inspect the object Windows created independently of the constructor. */
+static BOOL private_pipe(HANDLE pipe) {
+  DWORD flags = 0;
+  HANDLE token = NULL;
+  if (!GetHandleInformation(pipe, &flags) || (flags & HANDLE_FLAG_INHERIT) != 0 ||
+      !OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token))
+    return FALSE;
+
+  union { TOKEN_USER value; BYTE bytes[512]; } user;
+  union { TOKEN_GROUPS value; BYTE bytes[512]; } logon;
+  DWORD size = 0;
+  PSID owner = NULL;
+  PACL acl = NULL;
+  PSECURITY_DESCRIPTOR descriptor = NULL;
+  void *entry = NULL;
+  BOOL matched = FALSE;
+  if (GetTokenInformation(token, TokenUser, &user, sizeof(user), &size) &&
+      GetTokenInformation(token, TokenLogonSid, &logon, sizeof(logon), &size) &&
+      logon.value.GroupCount == 1 &&
+      GetSecurityInfo(pipe, SE_KERNEL_OBJECT, OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION,
+                      &owner, NULL, &acl, NULL, &descriptor) == ERROR_SUCCESS &&
+      owner != NULL && EqualSid(owner, user.value.User.Sid) &&
+      acl != NULL && acl->AceCount == 1 && GetAce(acl, 0, &entry)) {
+    ACCESS_ALLOWED_ACE *ace = entry;
+    matched = ace->Header.AceType == ACCESS_ALLOWED_ACE_TYPE &&
+              ace->Mask == (FILE_GENERIC_READ | FILE_GENERIC_WRITE) &&
+              EqualSid(&ace->SidStart, logon.value.Groups[0].Sid);
+  }
+  if (descriptor != NULL) LocalFree(descriptor);
+  CloseHandle(token);
+  return matched;
+}
+
+static int witness(LPCWSTR scope, BOOL cancel) {
+  HANDLE pipes[2] = {INVALID_HANDLE_VALUE, INVALID_HANDLE_VALUE};
+  DorkosSuspendedTarget children[2] = {0};
+  ULONGLONG deadline = GetTickCount64() + FIXTURE_MS;
+  const char *phase = "create";
+  for (size_t i = 0; i < 2; ++i) {
+    DorkosOwnerRole role = i == 0 ? DORKOS_SCOPE_OWNER : DORKOS_MAIN_OWNER;
+    pipes[i] = dorkos_create_owner_pipe(scope, role);
+    if (pipes[i] == INVALID_HANDLE_VALUE || !private_pipe(pipes[i])) goto finish;
+    HANDLE duplicate = dorkos_create_owner_pipe(scope, role);
+    if (duplicate != INVALID_HANDLE_VALUE) {
+      CloseHandle(duplicate);
+      goto finish;
+    }
+  }
+  phase = "connect";
+  for (size_t i = 0; i < 2; ++i) {
+    if (!start_client(scope, i == 0 ? L"scope" : L"main", &children[i]) ||
+        !dorkos_connect_owner_attempt_pipe(pipes[i], deadline, children[i].process.hProcess))
+      goto finish;
+  }
+  phase = "identify";
+  for (size_t i = 0; i < 2; ++i) {
+    if (!dorkos_is_docker_pipe_peer(pipes[i], children[i].process.hProcess) ||
+        dorkos_is_docker_pipe_peer(pipes[i], children[1 - i].process.hProcess))
+      goto finish;
+  }
+  phase = "retire";
+  for (size_t i = 0; i < 2; ++i) {
+    HANDLE peer = children[i].process.hProcess;
+    if (!dorkos_is_docker_pipe_peer(pipes[i], peer)) goto finish;
+    if (cancel && i == 0) {
+      if (!TerminateJobObject(children[i].job, ERROR_CANCELLED) || !exited(peer, ERROR_CANCELLED))
+        goto finish;
+    } else {
+      BYTE marker = 1;
+      if (!dorkos_pipe_transfer(pipes[i], &marker, 1, TRUE, deadline, NULL) || !exited(peer, 0))
+        goto finish;
+    }
+    if (dorkos_is_docker_pipe_peer(pipes[i], peer)) goto finish;
+  }
+  phase = NULL;
+
+finish:
+  for (size_t i = 0; i < 2; ++i) {
+    if (pipes[i] != INVALID_HANDLE_VALUE) CloseHandle(pipes[i]);
+    if (children[i].job != NULL) {
+      if (!CloseHandle(children[i].job)) phase = "close-job";
+      if (WaitForSingleObject(children[i].process.hProcess, FIXTURE_MS) != WAIT_OBJECT_0)
+        phase = "join";
+      CloseHandle(children[i].process.hThread);
+      CloseHandle(children[i].process.hProcess);
+    }
+  }
+  if (phase != NULL) {
+    fprintf(stderr, "Private pipe witness failed during %s\n", phase);
+    return 1;
+  }
+  return puts(cancel ? "selected-cancelled-control-completed" : "exact-peer-only") == EOF ? 1 : 0;
+}
+
+int wmain(int argc, WCHAR **argv) {
+  if ((argc != 2 && argc != 3) || wcslen(argv[1]) != 32 ||
+      wcsspn(argv[1], L"0123456789abcdef") != 32)
+    return 2;
+  if (argc == 2) return witness(argv[1], FALSE);
+  if (wcscmp(argv[2], L"--cancel") == 0) return witness(argv[1], TRUE);
+  return client(argv[1], argv[2]);
+}
