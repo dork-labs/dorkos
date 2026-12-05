@@ -22,7 +22,7 @@ An `L` reference names a passing case in a JSON receipt under `contributing/capa
 | --- | --- | --- | --- | --- | --- | --- |
 | claude-code | 48 | 2 | 2 | 0 | 0 | 2 |
 | codex | 39 | 5 | 0 | 2 | 7 | 1 |
-| opencode | 36 | 2 | 1 | 3 | 9 | 3 |
+| opencode | 36 | 3 | 0 | 3 | 9 | 3 |
 | doe | 40 | 0 | 0 | 2 | 11 | 1 |
 | test-mode | 28 | 0 | 10 | 0 | 0 | 16 |
 
@@ -186,7 +186,7 @@ An `L` reference names a passing case in a JSON receipt under `contributing/capa
 
 | ID | Capability | claude-code | codex | opencode | doe | test-mode |
 | --- | --- | --- | --- | --- | --- | --- |
-| RT-MEDIA-01 | Attach images to a message | unverified | partial | unverified | no | n/a |
+| RT-MEDIA-01 | Attach images to a message | unverified | partial | partial | no | n/a |
 | RT-MEDIA-02 | Show pictures returned by tools | yes (U) | yes (U) | yes (U) | no | n/a |
 
 - **RT-MEDIA-01** Images the person attaches reach the agent with the message.
@@ -318,6 +318,7 @@ Every cell that is not `yes`, `no` or `n/a`, planned work first.
 | RT-LIFE-03 | claude-code | partial | DOR-2717 | Helpers, shells and session timers report back on a warm session; async hooks and durable timers do not. |
 | RT-LIFE-03 | codex | partial | DOR-2717 | Background commands wake the chat; a helper agent that outlives its turn is tracked but not yet proven against Codex. |
 | RT-MEDIA-01 | codex | partial |  | In an [offline Linux ARM64 test](../../apps/e2e/codex-native/image-input.ts), the uploaded PNG reached a scripted local model with its original pixels. Delivery to a live model remains unverified. |
+| RT-MEDIA-01 | opencode | partial |  | In an [offline Linux x64 test](../../apps/e2e/opencode-native/image-input.ts), OpenCode read the uploaded PNG from its saved path and sent the original pixels to a scripted local model. Live models and other image formats remain unverified. |
 | RT-SES-03 | test-mode | unverified |  | test-mode is a scripted fixture with no backend behind it. |
 | RT-SES-04 | test-mode | unverified |  | test-mode is a scripted fixture with no backend behind it. |
 | RT-SES-07 | test-mode | unverified |  | test-mode is a scripted fixture with no backend behind it. |
@@ -326,7 +327,6 @@ Every cell that is not `yes`, `no` or `n/a`, planned work first.
 | RT-PLG-02 | test-mode | unverified |  | test-mode is a scripted fixture with no backend behind it. |
 | RT-PLG-03 | test-mode | unverified |  | test-mode is a scripted fixture with no backend behind it. |
 | RT-MEDIA-01 | claude-code | unverified |  | The composer sends the saved file path. How the agent receives the image needs a test. |
-| RT-MEDIA-01 | opencode | unverified |  | The composer sends the saved file path. How the agent receives the image needs a test. |
 | RT-ROOM-01 | test-mode | unverified |  | The browser room cases check delivery after the scripted turn. |
 | RT-TASK-01 | test-mode | unverified |  | The named task cases cover the four product runtimes. |
 | RT-RELAY-01 | test-mode | unverified |  | The target-manifest delivery cases do not register Test Mode. |
