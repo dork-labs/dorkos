@@ -191,16 +191,26 @@ export type SessionVisibilitiesOf = (
   sessionIds: readonly string[]
 ) => Map<string, SessionVisibility>;
 
-let resolver: SessionVisibilitiesOf | undefined;
+type ReservedChatsOf = (ids: readonly string[]) => ReadonlySet<string>;
+let resolver: { lookup: SessionVisibilitiesOf; reserved?: ReservedChatsOf } | undefined;
+
+/** Unreleased starts are not chats yet, even for the owner. */
+export function sessionIsReserved(id: string): boolean {
+  return resolver?.reserved?.([id]).has(id) === true;
+}
 
 /**
  * Set the process-wide lookup, once, at startup.
  *
  * @param lookup - The batched lookup, usually {@link sessionVisibilities} bound
  *   to the runtime registry and the origin overlays.
+ * @param reserved - Pending chat identities withheld from every reader.
  */
-export function initSessionVisibility(lookup: SessionVisibilitiesOf): void {
-  resolver = lookup;
+export function initSessionVisibility(
+  lookup: SessionVisibilitiesOf,
+  reserved?: ReservedChatsOf
+): void {
+  resolver = { lookup, reserved };
 }
 
 /** Forget the process-wide lookup. For tests. */
@@ -217,7 +227,7 @@ export function resetSessionVisibility(): void {
 export function readSessionVisibilities(
   sessionIds: readonly string[]
 ): Map<string, SessionVisibility> {
-  if (resolver) return resolver(sessionIds);
+  if (resolver) return resolver.lookup(sessionIds);
   return new Map(sessionIds.map((id) => [id, 'participants' as const]));
 }
 
@@ -267,8 +277,7 @@ export function canReadSession(
 }
 
 /**
- * The subset of `sessionIds` that `reader` may read. Everything, without a
- * lookup, for the owner.
+ * Filter pending starts first. Only other readers also need the chat visibility lookup.
  *
  * @param reader - Who is reading.
  * @param sessionIds - The candidates.
@@ -277,6 +286,8 @@ export function readableSessionIds(
   reader: AuditReader,
   sessionIds: readonly string[]
 ): Set<string> {
+  const reserved = resolver?.reserved?.(sessionIds);
+  if (reserved?.size) sessionIds = sessionIds.filter((id) => !reserved.has(id));
   if (reader.kind === 'owner') return new Set(sessionIds);
   const readable = new Set<string>();
   for (const [id, visibility] of readSessionVisibilities(sessionIds)) {

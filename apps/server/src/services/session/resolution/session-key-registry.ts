@@ -113,3 +113,8 @@ export function resetSessionKeys(): void {
   sessionAliases.clear();
   projectorIds.clear();
 }
+
+/** A fresh launch must still own both the dispatcher key and the durable queue key. */
+export function isOriginalChat(sessionId: string): boolean {
+  return primaryOf(sessionId) === sessionId && queueKeyOf(sessionId) === sessionId;
+}

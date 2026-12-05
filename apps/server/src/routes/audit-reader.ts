@@ -74,7 +74,6 @@ export function readableSessions<T extends { id: string }>(
   sessions: T[]
 ): T[] {
   const reader = readerOfRequest(request);
-  if (reader.kind === 'owner') return sessions;
   const readable = readableSessionIds(
     reader,
     sessions.map((session) => session.id)

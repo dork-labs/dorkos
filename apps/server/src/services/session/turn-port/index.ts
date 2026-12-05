@@ -50,6 +50,7 @@ export type { MessageQueueStore, QueuedMessageRecord } from '../message-queue-st
 export { privateSourceRowId } from '../message-dispatcher/private-source-row.js';
 export { runTurnWaitsOnPerson, watchRunEvents, watchRunSessionEvents } from './run-events.js';
 export { isAgentLaunchCapFull } from '../launch/launch-cap.js';
+export type { LaunchReservation } from './computer-face.js';
 export { setLaunchGate, wakeChat, type LaunchGate } from './launch-gate.js';
 export { dropKeptRow, keptRowIds, restoreDraftRow, tellSenderTurnLost } from './restart-rows.js';
 export {
