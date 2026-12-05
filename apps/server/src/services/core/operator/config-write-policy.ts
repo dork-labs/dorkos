@@ -700,6 +700,13 @@ export const CONFIG_WRITE_POLICY = {
   'telemetry.usage': 'operator-only',
   'telemetry.linkAnalyticsToAccount': 'operator-only',
   'telemetry.aiMetadata': 'operator-only',
+  // The record that the per-build default's notice or card was shown (ADR
+  // 261122-133041). Only the server writes it; `refuseDedicatedConfigPaths`
+  // refuses it to every config door, people included, so this is the second
+  // guard, not the only one.
+  'telemetry.channelNotice.version': 'operator-only',
+  'telemetry.channelNotice.informed': 'operator-only',
+  'telemetry.channelNotice.cardShown': 'operator-only',
 
   'workspace.enabled': 'agent-writable',
   // Where worktrees are created, resolved without a boundary check.

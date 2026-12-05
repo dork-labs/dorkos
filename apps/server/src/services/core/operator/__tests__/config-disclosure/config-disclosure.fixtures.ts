@@ -170,6 +170,11 @@ export function fullyPopulatedConfig(): Record<string, unknown> {
       workingHours: { days: [1, 2, 3, 4, 5], start: '09:00', end: '17:00' },
       away: { until: '2026-08-20T00:00:00.000Z', note: 'On holiday' },
     },
+    // The per-build default's shown marker is null by default; populated so its leaves are walked.
+    telemetry: {
+      ...(base.telemetry as Record<string, unknown>),
+      channelNotice: { version: '0.146.0', informed: true, cardShown: false },
+    },
     workbench: { defaultViewers: { csv: 'file' }, terminalGraceTtlMinutes: 10, autoOpenDiff: true },
     tunnel: {
       enabled: true,

@@ -260,6 +260,7 @@
   },
   "telemetry": {
     "aiMetadata": false,
+    "channelNotice": null,
     "errorReporting": false,
     "heartbeat": false,
     "install": false,

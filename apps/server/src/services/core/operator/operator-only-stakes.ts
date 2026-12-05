@@ -267,6 +267,9 @@ export const OPERATOR_ONLY_STAKES: readonly OperatorOnlyStakeGroup[] = [
       'telemetry.usage',
       'telemetry.linkAnalyticsToAccount',
       'telemetry.aiMetadata',
+      'telemetry.channelNotice.version',
+      'telemetry.channelNotice.informed',
+      'telemetry.channelNotice.cardShown',
       // Which backend holds what every agent remembers. Filed here rather than
       // under `code` because the stake is where the NOTES end up, not what runs:
       // `'builtin'` keeps them in a file on this machine, and any other id keeps

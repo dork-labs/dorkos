@@ -21,6 +21,13 @@
  * @module telemetry-consent
  */
 
+export {
+  localeNeedsChoice,
+  regionNeedsChoice,
+  timeZoneNeedsChoice,
+  type RegionSignals,
+} from './telemetry-region.js';
+
 /**
  * Environment variables that force every outbound telemetry channel off,
  * regardless of config. `DO_NOT_TRACK` is the cross-tool universal convention;
@@ -144,6 +151,10 @@ export interface Tier1ConsentConfig {
   install?: unknown;
   heartbeat?: unknown;
   usage?: unknown;
+  /** The per-build default's shown marker, read by {@link readChannelNotice}. */
+  channelNotice?: unknown;
+  /** The account link's stored answer, read by {@link resolveAccountLinkConsent}. */
+  linkAnalyticsToAccount?: unknown;
 }
 
 /**
@@ -156,17 +167,29 @@ export interface Tier1ConsentConfig {
  * reads as off. Every Tier 1 sender (marketplace installs, the heartbeat,
  * usage events) reads its consent through here.
  *
+ * The one exception is the per-build default (ADR 261122-133041): for an
+ * install that never answered, {@link channelDefaultStandsIn} may stand in for
+ * the answer. After any answer the stored flags alone decide, and a channel
+ * with no stored value stays off. Without `facts`, or with the switch off,
+ * this is exactly the answer-only rule above.
+ *
  * @param config - The stored telemetry block (`config.telemetry`), if any.
  * @param channel - Which channel is asking.
  * @param env - The environment record to read (e.g. `process.env`).
+ * @param facts - The per-build facts; leave out to read the answer alone.
  * @returns True when the channel may send.
  */
 export function resolveTier1ChannelConsent(
   config: Tier1ConsentConfig | undefined | null,
   channel: Tier1Channel,
-  env: TelemetryEnv
+  env: TelemetryEnv,
+  facts?: ChannelDefaultFacts | null
 ): boolean {
-  if (config == null || config.userHasDecided !== true) return false;
+  if (config == null) return false;
+  if (config.userHasDecided !== true) {
+    // Never answered: only the per-build default, once shown, stands in.
+    return channelDefaultStandsIn(config, facts) && !isTelemetryDisabledByEnv(env);
+  }
   return resolveTelemetryConsent(config[channel] === true, env);
 }
 
@@ -176,12 +199,20 @@ export function resolveTier1ChannelConsent(
  * whatever the file says, so a switch never shows "on" for a channel that
  * sends nothing (DOR-4400). Every other field is passed through unchanged.
  *
+ * The per-build default, where it stands in, shows the three channels on,
+ * because they are: env kill switches are not folded in here, as before.
+ *
  * @param config - The stored telemetry block.
- * @returns The same block, with the Tier 1 channels off when unanswered.
+ * @param facts - The per-build facts; leave out to read the answer alone.
+ * @returns The same block, with the Tier 1 channels as they are in force when unanswered.
  */
-export function effectiveTier1Telemetry<T extends Tier1ConsentConfig>(config: T): T {
+export function effectiveTier1Telemetry<T extends Tier1ConsentConfig>(
+  config: T,
+  facts?: ChannelDefaultFacts | null
+): T {
   if (config.userHasDecided === true) return config;
-  return { ...config, install: false, heartbeat: false, usage: false };
+  const on = channelDefaultStandsIn(config, facts);
+  return { ...config, install: on, heartbeat: on, usage: on };
 }
 
 /** The telemetry switches whose value in force can differ from the stored one. */
@@ -212,21 +243,27 @@ export interface TelemetrySwitchesConfig extends Tier1ConsentConfig {
  * one off. The Tier 1 notice gate is left out: it holds back only the first
  * boot's sends, not the person's choice.
  *
+ * With `facts`, the per-build default (ADR 261122-133041) counts too, and the
+ * account link follows {@link resolveAccountLinkConsent}. Without them, or
+ * with the switch off, this is the answer-only reading.
+ *
  * @param config - The stored telemetry block (`config.telemetry`), if any.
  * @param env - The environment record to read (e.g. `process.env`).
+ * @param facts - The per-build facts; leave out to read the answer alone.
  * @returns One boolean per switch, true when that switch is on in force.
  */
 export function effectiveTelemetrySwitches(
   config: TelemetrySwitchesConfig | undefined | null,
-  env: TelemetryEnv
+  env: TelemetryEnv,
+  facts?: ChannelDefaultFacts | null
 ): Record<TelemetrySwitch, boolean> {
   return {
-    install: resolveTier1ChannelConsent(config, 'install', env),
-    heartbeat: resolveTier1ChannelConsent(config, 'heartbeat', env),
-    usage: resolveTier1ChannelConsent(config, 'usage', env),
+    install: resolveTier1ChannelConsent(config, 'install', env, facts),
+    heartbeat: resolveTier1ChannelConsent(config, 'heartbeat', env, facts),
+    usage: resolveTier1ChannelConsent(config, 'usage', env, facts),
     errorReporting: resolveTelemetryConsent(config?.errorReporting === true, env),
     aiMetadata: resolveTelemetryConsent(config?.aiMetadata === true, env),
-    linkAnalyticsToAccount: resolveTelemetryConsent(config?.linkAnalyticsToAccount === true, env),
+    linkAnalyticsToAccount: resolveAccountLinkConsent(config, env, facts),
   };
 }
 
@@ -256,4 +293,161 @@ export function tier1ChannelsSettledByFirstAnswer(
   const settled: Partial<Record<Tier1Channel, false>> = {};
   for (const channel of TIER1_CHANNELS) if (!(channel in written)) settled[channel] = false;
   return settled;
+}
+
+// ─── The per-build default (ADR 261122-133041) ──────────────────────────────
+
+/**
+ * THE switch for the per-build telemetry default (ADR 261122-133041). While it
+ * is `false`, every helper below answers exactly as it did before the ADR: the
+ * Tier 1 channels and the account link send only on a person's own answer, and
+ * the first-run card and notice are today's. Security accepts the ADR before
+ * this turns on; turning it on is this one line.
+ */
+export const CHANNEL_DEFAULTS_ACTIVE: boolean = false;
+
+/** The channels an official release workflow stamps a build with. */
+export const BUILD_STAMP_CHANNELS = ['npm', 'desktop', 'docker'] as const;
+
+/** One of {@link BUILD_STAMP_CHANNELS}. */
+export type BuildStampChannel = (typeof BUILD_STAMP_CHANNELS)[number];
+
+/**
+ * The stamp each install kind (`lib/distribution` on the server) must carry
+ * for the default to apply. Homebrew installs the published npm package, so
+ * it agrees with the npm stamp. A Docker install needs the Docker stamp: the
+ * official image is itself an npm install and carries the npm stamp too, which
+ * is ignored there. `dev` and `unknown` have no entry, so they are always off.
+ */
+const STAMP_FOR_INSTALL_KIND: Readonly<Record<string, BuildStampChannel>> = {
+  npm: 'npm',
+  homebrew: 'npm',
+  docker: 'docker',
+  'desktop-mac': 'desktop',
+  'desktop-windows': 'desktop',
+};
+
+/** What decides the per-build default for one server. */
+export interface ChannelDefaultFacts {
+  /** The install kind from the server's `lib/distribution` (`npm`, `docker`, `dev`, …). */
+  readonly installKind: string;
+  /** The channels of the official-release stamps this build carries. */
+  readonly stamps: readonly string[];
+  /** Whether the server's own locale or time zone needs the choice (`telemetry-region`). */
+  readonly serverNeedsChoice: boolean;
+  /** Overrides {@link CHANNEL_DEFAULTS_ACTIVE}. For tests only. */
+  readonly active?: boolean;
+}
+
+/**
+ * The per-build default for one server:
+ *
+ * - `off`: the switch is off, or no stamp agrees with the install kind (a
+ *   source build, a local pack or image, a fork, `dev`, `unknown`, a
+ *   mismatch). Nothing changes from today. `DORKOS_DISTRIBUTION` alone never
+ *   gets past this: it sets the kind, never a stamp.
+ * - `choice`: an official build whose server is in, or may be in, a gated
+ *   region. The card is a real choice and nothing sends until a person says yes.
+ * - `inform`: an official build outside the gated regions. Once the notice or
+ *   card has been shown, it stands in for an answer.
+ */
+export type ChannelDefault = 'off' | 'choice' | 'inform';
+
+/**
+ * Decide the per-build default. The one place it is computed.
+ *
+ * @param facts - The install kind, the stamps, the server's region and the switch.
+ */
+export function resolveChannelDefault(
+  facts: ChannelDefaultFacts | undefined | null
+): ChannelDefault {
+  if (facts == null || !(facts.active ?? CHANNEL_DEFAULTS_ACTIVE)) return 'off';
+  const needed = Object.hasOwn(STAMP_FOR_INSTALL_KIND, facts.installKind)
+    ? STAMP_FOR_INSTALL_KIND[facts.installKind]
+    : undefined;
+  if (needed === undefined || !facts.stamps.includes(needed)) return 'off';
+  return facts.serverNeedsChoice ? 'choice' : 'inform';
+}
+
+/**
+ * The record that the notice or card for the per-build default was shown
+ * (`telemetry.channelNotice`). Only the server writes it, and no config door
+ * can (`config-write-policy.ts` plus the refusal in `config-write.ts`).
+ */
+export interface ChannelNotice {
+  /** The DorkOS version that showed it. */
+  readonly version: string;
+  /**
+   * Whether it was the informing notice, shown outside the gated regions. Only
+   * `true` stands in for an answer. Once a showing needed the choice it stays
+   * `false`, so a browser in a gated region pauses sending until a button.
+   */
+  readonly informed: boolean;
+  /** Whether the first-run card has rendered in a person's own app window. */
+  readonly cardShown: boolean;
+}
+
+/**
+ * Read a stored {@link ChannelNotice}, or `null` for anything else. Strict: the
+ * file may have been edited by hand, and a malformed record must never stand
+ * in for an answer.
+ *
+ * @param raw - The stored `telemetry.channelNotice`.
+ */
+export function readChannelNotice(raw: unknown): ChannelNotice | null {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const record = raw as Record<string, unknown>;
+  if (typeof record.version !== 'string' || record.version === '') return null;
+  if (typeof record.informed !== 'boolean' || typeof record.cardShown !== 'boolean') return null;
+  return { version: record.version, informed: record.informed, cardShown: record.cardShown };
+}
+
+/**
+ * Whether the per-build default stands in for an answer this install never
+ * gave: never answered (`userHasDecided !== true`), an `inform` build, and the
+ * informing notice or card recorded. Every Tier 1 channel and the account link
+ * read it through the helpers below; nothing else should call it.
+ *
+ * @param config - The stored telemetry block.
+ * @param facts - The per-build facts; absent means no default.
+ */
+export function channelDefaultStandsIn(
+  config: Tier1ConsentConfig | undefined | null,
+  facts: ChannelDefaultFacts | undefined | null
+): boolean {
+  if (config == null || config.userHasDecided === true) return false;
+  if (resolveChannelDefault(facts) !== 'inform') return false;
+  return readChannelNotice(config.channelNotice)?.informed === true;
+}
+
+/**
+ * Whether this install's anonymous id may be joined to its DorkOS account
+ * (`telemetry.linkAnalyticsToAccount`, ADR 261122-133041 "Account link").
+ *
+ * - A stored `true` is a yes, and a stored `false` is an explicit no: an old
+ *   default cannot be told from a deliberate no, and silently flipping a
+ *   privacy opt-out costs more trust than it gains.
+ * - With no stored value, linking follows the usage channel, read through
+ *   {@link resolveTier1ChannelConsent} with the same facts.
+ * - An env kill switch turns it off, always.
+ *
+ * With the switch off (or no `facts`) only a stored `true` counts, as before.
+ * Note the schema still seeds `false` today, so the "no stored value" leg is
+ * reached only by a file that lacks the key.
+ *
+ * @param config - The stored telemetry block.
+ * @param env - The environment record to read.
+ * @param facts - The per-build facts; leave out to read the stored answer alone.
+ */
+export function resolveAccountLinkConsent(
+  config: Tier1ConsentConfig | undefined | null,
+  env: TelemetryEnv,
+  facts?: ChannelDefaultFacts | null
+): boolean {
+  if (config == null || isTelemetryDisabledByEnv(env)) return false;
+  const stored = config.linkAnalyticsToAccount;
+  if (stored === true) return true;
+  if (stored === false) return false;
+  if (facts == null || !(facts.active ?? CHANNEL_DEFAULTS_ACTIVE)) return false;
+  return resolveTier1ChannelConsent(config, 'usage', env, facts);
 }

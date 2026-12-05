@@ -34,6 +34,7 @@ export const REPO_WIDE_SUITES = [
   '__tests__/browser-proof-page.test.ts',
   '__tests__/browser-turbo-build-cache.test.ts',
   '__tests__/build-cache-workflow.test.ts',
+  '__tests__/build-stamp.test.ts',
   // Reads docs/api/openapi.json with docs/api/openapi-internal.json, the route
   // census and the server's hand-written OpenAPI registry (DOR-4996).
   '__tests__/check-api-lint.test.ts',
