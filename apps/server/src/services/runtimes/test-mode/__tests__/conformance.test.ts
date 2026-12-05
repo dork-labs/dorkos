@@ -67,6 +67,7 @@ runtimeConformance(() => testRuntime(), {
   // Stateless by design: native history is [] — completed messages live in the
   // DorkOS-owned EventLog, not the runtime (ADR-0263).
   expectHistory: false,
+  catalogFixture: testRuntime,
   // The one runtime allowed to default to autonomy: `always-allow` IS the
   // fixture. Nothing a person drives runs on it — it exists so e2e and
   // conformance runs never wait on an approval card.
