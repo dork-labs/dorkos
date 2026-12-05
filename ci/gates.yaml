@@ -537,6 +537,14 @@ gates:
     source: .github/workflows/windows-custody-witness.yml
     purpose: Installs the same CLI package on both native Windows architectures and observes the managed child after its parent exits.
 
+  # --- windows-ordinary-smoke-witness.yml ---
+  - id: wf.windows-ordinary-smoke-witness.producer
+    source: .github/workflows/windows-ordinary-smoke-witness.yml
+    purpose: Produces the exact guardian and inert project probe pairs for a separately selected same-repository draft.
+  - id: wf.windows-ordinary-smoke-witness.native
+    source: .github/workflows/windows-ordinary-smoke-witness.yml
+    purpose: Records project smoke completion and missing-preparation refusal on native Windows x64 and ARM64.
+
   # --- .claude/settings.json ---
   - id: claude.PreToolUse.file-guard
     source: .claude/settings.json

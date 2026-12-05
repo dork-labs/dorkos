@@ -564,7 +564,104 @@ function readWrappedCommand(segment) {
   return payloadIndex < args.length ? args[payloadIndex] : null;
 }
 
+/** A write redirection with its target attached (`>f`, `2>>f`, `&>f`; not `>&2`). */
+const ATTACHED_WRITE = /^(?:\d*>>?\|?|&>>?)([^&].*)$/;
+
+/**
+ * The directory a `cd` lands in, from the tracked working directory.
+ *
+ * @param {string} from - The working directory before the `cd`.
+ * @param {string | undefined} target - The directory `cd` was given.
+ * @returns {string} The resolved directory.
+ */
+function cdTarget(from, target) {
+  if (!target || target === '~' || target.startsWith('~/')) {
+    return path.join(process.env.HOME || '/', (target || '~').slice(1));
+  }
+  if (target === '-') return from;
+  return path.resolve(from, target);
+}
+
+/**
+ * The working folder each segment of a line runs in: the payload's cwd, moved
+ * by every `cd`/`pushd` before it. A `cd` this cannot resolve (a variable, a
+ * substitution, `-`, or one inside a `( … )` subshell) makes the folder
+ * UNKNOWN (null) from there on, and callers then compare by file name alone,
+ * so an unclear `cd` can only add a refusal, never remove one.
+ *
+ * @param {string[]} segments - The line's command segments.
+ * @param {string} cwd - The folder the line starts in.
+ * @returns {(string | null)[]} One folder (or null) per segment.
+ */
+function segmentCwds(segments, cwd) {
+  let here = cwd;
+  return segments.map((segment) => {
+    const before = here;
+    const raw = tokenize(segment);
+    const words = stripCommandPrefixes(raw);
+    const name = basename(words[0] ?? '');
+    if (name === 'cd' || name === 'pushd') {
+      const target = words[1];
+      const unclear = /[$`]/.test(target ?? '') || target === '-' || /^[({]/.test(raw[0] ?? '');
+      here = here === null || unclear ? null : cdTarget(here, target);
+    }
+    return before;
+  });
+}
+
+/**
+ * The files a line writes through a redirection (`> f`, `>>f`, `&> f`) or
+ * `tee`, so `bash f` on the same line counts as running text from the line.
+ * Each is kept as written (normalized), resolved against the folder its
+ * segment runs in, and by file name (for an unknown folder).
+ *
+ * @param {string[]} segments - The line's command segments.
+ * @param {string} cwd - The folder the line starts in.
+ * @returns {Set<string>} Keys for `wasWritten`.
+ */
+function writtenFiles(segments, cwd) {
+  const written = new Set();
+  const cwds = segmentCwds(segments, cwd);
+  segments.forEach((segment, at) => {
+    const tokens = tokenize(segment);
+    const tee = tokens.findIndex((token) => basename(token) === 'tee');
+    tokens.forEach((token, index) => {
+      let target = /^(\d*>>?\|?|&>>?)$/.test(token)
+        ? tokens[index + 1]
+        : (ATTACHED_WRITE.exec(token)?.[1] ?? null);
+      if (tee !== -1 && index > tee && !token.startsWith('-')) target = token;
+      if (!target) return;
+      written.add(`raw:${path.normalize(target)}`);
+      written.add(`name:${basename(target)}`);
+      if (cwds[at] === null) written.add(`any:${basename(target)}`);
+      else written.add(`abs:${path.resolve(cwds[at], target)}`);
+    });
+  });
+  return written;
+}
+
+/**
+ * Whether a file named for a shell to run is one the line writes: the same
+ * spelling, the same file once both are resolved against their folders, or,
+ * when either folder is unknown, the same file name.
+ *
+ * @param {Set<string>} written - From `writtenFiles`.
+ * @param {string} file - The word a shell was given to run.
+ * @param {string | null} cwd - The folder that segment runs in (null: unknown).
+ * @returns {boolean} True when the line writes that file.
+ */
+function wasWritten(written, file, cwd) {
+  if (written.has(`raw:${path.normalize(file)}`)) return true;
+  if (written.has(`any:${basename(file)}`)) return true;
+  if (cwd === null) return written.has(`name:${basename(file)}`);
+  return written.has(`abs:${path.resolve(cwd, file)}`);
+}
+
 export {
+  cdTarget,
+  segmentCwds,
+  writtenFiles,
+  wasWritten,
   SHELL_WRAPPERS,
   COMMAND_PREFIXES,
   splitSegments,

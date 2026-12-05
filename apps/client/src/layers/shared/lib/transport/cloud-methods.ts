@@ -85,8 +85,14 @@ export function createCloudMethods(baseUrl: string) {
   const api = createTransportApiClient(baseUrl);
   return {
     // The bodyless writes send no body, as they always have; their routes read none.
-    async startCloudLink(): Promise<StartLinkResult> {
-      return (await api.call('cloud.start_link_flow', {})) as StartLinkResult;
+    // A link start sends one only to carry a chosen name; with none, the server
+    // picks the default for this kind of computer.
+    async startCloudLink(request: { deviceName?: string } = {}): Promise<StartLinkResult> {
+      const { deviceName } = request;
+      return (await api.call(
+        'cloud.start_link_flow',
+        deviceName ? { body: { deviceName } } : {}
+      )) as StartLinkResult;
     },
 
     getCloudLinkStatus(): Promise<CloudLinkStatus> {

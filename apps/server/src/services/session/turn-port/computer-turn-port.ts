@@ -92,7 +92,7 @@ import { queueKeyOf } from '../resolution/session-key-registry.js';
 import { isRunHeld, turnFacts } from './facts.js';
 import { toRuns } from '../message-dispatcher/run-feed.js';
 import { chatBoxLaunchOf, landedWithoutTurn } from './chat-box-launch.js';
-import { chatMessageLaunchOf } from './chat-message-launch.js';
+import { chatMessageLaunchOf, type TodoLaunchReader } from './chat-message-launch.js';
 import { protectedRuntimeMoved, protectedTurnOf } from './protected-start.js';
 import { markLaunchDead } from './protected-line.js';
 import { stopRunTurn } from './run-events.js';
@@ -108,6 +108,8 @@ export interface ComputerTurnPortDeps {
   extensionStart?: ExtensionStartDestination;
   /** Mesh, when it is running: resolves an agent's Mesh id to its home. */
   meshCore: () => Pick<MeshCore, 'getProjectPath' | 'listWithPaths'> | undefined;
+  /** Optional local receipt for an admitted standalone to-do. */
+  todoLaunch?: TodoLaunchReader | undefined;
   /** The room binding port, read at call time. */
   roomSessionPlace: () => RoomSessionPlacePort | undefined;
   /** The launch path; tests stand in a thinner one. */
@@ -269,7 +271,7 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
     // A message by the chat box runs under its window's id, as it always has (T6c).
     const box = chatBoxLaunchOf(request);
     const place = deps.roomSessionPlace();
-    const message = chatMessageLaunchOf(request, agentPath, place);
+    const message = chatMessageLaunchOf(request, agentPath, place, deps.todoLaunch);
     const clientId =
       box?.clientId ?? message?.clientId ?? clientIdOf(request.runId, request.origin);
     if (request.accountRef !== undefined) accountOfRun.set(request.runId, request.accountRef);

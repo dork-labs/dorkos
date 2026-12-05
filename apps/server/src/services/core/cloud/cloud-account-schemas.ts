@@ -20,6 +20,10 @@ export const StartLinkResultSchema = z.object({
     .optional()
     .describe('The approval page with the code already filled in, when the service sent one.'),
   expiresAt: z.string().describe('ISO timestamp after which the code is dead.'),
+  deviceName: z
+    .string()
+    .optional()
+    .describe('The name the account will call this computer once the code is approved.'),
 });
 
 /** The service's own refusal, in its own words (`ProblemSchema` in `@dork-labs/cloud-api`). */

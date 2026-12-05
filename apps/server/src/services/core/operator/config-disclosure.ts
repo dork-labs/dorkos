@@ -594,6 +594,7 @@ export const CONFIG_DISCLOSURE = {
 
   'cloud.instanceToken': 'withhold',
   'cloud.instanceName': 'expose',
+  'cloud.instanceNameChosen': 'expose',
   // Names the DorkOS account this install is linked to, often an email address.
   'cloud.linkedAccountLabel': 'withhold',
   // The relink proof of the last dropped instance key: with the same account's

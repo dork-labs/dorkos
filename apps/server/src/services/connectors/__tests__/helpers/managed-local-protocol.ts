@@ -53,6 +53,7 @@ export async function proveLocalHostedProtocol(input: {
       getToken: () => input.instanceKey,
       getAccountLabel: () => 'Protocol owner',
       getPreviousLinkProof: () => null,
+      getKeptName: () => ({ storedName: null, storedNameChosen: false }),
       save: () => {},
       setAccountLabel: () => {},
       clear: () => {},

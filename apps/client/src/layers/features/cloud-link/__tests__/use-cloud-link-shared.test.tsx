@@ -97,6 +97,27 @@ describe('the shared link flow', () => {
     expect(both.result.current.there.landed).toBeNull();
   });
 
+  it('sends the chosen name, and a new code for that link keeps it', async () => {
+    const { transport, both } = setup();
+    await flush();
+    await act(() => both.result.current.here.start({ deviceName: 'Front desk' }));
+    await flush();
+    expect(transport.startCloudLink).toHaveBeenLastCalledWith({ deviceName: 'Front desk' });
+
+    await act(() => both.result.current.there.restart());
+    await flush();
+    expect(transport.startCloudLink).toHaveBeenCalledTimes(2);
+    expect(transport.startCloudLink).toHaveBeenLastCalledWith({ deviceName: 'Front desk' });
+  });
+
+  it('sends no name when none was chosen, leaving the default to the server', async () => {
+    const { transport, both } = setup();
+    await flush();
+    await act(() => both.result.current.here.start({ origin: 'a' }));
+    await flush();
+    expect(transport.startCloudLink).toHaveBeenLastCalledWith({});
+  });
+
   it('names the surface before the request, so a start that fails says so where it was asked', async () => {
     const { transport, both } = setup();
     vi.mocked(transport.startCloudLink).mockRejectedValue(new Error('The cloud is down.'));

@@ -174,8 +174,14 @@ export async function resolveChatPlace(
 /** A first-write source observed by the ordinary authenticated message route. */
 export type ChatBirthSource = PersonChatBinding | { roomSeat: RoomSeatBirthWriteContext };
 
-/** A private extension start supplies its own transaction callback, outside chat-box input. */
-export type LaunchBirthSource = ChatBirthSource | { extensionStart: ExtensionStartBindingBirth };
+/** Only the computer that owns the saved to-do can supply either receipt. */
+export type TodoLaunchSource =
+  | { todo: Extract<SessionBirthWriteContext, { kind: 'todo-turn' }> }
+  | { assertRetainedTodo: (id: string, runtime: string, agentPath: string | undefined) => void };
+
+/** Computer-owned extension and to-do receipts never arrive as chat-box input. */
+export type LaunchBirthSource =
+  ChatBirthSource | TodoLaunchSource | { extensionStart: ExtensionStartBindingBirth };
 
 /** The room seat a first-write source opens, or nothing when it is a person's chat. */
 export function roomSeatOf(
@@ -258,6 +264,21 @@ export function launchBindingSourceArgs(
     if (freshDmBirth || place.session.bound || source.extensionStart.sessionId !== sessionId)
       throw new SessionBirthWriteError('source');
     return [source.extensionStart];
+  }
+  if (source && 'assertRetainedTodo' in source) {
+    if (freshDmBirth || !place.session.bound) throw new SessionBirthWriteError('source');
+    source.assertRetainedTodo(sessionId, place.session.runtime.type, verifiedAgentPath);
+    return [];
+  }
+  if (source && 'todo' in source) {
+    if (
+      freshDmBirth ||
+      place.session.bound ||
+      source.todo.sessionId !== sessionId ||
+      source.todo.agentPath !== verifiedAgentPath
+    )
+      throw new SessionBirthWriteError('source');
+    return [source.todo];
   }
   if (source) {
     if (

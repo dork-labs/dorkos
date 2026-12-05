@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import os from 'node:os';
 import { UserConfigSchema } from '@dorkos/shared/config-schema';
 import type { HeartbeatCounts } from '@dorkos/shared/telemetry-payloads';
+import { telemetryDropCounts } from '@dorkos/shared/telemetry-registry';
 
 const { mockReadFile, mockWriteFile, mockMkdir } = vi.hoisted(() => ({
   mockReadFile: vi.fn(),
@@ -277,6 +278,31 @@ describe('heartbeat-reporter', () => {
       const body = JSON.parse(bodyString) as Record<string, unknown>;
       expect(Object.keys(body)).not.toContain('profile');
       expect(bodyString.toLowerCase()).not.toContain('"profile"');
+    });
+
+    it('drops and counts a heartbeat the telemetry registry refuses, sending nothing', async () => {
+      const before = telemetryDropCounts().heartbeat_sent ?? 0;
+      await maybeSendHeartbeat(
+        makeOptions({ collectCounts: () => ({ agents: 2.5, tasks: -1, relayAdapters: 0 }) })
+      );
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(telemetryDropCounts().heartbeat_sent).toBe(before + 1);
+    });
+
+    it('in debug mode names the failing fields, never their values', async () => {
+      const writeSpy = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+      await maybeSendHeartbeat(
+        makeOptions({
+          debug: true,
+          collectCounts: () => ({ agents: 2.5, tasks: -1, relayAdapters: 0 }),
+        })
+      );
+      const printed = writeSpy.mock.calls.map(([line]) => String(line)).join('');
+      writeSpy.mockRestore();
+      expect(printed).toContain(
+        'dropped: heartbeat_sent, failed registry check at counts.agents, counts.tasks'
+      );
+      expect(printed).not.toContain('2.5');
     });
   });
 

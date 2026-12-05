@@ -24,16 +24,10 @@ import {
 } from '../../../core/tool-names/tool-names.js';
 import { testHome } from '../../../core/agent-identity/__tests__/agent-home-fixture.js';
 import { buildCodexAgentContext } from '../../codex/agent-context.js';
-import { AccountsAccessContext } from '../../shared/accounts-access-context.js';
-import { OPENCODE_OWN_PLAN } from '../../opencode/credits-sidecar.js';
-import { OpenCodeContextWindows } from '../../opencode/providers/context-windows.js';
-import { dispatchOpenCodePrompt } from '../../opencode/tool-turn/prompt.js';
 import { createDorkOsToolServer } from '../../claude-code/mcp-tools/index.js';
 import { resolveCodexLaunchTools } from '../../codex/mcp-server-config.js';
 import { buildLoadOverrides } from '../../codex/policy/load-overrides.js';
 import { assembleDoeHost } from '../../doe/tools.js';
-import { scriptedSidecar } from '../../opencode/__tests__/tool-turn/sidecar.js';
-import { OpenCodeMcpManager } from '../../opencode/mcp/mcp-manager.js';
 import {
   nativeToolsWitness,
   WITNESS_DELIVERY,
@@ -50,6 +44,7 @@ import {
   toolAnswer,
 } from './relay-tool-answers.fixture.js';
 import { WITNESS_RELAY_MESSAGE } from './relay-messaging-witness.fixture.js';
+import { openCodeEntry } from './native-tools-entry.fixture.js';
 import { expectRoster } from './agent-directory-witness.fixture.js';
 
 const CLIENT_ID = { name: 'runtime-tools-witness', version: '1' };
@@ -63,10 +58,6 @@ const CATALOG_INPUT = { domain: 'capabilities', detail: 'full' };
 const CATALOG_INPUT_SCHEMA = z.toJSONSchema(listCapabilitiesInputSchema.strict(), {
   target: 'draft-7',
   io: 'input',
-});
-const httpEntrySchema = z.object({
-  url: z.string(),
-  headers: z.record(z.string(), z.string()),
 });
 
 /** Reuse the actual catalog result for transport-independent assertions. */
@@ -186,54 +177,6 @@ async function codexEntry(fixture: NativeToolsWitness): Promise<WitnessEntry> {
     .object({ url: z.string(), http_headers: z.record(z.string(), z.string()) })
     .parse(servers.dorkos);
   return { url: entry.url, headers: entry.http_headers };
-}
-
-/** Read the actual OpenCode MCP registration at the scripted SDK edge. */
-async function openCodeEntry(fixture: NativeToolsWitness): Promise<WitnessEntry> {
-  const sidecar = scriptedSidecar(fixture.home);
-  const manager = new OpenCodeMcpManager({
-    peekClient: () => sidecar.sdk,
-    getClient: async () => sidecar.sdk,
-  });
-  manager.setMeshCore(fixture.mesh);
-  try {
-    const result = await manager.ensureManaged(sidecar.sdk, fixture.home, fixture.injection);
-    expect(result.dorkosApplied).toBe(true);
-    const added = sidecar.client.mcp.add.mock.calls.find(([call]) => call.body.name === 'dorkos');
-    const config = z.object({ config: httpEntrySchema }).parse(added?.[0].body).config;
-    const { data: session } = await sidecar.client.session.create();
-    await dispatchOpenCodePrompt(
-      {
-        sessionId: fixture.chatId,
-        content: 'Check a fixture delivery.',
-        cwd: fixture.home,
-        forAgent: undefined,
-        settings: { permissionMode: 'default' },
-        opts: undefined,
-      },
-      {
-        client: sidecar.sdk,
-        ocSessionId: session.id,
-        managed: result,
-        offeredAgentTools: fixture.injection.offeredAgentTools,
-        plan: OPENCODE_OWN_PLAN,
-        publishToolTurn: () => {},
-      },
-      {
-        directoryByOcId: new Map([[session.id, fixture.home]]),
-        contextWindows: new OpenCodeContextWindows(),
-        accountsAccess: new AccountsAccessContext(),
-        getMeshCore: () => fixture.mesh,
-        getConnectorRuntimeTools: () => undefined,
-      }
-    );
-    const sent: unknown[] | undefined = sidecar.client.session.promptAsync.mock.calls.at(-1);
-    const prompt = z.object({ body: z.object({ system: z.string() }) }).parse(sent?.[0])
-      .body.system;
-    return { ...config, prompt };
-  } finally {
-    sidecar.end();
-  }
 }
 
 describe('the available DorkOS tool surface through the four runtime adapters', () => {
