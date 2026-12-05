@@ -16,6 +16,7 @@
  * @module server/services/rooms/room-turn-port
  */
 import type { TurnFailure } from './turn-guards/turn-waits.js';
+import type { ChainOrigin } from '@dorkos/shared/chain-origin';
 import type {
   DirectoryGrant,
   TurnPermissionCeiling,
@@ -206,6 +207,12 @@ export interface RoomTurnRequest {
    * `MessageOpts.carriedMarks`: the turn is refused a raise and keeps its level.
    */
   carriedOutsider?: true;
+  /**
+   * Who started the chain this turn belongs to, from every message it answers or was shown
+   * (`limits/chain-origin.ts`, DOR-5645). Only the Linear allowance reads it; absent reads as
+   * `unknown`, which asks.
+   */
+  chainOrigin?: ChainOrigin;
   /**
    * The words the turn is triggered with — what reaches the model as the visible
    * user message, byte for byte.

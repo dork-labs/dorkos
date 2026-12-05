@@ -67,14 +67,15 @@ export type ReadEntry = Pick<RoomEntry, 'authorId'> & {
 };
 
 /**
- * Whether any of these messages holds words from outside the team first-hand, by its own record,
- * whoever its author is: a mini app's post (kept with the outsider mark), a comment a mini app
- * forwarded (`via`), or a post held to the default for who was calling (a network sign-in).
+ * Whether any of these messages holds words from outside the team by its own record, whoever its
+ * author is: a mini app's post (kept with the outsider mark), a comment a mini app forwarded
+ * (`via`), or a post held to the default for who was calling (a network sign-in).
  *
- * Another agent's post written from a chat that had read outside words is left out on purpose:
- * it carries the outside-words note to the turn that answers it ({@link answersOutsideWords}),
- * which the send and destructive gates read, but never the mark. A mark spread hop by hop through
- * every post a turn is shown would hold an active room's ordinary work indefinitely.
+ * Another agent's post written from a chat that had read outside words counts too: the writer
+ * keeps it with the outsider mark on its row (DOR-4587), so its kept marks say so here. That mark
+ * says outside words came in, not who started the chain: an agent the owner asked to read our own
+ * Linear posts marked as well. The Linear allowance reads `chain-origin.ts` for who started it
+ * (DOR-5645).
  *
  * @param entries - The messages.
  * @param roomId - The room, to read a post's kept marks.

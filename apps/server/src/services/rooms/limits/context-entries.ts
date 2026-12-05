@@ -7,6 +7,8 @@
 import type { RoomContextData } from '@dorkos/shared/additional-context';
 import type { RoomEntry, RoomEntryReaction } from '@dorkos/shared/room-schemas';
 import type { AuthorRegistry } from '../author-registry.js';
+import type { ChainOrigin } from '@dorkos/shared/chain-origin';
+import { chainOriginForEntries, roomOpenToOutsiders, type RoomReachDeps } from './chain-origin.js';
 import {
   answersOutsideWords,
   isEntryAuthorExternal,
@@ -50,6 +52,19 @@ export interface ShownMarkDeps {
   authors: AuthorRegistry;
   isOwnerAuthor: (authorId: string) => boolean;
 }
+
+/**
+ * The room subsystem's owner predicate, as this file hands it on to the checks it calls: read in
+ * this one place, so the marks and the chain origin judge the owner the same way.
+ *
+ * @param deps - See {@link ShownMarkDeps}.
+ */
+function ownerOf(deps: ShownMarkDeps): (authorId: string) => boolean {
+  return deps.isOwnerAuthor;
+}
+
+/** What {@link chainOriginForShown} reads besides: who can read the room (`RoomReachDeps`). */
+export type ShownOriginDeps = ShownMarkDeps & RoomReachDeps;
 
 /**
  * Everyone whose reaction stands on the agent's own recent posts, the posts whose reactions the
@@ -126,7 +141,7 @@ export function marksForShown(
       enabled,
       deps.authors,
       [...answered, ...shown, ...reactors],
-      deps.isOwnerAuthor,
+      ownerOf(deps),
       roomId
     ),
     ...(answersOutsideWords(deps.authors, [...answered, ...others], roomId) ||
@@ -134,4 +149,40 @@ export function marksForShown(
       ? { outsideWords: true as const }
       : {}),
   };
+}
+
+/**
+ * Who started the chain of a room turn (DOR-5645), over every message it answers AND every message
+ * its context showed, and who reacted to its own posts. Unlike {@link marksForShown}, the agent's
+ * own recent posts count too: one it wrote on a stranger's chain is still in front of it, and the
+ * window is bounded, so a verdict cannot renew itself the way a mark would. Only the Linear
+ * allowance reads it (`chain-origin.ts`); it marks and bounds nothing.
+ *
+ * @param deps - See {@link ShownOriginDeps}.
+ * @param roomId - The room the turn runs in.
+ * @param answered - The messages the turn answers.
+ * @param context - The context built for this turn.
+ * @param selfAuthorId - The author id of the agent taking the turn.
+ */
+export function chainOriginForShown(
+  deps: ShownOriginDeps,
+  roomId: string,
+  answered: readonly AnsweredEntry[],
+  context: RoomContextData,
+  selfAuthorId: string
+): ChainOrigin {
+  return chainOriginForEntries(
+    deps.authors,
+    [
+      ...answered,
+      ...deps.store.listEntriesByIds(roomId, [
+        ...contextEntryIds(context),
+        ...context.ownRecent.map((entry) => entry.id),
+      ]),
+      ...shownReactors(deps, roomId, context, selfAuthorId),
+    ],
+    ownerOf(deps),
+    roomOpenToOutsiders(deps, roomId, ownerOf(deps)),
+    roomId
+  );
 }

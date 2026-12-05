@@ -19,7 +19,7 @@ import {
   ceilingForEntries,
   isEntryAuthorExternal,
 } from '../limits/turn-ceiling.js';
-import { marksForShown } from '../limits/context-entries.js';
+import { chainOriginForShown, marksForShown } from '../limits/context-entries.js';
 import { env } from '../../../env.js';
 import { teammateOf } from '../limits/space-teammates.js';
 import { pausedDuringTurnOf, turnRefusalOf } from '../turn-guards/paused-turn.js';
@@ -150,6 +150,14 @@ export async function runOneInDispatch(
       // stranger's does (DOR-4023).
       ...marksForShown(
         env.DORKOS_MARK_STRANGER_TURNS,
+        self.deps,
+        room.id,
+        answered,
+        turnContext.context,
+        target.authorId
+      ),
+      // Who started its chain, over the same messages; only the Linear allowance reads it.
+      chainOrigin: chainOriginForShown(
         self.deps,
         room.id,
         answered,
