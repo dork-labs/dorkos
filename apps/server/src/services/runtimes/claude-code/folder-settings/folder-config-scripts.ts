@@ -24,6 +24,7 @@
 import { lstatSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { parseFrontmatter } from '@dorkos/skills/frontmatter';
+import { parseShell } from '../shell-guard/shell-words.js';
 import { sha256 } from '../repo-settings/repo-files.js';
 
 /** The largest file read. A real one is a few kilobytes. */
@@ -82,6 +83,12 @@ export function namedTargets(
       .replace(OUTPUT_REDIRECT, ' ')
       .replace(PROJECT_DIR_VAR, HOME_MARK)
       .split(WORD_BREAK);
+    // Keep the legacy targets and add complete words that contain quoted or escaped spaces.
+    for (const { words: shellWords } of parseShell(command)) {
+      for (const word of shellWords) {
+        if (/\s/.test(word)) words.push(word.replace(PROJECT_DIR_VAR, HOME_MARK));
+      }
+    }
     for (const word of words) {
       if (!word) continue;
       if (word.startsWith(HOME_MARK)) {
