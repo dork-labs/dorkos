@@ -481,6 +481,10 @@
       "types": "./src/move-sizes.ts",
       "default": "./dist/move-sizes.js"
     },
+    "./device-name": {
+      "types": "./src/device-name.ts",
+      "default": "./dist/device-name.js"
+    },
     "./onboarding-schemas": {
       "types": "./src/onboarding-schemas.ts",
       "default": "./dist/onboarding-schemas.js"

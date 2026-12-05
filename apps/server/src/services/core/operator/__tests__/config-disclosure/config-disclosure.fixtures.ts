@@ -185,6 +185,7 @@ export function fullyPopulatedConfig(): Record<string, unknown> {
     cloud: {
       instanceToken: 'LEAK-4-cloud-instance-token',
       instanceName: 'my-box',
+      instanceNameChosen: true,
       linkedAccountLabel: 'LEAK-5-person@example.com',
       remote: {
         mode: 'managed',

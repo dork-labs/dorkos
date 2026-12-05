@@ -35,7 +35,7 @@ export const INSTANCE_KEY_PREFIX = 'dork_inst';
 
 /** The instance display metadata carried through the device-link flow. */
 export interface InstanceDescriptor {
-  /** Human-readable instance name (typically the hostname). */
+  /** Human-readable instance name: the one the person chose, or a `Mac 4F2`-style default. */
   name: string;
   /** `process.platform` of the instance (e.g. `darwin`, `linux`, `win32`). */
   platform: string;

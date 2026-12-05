@@ -139,7 +139,11 @@ export function useCheckCloudLink(): (
  */
 export type CloudLinkView =
   | { kind: 'loading' }
-  | { kind: 'idle' }
+  | {
+      kind: 'idle';
+      /** The name a link started now would send, as the server suggests it. */
+      suggestedDeviceName?: string;
+    }
   | {
       kind: 'pending';
       userCode: string;
@@ -147,6 +151,8 @@ export type CloudLinkView =
       /** The approval page with the code filled in, when the service sent one. */
       verificationUriComplete?: string;
       expiresAt: string;
+      /** The name the account will call this computer, when the server said. */
+      deviceName?: string;
     }
   | {
       kind: 'linked';
@@ -167,6 +173,11 @@ export interface StartCloudLinkOptions {
    * ever in flight, and every surface shows its code.
    */
   origin?: string;
+  /**
+   * What the account will call this computer, as the person chose it. Omitted,
+   * the server uses the default for its kind (`Mac 4F2`), never the host name.
+   */
+  deviceName?: string;
 }
 
 /** The code whose approval linked this computer, and the surface that started it. */
@@ -214,6 +225,8 @@ export interface UseCloudLink {
 interface LinkFlowEntry {
   codes: StartLinkResult | null;
   origin: string | null;
+  /** The name the last start asked for, so a new code keeps it. */
+  deviceName: string | null;
   landed: LandedLink | null;
   starting: boolean;
   startError: string | null;
@@ -225,6 +238,7 @@ const IDLE: CloudLinkStatus = { state: 'idle' };
 const NO_FLOW: LinkFlowEntry = {
   codes: null,
   origin: null,
+  deviceName: null,
   landed: null,
   starting: false,
   startError: null,
@@ -372,12 +386,16 @@ export function useCloudLink(): UseCloudLink {
     async (options: StartCloudLinkOptions = {}): Promise<string | null> => {
       // Named before the request, so a start that fails says so on the surface
       // that asked, never on whichever surface started the last one.
-      setFlow({ starting: true, startError: null, origin: options.origin ?? null });
+      // A start that names nothing keeps the name the last one chose, so "Get a
+      // new code" links under the same name.
+      const previous = queryClient.getQueryData<LinkFlowEntry>(cloudLinkFlowKey) ?? NO_FLOW;
+      const deviceName = options.deviceName ?? previous.deviceName;
+      setFlow({ starting: true, startError: null, origin: options.origin ?? null, deviceName });
       // A mount-time read still in flight must not land over the `pending`
       // this start is about to write.
       await queryClient.cancelQueries({ queryKey: cloudLinkStatusKey });
       try {
-        const codes = await transport.startCloudLink();
+        const codes = await transport.startCloudLink(deviceName ? { deviceName } : {});
         setFlow({ codes, starting: false });
         queryClient.setQueryData(cloudLinkStatusKey, PENDING);
         return codes.userCode;
@@ -463,6 +481,7 @@ export function useCloudLink(): UseCloudLink {
         verificationUri: codes.verificationUri,
         ...(complete ? { verificationUriComplete: complete } : {}),
         expiresAt: codes.expiresAt,
+        ...(codes.deviceName ? { deviceName: codes.deviceName } : {}),
       };
     }
     // Terminal flow states surface whether or not we still hold the codes.
@@ -487,7 +506,8 @@ export function useCloudLink(): UseCloudLink {
         lastHeartbeatAt: summary.data.lastHeartbeatAt,
       };
     }
-    return { kind: 'idle' };
+    const suggested = linkStatus?.suggestedDeviceName;
+    return suggested ? { kind: 'idle', suggestedDeviceName: suggested } : { kind: 'idle' };
   }, [flow.codes, linkStatus, summary.data, summary.isLoading]);
 
   return {
