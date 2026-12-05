@@ -23,6 +23,7 @@ import { sourceKeyOfFetchable } from '../lib/source-provenance.js';
 import { validatePackageSchedules } from '../lib/schedules/validate-package-schedules.js';
 import { UnsupportedSourceUrlError } from '../sources/source-url-policy.js';
 import type { InstallRequest } from '../types.js';
+import { assertRunsOnThisDorkos } from '../lib/dorkos-compat.js';
 import { InvalidPackageError } from './errors.js';
 import type { InstallerDeps } from './marketplace-installer.js';
 
@@ -258,6 +259,8 @@ function resolveRelativeSubpath(source: string, pluginRoot?: string): string {
 
 /**
  * Refuse a staged package that can never install, from its content alone: a
+ * `minDorkosVersion` above the running DorkOS (DOR-4254, checked first, since
+ * the rest is read by a DorkOS the package says it can't run on), a
  * schedule that could never run (croner's reading of the cron and timezone, a
  * `skillRef` the package does not ship, two schedules on one directory), a
  * bundled app whose name is DorkOS's own (DOR-4282), and, for a skill pack, a
@@ -268,7 +271,9 @@ function resolveRelativeSubpath(source: string, pluginRoot?: string): string {
  * Deliberately not in `resolveAndValidate`, which `preview()` also calls: the
  * preview backs the marketplace's package DETAIL page, and refusing there would
  * turn one package's bad cron into a page a person cannot open to read about
- * it. Browsing a broken package is fine; installing it is not.
+ * it. Browsing a broken package is fine; installing it is not. (`preview()`
+ * does refuse a too-old DorkOS itself, except for a detail page's
+ * `describeOnly` read, DOR-4254.)
  *
  * What is left in the install half can fail for reasons outside the package's
  * text (npm, the disk, compiling an extension against the dependencies npm
@@ -276,9 +281,15 @@ function resolveRelativeSubpath(source: string, pluginRoot?: string): string {
  * with the person's files and record in place for a retry.
  *
  * @param staged - The resolved, staged and schema-validated package.
+ * @param dorkosVersion - The running DorkOS version; `undefined` skips the
+ *   version check (a development build, see `runningDorkosVersion`).
  * @throws {InvalidPackageError} Naming every problem found.
  */
-export async function assertInstallable(staged: StagedPackage): Promise<void> {
+export async function assertInstallable(
+  staged: StagedPackage,
+  dorkosVersion: string | undefined
+): Promise<void> {
+  assertRunsOnThisDorkos(staged.manifest, dorkosVersion);
   const problems = await validatePackageSchedules(staged.packagePath, staged.manifest);
   // An update that renames a bundled app to a refused name is refused here,
   // before its uninstall half, so the old version stays installed (DOR-4282).

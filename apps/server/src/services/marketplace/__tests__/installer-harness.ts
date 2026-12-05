@@ -98,6 +98,8 @@ export interface InstallerTestOptions {
    * and `extensionDisable` spies are then not wired to anything.
    */
   extensionManager?: HarnessExtensionManager;
+  /** The running DorkOS version `minDorkosVersion` is checked against; unset skips it. */
+  dorkosVersion?: string;
 }
 
 /**
@@ -218,6 +220,7 @@ export function buildInstallerForTests(
     shapeFlow,
     uninstallFlow,
     logger,
+    ...(options.dorkosVersion !== undefined && { dorkosVersion: options.dorkosVersion }),
   });
 
   return {

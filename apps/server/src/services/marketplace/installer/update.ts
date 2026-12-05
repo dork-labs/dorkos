@@ -54,7 +54,7 @@ export class InstallUpdater {
     // before the uninstall, so a version that can never install leaves the old
     // one installed rather than removed (DOR-2245 delta review). The install
     // half runs the same checks again; they pass the second time by definition.
-    await assertInstallable(staged);
+    await assertInstallable(staged, this.deps.dorkosVersion);
 
     // An approved update: check what the new version declares against what
     // the person approved, still before the uninstall, so a refusal leaves the
