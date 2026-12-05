@@ -80,7 +80,7 @@ export async function startPeer(home, dorkHome) {
   return () => manager.shutdown();
 }
 
-async function observer(selection) {
+export async function observer(selection) {
   const api = await import('@dorkos/test-utils/run-custody/posix');
   if (process.platform === 'linux') return api.observeLinuxIdentity;
   const { path } = await api.validateDarwinObserver(selection);
@@ -198,4 +198,15 @@ export async function checkPeer(home, boot, token, selection, budget) {
     if (joined)
       assert.ok(absent(atReturn) && withinBudget, 'Eval disposal left cleanup unconfirmed');
   }
+}
+
+/** Keep the existing nested manager fixture live for an independently observed parent exit. */
+export async function holdPeer(home, boot, token, selection) {
+  const inspect = await observer(selection);
+  await writeFile(binary(home), script, { mode: 0o700, flag: 'wx' });
+  const began = now();
+  const ready = await boot('peer', binary(home));
+  const ids = await identify(home, ready.baseUrl, token, inspect);
+  assert.ok(now() + 5_000 < began + rescueMs, 'Rescue timer overlaps parent-exit observation');
+  return ids;
 }

@@ -75,6 +75,10 @@ async function check(layout) {
     assert.equal(Object.keys(env).length, 0, 'Run this fixture in an empty environment');
   }
   const home = await mkdtemp(join(tmpdir(), 'eval-http-'));
+  if (process.argv[3] === 'parent-exit') {
+    assert.ok(process.send);
+    process.send({ kind: 'fixture-home', home });
+  }
   Object.assign(env, {
     HOME: home,
     DORK_HOME: join(home, '.dork'),
@@ -118,6 +122,16 @@ async function check(layout) {
     });
   if (process.argv[3] !== undefined) {
     const mode = process.argv[3];
+    if (mode === 'parent-exit') {
+      assert.ok(process.send, 'Parent-exit fixture requires its owned IPC parent');
+      const { holdPeer } = await import('./eval-peer.mjs');
+      const ids = await holdPeer(home, boot, token, darwinObserverSelection());
+      process.send({ kind: 'held-peer', home, ids });
+      // The observer must kill this exact owner while its nested work stays live.
+      await new Promise(() => {});
+      return;
+    }
+
     assert.ok(mode === 'peer' || mode === 'unconfirmed-peer');
     assert.equal(process.argv.length, 4);
     process.stdout.write(`Peer fixture home ${home}\n`);
