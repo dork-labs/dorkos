@@ -64,3 +64,19 @@ it.runIf(process.platform === 'darwin')(
     }
   }
 );
+
+it.runIf(process.platform === 'linux' || !!observer)(
+  'reaps nested test sidecars after abrupt eval-parent exit while an unrelated control survives',
+  async () => {
+    const source = fileURLToPath(new URL('./fixtures/eval-parent-exit.mjs', import.meta.url));
+    const { stdout } = await runFixture(process.execPath, [source], {
+      env: fixtureEnv,
+      timeout: 40_000,
+    });
+    const receipt = JSON.parse(stdout.trim());
+    expect(receipt).toMatchObject({ kind: 'eval-parent-exit', confirmed: true });
+    expect(receipt.observations).toHaveLength(1);
+    expect(receipt.observations[0]).toMatchObject({ allAbsent: true, positiveResponsive: true });
+  },
+  45_000
+);
