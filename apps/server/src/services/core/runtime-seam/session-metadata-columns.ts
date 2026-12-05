@@ -12,6 +12,7 @@ import type { PermissionModeDescriptor } from '@dorkos/shared/agent-runtime';
 import { strictestTrustModeId } from '@dorkos/shared/permission-semantics';
 import { logger } from '../../../lib/logger.js';
 import type { TurnOrigin } from '../../session/origin/turn-origin.js';
+import { primaryOf } from '../../session/resolution/session-key-registry.js';
 import { mergedHolds } from '../turn-power/continuation-hold.js';
 
 /** Reduce `SessionSettings` to only the explicitly-provided keys for an UPSERT patch. */
@@ -225,24 +226,73 @@ export function readSessionSettings(db: Db, sessionId: string): SessionSettings 
   return row ? rowToSettings(row) : null;
 }
 
-/** Capture the existing owner and raw model together for an atomic, model-only replacement. */
+/** Settings and launch evidence belong to the primary id, never a rekeyed alias. */
+export function isPrimaryMetadataId(id: string): boolean {
+  return primaryOf(id) === id;
+}
+
+/** Capture the owner and saved choice once, before Codex awaits the account's model list. */
 export function captureCodexModel(db: Db, sessionId: string) {
   const key = eq(sessionMetadata.sessionId, sessionId);
-  const row = readSettingsRow(db, sessionId);
+  const row = db
+    .select({
+      runtime: sessionMetadata.runtime,
+      model: sessionMetadata.model,
+      state: sessionMetadata.modelLaunchState,
+      required: sessionMetadata.requiredLaunchId,
+      createdAt: sessionMetadata.createdAt,
+      agentPath: sessionMetadata.agentPath,
+    })
+    .from(sessionMetadata)
+    .where(key)
+    .get();
   if (!row || (row.runtime !== null && row.runtime !== 'codex')) return;
   const owner =
     row.runtime === null
       ? isNull(sessionMetadata.runtime)
       : eq(sessionMetadata.runtime, row.runtime);
-  const model =
-    row.model === null ? isNull(sessionMetadata.model) : eq(sessionMetadata.model, row.model);
-  return {
-    model: row.model,
-    replaceIfCurrent: (replacement: string) =>
+  let expected = row.model;
+  const initial = row.runtime === 'codex' && row.required === null ? row.state : null;
+  const state = initial === 'pending-v1' || initial === 'attempted-v1' ? initial : undefined;
+  const update = (
+    before: typeof state,
+    patch: { model: string } | { modelLaunchState: 'attempted-v1' | 'established-v1' }
+  ) => {
+    if (before && !isPrimaryMetadataId(sessionId)) return false;
+    const model =
+      expected === null ? isNull(sessionMetadata.model) : eq(sessionMetadata.model, expected);
+    const lifecycle = before
+      ? and(
+          eq(sessionMetadata.createdAt, row.createdAt),
+          row.agentPath === null
+            ? isNull(sessionMetadata.agentPath)
+            : eq(sessionMetadata.agentPath, row.agentPath),
+          isNull(sessionMetadata.requiredLaunchId),
+          eq(sessionMetadata.modelLaunchState, before)
+        )
+      : undefined;
+    return (
       db
         .update(sessionMetadata)
-        .set({ model: replacement })
-        .where(and(key, owner, model))
-        .run().changes === 1,
+        .set(patch)
+        .where(and(key, owner, model, lifecycle))
+        .run().changes === 1
+    );
+  };
+  return {
+    model: row.model,
+    replaceIfCurrent(replacement: string) {
+      const saved = update(state, { model: replacement });
+      if (saved && state) expected = replacement;
+      return saved;
+    },
+    ...(state && {
+      attempt() {
+        if (!update(state, { modelLaunchState: 'attempted-v1' })) return;
+        return () => {
+          update('attempted-v1', { modelLaunchState: 'established-v1' });
+        };
+      },
+    }),
   };
 }

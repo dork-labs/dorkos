@@ -879,7 +879,13 @@ export class CodexRuntime implements AgentRuntime {
           sessionId,
           this.registry.get(sessionId)?.model,
           settings.model,
-          (model) => this.registry.register(sessionId, { model })
+          (model) => this.registry.register(sessionId, { model }),
+          origin === 'dispatched' && opts?.model === undefined
+            ? (thread = boundThreadId) =>
+                this.activeTurns.get(sessionId) === controller &&
+                this.threadMap.get(sessionId)?.threadId === thread &&
+                (thread !== undefined || !creditsIsDefaultFor(this.type))
+            : undefined
         );
     const controller = new AbortController();
     this.activeTurns.get(sessionId)?.toolTurn?.close();
@@ -1026,19 +1032,9 @@ export class CodexRuntime implements AgentRuntime {
         // along so the first turn's title/preview land with the row.
         // First-write-wins keeps re-binds benign; `replaces` is the one
         // exception (a thread Codex can no longer continue, spec §6).
-        onThreadBound: (threadId, replaces) => {
-          if (replaces !== undefined) {
-            this.threadMap.replaceThreadId(sessionId, replaces, threadId);
-            return;
-          }
-          const tracked = this.registry.get(sessionId);
-          this.threadMap.setThreadId(
-            sessionId,
-            threadId,
-            cwd,
-            tracked ? codexThreadMetadata(tracked) : undefined
-          );
-        },
+        onThreadBound: this.threadMap.onThreadBound(sessionId, cwd, () =>
+          this.registry.get(sessionId)
+        ),
       });
       let completedTurn = false;
       let sawDone = false;
