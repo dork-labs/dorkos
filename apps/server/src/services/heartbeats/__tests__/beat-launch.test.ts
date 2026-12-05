@@ -10,7 +10,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ulid } from 'ulidx';
-import { agents, sessionMetadata, type Db } from '@dorkos/db';
+import { agents, eq, sessionBirthAllocations, sessionMetadata, type Db } from '@dorkos/db';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { StreamEvent } from '@dorkos/shared/types';
@@ -39,6 +39,15 @@ import {
 } from '../../runs/index.js';
 import type { SpaceTurnPort } from '../../runs/turn-port.js';
 import { createBeatTurnLauncher, type BeatLaunchRequest } from '../beat-launch.js';
+import { resolveWorkingHours } from '@dorkos/shared/working-hours';
+import { runTurn, type BeatCycleDeps, type BeatTrack } from '../beat-cycle.js';
+import { planBeat } from '../beat-plan.js';
+import { systemClock } from '../beat-scheduler.js';
+import { HeartbeatStore } from '../heartbeat-store.js';
+import {
+  localBirthGuard,
+  pendingAgentRunBirth,
+} from '../../../startup/computers/agent-run-starts.js';
 import { isBeatTurn, registerBeatTurn, resetBeatTurns } from '../beat-turns.js';
 
 /** Two made-up agents and their homes. */
@@ -157,6 +166,7 @@ beforeEach(() => {
         ] as never,
     }),
     roomSessionPlace: () => undefined,
+    agentRunBirth: (request, home) => pendingAgentRunBirth(db, request, home),
   });
   installRunRecord(db, {
     epoch: '01BOOTEPOCHBEAT00000000000',
@@ -183,6 +193,99 @@ afterEach(async () => {
   clearTestHomes();
   resetBeatTurns();
   vi.restoreAllMocks();
+});
+
+it('binds a new day and a moved seat once, preserving the saved chat on same-day reuse', async () => {
+  const store = new HeartbeatStore(db, localBirthGuard());
+  const agent = { ...JUNO, name: 'Juno', projectPath: JUNO.home, runtime: runtime.type };
+  db.update(agents).set({ runtime: agent.runtime }).where(eq(agents.id, agent.id)).run();
+  const plan = await planBeat({ store, readHeartbeat: async () => ({ kind: 'absent' }) }, agent);
+  const row = (id: string) =>
+    db.select().from(sessionMetadata).where(eq(sessionMetadata.sessionId, id)).get();
+  runtime.withScenarios([quick, quick, quick]);
+  const deps: BeatCycleDeps = {
+    store,
+    launcher: createBeatTurnLauncher(() => record.port),
+    clock: { ...systemClock, now: () => clock },
+    hoursFor: () => resolveWorkingHours({ timezone: 'UTC', workingHours: null }),
+    gatherers: {},
+    todoPromises: { list: () => [] },
+    outbox: {
+      openRaises: () => [],
+      resolve: () => undefined,
+      accept: async () => 0,
+      raiseFailing: async () => undefined,
+      deliverReport: async () => undefined,
+    },
+    onFinished: () => undefined,
+  };
+
+  async function fire(fresh: boolean) {
+    const beatId = crypto.randomUUID();
+    const startedAt = new Date(clock).toISOString();
+    store.insertBeat({ id: beatId, agentId: agent.id, kind: 'pulse', wake: 'timer', startedAt });
+    const track: BeatTrack = {};
+    const done = runTurn(
+      deps,
+      {
+        agent,
+        plan,
+        beatId,
+        startedAt,
+        kind: 'pulse',
+        wake: { wake: 'timer' },
+        changes: [],
+        counts: '{}',
+        triage: '{}',
+      },
+      track
+    );
+    await vi.waitFor(() => expect(track.chatSessionId).toBeDefined());
+    const id = track.chatSessionId!;
+    if (fresh) {
+      chats.push(id);
+      expect(db.select().from(sessionBirthAllocations).all()).toMatchObject([
+        {
+          sessionId: id,
+          internalSource: {
+            kind: 'heartbeat',
+            agentId: agent.id,
+            chatDate: startedAt.slice(0, 10),
+          },
+        },
+      ]);
+    }
+    await pass();
+    // The scripted text-only turn completes without calling end_beat.
+    expect(await done).toEqual({ outcome: 'no-end-beat' });
+    expect(store.getState(agent.id)?.beatChatId).toBe(id);
+    expect(db.select().from(sessionBirthAllocations).all()).toEqual([]);
+    expect(row(id)).toMatchObject({
+      agentPath: agent.projectPath,
+      runtime: agent.runtime,
+      launchOrigin: 'heartbeat',
+      modelLaunchState: fresh ? 'pending-v1' : 'established-v1',
+    });
+    return id;
+  }
+
+  const original = await fire(true);
+  db.update(sessionMetadata)
+    .set({ model: 'chosen-model', modelLaunchState: 'established-v1' })
+    .where(eq(sessionMetadata.sessionId, original))
+    .run();
+  expect(await fire(false)).toBe(original);
+  deps.accounts = {
+    preview: async () => ({ kind: 'move', to: { id: 'claude5', label: 'Claude5' }, why: 'out' }),
+    hitLimit: () => false,
+    newEpisode: () => false,
+  };
+  expect(await fire(true)).not.toBe(original);
+  expect(row(original)).toMatchObject({
+    model: 'chosen-model',
+    modelLaunchState: 'established-v1',
+  });
+  expect(answered).toHaveLength(3);
 });
 
 describe('a beat at the launch cap', () => {
