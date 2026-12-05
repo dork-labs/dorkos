@@ -41,6 +41,14 @@ export interface RegisterServerErrorReportingOptions {
    * the reporter and every capture path is a no-op.
    */
   consent: boolean;
+  /**
+   * Live consent, read before each report: `telemetry.errorReporting` through
+   * the env kill switches, as it is NOW. `consent` is only the boot-time
+   * snapshot, so without this turning reporting off mid-run would keep it
+   * sending until the next restart (DOR-4406). A reader that throws counts as
+   * no. Required, so no caller can leave it out.
+   */
+  isConsentLive: () => boolean;
   /** DorkOS version (e.g. `0.46.0`) used as the release and event `dorkosVersion`. */
   version: string;
   /** Deployment environment (e.g. `production` / `development`). */
@@ -68,6 +76,8 @@ interface ReporterState {
   debug: boolean;
   endpoint?: string;
   fetchImpl?: typeof fetch;
+  /** See {@link RegisterServerErrorReportingOptions.isConsentLive}. */
+  isConsentLive: () => boolean;
   /** Cached anonymous instance id, resolved lazily on the first capture. */
   instanceId: string | null;
 }
@@ -97,6 +107,7 @@ export function registerServerErrorReporting(options: RegisterServerErrorReporti
     debug: options.debug,
     endpoint: options.endpoint,
     fetchImpl: options.fetchImpl,
+    isConsentLive: options.isConsentLive,
     instanceId: null,
   };
   logger.info('[Telemetry] Error reporting enabled (owned ingest → PostHog, opt-in)');
@@ -104,7 +115,16 @@ export function registerServerErrorReporting(options: RegisterServerErrorReporti
 
 /** Whether error reporting is currently on. Exported for the route + tests. */
 export function isServerErrorReportingEnabled(): boolean {
-  return state !== null;
+  return state !== null && liveConsent(state);
+}
+
+/** Read live consent; a reader that throws counts as no. */
+function liveConsent(s: ReporterState): boolean {
+  try {
+    return s.isConsentLive();
+  } catch {
+    return false;
+  }
 }
 
 /** Resolve (and cache) the anonymous per-install id, or `null` if it can't be read. */
@@ -122,7 +142,8 @@ async function resolveInstanceId(s: ReporterState): Promise<string | null> {
 /**
  * Scrub and send one crash report. Swallows all failures. Returns the send
  * promise so a fatal path can bounded-await it (see {@link flushServerError}).
- * A no-op (resolves immediately) when reporting is off.
+ * A no-op (resolves immediately) when reporting is off, including when live
+ * consent says no now.
  *
  * @param error - The thrown value to report.
  * @param surface - Which surface crashed. Defaults to `'server'`; the
@@ -146,6 +167,8 @@ export async function captureServerError(
     distinctId,
     dorkosVersion: s.version,
   });
+  // Read right before the send: a person may have said no since boot.
+  if (!liveConsent(s)) return;
   await sendExceptionEvent(event, {
     endpoint: s.endpoint,
     fetchImpl: s.fetchImpl,

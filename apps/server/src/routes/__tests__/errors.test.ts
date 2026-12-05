@@ -48,6 +48,7 @@ function makeApp() {
 function register(fetchImpl: typeof fetch, consent: boolean): void {
   const opts: RegisterServerErrorReportingOptions = {
     consent,
+    isConsentLive: () => true,
     version: '0.46.0',
     environment: 'production',
     cwd: '/srv/dorkos',

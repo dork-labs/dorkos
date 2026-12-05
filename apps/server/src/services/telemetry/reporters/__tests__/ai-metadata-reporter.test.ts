@@ -44,6 +44,7 @@ let fetchMock: ReturnType<typeof vi.fn>;
 function baseOptions(overrides: Record<string, unknown> = {}) {
   return {
     enabled: true,
+    isConsentLive: () => true,
     debug: false,
     dorkHome: DORK_HOME,
     dorkosVersion: VERSION,

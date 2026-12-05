@@ -259,6 +259,14 @@
     "offSwitch": "Keep the default font, which ships with the app"
   },
   {
+    "file": "apps/server/src/routes/feedback.ts",
+    "destination": "dorkos.ai feedback",
+    "class": "feature",
+    "reason": "Passes on a report only when a person writes one and presses Send.",
+    "offSwitch": "Do not send feedback",
+    "telemetryIngest": ["/api/telemetry/events"]
+  },
+  {
     "file": "apps/server/src/routes/onboarding.ts",
     "destination": "The model service a person picks at first run",
     "class": "feature",
@@ -455,7 +463,8 @@
     "file": "apps/server/src/services/marketplace/telemetry/telemetry-reporter.ts",
     "destination": "dorkos.ai install events",
     "class": "consent",
-    "gatedBy": ["apps/server/src/startup/steps/telemetry-extensions-runtimes.ts"]
+    "gatedBy": ["apps/server/src/startup/steps/telemetry-extensions-runtimes.ts"],
+    "telemetryIngest": ["/api/telemetry/install"]
   },
   {
     "file": "apps/server/src/services/marketplace/telemetry/updated-at.ts",
@@ -669,26 +678,37 @@
     "file": "apps/server/src/services/telemetry/reporters/ai-metadata-reporter.ts",
     "destination": "dorkos.ai telemetry events",
     "class": "consent",
-    "gatedBy": ["apps/server/src/startup/steps/telemetry-extensions-runtimes.ts"]
+    "gatedBy": ["apps/server/src/startup/steps/telemetry-extensions-runtimes.ts"],
+    "telemetryIngest": ["/api/telemetry/events"]
+  },
+  {
+    "file": "apps/server/src/services/telemetry/reporters/error-reporter.ts",
+    "destination": "dorkos.ai telemetry events",
+    "class": "consent",
+    "gatedBy": ["apps/server/src/startup/steps/telemetry-extensions-runtimes.ts"],
+    "telemetryIngest": ["/api/telemetry/events"]
   },
   {
     "file": "apps/server/src/services/telemetry/reporters/feedback-reporter.ts",
     "destination": "dorkos.ai feedback",
     "class": "feature",
     "reason": "Sends a report only when a person writes one and presses Send.",
-    "offSwitch": "Do not send feedback"
+    "offSwitch": "Do not send feedback",
+    "telemetryIngest": ["/api/telemetry/events"]
   },
   {
     "file": "apps/server/src/services/telemetry/reporters/heartbeat-reporter.ts",
     "destination": "dorkos.ai telemetry heartbeat",
     "class": "consent",
-    "gatedBy": ["apps/server/src/index.ts"]
+    "gatedBy": ["apps/server/src/index.ts"],
+    "telemetryIngest": ["/api/telemetry/heartbeat"]
   },
   {
     "file": "apps/server/src/services/telemetry/reporters/usage-reporter.ts",
     "destination": "dorkos.ai telemetry events",
     "class": "consent",
-    "gatedBy": ["apps/server/src/startup/steps/telemetry-extensions-runtimes.ts"]
+    "gatedBy": ["apps/server/src/startup/steps/telemetry-extensions-runtimes.ts"],
+    "telemetryIngest": ["/api/telemetry/events"]
   },
   {
     "file": "apps/server/src/services/workbench-serve/devtools-shim.ts",
@@ -724,6 +744,12 @@
     "class": "feature",
     "reason": "Lists connector tools from the listener this server runs.",
     "offSwitch": "Never leaves the computer"
+  },
+  {
+    "file": "apps/server/src/startup/steps/telemetry-extensions-runtimes.ts",
+    "destination": "dorkos.ai telemetry (starts the install, usage, crash and AI run reporters)",
+    "class": "consent",
+    "telemetryIngest": ["/api/telemetry/events", "/api/telemetry/install"]
   },
   {
     "file": "packages/api-client/src/client.ts",
@@ -801,6 +827,13 @@
     "class": "feature",
     "reason": "CLI commands talk to the running local server.",
     "offSwitch": "Never leaves the computer"
+  },
+  {
+    "file": "packages/cli/src/lib/error-reporter.ts",
+    "destination": "dorkos.ai telemetry events",
+    "class": "consent",
+    "reason": "Crash reports from a standalone CLI command. Each command is short-lived, so it reads consent once when it starts.",
+    "telemetryIngest": ["/api/telemetry/events"]
   },
   {
     "file": "packages/cli/src/update-check.ts",
@@ -927,6 +960,7 @@
     "gatedBy": [
       "apps/server/src/startup/steps/telemetry-extensions-runtimes.ts",
       "packages/cli/src/lib/error-reporter.ts"
-    ]
+    ],
+    "telemetryIngest": ["/api/telemetry/events"]
   }
 ]

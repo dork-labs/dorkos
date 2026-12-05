@@ -56,6 +56,7 @@ const counts: HeartbeatCounts = { agents: 4, tasks: 2, relayAdapters: 1 };
 function makeOptions(overrides: Partial<HeartbeatOptions> = {}): HeartbeatOptions {
   return {
     consent: true,
+    isConsentLive: () => true,
     debug: false,
     dorkHome: DORK_HOME,
     dorkosVersion: DORKOS_VERSION,

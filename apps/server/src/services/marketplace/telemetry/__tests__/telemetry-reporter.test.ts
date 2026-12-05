@@ -79,7 +79,13 @@ describe('telemetry-reporter', () => {
 
   describe('registerDorkosCommunityTelemetry', () => {
     it('does NOT register a reporter when consent is false', async () => {
-      registerDorkosCommunityTelemetry(false, DORK_HOME, DORKOS_VERSION);
+      registerDorkosCommunityTelemetry({
+        consent: false,
+        isConsentLive: () => true,
+        dorkHome: DORK_HOME,
+        dorkosVersion: DORKOS_VERSION,
+        debug: false,
+      });
 
       await reportInstallEvent(sampleEvent);
 
@@ -91,7 +97,13 @@ describe('telemetry-reporter', () => {
     it('registers a reporter that POSTs the correct URL and JSON body when consent is true', async () => {
       mockReadFile.mockRejectedValue(Object.assign(new Error('ENOENT'), { code: 'ENOENT' }));
 
-      registerDorkosCommunityTelemetry(true, DORK_HOME, DORKOS_VERSION);
+      registerDorkosCommunityTelemetry({
+        consent: true,
+        isConsentLive: () => true,
+        dorkHome: DORK_HOME,
+        dorkosVersion: DORKOS_VERSION,
+        debug: false,
+      });
       await reportInstallEvent(sampleEvent);
 
       expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -123,7 +135,13 @@ describe('telemetry-reporter', () => {
     ])('sends %s body the site route accepts', async (_label, event) => {
       mockReadFile.mockRejectedValue(Object.assign(new Error('ENOENT'), { code: 'ENOENT' }));
 
-      registerDorkosCommunityTelemetry(true, DORK_HOME, DORKOS_VERSION);
+      registerDorkosCommunityTelemetry({
+        consent: true,
+        isConsentLive: () => true,
+        dorkHome: DORK_HOME,
+        dorkosVersion: DORKOS_VERSION,
+        debug: false,
+      });
       await reportInstallEvent(event);
 
       const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
@@ -136,7 +154,13 @@ describe('telemetry-reporter', () => {
       mockReadFile.mockRejectedValue(Object.assign(new Error('ENOENT'), { code: 'ENOENT' }));
       const before = telemetryDropCounts().package_installed ?? 0;
 
-      registerDorkosCommunityTelemetry(true, DORK_HOME, DORKOS_VERSION);
+      registerDorkosCommunityTelemetry({
+        consent: true,
+        isConsentLive: () => true,
+        dorkHome: DORK_HOME,
+        dorkosVersion: DORKOS_VERSION,
+        debug: false,
+      });
       await reportInstallEvent({ ...sampleFailureEvent, errorCode: 'E'.repeat(80) });
 
       expect(fetchMock).not.toHaveBeenCalled();
@@ -147,7 +171,13 @@ describe('telemetry-reporter', () => {
       mockReadFile.mockRejectedValue(Object.assign(new Error('ENOENT'), { code: 'ENOENT' }));
       const writeSpy = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
 
-      registerDorkosCommunityTelemetry(true, DORK_HOME, DORKOS_VERSION, true);
+      registerDorkosCommunityTelemetry({
+        consent: true,
+        isConsentLive: () => true,
+        dorkHome: DORK_HOME,
+        dorkosVersion: DORKOS_VERSION,
+        debug: true,
+      });
       await reportInstallEvent({
         ...sampleFailureEvent,
         errorCode: 'Could not reach acme-internal',
@@ -219,7 +249,13 @@ describe('telemetry-reporter', () => {
     it('sends a hashed body the site route accepts', async () => {
       mockReadFile.mockRejectedValue(Object.assign(new Error('ENOENT'), { code: 'ENOENT' }));
 
-      registerDorkosCommunityTelemetry(true, DORK_HOME, DORKOS_VERSION);
+      registerDorkosCommunityTelemetry({
+        consent: true,
+        isConsentLive: () => true,
+        dorkHome: DORK_HOME,
+        dorkosVersion: DORKOS_VERSION,
+        debug: false,
+      });
       await reportInstallEvent(privateEvent);
 
       const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
