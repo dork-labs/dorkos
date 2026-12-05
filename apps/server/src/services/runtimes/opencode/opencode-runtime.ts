@@ -149,8 +149,7 @@ import {
   asCreditsStopped,
   creditsRefusalEvent,
 } from '../../core/cloud/credits-protocols.js';
-import type { CreditsModelDecision } from '../../core/cloud/credits-models.js';
-import { creditsChoice, creditsModelIdOf, creditsSelection } from './credits-mode.js';
+import { prepareOpenCodeChoice } from './credits-mode.js';
 import {
   connectorInjectionForTurn,
   openTurnOrSkip,
@@ -377,7 +376,7 @@ export class OpenCodeRuntime implements AgentRuntime {
   ): AsyncGenerator<StreamEvent> {
     if (opts?.packageCommand && (opts.roomTurn || !this.provider.installedCommands))
       throw new PackageCommandUnavailableError();
-    let settings = await resolveOpenCodeTurnSettings(
+    const saved = await resolveOpenCodeTurnSettings(
       this.registry,
       this.settingsPort,
       sessionId,
@@ -387,29 +386,17 @@ export class OpenCodeRuntime implements AgentRuntime {
     // Who a room turn is for, which every identity decision below is checked
     // against (DOR-2091). Absent on every turn a room did not trigger.
     const forAgent = turnAgentOf(opts);
-    // Credits suggests a replacement only if the catalog names the served formats.
-    let checkChoice: (() => void) | undefined;
-    if (this.runsOnCredits()) {
-      const choice = creditsChoice(sessionId, settings, opts, this.registry, this.settingsPort);
-      let decided: CreditsModelDecision;
-      try {
-        decided = await choice.decide(this);
-      } catch (err) {
-        const refusal = creditsRefusalEvent(err);
-        if (!refusal) throw err;
-        yield refusal;
-        return;
-      }
-      if (decided.model !== undefined && decided.model !== creditsModelIdOf(settings.model)) {
-        settings = { ...settings, model: creditsSelection(decided.model) };
-      }
-      if (decided.swap) checkChoice = choice.check;
-      checkChoice?.();
-      if (decided.swap?.notice) yield decided.swap.notice;
-      // Delivering the notice yields to the caller and can race a settings update.
-      checkChoice?.();
-      await decided.swap?.commit();
-    }
+    const choice = yield* prepareOpenCodeChoice(
+      this,
+      sessionId,
+      saved,
+      opts,
+      this.registry,
+      this.settingsPort,
+      this.runsOnCredits()
+    );
+    if (!choice) return;
+    const { settings, checkChoice, attempt } = choice;
     this.registry.recordMessage(sessionId, content, {
       cwd,
       ...(opts?.title !== undefined ? { title: opts.title } : {}),
@@ -423,6 +410,7 @@ export class OpenCodeRuntime implements AgentRuntime {
         dispatchOpenCodePrompt({ sessionId, content, cwd, forAgent, settings, opts }, dispatch, {
           commandInputs: this.commandInputs,
           checkChoice,
+          attempt,
           directoryByOcId: this.directoryByOcId,
           contextWindows: this.contextWindows,
           accountsAccess: this.accountsAccess,
@@ -701,6 +689,12 @@ export class OpenCodeRuntime implements AgentRuntime {
         ocSessionId,
         () => toolTurn.close(),
         () => pluginTurn.atEvent(directory),
+        () =>
+          !controller.signal.aborted &&
+          this.activeTurns.get(sessionId) === turn &&
+          this.mapper.getOpenCodeSessionId(sessionId) === ocSessionId &&
+          this.provider.peekClient() === client &&
+          this.runsOnCredits() === (plan.mode === 'credits'),
         command
       );
       const { queue, ctx } = tap;
@@ -737,6 +731,7 @@ export class OpenCodeRuntime implements AgentRuntime {
         offeredAgentTools: connectorInjection?.offeredAgentTools,
         plan,
         command: commandRequest,
+        response: tap.response,
         publishToolTurn: onSend,
       };
       const helpersOff = await pluginTurn.sent(trigger(dispatch));
