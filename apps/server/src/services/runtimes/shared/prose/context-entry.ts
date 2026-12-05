@@ -59,7 +59,6 @@ export function formatEnv(data: EnvData): string {
     `Platform: ${data.platform}`,
     `OS Version: ${data.osVersion}`,
     `Node.js: ${data.nodeVersion}`,
-    `Hostname: ${data.hostname}`,
   ].join('\n');
 }
 
