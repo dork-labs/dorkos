@@ -276,12 +276,37 @@ export async function readInstalledFiles(
   root: string,
   logger?: Logger
 ): Promise<InstalledFiles | null> {
-  let raw: string;
+  const raw = await readInstalledFilesText(root);
+  return raw === null ? null : parseInstalledFiles(raw, root, logger);
+}
+
+/**
+ * A root's record as the bytes on disk, or `null` when there is none. For a
+ * reader that must judge exactly the bytes it then parses
+ * (`record-anchors.ts`).
+ *
+ * @param root - The install root.
+ */
+export async function readInstalledFilesText(root: string): Promise<string | null> {
   try {
-    raw = await readFile(toFsPath(root, INSTALLED_FILES_PATH), 'utf-8');
+    return await readFile(toFsPath(root, INSTALLED_FILES_PATH), 'utf-8');
   } catch {
     return null;
   }
+}
+
+/**
+ * Parse a record's text, or `null` when it is not JSON or fails its schema.
+ *
+ * @param raw - The record's text.
+ * @param root - The install root, for the log.
+ * @param logger - Optional; told why an unusable record was ignored.
+ */
+export function parseInstalledFiles(
+  raw: string,
+  root: string,
+  logger?: Logger
+): InstalledFiles | null {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
