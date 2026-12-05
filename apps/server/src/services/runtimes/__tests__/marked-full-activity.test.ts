@@ -117,7 +117,7 @@ it.each(ADAPTERS)(
   async (_, make) => {
     const fixture = await make();
     onTestFinished(() => fixture.close());
-    fixture.runtime.ensureSession(CHAT, { cwd: fixture.desk });
+    fixture.runtime.ensureSession(CHAT, { cwd: fixture.desk, permissionMode: 'default' });
     await fixture.runtime.updateSession(CHAT, { permissionMode: 'bypassPermissions' });
     const turn = start(fixture);
     try {
