@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 import { observeLinuxIdentity, queryGroupPresence } from '@dorkos/test-utils/run-custody/posix';
 import { openPositiveControl } from './fixtures/runner-parent-exit-observer.js';
+import { waitForNativeExit } from './fixtures/native-exit-observation.js';
 import { holdPinnedSidecar } from './fixtures/stock-native-exit.fixture.js';
 import { pinnedOpenCode, sha256Of, OPENCODE_PIN } from '../pinned-opencode.js';
 
@@ -150,20 +151,16 @@ if (process.env.DORKOS_TEST_STOCK_NATIVE_EXIT === 'worker') {
         expect(child.kill('SIGKILL')).toBe(true);
         expect(await until(closed, deadline)).toEqual({ code: null, signal: 'SIGKILL' });
         const stopAt = Math.min(Date.now() + 5_000, held.deadline - 1000);
-        // Only ENOENT is absence. Unknown reads, zombies and PID reuse cannot count as success.
-        while (true) {
-          try {
-            await readFile('/proc/' + native.pid + '/stat', 'utf8');
+        await waitForNativeExit({
+          readStat: () => readFile('/proc/' + native.pid + '/stat', 'utf8'),
+          async assertCurrent() {
             const current = await observeLinuxIdentity(native.pid);
             if (current)
               expect(current).toMatchObject({ birth: native.birth, executable: native.executable });
-          } catch (error) {
-            if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-            if (queryGroupPresence(native.group) === 'absent') break;
-          }
-          expect(Date.now()).toBeLessThan(stopAt);
-          await new Promise((resolve) => setTimeout(resolve, 15));
-        }
+          },
+          groupAbsent: () => queryGroupPresence(native.group) === 'absent',
+          deadline: stopAt,
+        });
         expect(queryGroupPresence(native.group)).toBe('absent');
         expect(await observeLinuxIdentity(worker.pid)).toMatchObject({
           pid: worker.pid,
