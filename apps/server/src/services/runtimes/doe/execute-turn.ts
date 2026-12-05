@@ -161,11 +161,25 @@ export async function executeDoeTurn(
     turn.mode = mode;
     const record = hostState.sessions.get(id)!;
     const agentPath = homeOf(runtimeFacts().home(cwd, turnAgentOf(opts)));
+    const firstChoice = !record.inference && !compact && !beat;
+    const savedModel = persisted?.model ?? record.session.model;
+    let expectedModel = record.session.model;
+    let notice: StreamEvent | undefined;
+    // A settings PATCH writes Doe's row synchronously. Only a different model
+    // invalidates preparation; a mode change still applies on the next turn.
+    function checkChoice() {
+      controller.signal.throwIfAborted();
+      if (!firstChoice) return;
+      const current = hostState.sessions.get(id);
+      if (!isCurrent() || !current || current.session.model !== expectedModel)
+        throw new Error('Your model changed. Send your message again.');
+    }
     // The catalog id DorkOS froze, when it differs from what the chat named.
     let substituted: string | undefined;
     if (!record.inference) {
       const configured = hostState.inference();
       const manifest = agentPath ? await readHomeManifest(agentPath) : null;
+      checkChoice();
       const creditsChosen =
         configured?.source === CREDITS_PROVIDER_ID ||
         agentRunsOnCredits(
@@ -173,7 +187,7 @@ export async function executeDoeTurn(
           { id: manifest?.id, account: manifest?.account },
           false
         );
-      const requested = opts?.model ?? persisted?.model ?? record.session.model;
+      const requested = opts?.model ?? savedModel;
       let frozen: DoeInferenceConfig;
       if (configured)
         frozen = freezeDoeInference({ config: configured, creditsChosen, model: requested });
@@ -193,18 +207,22 @@ export async function executeDoeTurn(
         const choice = await (
           hostState.options.chooseCreditsInference ?? chooseDoeCreditsInference
         )(candidates);
-        controller.signal.throwIfAborted();
+        checkChoice();
         frozen = choice.inference;
-        if (choice.replaced) queue.push(substitutionNotice(choice.replaced, frozen.model));
+        if (choice.replaced) {
+          const event = substitutionNotice(choice.replaced, frozen.model);
+          if (firstChoice) notice = event;
+          else queue.push(event);
+        }
         // The chat keeps the catalog's own id (a `[1m]` variant, an agent's or the
         // preferred model), so every later turn names a model credits list.
         if (frozen.model !== requested) {
           substituted = frozen.model;
-          await hostState.runtime.updateSession(id, { model: frozen.model });
+          if (!firstChoice) await hostState.runtime.updateSession(id, { model: frozen.model });
         }
       }
       record.inference = JSON.parse(JSON.stringify(frozen));
-      hostState.sessions.setInference(id, record.inference!);
+      if (!firstChoice) hostState.sessions.setInference(id, record.inference!);
     }
     const config = DoeInferenceConfigSchema.parse(record.inference);
     turn.credits = config.source === CREDITS_PROVIDER_ID;
@@ -219,14 +237,14 @@ export async function executeDoeTurn(
       ...config,
       model: modelChoice,
     });
-    controller.signal.throwIfAborted();
+    checkChoice();
     // Catalog limits can differ from setup metadata; persist the actual turn budget.
     record.inference = {
       ...config,
       contextWindow: model.contextWindow,
       maxOutputTokens: model.maxOutputTokens,
     };
-    hostState.sessions.setInference(id, record.inference!);
+    if (!firstChoice) hostState.sessions.setInference(id, record.inference!);
     mapper = new DoeTurnEvents(
       id,
       model,
@@ -368,7 +386,7 @@ export async function executeDoeTurn(
     );
     supervisor?.assertUsable();
     if (!beat && !compact) {
-      hostState.sessions.message(id, content!, cwd, opts?.title);
+      if (!firstChoice) hostState.sessions.message(id, content!, cwd, opts?.title);
       // Say plainly when the first request cannot fit, before the model is called (DOR-2839).
       assertDoeTurnFits({
         resources: await loadSystem(),
@@ -388,6 +406,19 @@ export async function executeDoeTurn(
         // Nobody to answer: the same two options Doe's own asks read (C10-5b).
         unattended: opts?.unattended === true || opts?.unattendedApprovals === true,
       });
+    }
+    if (firstChoice) {
+      // Keep the catalog open through host and resource preparation. A frozen
+      // inference record narrows the menu, even before the first model request.
+      checkChoice();
+      if (substituted && opts?.model === undefined) {
+        expectedModel = substituted;
+        await hostState.runtime.updateSession(id, { model: substituted });
+        checkChoice();
+      }
+      hostState.sessions.setInference(id, record.inference!);
+      hostState.sessions.message(id, content!, cwd, opts?.title);
+      if (notice) queue.push(notice);
     }
     if (beat)
       beat.settle(await turn.engine.runBeat({ ...beat.request, signal: controller.signal }));
