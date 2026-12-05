@@ -52,6 +52,12 @@ function assertBindingSource(
   } else if (birth.kind === 'task-run') {
     if (origin.kind !== 'schedule' || runtime !== birth.runtime)
       throw new SessionBirthWriteError('source');
+  } else if (birth.kind === 'heartbeat') {
+    if (origin.kind !== 'heartbeat' || runtime !== birth.runtime || agentPath !== birth.agentPath)
+      throw new SessionBirthWriteError('source');
+  } else if (birth.kind === 'agent-send') {
+    if (origin.kind !== 'extension-message' || agentPath !== birth.agentPath)
+      throw new SessionBirthWriteError('source');
   } else if (birth.kind === 'person-location' || birth.kind === 'person-agent') {
     if (
       (origin.kind !== 'interactive' && origin.kind !== 'session-relay') ||
