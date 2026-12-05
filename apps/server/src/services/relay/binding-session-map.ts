@@ -261,14 +261,26 @@ export class BindingSessions {
     }
   }
 
-  /** Join an existing creation or create one sticky session under the current route generation. */
+  /** Bind a fresh chat under the current route generation. Only keyed sessions share an owner. */
   async getOrCreate(
-    key: string,
+    key: string | undefined,
     generation: string | undefined,
     assertCurrent: (agentPath?: string, requireSaved?: boolean) => void,
     create: (prepareBirth?: PrepareRelayBirth) => Promise<string>
   ): Promise<string> {
     assertCurrent();
+    const prepareBirth: PrepareRelayBirth | undefined = generation
+      ? (sessionId, runtime, agentPath) =>
+          this.prepareBirth(
+            key,
+            { sessionId, lastActivityAt: Date.now(), generation },
+            runtime,
+            agentPath,
+            assertCurrent
+          )
+      : undefined;
+    // Stateless messages each own a fresh UUID. Never join a concurrent creation or save a key.
+    if (key === undefined) return create(prepareBirth);
     const pending = this.inFlight.get(key);
     if (pending && pending.generation === generation) {
       const sessionId = await pending.completion;
@@ -282,16 +294,6 @@ export class BindingSessions {
       this.entries.set(key, existing);
       return existing.sessionId;
     }
-    const prepareBirth: PrepareRelayBirth | undefined = generation
-      ? (sessionId, runtime, agentPath) =>
-          this.prepareBirth(
-            key,
-            { sessionId, lastActivityAt: Date.now(), generation },
-            runtime,
-            agentPath,
-            assertCurrent
-          )
-      : undefined;
     const completion = this.create(key, generation, assertCurrent, create, prepareBirth);
     this.inFlight.set(key, { generation, completion });
     try {
@@ -323,7 +325,7 @@ export class BindingSessions {
   }
 
   private prepareBirth(
-    key: string,
+    key: string | undefined,
     record: SessionRecord,
     runtime: string,
     agentPath: string,
@@ -333,6 +335,7 @@ export class BindingSessions {
     let committed: Map<string, SessionRecord> | undefined;
     return {
       kind: 'relay-binding',
+      stateless: key === undefined,
       assertCurrent,
       commitOwner: (tx, identity) => {
         assertRoute(agentPath, true);
@@ -342,6 +345,7 @@ export class BindingSessions {
           identity.agentPath !== agentPath
         )
           throw new Error('Relay chat runtime identity changed during session creation.');
+        if (key === undefined) return;
         const entries = new Map(this.entries);
         this.set(entries, key, record);
         this.persistence.commitFresh(tx, entries, key, record);
