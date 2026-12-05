@@ -937,6 +937,12 @@ With `autonomy`, every new chat starts with the approval prompts turned off, so 
       type: 'string | null',
       default: 'null',
     },
+    'runtimes.doe.profiles': {
+      description:
+        'Named API-key accounts for personal DorkOS chats. The computer owner saves them through the local setup API.',
+      type: 'record',
+      default: 'unset',
+    },
     'runtimes.codex.defaultModel': {
       description:
         'The model a new Codex chat starts on. When `null`, Codex picks. Chats you already have are not changed.',
