@@ -134,6 +134,7 @@ import { directoryDomain } from '../directory/directory-capabilities.js';
 import { diffDomain } from '../../diff/diff-capabilities.js';
 import { workspacesDomain } from '../../workspace/workspace-capabilities.js';
 import { templatesDomain } from '../agent-templates/template-catalog.js';
+import { homeSkillDomain } from '../runtime-doors/home-skill-capability.js';
 import { harnessStatusDomain } from '../runtime-doors/harness-status-capability.js';
 import { shapeListDomain } from '../../shapes/shape-list-capability.js';
 import { sessionRelayDomain } from '../session-relay-doors/session-relay-capabilities.js';
@@ -403,6 +404,7 @@ export function composeDorkOsCapabilityRegistry(
   if (deps.templateDeps) domains.push(templatesDomain);
   // A project's agent-file sharing, wherever the harness routes are mounted (DOR-4978).
   if (deps.harnessStatusDeps) domains.push(harnessStatusDomain);
+  if (deps.homeSkillTool) domains.push(homeSkillDomain);
   // The installed Shapes, where the marketplace mounted the Shape routes (DOR-4978).
   if (deps.shapeListDeps) domains.push(shapeListDomain);
 
@@ -536,6 +538,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     defaultAgentDomain,
     templatesDomain,
     harnessStatusDomain,
+    homeSkillDomain,
     shapeListDomain,
     clientErrorDomain,
     workbenchPortCheckDomain,
@@ -588,6 +591,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     linkDeps: {} as CapabilityDeps['linkDeps'],
     templateDeps: {} as CapabilityDeps['templateDeps'],
     harnessStatusDeps: {} as CapabilityDeps['harnessStatusDeps'],
+    homeSkillTool: async () => undefined,
     shapeListDeps: {} as CapabilityDeps['shapeListDeps'],
   };
   // Every service runs for the documentation projection, so the docs list every capability.
