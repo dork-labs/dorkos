@@ -15,6 +15,7 @@ import { TaskSchedulerService } from '../task-scheduler-service.js';
 import { TaskStore } from '../task-store.js';
 import { isTerminalRunStatus } from '../lifecycle/run-statuses.js';
 import { holdAwakeDuringTurns, KeepAwakeService } from '../../core/keep-awake/index.js';
+import { runtimeRegistry } from '../../core/runtime-registry.js';
 
 vi.mock('../../relay/relay-state.js', () => ({
   isRelayEnabled: vi.fn(() => false),
@@ -66,7 +67,9 @@ let store: TaskStore;
 let keepAwake: KeepAwakeService;
 
 beforeEach(async () => {
-  store = new TaskStore(createTestDb());
+  const db = createTestDb();
+  runtimeRegistry.setDb(db);
+  store = new TaskStore(db);
   keepAwake = new KeepAwakeService();
   await initBoundary('/');
 });
