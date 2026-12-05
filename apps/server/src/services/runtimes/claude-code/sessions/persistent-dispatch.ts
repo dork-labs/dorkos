@@ -203,7 +203,7 @@ import {
 import { noteTaskTypes } from './diagnostics/task-type-log.js';
 import { readRequiredClaudeLaunch } from '../messaging/launch/required-launch.js';
 import { dropMissingResumeAnchor } from '../messaging/launch/resume-anchor.js';
-import { keySourceBillsPerToken } from '../messaging/per-token-billing.js';
+import { observePumpResponse, preparePumpPrompt } from './dispatch/model-response.js';
 import type { SessionBundle, PersistentDispatchArgs } from './dispatch/state.js';
 export type { PersistentDispatchArgs } from './dispatch/state.js';
 import { drainUnprojected } from './dispatch/unprojected-window.js';
@@ -806,7 +806,15 @@ export class PersistentDispatch {
           this.registry.recheckSlotWaits();
         }
         return bundle.recovery.dispatch(
-          [{ content: plan.enrichedContent, messageId }],
+          [
+            preparePumpPrompt(
+              bundle,
+              plan,
+              messageId,
+              opts.modelAttempt,
+              (owner) => this.bundles.get(key) === owner
+            ),
+          ],
           effectiveCwd
         );
       });
@@ -1215,16 +1223,7 @@ export class PersistentDispatch {
         bundle
       ),
       onMessage: (message, query) => {
-        if (query === bundle.live && message.type === 'system' && message.subtype === 'init') {
-          const source: unknown = (message as unknown as Record<string, unknown>).apiKeySource;
-          const root = bundle.fingerprint?.account.root;
-          bundle.recoveryBilling =
-            root !== undefined &&
-            typeof source === 'string' &&
-            ['none', 'oauth', 'ANTHROPIC_API_KEY', 'user', 'project', 'org'].includes(source)
-              ? { root, sessionId: message.session_id, perToken: keySourceBillsPerToken(source) }
-              : undefined;
-        }
+        observePumpResponse(bundle, query, message);
         noteTaskTypes(key, bundle.seenTaskTypes, message);
         bundle.windows.onMessage(message);
       },
