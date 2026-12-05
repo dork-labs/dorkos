@@ -42,6 +42,7 @@ import {
   PRODUCT_RUNTIME_CAPABILITIES,
 } from './runtime-capability-product.js';
 import { renderRuntimeCapabilityRows } from './runtime-capability-renderer.js';
+import { STREAMING_CAPABILITIES } from './runtime-capability-streaming.js';
 
 export {
   HAS_CAPABILITY,
@@ -188,80 +189,7 @@ export const RUNTIME_CAPABILITIES: readonly RuntimeCapability[] = [
     },
   },
 
-  // ── Streaming and history ───────────────────────────────────────────────
-  {
-    id: 'RT-STR-01',
-    group: 'STR',
-    title: 'A well-formed turn stream',
-    expected:
-      'A turn yields only well-formed stream events and always ends with exactly one `done`.',
-    cells: all(yes),
-  },
-  {
-    id: 'RT-STR-02',
-    group: 'STR',
-    title: 'A failed turn says so',
-    expected: 'A turn that fails yields a typed `error` event before its `done`, never silence.',
-    cells: all(yes),
-  },
-  {
-    id: 'RT-STR-03',
-    group: 'STR',
-    title: 'Never repeat the person’s message back',
-    expected:
-      'The agent’s output never echoes the trigger or any context DorkOS wrapped around it.',
-    cells: all(yes),
-  },
-  {
-    id: 'RT-STR-04',
-    group: 'STR',
-    title: 'Read a conversation’s history',
-    expected:
-      'After a turn completes, the session’s history reads back as messages, never a throw.',
-    cells: all(yes),
-  },
-  {
-    id: 'RT-STR-05',
-    group: 'STR',
-    title: 'History DorkOS keeps',
-    expected:
-      'A runtime whose backend keeps no readable transcript has DorkOS record the turn, so it survives a server restart.',
-    flag: flag('logBackedHistory'),
-    cells: {
-      'claude-code': {
-        status: 'n/a',
-        reason: 'Claude Code’s own transcript is the history; DorkOS reads it.',
-      },
-      codex: yes,
-      opencode: yes,
-      doe: yes,
-      'test-mode': yes,
-    },
-  },
-  {
-    id: 'RT-STR-06',
-    group: 'STR',
-    title: 'Honest live status',
-    expected:
-      'A session reports a running turn while it runs and idle the moment it ends, and a session that never ran reports idle.',
-    cells: all(yes),
-  },
-  {
-    id: 'RT-STR-07',
-    group: 'STR',
-    title: 'A gap-free event stream',
-    expected:
-      'The durable event stream names the counter it numbers events with, so a reconnect replays from the right place.',
-    cells: all(yes),
-  },
-  {
-    id: 'RT-STR-08',
-    group: 'STR',
-    title: 'Hidden context stays hidden',
-    expected:
-      'Documents and context attached to a turn reach the agent and never show as the person’s visible message or the agent’s output.',
-    cells: all(yes),
-  },
+  ...STREAMING_CAPABILITIES,
 
   // ── Tools and approvals ─────────────────────────────────────────────────
   {

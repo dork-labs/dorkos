@@ -53,8 +53,8 @@ An `L` reference names a passing case in a JSON receipt under `contributing/capa
 | --- | --- | --- | --- | --- | --- | --- |
 | RT-STR-01 | A well-formed turn stream | yes (U) | yes (U) | yes (U) | yes (U) | yes (U) |
 | RT-STR-02 | A failed turn says so | yes (U) | yes (U) | yes (U) | yes (U) | yes (U) |
-| RT-STR-03 | Never repeat the person’s message back | yes (U) | yes (U) | yes (U) | yes (U) | yes (U) |
-| RT-STR-04 | Read a conversation’s history | yes (U) | yes (U) | yes (U) | yes (U) | yes (U) |
+| RT-STR-03 | Never repeat the person’s message back | yes (U) | yes (U) | yes (U, L) | yes (U) | yes (U) |
+| RT-STR-04 | Read a conversation’s history | yes (U) | yes (U) | yes (U, L) | yes (U) | yes (U) |
 | RT-STR-05 | History DorkOS keeps | n/a | yes (U) | yes (U) | yes (U) | yes (U) |
 | RT-STR-06 | Honest live status | yes (U) | yes (U) | yes (U) | yes (U) | yes (U) |
 | RT-STR-07 | A gap-free event stream | yes (U) | yes (U) | yes (U) | yes (U) | yes (U) |
@@ -63,7 +63,9 @@ An `L` reference names a passing case in a JSON receipt under `contributing/capa
 - **RT-STR-01** A turn yields only well-formed stream events and always ends with exactly one `done`.
 - **RT-STR-02** A turn that fails yields a typed `error` event before its `done`, never silence.
 - **RT-STR-03** The agent’s output never echoes the trigger or any context DorkOS wrapped around it.
+  - opencode. L [RT-STR-03](../../contributing/capabilities/runtime-evidence/opencode-1.19.3-ollama-2026-12-04.json)
 - **RT-STR-04** After a turn completes, the session’s history reads back as messages, never a throw.
+  - opencode. L [RT-STR-04](../../contributing/capabilities/runtime-evidence/opencode-1.19.3-ollama-2026-12-04.json)
 - **RT-STR-05** A runtime whose backend keeps no readable transcript has DorkOS record the turn, so it survives a server restart. _(flag `logBackedHistory`)_
 - **RT-STR-06** A session reports a running turn while it runs and idle the moment it ends, and a session that never ran reports idle.
 - **RT-STR-07** The durable event stream names the counter it numbers events with, so a reconnect replays from the right place.
