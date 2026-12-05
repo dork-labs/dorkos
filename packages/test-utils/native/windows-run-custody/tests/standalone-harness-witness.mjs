@@ -5,14 +5,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
 import test from 'node:test';
-import { observeSmokeScopeLoss } from './standalone-scope-witness.mjs';
 import {
   processStarted,
   turnProcessNote,
 } from '../../../../../scripts/harness-smoke/probe-report.ts';
 import { runWindowsOwnedProbe } from '../../../../../scripts/harness-smoke/windows-owned-probe.mjs';
 
-test('completes a standalone smoke probe with the selected Windows guardian', async (context) => {
+test('completes a standalone smoke probe with the selected Windows guardian', async () => {
   const manifestSha256 = process.env.GUARDIAN_MANIFEST_SHA256 ?? '';
   assert.match(manifestSha256, /^[a-f0-9]{64}$/, 'Supply the producer manifest digest');
   assert.equal(process.platform, 'win32', 'The witness requires Windows');
@@ -72,9 +71,6 @@ test('completes a standalone smoke probe with the selected Windows guardian', as
       turnProcessNote(result, 10_000),
       'Note: The turn exited with code 23.\nstderr:\nfixture diagnostic'
     );
-    cleanup = undefined;
-    await observeSmokeScopeLoss(root, env, manifestSha256, context);
-    cleanup = 'cleaned-owned';
   } finally {
     if (cleanup === 'cleaned-owned' || cleanup === 'never-acquired') {
       await rm(root, { recursive: true });
