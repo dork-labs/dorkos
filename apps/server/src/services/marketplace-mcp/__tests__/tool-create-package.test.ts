@@ -455,7 +455,11 @@ describe('createCreatePackageHandler', () => {
     expect(isError).toBe(true);
     expect(payload.code).toBe('CREATE_FAILED');
     expect(typeof payload.error).toBe('string');
-    expect(payload.error).toContain('Directory already exists');
+    // In words, never the folder: it is in the data folder (DOR-2137).
+    expect(payload.error).toBe(
+      'Your personal marketplace already has a package named collision. Pick another name.'
+    );
+    expect(payload.error).not.toContain(dorkHome);
   });
 
   it('asks the confirmation gate even when the answer comes back approved', async () => {
