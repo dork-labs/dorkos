@@ -9,9 +9,9 @@ interface NamedProfileRuntime extends AgentRuntime {
   ): (created: boolean) => void;
 }
 
-function supportsProfile(runtime: AgentRuntime): runtime is NamedProfileRuntime {
+function supportsProfile(runtime: AgentRuntime | undefined): runtime is NamedProfileRuntime {
   return (
-    runtime.type === 'doe' &&
+    runtime?.type === 'doe' &&
     'prepareInferenceProfile' in runtime &&
     typeof runtime.prepareInferenceProfile === 'function'
   );
@@ -37,12 +37,13 @@ export async function bindWithProfile(opts: {
   personal: boolean;
   creating: boolean;
   cwd: string;
-  runtime: AgentRuntime;
+  profileRuntime?: () => AgentRuntime;
   persist: () => Promise<boolean>;
   winner: () => Promise<AgentRuntime>;
 }) {
-  const { sessionId, hint, personal, creating, cwd, runtime } = opts;
+  const { sessionId, hint, personal, creating, cwd } = opts;
   if (bindingProfiles.has(sessionId)) return accountConflict();
+  const runtime = opts.profileRuntime?.();
   let confirm: ((created: boolean) => void) | undefined;
   if (hint?.startsWith('doe:')) {
     if (!personal || !supportsProfile(runtime)) return accountConflict();

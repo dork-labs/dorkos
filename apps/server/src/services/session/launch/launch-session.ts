@@ -603,7 +603,7 @@ async function launchSessionMessage(
     personal:
       opts.launcher?.kind === 'person' && origin.kind === 'interactive' && !forAgent && !roomSeat,
     cwd: effectiveCwd ?? DEFAULT_CWD,
-    runtime: runtimeRegistry.get(runtimeType),
+    profileRuntime: runtimeType === 'doe' ? () => runtimeRegistry.get(runtimeType) : undefined,
     persist: () =>
       runtimeRegistry.persistSessionRuntime(
         sessionId,
