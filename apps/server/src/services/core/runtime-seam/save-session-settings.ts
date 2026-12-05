@@ -153,6 +153,8 @@ export function writeSessionSettings(
     return writeLimitMoveSettings(db, sessionId, patch, birth);
   if (Object.keys(patch).length === 0) return;
   const prepared = preparedSettingsWrite(sessionId, birth);
+  // An admitted explicit mode and its stop marker survive publication failure together.
+  if (prepared && settings.permissionMode !== undefined) patch.permissionModeByPerson = true;
   try {
     // A nested savepoint is not a durable commit edge for local publication.
     if (prepared && db.$client.inTransaction) throw new PreparedSettingsWriteError();
@@ -167,9 +169,6 @@ export function writeSessionSettings(
     } else {
       const source = prepared && 'birth' in prepared.target ? prepared.target.birth : birth;
       const roomSeatSettings = prepared !== undefined && source?.kind === 'room-seat';
-      // The person's chosen mode and its marker are one write while the seat is pending.
-      if (roomSeatSettings && settings.permissionMode !== undefined)
-        patch.permissionModeByPerson = true;
       withSessionBirthWrite(
         db,
         sessionId,
