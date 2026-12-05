@@ -331,24 +331,27 @@ export interface ManagedMcpServerResolver {
 
 interface CapturedSessionModel {
   readonly model: string | null;
+  /** Recheck the captured Claude credits owner at SDK input without a write. */
+  isCurrent?(): boolean;
   replaceIfCurrent(model: string): boolean;
   /** Commit an owned attempt. Only its attributed reply can use the returned callback. */
   attempt?(): (() => void) | undefined;
 }
 
 /**
- * Narrow port for durable per-session settings. The API core layer implements
- * this (over the `session_metadata` table) and injects it into runtimes via
- * {@link AgentRuntime.setSessionSettings}; runtimes never touch the DB directly.
- * Mirrors {@link AgentRegistryPort}/{@link RelayPort}. See ADR-0260.
+ * Core injects durable session settings via {@link AgentRuntime.setSessionSettings}.
+ * Runtimes never touch the database directly (ADR-0260).
  */
 export interface SessionSettingsPort {
   /** Read a session's persisted settings, or null when no row exists. */
   getSessionSettings(sessionId: string): Promise<SessionSettings | null>;
   /** Upsert supplied settings. The first turn decides the runtime (ADR-0255, DOR-812). */
   saveSessionSettings(sessionId: string, settings: SessionSettings): Promise<void>;
-  /** Capture an existing OpenCode/unbound row for a conditional credits suggestion. */
-  captureRuntimeModel?(sessionId: string, runtime: 'opencode'): CapturedSessionModel | undefined;
+  /** Capture a bound choice. OpenCode also supports replacement before binding. */
+  captureRuntimeModel?(
+    sessionId: string,
+    runtime: 'opencode' | 'claude-code'
+  ): CapturedSessionModel | undefined;
   /** Capture an existing Codex/unbound row for an owned model replacement and first response. */
   captureCodexModel?(sessionId: string): CapturedSessionModel | undefined;
   /**

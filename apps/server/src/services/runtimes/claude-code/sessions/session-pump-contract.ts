@@ -357,6 +357,8 @@ export interface PumpDispatch {
    * position, because a dequeued batch coalesces into one turn.
    */
   messageId: string;
+  /** Optional synchronous, owned first-response preparation for this prompt. */
+  beforeSend?: (() => boolean | void) | undefined;
 }
 
 /** Everything a pump needs to own one session's process. */

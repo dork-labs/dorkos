@@ -233,7 +233,11 @@ export function isPrimaryMetadataId(id: string): boolean {
 }
 
 /** Capture the owner and saved choice before a runtime awaits its model list. */
-export function captureRuntimeModel(db: Db, sessionId: string, runtime: 'codex' | 'opencode') {
+export function captureRuntimeModel(
+  db: Db,
+  sessionId: string,
+  runtime: 'codex' | 'opencode' | 'claude-code'
+) {
   const key = eq(sessionMetadata.sessionId, sessionId);
   const row = db
     .select({
@@ -248,6 +252,8 @@ export function captureRuntimeModel(db: Db, sessionId: string, runtime: 'codex' 
     .where(key)
     .get();
   if (!row || (row.runtime !== null && row.runtime !== runtime)) return;
+  const claude = runtime === 'claude-code';
+  if (claude && (row.runtime === null || row.required !== null)) return;
   const owner =
     row.runtime === null
       ? isNull(sessionMetadata.runtime)
@@ -255,36 +261,54 @@ export function captureRuntimeModel(db: Db, sessionId: string, runtime: 'codex' 
   let expected = row.model;
   const initial = row.runtime === runtime && row.required === null ? row.state : null;
   const state = initial === 'pending-v1' || initial === 'attempted-v1' ? initial : undefined;
-  const update = (
-    before: typeof state,
-    patch: { model: string } | { modelLaunchState: 'attempted-v1' | 'established-v1' }
-  ) => {
-    if (before && !isPrimaryMetadataId(sessionId)) return false;
+  // A bound Claude chat can save a replacement after its first response.
+  // Its saved model still belongs to the same primary row and lifecycle.
+  const predicate = (before: typeof state) => {
+    const constrainsLifecycle = before !== undefined || claude;
+    if (constrainsLifecycle && !isPrimaryMetadataId(sessionId)) return;
     const model =
       expected === null ? isNull(sessionMetadata.model) : eq(sessionMetadata.model, expected);
-    const lifecycle = before
+    const expectedState = before ?? row.state;
+    const lifecycle = constrainsLifecycle
       ? and(
           eq(sessionMetadata.createdAt, row.createdAt),
           row.agentPath === null
             ? isNull(sessionMetadata.agentPath)
             : eq(sessionMetadata.agentPath, row.agentPath),
           isNull(sessionMetadata.requiredLaunchId),
-          eq(sessionMetadata.modelLaunchState, before)
+          expectedState === null
+            ? isNull(sessionMetadata.modelLaunchState)
+            : eq(sessionMetadata.modelLaunchState, expectedState)
         )
       : undefined;
-    return (
-      db
-        .update(sessionMetadata)
-        .set(patch)
-        .where(and(key, owner, model, lifecycle))
-        .run().changes === 1
-    );
+    return and(key, owner, model, lifecycle);
+  };
+  const update = (
+    before: typeof state,
+    patch: { model: string } | { modelLaunchState: 'attempted-v1' | 'established-v1' }
+  ) => {
+    const current = predicate(before);
+    if (!current) return false;
+    return db.update(sessionMetadata).set(patch).where(current).run().changes === 1;
   };
   return {
     model: row.model,
+    ...(claude && {
+      isCurrent() {
+        const current = predicate(state);
+        if (!current) return false;
+        return (
+          db
+            .select({ id: sessionMetadata.sessionId })
+            .from(sessionMetadata)
+            .where(current)
+            .get() !== undefined
+        );
+      },
+    }),
     replaceIfCurrent(replacement: string) {
       const saved = update(state, { model: replacement });
-      if (saved && state) expected = replacement;
+      if (saved && (state || claude)) expected = replacement;
       return saved;
     },
     ...(state && {

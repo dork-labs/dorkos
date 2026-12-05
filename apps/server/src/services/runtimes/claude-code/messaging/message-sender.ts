@@ -45,6 +45,8 @@ import {
   resolveLaunch,
 } from './launch-resolver.js';
 import type { MessageSenderOpts } from './message-sender-shared.js';
+import { beforeClaudePrompt, observeClaudeFirstResponse } from '../sdk/first-model-response.js';
+import { randomUUID } from 'node:crypto';
 // The turn path's boundary rule and the refusal it surfaces, shared with the
 // pump's per-dispatch gate so the two cannot drift. Which validator it picks,
 // and why an agent's own home under {dorkHome}/agents/* is allowed while
@@ -175,16 +177,32 @@ export async function* executeSdkQuery(
     return;
   }
   const { sdkOptions, enrichedContent, meshAgentId } = resolved;
-  // The auto-permission-mode downgrade notice, which the resolver returns as
-  // data rather than yielding. Ahead of every SDK event, exactly where this
-  // turn has always emitted it.
+  // Deliver launch notices ahead of SDK events.
   // The swap a credits launch made is saved only once its notice has gone out
   // (`deliverStatusEvents`), so a turn that never gets this far saves nothing.
   yield* deliverStatusEvents(resolved);
 
   // Hold the input stream open so the subprocess survives past the result message
   // and can answer getContextUsage() (closed below once the turn completes).
-  const heldPrompt = createHeldUserPrompt(enrichedContent);
+  const messageId =
+    opts.modelAttempt && retryDepth === 0 ? (messageOpts?.messageId ?? randomUUID()) : undefined;
+  const beforeSend =
+    resolved.substitution?.check ??
+    beforeClaudePrompt(
+      retryDepth === 0 ? opts.modelAttempt : undefined,
+      messageId,
+      {
+        model: sdkOptions.model,
+        accountRoot: resolved.launch.accountRoot,
+        nativeChatId: sdkOptions.resume ?? sdkOptions.sessionId,
+      },
+      () => (session.activeQuery === agentQuery ? agentQuery : undefined)
+    );
+  const heldPrompt = createHeldUserPrompt(
+    enrichedContent,
+    beforeSend ? messageId : undefined,
+    beforeSend
+  );
   // The per-PROCESS probes run once the servers are handed over: what this
   // subprocess supports, asked once per launch and never awaited. Shared with the
   // pump, which launches the same way and owes its session the same answers.
@@ -333,7 +351,10 @@ export async function* executeSdkQuery(
       });
 
       if (!pendingSdkPromise) {
-        pendingSdkPromise = sdkIterator.next().then((result) => ({ sdk: true as const, result }));
+        pendingSdkPromise = sdkIterator.next().then((result) => {
+          if (!result.done) observeClaudeFirstResponse(agentQuery, result.value);
+          return { sdk: true as const, result };
+        });
       }
 
       // An owed-delivery hold must not be able to wedge the turn: while stdin is

@@ -1,4 +1,7 @@
 /** Turn-scoped structural connector authority for Claude Code MCP tools. */
+import type { AgentRegistryPort } from '@dorkos/shared/agent-runtime';
+import { homeOf } from '@dorkos/shared/agent-facts';
+import { runtimeFacts } from '../agent-facts.js';
 import type { Query } from '@anthropic-ai/claude-agent-sdk';
 import type { AgentSession } from './agent-types.js';
 import { readClaudeToolTurn, type ClaudeToolLaunchSettings } from './tool-turn/live-tool-turn.js';
@@ -242,4 +245,33 @@ export function claudeConnectorTurn(
   });
   session.connectorTurn = context;
   return context;
+}
+
+/**
+ * The registered agent a session's connector tools act for, when this
+ * runtime has the connector boundary at all (DOR-2685).
+ *
+ * One answer for the per-turn connector context in {@link sendMessage} and
+ * for whether the in-session server lists the connector tools, so the two
+ * cannot disagree, and a stage that warms a process builds the same list as
+ * the turn after it.
+ *
+ * @param tools - The runtime's connector tools, when wired.
+ * @param agents - The runtime's registered agent reader.
+ * @param cwdKey - The folder the turn or stage runs in
+ * @param turnAgent - The agent a turn is dispatched as, when it names one
+ * @returns The agent's home and its registry entry, or `undefined`
+ */
+export function claudeConnectorAgentFor(
+  tools: ConnectorRuntimeTools | undefined,
+  agents: AgentRegistryPort | null,
+  cwdKey: string,
+  turnAgent?: string
+):
+  | { agentPath: string; meshAgent: NonNullable<ReturnType<AgentRegistryPort['getByPath']>> }
+  | undefined {
+  if (!tools) return undefined;
+  const agentPath = homeOf(runtimeFacts().home(cwdKey, turnAgent));
+  const meshAgent = agentPath ? agents?.getByPath(agentPath) : undefined;
+  return agentPath && meshAgent ? { agentPath, meshAgent } : undefined;
 }
