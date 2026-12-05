@@ -1,11 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { buildCodexOptions } from './fixtures/sdk-options.js';
 
 vi.mock('../../../core/config-manager.js', () => ({
   configManager: { get: () => ({ environment: { inherit: { codex: [] } } }) },
 }));
-const sdkUrl = import.meta.resolve('@openai/codex-sdk');
+// The child resolves the SDK from the server package, as the server does. Not
+// import.meta.resolve: Vite's module runner (6.4.5+) refuses it inside tests.
+const serverDir = fileURLToPath(new URL('../../../../../', import.meta.url));
 
 describe('installed Codex SDK child environment', () => {
   it('never falls back to ambient authority for a no-Connections/no-extraEnv launch', () => {
@@ -29,7 +32,7 @@ describe('installed Codex SDK child environment', () => {
           captured = { args, env: opts.env }; throw new Error('synthetic spawn intercepted');
         };
         syncBuiltinESMExports();
-        const { Codex } = await import(${JSON.stringify(sdkUrl)});
+        const { Codex } = await import('@openai/codex-sdk');
         try { await new Codex(options).startThread().run('synthetic'); } catch {}
         if (!captured) process.exit(2);
         process.stdout.write(JSON.stringify(captured));
@@ -37,6 +40,7 @@ describe('installed Codex SDK child environment', () => {
       const result = JSON.parse(
         execFileSync(process.execPath, ['--input-type=module', '-e', script], {
           input: JSON.stringify(options),
+          cwd: serverDir,
           encoding: 'utf8',
           timeout: 10_000,
           env: {

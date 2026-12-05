@@ -148,7 +148,9 @@ describe('CloudLinkManager', () => {
 
       expect(configManager.get('cloud')).toEqual({
         instanceToken: null,
-        instanceName: null,
+        // Kept, so linking again continues under the same name (DOR-4991).
+        instanceName: 'kai-mbp',
+        instanceNameChosen: false,
         linkedAccountLabel: null,
         previousLinkProof: OLD_PROOF,
         credits: { defaults: {}, offer: 'none', agents: [], linkedTo: null },

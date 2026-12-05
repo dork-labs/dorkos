@@ -112,11 +112,9 @@ import { CodexThreadMap, codexThreadMetadata, type CodexThreadRecord } from './t
 import { CODEX_CAPABILITIES } from './runtime-constants.js';
 import { hasPreparedSettingsMutation } from '../../core/runtime-seam/prepared-settings-write.js';
 import { updateCodexSessionSettings } from './sessions/session-settings.js';
-import {
-  createCodexTransport,
-  type CodexTransport,
-  type CodexTransportKind,
-} from './transport/index.js';
+import type { CodexTransport } from './transport/index.js';
+import { beginSetupWatch, buildTransport, type CodexExecutionOptions } from './transport/setup.js';
+import type { CreditsRelay } from '../../core/cloud/credits-relay.js';
 import { backgroundDoneEvent, nothingToSummarize } from './transport/app-server-transport.js';
 import { buildBackgroundUpdate, type BackgroundWake } from './app-server/background-work.js';
 import {
@@ -126,7 +124,6 @@ import {
   wakeContextOf,
   type CodexWakeContext,
 } from './app-server/background-wake.js';
-import type { CreditsRelay } from '../../core/cloud/credits-relay.js';
 import { CodexModelCatalog } from './model-catalog.js';
 import { dorkosToolsPosture } from '../shared/dorkos-mcp-injection.js';
 import { resolveCodexLaunchTools } from './mcp-server-config.js';
@@ -159,43 +156,8 @@ const MCP_STATUS_TTL_MS = 60_000;
  */
 const CONTEXT_USAGE_AT_REST_TIMEOUT_MS = 500;
 
-/** Constructor dependencies for {@link CodexRuntime} (composition root). */
-export interface CodexRuntimeOptions {
-  /** Durable sessionId ↔ threadId binding (backed by the `codex_threads` table). */
-  threadMap: CodexThreadMap;
-  /**
-   * How this runtime finds its `codex` binary. Defaults to the shared ladder
-   * ({@link resolveCodexBinaryPath}: configured `binaryPath` → SDK-vendored →
-   * provisioned → `PATH`), which is the SAME resolution the dependency check
-   * reports on, so the status card and the turn can never disagree. Injectable
-   * for tests; production passes nothing.
-   */
-  resolveBinary?: () => Promise<string | null>;
-  /** Account-aware model catalog; injectable so runtime tests never spawn app-server. */
-  modelCatalog?: Pick<CodexModelCatalog, 'getSupportedModels'>;
-  /**
-   * Fallback working directory for a turn that arrives with no cwd from any
-   * source (send opts, registry, persisted binding) — mirrors the Claude
-   * adapter's default. Guarantees every bound thread persists a real cwd, so
-   * a `codex_threads` row can never be minted cwd-less (DOR-202). Defaults to
-   * the server's resolved workspace root.
-   */
-  defaultCwd?: string;
-  /**
-   * Where images this runtime's turns produce are stored (the local store over
-   * the resolved data directory in production). Omitted, the runtime declares
-   * `mediaOutput: 'none'` and says so per image rather than dropping one
-   * quietly — see {@link CodexRuntime.getCapabilities}.
-   */
-  attachments?: SessionAttachmentStore;
-  /**
-   * How this runtime talks to Codex (`runtimes.codex.transport`, already
-   * resolved — `resolveCodexTransport`), or a ready transport (tests). Fixed
-   * for the runtime's life: capabilities are cached by clients, so a change
-   * takes effect at the next server start. Required, so no caller can fall
-   * back to a transport the product does not default to.
-   */
-  transport: CodexTransportKind | CodexTransport;
+/** Local execution inputs and the optional host credits port. */
+export interface CodexRuntimeOptions extends CodexExecutionOptions {
   /**
    * The loopback credits relay, when boot started one. Only the app-server
    * transport uses it: a credits thread's provider points at the relay, so the
@@ -212,6 +174,7 @@ export class CodexRuntime implements AgentRuntime {
 
   /** How turns reach Codex — see {@link CodexRuntimeOptions.transport}. */
   private readonly transport: CodexTransport;
+  private readonly watchSetup: CodexRuntimeOptions['watchSetup'];
   /** How this runtime finds its `codex` binary — see {@link CodexRuntimeOptions.resolveBinary}. */
   private readonly resolveBinary: () => Promise<string | null>;
   /** Models visible to the same binary and Codex account a real turn uses. */
@@ -289,7 +252,8 @@ export class CodexRuntime implements AgentRuntime {
     this.resolveBinary = options.resolveBinary ?? resolveCodexBinaryPath;
     this.modelCatalog =
       options.modelCatalog ?? new CodexModelCatalog({ resolveBinary: this.resolveBinary });
-    this.transport = this.buildTransport(options.transport, options.creditsRelay);
+    this.transport = buildTransport(options, () => this.connectorRuntimeTools);
+    this.watchSetup = options.watchSetup;
     // Capability-gated members exist only where the transport backs them, so a
     // runtime on exec keeps the shape it always had.
     if (this.transport.getSessionWarmth) {
@@ -427,17 +391,6 @@ export class CodexRuntime implements AgentRuntime {
   reapSession?: (sessionId: string) => Promise<void>;
   /** Nothing to settle; present only on a persistent transport. */
   settleOpenTurn?: (sessionId: string) => Promise<boolean>;
-
-  private buildTransport(
-    choice: CodexTransportKind | CodexTransport,
-    creditsRelay: (() => CreditsRelay | undefined) | undefined
-  ): CodexTransport {
-    if (typeof choice !== 'string') return choice;
-    return createCodexTransport(choice, {
-      connectorTools: () => this.connectorRuntimeTools,
-      ...(creditsRelay ? { creditsRelay } : {}),
-    });
-  }
 
   /** Stop every process this runtime's transport started (server shutdown). */
   async shutdown(): Promise<void> {
@@ -900,6 +853,7 @@ export class CodexRuntime implements AgentRuntime {
     let connectorBinding: OpenConnectorTurnResult | undefined;
     let connectorSupervisor: ConnectorTurnLeaseSupervisorHandle | undefined;
     let connectorRevokeReason: RevokeConnectorTurnReason = 'setup_failed';
+    let endWatch: (() => Promise<void>) | undefined;
     let connectorRuntimeFailed = false;
     try {
       let connectorTools: ConnectorRuntimeMcpInjection | null = null;
@@ -998,6 +952,20 @@ export class CodexRuntime implements AgentRuntime {
           : {}
       );
       connectorRevokeReason = 'runtime_failed';
+      if (origin === 'dispatched' && this.watchSetup && meshAgent && agentPath) {
+        const mode = () =>
+          this.activeTurns.get(sessionId) === controller &&
+          !controller.signal.aborted &&
+          this.identityPathFor(cwd, turnAgentOf(opts)) === agentPath &&
+          this.meshCore?.getByPath(agentPath)?.id === meshAgent.id
+            ? settings.permissionMode
+            : undefined;
+        endWatch = await beginSetupWatch(this.watchSetup, sessionId, agentPath, mode);
+        if (controller.signal.aborted) {
+          yield { type: 'done', data: { sessionId } };
+          return;
+        }
+      }
       const turnEvents = this.transport.runTurn({
         binary,
         sessionId,
@@ -1079,6 +1047,7 @@ export class CodexRuntime implements AgentRuntime {
       // Codex summarized the thread on its own mid-turn: the summary may have
       // dropped the identity it was told, so the next turn re-anchors it.
       if (sawCompaction) this.contextGate.forget(sessionId);
+      if (!completedTurn || !sawDone) endWatch = undefined;
       connectorRevokeReason = connectorRuntimeFailed ? 'runtime_failed' : 'turn_terminal';
     } finally {
       toolTurn.close();
@@ -1094,6 +1063,7 @@ export class CodexRuntime implements AgentRuntime {
         }
       } finally {
         this.creditsTurns.delete(controller);
+        if (connectorRevokeReason === 'turn_terminal' && endWatch) await endWatch();
         // Guard against clearing a NEWER turn's controller: this turn's entry
         // may already have been replaced if a second send raced in.
         if (this.activeTurns.get(sessionId) === controller) this.activeTurns.delete(sessionId);

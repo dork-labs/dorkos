@@ -23,6 +23,7 @@
   "cloud.credits.linkedTo": "null | string (default)",
   "cloud.credits.offer": "\"dismissed\" | \"none\" | \"pending\" (default)",
   "cloud.instanceName": "null | string (default)",
+  "cloud.instanceNameChosen": "boolean (default)",
   "cloud.instanceToken": "null | string (default)",
   "cloud.linkedAccountLabel": "null | string (default)",
   "cloud.previousLinkProof": "null | string (default)",

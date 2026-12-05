@@ -6,10 +6,10 @@
  * This module is the **single source of truth for event names and their exact
  * property shapes**. No event name lives anywhere else in the app: the server
  * usage-reporter builds events against these schemas, and the owned-ingest route
- * at `apps/site/src/app/api/telemetry/events/route.ts` mirrors this catalog with
- * a route-local copy (per ADR-0235 the site keeps route-local schemas rather
- * than importing `@dorkos/shared`) — the two carry cross-reference comments so a
- * reviewer catches drift.
+ * at `apps/site/src/app/api/telemetry/events/route.ts` validates with these same
+ * schemas, so the two sides cannot drift (DOR-5001). Every event here also has an
+ * entry in the telemetry registry (`./telemetry-registry`), which says who owns
+ * it, why it is collected, and what the public /telemetry page shows.
  *
  * Design rules, enforced here:
  *   - Event names are snake_case `[object]_[verb]` (`app_started`,
@@ -88,9 +88,9 @@ export const INSTALL_REF_UTM_PATTERN = /^[a-z0-9_-]{1,32}$/;
  */
 export const FirstRunCompletedProperties = z
   .object({
-    installRef: z.string().regex(INSTALL_REF_TOKEN_PATTERN).optional(),
-    utmSource: z.string().regex(INSTALL_REF_UTM_PATTERN).optional(),
-    utmCampaign: z.string().regex(INSTALL_REF_UTM_PATTERN).optional(),
+    installRef: z.string().regex(INSTALL_REF_TOKEN_PATTERN).length(12).optional(),
+    utmSource: z.string().regex(INSTALL_REF_UTM_PATTERN).max(32).optional(),
+    utmCampaign: z.string().regex(INSTALL_REF_UTM_PATTERN).max(32).optional(),
   })
   .strict();
 
@@ -107,9 +107,9 @@ export const InstanceActiveProperties = z.object({}).strict();
  * ISO-8601 instant captured when the event occurred; `dorkosVersion` is the
  * emitting build.
  */
-const envelopeFields = {
-  distinctId: z.string().uuid(),
-  timestamp: z.string().datetime(),
+export const TELEMETRY_ENVELOPE_FIELDS = {
+  distinctId: z.string().uuid().max(MAX_STRING_LEN),
+  timestamp: z.string().datetime().max(MAX_STRING_LEN),
   dorkosVersion: z.string().min(1).max(MAX_STRING_LEN),
 };
 
@@ -135,28 +135,28 @@ export const TelemetryEventSchema = z.discriminatedUnion('event', [
     .object({
       event: z.literal('app_started'),
       properties: AppStartedProperties.extend(sendTimeUsageFields).strict(),
-      ...envelopeFields,
+      ...TELEMETRY_ENVELOPE_FIELDS,
     })
     .strict(),
   z
     .object({
       event: z.literal('session_created'),
       properties: SessionCreatedProperties.extend(sendTimeUsageFields).strict(),
-      ...envelopeFields,
+      ...TELEMETRY_ENVELOPE_FIELDS,
     })
     .strict(),
   z
     .object({
       event: z.literal('first_run_completed'),
       properties: FirstRunCompletedProperties.extend(sendTimeUsageFields).strict(),
-      ...envelopeFields,
+      ...TELEMETRY_ENVELOPE_FIELDS,
     })
     .strict(),
   z
     .object({
       event: z.literal('instance_active'),
       properties: InstanceActiveProperties.extend(sendTimeUsageFields).strict(),
-      ...envelopeFields,
+      ...TELEMETRY_ENVELOPE_FIELDS,
     })
     .strict(),
 ]);
@@ -225,8 +225,7 @@ export type TelemetryEventInput = z.infer<typeof TelemetryEventInputSchema>;
 // These events still ride the SAME owned ingest (`/api/telemetry/events`); they
 // simply reach it through their own path (Transport.sendFeedback → server
 // feedback-reporter, or the site form posting from the browser) rather than the
-// buffered usage-reporter. The ingest's route-local mirror carries a matching
-// delimited section.
+// buffered usage-reporter. The ingest validates them with these same schemas.
 
 /**
  * Maximum length of a feedback `message`. Generous (a few paragraphs) because
@@ -533,7 +532,7 @@ export const FEEDBACK_EVENT_NAMES = ['feedback_submitted', 'feature_requested'] 
 export type FeedbackEventName = (typeof FEEDBACK_EVENT_NAMES)[number];
 
 /**
- * The feedback event envelope. Lighter than the usage {@link envelopeFields} on
+ * The feedback event envelope. Lighter than the usage {@link TELEMETRY_ENVELOPE_FIELDS} on
  * purpose: `dorkosVersion` lives in `properties` (optional — the site has none),
  * and `distinctId` is a lenient pseudonymous id rather than a strict install
  * UUID, because the site form uses PostHog's own distinct id (or a random UUID)
@@ -868,6 +867,13 @@ const MAX_FRAME_STRING_LEN = 1024;
 const MAX_STACK_FRAMES = 200;
 
 /**
+ * What an exception's `type` may be: an error class name such as `TypeError`,
+ * up to 128 characters. The sender sends `Error` for any other name, so a
+ * name a caller filled with a path or a message never leaves (DOR-5001).
+ */
+export const EXCEPTION_TYPE_PATTERN = /^[A-Za-z_$][A-Za-z0-9_$]{0,127}$/;
+
+/**
  * One scrubbed stack frame in PostHog's `raw` stacktrace shape: structural
  * location only — never source lines, never locals, never an absolute path. The
  * scrubber in `error-report.ts` guarantees `filename` is repo-relative.
@@ -890,10 +896,10 @@ const ExceptionStackFrameSchema = z
 /** One exception in `$exception_list`: type + (always-empty) value + a raw stacktrace. */
 const ExceptionValueSchema = z
   .object({
-    /** The scrubbed error type (e.g. `TypeError`). */
-    type: z.string().max(MAX_FRAME_STRING_LEN),
+    /** The error class name (e.g. `TypeError`); see {@link EXCEPTION_TYPE_PATTERN}. */
+    type: z.string().regex(EXCEPTION_TYPE_PATTERN).max(128),
     /** Always the empty string — the raw message is never sent (see buildErrorEvent). */
-    value: z.string().max(MAX_STRING_LEN),
+    value: z.literal(''),
     /** PostHog exception mechanism metadata. */
     mechanism: z.object({ handled: z.boolean(), synthetic: z.boolean() }).strict(),
     /** The raw (pre-scrubbed, no source-map) stacktrace. */
@@ -929,16 +935,16 @@ export type ExceptionEventProperties = z.infer<typeof ExceptionEventPropertiesSc
 
 /**
  * A single fully-enveloped `$exception` event — the crash-report wire shape.
- * Shares {@link envelopeFields} (`distinctId`/`timestamp`/`dorkosVersion`) with
+ * Shares {@link TELEMETRY_ENVELOPE_FIELDS} (`distinctId`/`timestamp`/`dorkosVersion`) with
  * the usage events, so it POSTs to the same `/api/telemetry/events` batch
- * endpoint; the site route validates it against a route-local mirror of this
+ * endpoint; the site route validates it against this same
  * schema and forwards it to PostHog Error Tracking.
  */
 export const ExceptionEventSchema = z
   .object({
     event: z.literal('$exception'),
     properties: ExceptionEventPropertiesSchema,
-    ...envelopeFields,
+    ...TELEMETRY_ENVELOPE_FIELDS,
   })
   .strict();
 
@@ -970,6 +976,12 @@ export type ExceptionEvent = z.infer<typeof ExceptionEventSchema>;
 // ===========================================================================
 
 /**
+ * The runtime ids an `$ai_generation` event may name as `$ai_provider`. A turn
+ * from any other runtime (the test runtime, say) is dropped, never sent.
+ */
+export const AI_PROVIDER_RUNTIMES = ['claude-code', 'codex', 'opencode', 'doe'] as const;
+
+/**
  * Strict allowlist of a `$ai_generation` event's properties — metadata only.
  * Every field is a model name, a coarse provider id, a token count, a duration,
  * or a cost; there is NO key a prompt, a path, or any content could ride on.
@@ -979,7 +991,7 @@ export type ExceptionEvent = z.infer<typeof ExceptionEventSchema>;
  * built-in dashboards (Users / Traces / Costs) render without extra mapping:
  *   - `$ai_trace_id`: an ephemeral, random per-turn UUID (opaque correlation id,
  *     never derived from content). PostHog requires it on every AI event.
- *   - `$ai_provider`: the DorkOS runtime id (`claude-code` | `codex` | `opencode`).
+ *   - `$ai_provider`: the DorkOS runtime id, one of {@link AI_PROVIDER_RUNTIMES}.
  *   - `$ai_model`: the answering model, when the runtime reports one.
  *   - `$ai_input_tokens` / `$ai_output_tokens`: turn totals, when known.
  *   - `$ai_latency`: wall-clock turn duration in SECONDS (PostHog's unit).
@@ -989,8 +1001,10 @@ export type ExceptionEvent = z.infer<typeof ExceptionEventSchema>;
  */
 export const AiGenerationEventPropertiesSchema = z
   .object({
-    $ai_trace_id: z.string().uuid(),
-    $ai_provider: z.string().min(1).max(MAX_STRING_LEN),
+    $ai_trace_id: z.string().uuid().max(MAX_STRING_LEN),
+    $ai_provider: z.enum(AI_PROVIDER_RUNTIMES),
+    // The one free string here: whatever model id the runtime reports, capped
+    // at 64 characters. Allowed because AI run summaries are a separate opt-in.
     $ai_model: z.string().min(1).max(MAX_STRING_LEN).optional(),
     $ai_input_tokens: z.number().int().min(0).optional(),
     $ai_output_tokens: z.number().int().min(0).optional(),
@@ -1005,16 +1019,16 @@ export type AiGenerationEventProperties = z.infer<typeof AiGenerationEventProper
 
 /**
  * A single fully-enveloped `$ai_generation` event — the AI-run-metadata wire
- * shape. Shares {@link envelopeFields} (`distinctId`/`timestamp`/`dorkosVersion`)
+ * shape. Shares {@link TELEMETRY_ENVELOPE_FIELDS} (`distinctId`/`timestamp`/`dorkosVersion`)
  * with the usage events, so it POSTs to the same `/api/telemetry/events` batch
- * endpoint; the site route validates it against a route-local mirror of this
+ * endpoint; the site route validates it against this same
  * schema and forwards it to PostHog's LLM analytics.
  */
 export const AiGenerationEventSchema = z
   .object({
     event: z.literal('$ai_generation'),
     properties: AiGenerationEventPropertiesSchema,
-    ...envelopeFields,
+    ...TELEMETRY_ENVELOPE_FIELDS,
   })
   .strict();
 

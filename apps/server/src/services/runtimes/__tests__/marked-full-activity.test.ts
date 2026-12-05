@@ -3,6 +3,7 @@ import type { MessageOpts } from '@dorkos/shared/agent-runtime';
 import { noopLogger } from '@dorkos/shared/logger';
 import { CARRIED_OUTSIDER_LEVEL } from '@dorkos/shared/permission-semantics';
 import { sessionPath } from '@dorkos/shared/session-link';
+import { isBlockingInteractionEventType } from '@dorkos/shared/session-stream';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { z } from 'zod';
@@ -24,10 +25,21 @@ import {
   setMarkedFullActivity,
 } from '../../core/turn-power/full-autonomy.js';
 import { resetLiveOutsiderTurns } from '../../core/turn-power/live-outsider-turns.js';
+import { marksOf } from '../../core/turn-power/turn-levels.js';
 import { toolTurnFixture as codexFixture } from '../codex/__tests__/tool-turn/fixture.js';
+import {
+  assistantMessage,
+  messageUpdated,
+  partUpdated,
+  textPart,
+} from '../opencode/__tests__/opencode-sse-fixtures.js';
 import { toolTurnFixture as openCodeFixture } from '../opencode/__tests__/tool-turn/fixture.js';
 
 type Fixture = Awaited<ReturnType<typeof codexFixture | typeof openCodeFixture>>;
+const ADAPTERS = [
+  ['Codex', codexFixture],
+  ['OpenCode', openCodeFixture],
+] as const;
 const CHAT = 's1';
 const ACTION = 'connectors.execute_write';
 
@@ -40,15 +52,16 @@ afterEach(() => {
 });
 
 /** Keep the scripted edge open while the registered adapter's actual binding can be observed. */
-function start(fixture: Fixture, permissionCeiling: NonNullable<MessageOpts['permissionCeiling']>) {
+function start(fixture: Fixture, permissionCeiling?: MessageOpts['permissionCeiling']) {
   const readyIndex = fixture.opens.mock.calls.length;
-  let release!: () => void;
-  const released = new Promise<void>((resolve) => {
+  let release!: (reply: string | undefined) => void;
+  const released = new Promise<string | undefined>((resolve) => {
     release = resolve;
   });
   if ('server' in fixture) {
     fixture.server.nextTurn(async (turn) => {
-      await released;
+      const reply = await released;
+      if (reply) turn.agentMessage(reply);
       turn.complete();
     });
   }
@@ -56,7 +69,7 @@ function start(fixture: Fixture, permissionCeiling: NonNullable<MessageOpts['per
   const stream = fixture.sessions.get(fixture.runtime.type).sendMessage(CHAT, 'Draft fixture', {
     cwd: fixture.desk,
     forAgent: fixture.home,
-    permissionCeiling,
+    ...(permissionCeiling ? { permissionCeiling } : {}),
   });
   const finished = (async () => {
     for await (const event of stream) events.push(event);
@@ -84,19 +97,62 @@ function start(fixture: Fixture, permissionCeiling: NonNullable<MessageOpts['per
         }),
       ]);
     },
-    async finish() {
-      release();
-      if ('sidecar' in fixture && fixture.sidecar.client.session.create.mock.calls.length > 0)
+    async finish(reply?: string) {
+      release(reply);
+      if ('sidecar' in fixture && fixture.sidecar.client.session.create.mock.calls.length > 0) {
+        if (reply) {
+          const id = await fixture.nativeId();
+          fixture.sidecar.emit(messageUpdated(assistantMessage(id)));
+          fixture.sidecar.emit(partUpdated(textPart(id, 'part_text', reply)));
+        }
         await fixture.finish();
+      }
       await finished;
     },
   };
 }
 
-it.each([
-  ['Codex', codexFixture],
-  ['OpenCode', openCodeFixture],
-] as const)(
+it.each(ADAPTERS)(
+  '%s keeps saved Full on an ordinary text turn without a mode override',
+  async (_, make) => {
+    const fixture = await make();
+    onTestFinished(() => fixture.close());
+    fixture.runtime.ensureSession(CHAT, { cwd: fixture.desk, permissionMode: 'default' });
+    await fixture.runtime.updateSession(CHAT, { permissionMode: 'bypassPermissions' });
+    const turn = start(fixture);
+    try {
+      const live = await turn.current();
+      expect(marksOf(CHAT, fixture.home)).toEqual({});
+      expect(live.facts).toMatchObject({
+        effectiveMode: 'bypassPermissions',
+        chosenMode: 'bypassPermissions',
+      });
+    } finally {
+      await turn.finish('Ready.');
+    }
+    expect(turn.events).toContainEqual({ type: 'text_delta', data: { text: 'Ready.' } });
+    if ('server' in fixture)
+      expect(turn.events).toContainEqual({
+        type: 'session_status',
+        data: expect.objectContaining({ terminalReason: 'completed' }),
+      });
+    expect(turn.events.filter(({ type }) => type === 'done')).toEqual([
+      { type: 'done', data: { sessionId: CHAT } },
+    ]);
+    expect(
+      turn.events.filter(
+        ({ type }) =>
+          isBlockingInteractionEventType(type) ||
+          type === 'capability_approval_required' ||
+          type === 'error'
+      )
+    ).toEqual([]);
+    expect(new ApprovalService(fixture.db).listPending()).toEqual([]);
+    expect(fixture.sessions.storedPermissionModeOf(CHAT)).toBe('bypassPermissions');
+  }
+);
+
+it.each(ADAPTERS)(
   '%s records an unasked marked Full action and keeps an owner-bound ask',
   async (_, make) => {
     const fixture = await make();

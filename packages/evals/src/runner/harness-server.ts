@@ -28,6 +28,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import net, { type AddressInfo } from 'node:net';
 import { createServer, type Server } from 'node:http';
 import { bootInProcessTestServer } from '@dorkos/server/harness-boot';
+import { ServerBootCleanupError } from './eval-server.js';
 import type { IsolationLauncher, ServerExit } from './isolation/index.js';
 import { ChildProcessLauncher } from './isolation/index.js';
 import { buildOpenCodeSandboxConfig, writeSandboxConfig } from './opencode-sandbox.js';
@@ -356,9 +357,8 @@ async function configureOpenCodeSandbox(opts: StartChildProcessServerOptions): P
  * a {@link HarnessServer} — the credentialed tier (`claude-code-cheap` /
  * `real-provider`). Allocates a free port, launches the server through the
  * {@link IsolationLauncher} (default: a Node child process), and polls
- * `/api/health` until ready. `dispose()` kills the launched server (and its
- * descendant runtime binaries) and frees the port EVEN if the boot never became
- * healthy — the launch is torn down on the health-timeout / crash path too.
+ * `/api/health` until ready. Disposal and failed startup both await the
+ * launcher's stop. The child-process launcher confirms only direct server exit.
  *
  * @param opts - Sandbox, credentials, model, launcher; see
  *   {@link StartChildProcessServerOptions}.
@@ -408,7 +408,11 @@ export async function startChildProcessServer(
   } catch (err) {
     // A server that never became healthy must still be torn down — otherwise a
     // half-booted process (and its port) leaks past the failed boot.
-    await launched.kill();
+    try {
+      await launched.kill();
+    } catch (stopError) {
+      throw new ServerBootCleanupError(err, stopError);
+    }
     opts.signal?.throwIfAborted();
     throw err;
   }

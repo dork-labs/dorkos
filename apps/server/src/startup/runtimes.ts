@@ -15,6 +15,7 @@ import { registerComputerRuntime } from './computers.js';
 import { composeOpenCodeSidecarOwnership } from './runtimes/opencode-sidecar.js';
 import { openCodeHelperTools } from './runtimes/opencode-helper-tools.js';
 import { watchOpenCodeSetup } from './runtimes/opencode-setup.js';
+import { watchCodexSetup } from './runtimes/codex-setup.js';
 import { setLiveTaskProbe } from '../services/session/projector/running-tasks.js';
 import type { AgentRuntimeLike } from '@dorkos/relay';
 import type { Db } from '@dorkos/db';
@@ -249,6 +250,7 @@ export async function registerRuntimes(deps: RuntimeStartupDeps): Promise<Regist
         () =>
           registerCodex(db, {
             attachments: sessionAttachmentStore,
+            watchSetup: watchCodexSetup,
             // The transport remains fixed for this server boot.
             transport: resolveCodexTransport(codexConfig.transport),
             creditsRelay: () => deps.currentCreditsRelay() ?? undefined,

@@ -223,9 +223,9 @@ export function mountSessionSettingsPatch(
       }
     })();
     if (!updated.updated) return sessionNotFound(c);
-    if (!roomSeat) notePersonMode(sessionId, requestedMode);
-
     if (!firstWriteSource) {
+      // Prepared writes already commit the explicit stop with the settings patch.
+      notePersonMode(sessionId, requestedMode);
       const outside = await boundaryRefusal(cwd, { allowDorkHome: true });
       if (outside) return sendProblem(c, outside);
     }

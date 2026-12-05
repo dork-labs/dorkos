@@ -28,11 +28,11 @@
 
 import { siteUrl } from '@dorkos/shared/links';
 import {
-  TelemetryEventSchema,
   TelemetryEventInputSchema,
   type TelemetryEvent,
   type TelemetryEventInput,
 } from '@dorkos/shared/telemetry-events';
+import { checkTelemetryPayload } from '@dorkos/shared/telemetry-registry';
 
 import { getOrCreateInstanceId } from '../../lib/instance-id.js';
 import { logger } from '../../lib/logger.js';
@@ -268,8 +268,11 @@ export async function flushUsageEvents(): Promise<void> {
         timestamp: item.timestamp,
         dorkosVersion: s.dorkosVersion,
       };
-      const parsed = TelemetryEventSchema.safeParse(candidate);
-      if (parsed.success) events.push(parsed.data);
+      // The registry check (DOR-5001): a strict parse against this event's
+      // entry; what it parsed is what is sent. A failure is dropped and
+      // counted, never sent.
+      const checked = checkTelemetryPayload(candidate.event, candidate);
+      if (checked) events.push(checked);
     }
     if (events.length === 0) return;
 
