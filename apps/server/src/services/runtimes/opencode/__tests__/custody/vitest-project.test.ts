@@ -67,20 +67,40 @@ function writeWorkerProof(name: string, data: Record<string, number | string>) {
   renameSync(path + '.part', path + '.json');
 }
 
+async function reacquire<T>(acquire: () => Promise<T>, deadline: number) {
+  for (;;) {
+    try {
+      return await acquire();
+    } catch (error) {
+      // The main keeps the name busy until it has joined the disconnected endpoint.
+      if (
+        !(error instanceof Error) ||
+        error.message !== 'OpenCode custody request refused (busy)' ||
+        Date.now() >= deadline
+      )
+        throw error;
+    }
+  }
+}
+
 it.runIf(windowsProof !== undefined)(
   'opens a separate disposable owner channel through the stock Windows Vitest broker',
   { timeout: 40_000 },
   async ({ signal }) => {
     if (!windowsProof) throw new Error('Expected a selected Windows Vitest custody proof');
     const deadline = Date.now() + 15_000;
-    const worker = await acquireWorkerCustody({
-      admitted: true,
-      provided: inject('openCodeCustody'),
-      signal,
-      deadline,
-      loadInboxes: () => loadWindowsVitestProofInboxes(windowsProof),
-      connect: (reply, owner) => connectWindowsVitestProofWorker(windowsProof, reply, owner),
-    });
+    const scopeId = randomBytes(16).toString('hex');
+    const acquire = () =>
+      acquireWorkerCustody({
+        admitted: true,
+        provided: inject('openCodeCustody'),
+        scopeId,
+        signal,
+        deadline,
+        loadInboxes: () => loadWindowsVitestProofInboxes(windowsProof),
+        connect: (reply, owner) => connectWindowsVitestProofWorker(windowsProof, reply, owner),
+      });
+    const worker = await acquire();
     const identity = { pid: process.pid, parentPid: process.ppid };
     const hold = windowsProof.holdWorkerMs;
     try {
@@ -99,6 +119,16 @@ it.runIf(windowsProof !== undefined)(
       }
       // The observer sees scope EOF even before request cancellation can retire the main.
       await worker.channel.close();
+      if (hold === undefined) {
+        // Reuse the same scope before worker.close() can send its cancellation.
+        const second = await reacquire(acquire, deadline);
+        try {
+          expect(second.channel.endpointId).not.toBe(worker.channel.endpointId);
+          await second.channel.close();
+        } finally {
+          await second.close();
+        }
+      }
     } finally {
       await worker.close();
       if (hold !== undefined)
@@ -134,28 +164,12 @@ it.runIf(canOpenScope)(
         },
       });
 
-    async function reacquire() {
-      for (;;) {
-        try {
-          return await acquire();
-        } catch (error) {
-          // The main keeps the name busy until it has joined the disconnected guardian.
-          if (
-            !(error instanceof Error) ||
-            error.message !== 'OpenCode custody request refused (busy)' ||
-            Date.now() >= deadline
-          )
-            throw error;
-        }
-      }
-    }
-
     const first = await acquire();
     try {
       expect((await stat(first.channel.socket)).isSocket()).toBe(true);
       // Only close the channel. Cancelling the request here would also release the scope.
       first.channel.close();
-      const second = await reacquire();
+      const second = await reacquire(acquire, deadline);
       try {
         expect(second.channel.socket).not.toBe(first.channel.socket);
         expect((await stat(second.channel.socket)).isSocket()).toBe(true);

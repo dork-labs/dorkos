@@ -119,15 +119,29 @@ function checkPass(report, testName) {
 
 function connectedOwners(events, mainPid) {
   const [main, scope] = events;
-  assert.equal(main?.kind, 'connected');
-  assert.equal(main?.role, 'main');
-  assert.equal(main.pid, mainPid);
-  assert.equal(scope?.kind, 'connected');
-  assert.equal(scope?.role, 'scope');
-  assert.equal(scope.parentPid, main.pid);
+  assert.partialDeepStrictEqual(main, { kind: 'connected', role: 'main', pid: mainPid });
+  assert.partialDeepStrictEqual(scope, { kind: 'connected', role: 'scope', parentPid: mainPid });
   assert.notEqual(scope.pid, main.pid);
   assert.equal(scope.endpointId, main.endpointId);
   return { main, scope };
+}
+
+/** Check both exact owners and their close order for every admitted endpoint. */
+export function checkOwnerEvents(mode, events, mainPid) {
+  assert.equal(events.length, { declined: 0, main: 4, scope: 8 }[mode]);
+  for (let i = 0; i < events.length; i += 4) {
+    const { main, scope } = connectedOwners(events.slice(i), mainPid);
+    if (i > 0) {
+      sameWorker(scope, events[1]);
+      assert.notEqual(main.endpointId, events[0].endpointId);
+    }
+    const order = mode === 'main' ? [main, scope] : [scope, main];
+    for (const [step, { role, pid, endpointId }] of order.entries()) {
+      const close = events[i + 2 + step];
+      assert.partialDeepStrictEqual(close, { kind: 'closed', role, pid, endpointId });
+    }
+    if (mode === 'scope') assert.equal(events[i + 2].mainAlive, true);
+  }
 }
 
 /** Recognize the two exact stock root configuration failures seen on Windows ia32. */
@@ -384,23 +398,7 @@ export async function runOwnerCase({
       assert.deepEqual(result, { code: 0, signal: null });
       checkPass(await receipt(root, 'vitest-report.json'), testName);
     }
-    const sequence = events.map(({ kind, role }) => `${kind}:${role}`);
-    if (mode === 'declined') {
-      assert.deepEqual(sequence, []);
-    } else {
-      const { main, scope } = connectedOwners(events, runner.child.pid);
-      const [, , firstClose, secondClose] = events;
-      assert.ok(events.every((fact) => fact.endpointId === main.endpointId));
-      assert.deepEqual(
-        sequence,
-        mode === 'main'
-          ? ['connected:main', 'connected:scope', 'closed:main', 'closed:scope']
-          : ['connected:main', 'connected:scope', 'closed:scope', 'closed:main']
-      );
-      assert.equal(firstClose.pid, mode === 'main' ? main.pid : scope.pid);
-      assert.equal(secondClose.pid, mode === 'main' ? scope.pid : main.pid);
-      if (mode === 'scope') assert.equal(firstClose.mainAlive, true);
-    }
+    checkOwnerEvents(mode, events, runner.child.pid);
     completed = true;
     return { ...observation, status: 'passed' };
   } catch (error) {
