@@ -185,7 +185,7 @@ describe('OpenCode adapter cold listing', () => {
       expect(published).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();
-      await events.return();
+      await events.return?.();
     }
   });
 
