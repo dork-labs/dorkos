@@ -34,6 +34,7 @@ import type { SessionOriginResolvers } from '../session/origin/session-origin-ov
 import type { SpaceTurnPort } from '../runs/index.js';
 import { createReportsToChain, OWNER_FALLBACK_ACCOUNT_ID } from './reports-to.js';
 import { HeartbeatStore } from './heartbeat-store.js';
+import type { CheckFreshBeatChat } from './beat-birth.js';
 import { RaiseStore } from './raises/raise-store.js';
 import { queueManagerChange } from './raises/report-beat.js';
 import { BeatOutbox } from './outbox.js';
@@ -70,6 +71,8 @@ import {
 
 /** What the composition root hands over. */
 export interface HeartbeatsWiringDeps extends DeliveryDeps {
+  /** Enabled only when the local first binding can re-read the beat. */
+  checkFreshChat?: CheckFreshBeatChat;
   /** The session list's origin overlays, which gain the chat list's Heartbeat label. */
   origins: SessionOriginResolvers;
   /** Mesh, once it runs. */
@@ -178,7 +181,7 @@ export function startHeartbeats(deps: HeartbeatsWiringDeps): HeartbeatsHandle {
   const port = deps.turnPort();
   if (!port) throw new Error('Startup: the run record is not installed before startHeartbeats().');
   const { db } = deps;
-  const store = new HeartbeatStore(db);
+  const store = new HeartbeatStore(db, deps.checkFreshChat);
   // A beat never counts as an agent's ordinary chat for lifting a file cap (DOR-3703).
   setBeatSessionSource((agentId) => store.beatSessionIds(agentId));
   // And a beat is a scheduled run in a task's run lineage (DOR-3703, MB2).

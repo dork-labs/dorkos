@@ -17,6 +17,7 @@ import {
   type SessionBirthWriteContext,
 } from '../../core/runtime-seam/session-birth-write.js';
 import type { FreshDmBirth } from '../../conversations/chat-messages/sending/chat-message-birth.js';
+import type { AgentRunBirth } from '../../core/runtime-seam/run-birth-source.js';
 import { getChatLinkStore } from '../fleet/chat-link-store.js';
 import { recordedAgentOf } from './session-tool-warnings.js';
 import {
@@ -179,9 +180,12 @@ export type TodoLaunchSource =
   | { todo: Extract<SessionBirthWriteContext, { kind: 'todo-turn' }> }
   | { assertRetainedTodo: (id: string, runtime: string, agentPath: string | undefined) => void };
 
-/** Computer-owned extension and to-do receipts never arrive as chat-box input. */
+/** Computer-owned start receipts never pass as chat-box input. */
 export type LaunchBirthSource =
-  ChatBirthSource | TodoLaunchSource | { extensionStart: ExtensionStartBindingBirth };
+  | ChatBirthSource
+  | TodoLaunchSource
+  | { extensionStart: ExtensionStartBindingBirth }
+  | { agentRun: AgentRunBirth };
 
 /** The room seat a first-write source opens, or nothing when it is a person's chat. */
 export function roomSeatOf(
@@ -264,6 +268,16 @@ export function launchBindingSourceArgs(
     if (freshDmBirth || place.session.bound || source.extensionStart.sessionId !== sessionId)
       throw new SessionBirthWriteError('source');
     return [source.extensionStart];
+  }
+  if (source && 'agentRun' in source) {
+    if (
+      freshDmBirth ||
+      place.session.bound ||
+      sessionId !== source.agentRun.sessionId ||
+      verifiedAgentPath !== source.agentRun.agentPath
+    )
+      throw new SessionBirthWriteError('source');
+    return [source.agentRun];
   }
   if (source && 'assertRetainedTodo' in source) {
     if (freshDmBirth || !place.session.bound) throw new SessionBirthWriteError('source');

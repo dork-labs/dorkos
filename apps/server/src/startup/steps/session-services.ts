@@ -1,9 +1,6 @@
 /**
- * Session-side services built before any runtime can start a turn: who started
- * a chat, chat messaging, to-dos, the permission observer and gate, the
- * notification pipeline and escalation, and the session watchers.
- *
- * Moved out of `index.ts` unchanged; it runs at the same point in `start()`.
+ * Start chat, to-do, permission, notification and session services before
+ * any runtime can take a turn.
  *
  * @module startup/steps/session-services
  */
@@ -121,6 +118,7 @@ import { getChatLinkStore } from '../../services/session/fleet/chat-link-store.j
 import { followMovedChat } from '../../services/session/turn-port/follow-moved-chat.js';
 import { recordChatAccountOut } from '../../services/session/turn-port/chat-account-out.js';
 import { outAccountOf } from '../accounts/out-account.js';
+import { localBirthGuard, pendingAgentRunBirth } from '../computers/agent-run-starts.js';
 import { describeSessionFor } from '../../services/extensions/agent-send/agent-send-defaults.js';
 import { isChatSendable } from '../../services/conversations/chat-messages/chat-target.js';
 import { localExtensionDestination } from '../computers/extension-starts.js';
@@ -173,6 +171,7 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
       extensionStart: localExtensionDestination(db),
       meshCore: () => refs.meshCore,
       roomSessionPlace: () => refs.roomSessionPlacePort,
+      agentRunBirth: (request, home) => pendingAgentRunBirth(db, request, home),
       todoLaunch,
       // A room's turn launches on its own path (T10): the registry and the runtime ladder.
       roomLaunch: {
@@ -215,7 +214,7 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
   // since it starts later. Started once the runtimes are registered.
   setAgentSendService(
     new AgentSendService({
-      store: new AgentSendStore(db),
+      store: new AgentSendStore(db, undefined, localBirthGuard()),
       extensionName: (id) => refs.extensionManager?.get(id)?.manifest.name ?? id,
       meshCore: () => refs.meshCore,
       // Wired later in boot; read at call time, like Mesh.

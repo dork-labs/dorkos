@@ -6,21 +6,7 @@
  *
  * @module services/heartbeats/heartbeat-store
  */
-import {
-  and,
-  asc,
-  desc,
-  eq,
-  gt,
-  inArray,
-  isNotNull,
-  isNull,
-  lt,
-  lte,
-  ne,
-  or,
-  sql,
-} from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import {
   heartbeatBeats,
   heartbeatOutbox,
@@ -32,6 +18,8 @@ import {
   type HeartbeatStateRow,
 } from '@dorkos/db';
 import { REPORT_KEY_PREFIX } from './raises/raise-store.js';
+import { reserveBeatChat, type CheckFreshBeatChat } from './beat-birth.js';
+import type { BeatChat } from './beat-chat.js';
 
 /** A patch to one agent's state row. */
 export type HeartbeatStatePatch = Partial<Omit<HeartbeatStateRow, 'agentId'>>;
@@ -99,8 +87,12 @@ export class HeartbeatStore {
    * Build the store over a database.
    *
    * @param db - The server's database.
+   * @param checkFreshChat - Supplied only when this computer owns the first binding.
    */
-  constructor(private readonly db: Db) {}
+  constructor(
+    private readonly db: Db,
+    private readonly checkFreshChat?: CheckFreshBeatChat
+  ) {}
 
   /**
    * One agent's state row, or undefined before its first beat.
@@ -158,6 +150,15 @@ export class HeartbeatStore {
       .set({ turnSessionId: sessionId })
       .where(eq(heartbeatBeats.id, id))
       .run();
+  }
+
+  /** Record the selected chat before launch, reserving birth only for a new day or account seat. */
+  attachBeatChat(id: string, chat: BeatChat): { sessionId: string; startKey?: string } {
+    const { sessionId } = chat;
+    if (chat.isNew && this.checkFreshChat)
+      return { sessionId, startKey: reserveBeatChat(this.db, id, chat, this.checkFreshChat) };
+    this.setBeatChat(id, sessionId);
+    return { sessionId };
   }
 
   /**
