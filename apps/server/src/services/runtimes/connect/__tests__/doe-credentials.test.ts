@@ -160,3 +160,23 @@ for (const section of ['providers', 'runtimes'] as const) {
     expect(recordAudit).not.toHaveBeenCalled();
   });
 }
+
+it('keeps named keys separate even on the same endpoint and refuses reserved or duplicate names', async () => {
+  const { config, state, store } = fixture();
+  const put = vi.fn(async (name: string) => 'file:' + name);
+  const save = (profileId?: string) =>
+    storeDoeCredential(inference, 'sample-key', {
+      config,
+      store: { ...store, put },
+      profileId,
+    });
+  const initial = await save();
+  const named = await save('north');
+  expect(named.credentialRef).not.toBe(initial.credentialRef);
+  await expect(save('north')).rejects.toThrow('already in use');
+  for (const id of ['main', 'default', 'dorkos-credits', 'North']) {
+    await expect(save(id)).rejects.toThrow('another account name');
+  }
+  expect(state.runtimes.doe).toMatchObject({ inference: initial, profiles: { north: named } });
+  expect(Object.values(state.providers)).toEqual([initial.credentialRef]);
+});

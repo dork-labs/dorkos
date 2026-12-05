@@ -47,6 +47,7 @@ import type {
   AccountNotAllowedError,
   LaunchAccountResolution,
 } from '../../core/usage/account-eligibility.js';
+import { bindWithProfile } from './launch-account.js';
 import { agentPause } from '../../mesh/pause/agent-pause.js';
 import { isChatClientId } from '@dorkos/shared/chat-client-id';
 import { agentLaunchCapMessage, claimCappedLaunch, isAgentLaunchCapFull } from './launch-cap.js';
@@ -212,7 +213,7 @@ export interface SessionLaunchRefusal {
   /** With `AGENT_PAUSED`: the paused agent's mesh id, so the app can resume it. */
   agentId?: string;
   /** With `ACCOUNT_NOT_ALLOWED`: the refusal, with its project and account. */
-  accountError?: AccountNotAllowedError;
+  accountError?: Error & Pick<AccountNotAllowedError, 'project' | 'accountId'>;
   /** With `DESK_NOT_OWN`: the caller's own place rule refused it, and which part. */
   launcherRefused?: LaunchPlaceRefusalCode;
 }
@@ -594,22 +595,27 @@ async function launchSessionMessage(
     choice?.kind === 'selected' ? choice.restoredMessageId : undefined;
   if (restoredCommandMessageId && !existing?.bound) return RESTORED_COMMAND_MISSING;
   if (packageCommand === 'unavailable') return PACKAGE_COMMAND_REFUSAL;
-  // The registry seeds this session's model, effort and trust stop from the
-  // server defaults if this call is what BINDS it — see `resolveSessionDefaults`
-  // — filling only what nobody chose, and re-checking a mode chosen before the
-  // runtime was known against what this one declares. Nothing is written for a
-  // session that is already bound, so a running conversation keeps whatever it
-  // is running with.
-  //
-  // The caller's `origin` is passed through untouched: which power it unlocks is
-  // `permissionSeedForOrigin`'s decision, never this module's (DOR-2105).
-  const isNewSession = await runtimeRegistry.persistSessionRuntime(
+  // The registry seeds defaults and permission from the caller's actual origin.
+  const binding = await bindWithProfile({
     sessionId,
-    runtimeType,
-    origin,
-    roomSeat?.agentPath ?? verifiedAgentPath,
-    ...sourceArgs
-  );
+    hint: accountHintRaw,
+    creating: opts.request.create === true,
+    personal:
+      opts.launcher?.kind === 'person' && origin.kind === 'interactive' && !forAgent && !roomSeat,
+    cwd: effectiveCwd ?? DEFAULT_CWD,
+    profileRuntime: runtimeType === 'doe' ? () => runtimeRegistry.get(runtimeType) : undefined,
+    persist: () =>
+      runtimeRegistry.persistSessionRuntime(
+        sessionId,
+        runtimeType,
+        origin,
+        roomSeat?.agentPath ?? verifiedAgentPath,
+        ...sourceArgs
+      ),
+    winner: () => runtimeRegistry.resolveForSession(sessionId, { allowUnbound: true }),
+  });
+  if ('refused' in binding) return binding;
+  const { isNewSession, runtime } = binding;
   if (isNewSession && launchedBy !== undefined) {
     auditLaunched(sessionId, effectiveCwd ?? DEFAULT_CWD, launchedBy);
   }
@@ -618,23 +624,11 @@ async function launchSessionMessage(
   if (isNewSession)
     reportUsageEvent({ event: 'session_created', properties: { runtime: runtimeType } });
 
-  // The billing-account launch hint, on exactly the `runtime` hint's lifecycle
-  // (ADR 260821-205323, mirroring ADR-0255). It is honored only on the send that
-  // CREATED this session, and only for claude-code — after launch the account is
-  // a fact on disk that nothing can move (ADR 260801-204127), and no other
-  // runtime has accounts at all. Anything else is ignored out loud rather than
-  // silently, because the person who picked it believed it would apply.
-  //
-  // Whether the id NAMES a registered account is deliberately not asked here:
-  // the resolver falls through an unknown id to the next rung so a launch never
-  // fails over a billing setting, and a 400 here would be exactly that failure.
-  //
-  // One exception keeps the rule's intent: a session whose first turn never
-  // launched (a DorkOS credits turn refused for want of a token) has no account
-  // on disk yet, so "Use your own sign-in" on that refusal is still a pick for
-  // the launch that has not happened.
+  // A named DorkOS profile must match exactly. Claude Code keeps its launch
+  // ladder, including retries when the first turn never settled on an account.
   let accountHint: string | undefined;
-  if (accountHintRaw !== undefined) {
+  if (accountHintRaw?.startsWith('doe:')) accountHint = accountHintRaw;
+  else if (accountHintRaw !== undefined) {
     const open =
       runtimeType === 'claude-code' &&
       (isNewSession ||
@@ -650,8 +644,6 @@ async function launchSessionMessage(
       });
     }
   }
-
-  const runtime = await runtimeRegistry.resolveForSession(sessionId, { allowUnbound: true });
 
   // One id for this whole dispatch, minted BEFORE the trigger so the line that
   // announces it already carries it and a reader can start there.
