@@ -149,12 +149,8 @@ import {
   asCreditsStopped,
   creditsRefusalEvent,
 } from '../../core/cloud/credits-protocols.js';
-import {
-  catalogNameFor,
-  decideCreditsLaunchModel,
-  type CreditsModelDecision,
-} from '../../core/cloud/credits-models.js';
-import { creditsModelIdOf, creditsSelection } from './credits-mode.js';
+import type { CreditsModelDecision } from '../../core/cloud/credits-models.js';
+import { creditsChoice, creditsModelIdOf, creditsSelection } from './credits-mode.js';
 import {
   connectorInjectionForTurn,
   openTurnOrSkip,
@@ -391,26 +387,13 @@ export class OpenCodeRuntime implements AgentRuntime {
     // Who a room turn is for, which every identity decision below is checked
     // against (DOR-2091). Absent on every turn a room did not trigger.
     const forAgent = turnAgentOf(opts);
-    // **Which model a credits turn runs** (DOR-2636), the same decision every
-    // runtime on credits makes: once the service says which formats its models
-    // are in, a model it does not serve in OpenCode's chat format runs on the
-    // service's suggestion, said once and saved only once said, and a list
-    // naming none refuses the turn. While the service says nothing, the
-    // session's model stands and the sidecar's own fallback applies, as before.
+    // Credits suggests a replacement only if the catalog names the served formats.
+    let checkChoice: (() => void) | undefined;
     if (this.runsOnCredits()) {
+      const choice = creditsChoice(sessionId, settings, opts, this.registry, this.settingsPort);
       let decided: CreditsModelDecision;
       try {
-        decided = await decideCreditsLaunchModel({
-          capabilities: this.getCapabilities(),
-          runtimeLabel: OPENCODE_LABEL,
-          sessionId,
-          model: creditsModelIdOf(settings.model),
-          nameOf: async () =>
-            settings.model === undefined ? undefined : catalogNameFor(this, settings.model),
-          remember: async (id) => {
-            await this.updateSession(sessionId, { model: creditsSelection(id) });
-          },
-        });
+        decided = await choice.decide(this);
       } catch (err) {
         const refusal = creditsRefusalEvent(err);
         if (!refusal) throw err;
@@ -420,7 +403,11 @@ export class OpenCodeRuntime implements AgentRuntime {
       if (decided.model !== undefined && decided.model !== creditsModelIdOf(settings.model)) {
         settings = { ...settings, model: creditsSelection(decided.model) };
       }
+      if (decided.swap) checkChoice = choice.check;
+      checkChoice?.();
       if (decided.swap?.notice) yield decided.swap.notice;
+      // Delivering the notice yields to the caller and can race a settings update.
+      checkChoice?.();
       await decided.swap?.commit();
     }
     this.registry.recordMessage(sessionId, content, {
@@ -435,6 +422,7 @@ export class OpenCodeRuntime implements AgentRuntime {
       (dispatch) =>
         dispatchOpenCodePrompt({ sessionId, content, cwd, forAgent, settings, opts }, dispatch, {
           commandInputs: this.commandInputs,
+          checkChoice,
           directoryByOcId: this.directoryByOcId,
           contextWindows: this.contextWindows,
           accountsAccess: this.accountsAccess,

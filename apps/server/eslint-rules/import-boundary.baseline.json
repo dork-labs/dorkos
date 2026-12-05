@@ -413,7 +413,7 @@
     "runtimes -> core/agent-identity": 1,
     "runtimes -> core/capabilities": 9,
     "runtimes -> core/child-bundle": 2,
-    "runtimes -> core/cloud": 35,
+    "runtimes -> core/cloud": 34,
     "runtimes -> core/codex-rollouts": 2,
     "runtimes -> core/keep-awake": 1,
     "runtimes -> core/load-gate": 8,

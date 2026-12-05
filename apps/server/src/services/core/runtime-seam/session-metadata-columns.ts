@@ -206,7 +206,8 @@ export function mergedSessionRow(
   };
 }
 
-function readSettingsRow(db: Db, sessionId: string) {
+/** Read the small stored settings projection without defaults or side effects. */
+export function readSettingsRow(db: Db, sessionId: string) {
   return db
     .select({
       runtime: sessionMetadata.runtime,
@@ -231,8 +232,8 @@ export function isPrimaryMetadataId(id: string): boolean {
   return primaryOf(id) === id;
 }
 
-/** Capture the owner and saved choice once, before Codex awaits the account's model list. */
-export function captureCodexModel(db: Db, sessionId: string) {
+/** Capture the owner and saved choice before a runtime awaits its model list. */
+export function captureRuntimeModel(db: Db, sessionId: string, runtime: 'codex' | 'opencode') {
   const key = eq(sessionMetadata.sessionId, sessionId);
   const row = db
     .select({
@@ -246,13 +247,13 @@ export function captureCodexModel(db: Db, sessionId: string) {
     .from(sessionMetadata)
     .where(key)
     .get();
-  if (!row || (row.runtime !== null && row.runtime !== 'codex')) return;
+  if (!row || (row.runtime !== null && row.runtime !== runtime)) return;
   const owner =
     row.runtime === null
       ? isNull(sessionMetadata.runtime)
       : eq(sessionMetadata.runtime, row.runtime);
   let expected = row.model;
-  const initial = row.runtime === 'codex' && row.required === null ? row.state : null;
+  const initial = row.runtime === runtime && row.required === null ? row.state : null;
   const state = initial === 'pending-v1' || initial === 'attempted-v1' ? initial : undefined;
   const update = (
     before: typeof state,
@@ -286,13 +287,14 @@ export function captureCodexModel(db: Db, sessionId: string) {
       if (saved && state) expected = replacement;
       return saved;
     },
-    ...(state && {
-      attempt() {
-        if (!update(state, { modelLaunchState: 'attempted-v1' })) return;
-        return () => {
-          update('attempted-v1', { modelLaunchState: 'established-v1' });
-        };
-      },
-    }),
+    ...(runtime === 'codex' &&
+      state && {
+        attempt() {
+          if (!update(state, { modelLaunchState: 'attempted-v1' })) return;
+          return () => {
+            update('attempted-v1', { modelLaunchState: 'established-v1' });
+          };
+        },
+      }),
   };
 }
