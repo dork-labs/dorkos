@@ -134,6 +134,7 @@ function setup(managed = false) {
     : new PreparedStartOwner(db, {
         computer: preparedComputer,
         boot: record.store.epoch,
+        hasRunForKey: record.store.hasRunForKey,
         ownerIsCurrent: (a) =>
           db.select().from(agents).where(eq(agents.id, a.id)).get()?.projectPath === a.path,
         hasLiveSession: () => false,

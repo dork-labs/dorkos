@@ -63,6 +63,7 @@ function service(options: Partial<PreparedStartOwnerOptions> = {}) {
   const start = new PreparedStartOwner(db, {
     computer: preparedComputer,
     boot: record.store.epoch,
+    hasRunForKey: record.store.hasRunForKey,
     ownerIsCurrent: (a) =>
       db.select().from(agents).where(eq(agents.id, a.id)).get()?.projectPath === a.path,
     hasLiveSession: () => false,
@@ -140,6 +141,27 @@ it('does not return a key or hold before an outer transaction can roll back', ()
   } finally {
     for (const hold of holds) hold?.cancel();
   }
+});
+
+it('skips a chat with a stored run and preserves its settings if a run appears before release', async () => {
+  const occupied = randomUUID();
+  const fresh = randomUUID();
+  const ids = [occupied, fresh];
+  const { start } = service({ mintSessionId: () => ids.shift()! });
+  const queue = (chatKey: string) =>
+    record.store.create({ chatKey, status: 'queued', openedBy: 'caller', origin: null });
+  queue(occupied);
+  const key = prepare(start);
+  expect(key.sessionId).toBe(fresh);
+  expect(settings(occupied)).toBeUndefined();
+
+  const saved = settings(fresh);
+  const other = queue(fresh);
+  await expect(start.release(owner(), key)).resolves.toMatchObject({ state: 'refused' });
+  expect(settings(fresh)).toEqual(saved);
+  expect(record.store.get(other.id)).toEqual(other);
+  expect(lease(key).attemptId).toBeNull();
+  expect(launched).toEqual([]);
 });
 
 it('preserves an occupied chat and requires the exact owner, chat, lease and secret', async () => {

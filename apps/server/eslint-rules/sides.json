@@ -145,6 +145,7 @@
       "extensionStartReceipts",
       "opencodeCommandInputs",
       "opencodeSessions",
+      "preparedChatStarts",
       "sessionBirthAllocations",
       "sessionContext",
       "sessionEvents",

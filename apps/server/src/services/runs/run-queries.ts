@@ -29,6 +29,15 @@ import type { RunStoreOptions, TurnRun } from './run-types.js';
 const inChat = (chatKey: string | undefined) =>
   chatKey !== undefined ? [eq(turnRuns.sessionId, chatKey)] : [];
 
+/** Whether any attempt occupies the exact chat key in the supplied transaction. */
+export function hasRunForKey(tx: Pick<Db, 'select'>, chatKey: string): boolean {
+  return !!tx
+    .select({ id: turnRuns.id })
+    .from(turnRuns)
+    .where(eq(turnRuns.sessionId, chatKey))
+    .get();
+}
+
 /** A chat's stored rows in sequence order, using exactly the given key. */
 export function selectRunsForChat(db: Db, chatKey: string): TurnRun[] {
   return db

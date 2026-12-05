@@ -43,6 +43,7 @@ export function wirePreparedStarts(
   };
   const starts = new PreparedStartOwner(db, {
     boot: runs.store.epoch,
+    hasRunForKey: runs.store.hasRunForKey,
     computer: preparedComputer,
     ownerIsCurrent: (owner) => current(owner) !== null,
     revalidate: (owner, start, review) => {

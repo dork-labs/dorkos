@@ -327,7 +327,6 @@ describe('main HTTP admission through the real app', () => {
     // 86 -> 87: to-dos (DOR-3088); a capability the mount serves now (DOR-4978).
     // The off-by-default discovery route remains mounted and must meet admission too.
     expect(mounts).toContain('/api/your-browser');
-    // 88 -> 89: the empty, sandboxed document every app's screens run in (DOR-3293).
     expect(mounts).toContain('/api/extension-frame');
     // 89 -> 90: every schedule and heartbeat that cannot wake (DOR-3641).
     // 90 -> 91: the owner-only browser watch stream (DOR-2667).
@@ -350,8 +349,9 @@ describe('main HTTP admission through the real app', () => {
     // asked for by hand. 77 -> 74: the runtime menus moved there too (DOR-4978), so
     // `/api/models`, `/api/commands`, `/api/subagents` and `/api/capabilities` are asked
     // for by hand. 74 -> 73: the push reads moved there too (DOR-4978), so `/api/push`
-    // is asked for by hand.
-    expect(mounts).toHaveLength(73);
+    // is asked for by hand. The prepared chat body guard adds one mount.
+    expect(mounts).toContain('/api/runtime-control/starts/admission-fixture');
+    expect(mounts).toHaveLength(74);
     const byHand = [
       '/',
       '/x/fixture',

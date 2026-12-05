@@ -7,7 +7,6 @@ import {
   or,
   sessionBirthAllocations,
   sessionNativeBindings,
-  turnRuns,
   sessionMetadata,
   type PreparedChatStart,
   chatLinks,
@@ -25,7 +24,7 @@ import type { holdsCappedLaunch, reserveCappedLaunch } from '../../../session/la
 import type { ChatStartBirth } from '../../../session/origin/chat-start-birth.js';
 
 import { dorkReferenceOrNull } from '@dorkos/shared/dork-ref';
-import type { TurnRun } from '../../../runs/index.js';
+import type { RunStore, TurnRun } from '../../../runs/index.js';
 
 /** Bind stored lease evidence to its exact original bytes. */
 export const digest = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -43,11 +42,18 @@ export interface PreparedComputer {
   holds: typeof holdsCappedLaunch;
 }
 
+/** Check for independent chat ownership at birth, release and rollback. */
+export interface PreparedChatChecks {
+  computer: PreparedComputer;
+  hasLiveSession(id: string): boolean;
+  hasRunForKey: RunStore['hasRunForKey'];
+}
+
 /** Allow claim or rollback only while the unchanged first row still belongs to this lease. */
 export function untouched(
   tx: DbTransaction,
   row: PreparedChatStart,
-  options: { computer: PreparedComputer; hasLiveSession(id: string): boolean }
+  options: PreparedChatChecks
 ): boolean {
   const id = row.sessionId;
   if (!row.settingsHash || !options.computer.original(id) || options.hasLiveSession(id))
@@ -62,7 +68,7 @@ export function untouched(
       .from(sessionBirthAllocations)
       .where(eq(sessionBirthAllocations.sessionId, id))
       .get() &&
-    !tx.select().from(turnRuns).where(eq(turnRuns.sessionId, id)).get() &&
+    !options.hasRunForKey(tx, id) &&
     !tx.select().from(sessionMessageQueue).where(eq(sessionMessageQueue.sessionId, id)).get() &&
     !tx.select().from(sessionContext).where(eq(sessionContext.sessionId, id)).get() &&
     !tx.select().from(sessionDraftSources).where(eq(sessionDraftSources.sessionId, id)).get() &&

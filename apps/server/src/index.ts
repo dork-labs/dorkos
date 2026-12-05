@@ -476,8 +476,6 @@ let tlsServer: import('node:http').Server | null = null;
 // Ordered teardown shared by process shutdown and the admin restart.
 async function shutdownServices(reason: ShutdownReason = 'shutdown', onOpenCodeStop?: () => void) {
   mainRequestAdmission.close();
-  await refs.preparedStarts?.close();
-  refs.preparedStarts = undefined;
   await workspaceReconcilerLifecycle.dispose();
   await localBrowserHost.close();
   await stopDocDelivery?.();
@@ -487,6 +485,8 @@ async function shutdownServices(reason: ShutdownReason = 'shutdown', onOpenCodeS
   logger.info('[DorkOS] shutting down services');
   // Before every drain: a kept-up agent-computer link must not dial its home mid-teardown.
   closeSessionRelay();
+  await refs.preparedStarts?.close();
+  refs.preparedStarts = undefined;
   // Drain owned turns while their tool, account and room dependencies remain live.
   await refs.doeRuntime?.shutdown();
   refs.doeRuntime = null;

@@ -396,6 +396,7 @@ const MOUNTS: Readonly<Record<string, string>> = {
   'ALL /api/feedback/*': 'Group middleware for feedback.',
   'ALL /api/hub/computers/*': 'Hub only: a hub has no Wi-Fi route.',
   'ALL /api/local-browser/*': 'Group middleware; every route is this computer only.',
+  'ALL /api/runtime-control/starts/*': 'Prepared chat controls are refused on the network.',
   'ALL /api/runtimes/claude-code/signins/*':
     'Group middleware; the person only, and its writes are refused under /api/runtimes.',
   'ALL /api/session-locations/*': 'Group middleware for where chats live.',
@@ -433,6 +434,12 @@ describe('every write route is classified for the network level', () => {
     expect({ refused, allowed: allowed.has(route) }).toEqual(
       refused ? { refused: true, allowed: false } : { refused: false, allowed: true }
     );
+  });
+
+  it('refuses the prepared-chat capability probe on a network listener too', () => {
+    expect(
+      matchNetworkRefusedRoute('GET', ['/api/runtime-control/capabilities'], false)
+    ).toBeDefined();
   });
 
   it('classifies every group mount', () => {

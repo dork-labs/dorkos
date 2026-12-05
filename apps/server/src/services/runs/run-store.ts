@@ -44,6 +44,7 @@ import { canTransition, type RunStatus } from '@dorkos/shared/turn-port';
 import { chatKeyOf } from '../session/turn-port/index.js';
 import { patchColumns, toRun } from './run-rows.js';
 import {
+  hasRunForKey,
   selectEndedPendingExtensionStop,
   selectForeignExpired,
   selectLiveRuns,
@@ -166,11 +167,10 @@ export class RunStore {
     return selectEndedPendingExtensionStop(this.db, spaceId, chatKey);
   }
 
-  /**
-   * A chat's runs, oldest first.
-   *
-   * @param chatKey - The chat.
-   */
+  /** Test exact stored ownership, including ended runs, inside the caller's transaction. */
+  readonly hasRunForKey = hasRunForKey;
+
+  /** Resolve the chat's canonical key and return its runs, oldest first. */
   listForChat(chatKey: string): TurnRun[] {
     return selectRunsForChat(this.db, chatKeyOf(chatKey));
   }

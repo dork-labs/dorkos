@@ -11,7 +11,6 @@ import {
   sessionBirthAllocations,
   sessionMetadata,
   sessionNativeBindings,
-  turnRuns,
   type Db,
   type PreparedChatStart,
 } from '@dorkos/db';
@@ -28,7 +27,7 @@ import {
   view,
   deliveredAttempt,
   untouched,
-  type PreparedComputer,
+  type PreparedChatChecks,
   type PreparedStartReceipt,
 } from './prepared-start-storage.js';
 import { logger } from '../../../../lib/logger.js';
@@ -65,16 +64,14 @@ export interface PreparedStartKey {
 }
 
 /** The existing checked-owner, synchronous settings and local handover boundaries. */
-export interface PreparedStartOwnerOptions {
+export interface PreparedStartOwnerOptions extends PreparedChatChecks {
   boot: string;
-  computer: PreparedComputer;
   ownerIsCurrent(owner: PreparedStartAgent): boolean;
   revalidate(
     owner: PreparedStartAgent,
     start: PreparedHandover['start'],
     review: StartReview
   ): Promise<StartRecheck | null>;
-  hasLiveSession(sessionId: string): boolean;
   writeSettings(db: Db, sessionId: string, settings: SessionSettings, birth: ChatStartBirth): void;
   handOver: PreparedHandoverPort;
   /** Exact original delivery, when this computer can read the run owner. */
@@ -147,7 +144,7 @@ export class PreparedStartOwner {
                 .from(sessionNativeBindings)
                 .where(eq(sessionNativeBindings.sessionId, sessionId))
                 .get() ||
-              tx.select().from(turnRuns).where(eq(turnRuns.sessionId, sessionId)).get()
+              this.options.hasRunForKey(tx, sessionId)
             )
               return 'occupied';
             hold = this.options.computer.reserve({ sessionId });
