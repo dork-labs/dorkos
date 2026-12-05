@@ -133,6 +133,18 @@ describe('an allowance is a person’s alone (DOR-5645)', () => {
     expect(startup).toMatch(/\bagentRegistry: refs\.meshCore\b/);
   });
 
+  // The gate reads a live yes (DOR-5645, A2b) through one read-only port, wired only by the
+  // composition: nothing else calls `liveFor` or replaces the reader.
+  it('is read by the write gate only through the reader the composition wires', () => {
+    expect(filesMatching(/\ballowances\.liveFor\s*\(/)).toEqual([
+      'services/connectors/access/connector-access.ts',
+    ]);
+    expect(filesMatching(/\bsetLiveAllowanceReader\s*\(/)).toEqual([
+      'services/connectors/access/allowance-preflight.ts',
+      'services/connectors/access/connector-access.ts',
+    ]);
+  });
+
   it('builds its service in one place', () => {
     expect(filesMatching(/\bnew ConnectorAgentAllowanceService\s*\(/)).toEqual(
       Object.keys(BUILDER_FILES).sort()

@@ -21,6 +21,24 @@ export const ConnectorAgentAllowanceScopeSchema = z
 /** What an allowance covers. */
 export type ConnectorAgentAllowanceScope = z.infer<typeof ConnectorAgentAllowanceScopeSchema>;
 
+/** The one app an allowance covers today. */
+export const AGENT_ALLOWANCE_TOOLKIT = 'linear';
+
+/**
+ * The writes an allowance covers, by exact operation name: issues and comments only. Everything
+ * else asks, including a raw query, every project, team, label, cycle, attachment, relation,
+ * reaction or webhook action, every delete, and any operation the app adds later.
+ */
+export const AGENT_ALLOWANCE_WRITE_OPERATIONS: readonly string[] = [
+  'LINEAR_CREATE_LINEAR_ISSUE',
+  'LINEAR_UPDATE_ISSUE',
+  'LINEAR_CREATE_LINEAR_COMMENT',
+  'LINEAR_UPDATE_LINEAR_COMMENT',
+];
+
+/** The most allowed writes one agent makes on one connection in a rolling hour. */
+export const AGENT_ALLOWANCE_WRITES_PER_HOUR = 30;
+
 /** The most teams one allowance names. */
 export const AGENT_ALLOWANCE_MAX_TEAMS = 50;
 
