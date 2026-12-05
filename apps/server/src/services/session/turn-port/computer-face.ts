@@ -19,6 +19,7 @@ import type {
   TurnAccountFactsQuestion,
 } from '@dorkos/shared/turn-account';
 import type { TurnStartAnswer, TurnStartRequest } from '@dorkos/shared/turn-port';
+import type { ExtensionStartHandover } from './extension-start.js';
 
 export type { HandOverReceipt, HandOverRefusal } from '@dorkos/shared/turn-hand-over';
 
@@ -35,6 +36,8 @@ export interface HandOverResult {
 
 /** The computer face: what the space face's `start_turn` handler calls. */
 export interface ComputerTurnPort {
+  /** Private receipt-aware start, only when this computer can verify its own destination. */
+  extensionStart?: ExtensionStartHandover;
   /**
    * Take a run, or refuse it.
    *

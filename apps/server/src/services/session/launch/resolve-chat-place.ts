@@ -6,6 +6,7 @@
  */
 import type { AgentRuntime, DirectoryGrant } from '@dorkos/shared/agent-runtime';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
+import type { ExtensionStartBindingBirth } from '../../core/runtime-seam/extension-start/receipt.js';
 import type {
   PersonChatBinding,
   PersonDraftWitness,
@@ -173,9 +174,12 @@ export async function resolveChatPlace(
 /** A first-write source observed by the ordinary authenticated message route. */
 export type ChatBirthSource = PersonChatBinding | { roomSeat: RoomSeatBirthWriteContext };
 
+/** A private extension start supplies its own transaction callback, outside chat-box input. */
+export type LaunchBirthSource = ChatBirthSource | { extensionStart: ExtensionStartBindingBirth };
+
 /** The room seat a first-write source opens, or nothing when it is a person's chat. */
 export function roomSeatOf(
-  source: ChatBirthSource | undefined
+  source: LaunchBirthSource | undefined
 ): RoomSeatBirthWriteContext | undefined {
   return source && 'roomSeat' in source ? source.roomSeat : undefined;
 }
@@ -247,9 +251,14 @@ function matchesChatBirthPlace(
 export function launchBindingSourceArgs(
   place: ResolvedChatPlace,
   verifiedAgentPath: string | undefined,
-  source: ChatBirthSource | undefined,
+  source: LaunchBirthSource | undefined,
   { freshDmBirth, sessionId }: { freshDmBirth?: FreshDmBirth; sessionId: string }
-): [SessionBirthWriteContext?, PersonDraftWitness?] {
+): [(SessionBirthWriteContext | ExtensionStartBindingBirth)?, PersonDraftWitness?] {
+  if (source && 'extensionStart' in source) {
+    if (freshDmBirth || place.session.bound || source.extensionStart.sessionId !== sessionId)
+      throw new SessionBirthWriteError('source');
+    return [source.extensionStart];
+  }
   if (source) {
     if (
       freshDmBirth ||

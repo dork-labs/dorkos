@@ -5,7 +5,7 @@ import { createMemoryHistory } from '@tanstack/react-router';
 import { createMockTransport, createMockSession } from '@dorkos/test-utils/mock-factories';
 import { sessionRouteLoader, sessionLoaderDeps, reloadSessionMatches } from '../router';
 import { createAppRouterWithoutPages } from '../test-helpers/app-router-without-pages';
-import { sessionSearchSchema, newSessionTarget } from '@/layers/shared/lib';
+import { sessionSearchSchema, newSessionTarget, responseError } from '@/layers/shared/lib';
 import {
   clearSessionRouteContext,
   getSessionRouteContext,
@@ -32,6 +32,7 @@ beforeEach(() => {
     'gone3',
     'gone4',
     'hovered',
+    'mini-app-start',
   ])
     clearSessionRouteContext(id);
   transport = createMockTransport();
@@ -79,6 +80,60 @@ describe('session route identity and launch lifecycle', () => {
       draft: false,
       runtime: 'claude-code',
     });
+  });
+  it('opens a queued mini-app start without treating it as a native chat', async () => {
+    const sessionId = 'mini-app-start';
+    const runId = '01M8ZTWNMWH3GTS6QW70N5S4YW';
+    vi.mocked(transport.getSession).mockRejectedValueOnce(
+      await responseError(
+        Response.json(
+          {
+            type: 'about:blank',
+            title: 'Starting chat',
+            status: 409,
+            code: 'session_start_pending',
+            startState: 'starting',
+            runId,
+            startTitle: 'Preparing a sample',
+          },
+          { status: 409 }
+        )
+      )
+    );
+    await expect(run({ session: sessionId })).resolves.toEqual({
+      pendingStart: { sessionId, runId, state: 'starting', title: 'Preparing a sample' },
+    });
+    expect(getSessionRouteContext(sessionId)).toBeUndefined();
+    expect(queryClient.getQueryData(sessionKeys.detail(sessionId, null))).toBeUndefined();
+    expect(queryClient.getQueryData(sessionKeys.nativeDetail(sessionId, null))).toBeUndefined();
+    expect(transport.allocateSession).not.toHaveBeenCalled();
+
+    vi.mocked(transport.getSession).mockResolvedValueOnce(
+      createMockSession({ id: sessionId, cwd: '/actual/project' })
+    );
+    await expect(run({ session: sessionId })).resolves.toBeUndefined();
+    expect(getSessionRouteContext(sessionId)).toMatchObject({
+      cwd: '/actual/project',
+      draft: false,
+    });
+  });
+  it('does not open a pending mini-app start without an exact run id', async () => {
+    const error = await responseError(
+      Response.json(
+        {
+          type: 'about:blank',
+          title: 'Starting chat',
+          status: 409,
+          code: 'session_start_pending',
+          startState: 'starting',
+          runId: '',
+        },
+        { status: 409 }
+      )
+    );
+    vi.mocked(transport.getSession).mockRejectedValueOnce(error);
+    await expect(run({ session: 'mini-app-start' })).rejects.toBe(error);
+    expect(getSessionRouteContext('mini-app-start')).toBeUndefined();
   });
   it('does not turn an unknown existing session into a new one', async () => {
     const missing = Object.assign(new Error('Missing'), { status: 404 });

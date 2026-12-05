@@ -126,6 +126,7 @@ import { wireScheduledChatMoves } from '../space-views.js';
 import { setCallerOwnerReader } from '../../routes/capability-caller.js';
 import { startSpaceComputers } from '../space-computers.js';
 import { startForwardingRuntimes } from '../reads/forwarding-runtimes.js';
+import { localExtensionSource } from '../computers/extension-starts.js';
 import { currentServerRole } from '../../lib/server-role.js';
 import { requireRecordSink } from '../../services/session/turn-port/index.js';
 import { RoomTurnAnswers } from '../../services/rooms/turn-answers/turn-answers.js';
@@ -166,7 +167,6 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
       dir: path.join(dorkHome, 'cache', 'connectors', 'catalog'),
     }),
   });
-  // The computer records: the home's own, and a record for each agent computer (W5).
   await startSpaceComputers({ db, dorkHome, role: currentServerRole() });
   startForwardingRuntimes({ dorkHome, role: currentServerRole() });
   const connectorAuthorityCleanup = new ConnectorAuthorityCleanupService({ db });
@@ -231,10 +231,10 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   });
   const runs = installRunRecord(db, {
     epoch: ulid(),
+    extensionStarts: localExtensionSource(db),
     takeSeed: (sessionId, runId) => chatLinks.takeSeed(sessionId, runId),
     returnSeed: (sessionId, runId, seed) => chatLinks.returnSeed(sessionId, runId, seed),
-    // The turn port's door (spec §3.1, §3.5): Mesh and the pause service are
-    // read at call time, since both start later in boot.
+    // Mesh and the pause service start later, so the turn port reads them at call time.
     agentHome: () => {
       const mesh = refs.meshCore;
       return mesh ? (agentId) => mesh.getProjectPath(agentId) : undefined;

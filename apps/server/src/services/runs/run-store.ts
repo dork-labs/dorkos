@@ -44,10 +44,15 @@ import { canTransition, type RunStatus } from '@dorkos/shared/turn-port';
 import { chatKeyOf } from '../session/turn-port/index.js';
 import { patchColumns, toRun } from './run-rows.js';
 import {
+  selectEndedPendingExtensionStop,
   selectForeignExpired,
   selectLiveRuns,
+  selectOpeningStart,
+  selectOwnLiveRuns,
   selectOwnTurnsRunning,
   selectRowlessWithoutStart,
+  selectRunsForChat,
+  selectStartOwner,
 } from './run-queries.js';
 import {
   IllegalRunTransitionError,
@@ -72,6 +77,8 @@ export const RUN_LEASE_RENEW_MS = 20_000;
 
 /** The run record over the machine store's `turn_runs` table. */
 export class RunStore {
+  /** The same extension source handles handover and holds uncertain cancellations. */
+  readonly intents: RunStoreOptions['extensionStarts'];
   private readonly now: () => number;
   /**
    * Rowless `queued` runs whose words this process holds in memory (a
@@ -93,6 +100,7 @@ export class RunStore {
     private readonly opts: RunStoreOptions
   ) {
     this.now = opts.now ?? (() => Date.now());
+    this.intents = opts.extensionStarts;
   }
 
   /** Whether this process still holds the owner of one of its own live runs. */
@@ -116,11 +124,7 @@ export class RunStore {
     return this.opts.epoch;
   }
 
-  /**
-   * Run `fn` as one immediate transaction, or inside the one already open.
-   *
-   * @param fn - The reads and writes.
-   */
+  /** Run `fn` as one immediate transaction, or inside the one already open. */
   transaction<T>(fn: () => T): T {
     // Runs this frame dropped from `heldWords` go back if it rolls back, so a
     // run whose move out of `queued` never committed is still held. A frame
@@ -140,14 +144,26 @@ export class RunStore {
     }
   }
 
-  /**
-   * One run by id.
-   * @param runId - The run.
-   * @param db - The current SQLite transaction when another owner is writing.
-   */
+  /** One run by id, optionally read through the current owner's transaction. */
   get(runId: string, db: Pick<Db, 'select'> = this.db): TurnRun | undefined {
     const row = db.select().from(turnRuns).where(eq(turnRuns.id, runId)).get();
     return row ? toRun(row) : undefined;
+  }
+
+  /** Read one exact run only if it belongs to the requested canonical chat. */
+  getForChat(runId: string, chatId: string): TurnRun | undefined {
+    const run = this.get(runId);
+    return run?.sessionId === chatKeyOf(chatId) ? run : undefined;
+  }
+
+  /** Read the saved original extension start and its title for this space and chat. */
+  openingExtensionStart(spaceId: string, chatId: string) {
+    return selectOpeningStart(this.db, spaceId, chatId);
+  }
+
+  /** Read the latest ended original whose Stop still awaits acknowledgement. */
+  pendingEndedExtensionStop(spaceId: string, chatKey: string): TurnRun | undefined {
+    return selectEndedPendingExtensionStop(this.db, spaceId, chatKey);
   }
 
   /**
@@ -156,7 +172,7 @@ export class RunStore {
    * @param chatKey - The chat.
    */
   listForChat(chatKey: string): TurnRun[] {
-    return this.rawListForChat(chatKeyOf(chatKey));
+    return selectRunsForChat(this.db, chatKeyOf(chatKey));
   }
 
   /**
@@ -186,17 +202,6 @@ export class RunStore {
       }
     }
     return found;
-  }
-
-  /** A chat's runs under exactly this id, oldest first. */
-  private rawListForChat(chatKey: string): TurnRun[] {
-    return this.db
-      .select()
-      .from(turnRuns)
-      .where(eq(turnRuns.sessionId, chatKey))
-      .orderBy(turnRuns.chatSeq)
-      .all()
-      .map(toRun);
   }
 
   /**
@@ -298,9 +303,9 @@ export class RunStore {
    * in that process's memory (or its source has no start left to read them
    * with), and they are gone. Cancelled (5) as `start_lost`, or it would
    * read as waiting forever. A run with a pending or leased `start_turn`
-   * effect is never cancelled by this rule: the turn port handed it over,
-   * and its words are at their source or with the space side, not in the
-   * dispatcher's memory. A known edge: with the instance lock
+   * effect keeps its words at the source and is exempt. After the effect
+   * ends, an offered extension start waits for the original computer's
+   * decision when the source hold is wired. With the instance lock
    * skipped, two servers sharing one data folder would cancel each other's
    * waiting rowless runs, as each holds only its own.
    *
@@ -319,7 +324,9 @@ export class RunStore {
           this.endTurn(run, 'process_died', {}, run.leaseUntil);
         }
       }
-      for (const run of this.lostRowlessRuns(chatKey)) {
+      for (const run of selectRowlessWithoutStart(this.db, chatKey)) {
+        if (this.heldWords.has(run.id) || this.unownedStart(run)) continue;
+        if (this.intents?.().deferCancel(run, 'start_lost')) continue;
         this.move(run, 'cancelled', {
           waitReason: null,
           endedAt: this.stamp(),
@@ -327,11 +334,6 @@ export class RunStore {
         });
       }
     });
-  }
-
-  /** Rowless `queued` runs whose words this process does not hold. */
-  private lostRowlessRuns(chatKey?: string): TurnRun[] {
-    return selectRowlessWithoutStart(this.db, chatKey).filter((run) => !this.heldWords.has(run.id));
   }
 
   /**
@@ -529,29 +531,28 @@ export class RunStore {
    * (transition 2). Its `chat_seq` is allocated in the same transaction.
    *
    * @param input - The run.
+   * @param onInsert - Synchronous source write before holding or announcing the inserted run.
    * @returns The run as stored.
    */
-  create(input: NewRun): TurnRun {
+  create(input: NewRun, onInsert?: (chatId: string, id: string, attempt: number) => void): TurnRun {
     if (!canTransition(null, input.status)) {
       throw new IllegalRunTransitionError(input.id ?? '(new)', null, input.status);
     }
     return this.transaction(() => {
       const id = input.id ?? ulid();
       const chatKey = chatKeyOf(input.chatKey);
-      const seq =
-        (this.db
-          .select({ value: max(turnRuns.chatSeq) })
-          .from(turnRuns)
-          .where(eq(turnRuns.sessionId, chatKey))
-          .get()?.value ?? 0) + 1;
+      const last = this.db
+        .select({ seq: max(turnRuns.chatSeq) })
+        .from(turnRuns)
+        .where(eq(turnRuns.sessionId, chatKey))
+        .get();
       const at = new Date(this.now()).toISOString();
-      const live = input.status === 'running';
       this.db
         .insert(turnRuns)
         .values({
           id,
           sessionId: chatKey,
-          chatSeq: seq,
+          chatSeq: (last?.seq ?? 0) + 1,
           chainId: input.continues?.chainId ?? id,
           startKey: input.startKey ?? null,
           ...(input.continues
@@ -573,15 +574,16 @@ export class RunStore {
           askedByRef: input.askedByRef ?? null,
           runtime: input.runtime ?? null,
           runtimeTurnRef: input.runtimeTurnRef ?? null,
-          ...(live ? this.lease() : {}),
           createdAt: at,
-          ...(live ? { startedAt: at, deliveredAt: at } : {}),
+          ...(input.status === 'running' && { ...this.lease(), startedAt: at, deliveredAt: at }),
         })
         .run();
+      const run = this.get(id)!;
+      onInsert?.(input.chatKey, run.id, run.attempt);
       if (input.status === 'queued' && input.queueMessageId === undefined) this.heldWords.add(id);
       this.opts.onChanged?.(chatKey);
       if (input.openedBy === 'runtime') this.opts.onReadingChanged?.(id);
-      return this.get(id)!;
+      return run;
     });
   }
 
@@ -687,7 +689,7 @@ export class RunStore {
    * @returns How many leases were renewed.
    */
   renewLeases(): number {
-    const held = this.ownLiveRuns().filter((run) => this.holds(run.id));
+    const held = selectOwnLiveRuns(this.db, this.epoch).filter((run) => this.holds(run.id));
     if (held.length === 0) return 0;
     return this.db
       .update(turnRuns)
@@ -704,20 +706,14 @@ export class RunStore {
       .run().changes;
   }
 
-  /** This boot's live runs, of one chat or all. */
-  private ownLiveRuns(chatKey?: string): TurnRun[] {
-    return this.db
-      .select()
-      .from(turnRuns)
-      .where(
-        and(
-          inArray(turnRuns.status, [...LIVE_TURN_RUN_STATUSES]),
-          eq(turnRuns.ownerEpoch, this.opts.epoch),
-          ...(chatKey !== undefined ? [eq(turnRuns.sessionId, chatKey)] : [])
-        )
-      )
-      .all()
-      .map(toRun);
+  /** Read an owned start, an unowned hold, or no receipt-aware start at all. */
+  startOwner(run: Pick<TurnRun, 'id' | 'origin'>) {
+    return selectStartOwner(this.db, this.intents, run);
+  }
+
+  /** A persisted extension start remains pending when this boot cannot prove ownership. */
+  unownedStart(run: Pick<TurnRun, 'id' | 'origin'>): boolean {
+    return this.startOwner(run) === 'unowned';
   }
 
   /**
@@ -730,7 +726,8 @@ export class RunStore {
    */
   deadLiveRuns(chatKey?: string): TurnRun[] {
     const foreign = selectForeignExpired(this.db, this.opts.epoch, this.now(), chatKey);
-    return [...foreign, ...this.ownLiveRuns(chatKey).filter((run) => !this.holds(run.id))];
+    const own = selectOwnLiveRuns(this.db, this.epoch, chatKey);
+    return [...foreign, ...own.filter((run) => !this.holds(run.id))];
   }
 
   /**
@@ -785,7 +782,7 @@ export class RunStore {
   rekeyChat(fromChatKey: string, toChatKey: string): void {
     if (fromChatKey === toChatKey) return;
     this.transaction(() => {
-      const moving = this.rawListForChat(fromChatKey);
+      const moving = selectRunsForChat(this.db, fromChatKey);
       if (moving.length === 0) return;
       const tail =
         this.db

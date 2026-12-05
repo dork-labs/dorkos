@@ -71,12 +71,15 @@ import {
   RestoredCommandRefusal,
 } from '../package-commands/restored-command-refusal.js';
 import { launchBindingSourceArgs, resolveChatPlace, roomSeatOf } from './resolve-chat-place.js';
-import type { ChatBirthSource } from './resolve-chat-place.js';
+import type { LaunchBirthSource } from './resolve-chat-place.js';
 import { registeredChatAgentPath } from './verify-chat-agent.js';
 import { recordedAgentOf, sessionToolWarnings } from './session-tool-warnings.js';
 
 /** What {@link dispatchSessionMessage} needs to start or feed one session. */
-export interface DispatchSessionMessageOpts {
+export interface DispatchSessionMessageOpts extends Pick<
+  DispatchMessageOpts,
+  'runId' | 'wordsAtSource'
+> {
   /** The session the message is for, as the caller named it. */
   sessionId: string;
   /** The parsed message request: the same fields `POST /:id/messages` accepts. */
@@ -92,8 +95,8 @@ export interface DispatchSessionMessageOpts {
    * the power a new session row is born with (DOR-2105).
    */
   origin: TurnOrigin;
-  /** Exact first-write source prepared by the authenticated message route. */
-  chatBirthSource?: ChatBirthSource;
+  /** Exact first-write source prepared by the message route or computer face. */
+  chatBirthSource?: LaunchBirthSource;
   /** The original receipt for a direct chat newly reserved by its sender. */
   freshDmBirth?: FreshDmBirth;
   /**
@@ -130,13 +133,6 @@ export interface DispatchSessionMessageOpts {
    * dispatching. Passed straight through; see `DispatchMessageOpts.messageId`.
    */
   messageId?: string;
-  /**
-   * The run the turn port saved for this message, and whether its words stay
-   * at their source rather than in the queue. Passed straight through; see
-   * `DispatchMessageOpts.runId` and `DispatchMessageOpts.wordsAtSource`.
-   */
-  runId?: string;
-  wordsAtSource?: true;
   /**
    * The loosest level this turn may use. A protected notification also keeps its default cap.
    * `MessageOpts.permissionCeiling` is the authority on what it means. Sent by
@@ -713,6 +709,9 @@ async function launchSessionMessage(
       messageId,
       ...(opts.runId !== undefined ? { runId: opts.runId } : {}),
       ...(opts.wordsAtSource ? { wordsAtSource: true as const } : {}),
+      ...(sourceArgs[0]?.kind === 'extension-start' && sourceArgs[0].claimSend
+        ? { claimExtensionSend: sourceArgs[0].claimSend }
+        : {}),
       ...(warnings ? { launchWarnings: warnings } : {}),
       cwd: effectiveCwd,
       context,

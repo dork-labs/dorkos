@@ -42,6 +42,7 @@ export {
   type HandOverRefusal,
   type HandOverResult,
 } from './computer-face.js';
+export type { ExtensionStartHandover } from './extension-start.js';
 export { queueKeyOf as chatKeyOf } from '../resolution/session-key-registry.js';
 // What a protected source's acceptance service (`services/conversations/private-messages`, space side) needs of
 // this computer: the queue store it hands a claimed message to, and a protected row's lock identity.
