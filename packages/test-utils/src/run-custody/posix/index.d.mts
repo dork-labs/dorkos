@@ -48,7 +48,8 @@ export function observeClosedGroup(
   anchor: OwnedAnchor | undefined,
   anchorWaited: boolean,
   queryGroupPresence: (group: number) => GroupPresence,
-  deadline: number
+  deadline: number,
+  options?: { retryPresent?: boolean }
 ): Promise<'cleaned-owned' | 'cleanup-uncertain'>;
 export function queryGroupPresence(group: number): GroupPresence;
 

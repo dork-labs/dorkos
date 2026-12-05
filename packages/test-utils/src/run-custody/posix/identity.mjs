@@ -59,8 +59,15 @@ export function confirmAnchor(snapshot, ownedPid, guardianPid) {
 /**
  * Require an observed anchor, its native wait, and a kernel absence check.
  * Darwin can briefly deny the check as the killed group is reaped.
+ * Linux can still show group members just after the killed anchor is reaped.
  */
-export async function observeClosedGroup(anchor, anchorWaited, queryGroupPresence, deadline) {
+export async function observeClosedGroup(
+  anchor,
+  anchorWaited,
+  queryGroupPresence,
+  deadline,
+  { retryPresent = false } = {}
+) {
   if (!anchor || !anchorWaited) return 'cleanup-uncertain';
   try {
     while (Date.now() < deadline) {
@@ -68,7 +75,7 @@ export async function observeClosedGroup(anchor, anchorWaited, queryGroupPresenc
       const remaining = deadline - Date.now();
       if (remaining <= 0) break;
       if (presence === 'absent') return 'cleaned-owned';
-      if (presence !== 'permission-denied') break;
+      if (presence !== 'permission-denied' && !(retryPresent && presence === 'present')) break;
       await delay(Math.min(10, remaining));
     }
   } catch {

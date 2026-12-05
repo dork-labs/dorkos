@@ -154,4 +154,32 @@ describe('private POSIX anchor protocol', () => {
       clock.mockRestore();
     }
   });
+
+  it('confirms cleanup when a waited Linux anchor has a briefly visible group', async () => {
+    const anchor = confirmAnchor(
+      { pid: 22, parent: 11, group: 22, birth: '911', executable: '/fixture/anchor' },
+      22,
+      11
+    );
+    const query = vi
+      .fn<Parameters<typeof observeClosedGroup>[2]>()
+      .mockReturnValueOnce('present')
+      .mockReturnValue('absent');
+    const options = { retryPresent: true };
+    expect(await observeClosedGroup(anchor, true, query, Date.now() + 1_000, options)).toBe(
+      'cleaned-owned'
+    );
+    expect(query.mock.calls).toEqual([[22], [22]]);
+
+    query.mockClear().mockReturnValueOnce('unknown');
+    expect(await observeClosedGroup(anchor, true, query, Date.now() + 1_000, options)).toBe(
+      'cleanup-uncertain'
+    );
+    expect(query).toHaveBeenCalledExactlyOnceWith(22);
+
+    query.mockReturnValue('present');
+    expect(await observeClosedGroup(anchor, true, query, Date.now() + 20, options)).toBe(
+      'cleanup-uncertain'
+    );
+  });
 });

@@ -120,7 +120,10 @@ export function openGuardianAnchor({ main, scope, observer, receive }) {
         const waited = await until(closed.promise, cap);
         if (!waited) return { kind: 'cleanup-uncertain' };
         if (!authorized) return { kind: 'never-acquired', anchorClose: waited };
-        const kind = await observeClosedGroup(anchor, true, queryGroupPresence, cap);
+        const retryPresent = process.platform === 'linux' && waited.signal === 'SIGKILL';
+        const kind = await observeClosedGroup(anchor, true, queryGroupPresence, cap, {
+          retryPresent,
+        });
         return { kind, anchorClose: waited };
       })
       .catch(() => ({ kind: 'cleanup-uncertain' }));
