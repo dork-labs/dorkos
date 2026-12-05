@@ -123,6 +123,8 @@ export interface OpenCodeEventContext
    * (3.6) bridges the namespaces via the session mapper.
    */
   readonly sessionId: string;
+  /** Only the admitted parent session.idle sets this; source EOF does not. */
+  nativeIdle?: boolean;
 
   /**
    * Role per OpenCode message id, learned from `message.updated`. Parts carry
@@ -320,6 +322,7 @@ function mapEvent(event: OpenCodeWireEvent, ctx: OpenCodeEventContext): StreamEv
     case 'session.status':
       return mapSessionStatus(event.properties.status);
     case 'session.idle':
+      ctx.nativeIdle = true;
       // The authoritative turn terminal (see module doc, TURN-END VERDICT).
       return [{ type: 'done', data: { sessionId: ctx.sessionId } }];
     case 'session.compacted':

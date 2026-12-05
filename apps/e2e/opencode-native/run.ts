@@ -12,7 +12,7 @@ import { delimiter, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import Database from 'better-sqlite3';
 import type { ChatRun } from '@dorkos/shared/run-schemas';
-import type { HistoryMessage } from '@dorkos/shared/types';
+import type { HistoryMessage, SessionListResponse } from '@dorkos/shared/types';
 import {
   pinnedOpenCode,
   OFFLINE_PROXY_ENV,
@@ -27,6 +27,7 @@ import {
   waitFor,
   type FixtureHost,
 } from './host.js';
+import { openSessionListEvents } from './session-list-events.js';
 import { startTextModel, type TextMessage } from './text-model.js';
 
 const SEED = 'Please remember the cedar box.';
@@ -131,6 +132,21 @@ function apiOf(host: FixtureHost, interrupted: AbortSignal) {
 
 type Api = ReturnType<typeof apiOf>;
 
+function expectListResult(
+  { sessions, nextCursor, warnings }: SessionListResponse,
+  ...chatIds: string[]
+) {
+  assert.equal(warnings, undefined);
+  assert.equal(nextCursor, null);
+  assert.ok(sessions.every((session) => session.runtime === 'opencode'));
+  assert.deepEqual(sessions.map((session) => session.id).sort(), chatIds.sort());
+}
+
+async function expectListed(api: Api, project: string, ...chatIds: string[]) {
+  const query = new URLSearchParams({ cwd: project, runtime: 'opencode' });
+  expectListResult(await api<SessionListResponse>(`/api/sessions?${query}`, 200), ...chatIds);
+}
+
 async function history(api: Api, chat: string): Promise<Array<TextMessage | typeof HELPERS_OFF>> {
   const { messages } = await api<{ messages: HistoryMessage[] }>(
     `/api/sessions/${chat}/messages`,
@@ -159,7 +175,7 @@ async function history(api: Api, chat: string): Promise<Array<TextMessage | type
 async function send(
   api: Api,
   project: string,
-  input: { chat: string; content: string; create?: true; previousRun?: string },
+  input: { chat: string; content: string; create?: true; previousRun?: string; detail?: false },
   interrupted: AbortSignal
 ) {
   const { sessionId: chat } = await api<{ sessionId: string }>(
@@ -192,7 +208,11 @@ async function send(
     interrupted
   );
   assert.ok(completed);
-  assert.equal((await api<{ runtime: string }>(`/api/sessions/${chat}`, 200)).runtime, 'opencode');
+  if (input.detail !== false)
+    assert.equal(
+      (await api<{ runtime: string }>(`/api/sessions/${chat}`, 200)).runtime,
+      'opencode'
+    );
   return { chat, runId: completed.id };
 }
 
@@ -243,11 +263,12 @@ async function run() {
     const original = await send(
       before,
       project,
-      { chat: randomUUID(), content: SEED, create: true },
+      { chat: randomUUID(), content: SEED, create: true, detail: false },
       signal
     );
     assert.deepEqual(await history(before, original.chat), initialHistory);
     assert.deepEqual(model.requests, [[seedInput]]);
+    await expectListed(before, project, original.chat);
     assert.equal(await isListening(first.sidecarPort), true);
     await stopHost(first, true);
     hosts.pop();
@@ -259,6 +280,24 @@ async function run() {
     const second = await bootHost(ports, env, join(root, 'host-2.log'), hosts, signal);
     assert.notEqual(first.child.pid, second.child.pid);
     const after = apiOf(second, signal);
+    // Connecting /api/events only subscribes to the person event fan-out; it does not boot OpenCode.
+    const discovery = await openSessionListEvents(second.origin, CLIENT, signal);
+    try {
+      const query = new URLSearchParams({ cwd: project, runtime: 'opencode' });
+      const cold = await after<SessionListResponse>(`/api/sessions?${query}`, 200);
+      if (cold.warnings !== undefined) {
+        assert.deepEqual(cold.warnings, [
+          { runtime: 'opencode', message: 'listSessions timed out after 2000ms' },
+        ]);
+        assert.deepEqual(cold.sessions, []);
+        assert.equal(cold.nextCursor, null);
+      } else expectListResult(cold, original.chat);
+      // No project/detail/history request can warm or retry discovery before this exact live row.
+      await discovery.expectChat(original.chat, project);
+      if (cold.warnings !== undefined) await expectListed(after, project, original.chat);
+    } finally {
+      await discovery.close();
+    }
     assert.deepEqual(await history(after, original.chat), initialHistory);
     const resumed = await send(
       after,
@@ -297,6 +336,7 @@ async function run() {
       [followUpInput],
     ]);
     assert.deepEqual(model.failures, []);
+    await expectListed(after, project, original.chat, fresh.chat);
     assert.equal(await isListening(second.sidecarPort), true);
     await stopHost(second, true);
     hosts.pop();
