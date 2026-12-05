@@ -476,6 +476,8 @@ let tlsServer: import('node:http').Server | null = null;
 // Ordered teardown shared by process shutdown and the admin restart.
 async function shutdownServices(reason: ShutdownReason = 'shutdown', onOpenCodeStop?: () => void) {
   mainRequestAdmission.close();
+  await refs.preparedStarts?.close();
+  refs.preparedStarts = undefined;
   await workspaceReconcilerLifecycle.dispose();
   await localBrowserHost.close();
   await stopDocDelivery?.();
@@ -513,9 +515,7 @@ async function shutdownServices(reason: ShutdownReason = 'shutdown', onOpenCodeS
   testComposioFixture = undefined;
   await refs.connectorRuntimeMcpListener?.close();
   refs.connectorRuntimeMcpListener = undefined;
-  if (refs.healthCheckInterval) {
-    clearInterval(refs.healthCheckInterval);
-  }
+  if (refs.healthCheckInterval) clearInterval(refs.healthCheckInterval);
   if (refs.dailySnapshotInterval) {
     clearInterval(refs.dailySnapshotInterval);
   }

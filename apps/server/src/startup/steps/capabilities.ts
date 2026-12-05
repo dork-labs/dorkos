@@ -13,6 +13,7 @@ import { loopbackHold } from '../agent-tool-reach/loopback-hold.js';
 import { offeredAgentToolsReader } from '../agent-tool-reach/offered-agent-tools-reader.js';
 import type { ServerPrincipalProof } from '../../services/core/connections-lease/index.js';
 import { initAgentRaiseCards } from '../../services/core/approvals/agent-raise/agent-raise-cards.js';
+import { wirePreparedStarts } from './capability-wiring/prepared-starts.js';
 import { mcpCapabilityDepsOf } from './capability-wiring/mcp-capability-deps.js';
 import { routeDoorDeps } from './capability-wiring/route-door-deps.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
@@ -229,6 +230,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       // The default agent's writer, on `/api/config/agents/defaultAgent` on every server (DOR-4978).
       defaultAgentDeps: { write: writeDefaultAgent },
       ...(refs.mcpToolDeps && { operatorDeps: refs.mcpToolDeps }),
+      preparedStarts: wirePreparedStarts(refs, db),
       ...(connectorRuntimePrincipals && nativeToolTurns(connectorRuntimePrincipals)),
       ...(refs.marketplaceMcpDeps && { marketplaceDeps: refs.marketplaceMcpDeps }),
       // Ordinary MCP surfaces expose only provider-neutral discovery. Private
@@ -636,8 +638,6 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
   // Registry-wide rather than default-only: a relay-aware runtime needs the
   // relay whether or not it happens to be `runtimes.default`.
   if (refs.relayCore) {
-    for (const runtime of runtimeRegistry.listRuntimes()) {
-      runtime.setRelay?.(refs.relayCore);
-    }
+    for (const runtime of runtimeRegistry.listRuntimes()) runtime.setRelay?.(refs.relayCore);
   }
 }

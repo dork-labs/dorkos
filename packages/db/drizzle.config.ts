@@ -29,6 +29,7 @@ export default defineConfig({
     './src/schema/session/session-birth-allocations.ts',
     './src/schema/session/extension-start-receipts.ts',
     './src/schema/session/session-draft-sources.ts',
+    './src/schema/session/prepared-chat-starts.ts',
     './src/schema/session/session-native-bindings.ts',
     './src/schema/session/session-touches.ts',
     './src/schema/session/session-outside-words.ts',

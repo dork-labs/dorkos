@@ -49,7 +49,7 @@ import type {
 } from '../../core/usage/account-eligibility.js';
 import { agentPause } from '../../mesh/pause/agent-pause.js';
 import { isChatClientId } from '@dorkos/shared/chat-client-id';
-import { agentLaunchCapMessage, claimCappedLaunch, isAgentLaunchCapFull } from './launch-cap.js';
+import { adoptCappedLaunch, agentLaunchCapMessage, type PreparedLaunch } from './launch-cap.js';
 import {
   launchedByOf,
   launchPlaceRefusal,
@@ -113,6 +113,8 @@ export interface DispatchSessionMessageOpts extends Pick<
    * the turn port's computer face sets it (spec `turns-survive-restarts` §3.9).
    */
   countsTowardLaunchCap?: boolean;
+  /** An immediate prepared start already holds this exact slot. */
+  preparedLaunch?: PreparedLaunch;
   /**
    * Nobody is watching THIS turn (an automatic carry-over), so it runs like a
    * timer-fired schedule: an approval card does not hold it, and an ask raised
@@ -166,6 +168,7 @@ export interface DispatchSessionMessageOpts extends Pick<
     | 'relayTurn'
     | 'approvalVerdict'
     | 'protectedTurn'
+    | 'whenBusy'
   >;
 }
 
@@ -267,13 +270,10 @@ export async function dispatchSessionMessage(
   // A message that is not a beat's, into a chat a beat is running in, makes
   // that turn somebody's own (spec `heartbeats` §7.2).
   if (opts.origin.kind !== 'heartbeat') noteNonBeatMessage(opts.sessionId);
-  if (!opts.countsTowardLaunchCap) return launchSessionMessage(opts);
-  // Taken before any await, so two launches racing for the last slot cannot
-  // both get it.
-  if (isAgentLaunchCapFull()) {
-    return { capFull: true, message: agentLaunchCapMessage() };
-  }
-  const release = claimCappedLaunch();
+  if (!opts.countsTowardLaunchCap && !opts.preparedLaunch) return launchSessionMessage(opts);
+  // Adopt the held slot before dispatch. Settlement owns it from here.
+  const release = adoptCappedLaunch(opts, opts.preparedLaunch?.reservation);
+  if (!release) return { capFull: true, message: agentLaunchCapMessage() };
   try {
     const result = await launchSessionMessage({
       ...opts,

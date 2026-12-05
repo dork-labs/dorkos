@@ -7,6 +7,7 @@
  *
  * @module services/core/capabilities/__tests__/capability-conformance-samples
  */
+import { conformanceStartInputs } from './capability-conformance-starts.js';
 import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
 
 /**
@@ -141,8 +142,7 @@ export function conformanceSampleInputs(
     'runtimes.probe_account_usage': { account: 'default' },
     'runtimes.read_account_usage_breakdown': { account: 'default' },
     'agents.create_agent': { name: 'conformance-agent' },
-    // `session_start` (C9b): with nothing wired to reach, it answers that.
-    'chat.start_spin_off': { prompt: 'Conformance', cwd: fixture.sandboxCwd },
+    ...conformanceStartInputs(fixture.sandboxCwd),
     // The mini app builder tools (C9b): with no extension manager, each answers that.
     'extensions.create_extension': { name: 'conformance-card' },
     'extensions.test_extension': { id: 'conformance-card' },

@@ -16,6 +16,8 @@ import {
   type RoomSeatBirthWriteContext,
   type SessionBirthWriteContext,
 } from '../../core/runtime-seam/session-birth-write.js';
+import type { BindingBirth } from '../../core/runtime-seam/bind-session-write.js';
+import type { PreparedLaunch } from './launch-cap.js';
 import type { FreshDmBirth } from '../../conversations/chat-messages/sending/chat-message-birth.js';
 import { getChatLinkStore } from '../fleet/chat-link-store.js';
 import { recordedAgentOf } from './session-tool-warnings.js';
@@ -258,8 +260,24 @@ export function launchBindingSourceArgs(
   place: ResolvedChatPlace,
   verifiedAgentPath: string | undefined,
   source: LaunchBirthSource | undefined,
-  { freshDmBirth, sessionId }: { freshDmBirth?: FreshDmBirth; sessionId: string }
-): [(SessionBirthWriteContext | ExtensionStartBindingBirth)?, PersonDraftWitness?] {
+  {
+    freshDmBirth,
+    sessionId,
+    preparedLaunch,
+    runId,
+  }: {
+    freshDmBirth?: FreshDmBirth;
+    sessionId: string;
+    preparedLaunch?: PreparedLaunch;
+    runId?: string;
+  }
+): [BindingBirth?, PersonDraftWitness?] {
+  if (preparedLaunch) {
+    const current = preparedLaunch.ownerIsCurrent;
+    if (source || freshDmBirth || place.session.bound || !runId || !current)
+      throw new SessionBirthWriteError('source');
+    return [{ kind: 'prepared-spin-off', attemptId: runId, current }];
+  }
   if (source && 'extensionStart' in source) {
     if (freshDmBirth || place.session.bound || source.extensionStart.sessionId !== sessionId)
       throw new SessionBirthWriteError('source');

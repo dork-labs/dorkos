@@ -5,6 +5,7 @@
  *
  * @module services/record/audit/wire-session-visibility
  */
+import { reservedChats } from '../../../lib/session-start/reserved-chats.js';
 import { inArray, sessionMetadata, type Db } from '@dorkos/db';
 import type { ResolveTaskOrigins } from '../../session/origin/task-origin-overlay.js';
 import type { ResolveStartedBy } from '../../session/origin/started-by-origin-overlay.js';
@@ -66,14 +67,16 @@ export interface SessionVisibilityWiring {
  */
 export function wireSessionVisibility(wiring: SessionVisibilityWiring): void {
   const { db, accounts } = wiring;
-  initSessionVisibility((sessionIds) =>
-    sessionVisibilities(sessionIds, {
-      launchOriginsOf: (ids) => readSessionLaunchOrigins(db, ids),
-      resolveRoomVisibility: (ids) =>
-        resolveRoomSessionVisibility(db, ids, (home) => accounts.agentAccountId(home)),
-      resolveTaskOrigins: wiring.resolveTaskOrigins,
-      resolveStartedBy: wiring.resolveStartedBy,
-    })
+  initSessionVisibility(
+    (sessionIds) =>
+      sessionVisibilities(sessionIds, {
+        launchOriginsOf: (ids) => readSessionLaunchOrigins(db, ids),
+        resolveRoomVisibility: (ids) =>
+          resolveRoomSessionVisibility(db, ids, (home) => accounts.agentAccountId(home)),
+        resolveTaskOrigins: wiring.resolveTaskOrigins,
+        resolveStartedBy: wiring.resolveStartedBy,
+      }),
+    (ids) => new Set(reservedChats(db, ids).keys())
   );
 }
 
