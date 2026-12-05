@@ -5,11 +5,35 @@
 #include "../suspended-target.h"
 
 #include <aclapi.h>
+#include <io.h>
 #include <stdio.h>
+#include <string.h>
 #include <strsafe.h>
 #include <wchar.h>
 
 #define FIXTURE_MS 10000
+
+/* Fixed, harmless frames through the real HTTP parser on the parent's private stdio lane. */
+static BYTE ping[] = "HEAD /_ping HTTP/1.1\r\nHost: docker\r\nConnection: close\r\n\r\n";
+static const BYTE pong[] = "HTTP/1.1 200 OK\r\nAPI-Version: 1.52\r\nConnection: close\r\n\r\n";
+
+static BOOL exchange_ping(HANDLE pipe, ULONGLONG deadline) {
+  BYTE reply[sizeof(pong) - 1];
+  return dorkos_pipe_transfer(pipe, ping, sizeof(ping) - 1, TRUE, deadline, NULL) &&
+         dorkos_pipe_transfer(pipe, reply, sizeof(reply), FALSE, deadline, NULL) &&
+         memcmp(reply, pong, sizeof(reply)) == 0;
+}
+
+static BOOL relay_ping(HANDLE pipe, HANDLE peer, ULONGLONG deadline) {
+  HANDLE lane = (HANDLE)_get_osfhandle(3);
+  BYTE request[sizeof(ping) - 1];
+  BYTE reply[sizeof(pong) - 1];
+  return GetFileType(lane) == FILE_TYPE_PIPE && dorkos_is_docker_pipe_peer(pipe, peer) &&
+         dorkos_pipe_transfer(pipe, request, sizeof(request), FALSE, deadline, peer) &&
+         dorkos_pipe_transfer(lane, request, sizeof(request), TRUE, deadline, peer) &&
+         dorkos_pipe_transfer(lane, reply, sizeof(reply), FALSE, deadline, peer) &&
+         dorkos_pipe_transfer(pipe, reply, sizeof(reply), TRUE, deadline, peer);
+}
 
 /* Each client has its own bounded read, even if the parent disappears. */
 static int client(LPCWSTR scope, LPCWSTR role) {
@@ -23,9 +47,11 @@ static int client(LPCWSTR scope, LPCWSTR role) {
                             NULL);
   if (pipe == INVALID_HANDLE_VALUE) return 3;
   BYTE marker = 0;
-  BOOL read = dorkos_pipe_transfer(pipe, &marker, 1, FALSE, GetTickCount64() + FIXTURE_MS, NULL);
+  ULONGLONG deadline = GetTickCount64() + FIXTURE_MS;
+  BOOL read = dorkos_pipe_transfer(pipe, &marker, 1, FALSE, deadline, NULL) &&
+              (marker == 1 || (marker == 2 && exchange_ping(pipe, deadline)));
   CloseHandle(pipe);
-  return read && marker == 1 ? 0 : 4;
+  return read ? 0 : 4;
 }
 
 /* Match the existing native launcher's creation-time Job and retained handle. */
@@ -89,7 +115,7 @@ static BOOL private_pipe(HANDLE pipe) {
   return matched;
 }
 
-static int witness(LPCWSTR scope, BOOL cancel) {
+static int witness(LPCWSTR scope, BOOL cancel, BOOL bridge) {
   HANDLE pipes[2] = {INVALID_HANDLE_VALUE, INVALID_HANDLE_VALUE};
   DorkosSuspendedTarget children[2] = {0};
   ULONGLONG deadline = GetTickCount64() + FIXTURE_MS;
@@ -124,9 +150,13 @@ static int witness(LPCWSTR scope, BOOL cancel) {
       if (!TerminateJobObject(children[i].job, ERROR_CANCELLED) || !exited(peer, ERROR_CANCELLED))
         goto finish;
     } else {
-      BYTE marker = 1;
-      if (!dorkos_pipe_transfer(pipes[i], &marker, 1, TRUE, deadline, NULL) || !exited(peer, 0))
+      BYTE marker = (BYTE)(bridge && i == 0 ? 2 : 1);
+      if (!dorkos_pipe_transfer(pipes[i], &marker, 1, TRUE, deadline, NULL)) goto finish;
+      if (marker == 2 && !relay_ping(pipes[i], peer, deadline)) {
+        phase = "private-http";
         goto finish;
+      }
+      if (!exited(peer, 0)) goto finish;
     }
     if (dorkos_is_docker_pipe_peer(pipes[i], peer)) goto finish;
   }
@@ -147,6 +177,7 @@ finish:
     fprintf(stderr, "Private pipe witness failed during %s\n", phase);
     return 1;
   }
+  if (bridge) return puts("private-http-completed") == EOF ? 1 : 0;
   return puts(cancel ? "selected-cancelled-control-completed" : "exact-peer-only") == EOF ? 1 : 0;
 }
 
@@ -154,7 +185,8 @@ int wmain(int argc, WCHAR **argv) {
   if ((argc != 2 && argc != 3) || wcslen(argv[1]) != 32 ||
       wcsspn(argv[1], L"0123456789abcdef") != 32)
     return 2;
-  if (argc == 2) return witness(argv[1], FALSE);
-  if (wcscmp(argv[2], L"--cancel") == 0) return witness(argv[1], TRUE);
+  if (argc == 2) return witness(argv[1], FALSE, FALSE);
+  if (wcscmp(argv[2], L"--cancel") == 0) return witness(argv[1], TRUE, FALSE);
+  if (wcscmp(argv[2], L"--http") == 0) return witness(argv[1], FALSE, TRUE);
   return client(argv[1], argv[2]);
 }
