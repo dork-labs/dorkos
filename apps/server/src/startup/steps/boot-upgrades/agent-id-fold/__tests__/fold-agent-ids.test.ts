@@ -29,8 +29,8 @@ import type { NarrowingContext } from '../../../../../services/core/permissions/
 import { narrowingReader } from '../../../../../services/core/permissions/index.js';
 import { PersonSetPermissions } from '../../../../../services/core/permissions/person-set-permissions.js';
 import { installIdMissingNotice } from '../../../../../services/notifications/emitters/install-id-missing.js';
-import { ActivityService } from '../../../../../services/activity/activity-service.js';
-import { AuditLog } from '../../../../../services/audit/audit-log.js';
+import { ActivityService } from '../../../../../services/record/activity/activity-service.js';
+import { AuditLog } from '../../../../../services/record/audit/audit-log.js';
 import { CommunityAgentEnrollmentStore } from '../../../../../services/communities/remote/agent-enrollment-store.js';
 import { createReportsToChain } from '../../../../../services/heartbeats/reports-to.js';
 import { RunStore } from '../../../../../services/runs/run-store.js';

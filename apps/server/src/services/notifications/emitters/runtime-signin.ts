@@ -3,7 +3,7 @@
  * that the current process cannot resolve, without claiming the account works.
  * @module services/notifications/emitters/runtime-signin
  */
-import { isSigninFailing, setRuntimeSigninSink } from '../../observability/index.js';
+import { isSigninFailing, setRuntimeSigninSink } from '../../telemetry/index.js';
 import path from 'node:path';
 import { configManager } from '../../core/config-manager.js';
 import { signinTarget } from '@dorkos/shared/notification-schemas';

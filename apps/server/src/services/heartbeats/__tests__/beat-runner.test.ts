@@ -11,10 +11,10 @@ import type { StreamEvent } from '@dorkos/shared/types';
 import type { EndBeatInput } from '@dorkos/shared/heartbeat-schemas';
 import { resolveWorkingHours } from '@dorkos/shared/working-hours';
 import { MAIN_SIGN_IN_KEPT_LINE } from '@dorkos/shared/turn-account';
-import { AuditLog } from '../../audit/audit-log.js';
+import { AuditLog } from '../../record/audit/audit-log.js';
 import { createBeatAccounts } from '../accounts/beat-accounts.js';
-import { AccountIds } from '../../audit/account-ids.js';
-import { initAuditTrail, resetAuditTrail } from '../../audit/audit-trail.js';
+import { AccountIds } from '../../record/audit/account-ids.js';
+import { initAuditTrail, resetAuditTrail } from '../../record/audit/audit-trail.js';
 import { HeartbeatStore } from '../heartbeat-store.js';
 import {
   BeatRunner,

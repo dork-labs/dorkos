@@ -8,7 +8,7 @@
  */
 import { agents, eq, type Db } from '@dorkos/db';
 import { isPaidOperation } from '@dorkos/shared/connector-schemas';
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 import type { ApprovalService } from '../../core/approvals/approval-service.js';
 import { chatReadOutsideWords } from '../../core/turn-power/chat-outside-words.js';
 import { agentMarksRunning } from '../../core/turn-power/turn-marks.js';

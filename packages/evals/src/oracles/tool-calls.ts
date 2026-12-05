@@ -49,7 +49,7 @@ interface ArgPieces {
  * arrived (`message-event-mapper.ts`). Codex and OpenCode send them whole, on
  * the call or on its result. So the pieces of one call (by `toolCallId`) are
  * joined in order and the joined text is parsed, the way the audit trail does
- * (`audit/record-tool-use.ts`); when that does not parse, the last single
+ * (`record/audit/record-tool-use.ts`); when that does not parse, the last single
  * argument string that does is used instead (a whole re-send, or a whole input
  * on a `tool_result`). Reading each frame alone, as an earlier version did,
  * left almost every real Claude Code call with no arguments at all.

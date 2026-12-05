@@ -20,7 +20,7 @@ import type { StreamEvent } from '@dorkos/shared/types';
 import { DoeInferenceConfigSchema, type DoeInferenceConfig } from '@dorkos/shared/config-schema';
 import { clampModeToCeiling } from '@dorkos/shared/permission-semantics';
 import type { AuditActor } from '@dorkos/shared/audit-schemas';
-import { recordRuntimeToolCall, toolActorOf } from '../../audit/record-tool-use.js';
+import { recordRuntimeToolCall, toolActorOf } from '../../record/audit/record-tool-use.js';
 import { homeOf, readHomeManifest, turnAgentOf } from '@dorkos/shared/agent-facts';
 import { runtimeFacts } from '../agent-facts.js';
 import { agentRunsOnCredits } from '../../core/cloud/credits-model-gate.js';

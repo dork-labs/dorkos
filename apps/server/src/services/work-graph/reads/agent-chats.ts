@@ -24,7 +24,7 @@
 import { dorkReferenceOrNull } from '@dorkos/shared/dork-ref';
 import { chatRefMarkdownLink } from '@dorkos/shared/session-link';
 import type { AgentChat, AgentChatsPage } from '@dorkos/shared/work-graph-reads';
-import type { AuditReader } from '../../audit/visibility.js';
+import type { AuditReader } from '../../record/audit/visibility.js';
 import { decodePageCursor, encodePageCursor, pairOf } from './page-cursor.js';
 import { agentBindingsPage, type BindingCursor, type ChatBinding } from './chat-bindings.js';
 import type { Db } from '@dorkos/db';

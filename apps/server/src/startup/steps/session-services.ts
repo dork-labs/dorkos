@@ -57,7 +57,7 @@ import { wireWorkClaims } from '../../services/conversations/claims/work-claim-w
 import { wireProgramClaims } from '../../services/conversations/claims/program-claim-wiring.js';
 import { liveProgramIds } from '../../services/core/auth/programs/program-store.js';
 import { onProgramKeyVerified } from '../../services/core/auth/session-gate.js';
-import { recordAudit } from '../../services/audit/audit-trail.js';
+import { recordAudit } from '../../services/record/audit/audit-trail.js';
 import {
   setOnEveryAgentEnded,
   createEveryAgentEndedRecorder,
@@ -104,7 +104,7 @@ import {
   recheckSigninByProbe,
 } from '../../services/runtimes/claude-code/accounts/account-probe.js';
 import { startSigninCredentialWatch } from '../../services/runtimes/claude-code/accounts/signin-credential-watch.js';
-import { setSigninRecheck } from '../../services/observability/index.js';
+import { setSigninRecheck } from '../../services/telemetry/index.js';
 import { watchAskResolution } from '../../services/notifications/emitters/ask-resolution.js';
 import { watchRuntimeSigninFailures } from '../../services/notifications/emitters/runtime-signin.js';
 import { watchAccountSigninReviews } from '../../services/notifications/emitters/account-signin-review.js';

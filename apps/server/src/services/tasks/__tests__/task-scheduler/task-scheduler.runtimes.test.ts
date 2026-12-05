@@ -16,7 +16,7 @@ import { taskDispatchSubject, TASK_DISPATCH_SUBJECT_PREFIX } from '@dorkos/share
 import type { TaskDispatchPayload } from '@dorkos/shared/relay-schemas';
 import { TaskStore } from '../../task-store.js';
 import { setRelayEnabled } from '../../../relay/relay-state.js';
-import type { ActivityService } from '../../../activity/activity-service.js';
+import type { ActivityService } from '../../../record/activity/activity-service.js';
 import { isRegisteredClaudeAccount } from '../../../runtimes/claude-code/claude-config-dir.js';
 import {
   SESSION_UUID_RE,

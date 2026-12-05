@@ -31,8 +31,8 @@ import { ulid } from 'ulidx';
 import type { TodoRow } from '@dorkos/db';
 import type { TodoPromise, TodoState } from '@dorkos/shared/todo-promise-schemas';
 import type { AuditChange } from '@dorkos/shared/audit-schemas';
-import { recordAudit } from '../audit/audit-trail.js';
-import { runOutsideAuditScope } from '../audit/audit-context.js';
+import { recordAudit } from '../record/audit/audit-trail.js';
+import { runOutsideAuditScope } from '../record/audit/audit-context.js';
 import { TodoDueTimers, timedTodo } from './timing/todo-due-timers.js';
 import { TodoWakeHub } from './timing/todo-wake-hub.js';
 import {

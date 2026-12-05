@@ -336,12 +336,6 @@
     "offSwitch": "Do not create agents from a template"
   },
   {
-    "file": "apps/server/src/services/core/ai-metadata-reporter.ts",
-    "destination": "dorkos.ai telemetry events",
-    "class": "consent",
-    "gatedBy": ["apps/server/src/startup/steps/telemetry-extensions-runtimes.ts"]
-  },
-  {
     "file": "apps/server/src/services/core/auth/cloud-link-client.ts",
     "destination": "DorkOS Cloud",
     "class": "feature",
@@ -375,19 +369,6 @@
     "class": "feature",
     "reason": "Talks to the DorkOS account this computer is linked to.",
     "offSwitch": "Do not link, or unlink, this computer"
-  },
-  {
-    "file": "apps/server/src/services/core/feedback-reporter.ts",
-    "destination": "dorkos.ai feedback",
-    "class": "feature",
-    "reason": "Sends a report only when a person writes one and presses Send.",
-    "offSwitch": "Do not send feedback"
-  },
-  {
-    "file": "apps/server/src/services/core/heartbeat-reporter.ts",
-    "destination": "dorkos.ai telemetry heartbeat",
-    "class": "consent",
-    "gatedBy": ["apps/server/src/index.ts"]
   },
   {
     "file": "apps/server/src/services/core/hub/hub-sign-in.ts",
@@ -429,12 +410,6 @@
     "destination": "The npm registry",
     "class": "consent",
     "reason": "Checks for a newer DorkOS; also off with DORKOS_UPDATE_CHECK_DISABLED."
-  },
-  {
-    "file": "apps/server/src/services/core/usage-reporter.ts",
-    "destination": "dorkos.ai telemetry events",
-    "class": "consent",
-    "gatedBy": ["apps/server/src/startup/steps/telemetry-extensions-runtimes.ts"]
   },
   {
     "file": "apps/server/src/services/decisions/triage-wiring.ts",
@@ -514,13 +489,6 @@
     "class": "feature",
     "reason": "Sends phone and browser notifications a person turned on.",
     "offSwitch": "Turn push notifications off"
-  },
-  {
-    "file": "apps/server/src/services/observability/otel.ts",
-    "destination": "The operator's own trace endpoint",
-    "class": "feature",
-    "reason": "Sends traces only to the endpoint an operator set.",
-    "offSwitch": "Leave OTEL_EXPORTER_OTLP_ENDPOINT unset, or OTEL_SDK_DISABLED=true"
   },
   {
     "file": "apps/server/src/services/runtimes/connect/check-credential.ts",
@@ -689,6 +657,38 @@
     "class": "feature",
     "reason": "A Community server keeps takedown records in its owner's bucket.",
     "offSwitch": "Runs only on a Community server"
+  },
+  {
+    "file": "apps/server/src/services/telemetry/otel.ts",
+    "destination": "The operator's own trace endpoint",
+    "class": "feature",
+    "reason": "Sends traces only to the endpoint an operator set.",
+    "offSwitch": "Leave OTEL_EXPORTER_OTLP_ENDPOINT unset, or OTEL_SDK_DISABLED=true"
+  },
+  {
+    "file": "apps/server/src/services/telemetry/reporters/ai-metadata-reporter.ts",
+    "destination": "dorkos.ai telemetry events",
+    "class": "consent",
+    "gatedBy": ["apps/server/src/startup/steps/telemetry-extensions-runtimes.ts"]
+  },
+  {
+    "file": "apps/server/src/services/telemetry/reporters/feedback-reporter.ts",
+    "destination": "dorkos.ai feedback",
+    "class": "feature",
+    "reason": "Sends a report only when a person writes one and presses Send.",
+    "offSwitch": "Do not send feedback"
+  },
+  {
+    "file": "apps/server/src/services/telemetry/reporters/heartbeat-reporter.ts",
+    "destination": "dorkos.ai telemetry heartbeat",
+    "class": "consent",
+    "gatedBy": ["apps/server/src/index.ts"]
+  },
+  {
+    "file": "apps/server/src/services/telemetry/reporters/usage-reporter.ts",
+    "destination": "dorkos.ai telemetry events",
+    "class": "consent",
+    "gatedBy": ["apps/server/src/startup/steps/telemetry-extensions-runtimes.ts"]
   },
   {
     "file": "apps/server/src/services/workbench-serve/devtools-shim.ts",

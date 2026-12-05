@@ -19,7 +19,7 @@ import crypto from 'node:crypto';
 import type { ChatMessageRow } from '@dorkos/db';
 import type { ChatStopCutoff } from '@dorkos/shared/additional-context';
 import { logError, logger } from '../../../../lib/logger.js';
-import { recordAudit } from '../../../audit/audit-trail.js';
+import { recordAudit } from '../../../record/audit/audit-trail.js';
 import {
   noteTurnCutoff,
   restoreTurnCutoff,

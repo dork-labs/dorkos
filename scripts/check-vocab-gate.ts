@@ -390,7 +390,7 @@ const COPY_PROP_NAMES = new Set([
   'q',
   'a',
   // `detail` and `fix` are the other two thirds of a `CheckResult`
-  // (apps/server/src/services/observability/deep-health/): `dorkos doctor`
+  // (apps/server/src/services/telemetry/deep-health/): `dorkos doctor`
   // prints all three — the label, the dimmed detail under it, and the fix line
   // that tells a person what to do. Only `label` was scanned until DOR-1814,
   // which is why that surface could carry "Fix the integration in Settings →

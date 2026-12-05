@@ -12,7 +12,7 @@
  * surface, per ADR 260723-013236 (superseded by 260725-152018).
  *
  * The read-only observability capabilities carry `readOnlyCarveOut: true`
- * (`operator.activity_list` is declared in `services/activity/activity-capability.ts`);
+ * (`operator.activity_list` is declared in `services/record/activity/activity-capability.ts`);
  * the five mutations (`operator.update_agent`,
  * `operator.update_agent_boundaries`, `operator.config_patch`,
  * `operator.sidebar_add_to_group`, `operator.sidebar_remove_from_group`) do not
@@ -37,7 +37,7 @@ import { CONFIG_PATCH_CARD, configPatchFitsStoredCard } from './config-patch-car
 import { defineCapability, type CapabilityDomain } from '../capabilities/capability-definition.js';
 import type { CapabilityDeps } from '../capabilities/index.js';
 import { unwrapMcpEnvelope } from '../capabilities/mcp-envelope.js';
-import { activityListCapability } from '../../activity/activity-capability.js';
+import { activityListCapability } from '../../record/activity/activity-capability.js';
 import type { AgentToolDeps } from '../agent-tool-kit/agent-tool-kit.js';
 import {
   createUpdateAgentHandler,

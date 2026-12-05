@@ -21,12 +21,12 @@ vi.mock('../../services/core/config-manager.js', () => ({
 
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
-import { clientErrorDomain } from '../../services/core/telemetry/client-error-capability.js';
+import { clientErrorDomain } from '../../services/telemetry/reporters/client-error-capability.js';
 import {
   captureClientError,
   registerServerErrorReporting,
   type RegisterServerErrorReportingOptions,
-} from '../../services/core/error-reporter.js';
+} from '../../services/telemetry/reporters/error-reporter.js';
 
 const fixtureTarget = swappableServer();
 

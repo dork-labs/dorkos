@@ -89,12 +89,12 @@ const ALLOWED = new Map<string, string>([
       'generator the caller asked for, starting nothing of its own (DOR-2956).',
   ],
   [
-    'apps/server/src/services/observability/trace-runtime.ts',
+    'apps/server/src/services/telemetry/trace-runtime.ts',
     'A decorator around an already-resolved runtime. It starts nothing; it wraps ' +
       'the generator the dispatcher asked for so the span covers the real turn.',
   ],
   [
-    'apps/server/src/services/observability/runtime-signin-watch.ts',
+    'apps/server/src/services/telemetry/runtime-signin-watch.ts',
     'The sign-in watch, and a decorator on exactly the terms `trace-runtime.ts` ' +
       'is one: it wraps the generator a caller already asked for so a dead ' +
       'credential reaches the operator, and starts nothing of its own. It is ' +
@@ -116,7 +116,7 @@ const ALLOWED = new Map<string, string>([
       'a turn that showed nothing, and starts nothing of its own.',
   ],
   [
-    'apps/server/src/services/audit/record-tool-use.ts',
+    'apps/server/src/services/record/audit/record-tool-use.ts',
     'The audit wrap (spec `audit-trail` PR3), a decorator on the same terms as the ' +
       'keep-awake one: registered at the same seam (`RuntimeRegistry.register`), it ' +
       'wraps the generator a caller already asked for, only reads the tool events ' +

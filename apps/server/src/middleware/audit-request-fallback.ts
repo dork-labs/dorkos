@@ -31,8 +31,8 @@
  * @module middleware/audit-request-fallback
  */
 import type { AuditOperation, AuditOutcome } from '@dorkos/shared/audit-schemas';
-import type { AuditActorContext } from '../services/audit/audit-context.js';
-import { recordAudit } from '../services/audit/audit-trail.js';
+import type { AuditActorContext } from '../services/record/audit/audit-context.js';
+import { recordAudit } from '../services/record/audit/audit-trail.js';
 
 /** The methods that change something, and the operation each records as. */
 const MUTATING: Record<string, AuditOperation> = {

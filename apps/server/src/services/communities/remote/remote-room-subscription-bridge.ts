@@ -9,7 +9,7 @@ import {
   type CommunityEntry,
   type CommunityRef,
 } from '@dorkos/shared/community-adapter';
-import { logRefusal } from '../../observability/refusals.js';
+import { logRefusal } from '../../telemetry/refusals.js';
 import { RoomError } from '../../rooms/room-errors.js';
 import type { RoomService } from '../../rooms/room-service.js';
 import { mirrorOwnerRoomViewer } from '../../core/member-checks/member-gate.js';

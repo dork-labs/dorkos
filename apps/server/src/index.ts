@@ -50,15 +50,15 @@ import {
   closeAllComputerConnections,
   hubRelayComputerRoute,
 } from './services/core/hub-relay/index.js';
-import { registerHeartbeat } from './services/core/heartbeat-reporter.js';
-import { shutdownUsageReporter } from './services/core/usage-reporter.js';
-import { flushServerError } from './services/core/error-reporter.js';
+import { registerHeartbeat } from './services/telemetry/reporters/heartbeat-reporter.js';
+import { shutdownUsageReporter } from './services/telemetry/reporters/usage-reporter.js';
+import { flushServerError } from './services/telemetry/reporters/error-reporter.js';
 import { createProcessFaultHandlers } from './lib/process/network-fault.js';
-import { shutdownAiMetadataReporter } from './services/core/ai-metadata-reporter.js';
+import { shutdownAiMetadataReporter } from './services/telemetry/reporters/ai-metadata-reporter.js';
 import { resolveTier1ChannelConsent } from '@dorkos/shared/telemetry-consent';
 import { keepAwakeService } from './services/core/keep-awake/index.js';
 import { setAccountUsageStore } from './services/core/usage/current-usage-store.js';
-import { shutdownObservability } from './services/observability/index.js';
+import { shutdownObservability } from './services/telemetry/index.js';
 import { sessionListBroadcaster } from './services/session/catalog/session-list-broadcaster.js';
 import { stopAgentMessageServices } from './startup/stop-agent-messages.js';
 import { stopMacHome } from './startup/mac-home/mac-home.js';

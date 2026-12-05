@@ -36,8 +36,8 @@ import {
   DecisionOfferRequestSchema,
   ListExtensionDecisionsQuerySchema,
 } from '@dorkos/shared/extension-decision-schemas';
-import type { ActivityService } from '../services/activity/activity-service.js';
-import { readActivityActor } from '../services/activity/activity-actor.js';
+import type { ActivityService } from '../services/record/activity/activity-service.js';
+import { readActivityActor } from '../services/record/activity/activity-actor.js';
 import { getExtensionInbox } from '../services/extensions/inbox/extension-inbox.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';

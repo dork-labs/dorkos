@@ -53,7 +53,7 @@ import { randomUUID } from 'node:crypto';
 // dork-home's siblings are not, is that module's header.
 import { boundaryViolationEvent, validateDispatchBoundary } from '../dispatch-boundary.js';
 import { logger } from '../../../../lib/logger.js';
-import { recordPhantomCancellation } from '../../../observability/phantom-cancellations.js';
+import { recordPhantomCancellation } from '../../../telemetry/phantom-cancellations.js';
 // The projector's own rule for which events REOPEN a turn window, imported
 // rather than restated so the loop's idea of "a window is open" cannot drift
 // from the normalizer's (DOR-1244).

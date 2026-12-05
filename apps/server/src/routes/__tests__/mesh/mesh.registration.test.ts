@@ -12,9 +12,9 @@ vi.mock('../../../lib/boundary.js', async (importOriginal) => ({
 }));
 
 import { validateBoundaryOrDorkHome, BoundaryError } from '../../../lib/boundary.js';
-import type { ActivityService } from '../../../services/activity/activity-service.js';
+import type { ActivityService } from '../../../services/record/activity/activity-service.js';
 import { setOnAgentCreated } from '../../../services/core/agent-created-hook.js';
-import { runWithAuditActor } from '../../../services/audit/audit-context.js';
+import { runWithAuditActor } from '../../../services/record/audit/audit-context.js';
 import { honoGroupListener } from '../../../http/__tests__/hono-group-listener.js';
 import { capabilityGroup } from '../../../http/__tests__/capability-group.js';
 import { meshDomain } from '../../../services/mesh/doors/mesh-capabilities.js';

@@ -7,7 +7,7 @@ import { isBlockingInteractionEventType } from '@dorkos/shared/session-stream';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { z } from 'zod';
-import { ActivityService } from '../../activity/activity-service.js';
+import { ActivityService } from '../../record/activity/activity-service.js';
 import { createCapabilityAuthorityBinding } from '../../connectors/principal/capability-authority-binding.js';
 import { getAgentIdentityService } from '../../core/agent-identity/index.js';
 import { ApprovalService } from '../../core/approvals/index.js';

@@ -2330,7 +2330,7 @@ export interface AgentRuntime {
    * resolved one.
    *
    * Both spellings of absence mean the same thing to every consumer: *do not
-   * distinguish*. The sign-in watch (`services/observability/runtime-signin-watch.ts`)
+   * distinguish*. The sign-in watch (`services/telemetry/runtime-signin-watch.ts`)
    * is the consumer this exists for, and it degrades by falling back to
    * per-runtime behavior — never by refusing to notice a dead credential.
    *

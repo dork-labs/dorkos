@@ -325,7 +325,7 @@ export async function wireTeamRoomAndRelayAdapters(
   // is process-local, and its stored rows say only that a credential failed at
   // some point, never that it is still failing — so re-arming from them would
   // buzz a phone about a sign-in the operator may well have fixed while the
-  // server was down (see `services/observability/runtime-signin-watch.ts`). The
+  // server was down (see `services/telemetry/runtime-signin-watch.ts`). The
   // ledger makes this idempotent, and the service's own catch-up window keeps a
   // schedule that has been parked for a week from buzzing a phone on every
   // restart.

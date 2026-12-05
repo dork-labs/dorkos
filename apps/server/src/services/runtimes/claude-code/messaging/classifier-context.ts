@@ -79,7 +79,7 @@
 import type { HookCallback, HookJSONOutput } from '@anthropic-ai/claude-agent-sdk';
 import type { CapabilityTier } from '@dorkos/shared/capabilities';
 
-import { recordClassifierAssertion } from '../../../observability/auto-mode-stops.js';
+import { recordClassifierAssertion } from '../../../telemetry/auto-mode-stops.js';
 import { isHostServedOrUnattributed } from '../mcp-tools/tool-exposure.js';
 import { IN_SESSION_TOOL_PREFIX } from '../../../core/tool-names/tool-names.js';
 

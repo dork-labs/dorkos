@@ -33,7 +33,7 @@ import type {
 } from '@dorkos/shared/agent-runtime';
 import { sessionPath } from '@dorkos/shared/session-link';
 import { clampModeToCeiling, type DeclaredModes } from '@dorkos/shared/permission-semantics';
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 import { MARKED_TURN_REASON } from './marked-turn-copy.js';
 
 /** How many conversations each set remembers, oldest dropped first. */

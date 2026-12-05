@@ -169,20 +169,49 @@ export function compare(
 /**
  * Entries the baseline raised against its base: higher than before, or new.
  *
+ * A file git saw renamed keeps its old entry's number, so a folder move is not "new".
+ *
  * @param current - The baseline on this tree.
  * @param base - The baseline on the base tree.
+ * @param renames - New path to old path, relative to the server package (`src/…`).
  */
 export function raisedAgainst(
   current: Record<string, number>,
-  base: Record<string, number>
+  base: Record<string, number>,
+  renames: ReadonlyMap<string, string> = new Map()
 ): Finding[] {
   const findings: Finding[] = [];
   for (const [file, held] of Object.entries(current)) {
-    const before = base[file];
+    const from = renames.get(file);
+    const before = base[file] ?? (from === undefined ? undefined : base[from]);
     if (before === undefined) findings.push({ kind: 'raised', file, count: held });
     else if (held > before) findings.push({ kind: 'raised', file, count: held, baseline: before });
   }
   return findings;
+}
+
+/**
+ * Server files git sees as renamed since `ref`, new path to old, relative to the server package
+ * like the baseline's keys.
+ *
+ * @param root - The repository.
+ * @param ref - The base commit.
+ */
+function serverRenames(root: string, ref: string): Map<string, string> {
+  const prefix = 'apps/server/';
+  // -z output: "R<score>", old path, new path, repeated. Working tree against `ref`, like max-lines.
+  const parts = execFileSync('git', ['diff', '-M', '--name-status', '-z', '--diff-filter=R', ref], {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  }).split('\0');
+  const out = new Map<string, string>();
+  for (let i = 0; i + 2 < parts.length; i += 3) {
+    const [from, to] = [parts[i + 1], parts[i + 2]];
+    if (from?.startsWith(prefix) && to?.startsWith(prefix))
+      out.set(to.slice(prefix.length), from.slice(prefix.length));
+  }
+  return out;
 }
 
 /**
@@ -315,7 +344,7 @@ function main(argv: string[]): number {
   const base = value('--base');
   if (base) {
     const before = baselineAt(root, base);
-    if (before) findings.push(...raisedAgainst(baseline, before));
+    if (before) findings.push(...raisedAgainst(baseline, before, serverRenames(root, base)));
   }
 
   if (findings.length === 0) {

@@ -56,7 +56,7 @@ import { honoRequestFacts } from '../http/request-facts.js';
 import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
 import { requirePersonAtThisComputer } from '../lib/caller-authority.js';
 import { currentServerRole } from '../lib/server-role.js';
-import { recordAudit } from '../services/audit/audit-trail.js';
+import { recordAudit } from '../services/record/audit/audit-trail.js';
 import { canExpose } from '../services/core/auth/exposure-guard.js';
 import {
   checkOwnerPassword,

@@ -19,15 +19,15 @@ import { doeCreditsInUse, peekDoeCreditsPick } from '../services/runtimes/doe/au
 import { readAccountEligibility } from './runtimes-account-eligibility.js';
 import { deriveRuntimeReadiness } from '@dorkos/shared/agent-runtime';
 import type { ComputerReader } from '../services/core/runtime-doors/computer-read-capabilities.js';
-import { readerFor } from '../services/audit/audit-capabilities.js';
-import { auditTrail } from '../services/audit/audit-trail.js';
-import { readableSessionIds } from '../services/audit/session-visibility.js';
+import { readerFor } from '../services/record/audit/audit-capabilities.js';
+import { auditTrail } from '../services/record/audit/audit-trail.js';
+import { readableSessionIds } from '../services/record/audit/session-visibility.js';
 import { boundaryToolError } from '../services/core/directory/path-refusal.js';
 import { getGitStatus } from '../services/core/git-status.js';
 import { keepAwakeService } from '../services/core/keep-awake/index.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import { memoryProviderStatus } from '../services/memory/registry.js';
-import { autoModeStopStats } from '../services/observability/auto-mode-stops.js';
+import { autoModeStopStats } from '../services/telemetry/auto-mode-stops.js';
 import { shellCheckStatus } from '../services/runtimes/claude-code/shell-guard/guard-service.js';
 import { openRouterOAuthStore } from '../services/runtimes/opencode/providers/openrouter.js';
 import {

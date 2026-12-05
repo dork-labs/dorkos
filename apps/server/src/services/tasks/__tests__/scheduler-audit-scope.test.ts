@@ -15,7 +15,7 @@ import {
   currentAuditActor,
   runWithAuditActor,
   type AuditActorContext,
-} from '../../audit/audit-context.js';
+} from '../../record/audit/audit-context.js';
 import { onRuntime } from './support/runtime-task-turns.js';
 
 describe('scheduled firings and the audit scope', () => {

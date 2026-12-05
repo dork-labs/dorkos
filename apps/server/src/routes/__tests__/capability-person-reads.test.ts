@@ -44,10 +44,10 @@ import {
   PERSON_READ_REASON,
   PERSON_READ_WINDOW_MS,
 } from '../../services/core/agent-identity/capability-attribution.js';
-import type { ActivityService } from '../../services/activity/activity-service.js';
-import { AuditLog } from '../../services/audit/audit-log.js';
-import { AccountIds } from '../../services/audit/account-ids.js';
-import { initAuditTrail, resetAuditTrail } from '../../services/audit/audit-trail.js';
+import type { ActivityService } from '../../services/record/activity/activity-service.js';
+import { AuditLog } from '../../services/record/audit/audit-log.js';
+import { AccountIds } from '../../services/record/audit/account-ids.js';
+import { initAuditTrail, resetAuditTrail } from '../../services/record/audit/audit-trail.js';
 import { todoViewDomain } from '../../services/todos/todo-http-capabilities.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import type { ApiEnv } from '../../http/api-chain.js';

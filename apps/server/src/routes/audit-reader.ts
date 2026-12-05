@@ -5,7 +5,7 @@
  * A request that presented an agent token reads as that agent, or as
  * `unidentified` when the token resolved to nobody: a revoked token still says
  * a machine is calling. Anything else is the owner of this one-person install,
- * who reads everything. The rule itself is `canRead` (`services/audit/visibility.ts`);
+ * who reads everything. The rule itself is `canRead` (`services/record/audit/visibility.ts`);
  * this file only names the reader and answers in HTTP.
  *
  * A private session reads as **404, not 403**, to an agent, so its existence is
@@ -13,9 +13,9 @@
  *
  * @module routes/audit-reader
  */
-import { auditTrail } from '../services/audit/audit-trail.js';
-import { OWNER_READER, type AuditReader } from '../services/audit/visibility.js';
-import { readableSessionIds } from '../services/audit/session-visibility.js';
+import { auditTrail } from '../services/record/audit/audit-trail.js';
+import { OWNER_READER, type AuditReader } from '../services/record/audit/visibility.js';
+import { readableSessionIds } from '../services/record/audit/session-visibility.js';
 import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import type { Context } from 'hono';
 import { problem } from '@dorkos/http-kit';
@@ -26,7 +26,7 @@ type ReaderFacts = Pick<RequestFacts, 'headers' | 'agentIdentity'>;
 
 /**
  * Who is reading, from the request. The same answer `readerFor`
- * (`services/audit/audit-capabilities.ts`) gives a capability call.
+ * (`services/record/audit/audit-capabilities.ts`) gives a capability call.
  *
  * @param facts - The request's facts (`http/request-facts.ts`), for the raw
  *   agent header and the resolved identity. A WebSocket upgrade passes

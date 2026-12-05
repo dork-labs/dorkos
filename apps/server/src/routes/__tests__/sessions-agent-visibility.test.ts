@@ -76,7 +76,7 @@ import { composedListener } from '../../http/__tests__/composed-listener.js';
 import {
   initSessionVisibility,
   resetSessionVisibility,
-} from '../../services/audit/session-visibility.js';
+} from '../../services/record/audit/session-visibility.js';
 import {
   getOrCreateProjector,
   disposeProjector,
@@ -86,7 +86,7 @@ import {
   setMessageQueueStore,
 } from '../../services/session/message-queue-store.js';
 import { resetMessageDispatcher } from '../../services/session/message-dispatcher.js';
-import { recordDispatchStart } from '../../services/observability/dispatch-buffers.js';
+import { recordDispatchStart } from '../../services/telemetry/dispatch-buffers.js';
 import { noopLogger } from '@dorkos/shared/logger';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
 import { diffDomain } from '../../services/diff/diff-capabilities.js';
