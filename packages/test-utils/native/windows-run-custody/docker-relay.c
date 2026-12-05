@@ -98,7 +98,7 @@ static DWORD WINAPI request_worker(void *context) {
     return ERROR_ACCESS_DENIED;
   }
   relay->workers[1] = CreateThread(NULL, 0, response_worker, relay, 0, NULL);
-  if (relay->workers[1] == NULL) { DWORD error = GetLastError(); SetEvent(relay->failed); return error; }
+  if (relay->workers[1] == NULL) { error = GetLastError(); SetEvent(relay->failed); return error; }
   return pump(relay, relay->pipe, relay->wire);
 }
 
