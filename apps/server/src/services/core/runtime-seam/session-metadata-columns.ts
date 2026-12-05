@@ -192,9 +192,14 @@ export function mergedSessionRow(
   destination: SessionRow,
   source: SessionRow
 ): Partial<typeof sessionMetadata.$inferInsert> {
+  const inheritsPersonMode =
+    destination.permissionMode === null &&
+    source.permissionMode !== null &&
+    source.permissionModeByPerson === true;
   return {
     runtime: destination.runtime ?? source.runtime,
     permissionMode: destination.permissionMode ?? source.permissionMode,
+    ...(inheritsPersonMode && { permissionModeByPerson: true }),
     model: destination.model ?? source.model,
     effort: destination.effort ?? source.effort,
     fastMode: destination.fastMode ?? source.fastMode,
