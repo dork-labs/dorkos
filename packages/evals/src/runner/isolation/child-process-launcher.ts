@@ -5,12 +5,8 @@
  * isolation tier (the judgment suite Phase 3 builds on). No build step is
  * required; the workspace source is the entry, same as `pnpm dev`.
  *
- * The subprocess is spawned DETACHED (its own process group) so `kill()` can
- * signal the WHOLE group and take the runtime's descendant binaries (the real
- * `claude` process the credentialed runtime shells out to) down with it — a bare
- * `child.kill()` would orphan them. This is the container-analog seam: a future
- * `docker` launcher replaces "spawn a process group" with "run a container" and
- * `kill()` with `docker rm -f`, leaving the rest of the harness unchanged.
+ * The subprocess is detached so a stop can signal the server's process group.
+ * This launcher can confirm only the direct child's exit.
  *
  * @module evals/runner/isolation/child-process-launcher
  */
@@ -40,11 +36,6 @@ export interface ChildProcessLauncherOptions {
   nodeExecPath?: string;
   /** Argv before the entry. Defaults to `['--import', 'tsx']` (run TS from source). */
   execArgv?: string[];
-}
-
-/** Sleep for `ms`, used to bound the post-kill reap wait. */
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /**
@@ -279,8 +270,6 @@ export class ChildProcessLauncher implements IsolationLauncher {
       cwd: path.resolve(path.dirname(this.serverEntry), '..'),
       env: buildEnv(spec),
       stdio: ['ignore', 'pipe', 'pipe'],
-      // Own process group, so `kill()` can signal the whole tree (the server AND
-      // the `claude` binary it shells out to), never orphaning descendants.
       detached: true,
     });
 
@@ -300,20 +289,30 @@ export class ChildProcessLauncher implements IsolationLauncher {
       );
     });
 
-    let disposed = false;
-    const kill = async (): Promise<void> => {
-      if (disposed) return;
-      disposed = true;
-      if (child.pid === undefined) return;
-      if (child.exitCode !== null || child.signalCode !== null) return;
+    let disposal: Promise<void> | undefined;
+    const kill = (): Promise<void> => {
+      if (disposal) return disposal;
+      if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null)
+        return (disposal = Promise.resolve());
+      // `exited` also reports errors to the health poll. Only an exit confirms this stop.
+      disposal = new Promise<void>((resolve, reject) => {
+        const onExit = () => {
+          clearTimeout(timer);
+          resolve();
+        };
+        const timer = setTimeout(() => {
+          child.off('exit', onExit);
+          reject(new Error(`Eval server exit was not confirmed within ${KILL_GRACE_MS}ms.`));
+        }, KILL_GRACE_MS);
+        child.once('exit', onExit);
+      });
       try {
         // Negative pid ⇒ signal the whole process group (detached leader).
         process.kill(-child.pid, 'SIGKILL');
       } catch {
-        // Already gone — the group vanished; nothing left to free.
+        // The child may have just exited. Its own exit event still decides the wait.
       }
-      // Wait for the OS to reap it so the port is free before the next boot.
-      await Promise.race([exited, delay(KILL_GRACE_MS)]);
+      return disposal;
     };
 
     return { baseUrl: `http://${spec.host}:${spec.port}`, kill, exited };

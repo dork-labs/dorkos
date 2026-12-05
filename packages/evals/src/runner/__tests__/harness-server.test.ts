@@ -218,7 +218,7 @@ describe('startChildProcessServer (isolation seam)', () => {
   it.each([false, true])(
     'joins a pending boot before sandbox cleanup (stop failed: %s)',
     async (stopFailed) => {
-      const home = (sandbox = await createSandbox());
+      const home = (sandbox = await createSandbox({ retainOnFailure: false }));
       const fake = fakeLaunched(await startHealthyServer());
       let stopping: Promise<void> | undefined;
       let stops = 0;
@@ -245,13 +245,37 @@ describe('startChildProcessServer (isolation seam)', () => {
           },
         })
       );
-      await expect(owner.ready).rejects.toThrow(stopFailed ? 'Stop unconfirmed' : /aborted/i);
+      await expect(owner.ready).rejects.toThrow(/aborted/i);
+      if (stopFailed) await expect(owner.ready).rejects.toThrow('Stop unconfirmed');
       await Promise.all([stopping, owner.finish(true)]);
       expect(stops).toBe(1);
       expect(sandboxPresentAtStop).toBe(true);
       expect(existsSync(home.dorkHome)).toBe(stopFailed);
     }
   );
+
+  it('retains a failed boot with both errors if shutdown is unconfirmed', async () => {
+    const home = (sandbox = await createSandbox({ retainOnFailure: false }));
+    const stopError = new Error('Stop unconfirmed');
+    const fake = fakeLaunched('http://127.0.0.1:1', {
+      onKill() {
+        throw stopError;
+      },
+    });
+    const owner = ownEvalServer(home, (signal) =>
+      startChildProcessServer({
+        dorkHome: home.dorkHome,
+        launcher: fake.launcher,
+        readyTimeoutMs: 0,
+        signal,
+      })
+    );
+    await expect(owner.ready).rejects.toMatchObject({
+      errors: [expect.objectContaining({ message: expect.stringContaining('healthy') }), stopError],
+    });
+    await expect(owner.finish(true)).resolves.toBe(true);
+    expect(existsSync(home.dorkHome)).toBe(true);
+  });
 
   it('passes an explicit model through as ANTHROPIC_MODEL', async () => {
     const baseUrl = await startHealthyServer();
