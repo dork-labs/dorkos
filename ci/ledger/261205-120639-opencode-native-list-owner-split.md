@@ -4,7 +4,7 @@ title: Tighten the OpenCode runtime size baseline after moving session access
 kind: hygiene
 status: proposed
 actor: agent
-gates: [typecheck]
+gates: [wf.typecheck.typecheck, lefthook.pre-push.ratchets]
 prs: []
 ratchet-release: []
 field-changes: []
