@@ -1,5 +1,6 @@
 /** Personal location launch with real durable stores and a scripted Doe model. */
 import { randomUUID } from 'node:crypto';
+import { mkdtemp } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, it, vi, onTestFinished } from 'vitest';
 import type { DoeInferenceConfig } from '@dorkos/shared/config-schema';
@@ -30,6 +31,7 @@ function profile(name: string): DoeInferenceConfig {
 }
 
 it('freezes only the winning account through first send and reopen, and refuses a missing account', async () => {
+  const projectCwd = await mkdtemp(join(root!, 'doe-profile-'));
   const profiles: Record<string, DoeInferenceConfig> = {
     north: profile('north'),
     south: profile('south'),
@@ -41,20 +43,21 @@ it('freezes only the winning account through first send and reopen, and refuses 
     credentials: async () => readKey(),
   }));
   const options = {
-    directory: join(root!, 'doe'),
+    directory: join(projectCwd, 'history'),
     inference: () => null,
     profiles: () => profiles,
     resolveModel,
   };
   const runtime = makeRuntime(options);
   runtimeRegistry.register(runtime);
-  const location = await harness.call('post', '/api/session-locations').send({ cwd });
+  const location = await harness.call('post', '/api/session-locations').send({ cwd: projectCwd });
   expect(location.status).toBe(201);
   const ack = await harness
     .call('post', `/api/session-locations/${location.body.id}/chats`)
     .send({});
   expect(ack.status).toBe(201);
   const id: string = ack.body.sessionId;
+  const sessionRequests = () => requests.filter((request) => request.context.sessionId === id);
   const settled = vi.fn();
   const off = onDispatchLifecycle((event) => {
     if (event.phase === 'settled' && event.sessionId === id) settled(event);
@@ -66,7 +69,7 @@ it('freezes only the winning account through first send and reopen, and refuses 
   const send = (account?: string, runtime = 'doe') =>
     harness
       .call('post', `/api/sessions/${id}/messages`)
-      .send({ content: 'Hello', create: true, cwd, runtime, account });
+      .send({ content: 'Hello', create: true, cwd: projectCwd, runtime, account });
   expect((await send('doe:missing')).status).toBe(409);
   expect((await send('doe:north', 'opencode')).status).toBe(409);
   expect(row(id)).toBeUndefined();
@@ -79,28 +82,55 @@ it('freezes only the winning account through first send and reopen, and refuses 
   } finally {
     failure.mockRestore();
   }
-  const [north, south] = await Promise.all([send('doe:north'), send('doe:south')]);
-  expect([north.status, south.status].sort()).toEqual([202, 409]);
-  const winner = north.status === 202 ? 'north' : 'south';
+  // Keep both sends on the acknowledged, unbound chat while the first
+  // account holds the bind. After the write, the stale birth has its own refusal.
+  const bind = runtimeRegistry.persistSessionRuntime.bind(runtimeRegistry);
+  let release!: () => void;
+  const wait = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const paused = vi
+    .spyOn(runtimeRegistry, 'persistSessionRuntime')
+    .mockImplementationOnce(async (...args) => {
+      await wait;
+      return bind(...args);
+    });
+  const north = Promise.resolve(send('doe:north'));
+  try {
+    await vi.waitFor(() => expect(paused).toHaveBeenCalledOnce());
+    const south = await send('doe:south');
+    expect(south).toMatchObject({
+      status: 409,
+      body: { code: 'account_not_allowed_here' },
+    });
+    expect(row(id)).toBeUndefined();
+  } finally {
+    release();
+    paused.mockRestore();
+    await north;
+  }
+  expect(await north).toMatchObject({ status: 202, body: { sessionId: id } });
+  const winner = 'north';
   await vi.waitFor(() => expect(settled).toHaveBeenCalledOnce());
   expect(resolveModel).toHaveBeenCalledExactlyOnceWith(profiles[winner]);
-  expect(requests).toHaveLength(1);
+  expect(sessionRequests()).toHaveLength(1);
   expect((await send()).status).toBe(409);
-  const shown = await harness.call('get', `/api/sessions/${id}`).query({ cwd });
+  const shown = await harness.call('get', `/api/sessions/${id}`).query({ cwd: projectCwd });
   expect(shown.body).toMatchObject({ runtime: 'doe', accountId: winner });
   expect(JSON.stringify(shown.body)).not.toContain('file:doe-');
   await runtime.shutdown();
   const reopened = makeRuntime(options);
-  expect(await reopened.getSession(cwd, id)).toMatchObject({ accountId: winner });
+  expect(await reopened.getSession(projectCwd, id)).toMatchObject({ accountId: winner });
   runtimeRegistry.register(reopened);
   const followUp = await harness
     .call('post', `/api/sessions/${id}/messages`)
-    .send({ cwd, create: false, content: 'Continue' });
+    .send({ cwd: projectCwd, create: false, content: 'Continue' });
   expect(followUp.status).toBe(202);
   await vi.waitFor(() => expect(settled).toHaveBeenCalledTimes(2));
-  const next = () => collect(reopened.sendMessage(id, 'Continue', { cwd }));
+  const next = () => collect(reopened.sendMessage(id, 'Continue', { cwd: projectCwd }));
   expect(resolveModel).toHaveBeenLastCalledWith(profiles[winner]);
-  const readCredentials = () => requests[1]!.model.credentials(new AbortController().signal);
+  const readCredentials = () =>
+    sessionRequests()[1]!.model.credentials(new AbortController().signal);
   await expect(readCredentials()).resolves.toBe('fixture-key');
   readKey.mockImplementationOnce(() => {
     profiles[winner] = profile(winner);
@@ -111,7 +141,7 @@ it('freezes only the winning account through first send and reopen, and refuses 
   expect(await next()).toContainEqual(expect.objectContaining({ type: 'error' }));
   profiles[winner] = profile(winner);
   expect(await next()).toContainEqual(expect.objectContaining({ type: 'error' }));
-  expect(requests).toHaveLength(2);
+  expect(sessionRequests()).toHaveLength(2);
 });
 
 it.each(['named', 'default'])(
