@@ -42,6 +42,7 @@ import { backgroundEndingReport } from '../../services/session/turn-cutoff/backg
 import { connectBackgroundEndingReporter } from '../../services/runtimes/shared/background/background-endings.js';
 import { setSpinOffTurnPort } from '../../services/conversations/chat-messages/startup/spin-off-startup.js';
 import { getRunRecord, handOverTurn, turnPort, wakeChat } from '../../services/runs/index.js';
+import { localTodoStarts } from '../computers/todo-starts.js';
 import { continuedRoomRunIsCurrent } from '../../services/runs/effects/move-waiting-run.js';
 import { ChatMessageStore } from '../../services/conversations/chat-messages/chat-message-store.js';
 import { wireChatRowsPort } from '../space-views.js';
@@ -145,6 +146,7 @@ export interface WireSessionServicesInput {
  */
 export async function wireSessionServices(refs: ServerRefs, built: WireSessionServicesInput) {
   const { db, activityService, dorkHome } = built;
+  const { todoLaunch, reserveChat } = localTodoStarts(db) ?? {};
   // Report-back carries out outbox rows: only under the run record's leases (DOR-5217).
   requireOutboxLeases('report-back');
   // Who started a chat that no person typed into, and the seam that starts
@@ -171,6 +173,7 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
       extensionStart: localExtensionDestination(db),
       meshCore: () => refs.meshCore,
       roomSessionPlace: () => refs.roomSessionPlacePort,
+      todoLaunch,
       // A room's turn launches on its own path (T10): the registry and the runtime ladder.
       roomLaunch: {
         runtimes: runtimeRegistry,
@@ -250,11 +253,8 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
   setSpinOffTurnPort({ handOver: handOverTurn, port: turnPort });
   // What agents promised (spec `heartbeats` §12). The due timers are rebuilt
   // from the table here, so a restart loses no wake and no missed mark.
-  const todoPromises = (refs.todoWiring = wireTodos({
-    db,
-    meshCore: () => refs.meshCore,
-    wake: (request) => wakeChat(request),
-  }));
+  const meshCore = () => refs.meshCore;
+  const todoPromises = (refs.todoWiring = wireTodos({ db, meshCore, wake: wakeChat, reserveChat }));
   // An agent's next queued item starts on its own when a slot frees (DOR-3462).
   const workQueue = (refs.workQueueWiring = wireWorkQueue({
     sessionStart: { chatlessCallerStop, createSessionStartHandler },

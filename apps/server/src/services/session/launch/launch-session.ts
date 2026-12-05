@@ -423,7 +423,8 @@ async function launchSessionMessage(
   // (`cwd`) and runs the turn with `cwd = workspace.path` + its port block.
   // Additive + resilient: with no key (or a disabled/failing manager) the turn
   // proceeds with the original cwd, byte-for-byte unchanged.
-  const roomSeat = roomSeatOf(opts.chatBirthSource);
+  const birth = opts.chatBirthSource;
+  const roomSeat = roomSeatOf(birth);
   const resolvedChatPlace = await resolveChatPlace({
     sessionId,
     ...(cwd !== undefined ? { cwd } : {}),
@@ -438,12 +439,7 @@ async function launchSessionMessage(
   }
   let effectiveCwd = resolvedChatPlace.cwd;
   const existing = resolvedChatPlace.session;
-  const sourceArgs = launchBindingSourceArgs(
-    resolvedChatPlace,
-    verifiedAgentPath,
-    opts.chatBirthSource,
-    opts
-  );
+  const sourceArgs = launchBindingSourceArgs(resolvedChatPlace, verifiedAgentPath, birth, opts);
   // A room-bound session's agent and grants, when the room answered for it
   // (spec `agent-home-desk` §5.7): the turn carries the room's agent as
   // `forAgent` and the same folder grants a room turn carries.
@@ -695,6 +691,8 @@ async function launchSessionMessage(
   // Known before the turn starts, so its `started` fact carries them (DOR-5232).
   const tools = { cwd: effectiveCwd ?? DEFAULT_CWD, sessionId, agentPath: forAgent };
   const { warnings } = await sessionToolWarnings(runtimeType, runtime, tools);
+  if (birth && 'assertRetainedTodo' in birth)
+    birth.assertRetainedTodo(sessionId, runtime.type, forAgent);
   const result = await runInDispatch({ dispatchId, origin: 'session' }, () =>
     dispatchMessage({
       turnStarter: personTyped

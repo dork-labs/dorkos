@@ -42,6 +42,13 @@ function assertBindingSource(
   if (birth.kind === 'required-recovery') {
     if (origin.kind !== 'room' || agentPath !== birth.agentPath)
       throw new SessionBirthWriteError('source');
+  } else if (birth.kind === 'todo-turn') {
+    if (
+      origin.kind !== 'chat-message' ||
+      runtime !== birth.runtime ||
+      agentPath !== birth.agentPath
+    )
+      throw new SessionBirthWriteError('source');
   } else if (birth.kind === 'task-run') {
     if (origin.kind !== 'schedule' || runtime !== birth.runtime)
       throw new SessionBirthWriteError('source');
