@@ -192,6 +192,37 @@ describe('the server entry point (DOR-5638)', () => {
   });
 });
 
+describe('a prebuilt client entry (DOR-5642)', () => {
+  it('serves a prebuilt index.js the copy ships', async () => {
+    await write(path.join(extDir, 'index.js'), 'export function activate() { return 1; }\n');
+    const result = await compiler.compile(record({ sourcePlugin: undefined, realPath: extDir }));
+    expect('code' in result && result.code).toContain('return 1');
+  });
+
+  it('refuses a prebuilt index.js that is a link, so nothing outside reaches the page', async () => {
+    const outside = path.join(project, 'elsewhere.js');
+    await write(outside, 'export function activate() { return "outside"; }\n');
+    await fs.symlink(outside, path.join(extDir, 'index.js'));
+
+    const result = await compiler.compile(record({ sourcePlugin: undefined, realPath: extDir }));
+
+    expect('error' in result && JSON.stringify(result.error)).toContain('symbolic link');
+    expect(JSON.stringify(result)).not.toContain('outside');
+  });
+
+  it('keeps reading a dev link as it did: it is the person’s own folder', async () => {
+    const outside = path.join(project, 'elsewhere.js');
+    await write(outside, 'export function activate() { return "mine"; }\n');
+    await fs.symlink(outside, path.join(extDir, 'index.js'));
+
+    const result = await compiler.compile(
+      record({ sourcePlugin: undefined, devLink: { path: extDir } } as never)
+    );
+
+    expect('code' in result && result.code).toContain('mine');
+  });
+});
+
 describe('the pinned digest (N3)', () => {
   it('refuses a client bundle whose plugin changed after the scan, and drops the origin', async () => {
     await write(path.join(extDir, 'index.ts'), 'export const x = 1;\n');
