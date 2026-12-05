@@ -337,6 +337,17 @@
       ]
     },
     {
+      "guide": "telemetry-events.md",
+      "description": "The telemetry registry: every event DorkOS can send, the content-key guard, bucketing, and how to add an event",
+      "patterns": [
+        "packages/shared/src/telemetry-registry",
+        "telemetry-events",
+        "heartbeat-telemetry",
+        "telemetry-buckets",
+        "apps/site/src/app/api/telemetry/"
+      ]
+    },
+    {
       "guide": "external-agent-marketplace-access.md",
       "description": "Marketplace MCP server: external-agent tools, confirmation flow, endpoints",
       "patterns": [

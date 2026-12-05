@@ -36,9 +36,11 @@
 import { siteUrl } from '@dorkos/shared/links';
 import { randomUUID } from 'crypto';
 
-import { AiGenerationEventSchema, type AiGenerationEvent } from '@dorkos/shared/telemetry-events';
+import type { AI_PROVIDER_RUNTIMES, AiGenerationEvent } from '@dorkos/shared/telemetry-events';
+import { checkTelemetryPayload } from '@dorkos/shared/telemetry-registry';
 
 import type { AiTurnMetadata } from '../observability/index.js';
+import type { ConnectorRuntime } from './connections-lease/principal-types.js';
 import { setAiMetadataBridge } from '../observability/index.js';
 import { getOrCreateInstanceId } from '../../lib/instance-id.js';
 import { logger } from '../../lib/logger.js';
@@ -173,6 +175,37 @@ export function reportAiTurn(metadata: AiTurnMetadata): void {
 }
 
 /**
+ * The `$ai_provider` each production runtime reports: what ran the model. A
+ * computer's runtime (`computer-local`) is OpenCode inside the computer.
+ * Keyed by every runtime id the server registers outside tests, so a new
+ * runtime fails to compile until it is mapped here.
+ */
+export const AI_PROVIDER_BY_RUNTIME: Readonly<
+  Record<ConnectorRuntime, (typeof AI_PROVIDER_RUNTIMES)[number]>
+> = {
+  'claude-code': 'claude-code',
+  codex: 'codex',
+  opencode: 'opencode',
+  doe: 'doe',
+  'computer-local': 'opencode',
+};
+
+/** The provider for a runtime id; an unknown id stays as is, and the registry check drops it. */
+function aiProviderFor(runtime: string): string {
+  return Object.hasOwn(AI_PROVIDER_BY_RUNTIME, runtime)
+    ? AI_PROVIDER_BY_RUNTIME[runtime as ConnectorRuntime]
+    : runtime;
+}
+
+/**
+ * An `$ai_generation` event before the registry check: the runtime id is any
+ * string until the check holds it to the runtimes the registry lists.
+ */
+type AiGenerationCandidate = Omit<AiGenerationEvent, 'properties'> & {
+  properties: Omit<AiGenerationEvent['properties'], '$ai_provider'> & { $ai_provider: string };
+};
+
+/**
  * Build the strict, allowlisted `$ai_generation` event for one turn. A fresh
  * random `$ai_trace_id` is minted per turn (an opaque, ephemeral correlation id
  * PostHog requires on every AI event — never derived from content). Optional
@@ -188,13 +221,13 @@ function buildAiGenerationEvent(
   turn: QueuedTurn,
   distinctId: string,
   dorkosVersion: string
-): AiGenerationEvent {
+): AiGenerationCandidate {
   const { metadata } = turn;
   return {
     event: '$ai_generation',
     properties: {
       $ai_trace_id: randomUUID(),
-      $ai_provider: metadata.runtime,
+      $ai_provider: aiProviderFor(metadata.runtime),
       ...(metadata.model !== undefined ? { $ai_model: metadata.model } : {}),
       ...(metadata.inputTokens !== undefined ? { $ai_input_tokens: metadata.inputTokens } : {}),
       ...(metadata.outputTokens !== undefined ? { $ai_output_tokens: metadata.outputTokens } : {}),
@@ -235,10 +268,11 @@ export async function flushAiMetadata(): Promise<void> {
     const events: AiGenerationEvent[] = [];
     for (const turn of drained) {
       const candidate = buildAiGenerationEvent(turn, s.instanceId, s.dorkosVersion);
-      // Defensive: the registry is the source of truth. A malformed event is
-      // dropped, never sent — this is the send-side no-content contract.
-      const parsed = AiGenerationEventSchema.safeParse(candidate);
-      if (parsed.success) events.push(parsed.data);
+      // The registry check (DOR-5001) is the send-side no-content contract: a
+      // malformed event, or one from a runtime it does not list, is dropped and
+      // counted, never sent.
+      const checked = checkTelemetryPayload('$ai_generation', candidate);
+      if (checked) events.push(checked);
     }
     if (events.length === 0) return;
 
