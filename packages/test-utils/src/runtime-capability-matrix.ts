@@ -135,7 +135,7 @@ export const RUNTIME_CAPABILITIES: readonly RuntimeCapability[] = [
         status: 'partial',
         evidence: U,
         reason:
-          'A fresh mapper re-lists the original DorkOS id from the same database. Sending after a restart remains unverified.',
+          'A fresh mapper re-lists the original DorkOS id. The [offline Linux x64 check](../../apps/e2e/README.md#native-opencode-restart-test) kept both the DorkOS and OpenCode ids on the next send after restart. Listing through the API after restart remains unverified.',
         references: [
           {
             tier: 'U',

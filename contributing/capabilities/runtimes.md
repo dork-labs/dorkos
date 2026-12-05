@@ -309,8 +309,8 @@ Every cell that is not `yes`, `no` or `n/a`, planned work first.
 | RT-GRD-02 | codex | planned | DOR-3598 | Its own `.codex/` and `.agents/` setup is not held below Full. |
 | RT-GRD-02 | opencode | planned | DOR-3598 | Its own `opencode.json` and `.agents/` setup is not held below Full. |
 | RT-GRD-02 | doe | planned | DOR-3598 | An agent home in the data folder is closed to its file tools; an agent in a project folder, and its shell, are not held. |
-| RT-SES-03 | opencode | partial |  | An [offline native test](../../apps/server/src/services/runtimes/opencode/__tests__/package-grants.binary.test.ts) verifies history after an OpenCode restart. A full DorkOS server restart remains unverified. |
-| RT-SES-04 | opencode | partial |  | A fresh mapper re-lists the original DorkOS id from the same database. Sending after a restart remains unverified. |
+| RT-SES-03 | opencode | partial |  | Offline checks cover an [OpenCode restart](../../apps/server/src/services/runtimes/opencode/__tests__/package-grants.binary.test.ts) and a [graceful DorkOS restart on Linux x64](../../apps/e2e/README.md#native-opencode-restart-test). Only the resumed chat sent its earlier exchange to the scripted model. Resume with a live model remains unverified. |
+| RT-SES-04 | opencode | partial |  | A fresh mapper re-lists the original DorkOS id. The [offline Linux x64 check](../../apps/e2e/README.md#native-opencode-restart-test) kept both the DorkOS and OpenCode ids on the next send after restart. Listing through the API after restart remains unverified. |
 | RT-MCP-02 | claude-code | partial |  | The SDK factory builds options for enabled stdio servers from the agent’s manifest. A tool call remains unverified. |
 | RT-MCP-02 | codex | partial |  | Managed HTTP server settings reach app-server. SSE servers are excluded. |
 | RT-MCP-02 | opencode | partial |  | Enabled stdio and HTTP servers register before the prompt. SSE is excluded. |
