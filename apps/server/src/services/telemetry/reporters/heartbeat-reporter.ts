@@ -175,6 +175,14 @@ export interface HeartbeatOptions {
    */
   consent: boolean;
   /**
+   * Live consent, read right before each send: the `telemetry.heartbeat`
+   * setting through the env kill switch, as it is NOW. `consent` is only the
+   * boot-time snapshot, so without this a person turning the heartbeat off
+   * mid-run would keep sending until the next restart (DOR-4406). A reader that
+   * throws counts as no. Required, so no caller can leave it out.
+   */
+  isConsentLive: () => boolean;
+  /**
    * Debug mode (`DORKOS_TELEMETRY_DEBUG`): print the exact payload to stderr
    * instead of sending it, and do not persist the last-sent marker so it can be
    * re-inspected on every start.
@@ -194,17 +202,26 @@ export interface HeartbeatOptions {
   collectCounts: () => HeartbeatCounts | Promise<HeartbeatCounts>;
 }
 
+/** Read live consent; a reader that throws counts as no. */
+function liveConsent(options: HeartbeatOptions): boolean {
+  try {
+    return options.isConsentLive();
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Send a heartbeat if consent is on and one is due. No-op (zero disk, zero
- * network) when `consent` is false. Returns whether one was due and built: true
- * also when debug mode printed it instead, or the telemetry registry check
- * dropped it (that day still counts as sent, so it is not retried until the
- * next day).
+ * network) when `consent` is false or live consent says no now. Returns
+ * whether one was due and built: true also when debug mode printed it instead,
+ * or the telemetry registry check dropped it (that day still counts as sent,
+ * so it is not retried until the next day).
  *
  * @param options - Consent, identity, and count-collection inputs.
  */
 export async function maybeSendHeartbeat(options: HeartbeatOptions): Promise<boolean> {
-  if (!options.consent) return false;
+  if (!options.consent || !liveConsent(options)) return false;
 
   const now = Date.now();
   const lastSent = await readLastSent(options.dorkHome);
@@ -219,6 +236,9 @@ export async function maybeSendHeartbeat(options: HeartbeatOptions): Promise<boo
     // Counts are best-effort; a failure just sends zeros.
   }
 
+  // Read again right before the send: counts can take a moment, and a person
+  // may have said no in between.
+  if (!liveConsent(options)) return false;
   const instanceId = await getOrCreateInstanceId(options.dorkHome);
   const payload = buildHeartbeatPayload({
     instanceId,

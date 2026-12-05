@@ -149,9 +149,18 @@ export async function startTelemetryExtensionsAndRuntimes(
   // emitted by the marketplace install pipeline to
   // https://dorkos.ai/api/telemetry/install with a stable per-machine install ID
   // stored in dorkHome. Privacy contract: https://dorkos.ai/marketplace/privacy
-  const installConsent =
-    resolveTier1ChannelConsent(telemetryConfig, 'install', telemetryEnv) && tier1SendGate;
-  registerDorkosCommunityTelemetry(installConsent, dorkHome, SERVER_VERSION, telemetryDebug);
+  // `installOn` re-reads the setting before each send, so turning install
+  // telemetry off mid-run stops it at once (DOR-4406).
+  const installOn = () =>
+    resolveTier1ChannelConsent(configManager.get('telemetry'), 'install', telemetryEnv);
+  const installConsent = installOn() && tier1SendGate;
+  registerDorkosCommunityTelemetry({
+    consent: installConsent,
+    isConsentLive: installOn,
+    dorkHome,
+    dorkosVersion: SERVER_VERSION,
+    debug: telemetryDebug,
+  });
   if (installConsent) {
     logger.info('[Telemetry] Marketplace install reporter registered (Tier 1, anonymous)');
   }
@@ -231,8 +240,12 @@ export async function startTelemetryExtensionsAndRuntimes(
   // (https://dorkos.ai/api/telemetry/events) — no third-party egress, no
   // `SENTRY_DSN`. Off → the process handlers below (and `POST /api/errors`) send
   // nothing. Scrubbing + message omission live in the shared error-report core.
+  // Re-read before each report, so turning it off mid-run stops it at once (DOR-4406).
+  const errorReportingOn = () =>
+    resolveTelemetryConsent(configManager.get('telemetry')?.errorReporting ?? false, telemetryEnv);
   registerServerErrorReporting({
-    consent: resolveTelemetryConsent(telemetryConfig?.errorReporting ?? false, telemetryEnv),
+    consent: errorReportingOn(),
+    isConsentLive: errorReportingOn,
     version: SERVER_VERSION,
     environment: env.NODE_ENV,
     cwd: process.cwd(),
@@ -249,8 +262,12 @@ export async function startTelemetryExtensionsAndRuntimes(
   // per completed turn to the owned ingest. Off → the bridge stays uninstalled
   // and no turn is ever harvested for it. Metadata only: model, tokens, timing,
   // cost — never prompts, code, paths, or content.
+  // Re-read on every report and flush, so turning it off mid-run stops it at once (DOR-4406).
+  const aiMetadataOn = () =>
+    resolveTelemetryConsent(configManager.get('telemetry')?.aiMetadata ?? false, telemetryEnv);
   registerAiMetadataReporter({
-    enabled: resolveTelemetryConsent(telemetryConfig?.aiMetadata ?? false, telemetryEnv),
+    enabled: aiMetadataOn(),
+    isConsentLive: aiMetadataOn,
     debug: telemetryDebug,
     dorkHome,
     dorkosVersion: SERVER_VERSION,
@@ -319,7 +336,7 @@ export async function startTelemetryExtensionsAndRuntimes(
     .catch((err: unknown) =>
       logger.warn('[DorkOS] could not resume extension messages', { err: String(err) })
     );
-  return { resolvedBoundary, telemetryEnv, telemetryDebug, telemetryConfig, tier1SendGate };
+  return { resolvedBoundary, telemetryEnv, telemetryDebug, tier1SendGate };
 }
 
 /** What {@link startTelemetryExtensionsAndRuntimes} hands the steps after it. */

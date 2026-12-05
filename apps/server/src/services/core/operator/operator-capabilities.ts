@@ -56,6 +56,7 @@ import {
   type FeedbackDraftArgs,
 } from './operator-tool-handlers.js';
 import { CONFIG_PATCH_PERSON_SETTINGS } from './operator-only-tightening.js';
+import { CONFIG_GET_DESCRIPTION } from './config-get/config-get-snapshot.js';
 
 /**
  * Caps on the two free-form fields `feedback_draft` accepts.
@@ -194,14 +195,7 @@ export const operatorDomain: CapabilityDomain = {
     defineCapability({
       id: 'operator.config_get',
       title: 'Get configuration',
-      description:
-        'Get the DorkOS user configuration snapshot (an allowlisted view of the stored config.json): ' +
-        'sidebar/status-bar prefs, scheduler, logging, mesh scan roots, telemetry choices, runtimes, ' +
-        'workspace and server paths, and more. Left out: every secret (tunnel auth token, tunnel auth, ' +
-        'MCP api key, cloud instance token), every credential reference (the providers map and the Codex ' +
-        'credentialRef), and the linked account label. In their place you get boolean *Configured flags ' +
-        'plus providersConfigured (the provider ids that have a credential), so you can see what is set up ' +
-        'without seeing where the material lives.',
+      description: CONFIG_GET_DESCRIPTION,
       tier: 'observe',
       area: null,
       areaNote: 'reading',

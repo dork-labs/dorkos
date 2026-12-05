@@ -93,6 +93,7 @@ describe('consent preview examples match the real senders', () => {
     const fetchImpl = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
     registerUsageReporter({
       enabled: true,
+      isConsentLive: () => true,
       debug: false,
       dorkHome,
       dorkosVersion: '9.9.9',
