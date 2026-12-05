@@ -40,6 +40,13 @@ function tested(tier: 'U' | 'E', file: string, ...titles: string[]): MatrixCell 
   };
 }
 
+/** The OpenCode session restores native history from a reopened binding. */
+export const OPENCODE_RESUME_EVIDENCE: MatrixCell = {
+  status: 'partial',
+  reason:
+    'An [offline native test](../../apps/server/src/services/runtimes/opencode/__tests__/package-grants.binary.test.ts) verifies history after an OpenCode restart. A full DorkOS server restart remains unverified.',
+};
+
 function unverified(reason: string): MatrixCell {
   return { status: 'unverified', reason };
 }
