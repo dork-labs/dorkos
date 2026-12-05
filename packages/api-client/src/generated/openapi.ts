@@ -21506,6 +21506,7 @@ export interface components {
         };
         DoeInferenceStatus: {
             inference: components["schemas"]["DoeInferenceMetadata"] | null;
+            profileIds?: string[];
             hasKey: boolean;
             /** @enum {string|null} */
             autoProtocol: "anthropic-messages" | "openai-chat-completions" | "openai-responses" | null;
@@ -86434,6 +86435,7 @@ export interface operations {
                         credentialEndpoint?: string;
                     };
                     secret: string;
+                    profileId?: string;
                 };
             };
         };

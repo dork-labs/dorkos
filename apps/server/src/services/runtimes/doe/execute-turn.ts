@@ -40,7 +40,8 @@ import { DoeTurnEvents, doeErrorEvent } from './turn.js';
 import { assembleDoeHost, type DoeHostAssembly } from './tools.js';
 import { assertDoeTurnFits } from './window-fit.js';
 import { doeContextRecorder } from './turn-context-record.js';
-import { resolveDoeInference, freezeDoeInference } from './credentials.js';
+import { verifyProfile, withProfileCheck } from './named-profile.js';
+import { resolveDoeInference, freezeDoeInference, readProfiles } from './credentials.js';
 import { chooseDoeCreditsInference } from './auto-model.js';
 import type { DoeRuntimeOptions } from './doe-runtime.js';
 import type { DoeSessionStore } from './session-store.js';
@@ -160,6 +161,9 @@ export async function executeDoeTurn(
         : clampModeToCeiling(DOE_CAPABILITIES.permissionModes, modeChoice, opts.permissionCeiling);
     turn.mode = mode;
     const record = hostState.sessions.get(id)!;
+    const verify = () =>
+      verifyProfile(hostState.options.profiles ?? readProfiles, record, opts?.accountHint);
+    verify();
     const agentPath = homeOf(runtimeFacts().home(cwd, turnAgentOf(opts)));
     // The catalog id DorkOS froze, when it differs from what the chat named.
     let substituted: string | undefined;
@@ -213,8 +217,9 @@ export async function executeDoeTurn(
       config.source === 'local' &&
       Boolean(room?.addressing.addressedNow || room?.addressing.answerOwed);
     const plainTextRoomReply = localRoomAnswer && opts?.roomTurn !== undefined;
-    const modelChoice =
-      substituted ?? opts?.model ?? persisted?.model ?? record.session.model ?? config.model;
+    const modelChoice = record.session.accountId
+      ? config.model
+      : (substituted ?? opts?.model ?? persisted?.model ?? record.session.model ?? config.model);
     const model = await (hostState.options.resolveModel ?? resolveDoeInference)({
       ...config,
       model: modelChoice,
@@ -348,7 +353,7 @@ export async function executeDoeTurn(
       {
         sessionId: id,
         workingDirectory: cwd,
-        model,
+        model: record.session.accountId ? withProfileCheck(model, verify) : model,
         store: hostState.sessions.models,
         resources,
         registry: host.registry,
@@ -366,6 +371,7 @@ export async function executeDoeTurn(
       },
       hostState.options.engineFactory
     );
+    verify();
     supervisor?.assertUsable();
     if (!beat && !compact) {
       hostState.sessions.message(id, content!, cwd, opts?.title);

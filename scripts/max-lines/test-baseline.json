@@ -92,7 +92,7 @@
     "apps/server/src/http/__tests__/contract/mesh-groups.contract.test.ts": 1019,
     "apps/server/src/http/__tests__/contract/misc-groups.contract.test.ts": 1595,
     "apps/server/src/http/__tests__/contract/notification-groups.contract.test.ts": 1058,
-    "apps/server/src/http/__tests__/contract/onboarding-groups.contract.test.ts": 526,
+    "apps/server/src/http/__tests__/contract/onboarding-groups.contract.test.ts": 525,
     "apps/server/src/http/__tests__/contract/relay-groups.contract.test.ts": 1155,
     "apps/server/src/http/__tests__/contract/room-groups.contract.test.ts": 1571,
     "apps/server/src/http/__tests__/contract/session-groups.contract.test.ts": 1603,

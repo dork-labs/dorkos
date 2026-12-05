@@ -22716,6 +22716,11 @@
                   "secret": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "profileId": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
                   }
                 },
                 "required": [
@@ -44768,6 +44773,14 @@
                 "type": "null"
               }
             ]
+          },
+          "profileIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            }
           },
           "hasKey": {
             "type": "boolean"

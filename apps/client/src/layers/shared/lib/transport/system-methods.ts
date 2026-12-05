@@ -387,7 +387,6 @@ export function createSystemMethods(baseUrl: string) {
     },
 
     // ── Runtime Connect (terminal-free auth) ──────────────────────────────
-
     async getDoeInference(): Promise<DoeInferenceStatus> {
       return (await api.call('runtimes.doe_model_setup', {})) as DoeInferenceStatus;
     },
@@ -398,10 +397,11 @@ export function createSystemMethods(baseUrl: string) {
     },
     storeDoeCredential(
       inference: DoeInferenceConfig,
-      secret: string
+      secret: string,
+      profileId?: string
     ): Promise<{ ok: true; hasKey: boolean }> {
       return api.call('runtimes.createDoeCredential', {
-        body: { inference, secret },
+        body: { inference, secret, ...(profileId !== undefined && { profileId }) },
       }) as Promise<{ ok: true; hasKey: boolean }>;
     },
     async getDoeCreditsModels(

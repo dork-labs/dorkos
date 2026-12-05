@@ -10,6 +10,7 @@
  *
  * @module shared/runtime-connect-schemas
  */
+import { ACCOUNT_ID_PATTERN, isDoeProfileId } from './account-identity.js';
 import { z } from 'zod';
 import { DoeInferenceConfigSchema } from './config-schema.js';
 import { extendZodWithOpenApiOnce } from './zod-openapi.js';
@@ -107,6 +108,17 @@ export const DoeInferenceMetadataSchema = z
   .strict()
   .openapi('DoeInferenceMetadata');
 
+const profileId = z.string().max(64).regex(ACCOUNT_ID_PATTERN).refine(isDoeProfileId);
+
+/** The owner can save a separate account without changing the machine default. */
+export const DoeCredentialRequestSchema = z
+  .object({
+    inference: DoeInferenceConfigSchema,
+    secret: z.string().min(1),
+    profileId: profileId.optional(),
+  })
+  .strict();
+
 /** The saved DorkOS model setup, metadata only. */
 export const DoeInferenceStatusSchema = z
   .object({
@@ -115,6 +127,8 @@ export const DoeInferenceStatusSchema = z
      * the model.
      */
     inference: DoeInferenceMetadataSchema.nullable(),
+    /** Registered names only. Older servers omit this list. */
+    profileIds: z.array(profileId).optional(),
     /** Whether a key is saved for the setup. */
     hasKey: z.boolean(),
     /** The format DorkOS picks a credits model in, or `null` when it has nothing to pick. */
