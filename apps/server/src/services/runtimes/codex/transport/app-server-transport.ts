@@ -65,7 +65,7 @@ import {
 } from '../app-server/thread-loader.js';
 import { ThreadChannel, turnIdOf, type TurnSink } from '../app-server/thread-channel.js';
 import { AppServerTurnMapper } from '../app-server/notification-mapper.js';
-import { mergeRateLimits, rateLimitsToRolloutShape } from '../app-server/rate-limits.js';
+import { ProcessRateLimits } from '../app-server/rate-limits.js';
 import { codexTurnParams, EventQueue } from '../app-server/turn-parts.js';
 import { CODEX_APP_SERVER_CAPABILITIES } from '../runtime-constants.js';
 import {
@@ -252,7 +252,7 @@ export class AppServerCodexTransport implements CodexTransport {
     { readonly process: CodexAppServerProcess; readonly until: number; waited: boolean }
   >();
   /** Last full rate-limit reading per person-home process. */
-  private readonly rateLimits = new Map<string, unknown>();
+  private readonly rateLimits = new WeakMap<CodexAppServerProcess, ProcessRateLimits>();
   /** Relay keys per credits process, revoked when it stops. */
   private readonly relayKeys = new Map<string, { baseUrl: string; key: string }>();
   /** Personal model selection and reporting, independent of turn routing. */
@@ -376,7 +376,7 @@ export class AppServerCodexTransport implements CodexTransport {
       process = this.watch(
         await acquireCodexProcess(request, filePolicy.roots.accounts, this.pool, this.options)
       );
-      if (!onCredits && !this.rateLimits.has(process.key)) this.readRateLimits(process);
+      if (!onCredits && !this.rateLimits.has(process)) this.readRateLimits(process);
       release = process.hold();
       modelChoice = await this.launchModels.prepare(process, request, mode);
       request = modelChoice.request;
@@ -479,7 +479,7 @@ export class AppServerCodexTransport implements CodexTransport {
     );
     const queue = new EventQueue(() => request.onToolEvents?.(undefined));
     const mapper = new AppServerTurnMapper(request.events, {
-      rateLimits: () => (onCredits ? [] : this.rolloutRateLimits(process)),
+      rateLimits: () => (onCredits ? [] : (this.rateLimits.get(process)?.current() ?? [])),
       ...(mode === 'compact' ? { compaction: true } : {}),
       priorContextTokens: this.contextTokens.get(loaded.threadId),
       accountHome: onCredits ? undefined : process.spec.codexHome,
@@ -1187,7 +1187,7 @@ export class AppServerCodexTransport implements CodexTransport {
       const relay = this.relayKeys.get(process.key);
       if (relay) this.options.creditsRelay?.()?.revoke(relay.key);
       this.relayKeys.delete(process.key);
-      this.rateLimits.delete(process.key);
+      this.rateLimits.delete(process);
       this.pendingWarnings.delete(process.key);
       for (const [key, channel] of this.channels) {
         if (channel.process === process) {
@@ -1242,24 +1242,14 @@ export class AppServerCodexTransport implements CodexTransport {
   }
 
   private readRateLimits(process: CodexAppServerProcess): void {
-    this.rateLimits.set(process.key, null);
+    this.rateLimits.set(process, new ProcessRateLimits(process.spec.codexHome));
+    const requestedAt = new Date();
     void process.client
       .request('account/rateLimits/read', null)
-      .then((result) => {
-        const snapshot = (result as { rateLimits?: unknown } | null)?.rateLimits;
-        this.rateLimits.set(
-          process.key,
-          mergeRateLimits(this.rateLimits.get(process.key), snapshot)
-        );
-      })
+      .then((result) => this.rateLimits.get(process)?.seed(result, requestedAt))
       .catch((err: unknown) =>
         logger.debug('[CodexAppServer] rate limits unavailable', { err: String(err) })
       );
-  }
-
-  private rolloutRateLimits(process: CodexAppServerProcess): unknown[] {
-    const shaped = rateLimitsToRolloutShape(this.rateLimits.get(process.key));
-    return shaped ? [shaped] : [];
   }
 
   private onProcessNotification(
@@ -1271,12 +1261,7 @@ export class AppServerCodexTransport implements CodexTransport {
       case 'account/updated':
         return this.launchModels.accountChanged(process);
       case 'account/rateLimits/updated':
-        if (this.rateLimits.has(process.key)) {
-          this.rateLimits.set(
-            process.key,
-            mergeRateLimits(this.rateLimits.get(process.key), params?.rateLimits)
-          );
-        }
+        this.rateLimits.get(process)?.observe(params?.rateLimits);
         return;
       case 'configWarning': {
         const summary = String(params?.summary ?? '');

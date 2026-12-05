@@ -140,15 +140,32 @@ export function noteCodexTurnUsage(
   const observations = rateLimits.flatMap((payload) =>
     codexObservations(payload, observedAt, 'rollout')
   );
-  if (observations.length > 0) {
-    try {
-      const key = accountHome ? { path: accountHome } : { accountId: IMPLICIT_ACCOUNT_ID };
-      getAccountUsageStore()?.record('codex', key, observations);
-    } catch (err) {
-      logger.warn('[account-usage] could not record a Codex usage reading', { err: String(err) });
-    }
-  }
+  recordCodexAccountUsage(observations, accountHome);
+  return noteCodexSessionLimit(state, observations, turnFailedOnLimit, now, accountHome);
+}
 
+/** Record new account measurements without changing any session's limit. */
+export function recordCodexAccountUsage(
+  observations: readonly LedgerObservation[],
+  accountHome?: string
+): void {
+  if (observations.length === 0) return;
+  try {
+    const key = accountHome ? { path: accountHome } : { accountId: IMPLICIT_ACCOUNT_ID };
+    getAccountUsageStore()?.record('codex', key, observations);
+  } catch (err) {
+    logger.warn('[account-usage] could not record a Codex usage reading', { err: String(err) });
+  }
+}
+
+/** Set a hard limit at turn end without publishing the readings again. */
+export function noteCodexSessionLimit(
+  state: CodexUsageTurnState,
+  observations: readonly LedgerObservation[],
+  turnFailedOnLimit: boolean,
+  now: Date,
+  accountHome?: string
+): StreamEvent | null {
   const found = codexLimitOf(observations, turnFailedOnLimit);
   if (!found || state.limitReportedThisTurn) return null;
   state.limitReportedThisTurn = true;
@@ -158,7 +175,7 @@ export function noteCodexTurnUsage(
     accountId: usage?.accountId ?? (accountHome ? null : IMPLICIT_ACCOUNT_ID),
     window: found.window,
     resetsAt: found.resetsAt,
-    since: observedAt,
+    since: now.toISOString(),
     plan: { mode: 'ask' },
     scope: limitScopeOf(found.window),
     state: 'limited',
