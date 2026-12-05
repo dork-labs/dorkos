@@ -65,7 +65,7 @@ export type ResponseGateMode = UserConfig['rooms']['responseGate'];
  * A closed union, and it rides the refusal ledger's `detail.rule` — so tuning
  * this gate is `jq 'select(.reason=="not_addressed_to_me") | .rule'` rather than
  * a reading exercise. Adding one is a deliberate act, like adding a
- * {@link import('../../observability/refusals.js').RefusalReason}.
+ * {@link import('../../telemetry/refusals.js').RefusalReason}.
  */
 export type RoutingRule =
   /** The message named another agent in this room, and not this one. */

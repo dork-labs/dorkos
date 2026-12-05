@@ -30,9 +30,9 @@ import {
   defineCapability,
   type CapabilityDomain,
 } from '../core/capabilities/capability-definition.js';
-import { readerFor } from '../audit/audit-capabilities.js';
-import { auditTrail } from '../audit/audit-trail.js';
-import { readableSessionIds } from '../audit/session-visibility.js';
+import { readerFor } from '../record/audit/audit-capabilities.js';
+import { auditTrail } from '../record/audit/audit-trail.js';
+import { readableSessionIds } from '../record/audit/session-visibility.js';
 import { getRunRecord } from './index.js';
 
 /** The most runs one page holds. */

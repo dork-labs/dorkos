@@ -3,7 +3,7 @@ import path from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { sessionPath } from '@dorkos/shared/session-link';
 import { watchCodexSetup } from '../../../../../startup/runtimes/codex-setup.js';
-import { ActivityService } from '../../../../activity/activity-service.js';
+import { ActivityService } from '../../../../record/activity/activity-service.js';
 import {
   initPermissionGate,
   resetPermissionGate,

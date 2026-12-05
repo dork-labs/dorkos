@@ -213,7 +213,7 @@ export type TelemetryEventInput = z.infer<typeof TelemetryEventInputSchema>;
 //     clicks Send has asked us to receive it; honoring DO_NOT_TRACK by silently
 //     dropping their message would be a bug, not a privacy win. (The server-side
 //     `feedback-reporter` therefore does no consent resolution at all — see
-//     `apps/server/src/services/core/feedback-reporter.ts`.)
+//     `apps/server/src/services/telemetry/reporters/feedback-reporter.ts`.)
 //
 //   - The no-PII invariant that governs the usage events above DOES NOT apply to
 //     the volunteered fields here. `message` and `contact` are user-typed and
@@ -971,8 +971,8 @@ export type ExceptionEvent = z.infer<typeof ExceptionEventSchema>;
 // FALSE), independent of `telemetry.usage`. `$process_person_profile: false`
 // keeps it anonymous (no PostHog person) even though the anonymous per-install
 // `instanceId` rides along as `distinctId`. Kept self-contained so it validates
-// independently of the usage union. See `services/observability/ai-metadata.ts`
-// (span harvest) and `services/core/ai-metadata-reporter.ts` (the sender).
+// independently of the usage union. See `services/telemetry/ai-metadata.ts`
+// (span harvest) and `services/telemetry/reporters/ai-metadata-reporter.ts` (the sender).
 // ===========================================================================
 
 /**

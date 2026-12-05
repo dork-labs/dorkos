@@ -21,7 +21,7 @@ import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
 import { UNPROVEN_TEAMMATE_ORIGIN } from '@dorkos/shared/permission-semantics';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { logger } from '../../../lib/logger.js';
-import { turnCostReader } from '../../observability/ai-metadata.js';
+import { turnCostReader } from '../../telemetry/ai-metadata.js';
 import { marksForTurn, marksOfLevel, teammateOrigins } from './turn-marks.js';
 import { lastTurnLevelOf } from './turn-levels.js';
 

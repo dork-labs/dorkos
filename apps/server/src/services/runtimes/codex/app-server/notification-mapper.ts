@@ -52,6 +52,8 @@ type Phase = 'started' | 'completed';
 
 /** Seams for one turn's mapper. */
 export interface TurnMapperOptions {
+  /** Personal home of the process that supplied this turn's readings. */
+  readonly accountHome?: string;
   /** The turn's rate-limit readings in rollout shape (`[]` on credits). */
   readonly rateLimits?: () => readonly unknown[];
   /**
@@ -456,12 +458,10 @@ export class AppServerTurnMapper {
   }
 
   private noteUsage(failedOnLimit: boolean): StreamEvent | null {
-    return noteCodexTurnUsage(
-      this.ctx,
-      this.options.rateLimits?.() ?? [],
-      failedOnLimit,
-      new Date(this.ctx.now())
-    );
+    const { accountHome, rateLimits } = this.options;
+    const readings = rateLimits?.() ?? [];
+    const now = new Date(this.ctx.now());
+    return noteCodexTurnUsage(this.ctx, readings, failedOnLimit, now, accountHome);
   }
 
   private mapError(params: Record<string, unknown>): StreamEvent[] {

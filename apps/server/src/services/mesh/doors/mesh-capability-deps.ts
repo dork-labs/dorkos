@@ -9,7 +9,7 @@ import type { TopologyView } from '@dorkos/shared/mesh-schemas';
 import type { PageCaller } from '../../../lib/paging/caller-reader-key.js';
 
 import type { CapabilityDeps } from '../../core/capabilities/index.js';
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 import type { seedHeartbeatFile } from '../../heartbeats/heartbeat-file.js';
 
 declare module '../../core/capabilities/capability-definition.js' {

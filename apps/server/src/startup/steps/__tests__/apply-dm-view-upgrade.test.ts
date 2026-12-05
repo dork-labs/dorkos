@@ -25,7 +25,7 @@ describe('applyDmViewUpgradeOnBoot', () => {
   let boot: () => void;
   let configManager: import('../../../services/core/config-manager.js').ConfigManager;
   let write: typeof import('../../../services/core/operator/config-write.js');
-  let runWithAuditActor: typeof import('../../../services/audit/audit-context.js').runWithAuditActor;
+  let runWithAuditActor: typeof import('../../../services/record/audit/audit-context.js').runWithAuditActor;
 
   beforeEach(async () => {
     home = fs.mkdtempSync(path.join(os.tmpdir(), 'dm-view-step-'));
@@ -42,10 +42,10 @@ describe('applyDmViewUpgradeOnBoot', () => {
       home
     );
     write = await import('../../../services/core/operator/config-write.js');
-    ({ runWithAuditActor } = await import('../../../services/audit/audit-context.js'));
-    const { AuditLog } = await import('../../../services/audit/audit-log.js');
-    const { AccountIds } = await import('../../../services/audit/account-ids.js');
-    const { initAuditTrail } = await import('../../../services/audit/audit-trail.js');
+    ({ runWithAuditActor } = await import('../../../services/record/audit/audit-context.js'));
+    const { AuditLog } = await import('../../../services/record/audit/audit-log.js');
+    const { AccountIds } = await import('../../../services/record/audit/account-ids.js');
+    const { initAuditTrail } = await import('../../../services/record/audit/audit-trail.js');
     const { applyDmViewUpgradeOnBoot } = await import('../boot-upgrades/apply-dm-view-upgrade.js');
     db = createTestDb();
     initAuditTrail({

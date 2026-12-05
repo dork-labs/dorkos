@@ -17,7 +17,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { ActivityService } from '../../../activity/activity-service.js';
+import type { ActivityService } from '../../../record/activity/activity-service.js';
 
 /** The project file Codex reads in a trusted folder. */
 const PROJECT_CONFIG = path.join('.codex', 'config.toml');

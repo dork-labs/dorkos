@@ -19,9 +19,19 @@ import type {
   TurnAccountFactsQuestion,
 } from '@dorkos/shared/turn-account';
 import type { TurnStartAnswer, TurnStartRequest } from '@dorkos/shared/turn-port';
+import type { LaunchReservation, PreparedLaunch } from '../launch/launch-cap.js';
 import type { ExtensionStartHandover } from './extension-start.js';
 
+export type { LaunchReservation } from '../launch/launch-cap.js';
+
 export type { HandOverReceipt, HandOverRefusal } from '@dorkos/shared/turn-hand-over';
+
+/** This computer's one-attempt boundary for an already-owned prepared launch. */
+export interface PreparedComputerPort {
+  holdsSlot(reservation: LaunchReservation, owner: { sessionId: string; runId: string }): boolean;
+  isOriginalChat(sessionId: string): boolean;
+  handOver(request: TurnStartRequest, prepared: PreparedLaunch): Promise<HandOverResult>;
+}
 
 /** The computer face's answer, with what this Mac adds for a caller that waits on it. */
 export interface HandOverResult {
@@ -52,6 +62,8 @@ export interface ComputerTurnPort {
    * @param request - The run, its words inline, and what admission decided.
    */
   handOver?(request: TurnStartRequest): Promise<HandOverResult>;
+  /** A private prepared launch can only use the computer holding its slot. */
+  prepared?: PreparedComputerPort;
   /**
    * Let go of a run still waiting in the dispatcher, because its deadline
    * passed. A launch already under way is not touched: that launch ends it.

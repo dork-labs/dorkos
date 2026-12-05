@@ -17,7 +17,7 @@
  *
  * @module services/core/agent-identity/unregister-cascade
  */
-import { recordAudit } from '../../audit/audit-trail.js';
+import { recordAudit } from '../../record/audit/audit-trail.js';
 import { agentPause } from '../../mesh/pause/agent-pause.js';
 import type { Logger } from '@dorkos/shared/logger';
 import type { AgentIdentityService } from './agent-identity-service.js';

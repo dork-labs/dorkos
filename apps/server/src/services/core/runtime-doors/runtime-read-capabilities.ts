@@ -84,7 +84,7 @@ export interface RuntimeSettingsReader {
   /** The saved OpenCode service, its address, and whether its key is saved. */
   openCodeKeySetup(): Promise<OpenCodeDirectSetup>;
   /** The saved DorkOS model setup, without its key reference. */
-  doeInference(): DoeInferenceStatus;
+  doeInference(includeProfiles?: boolean): DoeInferenceStatus;
 }
 
 /** Set by the running server; absent, every read says the runtimes are still starting. */
@@ -285,7 +285,9 @@ export const doeModelSetupCapability = defineCapability({
   surfaces: { http: { method: 'get', path: '/api/runtimes/doe/inference', audience: 'person' } },
   invoke: async (deps, _input, context) => {
     assertAtThisComputer(context, 'model');
-    return reading(deps, SAYS.modelSetupFailed, () => readerOf().doeInference());
+    return reading(deps, SAYS.modelSetupFailed, () =>
+      readerOf().doeInference(context.request?.frontDoorOwner === true)
+    );
   },
 });
 

@@ -1,5 +1,5 @@
 import type { WriteFileOptions, WriteFileResult } from './file-save/transport.js';
-import type { DoeCreditsCatalog, DoeInferenceStatus } from './runtime-connect.js';
+import type { DoeKeyWriter, DoeCreditsCatalog, DoeInferenceStatus } from './runtime-connect.js';
 import type { DoeInferenceConfig } from './config-schema.js';
 import type {
   PageEvent,
@@ -1691,10 +1691,7 @@ export interface Transport extends TransportSlices {
   /** Explicit DorkOS inference metadata; never returns the stored secret. */
   getDoeInference(): Promise<DoeInferenceStatus>;
   setDoeInference(inference: DoeInferenceConfig): Promise<{ ok: true }>;
-  storeDoeCredential(
-    inference: DoeInferenceConfig,
-    secret: string
-  ): Promise<{ ok: true; hasKey: boolean }>;
+  storeDoeCredential: DoeKeyWriter;
   getDoeCreditsModels(protocol: DoeInferenceConfig['protocol']): Promise<DoeCreditsCatalog>;
 
   storeRuntimeCredential(type: string, secret: string): Promise<StoreCredentialResult>;

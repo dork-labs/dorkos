@@ -112,13 +112,74 @@ describe('private POSIX anchor protocol', () => {
     const anchor = confirmAnchor(actual, 22, 11);
     expect(anchor).toEqual({ pid: 22, group: 22, birth: '911' });
     const query = vi.fn<Parameters<typeof observeClosedGroup>[2]>().mockReturnValue('absent');
-    expect(observeClosedGroup(anchor, false, query)).toBe('cleanup-uncertain');
-    expect(observeClosedGroup(confirmAnchor(actual, 22, 16), true, query)).toBe(
+    const deadline = Date.now() + 1_000;
+    expect(await observeClosedGroup(anchor, false, query, deadline)).toBe('cleanup-uncertain');
+    expect(await observeClosedGroup(confirmAnchor(actual, 22, 16), true, query, deadline)).toBe(
       'cleanup-uncertain'
     );
     expect(query).not.toHaveBeenCalled();
-    expect(observeClosedGroup(anchor, true, query)).toBe('cleaned-owned');
+    expect(await observeClosedGroup(anchor, true, query, deadline)).toBe('cleaned-owned');
+    query.mockClear().mockReturnValue('present');
+    expect(await observeClosedGroup(anchor, true, query, deadline)).toBe('cleanup-uncertain');
+    expect(query).toHaveBeenCalledExactlyOnceWith(22);
+  });
+
+  it('waits for kernel absence after a Darwin permission denial and stops at the deadline', async () => {
+    const anchor = confirmAnchor(
+      { pid: 22, parent: 11, group: 22, birth: '911', executable: '/fixture/anchor' },
+      22,
+      11
+    );
+    const deadline = Date.now() + 1_000;
+    const query = vi
+      .fn<Parameters<typeof observeClosedGroup>[2]>()
+      .mockReturnValueOnce('permission-denied')
+      .mockReturnValue('absent');
+    expect(await observeClosedGroup(anchor, true, query, deadline)).toBe('cleaned-owned');
+    expect(query.mock.calls).toEqual([[22], [22]]);
+
+    query.mockClear().mockReturnValueOnce('permission-denied').mockReturnValue('present');
+    expect(await observeClosedGroup(anchor, true, query, deadline)).toBe('cleanup-uncertain');
+    expect(query.mock.calls).toEqual([[22], [22]]);
+
+    query.mockClear().mockReturnValue('permission-denied');
+    const clock = vi
+      .spyOn(Date, 'now')
+      .mockReturnValueOnce(deadline - 1)
+      .mockReturnValue(deadline);
+    try {
+      expect(await observeClosedGroup(anchor, true, query, deadline)).toBe('cleanup-uncertain');
+      expect(query).toHaveBeenCalledExactlyOnceWith(22);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it('confirms cleanup when a waited Linux anchor has a briefly visible group', async () => {
+    const anchor = confirmAnchor(
+      { pid: 22, parent: 11, group: 22, birth: '911', executable: '/fixture/anchor' },
+      22,
+      11
+    );
+    const query = vi
+      .fn<Parameters<typeof observeClosedGroup>[2]>()
+      .mockReturnValueOnce('present')
+      .mockReturnValue('absent');
+    const options = { retryPresent: true };
+    expect(await observeClosedGroup(anchor, true, query, Date.now() + 1_000, options)).toBe(
+      'cleaned-owned'
+    );
+    expect(query.mock.calls).toEqual([[22], [22]]);
+
+    query.mockClear().mockReturnValueOnce('unknown');
+    expect(await observeClosedGroup(anchor, true, query, Date.now() + 1_000, options)).toBe(
+      'cleanup-uncertain'
+    );
+    expect(query).toHaveBeenCalledExactlyOnceWith(22);
+
     query.mockReturnValue('present');
-    expect(observeClosedGroup(anchor, true, query)).toBe('cleanup-uncertain');
+    expect(await observeClosedGroup(anchor, true, query, Date.now() + 20, options)).toBe(
+      'cleanup-uncertain'
+    );
   });
 });

@@ -478,11 +478,11 @@ export class AppServerCodexTransport implements CodexTransport {
       this.loader.markToolsLost(process, loaded.threadId)
     );
     const queue = new EventQueue(() => request.onToolEvents?.(undefined));
-    const priorContextTokens = this.contextTokens.get(loaded.threadId);
     const mapper = new AppServerTurnMapper(request.events, {
       rateLimits: () => (onCredits ? [] : this.rolloutRateLimits(process)),
       ...(mode === 'compact' ? { compaction: true } : {}),
-      ...(priorContextTokens !== undefined ? { priorContextTokens } : {}),
+      priorContextTokens: this.contextTokens.get(loaded.threadId),
+      accountHome: onCredits ? undefined : process.spec.codexHome,
     });
     const channel = this.channelFor(process, loaded.threadId);
     // A compaction's turn is named only by its `turn/started` (see `TurnSink.adopt`).

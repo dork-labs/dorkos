@@ -5,7 +5,12 @@
  * provider keys. The installed binary's behaviour with this
  * config is proved in `credits-mode.binary.test.ts`.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { randomUUID } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { createTestDb } from '@dorkos/test-utils/db';
 import type { InferenceModel, InferenceToken } from '@dork-labs/cloud-api';
 import tokenFixture from '@dork-labs/cloud-api/fixtures/v1/inference/token.json' with { type: 'json' };
 
@@ -25,6 +30,11 @@ import { __setCreditsStateForTests } from '../../../core/cloud/credits-inference
 import { __setCreditsCatalogForTests } from '../../../core/cloud/credits-models.js';
 import { CREDITS_PROVIDER_ID } from '../../shared/credits/environment.js';
 import { planOpenCodeSidecar, planOpenCodeTurn } from '../credits-mode.js';
+import { RuntimeRegistry } from '../../../core/runtime-registry.js';
+import { OpenCodeRuntime } from '../opencode-runtime.js';
+import { OpenCodeSessionMap } from '../sessions/session-map.js';
+import { sessionIdle } from './opencode-sse-fixtures.js';
+import { scriptedSidecar } from './tool-turn/sidecar.js';
 import {
   OPENCODE_OWN_PLAN,
   creditsModelFor,
@@ -54,6 +64,121 @@ afterEach(() => {
   link.linked = true;
   __setCreditsStateForTests({ token: null });
   __setCreditsCatalogForTests(null);
+});
+
+describe('saving an OpenCode credits suggestion', () => {
+  const other = 'dorkos-credits/other';
+
+  async function chat(saved: string, bound = true) {
+    choice.credits = true;
+    __setCreditsStateForTests({ token: TOKEN });
+    __setCreditsCatalogForTests([
+      { ...model('suggested', true), protocols: ['openaiChat'], recommendedOn: ['openaiChat'] },
+      { ...model('other', true), protocols: ['openaiChat'] },
+    ]);
+    const cwd = await mkdtemp(join(tmpdir(), 'oc-choice-'));
+    const db = createTestDb();
+    const sessions = new RuntimeRegistry();
+    sessions.setDb(db);
+    const sidecar = scriptedSidecar(cwd);
+    const runtime = new OpenCodeRuntime({
+      provider: {
+        getClient: async () => sidecar.sdk,
+        peekClient: () => sidecar.sdk,
+        prepareTurn: planOpenCodeTurn,
+      },
+      sessionMap: new OpenCodeSessionMap(db),
+    });
+    onTestFinished(async () => {
+      sidecar.end();
+      db.$client.close();
+      await rm(cwd, { recursive: true, force: true });
+    });
+    const prompt = sidecar.client.session.promptAsync;
+    prompt.mockImplementation(async () => {
+      sidecar.emit(
+        sessionIdle((await sidecar.client.session.create.mock.results.at(-1)!.value).data.id)
+      );
+      return {};
+    });
+    const id = randomUUID();
+    sessions.register(runtime);
+    runtime.setSessionSettings(sessions);
+    if (bound) {
+      await sessions.persistSessionRuntime(id, 'opencode', { kind: 'interactive' }, cwd);
+      await runtime.updateSession(id, { model: saved });
+    } else runtime.ensureSession(id, { permissionMode: 'default', model: saved });
+    return { id, cwd, runtime, prompt, sessions, sidecar };
+  }
+
+  it.each(['before the notice', 'after the notice'])(
+    'keeps a new choice made %s and sends nothing',
+    async (when) => {
+      const { id, cwd, runtime, prompt, sessions } = await chat('previous/model');
+      const turn = runtime.sendMessage(id, 'Hello', { cwd });
+      const first = turn.next();
+      if (when === 'after the notice')
+        expect((await first).value).toMatchObject({ type: 'model_substituted' });
+      await runtime.updateSession(id, { model: other });
+      const result = when === 'before the notice' ? first : turn.next();
+      await expect(result).rejects.toThrow('Your model changed. Send your message again.');
+      expect(await sessions.getSessionSettings(id)).toMatchObject({ model: other });
+      expect(prompt).not.toHaveBeenCalled();
+    }
+  );
+
+  it('checks the durable choice again after preparing the sidecar', async () => {
+    const { id, cwd, runtime, prompt, sessions, sidecar } = await chat('previous/model');
+    sidecar.client.app.agents.mockImplementationOnce(async () => {
+      expect(await sessions.getSessionSettings(id)).toMatchObject({
+        model: 'dorkos-credits/suggested',
+      });
+      await sessions.saveSessionSettings(id, { model: other });
+      return { data: [] };
+    });
+    const turn = runtime.sendMessage(id, 'Hello', { cwd });
+    expect((await turn.next()).value).toMatchObject({ type: 'model_substituted' });
+    await expect(turn.next()).rejects.toThrow('Your model changed. Send your message again.');
+    expect(await sessions.getSessionSettings(id)).toMatchObject({ model: other });
+    expect(prompt).not.toHaveBeenCalled();
+    expect(runtime.hasRunningTurns()).toBe(false);
+  });
+
+  it.each([
+    {
+      name: 'ordinary saved choice',
+      saved: 'previous/model',
+      expected: 'dorkos-credits/suggested',
+    },
+    { name: 'temporary choice', saved: other, override: 'temporary/model', expected: other },
+    {
+      name: 'equal temporary choice',
+      saved: 'previous/model',
+      override: 'previous/model',
+      expected: 'previous/model',
+    },
+    { name: 'missing durable row', saved: 'previous/model', expected: null },
+  ])(
+    'sends the suggestion and preserves the correct settings for $name',
+    async ({ saved, override, expected }) => {
+      const { id, cwd, runtime, prompt, sessions } = await chat(saved, expected !== null);
+      const events = [];
+      for await (const event of runtime.sendMessage(id, 'Hello', { cwd, model: override }))
+        events.push(event.type);
+      expect(events).toContain('model_substituted');
+      expect(events.at(-1)).toBe('done');
+      expect(prompt).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          body: expect.objectContaining({
+            model: { providerID: 'dorkos-credits', modelID: 'suggested' },
+          }),
+        })
+      );
+      const stored = await sessions.getSessionSettings(id);
+      if (expected === null) expect(stored).toBeNull();
+      else expect(stored).toMatchObject({ model: expected });
+    }
+  );
 });
 
 describe('the credits sidecar’s environment', () => {

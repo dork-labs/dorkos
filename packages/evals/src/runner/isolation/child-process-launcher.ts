@@ -5,21 +5,17 @@
  * isolation tier (the judgment suite Phase 3 builds on). No build step is
  * required; the workspace source is the entry, same as `pnpm dev`.
  *
- * The subprocess is detached so a stop can signal the server's process group.
- * This launcher can confirm only the direct child's exit.
+ * The stock POSIX OpenCode tier with custody owns the server's inherited group. The
+ * direct launcher detaches the subprocess and confirms only its own exit.
  *
  * @module evals/runner/isolation/child-process-launcher
  */
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { EVAL_SHUTDOWN_ARGUMENT } from '@dorkos/server/eval-shutdown';
 import type { IsolationLauncher, LaunchedServer, ServerExit, ServerLaunchSpec } from './types.js';
-
-/** Cap on the retained stderr tail (bytes) — enough to diagnose a boot crash. */
-const STDERR_TAIL_BYTES = 8_192;
-
-/** Grace period (ms) to wait for a killed process to be reaped before returning. */
-const KILL_GRACE_MS = 5_000;
+import { KILL_GRACE_MS, STDERR_TAIL_BYTES, launchOwnedServer } from './owned-server.js';
 
 /** Resolve the server's TS source entry (`apps/server/src/index.ts`) via its package export. */
 function resolveServerEntry(): string {
@@ -36,6 +32,8 @@ export interface ChildProcessLauncherOptions {
   nodeExecPath?: string;
   /** Argv before the entry. Defaults to `['--import', 'tsx']` (run TS from source). */
   execArgv?: string[];
+  /** Override managed shutdown when a custom server entry supports the eval protocol. */
+  managedShutdown?: boolean;
 }
 
 /**
@@ -231,6 +229,70 @@ function buildEnv(spec: ServerLaunchSpec): NodeJS.ProcessEnv {
   return env;
 }
 
+function serverCommand(opts: ChildProcessLauncherOptions) {
+  const entry = opts.serverEntry ?? resolveServerEntry();
+  return {
+    executable: opts.nodeExecPath ?? process.execPath,
+    argv: [...(opts.execArgv ?? ['--import', 'tsx']), entry],
+    cwd: path.resolve(path.dirname(entry), '..'),
+  };
+}
+
+/** Select the Darwin helper only from the runner, never an eval case's server env. */
+export function darwinObserverSelection() {
+  if (process.platform !== 'darwin') return;
+  // eslint-disable-next-line no-restricted-syntax -- the runner accepts the existing private custody descriptor.
+  const env = process.env;
+  const directory = env.DORKOS_TEST_CUSTODY_DARWIN_OBSERVER_DIR;
+  const manifestSha256 = env.DORKOS_TEST_CUSTODY_DARWIN_OBSERVER_MANIFEST_SHA256;
+  if (directory === undefined && manifestSha256 === undefined) return;
+  if (!directory || !manifestSha256) throw new Error('Incomplete Darwin observer selection');
+  return { directory, manifestSha256 };
+}
+
+/** Use the stock POSIX owner on Linux and explicitly provisioned Darwin hosts. */
+export function defaultChildLauncher(
+  openCode: boolean,
+  signal?: AbortSignal,
+  opts: ChildProcessLauncherOptions = {}
+): IsolationLauncher {
+  const selection = openCode ? darwinObserverSelection() : undefined;
+  if (!openCode || (process.platform !== 'linux' && !selection))
+    return new ChildProcessLauncher(opts);
+  const command = serverCommand(opts);
+  const managedShutdown = opts.managedShutdown ?? opts.serverEntry === undefined;
+  if (managedShutdown) command.argv.push(EVAL_SHUTDOWN_ARGUMENT);
+  return {
+    id: 'child-process',
+    async launch(spec) {
+      signal?.throwIfAborted();
+      const env = buildEnv(spec);
+      let observer: string | undefined;
+      if (selection) {
+        const { validateDarwinObserver } = await import('@dorkos/test-utils/run-custody/posix');
+        signal?.throwIfAborted();
+        observer = (await validateDarwinObserver(selection)).path;
+        delete env.DORKOS_TEST_CUSTODY_DARWIN_OBSERVER_DIR;
+        delete env.DORKOS_TEST_CUSTODY_DARWIN_OBSERVER_MANIFEST_SHA256;
+      }
+      return launchOwnedServer(
+        {
+          ...command,
+          env,
+          stdio: {
+            stdin: managedShutdown ? 'pipe' : 'ignore',
+            stdout: 'pipe',
+            stderr: 'pipe',
+          },
+        },
+        `http://${spec.host}:${spec.port}`,
+        signal,
+        observer
+      );
+    },
+  };
+}
+
 /**
  * Launches the DorkOS server as a detached Node subprocess. The default
  * credentialed isolation tier; the reference implementation of the
@@ -239,9 +301,7 @@ function buildEnv(spec: ServerLaunchSpec): NodeJS.ProcessEnv {
 export class ChildProcessLauncher implements IsolationLauncher {
   readonly id = 'child-process';
 
-  private readonly serverEntry: string;
-  private readonly nodeExecPath: string;
-  private readonly execArgv: string[];
+  private readonly command: ReturnType<typeof serverCommand>;
 
   /**
    * Construct a child-process launcher, resolving the server entry, node binary,
@@ -252,9 +312,7 @@ export class ChildProcessLauncher implements IsolationLauncher {
    *   `new ChildProcessLauncher()` boots the workspace `@dorkos/server`.
    */
   constructor(opts: ChildProcessLauncherOptions = {}) {
-    this.serverEntry = opts.serverEntry ?? resolveServerEntry();
-    this.nodeExecPath = opts.nodeExecPath ?? process.execPath;
-    this.execArgv = opts.execArgv ?? ['--import', 'tsx'];
+    this.command = serverCommand(opts);
   }
 
   /**
@@ -266,8 +324,8 @@ export class ChildProcessLauncher implements IsolationLauncher {
    * @returns The reachable, disposable launched-server handle.
    */
   async launch(spec: ServerLaunchSpec): Promise<LaunchedServer> {
-    const child = spawn(this.nodeExecPath, [...this.execArgv, this.serverEntry], {
-      cwd: path.resolve(path.dirname(this.serverEntry), '..'),
+    const child = spawn(this.command.executable, this.command.argv, {
+      cwd: this.command.cwd,
       env: buildEnv(spec),
       stdio: ['ignore', 'pipe', 'pipe'],
       detached: true,
@@ -307,8 +365,9 @@ export class ChildProcessLauncher implements IsolationLauncher {
         child.once('exit', onExit);
       });
       try {
-        // Negative pid ⇒ signal the whole process group (detached leader).
-        process.kill(-child.pid, 'SIGKILL');
+        // Windows stops the exact child handle. POSIX can signal its detached group.
+        if (process.platform === 'win32') child.kill('SIGKILL');
+        else process.kill(-child.pid, 'SIGKILL');
       } catch {
         // The child may have just exited. Its own exit event still decides the wait.
       }

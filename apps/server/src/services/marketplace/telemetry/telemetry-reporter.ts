@@ -2,7 +2,7 @@
  * Marketplace telemetry reporter — forwards install events to dorkos.ai.
  *
  * Registered once at server startup for the Tier 1 install channel
- * (`config.telemetry.install`, anonymous, opt-out, default true; ADR
+ * (`config.telemetry.install`, anonymous, opt-in, default false; ADR
  * 260713-143958). Uses the existing `registerTelemetryReporter` hook from
  * services/marketplace/telemetry/telemetry-hook.ts.
  *
@@ -103,31 +103,56 @@ export interface TelemetryPayload {
   sourceType: InstallEvent['sourceType'];
 }
 
+/** Read live consent; a reader that throws counts as no. */
+function readLiveConsent(isConsentLive: () => boolean): boolean {
+  try {
+    return isConsentLive();
+  } catch {
+    return false;
+  }
+}
+
+/** Options for {@link registerDorkosCommunityTelemetry}. */
+export interface DorkosCommunityTelemetryOptions {
+  /**
+   * The final send decision for the install channel at boot. Must already fold
+   * in `config.telemetry.install`, the env kill switch (via
+   * `resolveTier1ChannelConsent`), and the Tier 1 notice-before-first-send gate
+   * (`hasTier1SendGate`) at the call site.
+   */
+  consent: boolean;
+  /**
+   * Live consent, read right before each send: the `telemetry.install` setting
+   * through the env kill switch, as it is NOW. `consent` is only the boot-time
+   * snapshot, so without this turning the channel off mid-run would keep it
+   * sending until the next restart (DOR-4406). A reader that throws counts as
+   * no. Required, so no caller can leave it out.
+   */
+  isConsentLive: () => boolean;
+  /** The resolved dorkHome path for storing the install ID. */
+  dorkHome: string;
+  /** The current DorkOS version string. */
+  dorkosVersion: string;
+  /** When true, print each payload to stderr instead of sending it. */
+  debug: boolean;
+}
+
 /**
  * Register the dorkos.ai telemetry reporter for the lifetime of the server.
  *
- * No-op when `consent` is false. Reads or generates a stable install ID stored
- * in dorkHome — this is per-machine, not per-user, and never sent with PII.
+ * No-op when `consent` is false; each event re-checks `isConsentLive` right
+ * before it is sent. Reads or generates a stable install ID stored in dorkHome
+ * — this is per-machine, not per-user, and never sent with PII.
  *
  * In debug mode (`DORKOS_TELEMETRY_DEBUG`), each install event's exact payload
  * is printed to stderr and the network call is skipped, so a power user can
  * audit the wire format for themselves. A payload that fails the telemetry
  * registry's check is not sent; debug mode prints its failing field paths.
  *
- * @param consent - The final send decision for the install channel. Must already
- *   fold in `config.telemetry.install`, the env kill switch (via
- *   `resolveTelemetryConsent`), and the Tier 1 notice-before-first-send gate
- *   (`hasTier1SendGate`) at the call site.
- * @param dorkHome - The resolved dorkHome path for storing the install ID.
- * @param dorkosVersion - The current DorkOS version string.
- * @param debug - When true, print each payload to stderr instead of sending it.
+ * @param options - Consent, identity, and debug inputs.
  */
-export function registerDorkosCommunityTelemetry(
-  consent: boolean,
-  dorkHome: string,
-  dorkosVersion: string,
-  debug = false
-): void {
+export function registerDorkosCommunityTelemetry(options: DorkosCommunityTelemetryOptions): void {
+  const { consent, isConsentLive, dorkHome, dorkosVersion, debug } = options;
   if (!consent) return;
 
   const reporter: TelemetryReporter = async (event) => {
@@ -146,6 +171,8 @@ export function registerDorkosCommunityTelemetry(
       debug ? printDrop : undefined
     );
     if (!checked) return;
+    // Read right before the send: a person may have said no since boot.
+    if (!readLiveConsent(isConsentLive)) return;
     if (debug) {
       process.stderr.write(
         `[Telemetry] DORKOS_TELEMETRY_DEBUG: install event NOT sent. Would POST to ${TELEMETRY_ENDPOINT}:\n` +

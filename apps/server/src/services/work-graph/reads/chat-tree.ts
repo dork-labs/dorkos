@@ -45,7 +45,7 @@ import type {
   ChatTreeDescendant,
   ChatTreeState,
 } from '@dorkos/shared/work-graph-reads';
-import type { AuditReader } from '../../audit/visibility.js';
+import type { AuditReader } from '../../record/audit/visibility.js';
 import type { ChatLineage, LineageDescendant, LineageState } from '../chat-lineage.js';
 import type { LineageReads } from '../lineage-reads.js';
 import { invalidCursor } from '../../core/capabilities/capability-definition.js';

@@ -16,7 +16,7 @@ import { logger } from '../../../lib/logger.js';
 import { marksOf } from '../../core/turn-power/turn-levels.js';
 import { marksHold } from '../../core/turn-power/turn-marks.js';
 import { runInDispatch } from '../../../lib/dispatch-context.js';
-import { recordDispatchStart } from '../../observability/dispatch-buffers.js';
+import { recordDispatchStart } from '../../telemetry/dispatch-buffers.js';
 import { agentKey, type ClaimOutcome } from '../room-claims.js';
 import { isLiveAuthor } from '../handles/author-handles.js';
 import { buildRoomContext } from '../room-context.js';

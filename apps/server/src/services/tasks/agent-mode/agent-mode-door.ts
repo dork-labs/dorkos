@@ -13,7 +13,7 @@
 import type { MeshCore } from '@dorkos/mesh';
 import type { Task } from '@dorkos/shared/types';
 import { escalatedGrantFor } from '../../core/capabilities/tool-call-escalation.js';
-import { currentAuditActor } from '../../audit/audit-context.js';
+import { currentAuditActor } from '../../record/audit/audit-context.js';
 import type { ScheduleAgentEdits } from '../approvals/task-approvals.js';
 import {
   decideAgentModeCall,

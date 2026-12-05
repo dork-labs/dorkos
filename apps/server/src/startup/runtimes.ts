@@ -25,6 +25,7 @@ import { configManager } from '../services/core/config-manager.js';
 import { initCloudLinkManager } from '../services/core/auth/cloud-link.js';
 import { startCreditsRelay, type CreditsRelay } from '../services/core/cloud/credits-relay.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
+import { writeNativeSession } from '../services/core/runtime-seam/native-session-write.js';
 import {
   applyAndWatchConfiguredDefaultRuntime,
   registerOptionalRuntime,
@@ -90,6 +91,41 @@ function registerCodex(db: Db, options: Omit<CodexRuntimeOptions, 'threadMap'>):
   return runtime;
 }
 
+function registerOpenCode(
+  db: Db,
+  dorkHome: string,
+  sessionAttachmentStore: LocalSessionAttachmentStore,
+  creditsRelay?: CreditsRelay
+): OpenCodeRuntime {
+  // The sidecar plans each boot and turn with the live credits token
+  // and model list (ADR 261001-000811); without these it fails closed.
+  openCodeServerManager.useCustody(composeOpenCodeSidecarOwnership(dorkHome));
+  openCodeServerManager.usePlanners({
+    planSidecar: planOpenCodeSidecar,
+    planTurn: planOpenCodeTurn,
+    relay: creditsRelay,
+  });
+  const openCodeRuntime = new OpenCodeRuntime({
+    provider: openCodeServerManager,
+    helperTools: openCodeHelperTools,
+    watchSetup: watchOpenCodeSetup,
+    // Durable sessionId <-> OpenCode-session-id map on the shared Drizzle
+    // handle, so DorkOS-facing ids survive a server restart (DOR-251).
+    sessionMap: new OpenCodeSessionMap(db, writeNativeSession),
+    // Where images a turn produces are kept. Wiring it here is what
+    // makes the runtime declare `mediaOutput: 'attachments'` — the
+    // composition root owns the deployment decision, and the adapter
+    // reports what it was actually given (ADR 260901-135657).
+    attachments: sessionAttachmentStore,
+  });
+  // Durable per-session settings hydrate/write-through (ADR-0260), same
+  // port the Claude adapter uses.
+  openCodeRuntime.setSessionSettings(runtimeRegistry);
+  runtimeRegistry.register(openCodeRuntime);
+  logger.info('[Runtime] OpenCodeRuntime registered');
+  return openCodeRuntime;
+}
+
 /**
  * Register every runtime this server runs, and apply the configured default.
  *
@@ -128,6 +164,8 @@ export async function registerRuntimes(deps: RuntimeStartupDeps): Promise<Regist
   if (env.DORKOS_TEST_RUNTIME) {
     const { takeCodexBrowserFixture } = await import('./test-composition/codex-browser-fixture.js');
     const codexBrowser = takeCodexBrowserFixture(dorkHome);
+    const { takeOpenCodeHostFixture } = await import('./test-composition/opencode-host-fixture.js');
+    const openCodeHost = takeOpenCodeHostFixture(dorkHome);
     const [{ TestModeRuntime }, { composeScenarioWorld }] = await Promise.all([
       import('../services/runtimes/test-mode/test-mode-runtime.js'),
       import('./test-composition/scenario-world.js'),
@@ -176,6 +214,23 @@ export async function registerRuntimes(deps: RuntimeStartupDeps): Promise<Regist
         transport: 'app-server',
         resolveBinary: async () => codexBrowser.binaryPath,
       });
+    }
+    if (openCodeHost) {
+      const config = configManager.get('runtimes').opencode;
+      if (
+        env.DORKOS_HOST !== '127.0.0.1' ||
+        env.DORKOS_DEFAULT_CWD !== openCodeHost.project ||
+        !config.enabled ||
+        config.binaryPath !== openCodeHost.binaryPath ||
+        config.provider !== null ||
+        config.baseURL !== null ||
+        config.port !== openCodeHost.sidecarPort
+      ) {
+        throw new Error('OpenCode host fixture settings do not match the test server.');
+      }
+      const sessionAttachmentStore = new LocalSessionAttachmentStore(dorkHome);
+      setSessionAttachmentStore(sessionAttachmentStore);
+      registerOpenCode(db, dorkHome, sessionAttachmentStore);
     }
     logger.info('[TestMode] TestModeRuntime registered — no real Claude API calls will be made');
     // The test-mode Cloud: the device link, every /v1 call, a local approval
@@ -271,33 +326,7 @@ export async function registerRuntimes(deps: RuntimeStartupDeps): Promise<Regist
         'OpenCodeRuntime',
         'install the OpenCode CLI or set runtimes.opencode.enabled to false in config to silence this',
         () => {
-          // The sidecar plans each boot and turn with the live credits token
-          // and model list (ADR 261001-000811); without these it fails closed.
-          openCodeServerManager.useCustody(composeOpenCodeSidecarOwnership(dorkHome));
-          openCodeServerManager.usePlanners({
-            planSidecar: planOpenCodeSidecar,
-            planTurn: planOpenCodeTurn,
-            relay: creditsRelay ?? undefined,
-          });
-          const openCodeRuntime = new OpenCodeRuntime({
-            provider: openCodeServerManager,
-            helperTools: openCodeHelperTools,
-            watchSetup: watchOpenCodeSetup,
-            // Durable sessionId <-> OpenCode-session-id map on the shared Drizzle
-            // handle, so DorkOS-facing ids survive a server restart (DOR-251).
-            sessionMap: new OpenCodeSessionMap(db),
-            // Where images a turn produces are kept. Wiring it here is what
-            // makes the runtime declare `mediaOutput: 'attachments'` — the
-            // composition root owns the deployment decision, and the adapter
-            // reports what it was actually given (ADR 260901-135657).
-            attachments: sessionAttachmentStore,
-          });
-          // Durable per-session settings hydrate/write-through (ADR-0260), same
-          // port the Claude adapter uses.
-          openCodeRuntime.setSessionSettings(runtimeRegistry);
-          runtimeRegistry.register(openCodeRuntime);
-          logger.info('[Runtime] OpenCodeRuntime registered');
-          return openCodeRuntime;
+          return registerOpenCode(db, dorkHome, sessionAttachmentStore, creditsRelay ?? undefined);
         }
       );
     }
@@ -347,7 +376,7 @@ function registerAgentComputerRuntimes(deps: RuntimeStartupDeps): RegisteredRunt
   });
   const openCodeRuntime = new OpenCodeRuntime({
     provider: openCodeServerManager,
-    sessionMap: new OpenCodeSessionMap(deps.db),
+    sessionMap: new OpenCodeSessionMap(deps.db, writeNativeSession),
     attachments: sessionAttachmentStore,
   });
   openCodeRuntime.setSessionSettings(runtimeRegistry);

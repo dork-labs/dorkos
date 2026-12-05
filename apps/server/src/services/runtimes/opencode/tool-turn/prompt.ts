@@ -24,6 +24,7 @@ import {
 } from '../messaging/turn-input.js';
 import type { OpenCodeContextWindows } from '../providers/context-windows.js';
 import type { OpenCodeCommandRequest } from './command-request.js';
+import type { firstOpenCodeResponse } from './first-response.js';
 import { sessionDirectoryOf } from '../sessions/session-directory.js';
 import { verifyPackageCommandAttachments } from '../../../../lib/uploads/package-command-attachments.js';
 
@@ -37,6 +38,8 @@ interface PromptTurn {
 }
 
 export interface PromptDispatch {
+  /** Required when the prompt is tracking a first model response. */
+  response?: ReturnType<typeof firstOpenCodeResponse>;
   command?: OpenCodeCommandRequest;
   client: OpencodeClient;
   ocSessionId: string;
@@ -48,6 +51,8 @@ export interface PromptDispatch {
 }
 
 interface PromptDependencies {
+  checkChoice?: () => void;
+  attempt?: (plan: OpenCodeSidecarPlan) => () => void;
   commandInputs?: OpenCodeCommandInputReceipts;
   directoryByOcId: Map<string, string>;
   contextWindows: OpenCodeContextWindows;
@@ -70,8 +75,11 @@ export async function dispatchOpenCodePrompt(
     plan,
     publishToolTurn,
     command,
+    response,
   }: PromptDispatch,
   {
+    checkChoice,
+    attempt,
     commandInputs,
     directoryByOcId,
     contextWindows,
@@ -158,17 +166,32 @@ export async function dispatchOpenCodePrompt(
       throw new PackageCommandUnavailableError();
     }
   }
-  // The exact body the sidecar is handed, for the turn's context record.
-  recordOpenCodeTurn(sessionId, body, turnOpts, settings);
+  checkChoice?.();
+  // A silent native default or credits fallback cannot establish a different saved choice.
+  const selected =
+    model && settings.model === `${model.providerID}/${model.modelID}` ? model : undefined;
+  if (attempt && !response)
+    throw new Error('OpenCode could not start this turn. Send your message again.');
+  const first = attempt && response?.begin(selected, () => attempt(plan), ocMessageId);
+  const input = first ? { ...body, messageID: first.messageID } : body;
+  // Context keeps the exact system text and parts under the original DorkOS message ID.
+  recordOpenCodeTurn(sessionId, input, turnOpts, settings);
   publishToolTurn();
   if (command) {
     selection?.beforeNativeDispatch?.();
-    command.send(ocSessionId, accessContext?.commit);
+    command.send(ocSessionId, () => {
+      first?.accept();
+      accessContext?.commit();
+    });
     return;
   }
-  const prompted = await client.session.promptAsync({ path: { id: ocSessionId }, body });
+  const prompted = await client.session.promptAsync({
+    path: { id: ocSessionId },
+    body: input,
+  });
   if (prompted.error !== undefined)
     throw new Error(`OpenCode session.promptAsync failed: ${JSON.stringify(prompted.error)}`);
+  if (prompted.response?.status === 204) first?.accept();
   accessContext?.commit();
   return checked.explainHelpersOff;
 }

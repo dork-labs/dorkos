@@ -6,7 +6,7 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { AI_PROVIDER_RUNTIMES } from '@dorkos/shared/telemetry-events';
 
-import { AI_PROVIDER_BY_RUNTIME } from '../../services/core/ai-metadata-reporter.js';
+import { AI_PROVIDER_BY_RUNTIME } from '../../services/telemetry/reporters/ai-metadata-reporter.js';
 import type { ClaudeCodeRuntime } from '../../services/runtimes/claude-code/claude-code-runtime.js';
 import type { CodexRuntime } from '../../services/runtimes/codex/codex-runtime.js';
 import type { DoeRuntime } from '../../services/runtimes/doe/doe-runtime.js';

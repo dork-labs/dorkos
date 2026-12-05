@@ -53,7 +53,7 @@ import {
   deepMerge,
   describeConfigWrite,
 } from './config-patch.js';
-import { recordAudit } from '../../audit/audit-trail.js';
+import { recordAudit } from '../../record/audit/audit-trail.js';
 import {
   findOperatorOnlyPaths,
   OPERATOR_ONLY_CONFIG_CODE,

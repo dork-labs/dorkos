@@ -46,8 +46,8 @@ import type { AgentHealthStatus, AgentRuntime } from '@dorkos/shared/mesh-schema
 import type { DisplayNameSource } from '@dorkos/shared/config-schema';
 import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
 import { logger } from '../../lib/logger.js';
-import { currentAuditActor } from '../audit/audit-context.js';
-import { auditTrail } from '../audit/audit-trail.js';
+import { currentAuditActor } from '../record/audit/audit-context.js';
+import { auditTrail } from '../record/audit/audit-trail.js';
 import {
   authorOrigin,
   isExternalNaturalKey,

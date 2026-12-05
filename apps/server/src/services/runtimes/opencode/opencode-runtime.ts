@@ -112,6 +112,13 @@ import {
 } from './messaging/approvals.js';
 import { OPENCODE_CAPABILITIES, STREAM_LIVE_TIMEOUT_MS } from './runtime-constants.js';
 import { awaitAbortAck, delay } from './messaging/bounded-abort.js';
+import {
+  publishOpenCodeSessions,
+  listOpenCodeSessions,
+  getOpenCodeSession,
+  resolveOpenCodeBinding,
+  rememberCompletedOpenCodeDirectory,
+} from './sessions/session-binding.js';
 import { sessionDirectoryOf } from './sessions/session-directory.js';
 import { dispatchOpenCodeCompaction } from './messaging/compaction-model.js';
 import { readOpenCodeTurnMode, type OpenCodeTurnOptions } from './messaging/turn-options.js';
@@ -149,12 +156,7 @@ import {
   asCreditsStopped,
   creditsRefusalEvent,
 } from '../../core/cloud/credits-protocols.js';
-import {
-  catalogNameFor,
-  decideCreditsLaunchModel,
-  type CreditsModelDecision,
-} from '../../core/cloud/credits-models.js';
-import { creditsModelIdOf, creditsSelection } from './credits-mode.js';
+import { prepareOpenCodeChoice } from './credits-mode.js';
 import {
   connectorInjectionForTurn,
   openTurnOrSkip,
@@ -220,7 +222,12 @@ export class OpenCodeRuntime implements AgentRuntime {
     this.modelDirectory = options.modelDirectory ?? DEFAULT_CWD;
     this.provider = options.provider;
     this.attachments = options.attachments ?? null;
-    this.mapper = new OpenCodeSessionMapper(options.provider, options.sessionMap, this.attachments);
+    this.mapper = new OpenCodeSessionMapper(
+      options.provider,
+      options.sessionMap,
+      this.attachments,
+      (rows) => publishOpenCodeSessions(this.registry, rows)
+    );
     this.commandInputs = options.sessionMap?.commandInputs;
     this.hub = new OpenCodeGlobalEventHub(options.provider);
     this.mcp = new OpenCodeMcpManager(options.provider);
@@ -381,7 +388,7 @@ export class OpenCodeRuntime implements AgentRuntime {
   ): AsyncGenerator<StreamEvent> {
     if (opts?.packageCommand && (opts.roomTurn || !this.provider.installedCommands))
       throw new PackageCommandUnavailableError();
-    let settings = await resolveOpenCodeTurnSettings(
+    const saved = await resolveOpenCodeTurnSettings(
       this.registry,
       this.settingsPort,
       sessionId,
@@ -391,38 +398,17 @@ export class OpenCodeRuntime implements AgentRuntime {
     // Who a room turn is for, which every identity decision below is checked
     // against (DOR-2091). Absent on every turn a room did not trigger.
     const forAgent = turnAgentOf(opts);
-    // **Which model a credits turn runs** (DOR-2636), the same decision every
-    // runtime on credits makes: once the service says which formats its models
-    // are in, a model it does not serve in OpenCode's chat format runs on the
-    // service's suggestion, said once and saved only once said, and a list
-    // naming none refuses the turn. While the service says nothing, the
-    // session's model stands and the sidecar's own fallback applies, as before.
-    if (this.runsOnCredits()) {
-      let decided: CreditsModelDecision;
-      try {
-        decided = await decideCreditsLaunchModel({
-          capabilities: this.getCapabilities(),
-          runtimeLabel: OPENCODE_LABEL,
-          sessionId,
-          model: creditsModelIdOf(settings.model),
-          nameOf: async () =>
-            settings.model === undefined ? undefined : catalogNameFor(this, settings.model),
-          remember: async (id) => {
-            await this.updateSession(sessionId, { model: creditsSelection(id) });
-          },
-        });
-      } catch (err) {
-        const refusal = creditsRefusalEvent(err);
-        if (!refusal) throw err;
-        yield refusal;
-        return;
-      }
-      if (decided.model !== undefined && decided.model !== creditsModelIdOf(settings.model)) {
-        settings = { ...settings, model: creditsSelection(decided.model) };
-      }
-      if (decided.swap?.notice) yield decided.swap.notice;
-      await decided.swap?.commit();
-    }
+    const choice = yield* prepareOpenCodeChoice(
+      this,
+      sessionId,
+      saved,
+      opts,
+      this.registry,
+      this.settingsPort,
+      this.runsOnCredits()
+    );
+    if (!choice) return;
+    const { settings, checkChoice, attempt } = choice;
     this.registry.recordMessage(sessionId, content, {
       cwd,
       ...(opts?.title !== undefined ? { title: opts.title } : {}),
@@ -435,6 +421,8 @@ export class OpenCodeRuntime implements AgentRuntime {
       (dispatch) =>
         dispatchOpenCodePrompt({ sessionId, content, cwd, forAgent, settings, opts }, dispatch, {
           commandInputs: this.commandInputs,
+          checkChoice,
+          attempt,
           directoryByOcId: this.directoryByOcId,
           contextWindows: this.contextWindows,
           accountsAccess: this.accountsAccess,
@@ -713,6 +701,12 @@ export class OpenCodeRuntime implements AgentRuntime {
         ocSessionId,
         () => toolTurn.close(),
         () => pluginTurn.atEvent(directory),
+        () =>
+          !controller.signal.aborted &&
+          this.activeTurns.get(sessionId) === turn &&
+          this.mapper.getOpenCodeSessionId(sessionId) === ocSessionId &&
+          this.provider.peekClient() === client &&
+          this.runsOnCredits() === (plan.mode === 'credits'),
         command
       );
       const { queue, ctx } = tap;
@@ -749,6 +743,7 @@ export class OpenCodeRuntime implements AgentRuntime {
         offeredAgentTools: connectorInjection?.offeredAgentTools,
         plan,
         command: commandRequest,
+        response: tap.response,
         publishToolTurn: onSend,
       };
       const helpersOff = await pluginTurn.sent(trigger(dispatch));
@@ -780,6 +775,14 @@ export class OpenCodeRuntime implements AgentRuntime {
           plan.mode === 'credits' ? asCreditsStopped(mapped, OPENCODE_LABEL) : mapped
         );
         if (event.type === 'error') sawRuntimeError = true;
+        if (event.type === 'done' && !sawRuntimeError && !controller.signal.aborted)
+          await rememberCompletedOpenCodeDirectory(
+            this.options.sessionMap,
+            sessionId,
+            ocSessionId,
+            directory,
+            ctx.nativeIdle === true
+          );
         yield* enforceApprovals(this.approvalGate, routing, event);
         // The async half of media mapping. `mapOpenCodeTurn` is pure and cannot
         // store bytes, so it records what it saw on `ctx` and this drains it
@@ -1013,7 +1016,7 @@ export class OpenCodeRuntime implements AgentRuntime {
   /**
    * @inheritdoc
    *
-   * The sidecar's listing (via the mapper — fast `[]` on a cold sidecar) is
+   * The sidecar's listing (cold reads require verified project bindings) is
    * the source of truth, unioned with tracked-but-unlisted sessions (created
    * while the sidecar was cold, or still binding). Listed sessions hardcode
    * `permissionMode: 'default'` (OpenCode has no per-session mode), so the
@@ -1027,22 +1030,14 @@ export class OpenCodeRuntime implements AgentRuntime {
    * its own third spelling of the same folder.
    */
   async listSessions(projectDir: string): Promise<Session[]> {
-    const listed = await this.mapper.listSessions(canonicalDirectory(projectDir));
-    const byId = new Map(listed.map((session) => [session.id, session]));
-    for (const tracked of this.registry.list(projectDir)) {
-      if (!byId.has(tracked.id)) byId.set(tracked.id, tracked);
-    }
-    const sessions = [...byId.values()];
-    for (const session of sessions) this.registry.overlayTrackedSettings(session);
-    return sessions;
+    return listOpenCodeSessions(this.mapper, this.registry, projectDir, true);
   }
 
   /**
    * @inheritdoc
    *
    * The cheap path reads the sidecar listing + tracked registry. On a miss
-   * with a KNOWN durable binding (post-restart, cold sidecar — `listSessions`
-   * never boots), falls through to the mapper's targeted single-session read,
+   * with a KNOWN durable binding, falls through to a targeted native read,
    * which boots the sidecar: a bookmarked id must resolve after a restart
    * instead of 404ing until something else warms the sidecar (DOR-251).
    */
@@ -1051,12 +1046,7 @@ export class OpenCodeRuntime implements AgentRuntime {
   }
 
   async getSession(projectDir: string, sessionId: string): Promise<Session | null> {
-    const sessions = await this.listSessions(projectDir);
-    const listed = sessions.find((session) => session.id === sessionId);
-    if (listed) return listed;
-    const session = await this.mapper.getSession(canonicalDirectory(projectDir), sessionId);
-    if (session) this.registry.overlayTrackedSettings(session);
-    return session;
+    return getOpenCodeSession(this.mapper, this.registry, projectDir, sessionId);
   }
 
   /** Read the original explicitly picked command only for an exact native user message. */
@@ -1349,19 +1339,6 @@ export class OpenCodeRuntime implements AgentRuntime {
    * to two OpenCode sessions.
    */
   private resolveOpenCodeSession(sessionId: string, cwd: string, title?: string): Promise<string> {
-    const existing = this.mapper.getOpenCodeSessionId(sessionId);
-    if (existing !== undefined) return Promise.resolve(existing);
-    const inflight = this.binding.get(sessionId);
-    if (inflight) return inflight;
-    const creating = this.mapper
-      .ensureSession(sessionId, {
-        cwd: canonicalDirectory(cwd),
-        ...(title !== undefined ? { title } : {}),
-      })
-      .finally(() => {
-        if (this.binding.get(sessionId) === creating) this.binding.delete(sessionId);
-      });
-    this.binding.set(sessionId, creating);
-    return creating;
+    return resolveOpenCodeBinding(this.mapper, this.binding, sessionId, cwd, title);
   }
 }

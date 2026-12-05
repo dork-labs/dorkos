@@ -29,7 +29,7 @@ import {
  * the dialog is that, and the rail asks again on a later launch. And it never
  * writes `telemetry.lastPromptedVersion`: the server owns that stamp, advancing
  * it at boot when it prints the first-run notice
- * (`services/core/telemetry-first-run.ts`). A client that also wrote it would be
+ * (`services/telemetry/reporters/telemetry-first-run.ts`). A client that also wrote it would be
  * racing the boot sequence for a field whose whole job is to record what that
  * sequence did.
  *

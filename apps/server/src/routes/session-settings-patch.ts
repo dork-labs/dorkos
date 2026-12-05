@@ -11,6 +11,7 @@ import { boundaryRefusal, parseSessionId } from '../lib/route-utils.js';
 import { sessionRunsOnCredits } from '../services/core/cloud/credits-model-gate.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import { getChatLinkStore } from '../services/session/fleet/chat-link-store.js';
+import { runPersonModeUpdate } from '../services/core/runtime-seam/save-session-settings.js';
 import {
   runPreparedDraftSettingsMutation,
   runPreparedSettingsMutation,
@@ -211,6 +212,10 @@ export function mountSessionSettingsPatch(
         fastMode,
       });
     const updated = await (async () => {
+      if (!firstWriteSource && requestedMode !== undefined)
+        return runPersonModeUpdate(internalSessionId, requestedMode, update, () =>
+          notePersonMode(sessionId, requestedMode)
+        );
       if (!firstWriteSource || !hasSettings) return update();
       try {
         return 'birth' in firstWriteSource
@@ -224,8 +229,6 @@ export function mountSessionSettingsPatch(
     })();
     if (!updated.updated) return sessionNotFound(c);
     if (!firstWriteSource) {
-      // Prepared writes already commit the explicit stop with the settings patch.
-      notePersonMode(sessionId, requestedMode);
       const outside = await boundaryRefusal(cwd, { allowDorkHome: true });
       if (outside) return sendProblem(c, outside);
     }

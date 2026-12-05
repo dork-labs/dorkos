@@ -57,6 +57,7 @@ import { RoomOutcomes } from './effects/handlers/room-outcome.js';
 import { ScheduleCap, type ScheduleCapSource } from './schedule-cap.js';
 import { WebChatCap } from './web-chat-cap.js';
 import { handOverNow } from './hand-over-now.js';
+import { handOverPreparedOnce, type PreparedHandoverPort } from './prepared/hand-over.js';
 import { RoomLine } from './room-line.js';
 import { releaseRoomSlotOnMove, roomTriggerVerdict, type RoomSlotSeat } from './room-admission.js';
 import { RUN_ENDS } from './run-turn-stream.js';
@@ -128,6 +129,8 @@ export interface RunRecord {
   wake: (request: WakeRequest, claim?: () => boolean) => boolean;
   /** Save a run and hand it over now, for a caller that answers its asker at once (T6). */
   handOver: (input: StartTurnInput, opts?: { runId?: string }) => Promise<HandOverNowAnswer>;
+  /** Hand over an already-owned prepared attempt on this computer. */
+  handOverPrepared: PreparedHandoverPort;
   /** A room trigger's waiting runs (T10b, §3.10): save, add an entry, move, read. */
   line: RoomLine;
   /**
@@ -370,6 +373,16 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     epoch: opts.epoch,
     now,
   });
+  const handOverDeps = {
+    ...dispatch,
+    effects,
+    starts,
+    port,
+    admission: admissionSources,
+    admit: admitRun,
+    slots,
+    now,
+  };
   return {
     store,
     effects,
@@ -406,21 +419,8 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     },
     wake: (request, claim) =>
       effects.transaction(() => (claim?.() ?? true) && saveWake(effects, request, now())),
-    handOver: (input, handOpts) =>
-      handOverNow(
-        {
-          ...dispatch,
-          effects,
-          starts,
-          port,
-          admission: admissionSources,
-          admit: admitRun,
-          slots,
-          now,
-        },
-        input,
-        handOpts
-      ),
+    handOver: (input, handOpts) => handOverNow(handOverDeps, input, handOpts),
+    handOverPrepared: (release) => handOverPreparedOnce(handOverDeps, release),
   };
 }
 

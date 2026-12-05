@@ -16,9 +16,9 @@
  * @module services/core/links/link-lookups
  */
 import type { Db } from '@dorkos/db';
-import type { AccountIds } from '../../audit/account-ids.js';
-import { readerFor } from '../../audit/audit-capabilities.js';
-import { readableSessionIds } from '../../audit/session-visibility.js';
+import type { AccountIds } from '../../record/audit/account-ids.js';
+import { readerFor } from '../../record/audit/audit-capabilities.js';
+import { readableSessionIds } from '../../record/audit/session-visibility.js';
 import type { RoomViewer } from '../member-checks/member-gate.js';
 import type { AuthorRecord } from '../../rooms/author-registry.js';
 import { entryLocations } from '../../rooms/messages/entry-rooms.js';

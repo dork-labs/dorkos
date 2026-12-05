@@ -77,6 +77,8 @@ interface HeldPromptInput {
    * message.
    */
   shouldQuery?: boolean;
+  /** Called at SDK input consumption, before this exact frame leaves DorkOS. */
+  beforeSend?: (() => boolean | void) | undefined;
 }
 
 /**
@@ -178,7 +180,7 @@ export interface HeldUserPrompt {
    *   consumer that abandons the iteration in that same tick can still leave an
    *   accepted message undelivered.
    */
-  push: (content: string, messageId?: string) => boolean;
+  push: (content: string, messageId?: string, beforeSend?: () => boolean | void) => boolean;
   /**
    * Stage a message into the still-open stream: appended to the transcript with
    * `shouldQuery: false`, so the SDK runs NO assistant turn and merges it into
@@ -215,6 +217,7 @@ function createHeldPrompt(messages: readonly HeldPromptInput[]): HeldUserPrompt 
   // the queue, then parks until the next push or the end of the stream.
   const queue = [...messages];
   let closed = false;
+  let abandoned = false;
   let notify: (() => void) | undefined;
   const wakeUp = (): void => {
     notify?.();
@@ -225,7 +228,16 @@ function createHeldPrompt(messages: readonly HeldPromptInput[]): HeldUserPrompt 
   // the loop below satisfies the rule statically even when `messages` is empty.)
   async function* gen(): AsyncGenerator<HeldPromptMessage> {
     while (true) {
-      while (queue.length > 0) yield userMessage(queue.shift()!);
+      while (queue.length > 0) {
+        const input = queue.shift()!;
+        if (input.beforeSend) {
+          // The first read can start while query() is still returning its producer.
+          await Promise.resolve();
+          if (abandoned) return;
+          if (input.beforeSend() === false) continue;
+        }
+        yield userMessage(input);
+      }
       if (closed) return;
       await new Promise<void>((resolve) => {
         notify = resolve;
@@ -243,6 +255,7 @@ function createHeldPrompt(messages: readonly HeldPromptInput[]): HeldUserPrompt 
   // `push()` would keep reporting success into a stream with no reader, which
   // once let message-sender count phantom corrections it never delivered.
   const abandon = (): void => {
+    abandoned = true;
     closed = true;
     queue.length = 0;
     wakeUp();
@@ -273,9 +286,9 @@ function createHeldPrompt(messages: readonly HeldPromptInput[]): HeldUserPrompt 
       closed = true;
       wakeUp();
     },
-    push: (content: string, messageId?: string) => {
+    push: (content: string, messageId?: string, beforeSend?: () => boolean | void) => {
       if (closed) return false;
-      queue.push({ content, ...(messageId !== undefined ? { messageId } : {}) });
+      queue.push({ content, ...(messageId !== undefined ? { messageId } : {}), beforeSend });
       wakeUp();
       return true;
     },
@@ -305,8 +318,14 @@ function createHeldPrompt(messages: readonly HeldPromptInput[]): HeldUserPrompt 
  *   stamped as its SDK `uuid`. See {@link HeldUserPrompt.push} for why the id,
  *   and never the ordinal, is what a `result` is matched against.
  */
-export function createHeldUserPrompt(content: string, messageId?: string): HeldUserPrompt {
-  return createHeldPrompt([{ content, ...(messageId !== undefined ? { messageId } : {}) }]);
+export function createHeldUserPrompt(
+  content: string,
+  messageId?: string,
+  beforeSend?: () => boolean | void
+): HeldUserPrompt {
+  return createHeldPrompt([
+    { content, ...(messageId !== undefined ? { messageId } : {}), beforeSend },
+  ]);
 }
 
 /**

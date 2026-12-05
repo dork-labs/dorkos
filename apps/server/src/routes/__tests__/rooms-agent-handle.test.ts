@@ -84,7 +84,7 @@ import {
   resetAgentIdentityService,
 } from '../../services/core/agent-identity/agent-identity-service.js';
 import { MainRequestAdmission } from '../../services/core/lifecycle/main-request-admission.js';
-import { ActivityService } from '../../services/activity/activity-service.js';
+import { ActivityService } from '../../services/record/activity/activity-service.js';
 import { setHandleRenameActivity } from '../../services/rooms/handles/rename-author-handle.js';
 
 const admission = new MainRequestAdmission();

@@ -36,7 +36,7 @@
  * ## Phantom cancellations are counted and reported, never steered
  *
  * The detector runs on this path exactly as it does on the turn path (DOR-1087),
- * and every hit is counted through `observability/phantom-cancellations.ts`
+ * and every hit is counted through `telemetry/phantom-cancellations.ts`
  * (DOR-1288) so the rate is a number anybody can read rather than one somebody
  * remembers. The operator gets a status line either way.
  *
@@ -63,7 +63,7 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { logger } from '../../../../lib/logger.js';
-import { recordPhantomCancellation } from '../../../observability/phantom-cancellations.js';
+import { recordPhantomCancellation } from '../../../telemetry/phantom-cancellations.js';
 import { createToolState, stopWasAimedAt, type AgentSession } from '../agent-types.js';
 import {
   emptyStreamError,

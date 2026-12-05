@@ -31,7 +31,7 @@ import type { CreateTaskInput, Task } from '@dorkos/shared/schemas';
 import { createScheduledTask } from '../services/tasks/lifecycle/create-task.js';
 import { networkScheduleRefusal } from './task-network-guard.js';
 import { holdTaskArm, taskCreateRaises } from './task-arm-raise.js';
-import { readActivityActor } from '../services/activity/activity-actor.js';
+import { readActivityActor } from '../services/record/activity/activity-actor.js';
 import { clearsTheAgentBar } from '../lib/caller-authority.js';
 import { errorRefusalUnlessOwner, runAccountWrite } from './cloud-owner-bar.js';
 import type { ApiEnv } from '../http/api-chain.js';

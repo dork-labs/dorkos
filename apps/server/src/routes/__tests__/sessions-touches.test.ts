@@ -64,7 +64,7 @@ import {
 import {
   initSessionVisibility,
   resetSessionVisibility,
-} from '../../services/audit/session-visibility.js';
+} from '../../services/record/audit/session-visibility.js';
 
 const admission = new MainRequestAdmission();
 /** What the session routes read; the tests change it between requests. */
