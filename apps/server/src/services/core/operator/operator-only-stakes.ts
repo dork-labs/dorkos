@@ -177,6 +177,7 @@ export const OPERATOR_ONLY_STAKES: readonly OperatorOnlyStakeGroup[] = [
       'runtimes.environment.inherit.opencode',
       'runtimes.environment.inherit.doe',
       'runtimes.doe.inference.source',
+      'runtimes.doe.profiles',
       'runtimes.doe.inference.provider',
       'runtimes.doe.inference.protocol',
       'runtimes.doe.inference.endpoint',

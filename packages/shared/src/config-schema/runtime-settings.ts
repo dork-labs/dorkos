@@ -7,7 +7,7 @@
  * @module shared/config-schema/runtime-settings
  */
 import { z } from 'zod';
-import { ACCOUNT_COLOR_PATTERN } from '../account-identity.js';
+import { ACCOUNT_COLOR_PATTERN, isDoeProfileId } from '../account-identity.js';
 import { EFFORT_LEVELS } from '../constants.js';
 import { CredentialReferenceSchema } from '../credential-reference.js';
 import { RuntimeEnvironmentSchema } from '../runtime-environment-schema.js';
@@ -240,7 +240,6 @@ export const ClaudeCodeSettingsSchema = z.object({
    */
   maxWarmProcesses: z.number().int().min(1).max(128).nullable().default(null),
 });
-
 /** Explicit inference metadata. Secrets live in the credential store. */
 export const DoeInferenceConfigSchema = z
   .object({
@@ -320,11 +319,12 @@ export const DoeInferenceConfigSchema = z
   });
 /** Persisted model and payer choice, without secret values. */
 export type DoeInferenceConfig = z.infer<typeof DoeInferenceConfigSchema>;
-/** DorkOS runtime configuration; a new installation makes no inference choice. */
+/** DorkOS runtime configuration. A new installation makes no inference choice. */
 export const DoeRuntimeSettingsSchema = z
   .object({
     enabled: z.boolean().default(true),
     inference: DoeInferenceConfigSchema.nullable().default(null),
+    profiles: z.record(z.string().refine(isDoeProfileId), DoeInferenceConfigSchema).optional(),
     /** Model new chats prefer on credits, when served; `null` = DorkOS picks. */
     defaultModel: DefaultModelSchema,
     defaultTrustStop: RuntimeTrustStopSchema,

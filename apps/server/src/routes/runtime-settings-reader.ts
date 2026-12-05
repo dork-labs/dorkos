@@ -52,15 +52,16 @@ export function runtimeSettingsReader(): RuntimeSettingsReader {
     accountEligibility: readAccountEligibility,
     runtimeKeyStatus: (type) => readRuntimeKeyStatus(type),
     openCodeKeySetup: () => readOpenCodeDirectSetup(),
-    doeInference: () => {
-      const inference = configManager.get('runtimes').doe.inference;
+    doeInference: (includeProfiles) => {
+      const { inference, profiles } = configManager.get('runtimes').doe;
+      const names = includeProfiles ? { profileIds: Object.keys(profiles ?? {}).sort() } : {};
       // Which format DorkOS picks a model in when nothing is configured: only while
       // credits are in use here, and with no request made.
       const autoProtocol = doeCreditsInUse() ? (peekDoeCreditsPick()?.protocol ?? null) : null;
-      if (!inference) return { inference: null, hasKey: false, autoProtocol };
+      if (!inference) return { inference: null, hasKey: false, autoProtocol, ...names };
       // The key reference stays on the server.
       const { credentialRef, credentialEndpoint: _endpoint, ...metadata } = inference;
-      return { inference: metadata, hasKey: Boolean(credentialRef), autoProtocol };
+      return { inference: metadata, hasKey: Boolean(credentialRef), autoProtocol, ...names };
     },
   };
 }
