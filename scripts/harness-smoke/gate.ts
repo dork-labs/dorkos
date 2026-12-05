@@ -38,7 +38,7 @@
  *
  * @module harness-smoke/gate
  */
-import { accessSync, constants } from 'node:fs';
+import { accessSync, constants, realpathSync, statSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { HARNESS_SMOKE_OPT_IN_VAR, type SmokeHarness } from './harnesses.js';
 
@@ -67,6 +67,8 @@ export type SmokeGate =
 
 /** Injectable seams so every square of the truth table is reachable without a real key. */
 export interface ResolveSmokeGateDeps {
+  /** Host for the Windows OpenCode executable lookup. Defaults to this process's platform. */
+  platform?: NodeJS.Platform;
   /** Environment to read the harness's ONE pinned variable from. Defaults to `process.env`. */
   env?: Record<string, string | undefined>;
   /**
@@ -126,7 +128,9 @@ export function resolveSmokeGate(
     return {
       ok: false,
       reason: 'no-binary',
-      message: noBinaryMessage(harness, deps.binaryOverride),
+      message: isWindowsOpenCode(harness, deps)
+        ? 'Windows OpenCode needs an opencode.exe file. Put it on PATH or pass --binary.'
+        : noBinaryMessage(harness, deps.binaryOverride),
     };
   }
 
@@ -147,9 +151,29 @@ export function resolveSmokeGate(
  * @returns an executable absolute path, or `undefined`.
  */
 function resolveBinary(harness: SmokeHarness, deps: ResolveSmokeGateDeps): string | undefined {
+  if (isWindowsOpenCode(harness, deps)) {
+    if (deps.binaryOverride !== undefined) return windowsExecutable(deps.binaryOverride);
+    if (!deps.findBinary) return findOnPath('opencode.exe', windowsExecutable);
+    const found = deps.findBinary('opencode.exe');
+    return found === undefined ? undefined : windowsExecutable(found);
+  }
   const find = deps.findBinary ?? findOnPath;
   if (deps.binaryOverride === undefined) return find(harness.binary);
   return isExecutable(deps.binaryOverride) ? deps.binaryOverride : undefined;
+}
+
+function isWindowsOpenCode(harness: SmokeHarness, deps: ResolveSmokeGateDeps): boolean {
+  return harness.id === 'opencode' && (deps.platform ?? process.platform) === 'win32';
+}
+
+function windowsExecutable(candidate: string): string | undefined {
+  if (!/\.exe$/i.test(candidate)) return undefined;
+  try {
+    const native = realpathSync(candidate);
+    return /\.exe$/i.test(native) && statSync(native).isFile() ? native : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Whether a path names something this process may execute. */
@@ -211,20 +235,20 @@ export function resolveFreeGate(
  * harness installed" has already done more than a refused run should.
  *
  * @param binary - the executable's name.
+ * @param select - Check and, where needed, canonicalize a candidate.
  * @returns its absolute path, or `undefined` when `PATH` does not name it.
  */
-export function findOnPath(binary: string): string | undefined {
+export function findOnPath(
+  binary: string,
+  select: (candidate: string) => string | undefined = (candidate) =>
+    isExecutable(candidate) ? candidate : undefined
+): string | undefined {
   // eslint-disable-next-line no-restricted-syntax -- PATH is the shell's own interface for finding a program; there is no app config equivalent.
   const path = process.env.PATH ?? '';
   for (const dir of path.split(delimiter)) {
     if (dir === '') continue;
-    const candidate = join(dir, binary);
-    try {
-      accessSync(candidate, constants.X_OK);
-      return candidate;
-    } catch {
-      // Not here, or not executable. Keep looking.
-    }
+    const selected = select(join(dir, binary));
+    if (selected !== undefined) return selected;
   }
   return undefined;
 }

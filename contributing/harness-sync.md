@@ -533,6 +533,18 @@ DORKOS_HARNESS_SMOKE=1 OPENROUTER_API_KEY=<key>  bash scripts/harness-smoke/run.
 
 Each spends real money, so each needs the flag AND its own key — a key alone arms nothing, and a sign-in already stored on your machine is never used.
 
+#### OpenCode project smoke on Windows
+
+Prepare the [Windows smoke helper](../packages/test-utils/native/windows-run-custody/README.md#source-built-private-artifacts) for this checkout. Use the manifest digest printed by that build for your Node architecture. Keep the built binary and manifest in the helper's package directory and set `GUARDIAN_MANIFEST_SHA256` to the recorded digest in the terminal that runs the smoke. Rerun preparation after changing the helper's source. An absent or mismatched build is reported before the selected executable can start.
+
+From the checkout root with Node 24, the normal workspace install and harness build, and the same opt-in and matching key described above, run this directly in the Windows terminal so Node owns the probe:
+
+```powershell
+node --import tsx scripts/harness-smoke/run.ts opencode --binary 'C:\path\to\opencode.exe'
+```
+
+The launcher searches PATH for `opencode.exe` when `--binary` is omitted. Planned native launcher verification covers the default `project` scenario. `user-tier` also needs the existing fixture's directory link and has separate native verification pending.
+
 **What each variable is, in the vendor's own terms.** `ANTHROPIC_API_KEY` is what Claude Code reads from its environment, and it reports back on the session-init message which credential actually served the turn (`apiKeySource`), which the runner asserts against. `OPENAI_API_KEY` is Codex's; `codex login --api-key` stores the same value in `$CODEX_HOME/auth.json`, which this runner never reads because it points `CODEX_HOME` at an empty sandbox. `OPENROUTER_API_KEY` is the provider key OpenCode reads for OpenRouter — the same variable the evals runner's paid tier uses.
 
 **Flags.** `--max-usd` defaults to `0.50`, `--report <dir>` defaults to `test-results/harness-smoke/`, `--binary <path>` points at a harness installed somewhere `PATH` does not name (DorkOS provisions OpenCode under its own data directory, so that one usually needs it), and `--model <id>` overrides the pinned model below. The build is a prerequisite, not a nicety: the runner projects the fixture with `packages/harness/dist`, so it asks the binary about the tree a person's own `dorkos harness sync` would write, and it refuses with that command in the message when the build is missing.
