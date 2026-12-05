@@ -287,14 +287,13 @@ export function captureRuntimeModel(db: Db, sessionId: string, runtime: 'codex' 
       if (saved && state) expected = replacement;
       return saved;
     },
-    ...(runtime === 'codex' &&
-      state && {
-        attempt() {
-          if (!update(state, { modelLaunchState: 'attempted-v1' })) return;
-          return () => {
-            update('attempted-v1', { modelLaunchState: 'established-v1' });
-          };
-        },
-      }),
+    ...(state && {
+      attempt() {
+        if (!update(state, { modelLaunchState: 'attempted-v1' })) return;
+        return () => {
+          update('attempted-v1', { modelLaunchState: 'established-v1' });
+        };
+      },
+    }),
   };
 }

@@ -453,7 +453,7 @@
     },
     "src/services/runtimes/opencode/opencode-runtime.ts": {
       "space": 0,
-      "frontDoor": 2,
+      "frontDoor": 1,
       "tables": 0
     },
     "src/services/runtimes/opencode/server-manager.ts": {
