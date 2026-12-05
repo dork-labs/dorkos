@@ -48,6 +48,7 @@ export interface PromptDispatch {
 }
 
 interface PromptDependencies {
+  checkChoice?: () => void;
   commandInputs?: OpenCodeCommandInputReceipts;
   directoryByOcId: Map<string, string>;
   contextWindows: OpenCodeContextWindows;
@@ -72,6 +73,7 @@ export async function dispatchOpenCodePrompt(
     command,
   }: PromptDispatch,
   {
+    checkChoice,
     commandInputs,
     directoryByOcId,
     contextWindows,
@@ -158,6 +160,7 @@ export async function dispatchOpenCodePrompt(
       throw new PackageCommandUnavailableError();
     }
   }
+  checkChoice?.();
   // The exact body the sidecar is handed, for the turn's context record.
   recordOpenCodeTurn(sessionId, body, turnOpts, settings);
   publishToolTurn();

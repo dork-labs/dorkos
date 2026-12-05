@@ -329,6 +329,13 @@ export interface ManagedMcpServerResolver {
   onChange?(listener: () => void): void;
 }
 
+interface CapturedSessionModel {
+  readonly model: string | null;
+  replaceIfCurrent(model: string): boolean;
+  /** Commit an owned attempt. Only its attributed reply can use the returned callback. */
+  attempt?(): (() => void) | undefined;
+}
+
 /**
  * Narrow port for durable per-session settings. The API core layer implements
  * this (over the `session_metadata` table) and injects it into runtimes via
@@ -338,22 +345,12 @@ export interface ManagedMcpServerResolver {
 export interface SessionSettingsPort {
   /** Read a session's persisted settings, or null when no row exists. */
   getSessionSettings(sessionId: string): Promise<SessionSettings | null>;
-  /**
-   * Persist (UPSERT) the provided settings fields for a session.
-   *
-   * Settings record the person's preferences. The first turn decides the
-   * runtime even when settings were saved earlier (ADR-0255, DOR-812).
-   */
+  /** Upsert supplied settings. The first turn decides the runtime (ADR-0255, DOR-812). */
   saveSessionSettings(sessionId: string, settings: SessionSettings): Promise<void>;
-  /** Capture an existing Codex/unbound row for a later model-only conditional save. */
-  captureCodexModel?(sessionId: string):
-    | {
-        readonly model: string | null;
-        replaceIfCurrent(model: string): boolean;
-        /** Commit an owned attempt. Only its attributed reply can use the returned callback. */
-        attempt?(): (() => void) | undefined;
-      }
-    | undefined;
+  /** Capture an existing OpenCode/unbound row for a conditional credits suggestion. */
+  captureRuntimeModel?(sessionId: string, runtime: 'opencode'): CapturedSessionModel | undefined;
+  /** Capture an existing Codex/unbound row for an owned model replacement and first response. */
+  captureCodexModel?(sessionId: string): CapturedSessionModel | undefined;
   /**
    * Move a session's stored settings to a new id, so they stay under exactly
    * one key. A runtime calls this the moment it rebinds a session to a new
