@@ -34534,6 +34534,8 @@ export interface operations {
                         /** @enum {string} */
                         status: "requires_confirmation";
                         confirmationToken: string;
+                        /** @description The waiting card, which the agent may withdraw once it no longer needs it. */
+                        approvalId: string;
                         preview: {
                             fileChanges: {
                                 path: string;
@@ -35458,6 +35460,8 @@ export interface operations {
                         /** @enum {string} */
                         status: "requires_confirmation";
                         confirmationToken: string;
+                        /** @description The waiting card, which the agent may withdraw once it no longer needs it. */
+                        approvalId: string;
                         updates: unknown[];
                         message: string;
                     };

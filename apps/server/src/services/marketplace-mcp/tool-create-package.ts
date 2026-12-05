@@ -29,6 +29,7 @@ import { MarketplaceCategorySchema, type MarketplaceCategory } from '@dorkos/mar
 
 import type { MarketplaceMcpDeps } from './marketplace-mcp-tools.js';
 import type { MarketplaceConfirmationContext } from './confirmation-provider.js';
+import { WITHDRAW_PENDING_HINT } from './confirmation-provider.js';
 import { PERSONAL_MARKETPLACE_NAME, personalMarketplaceRoot } from './personal-marketplace.js';
 
 /**
@@ -125,6 +126,7 @@ export function createCreatePackageHandler(deps: MarketplaceMcpDeps) {
       operation: 'create-package' as const,
       packageType: args.type,
       ...(context?.requestedBy ? { requestedBy: context.requestedBy } : {}),
+      ...(context?.requestedByPath ? { requestedByPath: context.requestedByPath } : {}),
       ...(context?.outsideWords ? { outsideWords: true } : {}),
     };
     // A person already approved this exact invocation at the capability tier gate;
@@ -139,9 +141,10 @@ export function createCreatePackageHandler(deps: MarketplaceMcpDeps) {
       return jsonContent({
         status: 'requires_confirmation',
         confirmationToken: confirmation.token,
+        approvalId: confirmation.approvalId,
         // A `reason` means this card replaced an approval that no longer covered
         // the request; see the same branch in `tool-install.ts`.
-        message: `${confirmation.reason ? `${confirmation.reason} ` : ''}User must confirm package creation before files are written. Re-call with the token after approval.`,
+        message: `${confirmation.reason ? `${confirmation.reason} ` : ''}User must confirm package creation before files are written. Re-call with the token after approval. ${WITHDRAW_PENDING_HINT}`,
       });
     }
 
