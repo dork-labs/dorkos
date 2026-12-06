@@ -68,6 +68,14 @@ vi.mock('@/layers/entities/mesh/model/use-mesh-agent-paths', () => ({
 }));
 
 // ---------------------------------------------------------------------------
+// Packages with an update the person hears about (DOR-3829): none by default.
+// ---------------------------------------------------------------------------
+let mockBehindCount = 0;
+vi.mock('@/layers/entities/marketplace/model/use-update-notices', () => ({
+  useUpdateNotices: () => ({ data: { behindCount: mockBehindCount } }),
+}));
+
+// ---------------------------------------------------------------------------
 // The desktop native updater. Off by default: these run in a browser.
 // ---------------------------------------------------------------------------
 let mockDesktop: { isDesktop: boolean; status: { state: string; version?: string } | null } = {
@@ -410,6 +418,26 @@ describe('SidebarFooterStrip', () => {
 
     fireEvent.click(screen.getByLabelText(label));
     expect(mockNavigate).toHaveBeenCalledWith({ to });
+  });
+
+  it('counts packages with an update on Marketplace, in its name too (DOR-3829)', () => {
+    mockBehindCount = 3;
+    renderStrip();
+
+    const marketplace = screen.getByLabelText('Marketplace, 3 updates');
+    expect(marketplace).toHaveTextContent('3');
+    mockBehindCount = 0;
+  });
+
+  it('caps the Marketplace count at 9+, and draws none at 0 (DOR-3829)', () => {
+    mockBehindCount = 12;
+    const { unmount } = renderStrip();
+    expect(screen.getByLabelText('Marketplace, more than 9 updates')).toHaveTextContent('9+');
+    unmount();
+
+    mockBehindCount = 0;
+    renderStrip();
+    expect(screen.getByLabelText('Marketplace')).not.toHaveTextContent(/\d/);
   });
 
   it('gives the active route the active tint and nothing else', () => {
