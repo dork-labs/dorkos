@@ -95,19 +95,28 @@ export class TreeUnhashableError extends Error {
   }
 }
 
+/** A regular publisher file whose identity contributes to the package digest. */
+export interface PackageContentFile {
+  readonly path: string;
+  readonly hash: string;
+  readonly executable: boolean;
+}
+
 /**
  * Hash every regular file under a tree: each file's path, execute bit and
  * byte hash, in path order. Links are never followed or recorded.
  *
  * @param root - The tree.
  * @param skip - Leave this root-relative POSIX path (and anything under it) out.
+ * @param onFile - Receives the exact file identities that contribute to the digest.
  * @returns `sha256:<hex>`.
  * @throws {TreeUnhashableError} For an entry that is neither a file, a
  *   directory nor a link.
  */
 export async function hashTree(
   root: string,
-  skip: (posixPath: string) => boolean = () => false
+  skip: (posixPath: string) => boolean = () => false,
+  onFile?: (file: PackageContentFile) => void
 ): Promise<string> {
   const files: { rel: string; abs: string; executable: boolean }[] = [];
   const visit = async (rel: string, dir: string): Promise<void> => {
@@ -130,6 +139,7 @@ export async function hashTree(
   const outer = createHash('sha256');
   for (const file of files) {
     const bytes = await fileSha256Hex(file.abs);
+    onFile?.({ path: file.rel, hash: `sha256:${bytes}`, executable: file.executable });
     outer.update(`F\0${file.rel}\0${file.executable ? 'x' : '-'}\0${bytes}\n`, 'utf8');
   }
   return `sha256:${outer.digest('hex')}`;
@@ -163,11 +173,15 @@ function skipsForPackage(posixPath: string): boolean {
  * recorded takes it over the installed folder instead, as it is now.
  *
  * @param root - A staged package root (or, for that review, an installed one).
+ * @param onFile - Receives the exact file identities that contribute to the digest.
  * @returns `sha256:<hex>`.
  * @throws {TreeUnhashableError} See {@link hashTree}.
  */
-export function packageContentHash(root: string): Promise<string> {
-  return hashTree(root, skipsForPackage);
+export function packageContentHash(
+  root: string,
+  onFile?: (file: PackageContentFile) => void
+): Promise<string> {
+  return hashTree(root, skipsForPackage, onFile);
 }
 
 /** Thrown when a staged package ships a path DorkOS keeps for itself. */

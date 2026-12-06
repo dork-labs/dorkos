@@ -231,7 +231,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       defaultAgentDeps: { write: writeDefaultAgent },
       ...(refs.mcpToolDeps && { operatorDeps: refs.mcpToolDeps }),
       preparedStarts: wirePreparedStarts(refs, db),
-      ...(connectorRuntimePrincipals && nativeToolTurns(connectorRuntimePrincipals)),
+      ...(connectorRuntimePrincipals && nativeToolTurns(connectorRuntimePrincipals, refs)),
       ...(refs.marketplaceMcpDeps && { marketplaceDeps: refs.marketplaceMcpDeps }),
       // Ordinary MCP surfaces expose only provider-neutral discovery. Private
       // account management stays in owner routes, while exact operation calls

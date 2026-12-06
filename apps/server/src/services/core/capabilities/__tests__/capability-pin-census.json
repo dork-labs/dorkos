@@ -126,6 +126,7 @@
   "files.reveal tier=act area=- audience=person mcp=-",
   "files.save tier=act area=- audience=person mcp=-",
   "git.status tier=observe area=- audience=- mcp=-",
+  "harness.home_skill tier=observe area=- audience=- mcp=in-session",
   "harness.status tier=observe area=- audience=- mcp=-",
   "heartbeat.choose_triage_credits tier=act area=- audience=person mcp=-",
   "heartbeat.end_beat tier=act area=- audience=- mcp=in-session",

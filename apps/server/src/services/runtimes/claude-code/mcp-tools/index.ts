@@ -9,7 +9,10 @@ import { bindsOpenerWhenAvailable, requiresDocPrincipal } from './doc-principal-
 import type { McpToolSession } from './types.js';
 import type { AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
 import { alwaysLoadedToolsFor, loadsAgentToAgentTools } from './tool-exposure.js';
-import { DORKOS_MCP_SERVER_NAME } from '../../../core/tool-names/tool-names.js';
+import {
+  DORKOS_MCP_SERVER_NAME,
+  HOME_SKILL_TOOL_NAME,
+} from '../../../core/tool-names/tool-names.js';
 import { DORKOS_MCP_TOOL_TIMEOUT_MS } from './tool-timeout.js';
 import { recordToolSurface } from './tool-surface.js';
 import { sessionTurnFactsOf } from './session-turn-facts.js';
@@ -238,7 +241,7 @@ export function createDorkOsToolServer(
     resolveCapabilityContext,
     hold,
     alwaysLoaded,
-    hiddenToolNames
+    new Set([...hiddenToolNames, HOME_SKILL_TOOL_NAME])
   );
 
   // Listed on a launch's session-long answer, not on whether THIS build sees a

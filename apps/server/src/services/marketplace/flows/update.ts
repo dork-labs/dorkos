@@ -52,6 +52,7 @@ import type { InstallRequest, InstallResult, PreviewExtension } from '../types.j
 import { disclosedEffectsOf, type DisclosedEffects } from '../preview/disclosed-effects.js';
 import { packageContentHash } from '../lib/content-hash.js';
 import { readRunnableDeclarations } from '../preview/permission-preview.js';
+import type { OwnerConfirmedInstallContent } from '../installer/metadata.js';
 import type { InstallationRecord } from '../installed-scanner.js';
 import { Slots } from '../../../lib/concurrency/slots.js';
 import {
@@ -221,11 +222,13 @@ export class UpdateFlow {
    *
    * @param plan - A plan from {@link planInstallations}.
    * @param approved - The approved installations and what each was shown to run.
+   * @param confirmed - Content identities from an explicit owner confirmation, by install path.
    * @returns One check per installation, each with its `applied` or `applyError`.
    */
   async applyPlan(
     plan: UpdatePlan,
-    approved: ReadonlyMap<string, DisclosedEffects | null>
+    approved: ReadonlyMap<string, DisclosedEffects | null>,
+    confirmed?: ReadonlyMap<string, OwnerConfirmedInstallContent>
   ): Promise<InstallationUpdatesResult> {
     const checks = plan.checks.map((c) => ({ ...c }));
     try {
@@ -235,10 +238,12 @@ export class UpdateFlow {
         const path = record.package.installPath;
         if (!approved.has(path)) continue;
         try {
-          check.applied = await this.reinstall(record, {
-            ...request,
-            approvedDisclosure: approved.get(path) ?? null,
-          });
+          const content = confirmed?.get(path);
+          check.applied = await this.reinstall(
+            record,
+            { ...request, approvedDisclosure: approved.get(path) ?? null },
+            content?.contentHash === request.approvedContentHash ? content : undefined
+          );
         } catch (err) {
           const reason = err instanceof Error ? err.message : String(err);
           this.deps.logger.warn('update-flow: reinstall failed', {
@@ -273,12 +278,19 @@ export class UpdateFlow {
    *
    * @internal
    */
-  private reinstall(record: InstallationRecord, request: InstallRequest): Promise<InstallResult> {
-    return this.deps.installer.update({
+  private reinstall(
+    record: InstallationRecord,
+    request: InstallRequest,
+    confirmedContent?: OwnerConfirmedInstallContent
+  ): Promise<InstallResult> {
+    const scoped = {
       ...request,
       projectPath: record.package.agentPath,
       installRoot: record.package.installPath,
-    });
+    };
+    return confirmedContent
+      ? this.deps.installer.update(scoped, confirmedContent)
+      : this.deps.installer.update(scoped);
   }
 
   /**

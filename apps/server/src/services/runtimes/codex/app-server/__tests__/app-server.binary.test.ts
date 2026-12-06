@@ -29,7 +29,8 @@
 import http from 'node:http';
 import { createHash } from 'node:crypto';
 import { assertProtectionStarts } from './fixtures/protection-starts.js';
-import { sse, sseCall } from './fixtures/scripted-responses.js';
+import { collectTurnEvents, sse, sseCall } from './fixtures/scripted-responses.js';
+import { expectApprovedHomeSkillDispatch } from './fixtures/approved-home-skill-native.js';
 import { completeHostFixture, FIXTURE_BACKUP_NAME } from './fixtures/complete-protected-home.js';
 import { codexProtectedConfig } from '../../policy/protected-profile.js';
 import { reconcileMountTargets } from '../../policy/reconcile-mount-targets.js';
@@ -1273,6 +1274,9 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
     expect(fs.readFileSync(path.join(codexHome, 'config.toml'), 'utf8')).toBe(configBefore);
   });
 
+  it('reads an approved installed Home skill and its resource through native Codex', () =>
+    expectApprovedHomeSkillDispatch(request, codexHome, scripted));
+
   describe('DorkOS tools behind a listener that checks every key (DOR-3169)', () => {
     const open = async (sessionId: string) =>
       (
@@ -1287,14 +1291,8 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
           { isCurrent: () => true }
         )
       ).bindingId;
-    const drain = async (
-      transport: AppServerCodexTransport,
-      turn: CodexTurnRequest
-    ): Promise<StreamEvent[]> => {
-      const events: StreamEvent[] = [];
-      for await (const event of transport.runTurn(turn)) events.push(event);
-      return events;
-    };
+    const drain = (transport: AppServerCodexTransport, turn: CodexTurnRequest) =>
+      collectTurnEvents(transport.runTurn(turn));
     const callsTool = () =>
       scripted.push(
         (res) => res.end(sseCall({}, { name: 'ping_team', namespace: 'mcp__dorkos' })),

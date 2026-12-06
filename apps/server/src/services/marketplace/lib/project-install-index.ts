@@ -30,6 +30,7 @@
  */
 import { mkdir, open, readFile, rename, stat } from 'node:fs/promises';
 import path from 'node:path';
+import { HomeSkillReceiptSchema, type HomeSkillReceipt } from './home-skill-receipt.js';
 
 /** Where the index lives under dorkHome. */
 const INDEX_PATH = path.join('marketplace', 'project-installs.json');
@@ -64,6 +65,8 @@ export interface ProjectInstallRecord {
    * it.
    */
   installDigest?: string;
+  /** Approved publisher bytes belonging to the live generation at this slot. */
+  homeSkillReceipt?: HomeSkillReceipt;
 }
 
 /** On-disk shape of the index. */
@@ -265,14 +268,23 @@ function parseIndex(raw: string): ProjectInstallRecord[] | null {
   const records: ProjectInstallRecord[] = [];
   for (const item of installs) {
     if (typeof item !== 'object' || item === null) return null;
-    const { projectPath, installRoot, name, commitSha, subpath, source, installDigest } =
-      item as Record<string, unknown>;
+    const {
+      projectPath,
+      installRoot,
+      name,
+      commitSha,
+      subpath,
+      source,
+      installDigest,
+      homeSkillReceipt,
+    } = item as Record<string, unknown>;
     if (typeof projectPath !== 'string' || typeof installRoot !== 'string') return null;
     if (typeof name !== 'string') return null;
     if (commitSha !== undefined && typeof commitSha !== 'string') return null;
     if (subpath !== undefined && typeof subpath !== 'string') return null;
     if (source !== undefined && typeof source !== 'string') return null;
     if (installDigest !== undefined && typeof installDigest !== 'string') return null;
+    const receipt = HomeSkillReceiptSchema.safeParse(homeSkillReceipt);
     records.push({
       projectPath,
       installRoot,
@@ -281,6 +293,11 @@ function parseIndex(raw: string): ProjectInstallRecord[] | null {
       ...(subpath !== undefined && { subpath }),
       ...(source !== undefined && { source }),
       ...(installDigest !== undefined && { installDigest }),
+      ...(source &&
+        commitSha &&
+        /^[0-9a-f]{40}$/.test(commitSha) &&
+        installDigest &&
+        receipt.success && { homeSkillReceipt: receipt.data }),
     });
   }
   return records;
