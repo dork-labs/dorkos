@@ -133,6 +133,62 @@ async function open(findSession?: AgentRuntime['findSession']) {
   };
 }
 
+it('binds each stateless message as its own fresh chat without saving a sticky owner', async () => {
+  const run = await open();
+  const binding = await run.bindings.create({ ...route, sessionStrategy: 'stateless' });
+  const map = run.database.select().from(relayBindingSessionMap).get();
+  await Promise.all([run.send('chat-a', 'message-a'), run.send('chat-a', 'message-b')]);
+
+  const rows = run.database.select().from(sessionMetadata).all();
+  expect(rows).toHaveLength(2);
+  for (const row of rows) {
+    expect(row).toMatchObject({
+      runtime: 'opencode',
+      agentPath: home,
+      permissionMode: null,
+      launchOrigin: 'relay-binding',
+      modelLaunchState: 'pending-v1',
+    });
+    expect(run.opencode.ensureSession).toHaveBeenCalledWith(
+      row.sessionId,
+      expect.objectContaining({ permissionMode: route.permissionMode })
+    );
+  }
+  expect(run.subjects.sort()).toEqual(
+    rows.map(({ sessionId }) => `relay.agent.opencode.${sessionId}`).sort()
+  );
+  expect(run.router.getSessionsByBinding(binding.id)).toEqual([]);
+  expect(run.database.select().from(relayBindingSessionMap).get()).toEqual(map);
+  expect(run.database.select().from(sessionBirthAllocations).all()).toEqual([]);
+});
+
+it('refuses a stateless chat when its agent changes during session creation', async () => {
+  const run = await open();
+  const binding = await run.bindings.create({ ...route, sessionStrategy: 'stateless' });
+  let moved: Promise<unknown> | undefined;
+  run.opencode.ensureSession.mockImplementationOnce(() => {
+    moved = run.bindings.moveToAgent(binding.id, OTHER_AGENT_ID);
+  });
+  await run.send('chat-a', 'message-a');
+  expect(moved).toBeDefined();
+  await moved;
+  expect(run.subjects).toEqual([]);
+  expect(run.database.select().from(sessionMetadata).all()).toEqual([]);
+  expect(run.router.getSessionsByBinding(binding.id)).toEqual([]);
+});
+
+it('does not retry a failed stateless first bind as a legacy session', async () => {
+  const run = await open();
+  await run.bindings.create({ ...route, sessionStrategy: 'stateless' });
+  run.database.$client.exec(
+    "CREATE TRIGGER fixture_refuse_birth AFTER INSERT ON session_metadata WHEN NEW.model_launch_state IS NOT NULL BEGIN SELECT RAISE(ABORT, 'fixture write refused'); END;"
+  );
+  await run.send('chat-a', 'message-a');
+  expect(run.opencode.ensureSession).toHaveBeenCalledTimes(1);
+  expect(run.subjects).toEqual([]);
+  expect(run.database.select().from(sessionMetadata).all()).toEqual([]);
+});
+
 it('commits one sticky owner for a burst and reopens it on the chosen runtime', async () => {
   const first = await open();
   const binding = await first.bindings.create(route);
