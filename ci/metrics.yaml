@@ -70,6 +70,15 @@ tracked:
       Share of PRs whose first head passes every required check, measured by
       repeating the engineering coordinator audit over the same cohort.
       Hand-audited; not computed by the daily collector.
+  - id: tracked.cron-start-gap
+    unit: minutes
+    definition: >-
+      Median minutes between consecutive `schedule` starts of this repository's
+      sub-hourly cron workflows (queue-reentry, review-redispatch,
+      release-window-refresh, rolling-bisect, red-budget, release-watch,
+      main-red-alarm), over 7 days, from `gh run list -e schedule`
+      (ledger 261206-030000). Read by hand; not computed by the daily
+      collector.
   - id: tracked.escaped
     unit: count
     definition: Fix PRs citing a regression from a PR merged at most 7 days earlier (a prose match, too gameable to score).
