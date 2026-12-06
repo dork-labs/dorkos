@@ -38,6 +38,8 @@ import { InstalledPackagesView } from '../ui/InstalledPackagesView';
 const reviewMutate = vi.fn();
 /** What the held-back listing answers, for the keep-files confirm step (DOR-2341). */
 let heldBackQuery: { data?: unknown[]; isPending: boolean } = { data: [], isPending: false };
+/** What the update notices read answers (DOR-3069). */
+let updateNoticesQuery: { data?: unknown } = { data: undefined };
 vi.mock('@/layers/entities/marketplace', () => ({
   useInstalledPackages: vi.fn(),
   useApplyingInstallPaths: vi.fn(),
@@ -49,6 +51,12 @@ vi.mock('@/layers/entities/marketplace', () => ({
   useInstalledIntegrity: vi.fn(),
   useHeldBackPackages: () => heldBackQuery,
   useMarketplacePackages: () => ({ data: [] }),
+  // The background update check's notices (DOR-3069): none unless a test sets them.
+  useUpdateNotices: () => updateNoticesQuery,
+  securityFixSummary: (marketplace: string, fixes?: { summary?: string }[]) => {
+    const summary = fixes?.at(-1)?.summary;
+    return summary ? `${marketplace} says: “${summary}”` : undefined;
+  },
   // Dev links (DOR-2696): inert unless a test sets them.
   useDevLinks: () => ({ data: { links: [] } }),
   useUnlinkDevLink: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -253,6 +261,7 @@ describe('InstalledPackagesView', () => {
     setShapesState();
     setIntegrity();
     setCheckFilesState();
+    updateNoticesQuery = { data: undefined };
     useAppStore.setState({ shapeSwitcherOpen: false, shapeSwitcherFocus: null });
   });
 
@@ -448,6 +457,72 @@ describe('InstalledPackagesView', () => {
       expect(
         within(reviewer).getByRole('button', { name: 'Update Reviewer from v1.2.0 to v1.3.0' })
       ).toHaveTextContent('Update to v1.3.0');
+    });
+
+    it("says a security fix is one, with its marketplace's words quoted under it (DOR-3069)", () => {
+      showRows(
+        [REVIEWER],
+        [
+          makeCheck(REVIEWER, {
+            latestVersion: '1.3.0',
+            hasUpdate: true,
+            status: 'update-available',
+            securityFixes: [{ version: '1.3.0', summary: 'Fixes a hook.' }],
+          }),
+        ]
+      );
+
+      render(<InstalledPackagesView />);
+
+      const reviewer = row('Reviewer');
+      expect(within(reviewer).getByText(/security fix: v1\.2\.0/i)).toHaveTextContent(
+        /v1\.2\.0\s*→\s*to\s*v1\.3\.0/
+      );
+      expect(
+        within(reviewer).getByText('dorkos-community says: “Fixes a hook.”')
+      ).toBeInTheDocument();
+      expect(within(reviewer).queryByText(/update available/i)).toBeNull();
+    });
+
+    it('marks a skipped security fix, and offers Update anyway (DOR-3069)', () => {
+      showRows(
+        [REVIEWER],
+        [
+          makeCheck(REVIEWER, {
+            latestVersion: '1.3.0',
+            hasUpdate: true,
+            status: 'update-available',
+            securityFixes: [{ version: '1.3.0' }],
+          }),
+        ]
+      );
+      updateNoticesQuery = {
+        data: {
+          mode: 'all',
+          security: [],
+          behindCount: 1,
+          skipped: [
+            {
+              installPath: REVIEWER.installPath,
+              packageName: REVIEWER.name,
+              marketplace: 'dorkos-community',
+              installedVersion: '1.2.0',
+              latestVersion: '1.3.0',
+              scope: 'global',
+              securityFixes: [{ version: '1.3.0' }],
+              skippedFix: '1.3.0',
+            },
+          ],
+        },
+      };
+
+      render(<InstalledPackagesView />);
+
+      const reviewer = row('Reviewer');
+      expect(within(reviewer).getByText('Skipped security fix: v1.3.0')).toBeInTheDocument();
+      expect(
+        within(reviewer).getByRole('button', { name: 'Update Reviewer from v1.2.0 to v1.3.0' })
+      ).toHaveTextContent('Update anyway');
     });
 
     it('says why a row could not be checked, and offers no Update there', () => {

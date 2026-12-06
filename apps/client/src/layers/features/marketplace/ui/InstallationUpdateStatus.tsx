@@ -5,7 +5,8 @@
  *
  * @module features/marketplace/ui/InstallationUpdateStatus
  */
-import { CircleArrowUp, CircleCheck, CircleHelp, TriangleAlert } from 'lucide-react';
+import { CircleArrowUp, CircleCheck, CircleHelp, ShieldAlert, TriangleAlert } from 'lucide-react';
+import { securityFixSummary } from '@/layers/entities/marketplace';
 import { Spinner } from '@/layers/shared/ui';
 import { formatCheckVersion, type RowUpdateState } from '../lib/installed-updates';
 
@@ -22,7 +23,14 @@ function Note({ text }: { text: string }) {
  * The update line for one row. Renders nothing for a row with no answer
  * (`unchecked`): the summary above the list says why there is none.
  */
-export function InstallationUpdateStatus({ state }: { state: RowUpdateState }) {
+export function InstallationUpdateStatus({
+  state,
+  skippedFix,
+}: {
+  state: RowUpdateState;
+  /** The security fix the person skipped for this installation, if they did (DOR-3069). */
+  skippedFix?: string;
+}) {
   switch (state.kind) {
     case 'checking':
       return (
@@ -44,15 +52,37 @@ export function InstallationUpdateStatus({ state }: { state: RowUpdateState }) {
       const { check } = state;
       const from = formatCheckVersion(check.installedVersion, check.installedVersionSource);
       const to = formatCheckVersion(check.latestVersion, check.latestVersionSource);
+      // A release its marketplace marks as a security fix says so, with the
+      // marketplace's own summary under it, quoted (DOR-3069).
+      const security = check.securityFixes && check.securityFixes.length > 0;
+      const summary = security
+        ? securityFixSummary(check.marketplace, check.securityFixes)
+        : undefined;
       return (
         <div className="space-y-0.5">
-          <p className={`${LINE} text-status-info-fg font-medium`}>
-            <CircleArrowUp className={ICON} aria-hidden />
-            <span>
-              Update available: {from} <span aria-hidden>→</span>
-              <span className="sr-only">to</span> {to}
-            </span>
-          </p>
+          {security && skippedFix ? (
+            <p className={`${LINE} text-muted-foreground`}>
+              <ShieldAlert className={ICON} aria-hidden />
+              <span>Skipped security fix: {to}</span>
+            </p>
+          ) : security ? (
+            <p className={`${LINE} text-status-warning-fg font-medium`}>
+              <ShieldAlert className={ICON} aria-hidden />
+              <span>
+                Security fix: {from} <span aria-hidden>→</span>
+                <span className="sr-only">to</span> {to}
+              </span>
+            </p>
+          ) : (
+            <p className={`${LINE} text-status-info-fg font-medium`}>
+              <CircleArrowUp className={ICON} aria-hidden />
+              <span>
+                Update available: {from} <span aria-hidden>→</span>
+                <span className="sr-only">to</span> {to}
+              </span>
+            </p>
+          )}
+          {summary && <Note text={summary} />}
           {check.note && <Note text={check.note} />}
           {check.applyError && (
             <p className={`${LINE} text-destructive`}>

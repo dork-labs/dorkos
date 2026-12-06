@@ -49,6 +49,7 @@ export {
   UPDATE_NOTICES_STALE_MS,
 } from './model/use-update-notices';
 export type { SkipSecurityUpdateArgs } from './model/use-update-notices';
+export { cutOnWord, securityFixSummary, SECURITY_SUMMARY_SHOWN_MAX } from './lib/security-fix-copy';
 
 export { useKeepPackageFiles } from './model/use-keep-package-files';
 export type { KeepPackageFilesArgs } from './model/use-keep-package-files';

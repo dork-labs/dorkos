@@ -63,8 +63,11 @@ export function UpdateButton({
   label,
   onClick,
   focusProps,
+  skipped,
 }: {
   state: RowUpdateState;
+  /** The person skipped this update's security fix: the button says so (DOR-3069). */
+  skipped?: boolean;
   /** "Reviewer" or "Reviewer on Alpha", for the accessible name. */
   label: string;
   onClick: () => void;
@@ -90,7 +93,7 @@ export function UpdateButton({
         className={`mr-1 size-3 ${applying ? 'animate-spin motion-reduce:animate-none' : ''}`}
         aria-hidden
       />
-      {applying ? 'Updating…' : `Update to ${to}`}
+      {applying ? 'Updating…' : skipped ? 'Update anyway' : `Update to ${to}`}
     </Button>
   );
 }

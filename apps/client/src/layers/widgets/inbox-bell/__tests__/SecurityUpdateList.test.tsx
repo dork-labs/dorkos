@@ -10,9 +10,10 @@ vi.mock('@/layers/shared/model', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   useSafeNavigate: () => navigate,
 }));
-vi.mock('@/layers/entities/marketplace', () => ({
-  useSkipSecurityUpdate: () => ({ mutate, isPending: false }),
-}));
+vi.mock('@/layers/entities/marketplace', async () => {
+  const copy = await import('@/layers/entities/marketplace/lib/security-fix-copy');
+  return { ...copy, useSkipSecurityUpdate: () => ({ mutate, isPending: false }) };
+});
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();

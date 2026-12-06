@@ -6,9 +6,7 @@
  * @module widgets/inbox-bell/lib/security-update-copy
  */
 import type { SecurityUpdateNotice } from '@dorkos/shared/marketplace-schemas';
-
-/** The longest summary the card shows before it is cut on a word. */
-export const SUMMARY_SHOWN_MAX = 200;
+import { securityFixSummary } from '@/layers/entities/marketplace';
 
 /** The card's title: "Security fix for Flow". */
 export function securityUpdateTitle(notice: SecurityUpdateNotice): string {
@@ -32,22 +30,8 @@ export function securityUpdateMeta(notice: SecurityUpdateNotice): string {
 
 /**
  * The marketplace's summary, labelled as theirs: `garden-market says: "…"`.
- * The newest fix's summary with one, on one line, cut on a word at 200
- * characters. `undefined` when no fix carries one.
+ * `undefined` when no fix carries one.
  */
 export function securityUpdateSummary(notice: SecurityUpdateNotice): string | undefined {
-  const summary = [...notice.securityFixes].reverse().find((fix) => fix.summary)?.summary;
-  if (!summary) return undefined;
-  const line = summary.replace(/\s+/g, ' ').trim();
-  return `${notice.marketplace} says: “${cutOnWord(line, SUMMARY_SHOWN_MAX)}”`;
-}
-
-/** `text` whole when it fits under `max`, else cut at its last space before it, with "…". */
-export function cutOnWord(text: string, max: number): string {
-  const chars = [...text];
-  // The server already cut at the cap, so text that reaches it was cut there.
-  if (chars.length < max) return text;
-  const head = chars.slice(0, max - 1).join('');
-  const space = head.lastIndexOf(' ');
-  return `${(space > max / 2 ? head.slice(0, space) : head).trimEnd()}…`;
+  return securityFixSummary(notice.marketplace, notice.securityFixes);
 }

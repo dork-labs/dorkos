@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import {
   Trash2,
   FolderOpen,
@@ -53,6 +53,7 @@ import { UnlinkDialog } from './UnlinkDialog';
 import { DevLinkActionButtons, DevLinkDetails } from './DevLinkRow';
 import { HeldBackNotice, UpdateButton } from './InstalledRowParts';
 import { useDevLinkActions } from '../model/use-dev-link-actions';
+import { useSkippedSecurityFixes, useUpdateFromLink } from '../model/use-security-update-links';
 
 /** The kept files an installation's integrity lists, if any (DOR-2322). */
 function unprovenOf(integrity: InstallIntegrity | undefined): UnprovenFiles | undefined {
@@ -73,6 +74,8 @@ interface PackageRowProps {
   isUninstalling: boolean;
   /** Where this installation stands with respect to updates. */
   updateState: RowUpdateState;
+  /** The security fix the person skipped for it, if they did (DOR-3069). */
+  skippedFix?: string;
   /** Whether its files still match what was installed, once verification answers. */
   integrity?: InstallIntegrity;
   /** This installation's files are being checked (DOR-2320). */
@@ -104,6 +107,7 @@ function PackageRow({
   isConfirmingUninstall,
   isUninstalling,
   updateState,
+  skippedFix,
   integrity,
   isCheckingFiles,
   onCheckFilesClick,
@@ -196,7 +200,7 @@ function PackageRow({
             data-testid="installation-update-status"
             className="focus-visible:ring-ring mt-1.5 rounded-sm outline-none focus-visible:ring-2"
           >
-            <InstallationUpdateStatus state={updateState} />
+            <InstallationUpdateStatus state={updateState} skippedFix={skippedFix} />
           </div>
         )}
         {installation.heldBack && (
@@ -285,6 +289,7 @@ function PackageRow({
           <UpdateButton
             state={updateState}
             label={label}
+            skipped={skippedFix !== undefined}
             onClick={onUpdateClick}
             focusProps={rescueProps}
           />
@@ -383,6 +388,26 @@ export function InstalledPackagesView() {
   // set aside.
   const needsCatalog = (installed ?? []).some((p) => p.devLink && !p.devLink.parked);
   const { data: catalog } = useMarketplacePackages({ enabled: needsCatalog });
+  const skippedFixes = useSkippedSecurityFixes();
+
+  // One row's update: confirmed first when the new version runs anything on
+  // its own, with what it runs listed; straight away otherwise (DOR-2306).
+  // The row's button and the Inbox's security-fix link both start it here.
+  const startUpdate = useCallback(
+    (pkg: InstalledPackage) => {
+      const state = rowUpdateState(pkg, updates.checks, { isChecking: false, applying });
+      if (state.kind !== 'update-available') return;
+      const item = { installation: pkg, check: state.check };
+      const { disclosed, extensions } = state.check;
+      if (disclosesAnything(disclosed) || extensions === undefined || extensions.length > 0) {
+        setConfirmingUpdate([item]);
+      } else {
+        apply([item]);
+      }
+    },
+    [updates.checks, applying, apply]
+  );
+  useUpdateFromLink(installed, !updates.isChecking, startUpdate);
 
   // The toolbar and the dev-link dialogs sit around every state below, so a
   // folder can be linked from an empty list too.
@@ -533,22 +558,8 @@ export function InstalledPackagesView() {
                 onCheckFilesClick={() => handleCheckFilesClick(pkg)}
                 onKeepFilesClick={() => setKeeping(pkg)}
                 onApplyClick={() => openShapeSwitcherToShape(pkg.name)}
-                onUpdateClick={() => {
-                  if (updateState.kind !== 'update-available') return;
-                  const item = { installation: pkg, check: updateState.check };
-                  // A new version that runs anything on its own is confirmed
-                  // first, with what it runs listed; one that runs nothing
-                  // updates straight away (DOR-2306).
-                  if (
-                    disclosesAnything(updateState.check.disclosed) ||
-                    updateState.check.extensions === undefined ||
-                    updateState.check.extensions.length > 0
-                  ) {
-                    setConfirmingUpdate([item]);
-                  } else {
-                    apply([item]);
-                  }
-                }}
+                skippedFix={skippedFixes.get(pkg.installPath)}
+                onUpdateClick={() => startUpdate(pkg)}
                 onUninstallClick={() => handleUninstallClick(pkg)}
                 onReviewClick={() => handleReview(pkg)}
                 isRaisingReview={review.isPending && review.variables === pkg.name}
