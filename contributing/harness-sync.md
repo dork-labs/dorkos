@@ -273,7 +273,7 @@ The one exception is a **repaired symlink**, which is still removed and recreate
 
 That same code path used to take a concurrent apply DOWN, which is worth knowing rather than only fixing: `applySymlink` checked that the target was free and then created the link, so the second writer's `symlinkSync` threw EEXIST out of the middle of `applyPlan` — a `--fix` that exited 1 for a reason nobody could act on. There is no atomic create-or-adopt for a link, so it now looks again instead: an EEXIST means somebody put something there, and what they put decides the outcome exactly as it would have a moment earlier. Both writers then report the link applied, which is true.
 
-**2. Two projections into one repo in ONE process take turns.** `withProjectLock(projectPath, fn)` (`apps/server/src/services/harness/project-with-consent.ts`) is a promise chain per repository, keyed by realpath. `runAutoProjection` runs its whole body under it — first pass, the wait for a person to answer a hooks card, second pass — so a second install cannot project into a tree the first has half-approved. Different repositories never wait on each other, a turn that throws releases like one that succeeds, and an idle repository holds no entry. It is **not re-entrant**: asking for a repository the current async context already holds rejects with the path in the message rather than waiting for itself for ever. And a turn can be **long** — it is held across an approval card, which a person has up to two hours to answer — so everything else projecting into that one repository waits that long. Accepted for v1: releasing between the two passes would reopen the interleaving the lock exists to close. Any new trigger (the `.agents/skills` watcher, DOR-1850) should take the same lock, and should coalesce its own events rather than queueing one turn per file event.
+**2. Two projections into one repo in ONE process take turns.** `withProjectLock(projectPath, fn)` (`apps/server/src/services/harness/project-with-consent.ts`) is a promise chain per repository, keyed by realpath. Each **pass** takes a turn: `runAutoProjection` and Sync now project once under it, release it, wait for a person to answer any hooks card, and take a second turn for the pass a yes makes. A turn **never waits on a person**. Holding one across the card, which a person has up to two hours to answer, made Sync now hang behind an install's unanswered card (DOR-3436). Releasing between the passes is safe because every pass plans from the whole repo on disk with the decisions as they stand, so a projection that lands in the gap is one complete write and the second pass projects over it. Different repositories never wait on each other, a turn that throws releases like one that succeeds, and an idle repository holds no entry. It is **not re-entrant**: asking for a repository the current async context already holds rejects with the path in the message rather than waiting for itself for ever. Any new trigger (the `.agents/skills` watcher, DOR-1850) should take the same lock, and should coalesce its own events rather than queueing one turn per file event.
 
 **3. Across processes the end state still converges.** The engine's output is deterministic: two applies of the same plan write identical bytes, and where a plan lands does not depend on the order its actions land in (`__tests__/properties/apply-order.property.test.ts`). So whichever writer renames last leaves the tree one sequential sync would have left. `__tests__/journeys/j12-two-writers.test.ts` measures it with two real child processes.
 
@@ -532,6 +532,18 @@ DORKOS_HARNESS_SMOKE=1 OPENROUTER_API_KEY=<key>  bash scripts/harness-smoke/run.
 ```
 
 Each spends real money, so each needs the flag AND its own key — a key alone arms nothing, and a sign-in already stored on your machine is never used.
+
+#### OpenCode project smoke on Windows
+
+Prepare the [Windows smoke helper](../packages/test-utils/native/windows-run-custody/README.md#source-built-private-artifacts) for this checkout. Use the manifest digest printed by that build for your Node architecture. Keep the built binary and manifest in the helper's package directory and set `GUARDIAN_MANIFEST_SHA256` to the recorded digest in the terminal that runs the smoke. Rerun preparation after changing the helper's source. An absent or mismatched build is reported before the selected executable can start.
+
+From the checkout root with Node 24, the normal workspace install and harness build, and the same opt-in and matching key described above, run this directly in the Windows terminal so Node owns the probe:
+
+```powershell
+node --import tsx scripts/harness-smoke/run.ts opencode --binary 'C:\path\to\opencode.exe'
+```
+
+The launcher searches PATH for `opencode.exe` when `--binary` is omitted. Planned native launcher verification covers the default `project` scenario. `user-tier` also needs the existing fixture's directory link and has separate native verification pending.
 
 **What each variable is, in the vendor's own terms.** `ANTHROPIC_API_KEY` is what Claude Code reads from its environment, and it reports back on the session-init message which credential actually served the turn (`apiKeySource`), which the runner asserts against. `OPENAI_API_KEY` is Codex's; `codex login --api-key` stores the same value in `$CODEX_HOME/auth.json`, which this runner never reads because it points `CODEX_HOME` at an empty sandbox. `OPENROUTER_API_KEY` is the provider key OpenCode reads for OpenRouter — the same variable the evals runner's paid tier uses.
 

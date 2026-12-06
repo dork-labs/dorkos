@@ -17,7 +17,7 @@
 import path from 'node:path';
 import { logger } from '../../../lib/logger.js';
 import { resolveDorkHome } from '../../../lib/dork-home.js';
-import { auditTrail, recordAudit } from '../../audit/audit-trail.js';
+import { auditTrail, recordAudit } from '../../record/audit/audit-trail.js';
 import { notify } from '../../notifications/notification-service.js';
 import { eventFanOut, type BroadcastAudience } from '../event-fan-out.js';
 import { ownerOnlyAudience } from '../../../lib/caller-principal.js';
@@ -38,6 +38,7 @@ import {
   type SessionRelayWiring,
 } from './live-deps.js';
 import { AgentComputerReadServer } from './agent-computer-server.js';
+import { AgentSyncServer } from './agent-sync/agent-sync-server.js';
 import { recordRelayAudit } from './relay-audit.js';
 import { RelayDeviceStore, announceNewDevice } from './relay-devices.js';
 import { RelayPresence } from './relay-presence.js';
@@ -173,6 +174,20 @@ const REFUSAL_SUMMARY: Record<RelayHomeRefusal, string> = {
 };
 
 let refusalRun: HomeRefusalRun | null = null;
+let agentCopies: AgentSyncServer | null = null;
+
+/**
+ * This computer's copies of its agents' facts (W11): what its home syncs, and
+ * what its status reports holding. Made on first use; reads back what it held
+ * before a restart.
+ */
+export function agentSyncServer(): AgentSyncServer {
+  if (!agentCopies) {
+    agentCopies = new AgentSyncServer(() => resolveDorkHome());
+    void agentCopies.load();
+  }
+  return agentCopies;
+}
 
 /**
  * The run of refusals from the home's address that the home has not heard of
@@ -228,6 +243,7 @@ export function createSessionRelayDialer(
     appVersion: SERVER_VERSION,
     server: new SessionRelayRequestServer(liveRelayDeps(() => wiring)),
     reads: new AgentComputerReadServer(liveReadDeps()),
+    agents: agentSyncServer(),
     onLinkState: (state) => sessionRelayPresence().update(state),
     onDevice: (device) => {
       sessionRelayDevices().seen(device);

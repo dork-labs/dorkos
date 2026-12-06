@@ -1,6 +1,6 @@
 /**
  * Workspace HTTP API (DOR-84) — thin handlers over the WorkspaceManager: make,
- * read by id, resolve a path and remove. Listing, the scan, the pin and the port
+ * read by id, look up the one holding a path, and remove. Listing, the scan, the pin and the port
  * block are capabilities the mount serves
  * (`services/workspace/workspace-capabilities.ts`).
  *
@@ -65,10 +65,10 @@ function shownOf(inspection: WorkspaceInspection) {
 }
 
 /**
- * Resolve an absolute path (e.g. a session cwd) to its containing workspace.
+ * Look up the workspace that holds an absolute path (e.g. a session cwd).
  * Declared before `/:id` so the literal path wins over the parameter.
  */
-router.get('/resolve', async (c) => {
+router.get('/lookup', async (c) => {
   const parsed = ResolveQuerySchema.safeParse(readQuery(c));
   if (!parsed.success) {
     return validationProblem(c, parsed.error);
@@ -77,7 +77,7 @@ router.get('/resolve', async (c) => {
     const workspace = await getWorkspaceManager().resolveByPath(parsed.data.path);
     return c.json({ workspace });
   } catch (err) {
-    logger.error('[workspaces] GET /resolve failed', { err });
+    logger.error('[workspaces] GET /lookup failed', { err });
     return problem(c, 'internal_error');
   }
 });

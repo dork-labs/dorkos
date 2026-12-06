@@ -16,12 +16,12 @@ import {
   listQueuedMessages,
   resetMessageDispatcher,
 } from '../message-dispatcher.js';
-import { ChatMessageService } from '../chat-messages/chat-message-service.js';
-import { ChatMessageStore } from '../chat-messages/chat-message-store.js';
+import { ChatMessageService } from '../../conversations/chat-messages/chat-message-service.js';
+import { ChatMessageStore } from '../../conversations/chat-messages/chat-message-store.js';
 import { passedOnLevelOf } from '../../core/turn-power/turn-levels.js';
 import { MessageQueueStore, setMessageQueueStore } from '../message-queue-store.js';
 import { disposeProjector, getOrCreateProjector } from '../session-state-projector.js';
-import { turnsOver } from '../chat-messages/__tests__/chat-turns.fixture.js';
+import { turnsOver } from '../../conversations/chat-messages/__tests__/chat-turns.fixture.js';
 
 let session: string;
 let runtime: FakeAgentRuntime;

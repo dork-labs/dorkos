@@ -111,9 +111,9 @@ import {
   initPermissionGate,
   resetPermissionGate,
 } from '../../../core/capabilities/permission-enforcement.js';
-import { AuditLog } from '../../../audit/audit-log.js';
-import { AccountIds } from '../../../audit/account-ids.js';
-import { initAuditTrail, resetAuditTrail } from '../../../audit/audit-trail.js';
+import { AuditLog } from '../../../record/audit/audit-log.js';
+import { AccountIds } from '../../../record/audit/account-ids.js';
+import { initAuditTrail, resetAuditTrail } from '../../../record/audit/audit-trail.js';
 import {
   clearTestHomes,
   registerEveryFolderAsHome,
@@ -143,7 +143,7 @@ import {
   withRunOrigin,
 } from '../../agent-mode/agent-mode-run-origin.js';
 import { runtimeRegistry } from '../../../core/runtime-registry.js';
-import { noteSteeredInto } from '../../../session/chat-messages/chat-started-turns.js';
+import { noteSteeredInto } from '../../../conversations/chat-messages/chat-started-turns.js';
 import { capRunIfFileChanged } from '../../agent-mode/file-cap/run-cap.js';
 import { undoAgentModeChange } from '../../agent-mode/agent-mode-undo.js';
 import {
@@ -153,7 +153,7 @@ import {
 import {
   noteChatTurnStarted,
   resetChatStartedTurns,
-} from '../../../session/chat-messages/chat-started-turns.js';
+} from '../../../conversations/chat-messages/chat-started-turns.js';
 import { registerClaudeCodeFacts } from '../../../../startup/register-claude-code-facts.js';
 import { wireScheduledChatMoves } from '../../../../startup/space-views.js';
 import { onRuntime, type RuntimeDouble } from '../../__tests__/support/runtime-task-turns.js';

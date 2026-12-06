@@ -16,7 +16,7 @@ import {
   PrivateSessionMessageAcceptanceService,
   type PrivateSessionMessageSourceAdapter,
   type PrivateSessionMessageSourceRef,
-} from '../../../session/private-messages/acceptance.js';
+} from '../../../conversations/private-messages/acceptance.js';
 
 export const NOW = '2026-10-01T12:00:00.000Z';
 export const FROM = 'session:session-1';

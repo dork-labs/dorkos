@@ -78,7 +78,7 @@ import {
   type SessionRoute,
 } from './sessions/session-route.js';
 import { inRestartWindow, sessionRecentlyEnded } from './sessions/live-connections.js';
-import { noteWifiSessionUsed } from './sessions/wifi-activity.js';
+import { noteNetworkSessionUsed } from './sessions/network-activity.js';
 import { personProofMatches } from './person-proof.js';
 import { PERSON_PROOF_HEADER } from '@dorkos/shared/person-session';
 import {
@@ -379,9 +379,9 @@ export const AUTH_REQUIRED_BODY = { error: 'Unauthorized', code: 'AUTH_REQUIRED'
  */
 export function authRequiredBody(
   ingress?: RequestFacts['ingress']
-): typeof AUTH_REQUIRED_BODY & { signInWith?: 'dorkos' | 'wifi-code' } {
+): typeof AUTH_REQUIRED_BODY & { signInWith?: 'dorkos' | 'network-code' } {
   if (currentServerRole() === 'hub') return { ...AUTH_REQUIRED_BODY, signInWith: 'dorkos' };
-  if (ingress === 'wifi') return { ...AUTH_REQUIRED_BODY, signInWith: 'wifi-code' };
+  if (ingress === 'lan') return { ...AUTH_REQUIRED_BODY, signInWith: 'network-code' };
   return AUTH_REQUIRED_BODY;
 }
 
@@ -541,8 +541,8 @@ async function verifySessionCookie(
         sessionWorksOn(result.session, route) &&
         !sessionRecentlyEnded(result.session.id)
       ) {
-        // Its idle limit counts from here (`./sessions/wifi-activity.ts`).
-        if (route === 'wifi') noteWifiSessionUsed(result.session.id);
+        // Its idle limit counts from here (`./sessions/network-activity.ts`).
+        if (route === 'lan') noteNetworkSessionUsed(result.session.id);
         return {
           userId: result.user.id,
           credential: 'cookie',

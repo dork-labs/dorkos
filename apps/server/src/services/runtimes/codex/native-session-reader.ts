@@ -18,6 +18,7 @@ import {
 } from '../../session/attachments/index.js';
 import { validateBoundaryOrDorkHome } from '../../../lib/boundary.js';
 import { projectMembership } from '../shared/session/project-membership.js';
+import { createNativeHelperHistory } from './sessions/native-helper-history.js';
 
 /**
  * How long one inventory of the Codex home is reused before the rollout roots
@@ -298,6 +299,7 @@ export class CodexNativeSessionReader {
     const lines = createInterface({ input: createReadStream(file.filePath), crlfDelay: Infinity });
     const messages: HistoryMessage[] = [];
     const tools = new Map<string, HistoryToolCall>();
+    const helperHistory = createNativeHelperHistory(file.originKey);
     let ordinal = 0;
     let recordOrdinal = 0;
     for await (const line of lines) {
@@ -306,6 +308,11 @@ export class CodexNativeSessionReader {
       try {
         record = JSON.parse(line);
       } catch {
+        continue;
+      }
+      if (record?.type === 'event_msg' && record.payload?.type !== 'error') {
+        const helper = helperHistory(record.payload, record.timestamp);
+        if (helper) messages.push(helper);
         continue;
       }
       if (record?.type === 'event_msg' && record.payload?.type === 'error') {

@@ -19,7 +19,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { dropOldNames, foldAgentId, namesAgent } from '@dorkos/shared/agent-id-fold';
+import { currentAgentIdOf, dropOldNames, namesAgent } from '@dorkos/shared/agent-id-fold';
 
 /** What the record needs. */
 export interface ArrivalRecordDeps {
@@ -133,6 +133,17 @@ export class ArrivalRecord {
   }
 
   /**
+   * Whether the boot fold holds this agent at the defaults this run (DOR-5604,
+   * DOR-5632): nothing it or a person writes loosens it until the fold's
+   * records are put right.
+   *
+   * @param agentId - The agent.
+   */
+  isHeld(agentId: string): boolean {
+    return this.held.has(agentId);
+  }
+
+  /**
    * Whether an agent's settings must be narrowed when read.
    *
    * @param agentId - The agent.
@@ -150,7 +161,7 @@ export class ArrivalRecord {
    */
   pendingIds(): string[] {
     const ids = [...this.pending].map((id) => {
-      const now = foldAgentId(id);
+      const now = currentAgentIdOf(id);
       return now !== null && now !== id && namesAgent(id, now) ? now : id;
     });
     return [...new Set(ids)].filter((id) => !this.held.has(id));

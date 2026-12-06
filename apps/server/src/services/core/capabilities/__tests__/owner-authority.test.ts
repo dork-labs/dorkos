@@ -127,7 +127,7 @@ describe('compose', () => {
     ['an agent audience', { http: { ...http, audience: undefined } }, {}],
     ['no owner sentence', { http: { ...http, ownerOnly: undefined } }, {}],
     ['an MCP surface', { http, mcp: { inSession: true } }, {}],
-    ['a network mode', { http }, { wifi: 'person-held' }],
+    ['a network mode', { http }, { network: 'person-held' }],
     ['an owner sentence with no bar', { http: { ...http, callerBar: undefined } }, {}],
     [
       'an account-owner confirm-first hold (front-door is the one it takes)',

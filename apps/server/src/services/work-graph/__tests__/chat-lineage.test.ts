@@ -2,14 +2,16 @@
  * The lineage query (W3, DOR-4969): a chat's ancestors and its whole subtree
  * with depth, over the real SQLite stores (`./lineage-fixture.ts`).
  */
+import { startServices } from '../../../startup/agent-tool-reach/session-start.js';
 import { describe, expect, it } from 'vitest';
-import { workLinks } from '@dorkos/db';
+import { sessionBirthAllocations, sessionMetadata, sessionStartedBy, workLinks } from '@dorkos/db';
+import { RuntimeRegistry } from '../../core/runtime-registry.js';
 import { setStartWorkService } from '../../extensions/start-work.js';
 import { setSessionStartedByStore } from '../../session/origin/session-started-by-store.js';
-import { WorkClaimService } from '../../session/claims/work-claim-service.js';
-import { setWorkClaims } from '../../session/claims/work-claim-current.js';
-import { claimForStart } from '../../session/claims/work-claim-start.js';
-import { reserveChatStart } from '../../runtimes/claude-code/mcp-tools/session-start-reserve.js';
+import { WorkClaimService } from '../../conversations/claims/work-claim-service.js';
+import { setWorkClaims } from '../../conversations/claims/work-claim-current.js';
+import { claimSpinOff } from '../../conversations/claims/work-claim-start.js';
+import { reserveChatStart } from '../../conversations/chat-messages/spin-off/session-start-reserve.js';
 import {
   getWorkLinkStore,
   readChatLineage,
@@ -160,6 +162,94 @@ describe('a carry to another account', () => {
   });
 });
 
+describe('a spin-off waiting for its first turn', () => {
+  async function reserve(parentSessionId: string | null, unattended = false) {
+    setSessionStartedByStore(stores.starts);
+    setStartWorkService(stores.service);
+    const registry = new RuntimeRegistry();
+    registry.setDb(stores.db);
+    const claimed = reserveChatStart(startServices, {
+      sessionId: 'child',
+      unattended,
+      parentSessionId,
+      reason: undefined,
+      permission: { mode: 'plan', label: 'Plan', callerMode: 'plan', sameAsCaller: true },
+      reportBack: true,
+      taskStore: undefined,
+    });
+    if (!claimed.ok) throw new Error(claimed.message);
+    const claim = await claimSpinOff(
+      {
+        args: {},
+        agentId: 'agent-1',
+        agentPath: '/agents/one',
+        callerSessionId: parentSessionId,
+        sessionId: 'child',
+      },
+      claimed.reservation
+    );
+    if (!('birth' in claim)) throw new Error('Expected fresh chat');
+    const { birth } = claim;
+    const save = () =>
+      registry.saveSessionSettings('child', { model: 'chosen', permissionMode: 'plan' }, birth);
+    return { registry, claimed, birth, save };
+  }
+
+  it.each([
+    { parent: 'parent', unattended: false },
+    { parent: null, unattended: true },
+    { parent: null, unattended: false },
+  ])(
+    'preserves first settings, bind and rename (parent $parent, unattended $unattended)',
+    async ({ parent, unattended }) => {
+      const { registry, save } = await reserve(parent, unattended);
+      await save();
+      await expect(save()).rejects.toThrow();
+      const row = () => stores.db.select().from(sessionMetadata).get();
+      expect(row()).toMatchObject({
+        modelLaunchState: 'pending-v1',
+        runtime: null,
+        model: 'chosen',
+        permissionMode: 'plan',
+      });
+      expect(stores.db.select().from(sessionBirthAllocations).all()).toEqual([]);
+      await registry.persistSessionRuntime('child', 'claude-code', { kind: 'agent-launch' });
+      await registry.rekeySessionSettings('child', 'canonical');
+      expect(row()).toMatchObject({
+        sessionId: 'canonical',
+        modelLaunchState: 'pending-v1',
+        launchOrigin: 'agent-launch',
+        model: 'chosen',
+      });
+      const start = stores.starts.get('canonical');
+      if (parent) expect(start?.startedBySessionId).toBe(parent);
+      else if (unattended)
+        expect(start).toMatchObject({ scheduledOrigin: 'run', reportBack: false });
+      else expect(start).toBeNull();
+    }
+  );
+
+  it('rolls an incomplete settings write back to its original reservation', async () => {
+    const { birth, registry, save } = await reserve('parent');
+    await expect(
+      registry.saveSessionSettings('child', { model: 'chosen' }, birth)
+    ).rejects.toThrow();
+    expect(stores.db.select().from(sessionMetadata).all()).toEqual([]);
+    expect(stores.db.select().from(sessionBirthAllocations).get()?.sessionId).toBe('child');
+    await save();
+    expect(stores.db.select().from(sessionMetadata).get()?.permissionMode).toBe('plan');
+  });
+
+  it('refuses a replaced reservation without creating settings or removing the winner', async () => {
+    const { claimed, save } = await reserve('parent');
+    stores.db.update(sessionStartedBy).set({ startedBySessionId: 'winner' }).run();
+    await expect(save()).rejects.toThrow();
+    claimed.reservation?.cancel();
+    expect(stores.db.select().from(sessionMetadata).all()).toEqual([]);
+    expect(stores.starts.get('child')?.startedBySessionId).toBe('winner');
+  });
+});
+
 describe('a start that never ran', () => {
   it('is left out when session_start cancels it because another chat of the agent holds the work', async () => {
     setSessionStartedByStore(stores.starts);
@@ -171,7 +261,7 @@ describe('a start that never ran', () => {
     ran('root', 'holder', 'sibling');
 
     // session_start's steps, in its order: the start is reserved, then the work is found held.
-    const claimed = reserveChatStart({
+    const claimed = reserveChatStart(startServices, {
       sessionId: 'turned-away',
       parentSessionId: 'root',
       reason: undefined,
@@ -180,15 +270,19 @@ describe('a start that never ran', () => {
       taskStore: undefined,
     });
     expect(claimed.ok).toBe(true);
-    const held = await claimForStart({
-      args: { claim: 'DOR-1' },
-      agentId: 'agent-1',
-      agentPath: '/agents/one',
-      callerSessionId: 'root',
-      sessionId: 'turned-away',
-    });
-    expect(held).not.toBeNull();
-    if (claimed.ok) claimed.reservation?.cancel();
+    expect(stores.db.select().from(sessionBirthAllocations).get()?.sessionId).toBe('turned-away');
+    if (!claimed.ok) throw new Error(claimed.message);
+    const held = await claimSpinOff(
+      {
+        args: { claim: 'DOR-1' },
+        agentId: 'agent-1',
+        agentPath: '/agents/one',
+        callerSessionId: 'root',
+        sessionId: 'turned-away',
+      },
+      claimed.reservation
+    );
+    expect(held).not.toHaveProperty('birth');
 
     // The start's link outlives the cancel (the table is append-only); its row does not.
     expect(getWorkLinkStore()!.from({ kind: 'chat', id: 'root' }, 'started')).toEqual([
@@ -196,6 +290,7 @@ describe('a start that never ran', () => {
       expect.objectContaining({ to: { kind: 'chat', id: 'turned-away' } }),
     ]);
     expect(stores.starts.get('turned-away')).toBeNull();
+    expect(stores.db.select().from(sessionBirthAllocations).all()).toEqual([]);
     expect(tree(readChatLineage('root'))).toEqual(['1:sibling<-root(started)']);
     expect(readChatLineage('turned-away')).toBeNull();
   });

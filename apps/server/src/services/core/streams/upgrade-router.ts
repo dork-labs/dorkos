@@ -296,9 +296,9 @@ export function attachUpgradeRouter(
     }
     trackHubConnection(socket);
     // The terminal's socket, and anything else the network level refuses
-    // (`core/auth/sessions/wifi-level.ts`, through the person gate): the same list the HTTP chain reads.
+    // (`core/auth/sessions/network-level.ts`, through the person gate): the same list the HTTP chain reads.
     const url = new URL(req.url ?? '/', 'http://localhost');
-    if (personGate().refusesUpgradeFromWifi(req, url.pathname)) {
+    if (personGate().refusesUpgradeFromNetwork(req, url.pathname)) {
       refuse(socket, 403, 'Forbidden');
       return;
     }

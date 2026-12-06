@@ -52,6 +52,12 @@ export interface DoeSessionRecord {
   inference?: JsonValue;
 }
 
+/** A hidden first-writer selection; it creates no visible chat or model session. */
+export interface PendingDoeSelection {
+  cwd: string;
+  profile: { id: string; inference: JsonValue } | null;
+}
+
 /** Durable host metadata, separate from the engine's full model-message database. */
 export class DoeSessionStore {
   readonly models: SqliteModelStore;
@@ -65,6 +71,9 @@ export class DoeSessionStore {
     this.db = new Database(path.join(directory, 'sessions.sqlite'));
     this.db.pragma('journal_mode = WAL');
     this.db.exec('CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, record TEXT NOT NULL)');
+    this.db.exec(
+      'CREATE TABLE IF NOT EXISTS pending_selections (id TEXT PRIMARY KEY, record TEXT NOT NULL)'
+    );
     this.models = new SqliteModelStore(path.join(directory, 'models.sqlite'));
     this.tracked = new TrackedSessionRegistry<never>({
       runtime: 'doe',
@@ -116,26 +125,72 @@ export class DoeSessionStore {
     );
   }
 
+  /** Reserve a hidden first-writer choice before the independent runtime binding commits. */
+  reserveSelection(
+    id: string,
+    selection: PendingDoeSelection
+  ): { fresh: boolean; selection: PendingDoeSelection } {
+    const result = this.db
+      .prepare('INSERT OR IGNORE INTO pending_selections(id,record) VALUES (?,?)')
+      .run(id, JSON.stringify({ ...selection, cwd: canonicalDoeCwd(selection.cwd) }));
+    return { fresh: result.changes === 1, selection: this.pendingSelection(id)! };
+  }
+
+  /** Read a pending choice without publishing it as a session. */
+  pendingSelection(id: string): PendingDoeSelection | null {
+    const row = this.db.prepare('SELECT record FROM pending_selections WHERE id = ?').get(id) as
+      { record: string } | undefined;
+    return row ? (JSON.parse(row.record) as PendingDoeSelection) : null;
+  }
+
+  /** Remove only a newly reserved choice whose attempt is proven not to own the runtime binding. */
+  abandonSelection(id: string, selection: PendingDoeSelection): void {
+    this.db
+      .prepare('DELETE FROM pending_selections WHERE id = ? AND record = ?')
+      .run(id, JSON.stringify(selection));
+  }
+
   /** Ensure idempotently, preserving previously chosen cwd, settings and inference. */
-  ensure(id: string, settings: SessionSettings & { cwd?: string }): DoeSessionRecord {
+  ensure(
+    id: string,
+    settings: SessionSettings & { cwd?: string },
+    profile?: { id: string; inference: JsonValue }
+  ): DoeSessionRecord {
     if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(id)) throw new Error('Invalid session id.');
     const existing = this.get(id);
     if (existing) return existing;
     const now = new Date().toISOString();
     const record: DoeSessionRecord = {
+      ...(profile && { inference: profile.inference }),
       session: {
         id,
         title: '',
         createdAt: now,
         updatedAt: now,
         runtime: 'doe',
+        ...(profile && { accountId: profile.id }),
         permissionMode: settings.permissionMode ?? 'default',
         ...(settings.cwd !== undefined ? { cwd: canonicalDoeCwd(settings.cwd) } : {}),
         ...(settings.model !== undefined ? { model: settings.model } : {}),
       },
     };
-    this.save(record);
+    // Both writes are in this store's transaction. A failed insert keeps the intent;
+    // a committed named session remains named even if model-store creation fails.
+    this.db.transaction(() => {
+      const pending = this.pendingSelection(id);
+      if (
+        pending &&
+        (pending.cwd !== record.session.cwd ||
+          JSON.stringify(pending.profile) !== JSON.stringify(profile ?? null))
+      )
+        throw new Error('This chat’s account choice is pending. Retry with the same account.');
+      this.db
+        .prepare('INSERT INTO sessions(id,record) VALUES (?,?)')
+        .run(id, JSON.stringify(record));
+      this.db.prepare('DELETE FROM pending_selections WHERE id = ?').run(id);
+    })();
     this.models.createSession(id);
+    this.tracked.publishSaved(record.session);
     return record;
   }
 

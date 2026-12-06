@@ -7,6 +7,9 @@
  */
 import type { RuntimeCapabilities } from '@dorkos/shared/agent-runtime';
 
+const fullAccess =
+  'Codex can read and change files across this computer and go online without asking.';
+
 /**
  * Static Codex capabilities (NOTES.md Verdicts 1 & 2).
  *
@@ -133,15 +136,13 @@ export const CODEX_CAPABILITIES: RuntimeCapabilities = {
       {
         id: 'bypassPermissions',
         label: 'Full access',
-        description:
-          'No sandbox. Codex can change anything on this machine and reach the network. Use it only where you trust everything it might do.',
+        description: fullAccess,
         stop: 'autonomy',
         asks: 'never',
         reach: 'everything',
         // No softening clause, for the reason claude-code's own bypass promise
         // gives (DOR-1754): this sentence is what the consent dialog reads out.
-        promise:
-          'Codex can change anything on this machine, network included. It cannot stop to ask you first.',
+        promise: fullAccess,
         native: 'danger-full-access',
       },
     ],
@@ -172,9 +173,8 @@ export const CODEX_CAPABILITIES: RuntimeCapabilities = {
     scope: 'conversation',
     caveat: "Codex can't search the web on DorkOS credits.",
   },
-  // Not yet (DOR-3597): file-change approvals are not checked against the shared
-  // protected list, and the sandbox profile denies protected paths only under the
-  // folders DorkOS names. Its own `.codex/` setup is not held below Full (DOR-3598).
+  // File approvals use the shared list. Native reads still depend on the folders
+  // named in the sandbox profile (DOR-3790). Own-folder coverage is DOR-3598.
   guards: { protectedPaths: false, ownFolder: false },
   features: {},
 };
@@ -193,7 +193,7 @@ export const CODEX_CAPABILITIES: RuntimeCapabilities = {
  *   DOR-2714's ceiling, and still never in Workspace write or Full access.
  * - `acceptEdits` — Codex's own "Auto" preset: edits and commands inside the
  *   project and temp folders run; reaching outside them or the network asks.
- * - `bypassPermissions` — no sandbox and `never`: nothing is asked.
+ * - `bypassPermissions` — broad file and network access with no approval prompts.
  *
  * `denyReason: false`: Codex's decisions carry no reason text, so the box is
  * hidden rather than typed into a void. Copy follows `writing-app-copy`
@@ -208,7 +208,7 @@ export const CODEX_APP_SERVER_PERMISSION_MODES: RuntimeCapabilities['permissionM
       id: 'default',
       label: 'Ask first',
       description:
-        'Codex reads freely and asks before changes. An approved step can reach beyond this project.',
+        'Codex reads files and asks before changes. Approved steps can reach beyond this project.',
       stop: 'ask',
       asks: 'always',
       reach: 'edit',
@@ -222,7 +222,7 @@ export const CODEX_APP_SERVER_PERMISSION_MODES: RuntimeCapabilities['permissionM
       id: 'acceptEdits',
       label: 'Workspace write',
       description:
-        'Codex reads anything here and changes this project freely. Approved steps can go further.',
+        'Codex changes this project and temporary files freely. Approved steps can go further.',
       stop: 'act',
       asks: 'when-risky',
       reach: 'workspace',
@@ -233,13 +233,12 @@ export const CODEX_APP_SERVER_PERMISSION_MODES: RuntimeCapabilities['permissionM
     {
       id: 'bypassPermissions',
       label: 'Full access',
-      description: 'No sandbox. Codex can change anything on this machine and go online.',
+      description: fullAccess,
       stop: 'autonomy',
       asks: 'never',
       reach: 'everything',
       // No softening clause (DOR-1754): the consent dialog reads this out.
-      promise:
-        'Codex can change anything on this machine, network included. It never stops to ask.',
+      promise: fullAccess,
       native: 'danger-full-access',
     },
   ],

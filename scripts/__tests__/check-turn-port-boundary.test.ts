@@ -41,7 +41,7 @@ describe('countCrossings', () => {
   it('never counts the turn port, chat messages, a package, or a folder named session elsewhere', () => {
     const text = [
       "import { turnPort } from '../runs/index.js';",
-      "import { fence } from '../session/chat-messages/chat-message-fence.js';",
+      "import { fence } from '../conversations/chat-messages/chat-message-fence.js';",
       "import { z } from 'zod';",
       "import { run } from './session/run-session.js';",
     ].join('\n');
@@ -69,6 +69,14 @@ describe('the baseline only goes down', () => {
       { kind: 'raised', file: 'b.ts', count: 1 },
     ]);
     expect(raisedAgainst({ 'a.ts': 1 }, { 'a.ts': 2, 'b.ts': 1 })).toEqual([]);
+  });
+
+  it('carries a renamed file’s entry, and still refuses one raised past it', () => {
+    const renames = new Map([['new/a.ts', 'old/a.ts']]);
+    expect(raisedAgainst({ 'new/a.ts': 2 }, { 'old/a.ts': 2 }, renames)).toEqual([]);
+    expect(raisedAgainst({ 'new/a.ts': 3 }, { 'old/a.ts': 2 }, renames)).toEqual([
+      { kind: 'raised', file: 'new/a.ts', count: 3, baseline: 2 },
+    ]);
   });
 
   it('--update lowers and removes entries, and never raises or adds one', () => {

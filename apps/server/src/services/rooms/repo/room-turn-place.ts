@@ -67,6 +67,7 @@ import { logger } from '../../../lib/logger.js';
 import type { RoomSessionPlacePort } from '../../workspace/room-session-place.js';
 import { logResolvedCwd } from '../../workspace/session-cwd-rung.js';
 import type { AuthorRegistry } from '../author-registry.js';
+import { getDirectChats } from '../direct-chat/index.js';
 import { RoomError } from '../room-errors.js';
 import type { RoomSessionLedger } from '../session-bindings/room-session-ledger.js';
 import type { RoomStore } from '../room-store.js';
@@ -303,6 +304,11 @@ export interface RoomSessionPlaceDeps {
  */
 export function roomSessionPlace(deps: RoomSessionPlaceDeps): RoomSessionPlacePort {
   return {
+    directSeat(sessionId) {
+      const chat = getDirectChats()?.forSession(sessionId);
+      if (chat?.sessionId !== sessionId) return;
+      return { roomId: chat.roomId, authorId: chat.agentAuthorId, agentPath: chat.agentPath };
+    },
     pendingSeatBirth(sessionId) {
       const binding = deps.bindings.bindingForSession(sessionId);
       if (binding?.sessionId !== sessionId) return;

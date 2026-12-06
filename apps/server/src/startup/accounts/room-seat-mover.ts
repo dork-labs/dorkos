@@ -13,7 +13,7 @@
  */
 import type { RuntimeCapabilities } from '@dorkos/shared/agent-runtime';
 import { sessionPath } from '@dorkos/shared/session-link';
-import type { ActivityService } from '../../services/activity/activity-service.js';
+import type { ActivityService } from '../../services/record/activity/activity-service.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { coreRanking } from '../../services/core/usage/account-ranking.js';
 import { projectOfFolder } from '../../services/core/usage/account-eligibility.js';
@@ -41,7 +41,7 @@ import {
   RoomSeatMover,
   type ReseatActivity,
 } from '../../services/rooms/reseat/seat-mover.js';
-import { failedSeatCandidate } from '../../services/rooms/reseat/failed-seat-candidate.js';
+import { failedSeatCandidate } from './room-failed-seat-candidate.js';
 import { reseatSettings } from '../../services/session/fleet/carry-over-power.js';
 import {
   hasTestAccountWorld,

@@ -11,6 +11,32 @@ afterEach(async () => {
 });
 
 describe('workspace bundle source resolution', () => {
+  it('bundles the callable Windows owner API without test utilities or native builders', async () => {
+    const root = join(import.meta.dirname, '../../../..');
+    const { outputFiles, metafile } = await build({
+      absWorkingDir: root,
+      stdin: { contents: 'export * from "@dorkos/shared/windows-owner";', resolveDir: root },
+      bundle: true,
+      format: 'esm',
+      platform: 'node',
+      write: false,
+      metafile: true,
+      plugins: [dorkosSourcePlugin(root)],
+    });
+    for (const input of Object.keys(metafile.inputs).filter((file) => file !== '<stdin>')) {
+      expect(input).toMatch(/^packages\/shared\/src\/windows-owner\/.+\.mjs$/);
+    }
+    const [output] = Object.values(metafile.outputs);
+    expect(output.imports.every(({ path }) => path.startsWith('node:'))).toBe(true);
+    const source = Buffer.from(outputFiles[0].contents).toString('base64');
+    const bundled = await import(`data:text/javascript;base64,${source}`);
+    expect({ ...bundled }).toEqual({
+      launchWindowsGuardianFromPort: expect.any(Function),
+      openWindowsOwnerChannel: expect.any(Function),
+      stopWindowsGuardianFromPort: expect.any(Function),
+    });
+  });
+
   it.each(['default', 'import', 'default-with-import'] as const)(
     'bundles published %s exports from source without compiled files',
     async (condition) => {

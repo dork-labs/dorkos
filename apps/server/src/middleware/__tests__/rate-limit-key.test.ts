@@ -128,7 +128,7 @@ describe('edgeClientRateLimitKey', () => {
     expect(edgeClientRateLimitKey(facts('own-tunnel'))).toBe('127.0.0.1');
   });
 
-  it.each(['direct', 'wifi'] as const)('trusts no forwarded address on %s', (ingress) => {
+  it.each(['direct', 'lan'] as const)('trusts no forwarded address on %s', (ingress) => {
     expect(
       edgeClientRateLimitKey({
         ingress,

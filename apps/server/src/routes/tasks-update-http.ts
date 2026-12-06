@@ -31,12 +31,12 @@ import { type Context } from 'hono';
 import { UpdateTaskRequestSchema } from '@dorkos/shared/schemas';
 import type { PermissionMode, Task } from '@dorkos/shared/schemas';
 import { describeScheduleProblem } from '../services/tasks/cron-validation.js';
-import { wifiScheduleRefusal } from './task-wifi-guard.js';
+import { networkScheduleRefusal } from './task-network-guard.js';
 import { holdTaskRaise, taskEditRaises } from './task-arm-raise.js';
 import { prepareTaskApprovalRequest } from './task-approval-request.js';
 import { applyTaskFileUpdate } from '../services/tasks/lifecycle/update-task-file.js';
 import { conflictingTimingRequest } from '../services/tasks/timing/effective-timing.js';
-import { readActivityActor } from '../services/activity/activity-actor.js';
+import { readActivityActor } from '../services/record/activity/activity-actor.js';
 import { broadcastTasksChanged } from '../services/tasks/task-sse-events.js';
 import { clearsTheAgentBar, refuseUnlessAccountOwner } from '../lib/caller-authority.js';
 import { CREDITS_ACCOUNT_ID } from '@dorkos/shared/account-usage';
@@ -122,8 +122,8 @@ export async function updateTaskHttp(
   if (refusal) return taskProblem(c, refusal.body, refusal.status);
   const approval = taskApprovalActor.personTaskApprovalForTask(caller, existing, approvalSurface);
   // From the network a schedule runs at Default at most (DOR-3037).
-  const wifiRefusal = wifiScheduleRefusal(caller, body, existing);
-  if (wifiRefusal) return taskProblem(c, wifiRefusal, 403);
+  const networkRefusal = networkScheduleRefusal(caller, body, existing);
+  if (networkRefusal) return taskProblem(c, networkRefusal, 403);
   // An agent changes only its own schedule, or a global one no other agent
   // made: a schedule runs as the agent it is filed under (DOR-3640 R1).
   const editor = scheduleEditorOf(caller, trusted);

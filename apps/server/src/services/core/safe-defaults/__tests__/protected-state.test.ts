@@ -39,19 +39,11 @@ const FRESH_TELEMETRY = {
   usage: false,
   linkAnalyticsToAccount: false,
   aiMetadata: false,
+  channelNotice: null,
 };
 
 /** A telemetry block as it stands for someone who answered "no" to everything. */
-const OPTED_OUT = {
-  userHasDecided: true,
-  install: false,
-  heartbeat: false,
-  errorReporting: false,
-  lastPromptedVersion: '0.57.0',
-  usage: false,
-  linkAnalyticsToAccount: false,
-  aiMetadata: false,
-};
+const OPTED_OUT = { ...FRESH_TELEMETRY, userHasDecided: true, lastPromptedVersion: '0.57.0' };
 
 describe('salvageTelemetryDecision', () => {
   it('carries an explicit opt-out back verbatim', () => {
@@ -115,6 +107,7 @@ describe('salvageTelemetryDecision', () => {
       usage: false,
       linkAnalyticsToAccount: false,
       aiMetadata: false,
+      channelNotice: null,
     });
   });
 

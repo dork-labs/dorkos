@@ -27,7 +27,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import type { Session } from '@dorkos/shared/types';
 import type { Transport } from '@dorkos/shared/transport';
 import type {
-  InterruptReceipt,
+  InterruptSessionResponse,
   MessageDisposition,
   PackageCommandRetryInput,
   QueuedMessage,
@@ -92,9 +92,7 @@ const unacceptedCreates = new Set<string>();
  * cannot tell apart from here". It can now: see `stop-copy.ts` for what each of
  * the five endings says and whether the button comes back.
  */
-export interface StopOutcome {
-  /** Which of the five endings the stop reached, and on which runtime. */
-  receipt: InterruptReceipt;
+export interface StopOutcome extends Omit<InterruptSessionResponse, 'cancelledQueued'> {
   /** Queued messages the server removed, head first — restore these to the composer. */
   cancelled: QueuedMessage[];
 }
@@ -882,8 +880,8 @@ export function useSessionSubmit({
       };
     }
     try {
-      const { receipt, cancelledQueued } = await transport.interruptSession(sessionId);
-      return { receipt, cancelled: cancelledQueued ?? [] };
+      const { cancelledQueued, ...result } = await transport.interruptSession(sessionId);
+      return { ...result, cancelled: cancelledQueued ?? [] };
     } catch {
       return {
         receipt: { outcome: 'failed', reason: 'delivery-failed', runtime: 'unknown' },

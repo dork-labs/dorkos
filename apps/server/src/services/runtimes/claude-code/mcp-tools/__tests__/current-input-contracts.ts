@@ -70,9 +70,10 @@ export function registerCurrentInputContractTests({ payloadOf }: McpContractHarn
         // tools (C9b-8), two of them in session only; none has a default.
         // +1 each for `session_start` (C9b-9); it has no default.
         // +1 each for `accounts_usage_breakdown` (DOR-3590); it has no default.
-        relevant: 177,
-        ordinary: 165,
-        inSession: 164,
+        // The Codex Home skill reader is in-session only and has no default.
+        relevant: 178,
+        ordinary: 166,
+        inSession: 165,
         external: 130,
         private: 12,
         defaultNodes: 38,

@@ -13,6 +13,7 @@
  */
 import type { ProblemCode } from '@dorkos/shared/problem';
 import type { ManagedConnectorCloudErrorCode } from '../../core/auth/cloud-link-client.js';
+import type { ConnectorAgentAllowanceErrorCode } from '../access/agent-allowances.js';
 import type { ConnectorGrantExclusionErrorCode } from '../access/grant-exclusions.js';
 import type { ConnectorAgentRequestError } from '../agent-request-service.js';
 import type { ConnectorSubscriptionError } from '../events/subscription-store.js';
@@ -208,6 +209,16 @@ export const GRANT_EXCLUSION_PROBLEM: Record<ConnectorGrantExclusionErrorCode, C
   agent_not_found: AGENT_GONE,
 };
 
+/** A person's yes for one agent to change things in one app unasked (DOR-5645). */
+export const AGENT_ALLOWANCE_PROBLEM: Record<ConnectorAgentAllowanceErrorCode, ConnectorProblem> = {
+  connection_not_found: CONNECTION_GONE,
+  agent_not_found: AGENT_GONE,
+  app_not_supported: {
+    code: 'app_not_supported',
+    detail: 'Agents always ask before changing things in this app.',
+  },
+};
+
 /** Saving which agents may use what. */
 export const RECONCILIATION_PROBLEM: Record<ConnectorReconciliationErrorCode, ConnectorProblem> = {
   connection_not_found: CONNECTION_GONE,
@@ -271,6 +282,19 @@ export const AGENT_REQUESTS_OFF: ConnectorProblem = {
 /** The tool code {@link AGENT_REQUESTS_OFF} is thrown with. */
 export const AGENT_REQUESTS_OFF_TOOL_CODE = 'CONNECTION_AGENT_REQUESTS_OFF';
 
+/**
+ * A write that only lowers a connection's power, from a network device that
+ * doesn't prove the owner: one they did not let run agents (DOR-4977). The
+ * hand routes say the same sentence (`routes/network-owner-lowers.ts`).
+ */
+export const NOT_FROM_THIS_DEVICE: ConnectorProblem = {
+  code: 'not_from_network',
+  detail: 'Do this at this computer, or on a device you let run agents.',
+};
+
+/** The tool code {@link NOT_FROM_THIS_DEVICE} is thrown with. */
+export const NOT_FROM_THIS_DEVICE_TOOL_CODE = 'CONNECTION_NOT_FROM_THIS_DEVICE';
+
 /** The tool code a lifecycle refusal is thrown with. */
 export function lifecycleToolCode(code: ConnectorLifecycleError['code']): string {
   return `CONNECTION_LIFECYCLE_${code.toUpperCase()}`;
@@ -290,6 +314,7 @@ const REFUSAL_FAMILIES = {
   AGENT_REQUEST: AGENT_REQUEST_PROBLEM,
   SUBSCRIPTION: SUBSCRIPTION_PROBLEM,
   EXCLUSION: GRANT_EXCLUSION_PROBLEM,
+  ALLOWANCE: AGENT_ALLOWANCE_PROBLEM,
   RECONCILIATION: RECONCILIATION_PROBLEM,
   SIGN_IN: AUTHENTICATION_FLOW_PROBLEM,
   USAGE: ACCESS_QUERY_PROBLEM,
@@ -333,4 +358,5 @@ export const CONNECTION_OWNER_TOOL_REFUSALS: Readonly<Record<string, ConnectorPr
   ]),
   CONNECTION_REQUEST_FAILED,
   [AGENT_REQUESTS_OFF_TOOL_CODE]: AGENT_REQUESTS_OFF,
+  [NOT_FROM_THIS_DEVICE_TOOL_CODE]: NOT_FROM_THIS_DEVICE,
 };

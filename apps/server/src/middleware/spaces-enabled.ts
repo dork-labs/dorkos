@@ -188,8 +188,8 @@ export function gateRemoteCommunities<E extends SpaceGateEnv>(
 }
 
 /**
- * Gate for `/api/cloud/communities`: with spaces off only `GET /sign-in` answers, and only about
- * the official space's server. Starting, hosting and moving spaces stay off.
+ * Gate for `/api/cloud/communities`: with spaces off only `GET /sign-in-hosts` answers, and
+ * only about the official space's server. Starting, hosting and moving spaces stay off.
  *
  * @param access - The official-space answer, read per request.
  */
@@ -198,7 +198,7 @@ export function gateCloudCommunities<E extends SpaceGateEnv>(
 ): MiddlewareHandler<E> {
   return spaceGate(
     (method, segments) =>
-      method === 'GET' && segments.length === 1 && segments[0] === 'sign-in'
+      method === 'GET' && segments.length === 1 && segments[0] === 'sign-in-hosts'
         ? 'official-only'
         : null,
     access

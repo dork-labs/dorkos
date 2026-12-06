@@ -48,27 +48,84 @@ export function agentLaunchCapMessage(): string {
   );
 }
 
-/** One entry per capped launch whose turn has not settled yet. */
-const liveCappedLaunches = new Set<symbol>();
+/** One entry per held start or unsettled capped launch. */
+const cappedSlots = new Set<LaunchReservation>();
+
+interface LaunchOwner {
+  sessionId: string;
+  runId?: string;
+}
+
+/** A local hold that only the approved chat's attempt can take into dispatch. */
+export interface LaunchReservation {
+  heldFor(owner: LaunchOwner): boolean;
+  bindFirstRun(owner: { sessionId: string; runId: string }): boolean;
+  cancel(): void;
+  adopt(owner: LaunchOwner): (() => void) | undefined;
+}
 
 /**
- * Take one slot under the cap for a launch whose turn has not settled. Taken
- * before any await by the caller, so two launches racing for the last slot
- * cannot both get it.
+ * Reserve one slot before any await. The holder can cancel or pass it once
+ * to the same chat's launch. If the run was already assigned, it must match.
  *
- * @returns Let the slot go: once the turn settled, or the launch came to nothing.
+ * @param owner - The original chat and its run, when already assigned.
+ * @returns The holder of the slot, or undefined when capacity is full.
  */
-export function claimCappedLaunch(): () => void {
-  const slot = Symbol('capped-launch');
-  liveCappedLaunches.add(slot);
-  return () => {
-    liveCappedLaunches.delete(slot);
+export function reserveCappedLaunch({
+  sessionId,
+  runId: firstRun,
+}: LaunchOwner): LaunchReservation | undefined {
+  if (isAgentLaunchCapFull()) return undefined;
+  let held = true;
+  let runId = firstRun;
+  const release = () => {
+    cappedSlots.delete(reservation);
   };
+  const reservation = Object.freeze({
+    heldFor(owner: LaunchOwner) {
+      return held && owner.sessionId === sessionId && owner.runId === runId;
+    },
+    bindFirstRun(owner: { sessionId: string; runId: string }) {
+      if (!held || owner.sessionId !== sessionId || runId !== undefined) return false;
+      runId = owner.runId;
+      return true;
+    },
+    cancel() {
+      if (!held) return;
+      held = false;
+      release();
+    },
+    adopt(owner: LaunchOwner) {
+      if (!held || owner.sessionId !== sessionId) return undefined;
+      if (runId !== undefined && owner.runId !== runId) return undefined;
+      held = false;
+      return release;
+    },
+  });
+  cappedSlots.add(reservation);
+  return reservation;
+}
+
+/** Whether this capacity owner still holds the exact chat and attempt's slot. */
+export function holdsCappedLaunch(reservation: LaunchReservation, owner: LaunchOwner) {
+  return cappedSlots.has(reservation) && reservation.heldFor(owner);
+}
+
+/** Take the exact held slot into dispatch, or acquire the ordinary caller's own slot. */
+export function adoptCappedLaunch(owner: LaunchOwner, reservation?: LaunchReservation) {
+  if (reservation && !holdsCappedLaunch(reservation, owner)) return undefined;
+  return (reservation ?? reserveCappedLaunch(owner))?.adopt(owner);
 }
 
 /**
  * Whether every slot under {@link agentLaunchMaxLive} is taken right now.
  */
 export function isAgentLaunchCapFull(): boolean {
-  return liveCappedLaunches.size >= agentLaunchMaxLive();
+  return cappedSlots.size >= agentLaunchMaxLive();
+}
+
+/** The local prepared attempt's held slot and final owner check. */
+export interface PreparedLaunch {
+  reservation: LaunchReservation;
+  ownerIsCurrent(): boolean;
 }

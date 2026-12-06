@@ -11,7 +11,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { eq, sessionBirthAllocations, sessionMessageQueue, sessionMetadata } from '@dorkos/db';
-import { MACHINE_FULL_NOTE } from '../../session/chat-messages/sending/chat-turn-hand-over.js';
+import { MACHINE_FULL_NOTE } from '../../conversations/chat-messages/sending/chat-turn-hand-over.js';
 import { uninstallRunRecord } from '../index.js';
 import {
   AGENT,

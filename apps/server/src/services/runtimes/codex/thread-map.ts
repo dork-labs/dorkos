@@ -145,6 +145,23 @@ export class CodexThreadMap {
     return this.get(sessionId)?.threadId;
   }
 
+  /** Save a newly started thread with current metadata, or replace only the one it supersedes. */
+  onThreadBound(sessionId: string, cwd: string, session: () => Session | null) {
+    return (threadId: string, replaces?: string): void => {
+      if (replaces !== undefined) {
+        this.replaceThreadId(sessionId, replaces, threadId);
+        return;
+      }
+      const tracked = session();
+      this.setThreadId(
+        sessionId,
+        threadId,
+        cwd,
+        tracked ? codexThreadMetadata(tracked) : undefined
+      );
+    };
+  }
+
   /**
    * Bind a Codex thread to a DorkOS session.
    *

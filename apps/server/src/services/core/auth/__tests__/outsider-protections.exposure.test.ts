@@ -102,7 +102,7 @@ describe('exposure stays behind an owner login, whatever power the agents have',
       gateAccessFor({
         headers: { host: '192.168.1.20:4243' },
         peerAddress: '192.168.1.31',
-        ingress: 'wifi',
+        ingress: 'lan',
       })
     ).toBe('credential');
     expect(

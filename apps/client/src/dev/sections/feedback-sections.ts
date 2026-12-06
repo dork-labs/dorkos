@@ -24,6 +24,8 @@ export const FEEDBACK_SECTIONS: PlaygroundSection[] = [
       'recovery',
       'waiting',
       'main sign-in',
+      'toast',
+      'same login',
     ],
   },
   // FeedbackShowcases

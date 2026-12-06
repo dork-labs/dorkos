@@ -472,53 +472,56 @@ export async function runSuite(cases: EvalCase[], opts: RunSuiteOptions): Promis
   });
 
   const results: EvalResult[] = [];
-  for (const evalCase of cases) {
-    // Before the budget check: a case that cannot run on this tier was never a
-    // spend question, and reporting it as "skipped over budget" would say the
-    // run ran out of money rather than that the tiers do not match.
-    if (tierMismatch(evalCase, opts.tier)) {
-      results.push(skippedResult(evalCase, opts.tier, 'skipped-wrong-tier'));
-      continue;
+  try {
+    for (const evalCase of cases) {
+      // Before the budget check: a case that cannot run on this tier was never a
+      // spend question, and reporting it as "skipped over budget" would say the
+      // run ran out of money rather than that the tiers do not match.
+      if (tierMismatch(evalCase, opts.tier)) {
+        results.push(skippedResult(evalCase, opts.tier, 'skipped-wrong-tier'));
+        continue;
+      }
+      // Checked after the tier and before the budget, for the same reason: a case
+      // written about another runtime was never a spend question either.
+      if (runtimeMismatch(evalCase, runtime)) {
+        results.push(skippedResult(evalCase, opts.tier, 'skipped-wrong-runtime'));
+        continue;
+      }
+      if (tracker.isOverRunBudget()) {
+        results.push(skippedResult(evalCase, opts.tier, 'skipped-over-budget'));
+        continue;
+      }
+      // Test-mode boots in-process and never consults a launcher.
+      const launcher =
+        opts.tier === 'test-mode'
+          ? undefined
+          : await launchers.forCase({ preferDocker: evalCase.preferDocker ?? false });
+      // A turn that timed out before any oracle ran is infrastructure, not a
+      // verdict, and it gets exactly one more attempt (`runner/retry.ts`). The
+      // budget guard is the retry's brake: a second attempt spends again.
+      results.push(
+        await runWithInfrastructureRetry(
+          (attemptNumber) =>
+            runEval(evalCase, {
+              tier: opts.tier,
+              runId,
+              runDir,
+              tracker,
+              timeoutMs: opts.timeoutMs,
+              model,
+              ...(runtime ? { runtime } : {}),
+              ...(provider ? { provider } : {}),
+              ...(openCodeBinaryPath ? { openCodeBinaryPath } : {}),
+              transcriptName: transcriptNameForAttempt(evalCase.id, attemptNumber),
+              ...(launcher ? { launcher } : {}),
+              ...(credential ? { credential } : {}),
+            }),
+          { canRetry: () => !tracker.isOverRunBudget() }
+        )
+      );
     }
-    // Checked after the tier and before the budget, for the same reason: a case
-    // written about another runtime was never a spend question either.
-    if (runtimeMismatch(evalCase, runtime)) {
-      results.push(skippedResult(evalCase, opts.tier, 'skipped-wrong-runtime'));
-      continue;
-    }
-    if (tracker.isOverRunBudget()) {
-      results.push(skippedResult(evalCase, opts.tier, 'skipped-over-budget'));
-      continue;
-    }
-    // `test-mode` boots in-process and never consults a launcher; only the
-    // credentialed tiers do, so skip the probe entirely for structural runs.
-    const launcher =
-      opts.tier === 'test-mode'
-        ? undefined
-        : await launchers.forCase({ preferDocker: evalCase.preferDocker ?? false });
-    // A turn that timed out before any oracle ran is infrastructure, not a
-    // verdict, and it gets exactly one more attempt (`runner/retry.ts`). The
-    // budget guard is the retry's brake: a second attempt spends again.
-    results.push(
-      await runWithInfrastructureRetry(
-        (attemptNumber) =>
-          runEval(evalCase, {
-            tier: opts.tier,
-            runId,
-            runDir,
-            tracker,
-            timeoutMs: opts.timeoutMs,
-            model,
-            ...(runtime ? { runtime } : {}),
-            ...(provider ? { provider } : {}),
-            ...(openCodeBinaryPath ? { openCodeBinaryPath } : {}),
-            transcriptName: transcriptNameForAttempt(evalCase.id, attemptNumber),
-            ...(launcher ? { launcher } : {}),
-            ...(credential ? { credential } : {}),
-          }),
-        { canRetry: () => !tracker.isOverRunBudget() }
-      )
-    );
+  } finally {
+    launchers.close();
   }
 
   const summary: RunSummary = {

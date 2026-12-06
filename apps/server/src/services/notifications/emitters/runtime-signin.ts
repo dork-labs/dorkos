@@ -3,7 +3,7 @@
  * that the current process cannot resolve, without claiming the account works.
  * @module services/notifications/emitters/runtime-signin
  */
-import { isSigninFailing, setRuntimeSigninSink } from '../../observability/index.js';
+import { isSigninFailing, setRuntimeSigninSink } from '../../telemetry/index.js';
 import path from 'node:path';
 import { configManager } from '../../core/config-manager.js';
 import { signinTarget } from '@dorkos/shared/notification-schemas';
@@ -11,13 +11,23 @@ import { logger } from '../../../lib/logger.js';
 import { notify, resolveStanding, unresolvedStanding } from '../notification-service.js';
 import { armEscalation } from '../escalation-service.js';
 
+/** What else happens when a sign-in works again. */
+export interface RuntimeSigninWatchOptions {
+  /**
+   * Called once the signed-out row is cleared: startup passes the run record's
+   * wake, so the runs waiting for an account look again now (DOR-3115).
+   */
+  onSignedInAgain?: () => void;
+}
+
 /**
  * Say something when a runtime's sign-in stops working, and stop saying it when
  * it works again — and, first, close the rows a restart orphaned.
  *
+ * @param opts - What else to do when a sign-in works again.
  * @returns An unsubscribe function, matching the other emitters here.
  */
-export function watchRuntimeSigninFailures(): () => void {
+export function watchRuntimeSigninFailures(opts: RuntimeSigninWatchOptions = {}): () => void {
   // Read the orphans BEFORE the sink exists, so the list cannot contain a raise
   // this process made: `noteSigninFailure` returns early while no sink is
   // installed, which is the same reason nothing is claimed before boot wires
@@ -47,6 +57,13 @@ export function watchRuntimeSigninFailures(): () => void {
       { runtime, since, ...account, clearedAt: new Date().toISOString() },
       { outcome: 'cleared' }
     );
+    // After the row is cleared, and on its own: a wake that throws must not
+    // leave "signed out" standing once the account is back.
+    try {
+      opts.onSignedInAgain?.();
+    } catch (err) {
+      logger.warn('[Runtimes] Could not wake the runs waiting for an account', { err });
+    }
   });
 
   void retireOrphanedEpisodes(orphaned);

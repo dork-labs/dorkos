@@ -60,7 +60,7 @@ import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import { namedRouteAction, type GateMember } from '../services/core/member-checks/member-gate.js';
 import { getRoomService } from '../services/rooms/index.js';
 import type { SearchAnswerer, SearchScope } from '../services/search/index.js';
-import { readableSessionIds } from '../services/audit/session-visibility.js';
+import { readableSessionIds } from '../services/record/audit/session-visibility.js';
 import { readerOfRequest } from './audit-reader.js';
 import { resolveCallerViewer } from './room-caller.js';
 import { sendRoomError } from './room-error-response.js';

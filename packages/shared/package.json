@@ -37,6 +37,10 @@
       "types": "./src/connector-exclusion-schemas.ts",
       "default": "./dist/connector-exclusion-schemas.js"
     },
+    "./connector-agent-allowance-schemas": {
+      "types": "./src/connector-agent-allowance-schemas.ts",
+      "default": "./dist/connector-agent-allowance-schemas.js"
+    },
     "./mini-app-access-schemas": {
       "types": "./src/mini-app-access-schemas.ts",
       "default": "./dist/mini-app-access-schemas.js"
@@ -200,6 +204,18 @@
     "./telemetry-events": {
       "types": "./src/telemetry-events.ts",
       "default": "./dist/telemetry-events.js"
+    },
+    "./telemetry-payloads": {
+      "types": "./src/telemetry-payloads.ts",
+      "default": "./dist/telemetry-payloads.js"
+    },
+    "./telemetry-registry": {
+      "types": "./src/telemetry-registry.ts",
+      "default": "./dist/telemetry-registry.js"
+    },
+    "./heartbeat-telemetry": {
+      "types": "./src/heartbeat-telemetry.ts",
+      "default": "./dist/heartbeat-telemetry.js"
     },
     "./install-ref": {
       "types": "./src/install-ref.ts",
@@ -465,6 +481,10 @@
       "types": "./src/move-sizes.ts",
       "default": "./dist/move-sizes.js"
     },
+    "./device-name": {
+      "types": "./src/device-name.ts",
+      "default": "./dist/device-name.js"
+    },
     "./onboarding-schemas": {
       "types": "./src/onboarding-schemas.ts",
       "default": "./dist/onboarding-schemas.js"
@@ -536,6 +556,10 @@
     "./wire/read-answers": {
       "types": "./src/wire/read-answers.ts",
       "default": "./dist/wire/read-answers.js"
+    },
+    "./wire/agents": {
+      "types": "./src/wire/agents.ts",
+      "default": "./dist/wire/agents.js"
     },
     "./session-relay-link": {
       "types": "./src/session-relay-link.ts",
@@ -709,6 +733,7 @@
       "types": "./src/search-schemas.ts",
       "default": "./dist/search-schemas.js"
     },
+    "./windows-owner": "./src/windows-owner/index.mjs",
     "./process-liveness": {
       "types": "./src/process-liveness.ts",
       "default": "./dist/process-liveness.js"

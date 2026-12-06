@@ -7,6 +7,7 @@
  *
  * @module services/core/capabilities/__tests__/capability-conformance-samples
  */
+import { conformanceStartInputs } from './capability-conformance-starts.js';
 import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
 
 /**
@@ -141,8 +142,7 @@ export function conformanceSampleInputs(
     'runtimes.probe_account_usage': { account: 'default' },
     'runtimes.read_account_usage_breakdown': { account: 'default' },
     'agents.create_agent': { name: 'conformance-agent' },
-    // `session_start` (C9b): with nothing wired to reach, it answers that.
-    'chat.start_spin_off': { prompt: 'Conformance', cwd: fixture.sandboxCwd },
+    ...conformanceStartInputs(fixture.sandboxCwd),
     // The mini app builder tools (C9b): with no extension manager, each answers that.
     'extensions.create_extension': { name: 'conformance-card' },
     'extensions.test_extension': { id: 'conformance-card' },
@@ -332,6 +332,17 @@ export function conformanceSampleInputs(
     'connectors.leave_agent_out': { connectionId: 'conformance-connection', agentId: 'agent-a' },
     'connectors.list_usage': {},
     'connectors.let_agent_back_in': { connectionId: 'conformance-connection', agentId: 'agent-a' },
+    'connectors.list_agent_allowances': { connectionId: 'conformance-connection' },
+    'connectors.allow_agent_writes': {
+      connectionId: 'conformance-connection',
+      agentId: 'agent-a',
+      scope: 'linear-issues',
+      teams: ['team-a'],
+    },
+    'connectors.stop_agent_allowance': {
+      connectionId: 'conformance-connection',
+      agentId: 'agent-a',
+    },
     'connectors.answer_agent_request': { requestId: 'conformance-request', decision: 'denied' },
     'connectors.start_agent_request_sign_in': {
       requestId: 'conformance-request',

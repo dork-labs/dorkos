@@ -142,7 +142,7 @@ export function BrowserViewer({ chatId, connectionId, tabId, visible }: BrowserV
             value:
               code === 'person_only' || code === 'owner_only'
                 ? 'owner-only'
-                : code === 'operator_only' || code === 'not_from_wifi'
+                : code === 'operator_only' || code === 'not_from_network'
                   ? 'local-only'
                   : 'unavailable',
           });

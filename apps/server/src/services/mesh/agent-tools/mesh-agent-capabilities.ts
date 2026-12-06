@@ -24,9 +24,8 @@
  * - **Where they run.** Everywhere: Mesh has no switch, so nothing is
  *   required. With no registry (a failed start) each answers that the agent
  *   directory is off, as the external server's copy always did.
- * - **Who is offered them.** Claude Code's in-session server and the external
- *   `/mcp` server; the loopback listener hides them from Codex, OpenCode and
- *   Doe ({@link MESH_AGENT_TOOL_NAMES}) until C12i.
+ * - **Who is offered them.** All four chat runtimes and the external MCP server,
+ *   each subject to its existing permissions.
  *
  * @module services/mesh/agent-tools/mesh-agent-capabilities
  */
@@ -39,6 +38,7 @@ import {
   type CapabilityDomain,
 } from '../../core/capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../../core/capabilities/registry.js';
+import { MESH_AGENT_TOOL_NAMES } from '../../core/tool-names/tool-names.js';
 import type { PageCaller } from '../../../lib/paging/caller-reader-key.js';
 import {
   createMeshDenyHandler,
@@ -52,17 +52,7 @@ import {
 } from './mesh-tools.js';
 import * as W from './mesh-tool-words.js';
 
-/** The eight tools' MCP names, which the loopback listener hides until C12i. */
-export const MESH_AGENT_TOOL_NAMES = [
-  'mesh_discover',
-  'mesh_register',
-  'mesh_list',
-  'mesh_deny',
-  'mesh_unregister',
-  'mesh_status',
-  'mesh_inspect',
-  'mesh_query_topology',
-] as const;
+export { MESH_AGENT_TOOL_NAMES };
 
 type MeshToolName = (typeof MESH_AGENT_TOOL_NAMES)[number];
 

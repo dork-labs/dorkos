@@ -1,15 +1,31 @@
+import { randomUUID } from 'node:crypto';
 import { mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { AgentRegistryPort } from '@dorkos/shared/agent-runtime';
+import { MeshCore } from '@dorkos/mesh';
+import type { StreamEvent } from '@dorkos/shared/types';
+import {
+  initCapabilityTierGate,
+  resetCapabilityTierGate,
+} from '../../../core/capabilities/tier-enforcement.js';
 import { noopLogger } from '@dorkos/shared/logger';
+import type { PermissionConfigInput } from '@dorkos/shared/permissions';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { describeApprovalCapability } from '../../../../startup/describe-approval-capability.js';
 import { registerClaudeCodeFacts } from '../../../../startup/register-claude-code-facts.js';
 import { agentToolsServer } from '../../../../startup/agent-tool-reach/agent-tools-port.js';
-import { LOOPBACK_HIDDEN_TOOL_NAMES } from '../../../../startup/agent-tool-reach/loopback-hidden-tools.js';
+import { loopbackHiddenToolNames } from '../../../../startup/agent-tool-reach/loopback-hidden-tools.js';
 import { loopbackHold } from '../../../../startup/agent-tool-reach/loopback-hold.js';
+import { createMeshToolReach } from '../../../../startup/agent-tool-reach/mesh-tool-reach.js';
+import {
+  createTaskToolReach,
+  scheduleHistoryTurns,
+} from '../../../../startup/agent-tool-reach/task-tool-reach.js';
+import { setTasksEnabled } from '../../../tasks/task-state.js';
+import { TaskStore } from '../../../tasks/task-store.js';
+import { offeredAgentToolsReader } from '../../../../startup/agent-tool-reach/offered-agent-tools-reader.js';
 import { ApprovalService } from '../../../core/approvals/index.js';
 import {
   initAgentIdentityService,
@@ -20,25 +36,49 @@ import {
   registerTestHomes,
 } from '../../../core/agent-identity/__tests__/agent-home-fixture.js';
 import { initConfigManager } from '../../../core/config-manager.js';
+import { initPermissionGate, resetPermissionGate } from '../../../core/capabilities/index.js';
+import { permissionActions } from '../../../core/permissions/index.js';
+import { TraceStore } from '../../../relay/trace-store.js';
+import { resolveToolVisibilityFor } from '../../shared/permission-tool-filter.js';
+import { agentRuntimeCallerFacts } from '../agent-runtime-server.js';
 import { composeDorkOsCapabilityRegistry } from '../../../core/self-description/dorkos-registry.js';
-import type { ConnectorRuntime } from '../../../core/connections-lease/index.js';
+import type {
+  ConnectorRuntime,
+  ServerPrincipalProof,
+} from '../../../core/connections-lease/index.js';
 import { CanonicalConnectorRuntimeAuthorityResolver } from '../../../connectors/principal/runtime-authority-resolver.js';
 import { ConnectorRuntimePrincipalService } from '../../../connectors/principal/runtime-principal-service.js';
 import { ConnectorThreadKeyRegistry } from '../../../connectors/principal/thread-keys.js';
 import { installRunRecord, uninstallRunRecord } from '../../../runs/index.js';
 import { createRunBindings } from '../../../runs/run-bindings.js';
-import { connectorRuntimeHeaders } from '../../connector-tools.js';
+import { connectorInjectionForTurn } from '../../connectors/open-connector-turn.js';
 import { AgentIdentitySnapshotPrincipalPort } from '../agent-identity-snapshots.js';
 import { startConnectorRuntimeMcpListener } from '../listener.js';
+import { relayMessagingWitness } from './relay-messaging-witness.fixture.js';
+import { registerWitnessAgents, WITNESS_AGENT_ID } from './agent-directory-witness.fixture.js';
 
-const AGENT_ID = '01HZY8X3K7Q4M2N6P9R5T1V0WB';
+export { WITNESS_AGENT_ID };
 const BOOT_EPOCH = '01HZY8X3K7Q4M2N6P9R5T1V0WC';
-const CHAT_ID = 'a4da7d0a-5432-4e95-85b4-0eb4d09ecdaa';
+
+/** Synthetic delivery identifiers shared by the witness and its assertions. */
+export const WITNESS_DELIVERY = { messageId: 'message-1', traceId: 'delivery-1' } as const;
 
 /** One real, locally owned run and registry, using no model or runtime subprocess. */
-export async function nativeToolsWitness(runtime: ConnectorRuntime) {
+export async function nativeToolsWitness(
+  runtime: ConnectorRuntime,
+  relay:
+    | 'running'
+    | 'off'
+    | 'trace-blocked'
+    | 'chat-off'
+    | 'actions-blocked'
+    | 'initiation-refused' = 'running',
+  options: { unattended?: boolean; schedules?: boolean } = {}
+) {
   const home = await realpath(await mkdtemp(path.join(tmpdir(), 'native-tools-witness-')));
+  const chatId = randomUUID();
   const db = createTestDb();
+  const mesh = new MeshCore({ db, defaultScanRoot: home, logger: noopLogger });
   const abort = new AbortController();
   let closeListener: (() => Promise<void>) | undefined;
   const dispose = async () => {
@@ -48,7 +88,11 @@ export async function nativeToolsWitness(runtime: ConnectorRuntime) {
     } finally {
       uninstallRunRecord();
       resetAgentIdentityService();
+      resetCapabilityTierGate();
+      resetPermissionGate();
+      setTasksEnabled(false);
       clearTestHomes();
+      mesh.close();
       db.$client.close();
       await rm(home, { recursive: true, force: true });
     }
@@ -57,22 +101,71 @@ export async function nativeToolsWitness(runtime: ConnectorRuntime) {
     registerClaudeCodeFacts();
     registerTestHomes([home]);
     initConfigManager(path.join(home, 'test-config'));
+    await registerWitnessAgents(mesh, home, runtime);
     const identityService = initAgentIdentityService(db);
     await identityService.mint({ agentPath: home, displayName: 'Witness agent' });
-    const registry = composeDorkOsCapabilityRegistry({ logger: noopLogger });
-    const agent = { id: AGENT_ID, name: 'witness', displayName: 'Witness agent' };
-    const mesh: AgentRegistryPort = {
-      getByPath: (cwd: string) => (cwd === home ? agent : undefined),
-      listWithPaths: () => [{ ...agent, projectPath: home }],
-      updateLastSeen: () => {},
+    const traceStore = new TraceStore(db);
+    traceStore.insertSpan({
+      ...WITNESS_DELIVERY,
+      subject: 'relay.agent.fixture-only-subject',
+      status: 'failed',
+      error: 'fixture-only-error',
+    });
+    const messaging = await relayMessagingWitness(
+      home,
+      WITNESS_AGENT_ID,
+      relay !== 'initiation-refused'
+    );
+    setTasksEnabled(options.schedules !== false);
+    const taskStore = new TaskStore(db);
+    const registry = composeDorkOsCapabilityRegistry({
+      logger: noopLogger,
+      ...scheduleHistoryTurns({ resolveToolTurn: (proof) => service.resolveToolTurn(proof) }),
+      operatorDeps: {
+        transcriptReader: { listSessions: async () => [] },
+        defaultCwd: home,
+        dorkHome: path.join(home, 'test-config'),
+        taskStore,
+        tasksReach: createTaskToolReach(),
+        meshCore: mesh,
+        meshReach: createMeshToolReach(),
+        traceStore,
+        ...messaging.deps,
+      },
+      runningServices: () =>
+        new Set(
+          relay === 'off' ? [] : relay === 'chat-off' ? ['relay'] : ['relay', 'chat-connections']
+        ),
+    });
+    const actions: PermissionConfigInput['defaults']['actions'] = {
+      tasks_delete: 'ask',
+      mesh_unregister: 'ask',
     };
+    if (relay === 'trace-blocked') actions.relay_get_trace = 'blocked';
+    if (relay === 'actions-blocked') {
+      actions.relay_notify_user = 'blocked';
+      actions.relay_disable_adapter = 'blocked';
+      actions.binding_create = 'blocked';
+      actions.tasks_delete = 'blocked';
+      actions.mesh_list = 'blocked';
+    }
+    initPermissionGate({
+      readConfig: () => ({
+        preset: 'trusted',
+        defaults: {
+          areas: {},
+          actions,
+        },
+      }),
+      listActions: () => permissionActions(registry),
+    });
     const store = installRunRecord(db, { epoch: BOOT_EPOCH, ownerHolds: () => true });
     const run = store.create({
-      chatKey: CHAT_ID,
+      chatKey: chatId,
       status: 'running',
       openedBy: 'caller',
       origin: null,
-      agentId: AGENT_ID,
+      agentId: WITNESS_AGENT_ID,
       runtime,
     });
     const threadKeys = new ConnectorThreadKeyRegistry();
@@ -96,11 +189,12 @@ export async function nativeToolsWitness(runtime: ConnectorRuntime) {
         if (!runBindings.link(fact)) throw new Error('The witness did not link to its live run');
       },
     });
-    const session = { cwd: home, sdkSessionId: CHAT_ID, eventQueue: [] };
+    const eventQueue: StreamEvent[] = [];
+    const session = { cwd: home, sdkSessionId: chatId, eventQueue };
     const binding = await principals.openTurn(
       {
         runtime,
-        canonicalSessionId: CHAT_ID,
+        canonicalSessionId: chatId,
         agentPath: home,
         canonicalCwd: home,
         signal: abort.signal,
@@ -111,18 +205,38 @@ export async function nativeToolsWitness(runtime: ConnectorRuntime) {
           effectiveMode: 'default',
           chosenMode: 'default',
           neverAsks: false,
-          unattended: false,
+          unattended: options.unattended === true,
           session,
           signal: abort.signal,
         }),
       }
     );
-    const approvals = new ApprovalService(db);
-    const hold = loopbackHold(principals, approvals);
-    const hidden = new Set(LOOPBACK_HIDDEN_TOOL_NAMES);
+    const approvals = new ApprovalService(db, {
+      describeCapability: (capabilityId) => describeApprovalCapability(registry, capabilityId),
+    });
+    initCapabilityTierGate({ approvals });
+    const hold = loopbackHold(principals, approvals, (p) => service.isPrincipalCurrent(p));
+    const runtimeHidden = new Set(loopbackHiddenToolNames(runtime));
+    const agentServerFactory = async (principal: ServerPrincipalProof) => {
+      const identity = await principals.identityFor(principal);
+      if (!identity) return null;
+      const visibility = await resolveToolVisibilityFor(
+        identity.agentPath,
+        { inactive: Boolean(identity.inactive) },
+        agentRuntimeCallerFacts(principal, identity)
+      );
+      return agentToolsServer(
+        { db, registry, hold },
+        principal,
+        identity,
+        new Set([...visibility.hiddenToolNames, ...runtimeHidden]),
+        runtimeHidden
+      );
+    };
     const listener = await startConnectorRuntimeMcpListener({
       principals,
       port: 0,
+      onAgentToolsListed: (bearer) => threadKeys.noteToolsListed(bearer),
       // No external connected apps in this fixture. Doe still discovers the
       // separate protocol server, whose empty tool list is a real response.
       serverFactory: () => {
@@ -133,18 +247,14 @@ export async function nativeToolsWitness(runtime: ConnectorRuntime) {
         server.server.setRequestHandler(ListToolsRequestSchema, () => ({ tools: [] }));
         return server;
       },
-      agentServerFactory: async (principal) => {
-        const identity = await principals.identityFor(principal);
-        if (!identity) return null;
-        return agentToolsServer({ db, registry, hold }, principal, identity, hidden, hidden);
-      },
+      agentServerFactory,
     });
     closeListener = listener.close;
     const thread =
       runtime === 'codex'
         ? threadKeys.mint({
             runtime,
-            canonicalSessionId: CHAT_ID,
+            canonicalSessionId: chatId,
             canonicalCwd: home,
             processKey: 'witness-process',
           })
@@ -152,27 +262,36 @@ export async function nativeToolsWitness(runtime: ConnectorRuntime) {
     if (thread) {
       threadKeys.attach(thread.keyId, {
         bindingId: binding.bindingId,
-        canonicalSessionId: CHAT_ID,
+        canonicalSessionId: chatId,
       });
     }
     return {
       home,
-      chatId: CHAT_ID,
+      chatId,
       signal: abort.signal,
       session,
       approvals,
+      taskStore,
+      deliveries: messaging.deliveries,
+      connectionChanges: messaging.connectionChanges,
+      bindingStore: messaging.bindingStore,
       mesh,
       registry,
       threadKey: thread?.key,
-      injection: {
-        url: listener.url,
-        agentToolsUrl: listener.agentUrl,
-        headers: connectorRuntimeHeaders({
-          bearer: binding.bearer,
-          runtime,
-          canonicalCwd: home,
-        }),
-      },
+      threadListed: () => (thread ? threadKeys.toolListing(thread.keyId)?.listed : undefined),
+      injection: connectorInjectionForTurn(
+        {
+          principals,
+          listenerUrl: listener.url,
+          agentToolsUrl: listener.agentUrl,
+          readOfferedAgentTools: offeredAgentToolsReader(principals, agentServerFactory),
+          isConnectorCapabilityId: () => false,
+        },
+        binding,
+        { runtime, cwd: home, signal: abort.signal }
+      ),
+      /** Read the actual SQLite run, including its terminal fields. */
+      readRun: () => store.get(run.id),
       endRun() {
         store.move(run, 'ended', {
           ending: 'completed',

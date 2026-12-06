@@ -6,17 +6,17 @@ import { rssFeedAlternateTypes, twitterFromOpenGraph } from '@/lib/metadata';
 export const metadata: Metadata = {
   title: 'Marketplace privacy — DorkOS',
   description:
-    'How DorkOS handles install telemetry. Anonymous and opt-in. No PII. Anonymous install IDs. Open source pipeline.',
+    'How DorkOS handles install telemetry. Anonymous, off until you turn it on today. No PII. Anonymous install IDs. Open source pipeline.',
   alternates: { canonical: '/marketplace/privacy', types: rssFeedAlternateTypes },
   openGraph: {
     title: 'Marketplace privacy — DorkOS',
-    description: 'How DorkOS handles install telemetry: anonymous, opt-in, no PII, anonymous IDs.',
+    description: 'How DorkOS handles install telemetry: anonymous, no PII, anonymous IDs.',
     url: '/marketplace/privacy',
     siteName: siteConfig.name,
   },
   twitter: twitterFromOpenGraph({
     title: 'Marketplace privacy — DorkOS',
-    description: 'How DorkOS handles install telemetry: anonymous, opt-in, no PII, anonymous IDs.',
+    description: 'How DorkOS handles install telemetry: anonymous, no PII, anonymous IDs.',
   }),
 };
 
@@ -52,10 +52,26 @@ export default function MarketplacePrivacyPage() {
               </strong>
             </li>
             <li>
-              <strong className="text-charcoal font-semibold">Anonymous and opt-in.</strong> Off
-              until you turn it on, and anonymous when you do, unless you link usage data to your
-              account. DorkOS shows a first-run notice explaining it, and you can turn it back off
-              any time.
+              <strong className="text-charcoal font-semibold">Anonymous, and off today.</strong> It
+              is off until you turn it on, and anonymous when you do, unless you link usage data to
+              your account. DorkOS shows a first-run notice explaining it, and you can turn it back
+              off any time.
+            </li>
+            <li>
+              <strong className="text-charcoal font-semibold">Coming soon.</strong> The Mac app, the
+              Windows alpha, npm and the official Docker image will turn install counts on by
+              default, after telling you first (or asking first, in the EU, EEA, UK and
+              Switzerland). Builds from source stay off. If this install is linked to a DorkOS
+              account, the counts will be linked to it while sharing is on. If your settings already
+              have account linking off (the default today), it stays off, and the card shows it
+              unchecked. This is not in any release yet. The{' '}
+              <Link
+                href="/telemetry#coming-soon"
+                className="text-charcoal hover:text-brand-orange underline"
+              >
+                telemetry page
+              </Link>{' '}
+              has the details.
             </li>
             <li>
               <strong className="text-charcoal font-semibold">Aggregate counts only</strong>{' '}
@@ -72,9 +88,13 @@ export default function MarketplacePrivacyPage() {
           <h2 className="text-charcoal font-mono text-xl font-semibold">What we collect</h2>
           <ul className="text-warm-gray ml-5 list-disc space-y-2 text-base leading-relaxed">
             <li>
-              The package name and the marketplace it came from. For a marketplace package, that is
-              its name in the marketplace. For a package installed from a direct link, the
-              repository or package name is sent as the package name, never the link itself.
+              The package name and the marketplace it came from. For a package from the public
+              marketplaces DorkOS ships with (the DorkOS marketplace and the official Claude plugins
+              marketplace, checked by name and web address), those are sent as written. For any
+              other marketplace, both names are sent as a one-way hash: a scrambled code starting
+              with <span className="font-mono">h:</span>, never the real name. For a package
+              installed from a direct link, the package name is sent the same way, and never the
+              link itself. Someone who already knows a name could check it against this code.
             </li>
             <li>
               For a package installed from a folder on your computer, the placeholder{' '}
@@ -104,8 +124,8 @@ export default function MarketplacePrivacyPage() {
         <div className="space-y-4">
           <h2 className="text-charcoal font-mono text-xl font-semibold">How to turn it off</h2>
           <p className="text-warm-gray text-base leading-relaxed">
-            Install counts are off until you turn them on, and anonymous unless you link usage data
-            to your account. Turn them on or back off any time: run{' '}
+            Today install counts are off until you turn them on, and anonymous unless you link usage
+            data to your account. Turn them on or back off any time: run{' '}
             <span className="text-charcoal font-mono">
               dorkos telemetry enable --channel install
             </span>{' '}
@@ -115,7 +135,8 @@ export default function MarketplacePrivacyPage() {
             </span>
             , or use the Privacy and Data tab in DorkOS settings. Setting the environment variable{' '}
             <span className="text-charcoal font-mono">DO_NOT_TRACK=1</span> keeps install counts and
-            every other telemetry channel off, no matter what the settings say.
+            every other telemetry channel off, no matter what the settings say. That stays true when
+            the coming defaults arrive.
           </p>
         </div>
 

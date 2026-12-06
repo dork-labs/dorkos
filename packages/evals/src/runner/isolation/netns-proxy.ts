@@ -105,15 +105,19 @@ export interface NetnsChannel {
   readonly stdout: Readable;
   /** Diagnostics from the relay itself (a refused in-container connect). */
   readonly stderr: Readable;
-  /** Tear the channel down. Idempotent. */
+  /** Tear the channel down. Idempotent and does not throw. */
   close(): void;
 }
 
 /**
  * Opens a {@link NetnsChannel} to `port` on the loopback of `containerId`.
- * Injectable so the launcher's unit tests drive every path without a daemon.
+ * Observe cancellation while establishing an owned channel. A late channel is closed by the proxy.
  */
-export type OpenNetnsChannel = (containerId: string, port: number) => NetnsChannel;
+export type OpenNetnsChannel = (
+  containerId: string,
+  port: number,
+  signal: AbortSignal
+) => NetnsChannel | Promise<NetnsChannel>;
 
 /**
  * The in-container relay: connect to the server on this container's loopback and
@@ -121,10 +125,13 @@ export type OpenNetnsChannel = (containerId: string, port: number) => NetnsChann
  * because that is the only interpreter the eval image is guaranteed to have.
  *
  * @param port - The port the in-container server listens on.
- * @returns The `node -e` program source.
+ * @returns Arguments for the relay process inside the container.
  */
-function relaySource(port: number): string {
-  return [
+export function netnsRelayCommand(port: number): string[] {
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error('The eval relay requires a real loopback port.');
+  }
+  const source = [
     "const net=require('net');",
     `const s=net.connect(${String(port)},'127.0.0.1');`,
     // A connect refused before the server is listening must end the session, not
@@ -134,11 +141,12 @@ function relaySource(port: number): string {
     'process.stdin.pipe(s);s.pipe(process.stdout);',
     "s.on('close',()=>process.exit(0));",
   ].join('');
+  return ['node', '-e', source];
 }
 
 /** The real {@link OpenNetnsChannel}: one `docker exec -i` per connection. */
 export const execDockerChannel: OpenNetnsChannel = (containerId, port) => {
-  const child = spawn('docker', ['exec', '-i', containerId, 'node', '-e', relaySource(port)], {
+  const child = spawn('docker', ['exec', '-i', containerId, ...netnsRelayCommand(port)], {
     stdio: ['pipe', 'pipe', 'pipe'],
   });
   return {
@@ -216,12 +224,14 @@ export async function startNetnsProxy(opts: StartNetnsProxyOptions): Promise<Net
       return;
     }
 
-    const channel = open(opts.containerId, opts.port);
+    const lifetime = new AbortController();
+    let channel: NetnsChannel | undefined;
 
     /** Drop both ends exactly once, however the pairing ended. */
     const teardown = (): void => {
       if (!live.delete(teardown)) return;
-      channel.close();
+      lifetime.abort();
+      channel?.close();
       socket.destroy();
     };
     // The registry holds TEARDOWNS, not channels, so `close()` can drop the
@@ -229,29 +239,28 @@ export async function startNetnsProxy(opts: StartNetnsProxyOptions): Promise<Net
     // lingers, and `server.close()` waits for every connection — closing only the
     // channels would hang the proxy shutdown (and with it the whole eval).
     live.add(teardown);
-
-    // `end: false` is load-bearing. With pipe's default the client's FIN would
-    // end the exec session's stdin, tearing the attach down BEFORE the response
-    // came back — a half-closing client got zero bytes where a normal one got a
-    // full 200. HTTP/1.1 framing (Content-Length / the chunked terminator) already
-    // tells the in-container server the request is complete, so it never needs the
-    // EOF; the session is closed by `teardown` instead.
-    socket.pipe(channel.stdin, { end: false });
-    // Default `end: true` here IS wanted: it ends the socket GRACEFULLY when the
-    // response finishes, flushing whatever is still queued. Nothing may listen for
-    // stdout's `end` to call `teardown` — `socket.destroy()` would run right after
-    // that graceful `end()` and discard a backed-up body. The socket's own `close`
-    // (below) is the safe place to reclaim the channel, because it fires only once
-    // the flush is actually done.
-    channel.stdout.pipe(socket);
-    // Relay stderr is diagnostic only; a refused in-container connect is the
-    // NORMAL pre-ready case (the health poll retries), so it is not surfaced.
-    channel.stderr.resume();
-
     socket.on('error', teardown);
     socket.on('close', teardown);
-    channel.stdin.on('error', teardown);
-    channel.stdout.on('error', teardown);
+
+    async function attach(): Promise<void> {
+      const opened = await open(opts.containerId, opts.port, lifetime.signal);
+      if (lifetime.signal.aborted) {
+        opened.close();
+        return;
+      }
+      channel = opened;
+      opened.stdin.on('error', teardown);
+      opened.stdout.on('error', teardown);
+      // Keep the exec session writable after a client half-close. HTTP framing
+      // identifies the end of the request and the relay still owes a response.
+      socket.pipe(opened.stdin, { end: false });
+      // Let stdout finish the socket gracefully so it can flush a queued body.
+      // The socket's own close event releases the relay after that flush.
+      opened.stdout.pipe(socket);
+      // A refused connection before readiness is normal. The health poll retries.
+      opened.stderr.resume();
+    }
+    void attach().catch(teardown);
   });
 
   await new Promise<void>((resolve, reject) => {

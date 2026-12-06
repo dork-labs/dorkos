@@ -143,7 +143,7 @@ nativeSuite('the protected profile without the request’s selection', { timeout
 
     const settings = { permissionMode: mode };
     let missing: string[] = [];
-    const config = codexProtectedConfig(project!, policy, settings, (targets) => {
+    const config = await codexProtectedConfig(project!, policy, settings, (targets) => {
       missing = targets;
     });
     expect(missing).toEqual([]);
@@ -297,9 +297,9 @@ nativeSuite('the protected profile without the request’s selection', { timeout
         const settings = { permissionMode: mode };
         Object.defineProperty(process, 'platform', { value: platform });
         try {
-          codexProtectedConfig(fx.project, fx.policy, settings, undefined, sessionId);
+          await codexProtectedConfig(fx.project, fx.policy, settings, undefined, sessionId);
           await settleBackgroundScans();
-          const config = codexProtectedConfig(
+          const config = await codexProtectedConfig(
             fx.project,
             fx.policy,
             settings,
@@ -710,7 +710,7 @@ async function probe(
   const profile = codexPermissionProfile(settings);
   const config =
     typeof mode === 'string'
-      ? codexProtectedConfig(cwd, policy, settings)
+      ? await codexProtectedConfig(cwd, policy, settings)
       : {
           default_permissions: profile,
           permissions: {
@@ -890,9 +890,9 @@ gitSuite('Codex Git files in folders it once refused', { timeout: 90_000 }, () =
         writable: [],
       });
       // Refused before any Codex process starts, so nothing in it can be read.
-      expect(() =>
+      await expect(
         codexProtectedConfig(named.slashed, policy(named.slashed), { permissionMode: mode })
-      ).toThrow(
+      ).rejects.toThrow(
         'Codex can’t protect a folder with a backslash in its path. Choose another folder.'
       );
       const sub = path.join(named.lookalike, 'sub');

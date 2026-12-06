@@ -21,7 +21,7 @@ import { UpdateQueuedMessageRequestSchema } from '@dorkos/shared/schemas';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../http/request-facts.js';
-import { wifiTurnHeld } from '../services/core/auth/sessions/wifi-turn-ceiling.js';
+import { networkTurnHeld } from '../services/core/auth/sessions/network-turn-ceiling.js';
 import {
   cancelQueuedMessage,
   editQueuedMessage,
@@ -35,7 +35,7 @@ import {
   noteRemovedByPerson,
   queuedChatRecordsOf,
   steerQueuedChatMessage,
-} from '../services/session/chat-messages/queued/queued-chat-actions.js';
+} from '../services/conversations/chat-messages/queued/queued-chat-actions.js';
 import { clearsTheAgentBar } from '../lib/caller-authority.js';
 import { isQueuedMessageSteering } from '../services/session/message-dispatcher/state.js';
 
@@ -87,7 +87,7 @@ export function sessionQueueUpdateHandler(meshCore: MeshCore | undefined) {
       ...(move !== undefined ? { move } : {}),
       // Words reworded from the network run at the runtime's default at most, unless they
       // are the owner's own (DOR-3037, DOR-3242).
-      ...(content !== undefined && wifiTurnHeld(honoRequestFacts(c))
+      ...(content !== undefined && networkTurnHeld(honoRequestFacts(c))
         ? { holdToDefault: true }
         : {}),
     });

@@ -62,7 +62,9 @@ Most people never touch the flags, subcommands, and env vars below. They're here
   }}
 />
 
-The **boundary** is the fence around your files: DorkOS can read and write inside it, nothing outside. A **tunnel** (via ngrok) lets you reach DorkOS from another device, like your phone, without exposing your whole network.
+The **boundary** sets the area you can open with DorkOS file routes. It defaults to your home directory. If you set it to a filesystem root, you can open projects across that volume. DorkOS keeps its private data out of the folder picker, and ready workspaces in the standard managed location stay available.
+
+A **tunnel** (via ngrok) lets you reach DorkOS from another device, like your phone, without exposing your whole network.
 
 ```bash
 # Start on a custom port

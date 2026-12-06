@@ -8,6 +8,7 @@ import type {
   ConnectorEventSessionOrigin,
   ConnectorEventSessionTargetPort,
 } from './session-source-adapter.js';
+import type { SubscriptionBindingBirth } from '../../core/runtime-seam/bind-session-write.js';
 import type { TurnOrigin } from '@dorkos/shared/turn-port';
 
 /** Exact persisted agent snapshot; a changed registration cannot inherit an old notification. */
@@ -38,7 +39,8 @@ export interface ConnectorEventSessionTargetOptions {
       sessionId: string,
       runtime: string,
       origin: TurnOrigin,
-      agentPath: string
+      agentPath: string,
+      birth: SubscriptionBindingBirth
     ): Promise<boolean>;
   };
 }
@@ -75,23 +77,24 @@ export class CanonicalConnectorEventSessionTarget implements ConnectorEventSessi
    * approved is the grant an event notification runs under, and the operator's
    * own default level is not a second one (DOR-604, DOR-2105).
    */
-  async bind(sessionId: string, origin: ConnectorEventSessionOrigin): Promise<void> {
+  async bind(
+    sessionId: string,
+    origin: ConnectorEventSessionOrigin,
+    keepChat: SubscriptionBindingBirth['keepChat']
+  ): Promise<void> {
     await this.options.sessions.persistSessionRuntime(
       sessionId,
       origin.runtime,
       { kind: 'connector-event' },
-      origin.agentPath
+      origin.agentPath,
+      {
+        kind: 'connector-event',
+        sessionId,
+        runtime: origin.runtime,
+        agentPath: origin.agentPath,
+        keepChat,
+      }
     );
-  }
-
-  /** The kept chat has no stored mode: the seed `permissionSeedForOrigin` gives a connector event. */
-  holdsSeedMode(sessionId: string): boolean {
-    const row = this.options.db
-      .select({ permissionMode: sessionMetadata.permissionMode })
-      .from(sessionMetadata)
-      .where(eq(sessionMetadata.sessionId, sessionId))
-      .get();
-    return row !== undefined && row.permissionMode === null;
   }
 
   /** Synchronous same-transaction origin check used immediately before protected runtime dispatch. */

@@ -13,11 +13,14 @@ import {
   readDraftSource,
   type PersonDraftWitness,
 } from './person-draft-settings.js';
+import { reservedChats } from '../../../lib/session-start/reserved-chats.js';
 import { RequiredSessionIdentityError } from '../../../lib/replay/required-session-identity-error.js';
 import { RequiredRoomLaunchStore } from '../../rooms/reseat/required-launch-store.js';
 import type { TurnOrigin } from '../../session/origin/turn-origin.js';
 import {
-  withSessionBirthWrite,
+  assertFreshSessionBirthKey,
+  snapshotSessionBirth,
+  withBindingBirthWrite,
   SessionBirthWriteError,
   type SessionBirthWriteContext,
 } from './session-birth-write.js';
@@ -27,6 +30,7 @@ import {
   launchColumns,
   type SettingsUpdate,
 } from './session-metadata-columns.js';
+import type { ExtensionStartBindingBirth } from './extension-start/receipt.js';
 
 /** Compare only the origin and owner facts the actual source describes. */
 function assertBindingSource(
@@ -39,6 +43,13 @@ function assertBindingSource(
   if (birth.kind === 'required-recovery') {
     if (origin.kind !== 'room' || agentPath !== birth.agentPath)
       throw new SessionBirthWriteError('source');
+  } else if (birth.kind === 'todo-turn') {
+    if (
+      origin.kind !== 'chat-message' ||
+      runtime !== birth.runtime ||
+      agentPath !== birth.agentPath
+    )
+      throw new SessionBirthWriteError('source');
   } else if (birth.kind === 'task-run') {
     if (origin.kind !== 'schedule' || runtime !== birth.runtime)
       throw new SessionBirthWriteError('source');
@@ -48,11 +59,19 @@ function assertBindingSource(
       (birth.kind === 'person-agent' && agentPath !== birth.recordedRegisteredPath)
     )
       throw new SessionBirthWriteError('source');
+  } else if (birth.kind === 'computer-mint') {
+    if (runtime !== 'computer-local' || origin.kind !== 'interactive' || agentPath !== birth.anchor)
+      throw new SessionBirthWriteError('source');
   } else if (birth.kind === 'room-seat') {
-    const expectedOrigin = birth.delivery === 'person-http' ? 'interactive' : 'room';
+    const expectedOrigin =
+      birth.delivery === 'person-http' ? 'interactive' : birth.directTodo ? 'chat-message' : 'room';
     if (origin.kind !== expectedOrigin || agentPath !== birth.agentPath)
       throw new SessionBirthWriteError('source');
+  } else if (birth.kind === 'continuation-link') {
+    if (Boolean(birth.movedRoomRunIsCurrent) !== (origin.kind === 'room'))
+      throw new SessionBirthWriteError('source');
   } else if (
+    birth.kind !== 'chat-message' ||
     origin.kind !== 'chat-message' ||
     (birth.targetAgent && agentPath !== birth.targetAgent.path)
   ) {
@@ -70,8 +89,44 @@ export interface RelayBindingBirth {
   publish(): void;
 }
 
+/**
+ * A fresh UUID owned by a notification. The subscription owner checks the
+ * leased source and seed against the new row before keeping it in this write.
+ */
+export interface SubscriptionBindingBirth {
+  readonly kind: 'connector-event';
+  readonly sessionId: string;
+  readonly runtime: string;
+  readonly agentPath: string;
+  keepChat(tx: DbTransaction): boolean;
+}
+
+/** Supplied only by dispatch after it adopted the computer's exact reserved slot. */
+interface PreparedSpinOffBinding {
+  kind: 'prepared-spin-off';
+  attemptId: string;
+  current(): boolean;
+}
+
 /** Birth evidence from an admitted owner at the runtime metadata write. */
-export type BindingBirth = SessionBirthWriteContext | RelayBindingBirth;
+export type BindingBirth =
+  | SessionBirthWriteContext
+  | RelayBindingBirth
+  | SubscriptionBindingBirth
+  | ExtensionStartBindingBirth
+  | PreparedSpinOffBinding;
+
+/** Copy first-write facts while preserving synchronous transaction ports. */
+export function snapshotBindingBirth(birth: BindingBirth | undefined) {
+  if (birth?.kind === 'relay-binding') return birth;
+  if (
+    birth?.kind === 'connector-event' ||
+    birth?.kind === 'extension-start' ||
+    birth?.kind === 'prepared-spin-off'
+  )
+    return { ...birth };
+  return snapshotSessionBirth(birth);
+}
 
 /** Seeds are prepared by the registry before SQL; the transaction retains the original INSERT/CLAIM. */
 export function bindSessionWrite(
@@ -86,12 +141,39 @@ export function bindSessionWrite(
   context: BindingBirth | undefined,
   draft?: PersonDraftWitness
 ): boolean {
-  const relayBirth = context?.kind === 'relay-binding' ? context : undefined;
-  const birth = context?.kind === 'relay-binding' ? undefined : context;
+  const fresh = context?.kind === 'relay-binding' || context?.kind === 'connector-event';
+  const extensionStart = context?.kind === 'extension-start' ? context : undefined;
+  const ownsFirstInsert = fresh || context?.kind === 'extension-start';
+  const birth = ownsFirstInsert || context?.kind === 'prepared-spin-off' ? undefined : context;
   assertBindingSource(runtime, origin, agentPath, birth);
-  if (relayBirth && (origin.kind !== 'relay-binding' || !agentPath || draft))
+  if (fresh && (origin.kind !== context.kind || !agentPath || draft))
     throw new SessionBirthWriteError('source');
-  const bound = withSessionBirthWrite(db, sessionId, birth, (tx, insertBirth) => {
+  if (
+    context?.kind === 'connector-event' &&
+    (context.sessionId !== sessionId ||
+      context.runtime !== runtime ||
+      context.agentPath !== agentPath)
+  )
+    throw new SessionBirthWriteError('source');
+  if (
+    extensionStart &&
+    (origin.kind !== 'extension-start' || extensionStart.sessionId !== sessionId || draft)
+  )
+    throw new SessionBirthWriteError('source');
+  if (birth?.kind === 'computer-mint' && expectedRequiredId !== undefined)
+    throw new SessionBirthWriteError('metadata');
+  const bound = withBindingBirthWrite(db, sessionId, birth, (tx, insertBirth) => {
+    const reservation = reservedChats(tx, [sessionId]).get(sessionId);
+    if (context?.kind === 'prepared-spin-off') {
+      if (
+        origin.kind !== 'agent-launch' ||
+        draft ||
+        reservation?.attemptId !== context.attemptId ||
+        reservation.ownerAgentPath !== agentPath ||
+        !context.current()
+      )
+        throw new SessionBirthWriteError('source');
+    } else if (reservation) throw new SessionBirthWriteError('source');
     const storedDraft = readDraftSource(tx, sessionId);
     if (draft) {
       if (
@@ -131,14 +213,18 @@ export function bindSessionWrite(
       throw new RequiredSessionIdentityError('Recovery identity changed before binding.');
     if (currentRequired && currentRequired.runtime !== runtime)
       throw new Error('Recovery runtime cannot change.');
-    if (relayBirth) {
+    if (ownsFirstInsert) {
       const prior = tx
         .select({ sessionId: sessionMetadata.sessionId })
         .from(sessionMetadata)
         .where(eq(sessionMetadata.sessionId, sessionId))
         .get();
       if (prior || currentRequired) throw new SessionBirthWriteError('metadata');
-      relayBirth.commitOwner(tx, { sessionId, runtime, agentPath });
+      if (fresh && context.kind === 'relay-binding') {
+        context.commitOwner(tx, { sessionId, runtime, agentPath });
+      } else {
+        assertFreshSessionBirthKey(tx, sessionId);
+      }
     }
     const result = tx
       .insert(sessionMetadata)
@@ -153,7 +239,7 @@ export function bindSessionWrite(
         createdAt: new Date().toISOString(),
         ...seed,
         ...insertBirth,
-        ...(relayBirth ? { modelLaunchState: 'pending-v1' as const } : {}),
+        ...(ownsFirstInsert ? { modelLaunchState: 'pending-v1' as const } : {}),
       })
       .onConflictDoUpdate({
         target: sessionMetadata.sessionId,
@@ -182,7 +268,11 @@ export function bindSessionWrite(
         setWhere: isNull(sessionMetadata.runtime),
       })
       .run();
-    if (relayBirth && result.changes !== 1) throw new SessionBirthWriteError('write');
+    if ((ownsFirstInsert || reservation) && result.changes !== 1)
+      throw new SessionBirthWriteError('write');
+    if (context?.kind === 'connector-event' && context.keepChat(tx) !== true)
+      throw new SessionBirthWriteError('source');
+    if (extensionStart && !extensionStart.consume(tx)) throw new SessionBirthWriteError('source');
     // better-sqlite3 RunResult: `changes` is the number of rows actually written
     // — 1 for a fresh insert, 1 for a claim, and 0 when `setWhere` refused an
     // already-bound row. That is exactly "this call bound the session".
@@ -197,6 +287,6 @@ export function bindSessionWrite(
     }
     return result.changes > 0;
   });
-  if (relayBirth) relayBirth.publish();
+  if (context?.kind === 'relay-binding') context.publish();
   return bound;
 }

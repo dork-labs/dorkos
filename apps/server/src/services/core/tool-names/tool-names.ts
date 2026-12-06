@@ -5,7 +5,7 @@
  * Kernel, and a port of the services import boundary
  * (`eslint-rules/import-boundary.js`): the tool files under `tasks`, `relay` and
  * `mesh` render these names into their own text, so they must not have to import
- * `runtimes/**` to do it (spec `computer-side-starts-alone` §5.1). A leaf module
+ * `runtimes/**` to do it (spec `computer-side-starts-alone` §5.1). A leaf domain
  * that imports only the shared package, and deliberately so. The
  * server's name itself lives in `@dorkos/shared/global-mcp-schemas`, beside the
  * reserved list the app's Name field reads too. These names are needed by
@@ -21,6 +21,10 @@
  */
 import { DORKOS_TOOL_SERVER_NAME } from '@dorkos/shared/global-mcp-schemas';
 
+export { BINDING_TOOL_NAMES, RELAY_SETTINGS_TOOL_NAMES } from './relay-settings.js';
+export { TASKS_AGENT_TOOL_NAMES } from './schedules.js';
+export { MESH_AGENT_TOOL_NAMES } from './agent-directory.js';
+
 /**
  * The name the DorkOS MCP server is registered under, on every runtime.
  *
@@ -30,6 +34,9 @@ import { DORKOS_TOOL_SERVER_NAME } from '@dorkos/shared/global-mcp-schemas';
  * (`RESERVED_MCP_SERVER_NAMES`), so no other server can occupy it (DOR-3600).
  */
 export const DORKOS_MCP_SERVER_NAME = DORKOS_TOOL_SERVER_NAME;
+
+/** The in-session Codex tool for reading approved installed Home skills. */
+export const HOME_SKILL_TOOL_NAME = 'read_home_skill';
 
 /**
  * What Codex puts in front of a `dorkos` MCP tool name.

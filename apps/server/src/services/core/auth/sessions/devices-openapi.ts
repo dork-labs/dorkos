@@ -11,9 +11,9 @@ import { PageQuerySchema, nextCursorOutput } from '@dorkos/shared/paging';
 import {
   SignedInDeviceListSchema,
   SignOutEverywhereElseResultSchema,
-  WifiSignInApprovalSchema,
-  WifiSignInDecisionSchema,
-  WifiSignInRequestListSchema,
+  NetworkSignInApprovalSchema,
+  NetworkSignInDecisionSchema,
+  NetworkSignInRequestListSchema,
 } from '@dorkos/shared/signed-in-devices';
 import { problemResponse } from '../../openapi/problem-openapi.js';
 
@@ -156,7 +156,7 @@ export function registerDevicesOpenApi(registry: OpenAPIRegistry): void {
       'Devices on the network waiting for the owner to approve their sign-in: what each says it ' +
       'is, its address and when it asked. Only for the owner at the computer DorkOS runs on.',
     responses: {
-      200: json(WifiSignInRequestListSchema, 'The waiting requests, newest first'),
+      200: json(NetworkSignInRequestListSchema, 'The waiting requests, newest first'),
       401: SIGNED_OUT,
       403: PEOPLE_ONLY,
     },
@@ -181,12 +181,12 @@ export function registerDevicesOpenApi(registry: OpenAPIRegistry): void {
       body: {
         required: true,
         content: {
-          'application/json': { schema: WifiSignInDecisionSchema },
+          'application/json': { schema: NetworkSignInDecisionSchema },
         },
       },
     },
     responses: {
-      200: json(WifiSignInApprovalSchema, 'Approved: the code to type on the device'),
+      200: json(NetworkSignInApprovalSchema, 'Approved: the code to type on the device'),
       204: { description: 'Declined' },
       400: problemResponse(
         'The body is not exactly `{ answer: "approve", passkey? }` or `{ answer: "decline" }` ' +

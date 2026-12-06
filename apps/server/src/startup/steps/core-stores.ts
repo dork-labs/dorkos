@@ -38,7 +38,7 @@ import {
   turnPort,
 } from '../../services/runs/index.js';
 import { setRoomTurnDoor } from '../../services/rooms/turn-door/door.js';
-import { reportLostChatMessage } from '../../services/session/chat-messages/chat-message-current.js';
+import { reportLostChatMessage } from '../../services/conversations/chat-messages/chat-message-current.js';
 import { knownChatCwd } from '../../services/core/runtime-seam/live-runtime-cwd.js';
 import { resolveAgentIdForPath } from '../../services/mesh/agent-path-lookup.js';
 import { ulid } from 'ulidx';
@@ -82,11 +82,12 @@ import {
   runtimeMoveTargets,
 } from '../../services/session/fleet/continue-on-runtime.js';
 import { setRuntimeMove } from '../../services/core/runtime-doors/runtime-move-capabilities.js';
+import { accountMoveInto } from '../../services/runs/account-move-of.js';
 import { carryMovedChatMarks } from '../../services/core/turn-power/seat-marks.js';
-import { writeSessionSettings } from '../../services/core/runtime-seam/save-session-settings.js';
-import { readableSessionIds } from '../../services/audit/session-visibility.js';
-import { readerFor } from '../../services/audit/audit-capabilities.js';
-import { auditTrail } from '../../services/audit/audit-trail.js';
+import { writeContinuationSettings } from '../../services/core/runtime-seam/save-session-settings.js';
+import { readableSessionIds } from '../../services/record/audit/session-visibility.js';
+import { readerFor } from '../../services/record/audit/audit-capabilities.js';
+import { auditTrail } from '../../services/record/audit/audit-trail.js';
 import { DEFAULT_CWD } from '../../lib/resolve-root.js';
 import { onSessionAccountLaunched } from '../../services/runtimes/claude-code/accounts/account-usage-feed.js';
 import {
@@ -113,8 +114,8 @@ import {
   wireTodoLinks,
   wireWorktreeLinks,
 } from './work-graph.js';
-import { ActivityService } from '../../services/activity/activity-service.js';
-import { wireAuditTrail } from '../../services/audit/index.js';
+import { ActivityService } from '../../services/record/activity/activity-service.js';
+import { wireAuditTrail } from '../../services/record/audit/index.js';
 import { wireAgentPause } from '../../services/mesh/pause/index.js';
 import { agentPause } from '../../services/mesh/pause/agent-pause.js';
 import { isAgentLaunchCapFull } from '../../services/session/launch/launch-cap.js';
@@ -125,6 +126,7 @@ import { wireScheduledChatMoves } from '../space-views.js';
 import { setCallerOwnerReader } from '../../routes/capability-caller.js';
 import { startSpaceComputers } from '../space-computers.js';
 import { startForwardingRuntimes } from '../reads/forwarding-runtimes.js';
+import { localExtensionSource } from '../computers/extension-starts.js';
 import { currentServerRole } from '../../lib/server-role.js';
 import { requireRecordSink } from '../../services/session/turn-port/index.js';
 import { RoomTurnAnswers } from '../../services/rooms/turn-answers/turn-answers.js';
@@ -165,7 +167,6 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
       dir: path.join(dorkHome, 'cache', 'connectors', 'catalog'),
     }),
   });
-  // The computer records: the home's own, and a record for each agent computer (W5).
   await startSpaceComputers({ db, dorkHome, role: currentServerRole() });
   startForwardingRuntimes({ dorkHome, role: currentServerRole() });
   const connectorAuthorityCleanup = new ConnectorAuthorityCleanupService({ db });
@@ -210,14 +211,13 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   // starts (spec `turns-survive-restarts` §6.1). Before anything can launch a turn.
   // Its outbox names a chat by the folder it runs in, when the emitter's own
   // naming did not travel with the notice.
-  // A person's move to another runtime saves its seed here (ADR 261130-135004);
-  // the port takes it with the new chat's first message.
+  // A move saves its seed here (ADR 261130-135004); its lines read the run record (DOR-5190).
   const chatLinks = new ChatLinkStore(db);
   setChatLinkStore(chatLinks);
   installRuntimeMove({
     carryMarks: carryMovedChatMarks,
     registry: runtimeRegistry,
-    writeSettings: writeSessionSettings,
+    writeSettings: writeContinuationSettings,
   });
   setRuntimeMove({
     // The session read guard's rule, as the turn controls fold it in.
@@ -227,14 +227,14 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
       ),
     targets: runtimeMoveTargets,
     move: continueOnRuntime,
-    links: chatLinkLines,
+    links: (chatId) => chatLinkLines(chatId, accountMoveInto),
   });
   const runs = installRunRecord(db, {
     epoch: ulid(),
+    extensionStarts: localExtensionSource(db),
     takeSeed: (sessionId, runId) => chatLinks.takeSeed(sessionId, runId),
     returnSeed: (sessionId, runId, seed) => chatLinks.returnSeed(sessionId, runId, seed),
-    // The turn port's door (spec §3.1, §3.5): Mesh and the pause service are
-    // read at call time, since both start later in boot.
+    // Mesh and the pause service start later, so the turn port reads them at call time.
     agentHome: () => {
       const mesh = refs.meshCore;
       return mesh ? (agentId) => mesh.getProjectPath(agentId) : undefined;

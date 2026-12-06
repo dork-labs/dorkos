@@ -55,6 +55,7 @@ import {
   promoteConnection,
 } from './hub-relay-registry.js';
 import { SERVED_READ_FEATURES } from '@dorkos/shared/wire/reads';
+import { AGENTS_SYNC_FEATURES } from '@dorkos/shared/wire/agents';
 import { forwardingRuntimes } from './forwarding-runtime/index.js';
 import type { HomeCallServer } from './agent-computer-hello.js';
 
@@ -159,8 +160,10 @@ export function recordedConnection(
 /**
  * What this home speaks with an agent computer (spec `space-computer-contract`
  * §5): its status, which the connection takes itself (with a run of refusals
- * it met, W6), giving up a call, and the reads it sends (W8).
- * No other call is served yet; each later step adds its own here.
+ * it met, W6), giving up a call, the reads it sends (W8), and its agents'
+ * facts (W11), which it sends only for a placed agent, so nothing goes before
+ * W18 writes a placement. No other call is served yet; each later step adds
+ * its own here.
  */
 export const HOME_CALLS: HomeCallServer = {
   features: [
@@ -169,6 +172,7 @@ export const HOME_CALLS: HomeCallServer = {
     'computer.status.refusals',
     'call.cancel',
     ...SERVED_READ_FEATURES,
+    ...AGENTS_SYNC_FEATURES,
   ],
   serve: () => Promise.reject(new Error('No call is served yet')),
 };

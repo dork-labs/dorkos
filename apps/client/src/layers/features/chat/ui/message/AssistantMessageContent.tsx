@@ -28,6 +28,7 @@ import { CapabilityApprovalTimedOut } from './CapabilityApprovalTimedOut';
 import { McpSigninCard } from './McpSigninCard';
 import { CompactBoundaryRow } from './rows/CompactBoundaryRow';
 import { ModelSubstitutedRow } from './rows/ModelSubstitutedRow';
+import { OpenCodeHelpersOffRow } from './rows/OpenCodeHelpersOffRow';
 import { ProjectAddonsOffRow } from './rows/ProjectAddonsOffRow';
 import { WorkLeftRunningRow } from './rows/WorkLeftRunningRow';
 import { MessageImage } from './MessageImage';
@@ -287,6 +288,9 @@ export function AssistantMessageContent({
     }
     if (part.type === 'model_substituted') {
       return <ModelSubstitutedRow key={`model-substituted-${i}`} {...part} />;
+    }
+    if (part.type === 'opencode_helpers_off') {
+      return <OpenCodeHelpersOffRow key={`opencode-helpers-off-${i}`} />;
     }
     if (part.type === 'project_addons_off') {
       return (

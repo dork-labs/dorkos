@@ -106,7 +106,7 @@ describe('api.rooms', () => {
     vi.stubGlobal('fetch', fetchMock);
     await createExtensionRoomsApi('social', []).markRead('r1', 'e1');
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe('/api/extensions/social/rooms/r1/threads/e1/read');
+    expect(url).toBe('/api/extensions/social/rooms/r1/threads/e1/read-cursor');
     expect(init).toMatchObject({ method: 'PUT' });
     expect(init.headers['X-Client-Id']).toMatch(/^web-/);
   });

@@ -8,7 +8,7 @@
  *
  * @module startup/agent-tool-reach/task-tool-reach
  */
-import * as auditTrail from '../../services/audit/audit-trail.js';
+import * as auditTrail from '../../services/record/audit/audit-trail.js';
 import * as operatorTimeZone from '../../services/core/config/operator-time-zone.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import * as turnLevels from '../../services/core/turn-power/turn-levels.js';
@@ -20,6 +20,34 @@ import * as scheduleArmed from '../../services/notifications/emitters/schedule-a
 import * as schedulePark from '../../services/notifications/emitters/schedule-park.js';
 import * as standingEvents from '../../services/notifications/standing-events.js';
 import type { TaskToolReach } from '../../services/tasks/agent-tools/task-tool-reach.js';
+import { levelOfMode } from '@dorkos/shared/permission-semantics';
+import type { ConnectorRuntimePrincipalPort } from '../../services/core/connections-lease/index.js';
+import type { CapabilityDeps } from '../../services/core/capabilities/capability-definition.js';
+import { chatReadOutsideWords } from '../../services/core/turn-power/chat-outside-words.js';
+import { isFullLevel } from '../../services/core/turn-power/full-autonomy.js';
+import { capabilitiesForTaskRuntime } from '../../services/tasks/scheduled-run-power.js';
+
+/** The status-read rule applied to the current native turn, including on approval resume. */
+export function scheduleHistoryTurns(
+  principals: Pick<ConnectorRuntimePrincipalPort, 'resolveToolTurn'>,
+  runtimes: Parameters<typeof capabilitiesForTaskRuntime>[1] = runtimeRegistry
+): Pick<CapabilityDeps, 'scheduleHistoryTurn'> {
+  return {
+    async scheduleHistoryTurn(principal) {
+      const owner = await principals.resolveToolTurn(principal);
+      const modes = capabilitiesForTaskRuntime(owner.runtime, runtimes)?.permissionModes;
+      const full = (mode: string | undefined) =>
+        modes !== undefined && isFullLevel(levelOfMode(modes, mode));
+      return () => {
+        const facts = owner.read();
+        // Chosen Full keeps its no-ask rule even when the effective mode narrows the result.
+        if (full(facts.chosenMode)) return full(facts.effectiveMode) ? 'full' : 'status';
+        if (!chatReadOutsideWords(owner.sessionId, owner.agentHome)) return 'status';
+        return facts.neverAsks || facts.unattended ? 'refuse' : 'ask';
+      };
+    },
+  };
+}
 
 /** The tasks tools' reach, over this process's live services. */
 export function createTaskToolReach(): TaskToolReach {

@@ -9,9 +9,12 @@
  *    moves each such agent's rows (`AGENT_ID_REKEY` in `@dorkos/db`) and its
  *    browser grants, and writes one audit entry for it, all in one transaction
  *    per agent. It is triggered by an `agents` row whose id is not a ULID,
- *    which is gone once it commits. Without a readable install id it does
+ *    which is gone once it commits. Without a usable install id it moves
  *    nothing: the fold stays uninstalled, so a non-ULID agent file reads as
- *    nothing and that agent stays unregistered until the id is back.
+ *    nothing and that agent stays unregistered until the id is back. Either
+ *    way it then installs the pairs its own audit entries record
+ *    (`agent-id-fold/recorded-folds.ts`), so a record under an old name still
+ *    names its agent (DOR-5632).
  * 2. {@link finishAgentIdFoldOnBoot} runs once the Activity service exists and
  *    before the permission stores, Relay or Mesh start. It puts right what still
  *    names an old id outside the database (`agent-id-fold/stores.ts`), finding
@@ -28,30 +31,31 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { AGENT_ID_PATTERN } from '@dorkos/shared/dork-ref';
-import {
-  agentIdFoldConfigured,
-  foldAgentId,
-  FOLDED_AGENT_ID_PREFIX,
-  keepLiveOldNames,
-} from '@dorkos/shared/agent-id-fold';
+import { agentIdFoldConfigured, foldAgentId, keepLiveOldNames } from '@dorkos/shared/agent-id-fold';
 import { writeFileAtomic } from '@dorkos/shared/atomic-write';
 import { MANIFEST_DIR, MANIFEST_FILE, readManifest } from '@dorkos/shared/manifest';
-import { auditEvents, eq, rekeyAgentRows, type Db } from '@dorkos/db';
+import { rekeyAgentRows, type Db } from '@dorkos/db';
 import { patchJsonFile, writeBackFoldedId, type AgentIdSet } from '@dorkos/mesh';
 import { logger } from '../../../lib/logger.js';
 import { configManager } from '../../../services/core/config-manager.js';
 import {
   forbidInstanceIdCreation,
+  markInstanceIdUnusable,
   readInstanceId,
   repairInstanceId,
 } from '../../../lib/instance-id.js';
 import { configureAgentIdFold } from '../../../lib/identity/agent-id-fold.js';
-import { appendAuditRow } from '../../../services/audit/audit-append.js';
-import { SYSTEM_ACCOUNT_ID } from '../../../services/audit/account-ids.js';
-import type { ActivityService } from '../../../services/activity/activity-service.js';
+import { appendAuditRow } from '../../../services/record/audit/audit-append.js';
+import type { ActivityService } from '../../../services/record/activity/activity-service.js';
 import type { ServerRefs } from '../../server-refs.js';
 import { moveBrowserGrants, readBindingKey } from './agent-id-fold/browser-grants.js';
 import { storeMovers } from './agent-id-fold/stores.js';
+import {
+  AGENT_ID_FOLD_ACTOR,
+  AGENT_ID_FOLDED_ACTION,
+  loadRecordedFolds,
+  readRecordedFolds,
+} from './agent-id-fold/recorded-folds.js';
 import type {
   AgentIdConfigPort,
   AgentIdDiskContext,
@@ -61,8 +65,7 @@ import type {
 export type { FoldedAgentId } from './agent-id-fold/types.js';
 export { AGENT_ID_CONFIG_KEYS, AGENT_ID_STORES } from './agent-id-fold/stores.js';
 
-/** The audit action each fold writes, and the record the disk half reads. */
-export const AGENT_ID_FOLDED_ACTION = 'agent.id_folded';
+export { AGENT_ID_FOLDED_ACTION } from './agent-id-fold/recorded-folds.js';
 
 /** Where the disk half records the folds it finished, so a later start skips them. */
 export const AGENT_ID_FOLDS_DONE_FILE = path.join('state', 'agent-id-folds.json');
@@ -88,44 +91,62 @@ export async function foldAgentIdsOnBoot(
   _refs: ServerRefs | undefined,
   input: { db: Db; dorkHome: string }
 ): Promise<DatabaseFoldResult> {
-  const none: DatabaseFoldResult = { folded: [], taken: [], failed: [] };
+  let result: DatabaseFoldResult = { folded: [], taken: [], failed: [] };
+  let installId: string | undefined;
   try {
-    const installId = await installIdForFold(input.db, input.dorkHome);
-    if (!installId) {
+    installId = await installIdForFold(input.db, input.dorkHome);
+    if (installId) {
+      configureAgentIdFold(installId);
+      result = foldAgentIdsInDatabase(input.db, { dorkHome: input.dorkHome });
+    } else {
       logger.warn(
-        '[Mesh] Agent ids are not folded this start: the install id could not be read. An agent ' +
-          'whose file names an id that is not a ULID stays unregistered until it can be.',
+        '[Mesh] Agent ids are not folded this start: the install id is missing, unreadable or ' +
+          'not the one agents were folded with. An agent whose file names an id that is not a ' +
+          'ULID stays unregistered until it is back.',
         { event: 'mesh.identity.fold_unconfigured' }
       );
-      return none;
     }
-    configureAgentIdFold(installId);
-    return foldAgentIdsInDatabase(input.db, { dorkHome: input.dorkHome });
   } catch (err) {
     logger.error('[Mesh] The agent id fold could not run this start', {
       event: 'mesh.identity.fold_boot_failed',
       err: err instanceof Error ? err.message : String(err),
     });
-    return none;
+  } finally {
+    // The fold's own entries hold with or without the install id, and even when
+    // the move above failed (DOR-5632, M1): an old name in a record still names
+    // its agent this start. Read after the move, so its new entries count too.
+    try {
+      const loaded = loadRecordedFolds(input.db, installId);
+      // An agent folded on this very start makes the id just as fixed (S-c).
+      if (loaded.folds.length > 0 || loaded.held.length > 0) forbidInstanceIdCreation();
+    } catch (err) {
+      logger.error("[Mesh] The agent id fold's own records could not be read this start", {
+        event: 'mesh.identity.fold_records_failed',
+        err: err instanceof Error ? err.message : String(err),
+      });
+    }
   }
+  return result;
 }
 
 /**
  * The install id the fold is salted with. While no agent has been folded from
  * it, a missing, empty or unreadable id is written afresh, as it always was:
- * a new id moves nobody. Once an agent's id was folded from it, an unusable id
- * is never made again: a new one would fold the same file to another agent, so
- * the fold stays off, nothing else makes one this run either (S-c), and the
- * person is told.
+ * a new id moves nobody. Once an agent's id was folded from it, nothing makes
+ * one again this run (S-c), even if the file goes while the server runs, since
+ * a new one would fold the same file to another agent. An id that is missing,
+ * unreadable, or readable but not the one the agents were folded with (P1)
+ * is unusable: the fold stays off, and the person is told.
  */
 async function installIdForFold(db: Db, dorkHome: string): Promise<string | undefined> {
   const found = await readInstanceId(dorkHome);
-  if (found) return found;
-  const folded = db.$client
-    .prepare('SELECT 1 FROM agents WHERE substr(id, 1, 10) = ? LIMIT 1')
-    .get(FOLDED_AGENT_ID_PREFIX);
-  if (folded) {
-    forbidInstanceIdCreation();
+  // "Was folded" is the fold's own audit entries, not an id's shape (S-D).
+  const recorded = readRecordedFolds(db, found);
+  const folded = recorded.folds.length > 0 || recorded.held.length > 0;
+  if (folded) forbidInstanceIdCreation();
+  if (found && !recorded.installIdMismatch) return found;
+  if (found || folded) {
+    markInstanceIdUnusable();
     return undefined;
   }
   return repairInstanceId(dorkHome);
@@ -170,7 +191,7 @@ export function foldAgentIdsInDatabase(db: Db, opts: { dorkHome: string }): Data
           const moved = rekeyAgentRows(sqlite, row.id, newId);
           const browser = moveBrowserGrants(sqlite, fold, { key, projectPath: row.path });
           appendAuditRow(tx, {
-            actor: { accountId: SYSTEM_ACCOUNT_ID, kind: 'system', name: 'DorkOS' },
+            actor: AGENT_ID_FOLD_ACTOR,
             source: { surface: 'system' },
             action: AGENT_ID_FOLDED_ACTION,
             operation: 'modify',
@@ -178,6 +199,8 @@ export function foldAgentIdsInDatabase(db: Db, opts: { dorkHome: string }): Data
             outcome: 'ok',
             change: [
               { field: 'id', before: row.id, after: newId },
+              // The agent's folder, so a later start can tell it is the same agent (S-C).
+              { field: 'projectPath', after: row.path },
               ...Object.entries(moved).map(([table, n]) => ({ field: `rows.${table}`, after: n })),
               ...(browser.moved || browser.dropped
                 ? [
@@ -207,27 +230,6 @@ export function foldAgentIdsInDatabase(db: Db, opts: { dorkHome: string }): Data
   // An old name still some agent's own id is that agent's in every record (N-a).
   keepLiveOldNames([...result.taken, ...result.failed]);
   return result;
-}
-
-/** Every old-to-new pair the audit log holds, oldest first. */
-function foldsOnRecord(db: Db): FoldedAgentId[] {
-  const rows = db
-    .select({ change: auditEvents.change })
-    .from(auditEvents)
-    .where(eq(auditEvents.action, AGENT_ID_FOLDED_ACTION))
-    .all();
-  const folds: FoldedAgentId[] = [];
-  for (const { change } of rows) {
-    try {
-      const [first] = JSON.parse(change ?? '[]') as { before?: unknown; after?: unknown }[];
-      if (typeof first?.before === 'string' && typeof first.after === 'string') {
-        folds.push({ oldId: first.before, newId: first.after });
-      }
-    } catch {
-      // An entry nobody can read names nothing to put right.
-    }
-  }
-  return folds;
 }
 
 /** The folds already finished, by old id. */
@@ -309,7 +311,6 @@ export async function finishAgentIdFoldOnBoot(
     config?: AgentIdConfigPort;
   }
 ): Promise<string[]> {
-  if (!agentIdFoldConfigured()) return [];
   try {
     return await finishFolds({
       db: input.db,
@@ -324,7 +325,12 @@ export async function finishAgentIdFoldOnBoot(
       event: 'mesh.identity.fold_disk_failed',
       err: err instanceof Error ? err.message : String(err),
     });
-    return [];
+    // The agents two of the fold's records disagree about stay held (P2).
+    try {
+      return readRecordedFolds(input.db, undefined).held;
+    } catch {
+      return [];
+    }
   }
 }
 
@@ -341,12 +347,21 @@ async function finishFolds(input: {
     config: input.config,
   };
   const sqlite = input.db.$client;
-  // Only agents whose id is folded can still have a file to write back.
-  const folded = sqlite
-    .prepare('SELECT id, project_path AS path FROM agents WHERE substr(id, 1, 10) = ?')
-    .all(FOLDED_AGENT_ID_PREFIX) as { id: string; path: string }[];
+  // The fold's own entries, checked against the install id when it can be read
+  // (P1); with none, the pairs alone carry limits, holds and pending marks.
+  const installId = agentIdFoldConfigured() ? await readInstanceId(input.dorkHome) : undefined;
+  const recorded = readRecordedFolds(input.db, installId);
+  const newIds = new Set(recorded.folds.map((fold) => fold.newId));
+  // Only agents a fold moved can still have a file to write back (S-D).
+  const folded = (
+    sqlite.prepare('SELECT id, project_path AS path FROM agents').all() as {
+      id: string;
+      path: string;
+    }[]
+  ).filter((agent) => newIds.has(agent.id));
   const onAgentIdSet = recordAgentIdSet(input.activity);
-  for (const agent of folded) {
+  // Writing an agent file back needs the fold itself: an old id is read through it.
+  for (const agent of agentIdFoldConfigured() ? folded : []) {
     const rawId = await rawIdAt(agent.path);
     if (rawId === undefined || rawId === agent.id) continue;
     const manifest = await readManifest(agent.path, logger);
@@ -355,22 +370,28 @@ async function finishFolds(input: {
   }
 
   const done = await foldsDone(input.dorkHome);
-  const pending = foldsOnRecord(input.db).filter((fold) => !done.has(fold.oldId));
-  if (pending.length === 0) return [];
+  const pending = recorded.folds.filter((fold) => !done.has(fold.oldId));
+  // Two of the fold's own entries that disagree hold both agents (P2).
+  const held: string[] = [...recorded.held];
+  if (pending.length === 0) return held;
   const agents = sqlite.prepare('SELECT name, project_path AS path FROM agents').all() as {
     name: string;
     path: string;
   }[];
-  const held: string[] = [];
   for (const fold of pending) {
-    let finished = true;
+    // A pair not checked against the install id carries forward and drops
+    // nothing, so the fold is finished only once a checked start moves it (P3).
+    let finished = fold.verified;
     let permissionFailed = false;
+    const move = { oldId: fold.oldId, newId: fold.newId, carryOnly: !fold.verified };
     const home = folded.find((agent) => agent.id === fold.newId)?.path;
     if (home !== undefined) {
       const rawId = await rawIdAt(home);
       if (rawId !== undefined && rawId !== fold.newId) finished = false;
     }
-    for (const agent of agents) {
+    // Another agent's reportsTo/createdBy, like every store that grants an agent
+    // something, moves only on a pair its own folder backs (P3).
+    for (const agent of fold.trusted ? agents : []) {
       try {
         if (await moveReferences(agent.path, fold))
           recordReferenceMoved(input.activity, agent, fold);
@@ -385,8 +406,9 @@ async function finishFolds(input: {
       }
     }
     for (const [name, store] of storeMovers()) {
+      if (store.grants === true && !fold.trusted) continue;
       try {
-        await store.move!(ctx, fold);
+        await store.move!(ctx, move);
       } catch (err) {
         finished = false;
         permissionFailed ||= store.permission === true;

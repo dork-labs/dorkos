@@ -10,14 +10,28 @@ import type { BackgroundStopAnswer } from '@dorkos/shared/agent-runtime';
 import type { InterruptReceipt } from '@dorkos/shared/schemas';
 import type { HandOverReceipt, HandOverRefusal } from '@dorkos/shared/turn-hand-over';
 import type {
+  ChatAccountOutRequest,
   ContinueChatAnswer,
   ContinueChatRequest,
+  FollowChatAnswer,
+  FollowChatRequest,
   TurnAccountFacts,
   TurnAccountFactsQuestion,
 } from '@dorkos/shared/turn-account';
 import type { TurnStartAnswer, TurnStartRequest } from '@dorkos/shared/turn-port';
+import type { LaunchReservation, PreparedLaunch } from '../launch/launch-cap.js';
+import type { ExtensionStartHandover } from './extension-start.js';
+
+export type { LaunchReservation } from '../launch/launch-cap.js';
 
 export type { HandOverReceipt, HandOverRefusal } from '@dorkos/shared/turn-hand-over';
+
+/** This computer's one-attempt boundary for an already-owned prepared launch. */
+export interface PreparedComputerPort {
+  holdsSlot(reservation: LaunchReservation, owner: { sessionId: string; runId: string }): boolean;
+  isOriginalChat(sessionId: string): boolean;
+  handOver(request: TurnStartRequest, prepared: PreparedLaunch): Promise<HandOverResult>;
+}
 
 /** The computer face's answer, with what this Mac adds for a caller that waits on it. */
 export interface HandOverResult {
@@ -32,6 +46,8 @@ export interface HandOverResult {
 
 /** The computer face: what the space face's `start_turn` handler calls. */
 export interface ComputerTurnPort {
+  /** Private receipt-aware start, only when this computer can verify its own destination. */
+  extensionStart?: ExtensionStartHandover;
   /**
    * Take a run, or refuse it.
    *
@@ -46,6 +62,8 @@ export interface ComputerTurnPort {
    * @param request - The run, its words inline, and what admission decided.
    */
   handOver?(request: TurnStartRequest): Promise<HandOverResult>;
+  /** A private prepared launch can only use the computer holding its slot. */
+  prepared?: PreparedComputerPort;
   /**
    * Let go of a run still waiting in the dispatcher, because its deadline
    * passed. A launch already under way is not touched: that launch ends it.
@@ -101,6 +119,25 @@ export interface ComputerTurnPort {
    */
   continueChat?(request: ContinueChatRequest): Promise<ContinueChatAnswer>;
   /**
+   * Where an agent's run sent to a chat runs, when that chat's work already went
+   * on in a new chat because its account was out (DOR-5190): its automatic
+   * moves followed forward, bounded, to a chat the run may write into
+   * (`follow-moved-chat.ts`). Never throws. Absent on a face that cannot, and
+   * then every run runs where it was sent.
+   *
+   * @param request - The chat, and what started the run.
+   */
+  followChat?(request: FollowChatRequest): Promise<FollowChatAnswer>;
+  /**
+   * A person's own chat whose account is out (DOR-5190): admission refused
+   * their turn, and the computer writes the chat's usage limit, the same record
+   * a runtime writes when a turn runs into its limit, so the composer offers
+   * the continue choices. Never throws.
+   *
+   * @param request - The chat, its account and when that account is usable again.
+   */
+  chatAccountOut?(request: ChatAccountOutRequest): Promise<void>;
+  /**
    * Stop every background task one chat holds, whichever reply started it
    * ("Stop all background work", DOR-3844). The one per-chat verb on this
    * face. Plain data both ways; a face or runtime that cannot do it answers
@@ -109,6 +146,15 @@ export interface ComputerTurnPort {
    * @param sessionId - The chat.
    */
   stopBackgroundWork(sessionId: string): Promise<BackgroundStopAnswer>;
+  /**
+   * Whether the chat's runtime still holds background work that may bring a
+   * later turn (spec `turns-survive-restarts` §3.4.1, T17b part 2c). Answered
+   * in process on this computer. A runtime that cannot say, or a read that
+   * fails, answers no: that is how every caller read the runtime's own answer.
+   *
+   * @param sessionId - The chat.
+   */
+  holdsBackgroundWork(sessionId: string): Promise<boolean>;
 }
 
 let installed: ComputerTurnPort | undefined;

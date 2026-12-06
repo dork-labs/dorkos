@@ -34,6 +34,20 @@ environment (a worktree, or any machine whose default ports are busy).
   §8, Tier B). It takes about two minutes, most of it waiting out the dead
   run's lease.
 
+### Native OpenCode restart test
+
+Use a Linux x64 environment with only loopback, built workspace dependencies, and the pinned
+native OpenCode 1.19.3 executable. For a local container, launch it from the host through
+`pnpm heavy`. Run the API-only check from the repository root inside the prepared environment.
+
+```bash
+pnpm --dir apps/e2e exec tsx opencode-native/run.ts
+```
+
+Two DorkOS server processes share a disposable home across a graceful restart. A local scripted
+model confirms that the resumed chat receives its earlier conversation and a fresh chat receives
+only its own input.
+
 ## webServer legs
 
 Playwright's `webServer` array is global: whatever legs are listed boot for

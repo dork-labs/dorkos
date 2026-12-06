@@ -20,7 +20,7 @@ vi.mock('../extensions-person-bar.js', () => ({ refusedNotAPerson: refused }));
 vi.mock('../../lib/request-classifier.js', () => ({ classifyRequest: () => ({ kind: kind() }) }));
 vi.mock('../../lib/server-role.js', () => ({ currentServerRole: () => 'computer' }));
 vi.mock('../../http/request-facts.js', () => ({ honoRequestFacts: () => ({}) }));
-vi.mock('../../services/audit/audit-trail.js', () => ({ recordAudit: audit }));
+vi.mock('../../services/record/audit/audit-trail.js', () => ({ recordAudit: audit }));
 vi.mock('../../services/runtimes/claude-code/shell-guard/guard-service.js', () => ({
   continueWithoutCheck: took,
   shellCheckStatus: () => STATUS,

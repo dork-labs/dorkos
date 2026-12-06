@@ -22,6 +22,8 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { proveMainLoss, proveResults, smokeProcessEnv } from './harness-smoke-ownership.js';
+import { usesOwnedProbe } from '../harness-smoke/owned-probe.js';
 import { HARNESS_SMOKE_OPT_IN_VAR, smokeHarnessFor } from '../harness-smoke/harnesses.js';
 
 const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -29,9 +31,10 @@ const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 /** A key that reaches nothing: every test that uses one also passes `--binary`. */
 const FAKE_KEY = 'not-a-real-key-fake-binary-only';
 
-// ─────────────────────────────────────────────────────────────────────────────
-// End to end, against the fake binary
-// ─────────────────────────────────────────────────────────────────────────────
+describe.runIf(usesOwnedProbe())('owned OpenCode smoke probes', () => {
+  it('joins both fixture processes when run.sh ends abruptly', proveMainLoss, 30_000);
+  it('keeps byte limits, input EOF, spawn failure and deadlines', proveResults, 60_000);
+});
 
 /** Write a shell wrapper that stands in for a harness binary under one scenario. */
 function fakeBinary(dir: string, scenario: string): string {
@@ -59,22 +62,15 @@ function runSmokeE2e(
   let stdout: string;
   let code = 0;
   try {
+    const script = join(REPO_ROOT, 'scripts/harness-smoke/run.sh');
+    const binary = fakeBinary(dir, scenario);
     stdout = execFileSync(
       'bash',
-      [
-        join(REPO_ROOT, 'scripts/harness-smoke/run.sh'),
-        harnessId,
-        '--binary',
-        fakeBinary(dir, scenario),
-        '--report',
-        reports,
-        ...extra,
-      ],
+      [script, harnessId, '--binary', binary, '--report', reports, ...extra],
       {
         encoding: 'utf8',
         env: {
-          // eslint-disable-next-line no-restricted-syntax -- a child process needs a PATH; there is no app config equivalent.
-          PATH: process.env.PATH ?? '',
+          ...smokeProcessEnv(),
           [HARNESS_SMOKE_OPT_IN_VAR]: '1',
           [harness.keyVar]: FAKE_KEY,
         },
@@ -454,6 +450,7 @@ describe('end to end, against the fake harness', () => {
     const both = runSmokeE2e('claude', 'ok', ['--free', '--scenario', 'user-tier']);
     expect(both.report).toContain('the two user directories below are inside it');
     const one = runSmokeE2e('opencode', 'ok', ['--scenario', 'user-tier', '--max-usd', '0.10']);
+    expect(one.report).not.toContain('opencode-probe');
     expect(one.report).toContain('the one user directory below is inside it');
   }, 120_000);
 

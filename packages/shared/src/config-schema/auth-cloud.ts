@@ -123,8 +123,19 @@ export const CloudConfigSchema = z
      * {@link SENSITIVE_CONFIG_KEYS}. `null` when this instance is not linked.
      */
     instanceToken: z.string().nullable().default(null),
-    /** This instance's display name registered with the cloud (typically the hostname). */
+    /**
+     * The name this instance was linked under: the person's choice or a default
+     * like `Mac 4F2`, never the hostname. Kept after an unlink, so linking again
+     * keeps it when `instanceNameChosen` or it is a plain default (DOR-4991).
+     */
     instanceName: z.string().nullable().default(null),
+    /**
+     * Whether a person chose `instanceName` (in Settings or with `dorkos cloud
+     * login --name`). Only a chosen name, or a plain default, is reused by the
+     * next link: older versions kept the hostname in `instanceName`. Absent
+     * from configs written before it existed, which reads as `false`.
+     */
+    instanceNameChosen: z.boolean().default(false),
     /** Human-readable label of the linked DorkOS account, when the cloud reports one. */
     linkedAccountLabel: z.string().nullable().default(null),
     /**
@@ -161,6 +172,7 @@ export const CloudConfigSchema = z
   .default(() => ({
     instanceToken: null,
     instanceName: null,
+    instanceNameChosen: false,
     linkedAccountLabel: null,
     previousLinkProof: null,
     credits: { defaults: {}, offer: 'none' as const, agents: [], linkedTo: null },

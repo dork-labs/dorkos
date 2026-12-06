@@ -2,7 +2,7 @@
 import { lstat, readlink, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { LocalBrowserProfileIdSchema } from '@dorkos/shared/local-browser';
-import { recordAudit } from '../../../audit/audit-trail.js';
+import { recordAudit } from '../../../record/audit/audit-trail.js';
 import { LocalBrowserError } from '../errors.js';
 import { profileHeld } from '../plain-chromium.js';
 import type { LocalBrowserProfileStore } from '../profile-store.js';

@@ -189,8 +189,8 @@ const additions = [
     'apps/server/src/services/work-graphs/a.ts',
   ],
   [
-    'apps/server/src/services/session/claims/work-claim-service.ts',
-    'apps/server/src/services/session/claimsx/a.ts',
+    'apps/server/src/services/conversations/claims/work-claim-service.ts',
+    'apps/server/src/services/conversationsx/a.ts',
   ],
   [
     'apps/server/src/services/core/self-description/dorkos-registry.ts',
@@ -769,6 +769,20 @@ for (const [match, miss] of [
   [
     'apps/server/src/services/runtimes/opencode/messaging/compaction-model.ts',
     'apps/server/src/services/runtimes/opencode/messaging/compaction-models.ts',
+  ],
+  // The conversation folders (C7, DOR-5233): chat messages, a protected source's acceptance
+  // service, which rechecks authority right before its run starts, and work claims.
+  [
+    'apps/server/src/services/conversations/private-messages/acceptance.ts',
+    'apps/server/src/services/conversations-x/private-messages/acceptance.ts',
+  ],
+  [
+    'apps/server/src/services/conversations/private-messages/protected-starts.ts',
+    'apps/server/src/services/session/private-messages/protected-starts.ts',
+  ],
+  [
+    'apps/server/src/services/conversations/chat-messages/chat-message-service.ts',
+    'apps/server/src/services/session/chat-messages/chat-message-service.ts',
   ],
 ]) {
   test(`${match} is on the main list only`, () => {

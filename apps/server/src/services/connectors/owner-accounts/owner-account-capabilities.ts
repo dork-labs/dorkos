@@ -11,7 +11,9 @@
  * (`routes/connector-resources.ts`).
  *
  * Turning an account back on waits for "Confirm it's you", so it stays a hand
- * route beside reconnecting; pausing only takes access away and answers at once.
+ * route beside reconnecting; pausing only takes access away and answers at once,
+ * and the owner's own sign-in on a device they let run agents may pause from the
+ * network (DOR-4977). Disconnecting stays at the computer: undoing it needs a new sign-in.
  * Previewing grants stays a hand route too: it stops when the answer's socket
  * closes, even after its body was read, which the mount's signal does not follow.
  *
@@ -26,6 +28,7 @@ import {
 } from '@dorkos/shared/connector-resource-schemas';
 
 import {
+  CapabilityToolError,
   defineCapability,
   invalidCursor,
   type CapabilityDomain,
@@ -40,6 +43,19 @@ import {
   connectionRefusal,
   ownerOf,
 } from '../resources/owner-capabilities.js';
+import { NOT_FROM_THIS_DEVICE_TOOL_CODE } from '../resources/owner-refusals.js';
+
+/**
+ * The `owner-lowers` rule a lowering handler keeps (DOR-4977): from the network,
+ * only the owner's own sign-in on a device they let run agents
+ * (`context.request.ownerProven`). With no request facts (no HTTP door) it
+ * refuses, failing closed.
+ */
+function refuseUnlessOwnerOnNetwork(context: CapabilityHandlerContext): void {
+  const request = context.request;
+  if (request && (!request.fromNetwork || request.ownerProven)) return;
+  throw new CapabilityToolError({ code: NOT_FROM_THIS_DEVICE_TOOL_CODE });
+}
 
 /** The live request's signal, or one that never fires when there is none. */
 function signalOf(context: CapabilityHandlerContext): AbortSignal {
@@ -150,6 +166,9 @@ export const pauseConnectionCapability = defineCapability({
   tier: 'act',
   area: null,
   areaNote: PERSON_ONLY_NOTE,
+  // The mount lets the network through and the handler keeps the `owner-lowers` rule
+  // (`http/hand-routes/network-reach.baseline.json`, DOR-4977).
+  network: 'handler-rules',
   input: z.object({ connectionId: ConnectionId }),
   output: ConnectorLifecycleResultSchema,
   surfaces: {
@@ -161,6 +180,7 @@ export const pauseConnectionCapability = defineCapability({
   },
   invoke: async (deps, { connectionId }, context) => {
     const owner = ownerOf(context);
+    refuseUnlessOwnerOnNetwork(context);
     try {
       return await connectionOwnerDepsOf(deps).lifecycle.pause(
         owner,

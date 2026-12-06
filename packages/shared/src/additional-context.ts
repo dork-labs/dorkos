@@ -137,8 +137,6 @@ export interface EnvData {
   osVersion: string;
   /** Node.js runtime version (`process.version`). */
   nodeVersion: string;
-  /** Host machine name (`os.hostname()`). */
-  hostname: string;
 }
 
 /**
@@ -1081,7 +1079,6 @@ export const EnvDataSchema = z.object({
   platform: z.string(),
   osVersion: z.string(),
   nodeVersion: z.string(),
-  hostname: z.string(),
 });
 
 /** Zod schema for {@link RelayContextData}. */

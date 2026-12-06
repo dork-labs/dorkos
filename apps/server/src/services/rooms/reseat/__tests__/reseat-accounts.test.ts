@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { CREDITS_ACCOUNT_ID, type AccountUsage } from '@dorkos/shared/account-usage';
 import type { RankedAccount } from '../../../core/usage/account-ranking.js';
 import {
+  accountFactOf,
   accountRoomOf,
   canTakeWork,
   isMainAccount,
@@ -226,6 +227,25 @@ describe('the turn account rule’s facts (DOR-5190)', () => {
     expect(accountRoomOf(row('a', { fiveHour: 96 }))).toBe('nearly-out');
     expect(accountRoomOf(row('a', { limited: null }))).toBe('out');
     expect(accountRoomOf({ ...row('a'), signedOut: true })).toBe('signed-out');
+  });
+
+  it('says when an out account is out on one model’s window only', () => {
+    const opus = row('a', { limited: null });
+    opus.usage.windows.push(window('seven_day_opus', 100));
+    opus.usage.limit = { window: 'seven_day_opus', resetsAt: null };
+    expect(accountFactOf(opus, 0)).toMatchObject({ room: 'out', outOnOneModel: true });
+    expect(accountFactOf(row('a', { limited: null }), 0)).not.toHaveProperty('outOnOneModel');
+  });
+
+  it.each<[string, { fiveHour?: number; spend?: true }]>([
+    ['its 5-hour window is full too', { fiveHour: 100 }],
+    ['its spend cap is reached', { spend: true }],
+  ])('reads an account out on Opus as out on every model when %s', (_, opts) => {
+    const opus = row('a', { limited: null, fiveHour: opts.fiveHour ?? 10 });
+    opus.usage.windows.push(window('seven_day_opus', 100));
+    opus.usage.limit = { window: 'seven_day_opus', resetsAt: null };
+    if (opts.spend) opus.usage.spend = { costUsd: 50, limitUsd: 50 } as never;
+    expect(accountFactOf(opus, 0)).not.toHaveProperty('outOnOneModel');
   });
 
   // DOR-3591 M1: Main and credits are judged by folder, whatever the row's id.

@@ -140,7 +140,7 @@ export interface PersonGate {
    * @param req - The upgrade request.
    * @param pathname - The parsed pathname the router routes on.
    */
-  refusesUpgradeFromWifi(
+  refusesUpgradeFromNetwork(
     req: Pick<IncomingMessage, 'headers' | 'socket' | 'url'>,
     pathname: string
   ): boolean;
@@ -184,7 +184,7 @@ export const UNWIRED_PERSON_GATE: PersonGate = Object.freeze({
     }
     return () => {};
   },
-  refusesUpgradeFromWifi: () => true,
+  refusesUpgradeFromNetwork: () => true,
   canExpose: () => false,
   ownerAccount: () => null,
   cookiePersonAtThisComputer: async () => null,

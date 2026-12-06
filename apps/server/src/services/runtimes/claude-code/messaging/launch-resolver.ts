@@ -553,36 +553,26 @@ export async function resolveLaunch(args: {
     'session.cwd': opts.sessionCwd || '(empty)',
   });
 
-  // **Which model runs** (DOR-2636). On credits, once the service says which
-  // protocols its models are on, a session runs a model credits serve: with
-  // none chosen it starts on the service's suggestion, and one credits do not
-  // serve (pinned on an agent, a schedule or the runtime's default) runs on the
-  // suggestion instead. Never silently: a `model_substituted` event names both
-  // models, is recorded durably and becomes a lasting notice in the
-  // conversation, and the suggestion becomes the session's own model so the
-  // status line shows what ran. An alias (`sonnet`) is judged on the id it
-  // expands to, so one naming a served model is never replaced. A list naming
-  // no model on this protocol refuses the turn plainly instead of sending a
-  // request that cannot succeed. A service that says nothing about protocols
-  // changes nothing here.
-  //
-  // Resolved BEFORE the permission and thinking settings below, because both
-  // read the capability of the model that will run, not the one it replaced.
-  let launchModel = session.model || undefined;
-  let modelCapability = opts.modelThinkingCapability;
-  let modelSupportsAutoMode = opts.modelSupportsAutoMode;
+  // Resolve the launch before deriving permissions and thinking from its model.
+  // Credits keep served aliases and default to the suggestion (DOR-2636). A
+  // replacement owes a notice and, for a saved choice, a conditional write.
+  // Staging or refusing a launch before delivering its notices saves nothing.
+  const override = messageOpts?.model;
+  let launchModel = (override ?? session.model) || undefined;
+  const selected = override !== undefined ? opts.lookupModel?.(override) : undefined;
+  let modelCapability = override !== undefined ? selected : opts.modelThinkingCapability;
+  let modelSupportsAutoMode =
+    override !== undefined
+      ? selected && (selected.supportsAutoMode ?? false)
+      : opts.modelSupportsAutoMode;
   /** The catalog row of a model credits put in place of the named one, if any. */
   let swappedTo: { row: ModelOption | undefined } | undefined;
   /** The save a credits swap owes, taken once its notice is delivered. */
   let commitSubstitution: ResolvedLaunch['substitution'];
   if (onCredits) {
     const named = opts.lookupModel?.(launchModel);
-    // Nothing is saved here. The notice and the save are ONE step, taken by
-    // `deliverStatusEvents` only once the notice has gone out on the turn's
-    // stream (and so been recorded): a path that ends the launch before its
-    // status events are delivered (a refused folder, a staged warm-up, a
-    // refused cross-account reuse) saves nothing and marks nothing told, so
-    // the next launch swaps again and says so.
+    // Only an ordinary saved choice can owe a write after its notice.
+    const choice = override === undefined ? opts.creditsChoice?.() : undefined;
     const decided = await decideCreditsLaunchModel({
       capabilities: CLAUDE_CODE_CAPABILITIES,
       runtimeLabel: 'Claude Code',
@@ -590,9 +580,7 @@ export async function resolveLaunch(args: {
       model: launchModel,
       resolvedModel: named?.resolvedModel,
       nameOf: async () => named?.displayName,
-      remember: async (model) => {
-        await opts.rememberSessionModel?.(model);
-      },
+      remember: choice?.remember ?? (async () => {}),
     });
     if (decided.model !== launchModel && decided.model !== undefined) {
       launchModel = decided.model;
@@ -603,7 +591,10 @@ export async function resolveLaunch(args: {
     }
     if (decided.swap) {
       if (decided.swap.notice) statusEvents.push(decided.swap.notice);
-      commitSubstitution = { commit: decided.swap.commit };
+      commitSubstitution = {
+        commit: decided.swap.commit,
+        ...(choice?.check && { check: choice.check }),
+      };
     }
   }
 
@@ -654,12 +645,10 @@ export async function resolveLaunch(args: {
   // stripped from the env (spec `agent-home-desk` §4.2). Throws on an invalid set, before launch.
   const marked = marksHold(marksOf(session.sdkSessionId ?? sessionId, turnAgentPath ?? undefined));
   const turnGrants = marked ? undefined : messageOpts?.additionalDirectories;
-  // None for a marked turn (DOR-2956), whatever a caller passed: a grant widens what the turn
-  // may touch, which a mark still holds back (Security, #3280), and this is the last place a
-  // grant could reach the CLI.
+  // None for a marked turn (DOR-2956), whatever a caller passed: a grant widens what the turn may
+  // touch, which a mark still holds back (Security, #3280); every later step takes `turnGrants`.
   applyDirectoryGrants(sdkOptions, turnGrants, effectiveCwd);
-  // An agent a person set to Full writes its own folder setup on an unmarked
-  // turn (DOR-3483); every change is logged from file hashes, here and at turn end.
+  // A Full agent writes its own folder setup on an unmarked turn (DOR-3483), each change logged.
   const ownFolder = await prepareOwnFolder(sdkOptions, {
     home: turnAgentPath ?? undefined,
     turnMode: effectivePermissionMode,
@@ -667,6 +656,7 @@ export async function resolveLaunch(args: {
     sessionId,
     accountRoot,
     agentName: agentDisplayName,
+    grants: turnGrants,
   });
   // Every turn: the permission floor and the relay pins are a person's.
   // Every agent home's self-grant files too, but an open own home's.
@@ -716,6 +706,7 @@ export async function resolveLaunch(args: {
     neverAsk: effectivePermissionMode === NEVER_ASK_MODE_ID,
     chat: session,
     ownFolderOpen: ownFolder.open,
+    grants: turnGrants,
   });
   const routeEnv = sdkOptions.env ?? {};
   const route = { cwd: effectiveCwd, settings: sdkOptions.settings };

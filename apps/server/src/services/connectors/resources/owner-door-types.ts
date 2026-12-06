@@ -6,6 +6,7 @@
  *
  * @module services/connectors/resources/owner-door-types
  */
+import type { ConnectorAgentAllowanceService } from '../access/agent-allowances.js';
 import type { ConnectorGrantExclusionService } from '../access/grant-exclusions.js';
 import type { ConnectorAgentRequestService } from '../agent-request-service.js';
 import type { ConnectorAccessQueryService } from '../execution/access-query-service.js';
@@ -25,6 +26,8 @@ export interface ConnectionManagementDeps {
   readonly reconciliation: Pick<ConnectorReconciliationService, 'revokeEveryAgent'>;
   /** Agents left out of a connection's every-agent share. */
   readonly exclusions: Pick<ConnectorGrantExclusionService, 'leaveOut' | 'letBackIn' | 'list'>;
+  /** The agents a person lets change things in an app unasked (DOR-5645). */
+  readonly allowances: Pick<ConnectorAgentAllowanceService, 'allow' | 'stop' | 'list'>;
   /** The owner's usage of connected apps. */
   readonly usage: Pick<ConnectorAccessQueryService, 'listOperatorUsage'>;
 }

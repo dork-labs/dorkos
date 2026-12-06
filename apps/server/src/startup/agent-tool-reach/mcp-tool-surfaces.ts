@@ -58,13 +58,23 @@ export function wireMcpToolSurfaces(
 ): McpServerFactory {
   const { dorkHome, activityService, approvalService, roomBridges, notifyDm, roomService } = built;
   const deps: AgentToolDeps = {
-    transcriptReader: refs.claudeRuntime?.getTranscriptReader() ?? {
-      async listSessions(projectDir) {
-        const { sessions } = await aggregateSessionList({
-          runtimes: runtimes.listRuntimes(),
-          projectDir,
-        });
-        return sessions;
+    transcriptReader: {
+      listSessions(projectDir) {
+        // Keep the listing owner even when it returns zero rows or loses an account.
+        // Session contents and raw listing errors stay on this side of the tool port.
+        return Promise.all(
+          runtimes.listRuntimes().map(async (runtime) => {
+            try {
+              const { sessions, warnings } = await aggregateSessionList({
+                runtimes: [runtime],
+                projectDir,
+              });
+              return { runtime: runtime.type, count: sessions.length, complete: !warnings.length };
+            } catch {
+              return { runtime: runtime.type, count: 0, complete: false };
+            }
+          })
+        );
       },
     },
     defaultCwd: env.DORKOS_DEFAULT_CWD ?? process.cwd(),

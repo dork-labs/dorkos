@@ -7,21 +7,24 @@
  * correlation).
  */
 import { describe, expect, it } from 'vitest';
-import { eq, sessionMessageAcceptanceReceipts, turnEffects } from '@dorkos/db';
+import { eq, sessionMessageAcceptanceReceipts, sessionMetadata, turnEffects } from '@dorkos/db';
 import type { CanvasChannelDocEventsContext } from '@dorkos/shared/canvas-channel-schemas';
 import {
   PrivateSessionMessageAcceptanceService,
   PrivateSessionMessageRefusalError,
   type PrivateSessionMessageSourceAdapter,
   type PrivateSessionMessageSourceRef,
-} from '../../session/private-messages/acceptance.js';
+} from '../../conversations/private-messages/acceptance.js';
+import { choseFullAutonomy } from '../../core/turn-power/full-autonomy.js';
+import { lastTurnLevelOf } from '../../core/turn-power/turn-levels.js';
+import { launchPermissionLimit } from '../../session/launch/protected-launch.js';
 import { getMessageQueueStore } from '../../session/message-queue-store.js';
 import { adoptQueuedMessages } from '../../session/message-dispatcher.js';
 import { getOrCreateProjector } from '../../session/session-state-projector.js';
 import {
   PAGE_HOST_EXPIRED,
   PAGE_HOST_EXPIRY_MS,
-} from '../../session/private-messages/protected-starts.js';
+} from '../../conversations/private-messages/protected-starts.js';
 import { wireProtectedStarts } from '../../../startup/protected-starts.js';
 import { TurnStartRefusedError } from '../turn-port.js';
 import { failuresOf } from '../effects/worker.js';
@@ -193,6 +196,74 @@ function world(opts: { wire?: boolean; hostRunning?: boolean } = {}) {
     },
   };
 }
+
+describe('the protected notification cap', () => {
+  function declareDefault() {
+    const capabilities = inner.getCapabilities();
+    capabilities.permissionModes.default = 'default';
+    inner.getCapabilities.mockReturnValue(capabilities);
+  }
+
+  it('preserves extra bounds and refuses an empty ceiling only on protected notifications', () => {
+    declareDefault();
+    const limit = { asks: 'always', reach: 'read' } as const;
+    const notice = {
+      origin: { kind: 'connector-event' },
+      turnOptions: { protectedTurn: {} },
+    } as const;
+    expect(
+      launchPermissionLimit({ ...notice, permissionCeiling: [limit] }, inner).permissionCeiling
+    ).toEqual([limit, { asks: 'always', reach: 'edit' }]);
+    expect(() => launchPermissionLimit({ ...notice, permissionCeiling: [] }, inner)).toThrow(
+      'Empty current ceiling'
+    );
+    expect(launchPermissionLimit({ origin: notice.origin }, inner)).toEqual({});
+    expect(
+      launchPermissionLimit({ ...notice, origin: { kind: 'extension-message' } }, inner)
+    ).toEqual({});
+  });
+
+  it.each(['bypassPermissions', 'plan'] as const)(
+    'bounds only the notification turn of a chat saved at %s',
+    async (mode) => {
+      const { sessionId, accept, receipt } = world();
+      declareDefault();
+      const row = eq(sessionMetadata.sessionId, sessionId);
+      db.update(sessionMetadata)
+        .set({ permissionMode: mode, permissionModeByPerson: true })
+        .where(row)
+        .run();
+      const saved = () => db.select().from(sessionMetadata).where(row).get()?.permissionMode;
+      const full = mode === 'bypassPermissions';
+      const received = accept('connector_event');
+      await pass();
+
+      expect(receipt(received.id)?.state).toBe('turn_started');
+      expect(choseFullAutonomy(sessionId)).toBe(false);
+      expect(inner.sendMessage.mock.calls[0]?.[2]).toMatchObject({
+        carriedMarks: { outsider: true },
+        unattended: true,
+        permissionCeiling: { asks: 'always', reach: 'edit' },
+      });
+      expect(lastTurnLevelOf(sessionId)).toMatchObject({
+        outsider: true,
+        asks: 'always',
+        reach: full ? 'edit' : 'read',
+      });
+      expect(saved()).toBe(mode);
+      releases.shift()!();
+      await settle();
+      expect(receipt(received.id)?.settleOutcome).toBe('completed');
+
+      expect(await record.handOver(fromTheWeb(sessionId, 'My next turn'))).toMatchObject({
+        kind: 'handed',
+      });
+      expect(choseFullAutonomy(sessionId)).toBe(full);
+      expect(lastTurnLevelOf(sessionId)?.reach).toBe(full ? 'everything' : 'read');
+      expect(saved()).toBe(mode);
+    }
+  );
+});
 
 describe('a page’s run hands over through the real launch path', () => {
   it('its events reach the turn’s context, and it runs as the page with the outsider mark (F70, F80)', async () => {

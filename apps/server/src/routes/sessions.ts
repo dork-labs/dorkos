@@ -22,12 +22,11 @@ import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import type { SessionLocationStore } from '../services/core/runtime-seam/session-location-store.js';
 import { openedChatToolWarnings } from '../services/session/launch/session-tool-warnings.js';
 import { ForkSessionRequestSchema } from '@dorkos/shared/schemas';
-import type { InterruptReceipt } from '@dorkos/shared/types';
 import type { MeshCore } from '@dorkos/mesh';
-import { getChatMessageService } from '../services/session/chat-messages/chat-message-current.js';
+import { getChatMessageService } from '../services/conversations/chat-messages/chat-message-current.js';
 import type { ChatActivityResponse } from '@dorkos/shared/chat-messages';
-import { stampHistory } from '../services/session/chat-messages/chat-message-stamps.js';
-import * as historyWindow from '../services/session/chat-messages/screen/history-window.js';
+import { stampHistory } from '../services/conversations/chat-messages/chat-message-stamps.js';
+import * as historyWindow from '../services/conversations/chat-messages/screen/history-window.js';
 import { filterKickoffHistory } from '@dorkos/shared/kickoff';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody, sendProblem, validationProblem } from '@dorkos/http-kit';
@@ -35,19 +34,15 @@ import { honoRequestFacts } from '../http/request-facts.js';
 import { forkPlace } from './session-launcher.js';
 import { invalidSessionId, ownerRefusalReply, sessionNotFound } from './session-route-replies.js';
 import { recordChatFork } from '../services/work-graph/index.js';
-import { recordStopReceipt, recordStopRequest } from '../services/runs/index.js';
 import { readQuery } from '../http/request-query.js';
 import { boundaryRefusal, parseSessionId } from '../lib/route-utils.js';
-import { logError, logger } from '../lib/logger.js';
 import { askForPersonBeforeChat } from '../http/person-session-refusal.js';
 import { readCallerPrincipal, type CallerPrincipal } from '../lib/caller-principal.js';
 import { askEntitlement, type AskSubject } from '../services/session/asks/ask-entitlement.js';
-import { withdrawAsksAfterIdleStop } from '../services/session/turn-stream/withdrawn-asks.js';
 import type { RoomBindingsPort, SessionOriginResolvers } from '../services/session/index.js';
 import {
   listPendingInteractionsAcrossSessions,
   countSessionsPerDay,
-  clearQueuedMessages,
   listQueuedMessages,
   applySessionOriginOverlays,
   applySessionFleetOverlay,
@@ -71,24 +66,26 @@ import {
   type ChatWindowControl,
 } from '../services/core/runtime-doors/chat-window-capabilities.js';
 import { logStreamHealth } from './session-stream-health-handler.js';
-import { readerFor } from '../services/audit/audit-capabilities.js';
-import { auditTrail } from '../services/audit/audit-trail.js';
-import { readableSessionIds } from '../services/audit/session-visibility.js';
+import { readerFor } from '../services/record/audit/audit-capabilities.js';
+import { auditTrail } from '../services/record/audit/audit-trail.js';
+import { readableSessionIds } from '../services/record/audit/session-visibility.js';
 import { sessionUiActionHandler } from './session-ui-action-handler.js';
 import { sessionCommandRetry } from './session-command-retry.js';
 import { registerSessionQueueRoutes } from './session-queue-handler.js';
 import { sessionEventsHandler } from './session-events-handler.js';
 import { guardSessionParam } from './session-read-guard.js';
 import { getComputerTurnPort } from '../services/session/turn-port/computer-face.js';
-import { getChatMessageStore } from '../services/session/chat-messages/chat-message-store.js';
+import { getChatMessageStore } from '../services/conversations/chat-messages/chat-message-store.js';
 import {
   canonicalChatId,
   emitChatActivity,
-} from '../services/session/chat-messages/chat-message-wiring.js';
-import { recordBackgroundStop } from '../services/session/chat-messages/stops/background-stop-record.js';
+} from '../services/conversations/chat-messages/chat-message-wiring.js';
+import { recordBackgroundStop } from '../services/conversations/chat-messages/stops/background-stop-record.js';
 import { mountWindowSignalRoutes } from './session-touch-handler.js';
 import { mountSessionListRoutes } from './session-lists.js';
 import { sessionCommandIntentHandler } from './session-command-intent-handler.js';
+import { interruptSessionChat } from './session-interrupt.js';
+import { sessionOpeningOrMissing } from './session-extension-start-read.js';
 import { sessionDevtoolsActionHandler, sessionDevtoolsIngestHandler } from './session-devtools.js';
 import { createSessionCanvasRoutes, type SessionCanvasDeps } from './session-canvas.js';
 import { sessionDevtoolsRecordingHandler } from './session-recording.js';
@@ -157,42 +154,7 @@ const sessionTurnControl: TurnControl = {
       chatId
     ),
   queue: (chatId) => listQueuedMessages(chatId),
-  async interrupt(sessionId) {
-    const runtime = await runtimeRegistry.resolveForSession(sessionId);
-    // Stop means stop everything queued (spec `persistent-session-runtime` §3.5,
-    // D4). The DorkOS queue is emptied FIRST, synchronously, with no await
-    // between it and the interrupt, so the turn ending here cannot let the pump
-    // release the head of the queue on its way out. The removed messages ride
-    // back on the response, on EVERY outcome, `failed` included: nothing a
-    // person typed is destroyed by a Stop, it returns to their composer.
-    const cancelledQueued = clearQueuedMessages(sessionId);
-    // On the turn's run before the runtime is asked, so a crash between the two
-    // still shows somebody asked (spec `turns-survive-restarts` §4.4).
-    const stoppedRun = recordStopRequest(sessionId, { via: 'stop' });
-    try {
-      // A receipt, not an `ok` (spec `runtime-interrupt-receipts` D3).
-      const receipt = await runtime.interruptQuery(sessionId);
-      recordStopReceipt(stoppedRun, receipt);
-      // Nothing was running, so a card still listed would never be answered.
-      withdrawAsksAfterIdleStop(peekProjector(sessionId), receipt, runtime, sessionId);
-      return { receipt, cancelledQueued };
-    } catch (err) {
-      // Adapters may not throw for an ordinary refusal (`AgentRuntime.interruptQuery`,
-      // conformance I5), so something broke. The queue is already cleared, so
-      // failing would drop `cancelledQueued` and lose the words: answer `failed`.
-      logger.warn('[POST /interrupt] interrupt threw; queue was still cleared', {
-        sessionId,
-        ...logError(err),
-      });
-      const receipt: InterruptReceipt = {
-        outcome: 'failed',
-        reason: 'delivery-failed',
-        runtime: runtime.type,
-      };
-      recordStopReceipt(stoppedRun, receipt);
-      return { receipt, cancelledQueued };
-    }
-  },
+  interrupt: interruptSessionChat,
   stopBackgroundWork: (chatId, requestId) =>
     recordBackgroundStop(
       {
@@ -310,9 +272,7 @@ export function createSessionRoutes(
   // GET /api/sessions/:id - Get session details
   // Like `/:id/messages`, no `?cwd=` is required for a session the server can
   // already place (DOR-1444): a window that opened the session URL without `&dir=`
-  // used to read the default project directory, which finds nothing — and, on a
-  // server whose default sits outside the configured boundary, threw rather than
-  // answering. Both now resolve through the same ladder.
+  // used to read an unrelated default directory. The same ladder places both.
   router.get('/:id', async (c) => {
     const sessionId = parseSessionId(c.req.param('id'));
     if (!sessionId) return invalidSessionId(c);
@@ -323,13 +283,13 @@ export function createSessionRoutes(
     const runtime = await runtimeRegistry.resolveForSession(sessionId);
     const internalSessionId = runtime.getInternalSessionId(sessionId) ?? sessionId;
     const projectDir = await resolveSessionCwdOrNull(runtime, sessionId, cwdParam);
-    if (!projectDir) return sessionNotFound(c);
+    if (!projectDir) return sessionOpeningOrMissing(c, sessionId);
     // A directory the caller never named is judged here — otherwise omitting
     // `?cwd=` would read a session that naming the same directory is refused for.
     const outside = await boundaryRefusal(projectDir, { allowDorkHome: true });
     if (outside) return sendProblem(c, outside);
     const session = await runtime.getSession(projectDir, internalSessionId);
-    if (!session) return sessionNotFound(c);
+    if (!session) return sessionOpeningOrMissing(c, sessionId);
     await runtimeRegistry.rememberNativeSession?.(
       session,
       readCallerPrincipal(honoRequestFacts(c))

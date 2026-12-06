@@ -12,9 +12,9 @@ import { noopLogger } from '@dorkos/shared/logger';
 import { createCapabilityHttpRoutes } from '../capability-http.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
-import { auditDomain } from '../../services/audit/audit-capabilities.js';
-import { AuditLog } from '../../services/audit/audit-log.js';
-import { AccountIds } from '../../services/audit/account-ids.js';
+import { auditDomain } from '../../services/record/audit/audit-capabilities.js';
+import { AuditLog } from '../../services/record/audit/audit-log.js';
+import { AccountIds } from '../../services/record/audit/account-ids.js';
 
 // The routes are served through the `/api` chain, whose host guard and session
 // gate read the login setting: off, as on a fresh install.

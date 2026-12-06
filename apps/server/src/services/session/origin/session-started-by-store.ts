@@ -25,11 +25,13 @@ import {
   gte,
   inArray,
   isNotNull,
+  sessionBirthAllocations,
   sessionStartedBy,
   sql,
   type Db,
   type DbTransaction,
 } from '@dorkos/db';
+import { allocateChatStart, ownsChatStart, type ChatStartBirth } from './chat-start-birth.js';
 import { logger } from '../../../lib/logger.js';
 
 /** One stored start. */
@@ -131,7 +133,8 @@ export function onSessionStartRecorded(listener: (start: RecordedStart) => void)
   };
 }
 
-function announceStart(start: RecordedStart): void {
+function announceStart({ sessionId, startedBySessionId, carried = false }: StartedByInsert): void {
+  const start = { sessionId, startedBySessionId, carried };
   for (const listener of startListeners) {
     try {
       listener(start);
@@ -144,33 +147,110 @@ function announceStart(start: RecordedStart): void {
   }
 }
 
+function chatBirth(sessionId: string, record?: StartedByInsert): ChatStartBirth {
+  const starter = record ? { ...record } : undefined;
+  const birth: ChatStartBirth = {
+    kind: 'chat-start',
+    sessionId,
+    allocationCreatedAt: starter?.createdAt ?? new Date().toISOString(),
+    mintAtFirstSettings: starter ? undefined : (tx) => allocateChatStart(tx, birth),
+    permissionMode: starter?.permissionMode ?? null,
+    sourceIsCurrent(tx, id, allocation) {
+      if (id !== sessionId || (allocation && !ownsChatStart(birth, allocation))) return false;
+      const row = tx
+        .select()
+        .from(sessionStartedBy)
+        .where(eq(sessionStartedBy.sessionId, sessionId))
+        .get();
+      if (!starter) return !row;
+      return (
+        row?.kind === 'chat' &&
+        !row.carried &&
+        row.extensionId === null &&
+        row.createdAt === starter.createdAt &&
+        row.startedBySessionId === starter.startedBySessionId &&
+        row.originExtensionId === starter.originExtensionId &&
+        row.permissionMode === (starter.permissionMode ?? null) &&
+        row.starterPermissionMode === (starter.starterPermissionMode ?? null) &&
+        row.permissionSameAsStarter === (starter.permissionSameAsStarter ?? null) &&
+        row.scheduledOrigin === (starter.scheduledOrigin ?? null)
+      );
+    },
+  };
+  return Object.freeze(birth);
+}
+
+/** A start with no recorded starter mints at the first settings write itself. */
+export function chatlessStartBirth(sessionId: string): ChatStartBirth {
+  return chatBirth(sessionId);
+}
+
 /** Reads and writes `session_started_by`. */
 export class SessionStartedByStore {
-  /**
-   * Build a store over the database.
-   *
-   * @param db - The DorkOS database.
-   */
+  /** Use the same DorkOS database as the turn port. */
   constructor(private readonly db: Db) {}
 
   /**
-   * Record a start. A second record for the same chat replaces nothing: the
-   * first starter is the one the chat says. A start that was written is
-   * announced to {@link onSessionStartRecorded}'s listeners.
-   *
-   * @param record - The start; `carried` defaults to false, the levels to null.
-   * @returns Whether it was written.
+   * Record and announce only the first starter. A duplicate changes nothing.
+   * @returns Whether the start was written.
    */
   insert(record: StartedByInsert): boolean {
     const result = this.db.insert(sessionStartedBy).values(record).onConflictDoNothing().run();
     const written = result.changes > 0;
-    if (written)
-      announceStart({
-        sessionId: record.sessionId,
-        startedBySessionId: record.startedBySessionId,
-        carried: record.carried ?? false,
-      });
+    if (written) announceStart(record);
     return written;
+  }
+  /** Contribute the fresh starter to the run's own commit, before its words are cached. */
+  enqueueExtension(
+    record: StartedByInsert & { kind: 'extension' },
+    enqueue: (save: (sessionId: string) => void) => string
+  ): string {
+    if (this.db.$client.inTransaction) throw new Error('Extension start must own its commit.');
+    let wroteStarter = false;
+    const runId = enqueue((id) => {
+      if (id !== record.sessionId || !this.db.$client.inTransaction)
+        throw new Error('Missing extension start transaction.');
+      this.db.insert(sessionStartedBy).values(record).run();
+      wroteStarter = true;
+    });
+    if (wroteStarter) announceStart(record);
+    return runId;
+  }
+
+  /** Reserve a genuinely new chat and its starter atomically. Announce only the committed winner. */
+  insertChatStart(record: StartedByInsert): ChatStartBirth {
+    if (record.kind !== 'chat' || record.carried || record.extensionId !== null)
+      throw new Error('Expected a new chat start.');
+    const birth = chatBirth(record.sessionId, record);
+    this.db.transaction(
+      (tx) => {
+        tx.insert(sessionStartedBy).values(record).run();
+        allocateChatStart(tx, birth);
+      },
+      { behavior: 'immediate' }
+    );
+    announceStart(record);
+    return birth;
+  }
+
+  /** A held claim or refused launch releases only the reservation it made. */
+  cancelChatStart(birth: ChatStartBirth): void {
+    this.db.transaction(
+      (tx) => {
+        const id = birth.sessionId;
+        const allocation = tx
+          .select()
+          .from(sessionBirthAllocations)
+          .where(eq(sessionBirthAllocations.sessionId, id))
+          .get();
+        if (birth.mintAtFirstSettings || !birth.sourceIsCurrent(tx, id, allocation)) return;
+        if (allocation) {
+          tx.delete(sessionBirthAllocations).where(eq(sessionBirthAllocations.sessionId, id)).run();
+        }
+        tx.delete(sessionStartedBy).where(eq(sessionStartedBy.sessionId, id)).run();
+      },
+      { behavior: 'immediate' }
+    );
   }
 
   /**

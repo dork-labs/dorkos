@@ -102,6 +102,7 @@ describe('CONFIG_DISCLOSURE drift guard', () => {
       'runtimes.codex.credentialRef',
       'runtimes.doe.inference.credentialEndpoint',
       'runtimes.doe.inference.credentialRef',
+      'runtimes.doe.profiles',
       'runtimes.environment.inherit.claudeCode',
       'runtimes.environment.inherit.codex',
       'runtimes.environment.inherit.doe',

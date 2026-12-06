@@ -16,15 +16,15 @@ import {
   type Db,
 } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
-import { ChatMessageStore } from '../../../session/chat-messages/chat-message-store.js';
-import { ChatMessageService } from '../../../session/chat-messages/chat-message-service.js';
+import { ChatMessageStore } from '../../../conversations/chat-messages/chat-message-store.js';
+import { ChatMessageService } from '../../../conversations/chat-messages/chat-message-service.js';
 import type {
   DispatchSessionMessageOpts,
   DispatchSessionMessageResult,
   LaunchCapFull,
 } from '../../../session/launch/launch-session.js';
 import { RoomSessionLedger } from '../../session-bindings/room-session-ledger.js';
-import { turnsOver } from '../../../session/chat-messages/__tests__/chat-turns.fixture.js';
+import { turnsOver } from '../../../conversations/chat-messages/__tests__/chat-turns.fixture.js';
 
 export const PATH = '/agents/river';
 export const JOINED = '2026-11-20T11:00:00.000Z';

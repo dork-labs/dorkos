@@ -30,6 +30,10 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'connectors.get_connection': 'account-decision',
   'connectors.disconnect_connection': 'account-decision',
   'connectors.pause_connection': 'account-decision',
+  // Which agents change an app without asking (DOR-5645): the person's yes, never an agent's.
+  'connectors.list_agent_allowances': 'account-decision',
+  'connectors.allow_agent_writes': 'account-decision',
+  'connectors.stop_agent_allowance': 'account-decision',
   // The A1 train's account bucket (DOR-4978): behind the account-decision bar, as by hand.
   'connectors.list_owner_access_changes': 'account-decision',
   'connectors.get_owner_access_change': 'account-decision',

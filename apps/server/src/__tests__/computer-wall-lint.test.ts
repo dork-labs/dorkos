@@ -77,7 +77,7 @@ describe('the computer wall', { timeout: LINT_TIMEOUT_MS }, () => {
 
   it('lets computer code reach the computer side, the kernel, packages and code outside services', async () => {
     // Purpose: fails if the rule matched text instead of resolving paths, or the longest match lost:
-    // `runtimes/codex/tasks/` is computer side, and `session/turn-port` is not `session/claims`.
+    // `runtimes/codex/tasks/` is computer side, and `session/turn-port` is not `session/reads`.
     const code = [
       "import { a } from './tasks/plan.js';",
       "import { b } from '../../session/turn-port/index.js';",
@@ -109,7 +109,9 @@ describe('the computer wall', { timeout: LINT_TIMEOUT_MS }, () => {
 
   it('holds only computer-side files: the space side, the kernel and tests are not counted', async () => {
     const reach = "import { chatMessages } from '@dorkos/db';\nimport '../tasks/x.js';";
-    expect(await wall('src/services/session/chat-messages/scratch-example.ts', reach)).toEqual([]);
+    expect(
+      await wall('src/services/conversations/chat-messages/scratch-example.ts', reach)
+    ).toEqual([]);
     expect(await wall('src/services/core/config/scratch-example.ts', reach)).toEqual([]);
     expect(await wall('src/services/session/__tests__/scratch-example.test.ts', reach)).toEqual([]);
   });

@@ -56,7 +56,7 @@ import { sessionPath } from '@dorkos/shared/session-link';
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import { logError, logger } from '../../lib/logger.js';
 import { runtimeRegistry } from '../core/runtime-registry.js';
-import type { ActivityService } from '../activity/activity-service.js';
+import type { ActivityService } from '../record/activity/activity-service.js';
 import type { ProjectRegistry } from '../projects/project-registry.js';
 import {
   RUN_ENDS,
@@ -125,6 +125,8 @@ export interface StartWorkDeps {
 
 /** A claimed start slot: the row is written and counts until cancelled. */
 export interface StartReservation {
+  /** Present only when session_start minted this new UUID. */
+  readonly chatBirth?: ReturnType<SessionStartedByStore['insertChatStart']>;
   /** The chat's turn ended: it no longer counts as launching. */
   settle(): void;
   /** The launch never happened: forget the row entirely. */
@@ -368,43 +370,43 @@ export class StartWorkService {
     const door = this.attach();
     if (!door) throw new Error('DorkOS is still starting. Try again in a moment.');
     const sessionId = crypto.randomUUID();
-    const claimed = this.reserve({
+    const refusal = this.limitRefusal(extensionId);
+    if (refusal) throw refusal;
+    const starter = {
       sessionId,
+      createdAt: new Date(this.now()).toISOString(),
       kind: 'extension',
       extensionId,
       startedBySessionId: null,
       originExtensionId: extensionId,
       reason: request.reason,
-      // Saved with the start, so a restart before its turn hands it over
-      // again and still titles its chat.
       prompt: request.prompt,
       title: request.title,
-    });
-    if (!claimed.ok) throw claimed.error;
-    const reservation = claimed.reservation;
+    } as const;
     let runId: string;
     try {
-      ({ runId } = door.start({
-        sessionId,
-        cwd: project.root,
-        content: request.prompt,
-        origin: { kind: 'extension-start' },
-        tier: 'owner',
-        // The runtime the account rule above was checked for, by name.
-        runtime: runtimeType,
-        sourceRef: `${START_SOURCE}:${sessionId}`,
-        // One honest line for the model, so it does not take the prompt for
-        // the person's own words. It rides the context bag and is never drawn.
-        seedContext: `This chat was started by the ${name} extension: ${request.reason}`,
-        // A network sign-in's bound (DOR-3037), when a person asked from there.
-        ...(opts.permissionCeiling !== undefined
-          ? { permissionCeiling: opts.permissionCeiling }
-          : {}),
-      }));
+      const { permissionCeiling } = opts;
+      runId = this.deps.store.enqueueExtension(
+        starter,
+        (recordExtensionStarter) =>
+          door.start(
+            {
+              sessionId,
+              cwd: project.root,
+              content: request.prompt,
+              origin: { kind: 'extension-start' },
+              tier: 'owner',
+              runtime: runtimeType,
+              sourceRef: `${START_SOURCE}:${sessionId}`,
+              seedContext: `This chat was started by the ${name} extension: ${request.reason}`,
+              // A network sign-in's bound (DOR-3037), when a person asked from there.
+              ...(permissionCeiling !== undefined ? { permissionCeiling } : {}),
+            },
+            { recordExtensionStarter }
+          ).runId
+      );
+      this.launching.set(sessionId, extensionId);
     } catch (err) {
-      reservation.cancel();
-      // The door refuses a paused agent's start at once and keeps nothing; its
-      // sentence names the agent ("Ana is paused.").
       if (err instanceof TurnStartRefusedError && err.reason === 'agent_paused') {
         throw new StartWorkError('agent_paused', `${err.message} Resume it, then try again.`);
       }
@@ -439,7 +441,7 @@ export class StartWorkService {
    * @param start - The start, without its time.
    */
   reserve(
-    start: Omit<StartedByInsert, 'createdAt'>
+    start: Omit<StartedByInsert, 'createdAt'> & { mint?: 'chat-start' }
   ): { ok: true; reservation: StartReservation } | { ok: false; error: StartWorkError } {
     const origin = start.originExtensionId;
     // A move replaces one chat with one successor and adds no work, so it is
@@ -449,16 +451,21 @@ export class StartWorkService {
       const refusal = this.limitRefusal(origin);
       if (refusal) return { ok: false, error: refusal };
     }
-    this.deps.store.insert({ ...start, createdAt: new Date(this.now()).toISOString() });
+    const { mint, ...fields } = start;
+    const record = { ...fields, createdAt: new Date(this.now()).toISOString() };
+    const chatBirth = mint ? this.deps.store.insertChatStart(record) : undefined;
+    if (!chatBirth) this.deps.store.insert(record);
     let id = start.sessionId;
     if (origin !== null) this.launching.set(id, origin);
     const reservation: StartReservation = {
+      ...(chatBirth ? { chatBirth } : {}),
       settle: () => {
         this.launching.delete(id);
       },
       cancel: () => {
         this.launching.delete(id);
-        this.deps.store.remove(id);
+        if (chatBirth) this.deps.store.cancelChatStart(chatBirth);
+        else this.deps.store.remove(id);
       },
       rekey: (toId) => {
         this.deps.store.move(id, toId);
@@ -575,6 +582,7 @@ export class StartWorkService {
     parentSessionId: string;
     reason?: string | null;
     carry?: boolean;
+    mint?: 'chat-start';
     /** The mode the new chat was granted. */
     permissionMode?: string | null;
     /** The calling chat's live mode when it started the new one. */
@@ -586,6 +594,8 @@ export class StartWorkService {
     /** The scheduled thing behind the calling chat, stamped on the new one (DOR-3703, ME). */
     scheduledOrigin?: 'run' | 'heartbeat' | null;
   }): { ok: true; reservation: StartReservation | null } | { ok: false; error: StartWorkError } {
+    if (opts.carry && this.deps.store.get(opts.sessionId))
+      throw new StartWorkInputError('The account move destination already has a starter.');
     const parent = this.deps.store.get(opts.parentSessionId);
     // A run's or a beat's own chat has no row of its own, so a carry-over asks what
     // it was: the new chat is the same work, and counts as it did (DOR-3703, MUST-F).
@@ -596,6 +606,7 @@ export class StartWorkService {
     // A person's own chat stays as it was: a row would give it a starter it never had.
     if (opts.carry && !parent && carriedOrigin === null) return { ok: true, reservation: null };
     return this.reserve({
+      mint: opts.mint,
       sessionId: opts.sessionId,
       kind: 'chat',
       extensionId: null,
@@ -624,8 +635,9 @@ export class StartWorkService {
    *
    * @param sessionId - The new chat.
    */
-  reserveUnattended(sessionId: string): StartReservation {
+  reserveUnattended(sessionId: string, mint?: 'chat-start'): StartReservation {
     const claimed = this.reserve({
+      mint,
       sessionId,
       kind: 'chat',
       extensionId: null,

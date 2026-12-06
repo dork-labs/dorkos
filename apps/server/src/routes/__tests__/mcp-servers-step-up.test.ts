@@ -31,8 +31,8 @@ vi.mock('../../services/core/auth/index.js', () => ({
   readOwnerAccount: () => state.owner,
   hasAnyUser: () => state.owner !== null,
 }));
-vi.mock('../../services/audit/audit-trail.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../services/audit/audit-trail.js')>()),
+vi.mock('../../services/record/audit/audit-trail.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../services/record/audit/audit-trail.js')>()),
   recordAudit: vi.fn(),
 }));
 vi.mock('../../lib/logger.js', async (importOriginal) => {
@@ -56,7 +56,7 @@ import { StepUpRequiredBodySchema } from '@dorkos/shared/step-up';
 
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { logger } from '../../lib/logger.js';
-import { recordAudit } from '../../services/audit/audit-trail.js';
+import { recordAudit } from '../../services/record/audit/audit-trail.js';
 import {
   peekHeldStepUp,
   resetHeldStepUpsForTests,

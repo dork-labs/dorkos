@@ -13,15 +13,15 @@ import {
   ChatMessageService,
   type ChatCaller,
   type ChatSendReceipt,
-} from '../../session/chat-messages/chat-message-service.js';
-import { ChatMessageStore } from '../../session/chat-messages/chat-message-store.js';
+} from '../../conversations/chat-messages/chat-message-service.js';
+import { ChatMessageStore } from '../../conversations/chat-messages/chat-message-store.js';
 import {
   agentLookupFor,
   createRoomHarness,
   outcomeRunner,
   settleUntil,
 } from './room-test-harness.js';
-import { turnsOver } from '../../session/chat-messages/__tests__/chat-turns.fixture.js';
+import { turnsOver } from '../../conversations/chat-messages/__tests__/chat-turns.fixture.js';
 
 const agents = agentLookupFor({
   '/agents/ana': { name: 'ana', displayName: 'Ana', responseMode: 'mention-only' },

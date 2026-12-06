@@ -28,7 +28,7 @@ import {
   type WorkKind,
 } from '@dorkos/shared/work-graph-reads';
 import { defineCapability } from '../../core/capabilities/capability-definition.js';
-import type { AuditReader } from '../../audit/visibility.js';
+import type { AuditReader } from '../../record/audit/visibility.js';
 import { pageCursorInput, pageLimitInput } from '@dorkos/shared/paging';
 import {
   READ_TOOL,

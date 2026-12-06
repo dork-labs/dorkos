@@ -19,7 +19,7 @@ import { runtimeMenuReader } from '../../startup/steps/capability-wiring/runtime
 import {
   clientErrorDomain,
   type ClientErrorDeps,
-} from '../../services/core/telemetry/client-error-capability.js';
+} from '../../services/telemetry/reporters/client-error-capability.js';
 import { readStateDoorDomain } from '../../services/identity/doors/read-state-capability.js';
 import { readStateDoorDeps } from '../../routes/read-cursors.js';
 import { canvasDocReadDomain } from '../../services/canvas/doc-channel/doors/doc-read-capabilities.js';

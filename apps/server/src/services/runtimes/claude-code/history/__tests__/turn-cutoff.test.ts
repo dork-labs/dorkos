@@ -14,8 +14,8 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import {
   ChatMessageStore,
   setChatMessageStore,
-} from '../../../../session/chat-messages/chat-message-store.js';
-import { computerChatRows } from '../../../../session/chat-messages/computer-chat-rows.js';
+} from '../../../../conversations/chat-messages/chat-message-store.js';
+import { computerChatRows } from '../../../../conversations/chat-messages/computer-chat-rows.js';
 import { setChatRowsPort } from '../../../../session/chat-rows/chat-rows-port.js';
 import { withStallGuard } from '../../../../session/stall-guard.js';
 import { resetTurnCutoffs, takeTurnCutoff } from '../../../../session/turn-cutoff/turn-cutoff.js';

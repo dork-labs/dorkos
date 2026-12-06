@@ -883,7 +883,7 @@
         }
       ]
     },
-    "services/audit/account-ids.ts": {
+    "services/record/audit/account-ids.ts": {
       "owner": [
         {
           "class": "e",
@@ -899,7 +899,7 @@
         }
       ]
     },
-    "services/audit/activity-tee.ts": {
+    "services/record/audit/activity-tee.ts": {
       "owner": [
         {
           "class": "e",
@@ -908,7 +908,7 @@
         }
       ]
     },
-    "services/audit/wire-audit-trail.ts": {
+    "services/record/audit/wire-audit-trail.ts": {
       "readOwnerAccount": [
         {
           "class": "e",
@@ -937,7 +937,7 @@
       "ownerExists": [
         {
           "class": "definition",
-          "n": 4,
+          "n": 1,
           "reason": "inside a defining file of spec member-checks §8.2: ownerExists's own family"
         }
       ],
@@ -992,7 +992,7 @@
         }
       ]
     },
-    "services/core/auth/sessions/wifi-turn-ceiling.ts": {
+    "services/core/auth/sessions/network-turn-ceiling.ts": {
       "readOwnerAccount": [
         {
           "class": "c",

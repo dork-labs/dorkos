@@ -5,7 +5,9 @@
  *
  * @module services/core/auth/link-telemetry-config
  */
+import { resolveAccountLinkConsent } from '@dorkos/shared/telemetry-consent';
 import { resolveDorkHome } from '../../../lib/dork-home.js';
+import { channelDefaultFacts } from '../../../lib/distribution/channel-default.js';
 import { env } from '../../../env.js';
 import { configManager } from '../config-manager.js';
 import { resolveLinkTelemetryInstanceId } from './link-telemetry.js';
@@ -17,12 +19,18 @@ import { resolveLinkTelemetryInstanceId } from './link-telemetry.js';
  * otherwise `undefined`, so the descriptor omits it.
  */
 export function resolveConfiguredLinkTelemetryInstanceId(): Promise<string | undefined> {
+  const killSwitches = {
+    DO_NOT_TRACK: env.DO_NOT_TRACK,
+    DORKOS_TELEMETRY_DISABLED: env.DORKOS_TELEMETRY_DISABLED,
+  };
   return resolveLinkTelemetryInstanceId({
-    linkAnalyticsToAccount: configManager.get('telemetry')?.linkAnalyticsToAccount ?? false,
+    // The account-link rule, including the per-build default's (ADR 261122-133041).
+    linkAnalyticsToAccount: resolveAccountLinkConsent(
+      configManager.get('telemetry'),
+      killSwitches,
+      channelDefaultFacts()
+    ),
     dorkHome: resolveDorkHome(),
-    env: {
-      DO_NOT_TRACK: env.DO_NOT_TRACK,
-      DORKOS_TELEMETRY_DISABLED: env.DORKOS_TELEMETRY_DISABLED,
-    },
+    env: killSwitches,
   });
 }

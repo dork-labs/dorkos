@@ -1,7 +1,8 @@
 /**
  * What this computer reports to its home in `computer.status` (spec
  * `space-computer-contract` §4.4 and §5.9, step W7, DOR-5288): its boot, the
- * boot's key, and the runtimes it runs.
+ * boot's key, the runtimes it runs, and the version of each agent's facts it
+ * holds (W11).
  *
  * The boot key decides, with the boot id, whether a dial of this computer may
  * take over from its live connection as a reconnect. It is made here, once per
@@ -9,13 +10,14 @@
  * process's memory: never written to disk, a log line or a view.
  *
  * The facts that live elsewhere (the run record's boot epoch, the runtimes
- * registered) are handed in by startup, so this module reads no other domain.
+ * registered, the agents' copies) are handed in by startup, so this module
+ * reads no other domain.
  *
  * @module services/core/session-relay/wire-clients/computer-report
  */
 import { randomBytes } from 'node:crypto';
 import { ulid } from 'ulidx';
-import { COMPUTER_STATUS_MAX_RUNTIMES } from '@dorkos/shared/wire/status';
+import { COMPUTER_STATUS_MAX_RUNTIMES, type ComputerStatusRuns } from '@dorkos/shared/wire/status';
 import { EMPTY_REPORT, type ComputerReportSource } from './status-reporter.js';
 
 /** A runtime type as a status may name it. */
@@ -29,6 +31,8 @@ export interface ComputerReportFacts {
   runtimeTypes(): readonly string[];
   /** The run of refusals from the home's address not yet reported (W6). */
   refusals?: ComputerReportSource['refusals'];
+  /** The version of each agent's facts this computer holds (W11); none, an empty list. */
+  facts?: () => Pick<ComputerStatusRuns, 'facts' | 'factsMore'>;
 }
 
 /**
@@ -48,6 +52,7 @@ export function computerReport(facts: ComputerReportFacts): ComputerReportSource
     bootKey: () => bootKey,
     runs: () => ({
       ...EMPTY_REPORT,
+      ...facts.facts?.(),
       runtimes: facts
         .runtimeTypes()
         .filter((type) => RUNTIME_TYPE.test(type))

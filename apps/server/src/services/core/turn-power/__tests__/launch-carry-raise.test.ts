@@ -5,6 +5,7 @@
  * raise. Driven through the real launch spreads, the real level record and the
  * real own-folder gate; only the agent's set level stands in.
  */
+import { startServices } from '../../../../startup/agent-tool-reach/session-start.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
@@ -36,7 +37,7 @@ vi.mock('../../runtime-registry.js', () => ({
   },
 }));
 // The request is not from the network: only the agent's own turn can carry a hold.
-vi.mock('../../auth/sessions/wifi-turn-ceiling.js', () => ({ wifiTurnCeiling: () => ({}) }));
+vi.mock('../../auth/sessions/network-turn-ceiling.js', () => ({ networkTurnCeiling: () => ({}) }));
 vi.mock('../../auth/index.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../auth/index.js')>()),
   readOwnerAccount: () => null,
@@ -51,7 +52,7 @@ vi.mock('../../config-manager.js', async (importOriginal) => ({
 
 const { launcherTurnCeiling } = await import('../../../../routes/session-launcher.js');
 const { outsiderStartCeiling } =
-  await import('../../../runtimes/claude-code/mcp-tools/session-start-facts.js');
+  await import('../../../conversations/chat-messages/spin-off/facts.js');
 const { resolveOwnFolderOpen } =
   await import('../../../runtimes/claude-code/folder-settings/own-folder-open.js');
 
@@ -113,7 +114,10 @@ describe('session_start from a chat whose turn holds a network mark', () => {
   it('starts a chat that keeps its level and is refused a raise', async () => {
     await runTurn('held-starter', { permissionCeiling: 'runtime-default' });
 
-    const start = outsiderStartCeiling({ agentPath: BO, chat: { sessionId: 'held-starter' } });
+    const start = outsiderStartCeiling(startServices, {
+      agentPath: BO,
+      chat: { sessionId: 'held-starter' },
+    });
     expect(start).toEqual({ carriedMarks: { outsider: true } });
     expect(await startedMayRaise('start-marked', start)).toBe(false);
 
@@ -123,7 +127,10 @@ describe('session_start from a chat whose turn holds a network mark', () => {
 
   it('starts a clean chat from a clean chat, and it may raise', async () => {
     await runTurn('clean-starter', {});
-    const start = outsiderStartCeiling({ agentPath: BO, chat: { sessionId: 'clean-starter' } });
+    const start = outsiderStartCeiling(startServices, {
+      agentPath: BO,
+      chat: { sessionId: 'clean-starter' },
+    });
     expect(start).toEqual({});
     expect(await startedMayRaise('start-clean', start)).toBe(true);
   });

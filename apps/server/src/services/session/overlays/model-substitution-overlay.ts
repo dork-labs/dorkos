@@ -17,58 +17,68 @@
  * it. Each record belongs to the turn whose `turn_start` precedes it in `seq`,
  * and lands right after that turn's message.
  *
- * It also puts back the other turn-start notice placed the same way: a
- * project's own OpenCode add-ons kept off (`project_addons_off`, DOR-4404).
+ * It also puts back two OpenCode notices placed the same way: a
+ * project's own OpenCode add-ons kept off (`project_addons_off`, DOR-4404)
+ * and the reason OpenCode helpers were kept off (`opencode_helpers_off`).
  *
  * @module services/session/overlays/model-substitution-overlay
  */
 import type { HistoryMessage, MessagePart } from '@dorkos/shared/types';
 import { logger } from '../../../lib/logger.js';
 import { getSessionEventStore, peekProjector } from '../session-state-projector.js';
-import type {
-  RecordedModelSubstitution,
-  RecordedProjectAddonsOff,
-} from '../session-event-store.js';
+import type { RecordedModelSubstitution, RecordedOpenCodeNotice } from '../session-event-store.js';
 
 /** A recorded notice laid back at the start of the turn it opened. */
-export type RecordedTurnNotice = RecordedModelSubstitution | RecordedProjectAddonsOff;
+export type RecordedTurnNotice = RecordedModelSubstitution | RecordedOpenCodeNotice;
 
-/** The `seq` of every substitution the open turn is still carrying live. */
+/** The `seq` of every notice the open turn is still carrying live. */
 function openTurnSeqs(sessionId: string): Set<number> {
   const seqs = new Set<number>();
   for (const event of peekProjector(sessionId)?.peekInProgressTurn() ?? []) {
-    if (event.type === 'model_substituted' || event.type === 'project_addons_off') {
+    if (
+      event.type === 'model_substituted' ||
+      event.type === 'project_addons_off' ||
+      event.type === 'opencode_helpers_off'
+    ) {
       seqs.add(event.seq);
     }
   }
   return seqs;
 }
 
+/** Convert the recorded event to its standalone history part. */
+function noticePart(event: RecordedTurnNotice['event']): MessagePart {
+  switch (event.type) {
+    case 'opencode_helpers_off':
+      return { type: event.type };
+    case 'project_addons_off':
+      return {
+        type: event.type,
+        plugins: event.plugins,
+        tools: event.tools,
+        mcpServers: event.mcpServers,
+      };
+    case 'model_substituted':
+      return {
+        type: event.type,
+        from: event.from,
+        fromName: event.fromName,
+        to: event.to,
+        toName: event.toName,
+        reason: event.reason,
+      };
+  }
+}
+
 /** The standalone history row one recorded notice becomes. */
 function substitutionMessage(row: RecordedTurnNotice): HistoryMessage {
   const { event } = row;
-  const part: MessagePart =
-    event.type === 'project_addons_off'
-      ? {
-          type: 'project_addons_off',
-          plugins: event.plugins,
-          tools: event.tools,
-          mcpServers: event.mcpServers,
-        }
-      : {
-          type: 'model_substituted',
-          from: event.from,
-          fromName: event.fromName,
-          to: event.to,
-          toName: event.toName,
-          reason: event.reason,
-        };
   return {
     // Deterministic from the seq, so a reload reconciles onto the same row.
-    id: `${event.type === 'project_addons_off' ? 'project-addons-off' : 'model-substituted'}-${event.seq}`,
+    id: `${event.type.replaceAll('_', '-')}-${event.seq}`,
     role: 'assistant',
     content: '',
-    parts: [part],
+    parts: [noticePart(event)],
     timestamp: row.createdAt,
   };
 }
@@ -174,7 +184,7 @@ export function applyModelSubstitutions(
 }
 
 /**
- * Overlay a session's recorded model substitutions onto its history.
+ * Overlay a session's recorded turn notices onto its history.
  *
  * **Never throws**: a store that cannot be read costs the notices and nothing
  * else, never the conversation.
@@ -192,7 +202,7 @@ export function overlayModelSubstitutions(
     const store = getSessionEventStore();
     const recorded: RecordedTurnNotice[] = [
       ...(store?.readModelSubstitutions(sessionId) ?? []),
-      ...(store?.readProjectAddonsOff(sessionId) ?? []),
+      ...(store?.readOpenCodeNotices(sessionId) ?? []),
     ].sort((a, b) => a.event.seq - b.event.seq);
     if (recorded.length > 0) starts = store?.readTurnStarts(sessionId) ?? [];
     const live = openTurnSeqs(sessionId);

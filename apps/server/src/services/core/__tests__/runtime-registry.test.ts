@@ -1,4 +1,10 @@
-import type { SessionBirthWriteContext } from '../runtime-seam/session-birth-write.js';
+import {
+  locationBirth,
+  receiptBirth,
+  seatBirth,
+  sessionId as birthId,
+  useBirthDb,
+} from '../runtime-seam/__tests__/birth-write.fixture.js';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { RuntimeRegistry, RuntimeNotRegisteredError } from '../runtime-registry.js';
 import {
@@ -13,14 +19,13 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import {
   sessionBirthAllocations,
   sessionLocations,
-  authors,
-  roomSessions,
   sessionMetadata,
   eq,
   type Db,
 } from '@dorkos/db';
 import { RequiredSessionIdentityError } from '../../../lib/replay/required-session-identity-error.js';
 import type { TurnOrigin } from '../../session/index.js';
+import { ORIGIN_SEEDS } from '../../session/origin/__tests__/origin-seeds.fixture.js';
 
 /**
  * What the server's per-runtime defaults resolve to for this file's registry.
@@ -114,21 +119,6 @@ describe('RuntimeRegistry', () => {
     });
 
     describe('persistSessionRuntime', () => {
-      it.each<TurnOrigin>([
-        { kind: 'interactive' },
-        { kind: 'schedule' },
-        { kind: 'agent-launch' },
-      ])('records what started the session: $kind', async (origin) => {
-        await registry.persistSessionRuntime('s-origin', 'claude-code', origin);
-        expect(registry.getSessionLaunchOrigin('s-origin')).toBe(origin.kind);
-      });
-
-      it('never overwrites the launch origin of a bound session', async () => {
-        await registry.persistSessionRuntime('s-bound', 'claude-code', { kind: 'schedule' });
-        await registry.persistSessionRuntime('s-bound', 'claude-code', A_PERSON);
-        expect(registry.getSessionLaunchOrigin('s-bound')).toBe('schedule');
-      });
-
       it("prefers the owning agent's model and effort over the server's", async () => {
         // The agent tier (spec `execution-defaults` E2). The agent is known here
         // and nowhere else on this path, which is why the read happens here.
@@ -171,63 +161,43 @@ describe('RuntimeRegistry', () => {
         expect(row?.agentPath).toBe('/agents/ana');
       });
 
-      it.each([
-        ['interactive', { kind: 'interactive' } as TurnOrigin, true],
-        [
-          'a room turn somebody here started',
-          { kind: 'room', externalAuthor: false } as TurnOrigin,
-          true,
-        ],
-        [
-          'a room turn bridged from off this machine',
-          { kind: 'room', externalAuthor: true } as TurnOrigin,
-          false,
-        ],
-        ['a scheduled run', { kind: 'schedule' } as TurnOrigin, false],
-      ])(
-        'seeds the configured stop for %s: %o → %s',
-        async (_label, origin: TurnOrigin, seeds: boolean) => {
-          // The whole origin→power table, at the seam that decides it (DOR-2105).
-          configuredStopDefaults = { permissionMode: 'bypassPermissions' };
-          const id = `session-${JSON.stringify(origin)}`;
+      it.each(ORIGIN_SEEDS)('applies %o → %s on insert and claim only', async (origin, policy) => {
+        serverDefaults = { model: 'opus', effort: 'high' };
+        registry.register(
+          createMockRuntime('seeded', {
+            permissionModes: {
+              supported: true,
+              values: [
+                mode('default', 'ask', 'always', 'edit'),
+                mode('bypassPermissions', 'autonomy', 'never', 'everything'),
+              ],
+            },
+          })
+        );
+        configuredStopDefaults = { permissionMode: 'bypassPermissions' };
+        await registry.saveSessionSettings('claim', { model: 'sonnet' });
 
-          await registry.persistSessionRuntime(id, 'claude-code', origin);
-
-          const row = rowOf(db, id);
-          expect(row?.permissionMode).toBe(seeds ? 'bypassPermissions' : null);
+        for (const id of ['insert', 'claim']) {
+          const seeds = id === 'insert' ? policy !== 'none' : policy === 'configured-stop';
+          expect(await registry.persistSessionRuntime(id, 'seeded', origin, '/first')).toBe(true);
+          const winner = rowOf(db, id);
+          expect(winner).toMatchObject({
+            runtime: 'seeded',
+            agentPath: '/first',
+            launchOrigin: origin.kind,
+            modelLaunchState: null,
+            model: id === 'insert' ? 'opus' : 'sonnet',
+            effort: 'high',
+            permissionMode: seeds ? 'bypassPermissions' : null,
+          });
+          const later: TurnOrigin = origin.kind === 'interactive' ? { kind: 'schedule' } : A_PERSON;
+          expect(await registry.persistSessionRuntime(id, 'test-mode', later, '/second')).toBe(
+            false
+          );
+          expect(rowOf(db, id)).toEqual(winner);
+          expect(registry.getSessionLaunchOrigin(id)).toBe(origin.kind);
         }
-      );
-
-      it.each([
-        [
-          'a person, whose own settings change created it',
-          { kind: 'interactive' } as TurnOrigin,
-          true,
-        ],
-        [
-          'a room turn, for a conversation that already exists',
-          { kind: 'room', externalAuthor: false } as TurnOrigin,
-          false,
-        ],
-      ])(
-        'claims a row an earlier settings change left unbound — %s: %o → seeds: %s',
-        async (_label, origin: TurnOrigin, seeds: boolean) => {
-          // **The one case the two "configured stop" policies disagree on** (DOR-2105 review).
-          configuredStopDefaults = { permissionMode: 'bypassPermissions' };
-          const id = `claim-${origin.kind}-${String(seeds)}`;
-          // The row the pre-launch picker leaves: a real choice, no runtime,
-          // and nothing said about power.
-          await registry.saveSessionSettings(id, { model: 'sonnet' });
-
-          await registry.persistSessionRuntime(id, 'claude-code', origin);
-
-          const row = rowOf(db, id);
-          // Bound either way, and the person's own choice survives either way.
-          expect(row?.runtime).toBe('claude-code');
-          expect(row?.model).toBe('sonnet');
-          expect(row?.permissionMode).toBe(seeds ? 'bypassPermissions' : null);
-        }
-      );
+      });
     });
 
     describe('getSessionRuntimeType', () => {
@@ -628,34 +598,17 @@ describe('RuntimeRegistry', () => {
 
   describe('birth transfer at settings INSERT and runtime binding', () => {
     let db: Db;
-    const id = 'owned-birth';
+    const id = birthId;
     const read = () => rowOf(db, id);
     const allocations = () => db.select().from(sessionBirthAllocations).all();
-    function birth(): Extract<SessionBirthWriteContext, { kind: 'person-location' }> {
-      db.insert(sessionLocations)
-        .values({ id: 'owned-location', ownerId: 'person', cwd: '/owned', createdAt: 'stamp' })
-        .run();
-      db.insert(sessionBirthAllocations)
-        .values({
-          sessionId: id,
-          version: 1,
-          createdAt: 'stamp',
-          sourceKind: 'person-location',
-          ownerId: 'person',
-          locationId: 'owned-location',
-        })
-        .run();
-      return {
-        kind: 'person-location',
-        sessionId: id,
-        allocationCreatedAt: 'stamp',
-        ownerId: 'person',
-        locationId: 'owned-location',
-        cwd: '/owned',
-      };
+    function birth() {
+      const context = locationBirth();
+      if (context.kind !== 'person-location') throw new Error('Expected a location fixture');
+      return context;
     }
     beforeEach(() => {
       db = createTestDb();
+      useBirthDb(db);
       registry.setDb(db);
       const runtime = createMockRuntime('claude-code');
       const modes = runtime.getCapabilities().permissionModes;
@@ -687,44 +640,11 @@ describe('RuntimeRegistry', () => {
       expect(allocations()).toEqual(before);
     });
 
-    it.each(['/different', '/actual-agent'])(
+    it.each(['/different', '/agent'])(
       'compares the actual room-seat agent against the binding path %s',
       async (agentPath) => {
-        db.insert(authors)
-          .values({
-            id: 'seat-author',
-            kind: 'agent',
-            naturalKey: '/actual-agent',
-            displayName: 'Seat agent',
-            createdAt: 'stamp',
-          })
-          .run();
-        db.insert(roomSessions)
-          .values({ roomId: 'room', authorId: 'seat-author', sessionId: id, createdAt: 'stamp' })
-          .run();
-        db.insert(sessionBirthAllocations)
-          .values({
-            sessionId: id,
-            version: 1,
-            sourceKind: 'internal',
-            createdAt: 'stamp',
-            internalSource: {
-              kind: 'room-seat',
-              roomId: 'room',
-              authorId: 'seat-author',
-              boundSessionId: id,
-              seatCreatedAt: 'stamp',
-            },
-          })
-          .run();
-        const context: SessionBirthWriteContext = {
-          kind: 'room-seat',
-          allocationCreatedAt: 'stamp',
-          roomId: 'room',
-          authorId: 'seat-author',
-          agentPath: '/actual-agent',
-          seatCreatedAt: 'stamp',
-        };
+        const context = seatBirth();
+        configuredStopDefaults = { permissionMode: 'plan' };
         const pending = registry.persistSessionRuntime(
           id,
           'claude-code',
@@ -732,9 +652,14 @@ describe('RuntimeRegistry', () => {
           agentPath,
           context
         );
-        if (agentPath === '/actual-agent') {
+        if (agentPath === context.agentPath) {
           await expect(pending).resolves.toBe(true);
-          expect(read()).toMatchObject({ modelLaunchState: 'pending-v1', agentPath });
+          expect(read()).toMatchObject({
+            modelLaunchState: 'pending-v1',
+            agentPath,
+            launchOrigin: 'room',
+            permissionMode: 'plan',
+          });
           expect(allocations()).toEqual([]);
         } else {
           await expect(pending).rejects.toMatchObject({
@@ -745,6 +670,16 @@ describe('RuntimeRegistry', () => {
         }
       }
     );
+
+    function claimLocationDraft(source: ReturnType<typeof readDraftSource>) {
+      if (source?.sourceKind !== 'person-location' || !source.locationId)
+        throw new Error('Expected the persisted saved location');
+      return registry.persistSessionRuntime(id, 'claude-code', A_PERSON, undefined, undefined, {
+        ...source,
+        sourceKind: 'person-location',
+        locationId: source.locationId,
+      });
+    }
 
     it('transfers a real settings-first birth and retains explicit model and mode when claimed', async () => {
       const context = birth();
@@ -762,8 +697,6 @@ describe('RuntimeRegistry', () => {
       });
       expect(allocations()).toEqual([]);
       const source = readDraftSource(db, id);
-      if (source?.sourceKind !== 'person-location' || !source.locationId)
-        throw new Error('Expected the persisted saved location');
       await expect(
         registry.persistSessionRuntime(id, 'claude-code', A_PERSON)
       ).rejects.toMatchObject({
@@ -780,21 +713,7 @@ describe('RuntimeRegistry', () => {
       expect(readDraftSource(db, id)).toEqual(source);
       expect(readDraftSource(db, targetId)).toBeUndefined();
       expect(allocations()).toEqual([]);
-      const witness = {
-        ...source,
-        sourceKind: 'person-location' as const,
-        locationId: source.locationId,
-      };
-      expect(
-        await registry.persistSessionRuntime(
-          id,
-          'claude-code',
-          A_PERSON,
-          undefined,
-          undefined,
-          witness
-        )
-      ).toBe(true);
+      expect(await claimLocationDraft(source)).toBe(true);
       expect(readDraftSource(db, id)).toBeUndefined();
       expect(read()).toMatchObject({
         runtime: 'claude-code',
@@ -804,20 +723,41 @@ describe('RuntimeRegistry', () => {
       });
     });
 
-    it('transfers a real direct binding birth with the original seed and insertion result', async () => {
-      const context = birth();
-      serverDefaults = { model: 'configured', permissionMode: 'plan' };
-      expect(
-        await registry.persistSessionRuntime(id, 'claude-code', A_PERSON, undefined, context)
-      ).toBe(true);
-      expect(read()).toMatchObject({
-        runtime: 'claude-code',
-        model: 'configured',
-        modelLaunchState: 'pending-v1',
-      });
-      expect(allocations()).toEqual([]);
-      expect(await registry.persistSessionRuntime(id, 'claude-code', A_PERSON)).toBe(false);
+    it('normalizes the mode SQLite actually sees when claiming a person draft', async () => {
+      configuredStopDefaults = { permissionMode: 'plan' };
+      await registry.saveSessionSettings(id, { permissionMode: 'plan' }, birth());
+      // Make the earlier read stale deterministically at the INSERT … ON CONFLICT boundary.
+      db.$client.exec(`CREATE TEMP TRIGGER change_draft_mode BEFORE INSERT ON session_metadata
+        BEGIN
+          UPDATE session_metadata SET permission_mode = 'retired-mode' WHERE session_id = NEW.session_id;
+        END`);
+      expect(await claimLocationDraft(readDraftSource(db, id))).toBe(true);
+      expect(read()).toMatchObject({ permissionMode: 'default', modelLaunchState: 'pending-v1' });
+      expect(readDraftSource(db, id)).toBeUndefined();
     });
+
+    it.each<TurnOrigin>([A_PERSON, { kind: 'session-relay' }, { kind: 'chat-message' }])(
+      'transfers a direct $kind birth with the configured stop',
+      async (origin) => {
+        const context = origin.kind === 'chat-message' ? receiptBirth() : birth();
+        serverDefaults = { model: 'configured' };
+        configuredStopDefaults = { permissionMode: 'plan' };
+        expect(
+          await registry.persistSessionRuntime(id, 'claude-code', origin, undefined, context)
+        ).toBe(true);
+        const winner = read();
+        expect(winner).toMatchObject({
+          runtime: 'claude-code',
+          model: 'configured',
+          permissionMode: 'plan',
+          launchOrigin: origin.kind,
+          modelLaunchState: 'pending-v1',
+        });
+        expect(allocations()).toEqual([]);
+        expect(await registry.persistSessionRuntime(id, 'claude-code', A_PERSON)).toBe(false);
+        expect(read()).toEqual(winner);
+      }
+    );
 
     it('refuses the settings writer without prepared context and keeps allocation intact', async () => {
       birth();
@@ -856,7 +796,7 @@ describe('RuntimeRegistry', () => {
       );
       db.update(sessionLocations)
         .set({ cwd: '/changed' })
-        .where(eq(sessionLocations.id, 'owned-location'))
+        .where(eq(sessionLocations.id, context.locationId))
         .run();
       await expect(pending).rejects.toMatchObject({ code: 'SESSION_BIRTH_CONTEXT_UNAVAILABLE' });
       expect(read()).toBeUndefined();

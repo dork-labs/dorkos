@@ -13,7 +13,7 @@
  */
 import type { ActivityItem } from '@dorkos/shared/activity-schemas';
 import { sessionPath } from '@dorkos/shared/session-link';
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 
 /** The Activity event types a hold writes, start to end. */
 export const HOLD_EVENT_TYPES = {

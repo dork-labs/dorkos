@@ -50,7 +50,9 @@ interface Registered {
 
 function deps(): AgentToolDeps {
   return {
-    transcriptReader: { listSessions: async () => [] },
+    transcriptReader: {
+      listSessions: async () => [{ runtime: 'fixture', count: 0, complete: true }],
+    },
     defaultCwd: '/tmp/d4',
     dorkHome: '/tmp/d4-home',
     coreReach: createCoreToolReach(),
@@ -106,7 +108,14 @@ describe('the core tools beside one another (D4)', () => {
       const info = payloadOf(await server.get_server_info!.handler({ bogus: 1 }, {}));
       expect(Object.keys(info).sort()).toEqual(['distribution', 'port', 'product', 'version']);
       const count = await server.get_session_count!.handler({ cwd: '/tmp/d4', bogus: 1 }, {});
-      expect(payloadOf(count)).toEqual({ count: 0, backgroundWork: 0, cwd: '/tmp/d4' });
+      expect(payloadOf(count)).toEqual({
+        count: 0,
+        backgroundWork: 0,
+        cwd: '/tmp/d4',
+        complete: true,
+        runtimes: [{ runtime: 'fixture', count: 0, complete: true }],
+        warnings: [],
+      });
     }
   });
 

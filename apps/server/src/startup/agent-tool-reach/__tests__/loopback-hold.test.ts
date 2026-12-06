@@ -30,6 +30,8 @@ const LOSS = {
   expiresAt: '2099-01-01T00:00:00.000Z',
   at: '2026-12-02T00:00:00.000Z',
 };
+/** A binding that stays current. */
+const BOUND = () => true;
 const caller = { principal: { claims: { kind: 'runtime' } } } as unknown as LoopbackCaller;
 
 /** A principals port whose binding's live owner reads `read`. */
@@ -119,7 +121,8 @@ describe('anything uncertain holds nothing: the poll answer, never a run (H4)', 
   it('when the binding has no live owner', async () => {
     const hold = loopbackHold(
       { resolveToolTurn: async () => Promise.reject(new Error('no owner')) },
-      approvals
+      approvals,
+      BOUND
     );
     await expect(hold(caller, signal)).resolves.toBeUndefined();
   });
@@ -129,7 +132,8 @@ describe('anything uncertain holds nothing: the poll answer, never a run (H4)', 
       principalsReading(() => {
         throw new Error('not current');
       }),
-      approvals
+      approvals,
+      BOUND
     );
     await expect(hold(caller, signal)).resolves.toBeUndefined();
   });
@@ -138,7 +142,8 @@ describe('anything uncertain holds nothing: the poll answer, never a run (H4)', 
     const turn = liveTurn('doe');
     const hold = loopbackHold(
       principalsReading(() => ({ ...turn.read(), unattended: true })),
-      approvals
+      approvals,
+      BOUND
     );
     await expect(hold(caller, signal)).resolves.toBeUndefined();
   });
@@ -151,7 +156,8 @@ describe('the surface comes from the server’s turn facts, never the call (H5)'
     const call = new AbortController();
     const surface = await loopbackHold(
       principalsReading(turn.read),
-      new ApprovalService(createTestDb())
+      new ApprovalService(createTestDb()),
+      BOUND
     )(caller, call.signal);
     expect(surface?.session).toBe(facts.session);
     expect(surface?.signal?.aborted).toBe(false);
@@ -167,7 +173,8 @@ describe('the surface comes from the server’s turn facts, never the call (H5)'
         if (refuse) throw new Error('gone');
         return turn.read();
       }),
-      new ApprovalService(createTestDb())
+      new ApprovalService(createTestDb()),
+      BOUND
     )(caller, new AbortController().signal);
     expect(surface?.unattended?.()).toBe(false);
     refuse = true;
@@ -181,10 +188,11 @@ describe.each(['codex', 'opencode', 'doe'] as const)(
     it('waits, shows one card, and one answer returns it once', async () => {
       const approvals = new ApprovalService(createTestDb());
       const turn = liveTurn(runtime);
-      const surface = (await loopbackHold(principalsReading(turn.read), approvals)(
-        caller,
-        new AbortController().signal
-      ))!;
+      const surface = (await loopbackHold(
+        principalsReading(turn.read),
+        approvals,
+        BOUND
+      )(caller, new AbortController().signal))!;
       const { ticket, payload } = freshAsk(approvals);
       const held = awaitCapabilityApproval({ ...surface, approvals }, payload);
       await vi.waitFor(() => expect(cards(turn)).toHaveLength(1));
@@ -196,10 +204,11 @@ describe.each(['codex', 'opencode', 'doe'] as const)(
     it('ends when the turn stops: the card closes, the claim goes back, a later yes is not spent here', async () => {
       const approvals = new ApprovalService(createTestDb());
       const turn = liveTurn(runtime);
-      const surface = (await loopbackHold(principalsReading(turn.read), approvals)(
-        caller,
-        new AbortController().signal
-      ))!;
+      const surface = (await loopbackHold(
+        principalsReading(turn.read),
+        approvals,
+        BOUND
+      )(caller, new AbortController().signal))!;
       const { ticket, payload } = freshAsk(approvals);
       const held = awaitCapabilityApproval({ ...surface, approvals }, payload);
       await vi.waitFor(() => expect(cards(turn)).toHaveLength(1));
@@ -213,10 +222,11 @@ describe.each(['codex', 'opencode', 'doe'] as const)(
     it('ends when its binding is revoked mid-hold: the claim goes back, a later yes runs nothing here', async () => {
       const approvals = new ApprovalService(createTestDb());
       const turn = liveTurn(runtime);
-      const surface = (await loopbackHold(principalsReading(turn.read), approvals)(
-        caller,
-        new AbortController().signal
-      ))!;
+      const surface = (await loopbackHold(
+        principalsReading(turn.read),
+        approvals,
+        BOUND
+      )(caller, new AbortController().signal))!;
       const { ticket, payload } = freshAsk(approvals);
       const held = awaitCapabilityApproval({ ...surface, approvals }, payload);
       await vi.waitFor(() => expect(cards(turn)).toHaveLength(1));
@@ -229,10 +239,11 @@ describe.each(['codex', 'opencode', 'doe'] as const)(
       const approvals = new ApprovalService(createTestDb());
       const turn = liveTurn(runtime);
       const call = new AbortController();
-      const surface = (await loopbackHold(principalsReading(turn.read), approvals)(
-        caller,
-        call.signal
-      ))!;
+      const surface = (await loopbackHold(
+        principalsReading(turn.read),
+        approvals,
+        BOUND
+      )(caller, call.signal))!;
       const { ticket, payload } = freshAsk(approvals);
       const held = awaitCapabilityApproval({ ...surface, approvals }, payload);
       await vi.waitFor(() => expect(cards(turn)).toHaveLength(1));

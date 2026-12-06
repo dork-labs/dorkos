@@ -12,6 +12,7 @@
  * @module widgets/session
  */
 export { SessionPage } from './ui/SessionPage';
+export { PendingStartPage } from './ui/PendingStartPage';
 export { SessionTranscript } from './ui/SessionTranscript';
 export { SessionComposer } from './ui/SessionComposer';
 /**

@@ -132,12 +132,12 @@ describe('to-do routes', () => {
           }
           if (proven) c.set('user', { userId: 'user_owner', credential: 'cookie' });
           if (heldOwner) {
-            markIngress(c.env.incoming, 'wifi');
+            markIngress(c.env.incoming, 'lan');
             c.set('user', {
               userId: 'user_owner',
               credential: 'cookie',
               sessionId: 'phone',
-              route: 'wifi',
+              route: 'lan',
             });
           }
           return next();

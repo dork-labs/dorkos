@@ -76,18 +76,21 @@ describe('keeping DorkOS’s asks on an OpenCode session', () => {
       DIR,
       { systemPromptAppend: 'Run the nightly report.' }
     );
-    expect(first?.systemPromptAppend).toBe(`Run the nightly report.\n\n${HELPERS_REFUSED_NOTE}`);
+    expect(first.options?.systemPromptAppend).toBe(
+      `Run the nightly report.\n\n${HELPERS_REFUSED_NOTE}`
+    );
     // The deny persists in the session, so a later turn writes nothing and still says so.
     const denied = [...DORKOS_SESSION_RULES, { permission: 'task', pattern: '*', action: 'deny' }];
     const later = client({ rules: denied, agents: [runner] });
-    expect((await keepDorkosAsks(later.fake, 'oc-1', DIR))?.systemPromptAppend).toBe(
-      HELPERS_REFUSED_NOTE
-    );
+    const kept = await keepDorkosAsks(later.fake, 'oc-1', DIR);
+    expect(kept.options?.systemPromptAppend).toBe(HELPERS_REFUSED_NOTE);
+    expect(kept.explainHelpersOff).toBe(true);
     expect(later.update).not.toHaveBeenCalled();
     // Still said, and still true in the past tense, once no agent is unsafe any more:
     // the deny stays on the session.
     const fixed = await keepDorkosAsks(client({ rules: denied, agents: [] }).fake, 'oc-1', DIR);
-    expect(fixed?.systemPromptAppend).toBe(HELPERS_REFUSED_NOTE);
+    expect(fixed.options?.systemPromptAppend).toBe(HELPERS_REFUSED_NOTE);
+    expect(fixed.explainHelpersOff).toBe(false);
   });
 
   it('blames no project: the sidecar loads none, so the agent is one on this computer', () => {
@@ -101,7 +104,8 @@ describe('keeping DorkOS’s asks on an OpenCode session', () => {
   it('says nothing about helpers when the session does not refuse them', async () => {
     const opts = { systemPromptAppend: 'Run the nightly report.' };
     const kept = await keepDorkosAsks(client({}).fake, 'oc-1', DIR, opts);
-    expect(kept).toBe(opts);
+    expect(kept.options).toBe(opts);
+    expect(kept.explainHelpersOff).toBe(false);
   });
 
   it('stops the turn when it cannot read the agents, write the rules, or read their shape', async () => {

@@ -152,6 +152,16 @@ describe('a yes to package hooks is pinned to the files they run (DOR-3403)', ()
     expect(scripts[0]?.[1]).toMatch(/^[0-9a-f]{64}$/);
   });
 
+  it('pins the actual script in a quoted install path with spaces', () => {
+    const checkout = join(repo, 'cedar workbench');
+    writePackage(join(checkout, '.dork', 'plugins', 'acme'));
+    const [installed] = scanHookRequests(checkout, home);
+    expect(installed?.scripts).toContainEqual([
+      '.dork/plugins/acme/hooks/loop.mjs',
+      expect.stringMatching(/^[0-9a-f]{64}$/),
+    ]);
+  });
+
   it('below Full, editing the script after the yes asks again', () => {
     writePackage(pluginDir());
     recordHookApproval(request());

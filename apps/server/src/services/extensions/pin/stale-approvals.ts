@@ -28,7 +28,7 @@ import path from 'node:path';
 import type { ExtensionRecord } from '@dorkos/extension-api';
 import type { UserConfig } from '@dorkos/shared/config-schema';
 import type { PermissionState } from '@dorkos/shared/permissions';
-import { auditTrail, recordAudit } from '../../audit/audit-trail.js';
+import { auditTrail, recordAudit } from '../../record/audit/audit-trail.js';
 import { configManager } from '../../core/config-manager.js';
 import { logConfigWrite } from '../../core/operator/config-write.js';
 import { logger } from '../../../lib/logger.js';

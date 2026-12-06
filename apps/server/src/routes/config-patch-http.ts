@@ -5,11 +5,11 @@ import type { ProblemCode } from '@dorkos/shared/problem';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody, type ProblemStatus } from '@dorkos/http-kit';
 import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
-import { isFromWifi } from '../services/core/auth/sessions/wifi-level.js';
+import { isFromNetwork } from '../services/core/auth/sessions/network-level.js';
 import {
   trustStopPatchRaises,
-  wifiRaiseRefusal,
-} from '../services/core/auth/sessions/wifi-raise-guard.js';
+  networkRaiseRefusal,
+} from '../services/core/auth/sessions/network-raise-guard.js';
 import { configManager } from '../services/core/config-manager.js';
 import {
   applyGuardedConfigWrite,
@@ -93,10 +93,10 @@ export async function patchConfig(
     const patch = readJsonBody(c);
     // From the network, a Files & commands stop may tighten, never loosen (DOR-3037).
     if (
-      isFromWifi(honoRequestFacts(c)) &&
+      isFromNetwork(honoRequestFacts(c)) &&
       trustStopPatchRaises(patch, configManager.get('runtimes'))
     ) {
-      return problem(c, 'not_from_wifi', { detail: wifiRaiseRefusal().error });
+      return problem(c, 'not_from_network', { detail: networkRaiseRefusal().error });
     }
     // The bars, the autonomy consent door, the write, and the audit line — the
     // sequence `dorkos config set` and the `config_patch` tool also run, so the

@@ -41,6 +41,8 @@ export interface DorkosMcpInjection {
   url: string;
   /** Complete turn-bound runtime header set; never partial. */
   headers: Record<string, string>;
+  /** In-process guidance derived from the current turn's tool list. */
+  offeredAgentTools?: ConnectorRuntimeMcpInjection['offeredAgentTools'];
 }
 
 /** Whether this instance would inject the `dorkos` server for a directory. */
@@ -99,5 +101,9 @@ export async function resolveDorkosMcpInjection(
   }
   if (!runtimeTools) return null;
 
-  return { url: runtimeTools.agentToolsUrl, headers: runtimeTools.headers };
+  return {
+    url: runtimeTools.agentToolsUrl,
+    headers: runtimeTools.headers,
+    ...(runtimeTools.offeredAgentTools && { offeredAgentTools: runtimeTools.offeredAgentTools }),
+  };
 }

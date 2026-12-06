@@ -17,14 +17,18 @@ vi.mock('../../startup/computers.js', () => ({
 vi.mock('../../services/core/config-manager.js', () => ({
   configManager: { get: vi.fn(), set: vi.fn() },
 }));
+const owner = vi.hoisted(() => ({ exists: true }));
 vi.mock('../../services/core/auth/index.js', async (original) => ({
   ...(await original<typeof import('../../services/core/auth/index.js')>()),
-  readOwnerAccount: () => ({ id: 'owner', name: 'Owner' }),
+  hasAnyUser: () => owner.exists,
+  readOwnerAccount: () => (owner.exists ? { id: 'owner', name: 'Owner' } : null),
 }));
 import { configManager } from '../../services/core/config-manager.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { createComputerRoutes, type ComputerRoutesService } from '../computers.js';
 import { ComputerRefusal } from '../../services/computers/computer-service.js';
+import { markIngress, type IngressKind } from '../../services/core/remote/ingress-mark.js';
+import { env } from '../../env.js';
 const status = {
   id: 'local' as const,
   name: 'Agent computer',
@@ -69,6 +73,7 @@ const server = listeningServer(
 );
 beforeEach(() => {
   vi.clearAllMocks();
+  owner.exists = true;
   const config = UserConfigSchema.parse({ version: 1 });
   config.auth.enabled = true;
   vi.mocked(configManager.get).mockImplementation((key) => config[key] as never);
@@ -164,4 +169,87 @@ describe('computer owner routes', () => {
     expect(response.status).toBe(503);
     expect(JSON.stringify(response.body)).not.toContain('private-credential');
   });
+});
+
+// Why the network-level census keeps these writes (DOR-4978): the route's own
+// owner bar asks every network path for the owner's session, login on or off.
+describe('computer routes from the network', () => {
+  const networkServer = listeningServer(
+    honoGroupListener(
+      { path: '/api/computers', routes: createComputerRoutes(service) },
+      {
+        before: async (c, next) => {
+          const incoming = c.env.incoming;
+          const via = c.req.header('x-fixture-via') as IngressKind | undefined;
+          if (via) markIngress(incoming, via);
+          // The TCP peer, set on every request so a reused socket keeps no old one.
+          const peer = c.req.header('x-fixture-peer') ?? '127.0.0.1';
+          Object.defineProperty(incoming.socket, 'remoteAddress', {
+            value: peer,
+            configurable: true,
+          });
+          if (c.req.header('x-fixture-user'))
+            c.set('user', { userId: 'owner', credential: 'cookie' });
+          await next();
+        },
+      }
+    )
+  );
+  const input = {
+    kind: 'pointer',
+    action: 'down',
+    x: 1,
+    y: 2,
+    button: 0,
+    leaseId: 'l',
+    generation: 1,
+  };
+  const call = (route: 'input' | 'frame', headers: Record<string, string>) =>
+    route === 'input'
+      ? request(networkServer).post('/api/computers/input').set(headers).send(input)
+      : request(networkServer).get('/api/computers/frame').set(headers);
+  beforeEach(() => {
+    // Login off at this computer: only the network path asks for the session.
+    const config = UserConfigSchema.parse({ version: 1 });
+    vi.mocked(configManager.get).mockImplementation((key) => config[key] as never);
+  });
+  const cells = (['lan', 'own-tunnel', 'managed'] as const).flatMap((via) =>
+    (['input', 'frame'] as const).map((route) => ({ via, route }))
+  );
+
+  it.each(cells)('$via, no owner session: $route is refused', async ({ via, route }) => {
+    const response = await call(route, { 'x-fixture-via': via, 'X-Client-Id': 'web-tab-a' });
+    expect(response.status).toBe(403);
+    expect(response.body.code).toBe('person_only');
+    expect(service.input).not.toHaveBeenCalled();
+    expect(service.frame).not.toHaveBeenCalled();
+  });
+
+  it.each(cells)('$via, owner session: $route gets through', async ({ via, route }) => {
+    const response = await call(route, { 'x-fixture-via': via, ...ownerHeaders });
+    expect(response.status, JSON.stringify(response.body)).not.toBe(403);
+    expect(route === 'input' ? service.input : service.frame).toHaveBeenCalledOnce();
+  });
+
+  it.each(['input', 'frame'] as const)(
+    'insecure bind before an owner exists is refused until the owner signs up (%s)',
+    async (route) => {
+      owner.exists = false;
+      const was = env.DORKOS_ALLOW_INSECURE_BIND;
+      env.DORKOS_ALLOW_INSECURE_BIND = true;
+      try {
+        const headers = {
+          Host: '192.168.1.5:4242',
+          'x-fixture-peer': '172.17.0.1',
+          'X-Client-Id': 'web-tab-a',
+        };
+        const response = await call(route, headers);
+        expect(response.status, JSON.stringify(response.body)).toBe(403);
+        expect(service.input).not.toHaveBeenCalled();
+        expect(service.frame).not.toHaveBeenCalled();
+      } finally {
+        env.DORKOS_ALLOW_INSECURE_BIND = was;
+      }
+    }
+  );
 });

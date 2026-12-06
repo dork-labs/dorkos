@@ -5,9 +5,9 @@ import { noopLogger } from '@dorkos/shared/logger';
 import { createCapabilityHttpRoutes } from '../capability-http.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
-import { operatorActivityDomain } from '../../services/activity/activity-capability.js';
+import { operatorActivityDomain } from '../../services/record/activity/activity-capability.js';
 import { composeDorkOsCapabilityRegistry } from '../../services/core/self-description/dorkos-registry.js';
-import { ActivityService } from '../../services/activity/activity-service.js';
+import { ActivityService } from '../../services/record/activity/activity-service.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { Db } from '@dorkos/db';
 

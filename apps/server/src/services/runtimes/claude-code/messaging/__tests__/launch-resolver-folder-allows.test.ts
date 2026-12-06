@@ -10,6 +10,7 @@ import '../../../../core/agent-identity/__tests__/wire-test-facts.js';
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { isSameOrInside } from '@dorkos/shared/directory-grants';
 import { setAgentHomeRegistry } from '../../../../core/agent-identity/index.js';
 import type { MessageSenderOpts } from '../message-sender.js';
 import type { AgentSession } from '../../agent-types.js';
@@ -225,6 +226,33 @@ describe('an agent folder allow list at launch', () => {
     expect(existsSync(settingsDir)).toBe(false);
     expect(allowOf(plain.sdkOptions.settings)).toBeUndefined();
     expect(scheduled.sdkOptions.allowedTools).toBeUndefined();
+  });
+
+  it("keeps a room turn's own copy out of the data-folder sweep (DOR-5640)", async () => {
+    const worktrees = path.join(root, 'data', 'rooms', 'R1', 'worktrees');
+    const [copy, other] = ['scout-1a2b', 'other-0b1c'].map((name) => path.join(worktrees, name));
+    for (const dir of [copy!, other!]) mkdirSync(dir, { recursive: true });
+    vi.stubEnv('DORK_HOME', path.join(root, 'data'));
+    try {
+      const resolved = await resolveLaunch({
+        sessionId: 's1',
+        content: 'hello',
+        session: makeSession(),
+        opts: makeOpts(home),
+        messageOpts: {
+          additionalDirectories: [{ path: copy!, access: 'write' }],
+          taskApprovedAllow: [RULE],
+        } as never,
+        effectiveCwd: home,
+      });
+      const folders = denyOf(resolved.sdkOptions.settings)
+        .filter((rule) => rule.startsWith('Write(/') && rule.endsWith('/**)'))
+        .map((rule) => rule.slice('Write(/'.length, -'/**)'.length));
+      expect(folders).toContain(other);
+      expect(folders.filter((folder) => isSameOrInside(copy!, folder))).toEqual([]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('denies the self-grant files beside an applied list, and only then (M1)', async () => {

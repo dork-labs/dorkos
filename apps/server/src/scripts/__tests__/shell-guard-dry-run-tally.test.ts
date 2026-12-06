@@ -12,7 +12,6 @@ import type { ShellGuardRoots } from '../../services/runtimes/claude-code/shell-
 import {
   callsInLine,
   oldPatternContext,
-  substitutionProgram,
   summarise,
   tallyCall,
   type DryRunTally,
@@ -129,14 +128,6 @@ describe('the counts that explain a reason', () => {
       line('ls | xargs rm')
     )['2026-11-30']!;
     expect(day.setAtRunTime).toEqual({ read: 1, 'from-substitution': 1, 'piped-feed': 1 });
-  });
-
-  it('names the program a substitution runs, from a fixed list', () => {
-    expect(substitutionProgram('ROOT=$(git rev-parse --show-toplevel); echo x > $ROOT/a')).toBe(
-      'git'
-    );
-    expect(substitutionProgram('D="$(/usr/bin/dirname "$0")"')).toBe('dirname');
-    expect(substitutionProgram('X=$(made-up-tool --flag)')).toBe('other');
   });
 
   it('says where the first version’s qualifier pattern matched, by context only', () => {

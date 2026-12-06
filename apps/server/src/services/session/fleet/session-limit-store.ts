@@ -31,6 +31,7 @@ import {
   type SessionLimitRow,
 } from '@dorkos/db';
 import type { LimitHistoryEntry } from '@dorkos/shared/account-usage';
+import { stopsOneModel } from '@dorkos/shared/turn-account';
 import {
   LimitPlanSchema,
   LimitStateSchema,
@@ -120,9 +121,7 @@ const ID_CHUNK_SIZE = 500;
  * @param window - The ledger window key.
  */
 export function limitScopeOf(window: string): SessionLimitScope {
-  return window === 'seven_day_opus' || window === 'seven_day_sonnet' || window.startsWith('model:')
-    ? 'model'
-    : 'account';
+  return stopsOneModel(window) ? 'model' : 'account';
 }
 
 /** A stored plan, or `ask` when the JSON no longer parses (never throws on a read). */

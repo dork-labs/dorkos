@@ -6,7 +6,7 @@
  *
  * @module services/connectors/execution/create-execution
  */
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 import { logger } from '../../../lib/logger.js';
 import type { ConnectorExecutionAuthorizationService } from './authorization-service.js';
 import { ConnectorExecutionBroker, type ConnectorSignInEndedPort } from './execution-broker.js';

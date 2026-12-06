@@ -213,7 +213,7 @@ const TOO_LARGE = 'Too large to send in one frame';
 const fitsOneFrame = (body: unknown) => jsonByteLength(body) <= AGENT_COMPUTER_MAX_BODY_BYTES;
 
 /** Identity file text, measured in bytes as serialized (escapes included). */
-const IdentityFileTextSchema = z
+export const IdentityFileTextSchema = z
   .string()
   // Every character serializes to at least one byte: a cheap first cut.
   .max(AGENT_COMPUTER_MAX_IDENTITY_FILE_BYTES)
@@ -252,7 +252,7 @@ export const AgentsSyncPutSchema = z
   .refine(fitsOneFrame, { message: TOO_LARGE });
 
 /** Remove one agent's identity copy from the computer. */
-const AgentsSyncRemoveSchema = z.strictObject({
+export const AgentsSyncRemoveSchema = z.strictObject({
   op: z.literal('agents.sync'),
   agentId: RelayAgentIdSchema,
   remove: z.literal(true),

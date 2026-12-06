@@ -1,3 +1,4 @@
+import { requestCodeForHashHex } from '@dork-labs/cloud-api';
 import { describe, expect, it } from 'vitest';
 import { requestCodeForHash } from '../request-code.js';
 import { hashApprovalInput } from '../../../approvals/approval-input-hash.js';
@@ -21,5 +22,15 @@ describe('request codes', () => {
   });
   it('uses the end of the full hash too', () => {
     expect(requestCodeForHash('a'.repeat(64))).not.toBe(requestCodeForHash('a'.repeat(63) + 'b'));
+  });
+  // The same vectors pin `requestCodeForHashHex` in @dork-labs/cloud-api, which the
+  // approve page and the hub's page use, so the derivations cannot drift apart.
+  it.each([
+    ['a'.repeat(64), '4FYK-8KMM-T7XQ'],
+    ['0'.repeat(64), '36WX-XW5J-98KR'],
+    ['69537f07719510a63407aee89ff1d5e77d54d77e029937916b3ca94c8235940e', '4R6A-XXJN-SV32'],
+  ])('derives the shared fixed code for %s', async (hash, code) => {
+    expect(requestCodeForHash(hash)).toBe(code);
+    expect(await requestCodeForHashHex(hash)).toBe(code);
   });
 });

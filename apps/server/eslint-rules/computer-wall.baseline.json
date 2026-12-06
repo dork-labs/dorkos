@@ -211,31 +211,6 @@
       "frontDoor": 0,
       "tables": 0
     },
-    "src/services/runtimes/claude-code/mcp-tools/session-start-facts.ts": {
-      "space": 4,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/runtimes/claude-code/mcp-tools/session-start-reserve.ts": {
-      "space": 2,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/runtimes/claude-code/mcp-tools/session-start-setup.ts": {
-      "space": 4,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/runtimes/claude-code/mcp-tools/session-start/input.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/runtimes/claude-code/mcp-tools/session-tools.ts": {
-      "space": 8,
-      "frontDoor": 4,
-      "tables": 0
-    },
     "src/services/runtimes/claude-code/mcp-tools/tasks/tasks-tools-context.ts": {
       "space": 1,
       "frontDoor": 0,
@@ -478,7 +453,7 @@
     },
     "src/services/runtimes/opencode/opencode-runtime.ts": {
       "space": 0,
-      "frontDoor": 2,
+      "frontDoor": 1,
       "tables": 0
     },
     "src/services/runtimes/opencode/server-manager.ts": {

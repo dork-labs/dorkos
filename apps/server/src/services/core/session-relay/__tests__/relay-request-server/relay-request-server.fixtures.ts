@@ -9,7 +9,7 @@ import {
   type RelayRequest,
 } from '@dorkos/shared/session-relay';
 import type { Session } from '@dorkos/shared/types';
-import type { RecordAuditInput } from '../../../../audit/audit-trail.js';
+import type { RecordAuditInput } from '../../../../record/audit/audit-trail.js';
 import type { StartTurnInput } from '@dorkos/shared/turn-port';
 import type { HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
 import type { DurableStreamSink } from '../../../streams/durable-stream-sink.js';

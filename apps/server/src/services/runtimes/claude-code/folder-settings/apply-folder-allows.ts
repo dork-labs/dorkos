@@ -15,8 +15,10 @@
  * @module services/runtimes/claude-code/folder-settings/apply-folder-allows
  */
 import type { Options } from '@anthropic-ai/claude-agent-sdk';
-import { readdirSync } from 'node:fs';
+import { readdirSync, statSync, type Dirent } from 'node:fs';
 import path from 'node:path';
+import type { DirectoryGrant } from '@dorkos/shared/agent-runtime';
+import { isSameOrInside, realPathOf } from '@dorkos/shared/directory-grants';
 import { agentHomesRulesFor, rulePath, writeDenyRules } from '../messaging/directory-grants.js';
 import {
   DATA_GRANT_FILE_PATHS,
@@ -118,6 +120,12 @@ export interface SelfGrantFiles {
   accountRoot: string;
   /** The home's own `.claude/`, `.agents/` and `.mcp.json` are open to this turn (DOR-3483). */
   ownFolderOpen?: boolean;
+  /**
+   * This turn's folder grants (spec `agent-home-desk` §4.2). A `write` grant in the data folder,
+   * a room member's own copy of the room's files, is left out of the data-folder sweep
+   * (DOR-5640); one inside a `read` grant stays closed, as that grant's own rule holds it.
+   */
+  grants?: readonly DirectoryGrant[] | undefined;
 }
 
 /**
@@ -138,12 +146,18 @@ export interface SelfGrantFiles {
  * `.mcp.json` are left out, and so is the home from the `agents/*` set; its
  * `.dork/agent.json` and everything else stay denied.
  *
+ * A folder the turn was granted to write is left out of the data-folder sweep
+ * ({@link closedAround}): a deny beats a grant, so one rule over all of `rooms/`
+ * refused a room member's own copy of the room's files, to `Write` and to the
+ * CLI's own path check on a Bash `cp` (DOR-5640).
+ *
  * @param files - Where this launch's files live.
  */
 export function selfGrantDenyRules(files: SelfGrantFiles): string[] | undefined {
   const home = path.resolve(files.home);
   const dorkHome = path.resolve(files.dorkHome);
   const open = files.ownFolderOpen === true;
+  const writable = writableGrants(files.grants);
   const targets: [string, 'folder' | 'file'][] = [
     ...(open
       ? []
@@ -158,10 +172,9 @@ export function selfGrantDenyRules(files: SelfGrantFiles): string[] | undefined 
     // own folders) but the two agents work in, each named on its own. Not one
     // `.dork/*` rule: run on the CLI, `*` there crosses folders, so it denied
     // every agent home inside the data folder too.
-    ...dataEntriesAgentsNeverWrite(dorkHome).map(({ name, kind }): [string, 'folder' | 'file'] => [
-      path.join(dorkHome, name),
-      kind,
-    ]),
+    ...dataEntriesAgentsNeverWrite(dorkHome).flatMap(({ name, kind }) =>
+      closedAround(path.join(dorkHome, name), kind, writable, true)
+    ),
   ];
   const rules: string[] = [];
   for (const [target, kind] of targets) {
@@ -215,6 +228,65 @@ function dataEntriesAgentsNeverWrite(
     // No data folder yet: the always-denied files are still named.
   }
   return [...entries].map(([name, kind]) => ({ name, kind }));
+}
+
+/** A turn's `write` grants that none of its `read` grants holds, real-pathed. */
+function writableGrants(grants: readonly DirectoryGrant[] | undefined): string[] {
+  const reads = (grants ?? []).filter((g) => g.access === 'read').map((g) => realPathOf(g.path));
+  return (grants ?? [])
+    .filter((grant) => grant.access === 'write')
+    .map((grant) => realPathOf(grant.path))
+    .filter((folder) => !reads.some((read) => isSameOrInside(folder, read)));
+}
+
+/**
+ * What to deny for one data-folder entry: the entry whole, or nothing when it is a
+ * folder the turn may write, or, when such a folder sits below it, each entry beside
+ * the way down, named on its own. A file is always denied, and so is a folder that
+ * can't be listed, or a whole top-level entry a grant names: only a folder below one
+ * opens. Read at launch, like the entries themselves: a folder made beside the way
+ * down later is named from the next launch, and, as the rules are part of the launch
+ * fingerprint, a warm chat relaunches when the set changes.
+ *
+ * @param target - The entry.
+ * @param kind - Whether it is a folder or a file.
+ * @param writable - The turn's write grants, from {@link writableGrants}.
+ * @param top - Whether `target` sits directly in the data folder.
+ */
+function closedAround(
+  target: string,
+  kind: 'folder' | 'file',
+  writable: readonly string[],
+  top = false
+): [string, 'folder' | 'file'][] {
+  if (kind === 'file') return [[target, kind]];
+  const real = realPathOf(target);
+  if (writable.includes(real)) return top ? [[target, kind]] : [];
+  if (!writable.some((grant) => isSameOrInside(grant, real))) return [[target, kind]];
+  let entries: Dirent[];
+  try {
+    entries = readdirSync(target, { withFileTypes: true });
+  } catch {
+    return [[target, kind]];
+  }
+  return entries.flatMap((entry) => {
+    const child = path.join(target, entry.name);
+    return closedAround(child, isFolder(entry, child) ? 'folder' : 'file', writable);
+  });
+}
+
+/**
+ * Whether a listed entry is a folder: a link counts by what it leads to, so a link to a file
+ * gets the file's exact rule rather than a folder rule that would not cover the link itself.
+ * A link that leads nowhere counts as a file, named exactly.
+ */
+function isFolder(entry: Dirent, full: string): boolean {
+  if (!entry.isSymbolicLink()) return entry.isDirectory();
+  try {
+    return statSync(full).isDirectory();
+  } catch {
+    return false;
+  }
 }
 
 /**

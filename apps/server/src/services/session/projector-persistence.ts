@@ -99,6 +99,7 @@ export const RECORDED_EVENT_TYPES: ReadonlySet<string> = new Set([
   'permission_denied',
   'model_substituted',
   'project_addons_off',
+  'opencode_helpers_off',
   'work_left_running',
   'work_left_ended',
 ]);
@@ -174,6 +175,7 @@ export const EAGERLY_RECORDED_EVENT_TYPES: ReadonlySet<string> = new Set([
   'permission_denied',
   'model_substituted',
   'project_addons_off',
+  'opencode_helpers_off',
   'work_left_running',
   'work_left_ended',
 ]);

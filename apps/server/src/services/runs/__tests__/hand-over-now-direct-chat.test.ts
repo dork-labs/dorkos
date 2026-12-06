@@ -8,8 +8,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { sessionBirthAllocations, sessionMessageQueue, sessionMetadata } from '@dorkos/db';
 import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
-import { MACHINE_FULL_NOTE } from '../../session/chat-messages/sending/chat-turn-hand-over.js';
-import { CHAT_NOT_OPENED_REASON } from '../../session/chat-messages/sending/direct-chat-opening.js';
+import { MACHINE_FULL_NOTE } from '../../conversations/chat-messages/sending/chat-turn-hand-over.js';
+import { CHAT_NOT_OPENED_REASON } from '../../conversations/chat-messages/sending/direct-chat-opening.js';
 import { uninstallRunRecord } from '../index.js';
 import {
   AGENT,

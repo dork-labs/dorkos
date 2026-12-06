@@ -1622,14 +1622,9 @@ describe('CodexRuntime — the transport seam (ADR 261005-113107)', () => {
       expect(requests).toHaveLength(3 + MAX_CONSECUTIVE_WAKES);
     });
 
-    it('tells listeners when a dispatched turn opens, and stops tasks through the transport', async () => {
+    it('holds background work after a dispatched turn, and stops tasks through the transport', async () => {
       const { runtime } = backgroundRuntime();
-      const dispatched: string[] = [];
-      const off = runtime.onDispatchedTurn!((sessionId) => dispatched.push(sessionId));
       await drain(runtime.sendMessage('s1', 'go', { cwd: '/project' }));
-      off();
-      await drain(runtime.sendMessage('s1', 'again', { cwd: '/project' }));
-      expect(dispatched).toEqual(['s1']);
       expect(runtime.holdsBackgroundWork!('s1')).toBe(true);
       expect(await runtime.stopTask('s1', 'cmd-1')).toEqual({ outcome: 'acked', runtime: 'codex' });
     });

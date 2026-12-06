@@ -163,6 +163,8 @@ export const stopEveryAgentShareCapability = defineCapability({
   tier: 'act',
   area: null,
   areaNote: PERSON_ONLY_NOTE,
+  // Only takes power away; from the network, only the owner's own sign-in (DOR-4977).
+  network: 'lowers-power',
   input: z.object({ connectionId: ConnectionId }),
   output: ConnectorEveryAgentRevokeResponseSchema,
   surfaces: {
@@ -196,6 +198,8 @@ export const leaveAgentOutCapability = defineCapability({
   tier: 'act',
   area: null,
   areaNote: PERSON_ONLY_NOTE,
+  // Only takes power away; from the network, only the owner's own sign-in (DOR-4977).
+  network: 'lowers-power',
   input: z.object({
     connectionId: ConnectionId,
     agentId: z.string().min(1).describe('The agent left out.'),

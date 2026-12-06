@@ -67,7 +67,7 @@ Two guarantees ride every row, and are what the S runs should look at after each
 | R-02 | Markdown: headings, lists, tables, links                                           | all      | S                                      |
 | R-03 | Code blocks: highlighting, copy button, HTML shown as code not injected            | session  | E, S                                   |
 | R-04 | Tool-call cards: visible, ordered, expand/collapse                                 | session  | E, S                                   |
-| R-05 | Subagent blocks appear while running, clear when done                              | session  | E, S                                   |
+| R-05 | Subagent cards show progress and stay in event-log chat history                    | session  | E, S                                   |
 | R-06 | Todos/tasks pill: counts and statuses advance with TaskCreate                      | session  | E, S                                   |
 | R-07 | Background task bar for async agents                                               | session  | E                                      |
 | R-08 | Reactions on room entries                                                          | rooms    | E                                      |

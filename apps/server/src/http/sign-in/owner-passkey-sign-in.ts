@@ -50,7 +50,7 @@ export function mountOwnerPasskeySignIn(app: Hono<ApiEnv>, auth: Auth): void {
     problem(c, code, { detail: 'That passkey didn’t sign you in. Try again.' });
 
   app.post('/api/owner-sign-in/passkey/options', async (c) => {
-    if (ingressOf(c.env.incoming) === 'wifi') return apiNotFound(c);
+    if (ingressOf(c.env.incoming) === 'lan') return apiNotFound(c);
     const facts = honoRequestFacts(c);
     c.header('Cache-Control', 'no-store');
     if (!isOwnOriginJsonWrite(facts.headers)) return refused(c, 'origin_not_allowed');
@@ -66,7 +66,7 @@ export function mountOwnerPasskeySignIn(app: Hono<ApiEnv>, auth: Auth): void {
   });
 
   app.post(OWNER_PASSKEY_FINISH_PATH, async (c) => {
-    if (ingressOf(c.env.incoming) === 'wifi') return apiNotFound(c);
+    if (ingressOf(c.env.incoming) === 'lan') return apiNotFound(c);
     const facts = honoRequestFacts(c);
     c.header('Cache-Control', 'no-store');
     if (!isOwnOriginJsonWrite(facts.headers)) return refused(c, 'origin_not_allowed');

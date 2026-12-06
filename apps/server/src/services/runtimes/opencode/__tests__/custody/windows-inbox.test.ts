@@ -120,16 +120,34 @@ it('exchanges opaque broker metadata through independent Windows leases', async 
         scopeConnected.release();
         return { close: scopeEnded.release };
       });
+      const loadInboxes = vi.fn(async () => inboxes);
       const options = {
         provided: generation.provided,
         signal: new AbortController().signal,
         deadline: Date.now() + 10_000,
-        inboxes,
+        loadInboxes,
         connect,
       };
       await expect(acquireWorkerCustody({ ...options, admitted: false })).rejects.toThrow(/gate/);
+      expect(loadInboxes).not.toHaveBeenCalled();
+      expect(events).toEqual(['main opened']);
+      const selecting = held();
+      const controller = new AbortController();
+      const abandoned = acquireWorkerCustody({
+        ...options,
+        admitted: true,
+        signal: controller.signal,
+        loadInboxes: async () => {
+          await selecting.promise;
+          return inboxes;
+        },
+      });
+      controller.abort();
+      selecting.release();
+      await expect(abandoned).rejects.toThrow(/owner expired/);
       expect(events).toEqual(['main opened']);
       const worker = await acquireWorkerCustody({ ...options, admitted: true });
+      expect(loadInboxes).toHaveBeenCalledOnce();
       await worker.close();
       await vi.waitFor(() => expect(closeMain).toHaveBeenCalledOnce());
       expect(open).toHaveBeenCalledOnce();

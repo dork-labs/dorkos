@@ -153,7 +153,7 @@ describe('compose', () => {
       {},
     ],
     ['an MCP surface', { http, mcp: { inSession: true } }, {}],
-    ['a network mode', { http }, { wifi: 'person-held' }],
+    ['a network mode', { http }, { network: 'person-held' }],
     [
       'an account-owner confirm-first hold (front-door is the one it takes)',
       { http },
@@ -176,8 +176,8 @@ describe('compose', () => {
 
   it.each(['person-held', 'lowers-power'] as const)(
     'refuses the person bar with the %s network mode, even on a listed id',
-    (wifi) => {
-      const capability = { ...barred, id: 'todos.add_as_person', wifi } as typeof barred;
+    (network) => {
+      const capability = { ...barred, id: 'todos.add_as_person', network } as typeof barred;
       expect(() =>
         composeRegistry([{ name: 'todos', capabilities: [capability] }], { logger: noopLogger })
       ).toThrow(/caller bar/);

@@ -12,7 +12,7 @@ import { ArrivalRecord } from '../../../../../services/core/permissions/arrival-
 import { PersonSetPermissions } from '../../../../../services/core/permissions/person-set-permissions.js';
 import { DeclaredReaders } from '../../../../../services/core/turn-power/declared-readers.js';
 import { AGENT_ID_STORES } from '../stores.js';
-import { OLD, readJson, useFoldWorld, writeJson } from './fold-fixture.js';
+import { OLD, readJson, useFoldWorld, writeJson, CAREFUL_DEFAULTS } from './fold-fixture.js';
 
 const world = useFoldWorld();
 const quiet = { warn: () => {} };
@@ -32,7 +32,11 @@ describe('the permission records', () => {
 
     await move('person-set-agent-permissions.json');
 
-    const record = new PersonSetPermissions({ file, logger: quiet });
+    const record = new PersonSetPermissions({
+      file,
+      logger: quiet,
+      defaults: () => CAREFUL_DEFAULTS,
+    });
     expect(record.get(world().fold.newId)).toEqual({ areas: { files: 'blocked' } });
     expect(record.get(OLD)).toBeUndefined();
   });
@@ -96,6 +100,7 @@ describe('the permission records', () => {
       new PersonSetPermissions({
         file: path.join(dir, 'person-set-agent-permissions.json'),
         logger: quiet,
+        defaults: () => CAREFUL_DEFAULTS,
       }).get(id)
     ).toEqual({ areas: { files: 'blocked' } });
     const arrivals = new ArrivalRecord({
@@ -126,7 +131,11 @@ describe('the permission records', () => {
     writeJson(files.readers, { version: 1, agents: { [OLD]: true }, tasks: {} });
     const id = world().fold.newId;
 
-    new PersonSetPermissions({ file: files.floor, logger: quiet }).set(id, undefined);
+    new PersonSetPermissions({
+      file: files.floor,
+      logger: quiet,
+      defaults: () => CAREFUL_DEFAULTS,
+    }).set(id, undefined);
     new ArrivalRecord({ file: files.pending, logger: quiet }).clear(id);
     new DeclaredReaders({ file: files.readers, logger: quiet }).clearByPerson('agent', id);
     // The next start moves each record again.
@@ -138,7 +147,13 @@ describe('the permission records', () => {
       await move(name);
     }
 
-    expect(new PersonSetPermissions({ file: files.floor, logger: quiet }).get(id)).toBeUndefined();
+    expect(
+      new PersonSetPermissions({
+        file: files.floor,
+        logger: quiet,
+        defaults: () => CAREFUL_DEFAULTS,
+      }).get(id)
+    ).toBeUndefined();
     expect(new ArrivalRecord({ file: files.pending, logger: quiet }).isPending(id)).toBe(false);
     expect(new DeclaredReaders({ file: files.readers, logger: quiet }).has('agent', id)).toBe(
       false

@@ -2,8 +2,8 @@
 import type {
   NewChatMessage,
   ChatMessageStore,
-} from '../../session/chat-messages/chat-message-store.js';
-import type { ChatSendReceipt } from '../../session/chat-messages/chat-message-service.js';
+} from '../../conversations/chat-messages/chat-message-store.js';
+import type { ChatSendReceipt } from '../../conversations/chat-messages/chat-message-service.js';
 import type { AsideCarry } from '../room-trigger/aside.js';
 
 /** A current binding, with its original ledger identity retained across native rekeys. */

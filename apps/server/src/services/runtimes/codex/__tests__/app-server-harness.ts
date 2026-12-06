@@ -2,6 +2,7 @@
  * Wiring for app-server transport tests: a real pool and transport over the
  * fake app-server host, with real thread keys and a recorded binding.
  */
+import path from 'node:path';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { ConnectorThreadKeyRegistry } from '../../../connectors/principal/thread-keys.js';
 import type { ConnectorRuntimeTools } from '../../connector-tools.js';
@@ -12,6 +13,20 @@ import { createCodexTransport, type CodexTransportKind } from '../transport/inde
 import type { CodexCompactRequest, CodexTurnRequest } from '../transport/codex-transport.js';
 import { createCodexEventContext } from '../event-mapper.js';
 import { FakeAppServerHost } from './fake-app-server.js';
+
+/** Synthetic filesystem roots for checking file approvals without a real account. */
+export function approvalFileRoots() {
+  const home = path.resolve('fixture-person');
+  const cwd = path.join(home, 'project');
+  return {
+    home,
+    cwd,
+    data: path.join(home, 'data'),
+    accounts: [],
+    agentFolders: [cwd],
+    agentHomes: [],
+  };
+}
 
 /** The person's home the harness runs on. */
 export const PERSON_HOME = '/fake/person/.codex';

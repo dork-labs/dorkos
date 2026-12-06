@@ -39,7 +39,7 @@ import type { AuditActor } from '@dorkos/shared/audit-schemas';
 import type { ProblemCode } from '@dorkos/shared/problem';
 import { problemBody, type ProblemStatus } from '@dorkos/http-kit';
 import { logger } from '../lib/logger.js';
-import { recordAudit } from '../services/audit/audit-trail.js';
+import { recordAudit } from '../services/record/audit/audit-trail.js';
 import {
   type LinkAnswer,
   type LinkAnswerDeps,

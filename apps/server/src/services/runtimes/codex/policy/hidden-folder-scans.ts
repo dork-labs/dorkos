@@ -18,13 +18,16 @@
  *
  * @module services/runtimes/codex/policy/hidden-folder-scans
  */
-import { execFileSync } from 'node:child_process';
+import { execFile, type ExecFileException } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import { resolveCodexVendoredBinary } from '../check-dependencies.js';
 import { childEnvironment } from '../../shared/runtime-environment-config.js';
 
 type Access = 'read' | 'deny';
+
+const execFileAsync = promisify(execFile);
 
 /** Characters that make a profile key a glob rather than a literal path. */
 const GLOB = /[*?[\]{}]/;
@@ -130,21 +133,21 @@ export function codexVendoredRg(): string | null {
  * `rg` from a shell command's own folder, and from a folder P the second key
  * also matches `P` + `dir`, so such a copy would lose its masks. This asks
  * `rg` from inside `dir`, which is never above `root`, so it sees every path
- * whole. Any error, a missing `rg`, a timeout or output past 1 MiB counts as
- * a copy, so the folder keeps every mask.
+ * whole. Diagnostics, errors, a missing `rg`, a timeout or output past 1 MiB
+ * count as a copy, so the folder keeps every mask.
  *
  * @param root - A glob scan root above `dir`.
  * @param dir - The hidden folder, spelled as `rg` sees it under `root`.
  * @param rg - The `rg` to run.
  */
-export function hasPathCopy(root: string, dir: string, rg: string | null): boolean {
+export async function hasPathCopy(root: string, dir: string, rg: string | null): Promise<boolean> {
   if (!rg) return true;
   let out: string;
   try {
     // The vendored rg resolved from Codex's package, run with no shell and
     // fixed flags. Only the scan root and the glob vary, and DorkOS builds
     // both from its own protected list, never from anything an agent sends.
-    out = execFileSync(
+    const { stdout, stderr } = await execFileAsync(
       rg,
       [
         '--no-config',
@@ -164,10 +167,12 @@ export function hasPathCopy(root: string, dir: string, rg: string | null): boole
         env: childEnvironment('codex', 'process-inspection'),
       }
     );
+    if (stderr) return true;
+    out = stdout;
   } catch (error) {
-    const failure = error as { status?: number; stderr?: string };
+    const failure = error as ExecFileException;
     // Status 1 with nothing on stderr is rg's "no matches".
-    return !(failure.status === 1 && !failure.stderr);
+    return !(failure.code === 1 && failure.stderr === '' && !failure.killed && !failure.signal);
   }
   return out
     .split('\n')
@@ -213,12 +218,12 @@ function realPathOrSelf(dir: string): string {
  * @param platform - The platform the profile is rendered for.
  * @param finder - Where to find the `rg` the copy check runs; tests pass one.
  */
-export function keepScansOutOfHiddenFolders(
+export async function keepScansOutOfHiddenFolders(
   entries: Readonly<Record<string, Access>>,
   opened: readonly string[],
   platform: NodeJS.Platform = process.platform,
   finder: () => string | null = codexVendoredRg
-): Record<string, Access> {
+): Promise<Record<string, Access>> {
   if (platform !== 'linux') return { ...entries };
   const keys = Object.keys(entries);
   const within = (file: string, dir: string) => file === dir || file.startsWith(`${dir}/`);
@@ -251,7 +256,7 @@ export function keepScansOutOfHiddenFolders(
           ? `${root}${dir.slice(real.length)}`
           : undefined;
       if (seen === undefined || !safeForKeys(seen)) continue;
-      if (hasPathCopy(root, seen, (rgPath ??= findRg(finder)))) {
+      if (await hasPathCopy(root, seen, (rgPath ??= findRg(finder)))) {
         copied = true;
         break;
       }

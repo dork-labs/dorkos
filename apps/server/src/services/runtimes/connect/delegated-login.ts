@@ -27,7 +27,7 @@ import type { DelegatedLoginResult } from '@dorkos/shared/runtime-connect';
 import { runtimeDisplayName } from '@dorkos/shared/agent-runtime';
 import { logger } from '../../../lib/logger.js';
 import { mayReadOsKeychain } from '../../../lib/keychain/os-keychain-policy.js';
-import { noteSigninRepaired } from '../../observability/index.js';
+import { noteSigninRepaired } from '../../telemetry/index.js';
 import { resolveCodexBinaryPath } from '../codex/check-dependencies.js';
 import { resolveClaudeCliPath } from '../claude-code/sdk/sdk-utils.js';
 import { claudeConfigDirEnv, resolveActiveClaudeRoot } from '../claude-code/claude-config-dir.js';

@@ -6,10 +6,17 @@
  * request is declined rather than cancelled.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { makeAppServerHarness, PERSON_HOME } from '../../__tests__/app-server-harness.js';
+import {
+  approvalFileRoots,
+  makeAppServerHarness,
+  PERSON_HOME,
+} from '../../__tests__/app-server-harness.js';
+import { createCodexEventContext } from '../../event-mapper.js';
+import { AppServerTurnMapper } from '../notification-mapper.js';
 import {
   CodexServerRequestBroker,
   mapServerRequest,
+  requestTurnView,
   SECRET_QUESTION_NOTICE,
   type ServerRequestTurnView,
 } from '../server-requests.js';
@@ -151,10 +158,44 @@ describe('questions', () => {
 });
 
 describe('the broker', () => {
+  const fileTurn = {
+    ...noTurn,
+    fileRoots: approvalFileRoots(),
+    inputOf: () => JSON.stringify({ changes: [{ path: 'draft.txt', kind: { type: 'add' } }] }),
+  };
+
+  it('withdraws a changed file edit and tells the person why the click was not accepted', async () => {
+    const mapper = new AppServerTurnMapper(createCodexEventContext('s'));
+    const change = { path: 'draft.txt', kind: { type: 'add' }, diff: '' };
+    mapper.map({
+      method: 'item/started',
+      params: { item: { type: 'fileChange', id: 'p1', changes: [change] } },
+    });
+    const mapped = mapServerRequest(
+      { id: 1, method: 'item/fileChange/requestApproval', params: { itemId: 'p1' } },
+      requestTurnView(mapper, approvalFileRoots())
+    );
+    if (!('kind' in mapped)) throw new Error('Expected a file change approval');
+    const broker = new CodexServerRequestBroker();
+    const emit = vi.fn();
+    const reply = broker.open({ sessionId: 's', processKey: 'k', jsonRpcId: 1, mapped, emit });
+    mapper.map({
+      method: 'item/fileChange/patchUpdated',
+      params: { itemId: 'p1', changes: [{ ...change, path: 'revised.txt' }] },
+    });
+    expect(broker.answerApproval('s', 'p1', true)).toBe(false);
+    await expect(reply).resolves.toEqual({ decision: 'decline' });
+    expect(emit).toHaveBeenLastCalledWith([
+      { type: 'interaction_cancelled', data: { interactionId: 'p1', reason: 'aborted' } },
+      { type: 'system_status', data: { message: expect.stringMatching(/changed/i) } },
+    ]);
+    expect(broker.answerApproval('s', 'p1', true)).toBe(false);
+  });
+
   it('keeps a default approval available after the countdown and declines it at four hours', async () => {
     const mapped = mapServerRequest(
       { id: 1, method: 'item/fileChange/requestApproval', params: { itemId: 'p1' } },
-      noTurn
+      fileTurn
     );
     if (!('kind' in mapped)) throw new Error('Expected a file change approval');
 
@@ -193,7 +234,7 @@ describe('the broker', () => {
     const broker = new CodexServerRequestBroker();
     const mapped = mapServerRequest(
       { id: 1, method: 'item/fileChange/requestApproval', params: { itemId: 'p1' } },
-      noTurn
+      fileTurn
     );
     if (!('kind' in mapped)) throw new Error('refused');
     const entry = { sessionId: 's', processKey: 'k', mapped, emit: () => {} };

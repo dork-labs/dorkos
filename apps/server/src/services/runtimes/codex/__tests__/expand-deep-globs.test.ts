@@ -479,7 +479,7 @@ describe.skipIf(!codexVendoredRg())('the macOS profile (DOR-4358)', () => {
   afterEach(() => Object.defineProperty(process, 'platform', { value: realPlatform }));
 
   /** Render the profile as macOS would, over a real throwaway tree. */
-  function renderOnMac(permissionMode: string): Record<string, string> {
+  async function renderOnMac(permissionMode: string): Promise<Record<string, string>> {
     Object.defineProperty(process, 'platform', { value: 'darwin' });
     const home = path.join(root, 'home');
     const data = path.join(home, '.dork');
@@ -500,7 +500,7 @@ describe.skipIf(!codexVendoredRg())('the macOS profile (DOR-4358)', () => {
       agentFolders: [base],
       agentHomes: [],
     };
-    const config = codexProtectedConfig(base, { roots, writable: [] }, { permissionMode });
+    const config = await codexProtectedConfig(base, { roots, writable: [] }, { permissionMode });
     const profiles = config.permissions as Record<string, { filesystem: Record<string, string> }>;
     return profiles[codexPermissionProfile({ permissionMode })]!.filesystem;
   }
@@ -508,7 +508,7 @@ describe.skipIf(!codexVendoredRg())('the macOS profile (DOR-4358)', () => {
   it.each(['acceptEdits', 'bypassPermissions'])(
     'at %s, the agent folder is free at once, and the rest once the background scan lands',
     async (permissionMode) => {
-      const first = renderOnMac(permissionMode);
+      const first = await renderOnMac(permissionMode);
       const deep = (files: Record<string, string>) =>
         Object.keys(files).filter((key) => key.includes('/**/'));
       // The working folder is scanned now: no deep rule under it, its secret named exactly.
@@ -518,14 +518,14 @@ describe.skipIf(!codexVendoredRg())('the macOS profile (DOR-4358)', () => {
       expect(deep(first).some((key) => key.startsWith(`${root}/home/`))).toBe(true);
       await settleBackgroundScans();
       // ...then no rule left locks every folder below it.
-      expect(deep(renderOnMac(permissionMode))).toEqual([]);
+      expect(deep(await renderOnMac(permissionMode))).toEqual([]);
     }
   );
 
   it.each(['acceptEdits', 'bypassPermissions'])(
     'at %s, the known sign-ins are denied without a scan, and known_hosts can be read',
-    (permissionMode) => {
-      const files = renderOnMac(permissionMode);
+    async (permissionMode) => {
+      const files = await renderOnMac(permissionMode);
       const home = path.join(root, 'home');
       expect(files[`${home}/.codex/auth.json`]).toBe('deny');
       expect(files[`${home}/.local/share/opencode/auth.json`]).toBe('deny');

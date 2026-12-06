@@ -38,7 +38,6 @@
  */
 import { createHash } from 'node:crypto';
 import type { ConnectorEventPageRequest } from '@dorkos/shared/connector-events';
-import { configManager } from '../config-manager.js';
 import type {
   ManagedConnectorAuthorityCommand,
   ManagedConnectorAuthorityCommandStatus,
@@ -64,12 +63,19 @@ import type {
   ManagedConnectorToolkitVersionRequest,
   ManagedConnectorToolkitVersionResponse,
 } from '@dorkos/shared/connector-managed-discovery-schemas';
-import { logConfigWrite } from '../operator/config-write.js';
-import { withRemoteForNewKey, withdrawnRemoteState } from '../remote/remote-state.js';
+import { defaultConfigPort, type CloudConfigPort } from './cloud-link/cloud-link-config.js';
+import type {
+  CloudLinkState,
+  CloudLinkStatus,
+  CloudLinkSummary,
+  CloudRelinkOutcome,
+} from './cloud-link/cloud-link-status.js';
+import { linkNameFor } from './cloud-link/link-name.js';
 import { logger, logError } from '../../../lib/logger.js';
 import { scheduleJittered, type JitteredSchedule } from '../../../lib/jittered-schedule.js';
 import {
   buildInstanceDescriptor,
+  buildInstanceReport,
   linkProofForKey,
   executeManagedConnectorOperation,
   ManagedConnectorCloudError,
@@ -131,115 +137,11 @@ interface LinkContext {
 /** Reason surfaced to the UI when the cloud revokes this instance's key. */
 export const UNLINKED_REASON = 'This instance was unlinked';
 
-/** The link-flow state the client UI reads. */
-export type CloudLinkState = 'idle' | 'pending' | 'linked' | 'expired' | 'denied' | 'unlinked';
-
-/** How a relink that did not replace the held key ended; the computer stayed linked. */
-export type CloudRelinkOutcome = 'denied' | 'expired' | 'failed';
-
-/** The `GET /api/cloud/account-link` shape. */
-export interface CloudLinkStatus {
-  state: CloudLinkState;
-  accountLabel?: string;
-  lastHeartbeatAt?: string;
-  /** Present while linked after a relink ended without replacing the key. */
-  relinkOutcome?: CloudRelinkOutcome;
-  /**
-   * The codes of the flow waiting for approval, present only while `pending`
-   * (and only for the owner — the route strips it for anyone else), so every
-   * tab shows the one code rather than starting another.
-   */
-  pending?: StartLinkResult;
-  /**
-   * The code whose approval made this link, present only while `linked` by
-   * it, so a tab can tell its own code's approval from another tab's.
-   */
-  approvedCode?: string;
-}
-
-/** The `GET /api/cloud/status` settled-summary shape. */
-export interface CloudLinkSummary {
-  linked: boolean;
-  accountLabel: string | null;
-  lastHeartbeatAt: string | null;
-}
+export type { CloudLinkState, CloudLinkStatus, CloudLinkSummary, CloudRelinkOutcome };
 
 /** The `POST /api/cloud/link-flows` shape (codes for the human to enter). */
 export type { StartLinkResult };
-
-/** Config read/write seam over the `cloud.*` section, injectable for tests. */
-export interface CloudConfigPort {
-  getToken(): string | null;
-  getAccountLabel(): string | null;
-  /** The kept relink proof of the last dropped instance key, or `null` (also when absent). */
-  getPreviousLinkProof(): string | null;
-  /** Store a newly issued key. A new link consumes any kept relink proof (sets it `null`). */
-  save(link: { instanceToken: string; instanceName: string }): void;
-  setAccountLabel(label: string | null): void;
-  /**
-   * Drop the instance key, name and account label, keeping `previousLinkProof`
-   * so the next link can ask the cloud to continue this one.
-   */
-  clear(keep: { previousLinkProof: string | null }): void;
-}
-
-/** Default config port backed by the `configManager` singleton (resolved lazily). */
-function defaultConfigPort(): CloudConfigPort {
-  return {
-    getToken: () => configManager.get('cloud')?.instanceToken ?? null,
-    getAccountLabel: () => configManager.get('cloud')?.linkedAccountLabel ?? null,
-    // Configs written before the field existed carry no leaf at all; absence is `null`.
-    getPreviousLinkProof: () => configManager.get('cloud')?.previousLinkProof ?? null,
-    save: ({ instanceToken, instanceName }) => {
-      const current = configManager.get('cloud');
-      // `cloud.instanceToken` is registered in SENSITIVE_CONFIG_KEYS; the write
-      // path mirrors how `tunnel.authtoken` is stored (whole-section set). The
-      // token value is never logged — `logConfigWrite` names paths only. The
-      // new link has consumed any kept relink proof, so it goes too. A key that
-      // replaces another withdraws managed remote access locally, as an unlink
-      // would (DOR-2086): a consent given under the old link is not this one's.
-      configManager.set('cloud', {
-        ...withRemoteForNewKey(current, instanceToken),
-        instanceToken,
-        instanceName,
-        previousLinkProof: null,
-      });
-      logConfigWrite('the account link', 'cloud', current, configManager.get('cloud'));
-    },
-    setAccountLabel: (label) => {
-      // The heartbeat reports the owning account's label; persist it so
-      // `GET /api/cloud/status` and `dorkos cloud status` can show which account
-      // this instance is linked to. No-op write when unchanged.
-      const current = configManager.get('cloud');
-      if ((current?.linkedAccountLabel ?? null) === label) return;
-      configManager.set('cloud', { ...current, linkedAccountLabel: label });
-      logConfigWrite('the account link', 'cloud', current, configManager.get('cloud'));
-    },
-    clear: ({ previousLinkProof }) => {
-      const current = configManager.get('cloud');
-      configManager.set('cloud', {
-        instanceToken: null,
-        instanceName: null,
-        linkedAccountLabel: null,
-        previousLinkProof,
-        // The person's credits choices outlive the link: a session set to
-        // credits is refused while unlinked, never moved, and a relink finds
-        // them as they were (ADR 261001-000811).
-        credits: current.credits,
-        // Unlinking withdraws managed remote access locally, in this same
-        // write (DOR-2086): a managed mode goes off, and the enrolment and the
-        // link it was bound to are cleared, so neither a different account's
-        // link nor a relink of this one can act on a consent given under this
-        // link. A BYO choice stays: the person's own ngrok needs no link. The
-        // credential id and its references are kept for the best-effort Cloud
-        // revoke and stored-secret cleanup that follow; with no enrolment
-        // nothing can open with them. See `withdrawnRemoteState`.
-        remote: withdrawnRemoteState(current.remote),
-      });
-      logConfigWrite('unlinking this instance', 'cloud', current, configManager.get('cloud'));
-    },
-  };
-}
+export type { CloudConfigPort };
 
 /** Injectable clock/transport hooks (real implementations by default). */
 export interface CloudLinkManagerOptions {
@@ -348,8 +250,13 @@ export class CloudLinkManager {
    * the codes for the human to enter; the client polls {@link getStatus} for the
    * outcome. A flow already running is stopped first, keeping any key its
    * token exchange in flight issues (see {@link drainPoll}).
+   *
+   * @param options - What the person chose for this link.
+   * @param options.deviceName - The name the person chose for this computer.
+   *   When absent, the name it was last linked under, so linking again never
+   *   renames it; else the default for its kind (`Mac 4F2`). Never the host name.
    */
-  async startLink(): Promise<StartLinkResult> {
+  async startLink(options: { deviceName?: string } = {}): Promise<StartLinkResult> {
     const draining = this.drainPoll();
     if (draining) await draining;
     const generation = this.advanceGeneration();
@@ -364,7 +271,11 @@ export class CloudLinkManager {
     if (generation !== this.linkGeneration) throw new Error('Cloud link request was superseded');
     const previousLinkProof = this.previousLinkProof();
     const descriptor = {
-      ...buildInstanceDescriptor(telemetryInstanceId),
+      ...buildInstanceDescriptor({
+        ...this.config.getKeptName(),
+        name: options.deviceName,
+        telemetryInstanceId,
+      }),
       ...(previousLinkProof ? { previousLinkProof } : {}),
     };
     const codes = await requestDeviceCode({ baseUrl, descriptor, fetchImpl: this.fetchImpl });
@@ -373,7 +284,7 @@ export class CloudLinkManager {
       throw new Error('Cloud link request was superseded');
     }
 
-    const result = startLinkResultFrom(codes, this.now());
+    const result = startLinkResultFrom(codes, this.now(), descriptor.name);
     this.pendingCodes = result;
     this.setState('pending');
     const controller = new AbortController();
@@ -388,7 +299,7 @@ export class CloudLinkManager {
     );
     this.pollSettled = exchange.then(() => undefined);
     this.pollTask = exchange.then((approved) =>
-      approved ? this.afterApproval(baseUrl, descriptor, approved) : undefined
+      approved ? this.afterApproval(baseUrl, approved) : undefined
     );
 
     return result;
@@ -441,7 +352,11 @@ export class CloudLinkManager {
       this.settlePoll(signal);
       if (baseUrl !== resolveCloudBaseUrl()) return undefined;
       if (result.status === 'approved') {
-        this.config.save({ instanceToken: result.accessToken, instanceName: descriptor.name });
+        this.config.save({
+          instanceToken: result.accessToken,
+          instanceName: descriptor.name,
+          instanceNameChosen: descriptor.nameChosen === true,
+        });
         this.approvedCode = userCode;
         this.setState('linked');
         return result.accessToken;
@@ -460,11 +375,7 @@ export class CloudLinkManager {
   }
 
   /** Register the managed provider and start heartbeats for a newly saved key. */
-  private async afterApproval(
-    baseUrl: string,
-    descriptor: InstanceDescriptor,
-    accessToken: string
-  ): Promise<void> {
+  private async afterApproval(baseUrl: string, accessToken: string): Promise<void> {
     if (this.stopped) return;
     const context = this.captureContext(accessToken, baseUrl);
     await this.notifyManagedProviderSync();
@@ -473,7 +384,7 @@ export class CloudLinkManager {
     // the step itself tells a relink to the same account from a new one.
     await this.notifyNewLink();
     if (!this.ownsContext(context)) return;
-    await this.heartbeat(baseUrl, descriptor, accessToken, context.generation);
+    await this.heartbeat(baseUrl, accessToken, context.generation);
     if (this.ownsContext(context)) this.startHeartbeatSchedule();
   }
 
@@ -540,7 +451,7 @@ export class CloudLinkManager {
     if (!token) return;
     const context = this.captureContext(token);
     this.setState('linked');
-    await this.heartbeat(context.baseUrl, buildInstanceDescriptor(), token, context.generation);
+    await this.heartbeat(context.baseUrl, token, context.generation);
     // Only schedule if the startup heartbeat did not just unlink us (401).
     if (this.ownsContext(context)) this.startHeartbeatSchedule();
   }
@@ -614,6 +525,15 @@ export class CloudLinkManager {
     };
   }
 
+  /**
+   * The name a link started now with no name would send: the kept name when a
+   * person chose it or it is a plain default, else this run's default. The
+   * app's form shows it, and a start that leaves it alone sends no name.
+   */
+  suggestedDeviceName(): string {
+    return linkNameFor(this.config.getKeptName()).name;
+  }
+
   /** The settled linked/unlinked summary for `GET /api/cloud/status`. */
   getSummary(): CloudLinkSummary {
     return {
@@ -654,13 +574,7 @@ export class CloudLinkManager {
     const bound = new AbortController();
     const timer = setTimeout(() => bound.abort(), KEY_CHECK_TIMEOUT_MS);
     timer.unref?.();
-    const check = this.heartbeat(
-      context.baseUrl,
-      buildInstanceDescriptor(),
-      token,
-      context.generation,
-      bound.signal
-    )
+    const check = this.heartbeat(context.baseUrl, token, context.generation, bound.signal)
       .catch((error: unknown) => {
         logger.error('[CloudLink] Could not apply the link check result', logError(error));
       })
@@ -1062,7 +976,6 @@ export class CloudLinkManager {
 
   private async heartbeat(
     baseUrl: string,
-    descriptor: InstanceDescriptor,
     accessToken: string,
     generation: number,
     signal?: AbortSignal
@@ -1072,7 +985,7 @@ export class CloudLinkManager {
       result = await sendHeartbeat({
         baseUrl,
         accessToken,
-        descriptor,
+        report: buildInstanceReport(),
         fetchImpl: this.fetchImpl,
         ...(signal ? { signal } : {}),
       });
@@ -1152,13 +1065,7 @@ export class CloudLinkManager {
     const bound = new AbortController();
     const timer = setTimeout(() => bound.abort(), KEY_CHECK_TIMEOUT_MS);
     timer.unref?.();
-    const settled = this.heartbeat(
-      context.baseUrl,
-      buildInstanceDescriptor(),
-      context.token,
-      context.generation,
-      bound.signal
-    )
+    const settled = this.heartbeat(context.baseUrl, context.token, context.generation, bound.signal)
       .catch((error: unknown) => {
         // `heartbeat` reads every request failure as transient, so this is
         // applying the verdict (saving the label, or unlinking) going wrong.
@@ -1229,7 +1136,7 @@ export class CloudLinkManager {
       return;
     }
     const context = this.captureContext(token);
-    await this.heartbeat(context.baseUrl, buildInstanceDescriptor(), token, context.generation);
+    await this.heartbeat(context.baseUrl, token, context.generation);
   }
 
   private stopHeartbeatSchedule(): void {

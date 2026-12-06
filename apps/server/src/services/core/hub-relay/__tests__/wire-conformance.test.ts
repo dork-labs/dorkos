@@ -15,6 +15,8 @@
  * and writes its computer record to the case's log.
  */
 import { generateKeyPairSync, randomBytes, sign, type KeyObject } from 'node:crypto';
+import fs from 'node:fs';
+import { afterAll, expect } from 'vitest';
 import {
   WIRE_COMPUTER_ID,
   wireBootKey,
@@ -41,7 +43,9 @@ import { HubComputerConnection } from '../computer-connection.js';
 import { HomeComputers } from '../computer-status/home-computers.js';
 import { HubRelayRegistry } from '../hub-relay-registry.js';
 import { LinkedComputerSchema } from '../computer-store.js';
-import { recordedConnection } from '../relay-endpoint.js';
+import { HOME_CALLS, recordedConnection } from '../relay-endpoint.js';
+import { SESSION_RELAY_FEATURES } from '@dorkos/shared/session-relay';
+import type { WireCase } from '@dorkos/test-utils/wire-conformance';
 import { rawComputerOn } from './raw-computer.js';
 import { AgentComputerReadServer } from '../../session-relay/agent-computer-server.js';
 import { SessionLockManager } from '../../../session/session-lock.js';
@@ -49,6 +53,7 @@ import { ForwardingRuntime } from '../forwarding-runtime/forwarding-runtime.js';
 import { connectionChannel } from '../forwarding-runtime/forwarding-runtimes.js';
 import { ReadSlots } from '../forwarding-runtime/read-slots.js';
 import type { ReadChannel } from '../forwarding-runtime/read-channel.js';
+import { COPIES_ROOT, agentsComputer, agentsHome } from './wire-agents-parts.js';
 
 const ORIGIN = 'https://home.example.test';
 const LATER = '2099-01-01T00:00:00.000Z';
@@ -99,6 +104,10 @@ class TestHome implements WireHomeState {
       : null;
   }
 
+  reportedFacts(computerId: string) {
+    return this.home.reports.latest(computerId)?.runs.facts ?? [];
+  }
+
   stop(): void {
     this.home.presence.stop();
   }
@@ -111,7 +120,7 @@ const homeOf = (state: WireHomeState): HomeComputers => (state as TestHome).home
 const reportOf = (report: WireReport): ComputerReportSource => ({
   bootId: () => report.bootId,
   bootKey: () => report.bootKey ?? wireBootKey(report.bootId),
-  runs: () => ({ ...EMPTY_REPORT, runtimes: [{ type: 'test' }] }),
+  runs: () => ({ ...EMPTY_REPORT, runtimes: [{ type: 'test' }], ...report.facts?.() }),
 });
 
 /** The computer's pin, linked as `role`. */
@@ -183,11 +192,19 @@ const forwarding = (options: WireForwardingOptions) =>
     boundTo: () => null,
   });
 
+/** The home's sync over a case's state (step W11). */
+const agentsHomeOf: WireParts['inProcess']['agentsHome'] = (disk, state, channel, facts) =>
+  agentsHome(disk, homeOf(state), channel, facts);
+
+afterAll(() => fs.rmSync(COPIES_ROOT, { recursive: true, force: true }));
+
 const parts: WireParts = {
   inProcess: {
     homeState,
     readServer,
     forwarding,
+    agentsHome: agentsHomeOf,
+    agentsComputer,
     homeLink: (hello, calls, send, role, state, end) => {
       const home = homeOf(state);
       const options = { ...recordedConnection(recordAs(role), EXPERIMENT_ON), calls, home };
@@ -204,8 +221,8 @@ const parts: WireParts = {
       return link;
     },
     homeClosed: (state, end) => homeOf(state).registry.forget(end),
-    computerHello: (served, role, report, reads) =>
-      helloFeatures(served, role, () => (report ? reportOf(report) : null), reads),
+    computerHello: (served, role, report, reads, agents) =>
+      helloFeatures(served, role, () => (report ? reportOf(report) : null), reads, agents),
     computerLink: (named, role, send, report) =>
       new HubFeatureLink(named, role, { send, report: report ? reportOf(report) : null }),
   },
@@ -213,6 +230,8 @@ const parts: WireParts = {
     homeState,
     readServer,
     forwarding,
+    agentsHome: agentsHomeOf,
+    agentsComputer,
     home: (socket, calls, identity, state) => {
       const key = keysOf(identity).home;
       const home = homeOf(state);
@@ -234,9 +253,10 @@ const parts: WireParts = {
           return connection.agreedFeatures;
         },
         channel: () => connectionChannel(connection),
+        agents: () => connection,
       };
     },
-    computer: (connect, server, now, identity, report, reads) => {
+    computer: (connect, server, now, identity, report, reads, agents) => {
       const pin = pinAs(identity.pinRole);
       const dialer = new RelayDialer({
         readPin: () => pin,
@@ -245,6 +265,7 @@ const parts: WireParts = {
         appVersion: '0.143.0',
         server,
         ...(reads ? { reads: reads as unknown as AgentComputerReadServer } : {}),
+        ...(agents ? { agents } : {}),
         connect,
         now,
         report: () => (report ? reportOf(report) : null),
@@ -276,3 +297,24 @@ const parts: WireParts = {
 };
 
 wireConformance(parts);
+
+/** The home's real list of what it speaks (W11): a placed agent's facts reach its computer. */
+const ON_THE_REAL_HOME: WireCase = {
+  name: 'W11: the home’s own list names the facts, so a placed agent is synced',
+  run: async (runner) => {
+    const agentId = '01KJXYKJYW4N8QGQ5W4GB6YA01';
+    const ends = await runner.start({
+      computer: [...SESSION_RELAY_FEATURES],
+      home: HOME_CALLS.features,
+      agents: { facts: { [agentId]: { name: 'scout' } }, placed: [agentId] },
+    });
+    await ends.settle();
+    expect(ends.home.agreed()).toEqual(
+      expect.arrayContaining(['agents.sync', 'agents.sync.facts'])
+    );
+    expect(ends.agents?.placement(agentId)?.homePath).not.toBeNull();
+    expect(ends.agents?.claim(agentId)).toBe(agentId);
+  },
+};
+
+wireConformance(parts, [ON_THE_REAL_HOME]);

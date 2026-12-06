@@ -17,7 +17,7 @@
 | Playbook        | A setting of a space that says how its agents work together (epic DOR-5156). Not built.                                                          |
 | Kernel          | One of four small groups of server code that features build on and that import no feature.                                                       |
 | Hub             | The code's word for a person's own DorkOS in the cloud. The app says "Private".                                                                  |
-| `wifi` in code  | Names the network listener, which also carries wired and Tailscale traffic (until DOR-5598 renames it).                                          |
+| `lan` in code   | The network listener's route and ingress value (DOR-5598). It carries wired and Tailscale traffic too; copy says "network".                      |
 
 ## How to read this
 
@@ -163,7 +163,7 @@ The server's domains regroup under the two sides. The four kernels from the Nove
 | Space side       | `agent-tools/` kernel (the tool registry runs here, answering `tools.call`), `trust/` kernel (the permission gate decides here), `agents/`, `rooms/` (its data half), `space-client/`, `spaces`, connections, `tasks` (schedules), `beats/`, `extensions/` (records), `installs/` (approvals), `record/` (audit and Activity), `notifications`, `memory`, `todos`, `work-queue`, `shapes` |
 | Computer side    | `turns/` (`session` minus its chat-message parts), `runtimes/` (the runtimes only), `browser/` (the shipped browser), `workspace`, `diff`, `terminal`, `computers`, `workbench-serve`, `harness`, keep-awake                                                                                                                                                                              |
 | Plumbing         | `access/` kernel (sign-in, the session gate, caller identity), `config/` kernel, `remote-access/`, `telemetry/`, the HTTP chain and OpenAPI                                                                                                                                                                                                                                               |
-| Split by the cut | `session/chat-messages` and `private-messages` go to the space side; the mini app isolation host, marketplace file writes and mesh's folder scan stay on the computer side; `search` indexes both                                                                                                                                                                                         |
+| Split by the cut | `conversations/chat-messages` and `private-messages` go to the space side; the mini app isolation host, marketplace file writes and mesh's folder scan stay on the computer side; `search` indexes both                                                                                                                                                                                   |
 
 **Open:** the grouping in this table is the architect's proposal, from the November 21 report's kernels and the computer-side trace; no record decides it. The server-boundaries epic (DOR-4921) settles the names, and the operator decides.
 

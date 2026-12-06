@@ -92,7 +92,7 @@ type AuthOptions = Omit<BetterAuthOptions, 'user' | 'session' | 'plugins'> & {
     additionalFields: {
       route: { type: 'string'; required: false; input: false };
       lastActiveAt: { type: 'date'; required: false; input: false };
-      wifiAgentTurnsAt: { type: 'date'; required: false; input: false };
+      networkAgentTurnsAt: { type: 'date'; required: false; input: false };
     };
   };
   plugins: [
@@ -269,12 +269,12 @@ function buildAuthOptions(db: Db, dorkHome: string, port: number): AuthOptions {
         // session-create hook below, never taken from a request.
         route: { type: 'string', required: false, input: false },
         // When a request last used a network sign-in, for its idle limit
-        // (`./sessions/wifi-activity.ts`). Server-only.
+        // (`./sessions/network-activity.ts`). Server-only.
         lastActiveAt: { type: 'date', required: false, input: false },
         // When the owner, at this computer, let this network sign-in run agents
-        // at their own level (`./sessions/wifi-agent-turns.ts`). Server-only,
+        // at their own level (`./sessions/network-agent-turns.ts`). Server-only,
         // and never set at sign-in.
-        wifiAgentTurnsAt: { type: 'date', required: false, input: false },
+        networkAgentTurnsAt: { type: 'date', required: false, input: false },
       },
     },
     // Per-user scoped API keys (consumed by tasks 1.2 and 1.4).
@@ -375,7 +375,7 @@ function buildAuthOptions(db: Db, dorkHome: string, port: number): AuthOptions {
                   'Registration is closed. An owner account already exists for this DorkOS instance.',
               });
             }
-            if (mode === 'setup-code') refuseWithoutSetupCode(caller);
+            if (mode === 'setup-code') refuseWithoutSetupCode();
             return { data: { ...userData, role: 'owner' } };
           },
           after: async (created) => {

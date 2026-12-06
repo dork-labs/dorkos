@@ -19,7 +19,7 @@ import type { Hono } from 'hono';
 import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { clearsTheAgentBar } from '../lib/caller-authority.js';
-import { readActivityActor } from '../services/activity/activity-actor.js';
+import { readActivityActor } from '../services/record/activity/activity-actor.js';
 import {
   approveCappedFile,
   approveFileAsItIs,
@@ -28,7 +28,7 @@ import { readJsonBody } from '@dorkos/http-kit';
 import { taskProblem } from './task-problem.js';
 import { broadcastTasksChanged } from '../services/tasks/task-sse-events.js';
 import { operatorOnlyTaskRefusal } from './task-route-answers.js';
-import { wifiScheduleRefusal } from './task-wifi-guard.js';
+import { networkScheduleRefusal } from './task-network-guard.js';
 import { holdTaskArm } from './task-arm-raise.js';
 import type { TaskModeUndoDeps } from './task-mode-undo.js';
 
@@ -51,10 +51,10 @@ export function mountTaskFileApprove(router: Hono<ApiEnv>, deps: TaskModeUndoDep
     const refusal = operatorOnlyTaskRefusal({ status: true }, clearsTheAgentBar(caller));
     if (refusal) return taskProblem(c, refusal, 403);
     const existing = deps.store.getTask(c.req.param('id'));
-    const wifiRefusal = existing
-      ? wifiScheduleRefusal(caller, { status: 'active' }, existing)
+    const networkRefusal = existing
+      ? networkScheduleRefusal(caller, { status: 'active' }, existing)
       : undefined;
-    if (wifiRefusal) return taskProblem(c, wifiRefusal, 403);
+    if (networkRefusal) return taskProblem(c, networkRefusal, 403);
     const body = readJsonBody(c) as { capAt?: unknown; hash?: unknown } | null;
     const named = body?.capAt ?? null;
     if (typeof body?.hash !== 'string' || (named !== null && typeof named !== 'string')) {

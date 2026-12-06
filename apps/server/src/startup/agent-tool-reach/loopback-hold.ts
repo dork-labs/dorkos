@@ -40,10 +40,12 @@ export type LoopbackHoldOf = (
  *
  * @param principals - Resolves a verified runtime proof to its turn's live owner.
  * @param approvals - The approval service a hold waits on.
+ * @param isCurrent - Whether a principal's binding is still current, read after a yes (C10-5d).
  */
 export function loopbackHold(
   principals: { resolveToolTurn(principal: ServerPrincipalProof): Promise<RuntimeToolCaller> },
-  approvals: NonNullable<InSessionSurface['approvals']>
+  approvals: NonNullable<InSessionSurface['approvals']>,
+  isCurrent: (principal: ServerPrincipalProof) => boolean
 ): LoopbackHoldOf {
   return async (caller, signal) => {
     let toolTurn: RuntimeToolCaller;
@@ -65,6 +67,14 @@ export function loopbackHold(
           return toolTurn.read().unattended;
         } catch {
           return true;
+        }
+      },
+      // A revoke reaches a live turn only at its next renewal, so a yes rechecks the binding.
+      stillBound: () => {
+        try {
+          return isCurrent(caller.principal);
+        } catch {
+          return false;
         }
       },
     };

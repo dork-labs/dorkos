@@ -1,6 +1,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 import os from 'os';
+import { isSameOrInside } from '@dorkos/shared/directory-grants';
 import { resolveDorkHome } from './dork-home.js';
 
 /**
@@ -83,18 +84,28 @@ export class BoundaryError extends Error {
 
 /** Resolved boundary root, set once at startup via initBoundary(). */
 let resolvedBoundary: string | null = null;
+type ReadyCheckout = (dir: string) => Promise<boolean> | undefined;
+let rootMode: { readyCheckout?: ReadyCheckout } | undefined;
 
 /**
  * Initialize the boundary root. Must be called once at server startup.
  * Resolves symlinks and stores the canonical path.
  *
  * @param boundary - Configured boundary path, or null/undefined for os.homedir()
+ * @param readyCheckout - Live registration check for a managed checkout within the data directory
  * @returns The resolved canonical boundary path
  */
-export async function initBoundary(boundary?: string | null): Promise<string> {
+export async function initBoundary(
+  boundary?: string | null,
+  readyCheckout?: ReadyCheckout
+): Promise<string> {
   // eslint-disable-next-line no-restricted-properties -- declared carve-out (see module header): with no boundary configured, the reachable area IS the operator's home, not dork-home
   const raw = boundary ?? os.homedir();
   resolvedBoundary = await fs.realpath(raw);
+  rootMode =
+    boundary && resolvedBoundary === path.parse(resolvedBoundary).root
+      ? { readyCheckout }
+      : undefined;
   return resolvedBoundary;
 }
 
@@ -362,6 +373,26 @@ async function resolveDorkHomeReal(): Promise<string> {
   return resolved;
 }
 
+/** The private directory a root-mode folder picker must omit from its parent's listing. */
+export async function rootModePrivateDirectory(): Promise<string | undefined> {
+  return rootMode ? resolveDorkHomeReal() : undefined;
+}
+
+/** A narrowed working-directory check still inherits an explicit root's private data fence. */
+async function withinProjectBoundary(resolved: string, root: string): Promise<boolean> {
+  // Only the explicitly configured filesystem root admits the rest of its
+  // volume. A default HOME at the root or a narrower cwd grants nothing extra.
+  const sameVolume = rootMode && root === resolvedBoundary && isSameOrInside(resolved, root);
+  if (!sameVolume && !isContained(resolved, root)) return false;
+  if (!rootMode) return true;
+  const { readyCheckout } = rootMode;
+  const home = await resolveDorkHomeReal();
+  if (!isSameOrInside(resolved, home)) return true;
+  const [area, project, key] = path.relative(home, resolved).split(path.sep);
+  if (area !== 'workspaces' || !project || !key) return false;
+  return (await readyCheckout?.(path.join(home, area, project, key))) === true;
+}
+
 /**
  * Validate that a path is within the directory boundary.
  *
@@ -381,7 +412,7 @@ export async function validateBoundary(userPath: string, boundary?: string): Pro
   const root = boundary ?? getBoundary();
   const resolved = await resolveCanonicalPath(userPath);
 
-  if (!isContained(resolved, root)) {
+  if (!(await withinProjectBoundary(resolved, root))) {
     throw new BoundaryError('Access denied: path outside directory boundary', 'OUTSIDE_BOUNDARY');
   }
 
@@ -427,7 +458,7 @@ export async function validateBoundaryOrDorkHome(
   const root = boundary ?? getBoundary();
   const resolved = await resolveCanonicalPath(userPath);
 
-  if (isContained(resolved, root)) {
+  if (await withinProjectBoundary(resolved, root)) {
     return resolved;
   }
 

@@ -20,7 +20,7 @@ import {
 import { resolveAgentIdForPath, resolveAgentNameForId } from '../../mesh/agent-path-lookup.js';
 import { UNNAMED_PROPOSER } from '../../notifications/emitters/schedule-park.js';
 import { logError, logger } from '../../../lib/logger.js';
-import { recordAudit } from '../../audit/audit-trail.js';
+import { recordAudit } from '../../record/audit/audit-trail.js';
 import { TASK_SET_MODE_ACTION } from './agent-mode-actions.js';
 import { SCHEDULED_RAISE_CODE } from './agent-mode-copy.js';
 import type { AgentModeSources } from './agent-mode-decision.js';

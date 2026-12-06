@@ -1,6 +1,7 @@
 /** Keep exact private Windows witness outputs and raw logs from the opt-in hosted proof. */
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { once } from 'node:events';
 import { constants } from 'node:fs';
 import {
   appendFile,
@@ -10,12 +11,15 @@ import {
   readFile,
   readdir,
   realpath,
+  rm,
   writeFile,
 } from 'node:fs/promises';
-import { basename, dirname, join, resolve } from 'node:path';
+import { createRequire } from 'node:module';
+import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
+import { checkedBytes } from '../../packages/test-utils/src/run-custody/windows/artifact-files.mjs';
 import { readWindowsInboxInputs } from '../../packages/test-utils/src/run-custody/windows/inbox-artifact.mjs';
 import { emitWindowsInboxArtifact } from '../../packages/test-utils/src/run-custody/windows/inbox-build.mjs';
 
@@ -40,11 +44,12 @@ function requireDigest(value) {
   return value;
 }
 
-async function child(script, args, logDirectory, basename) {
+async function child(script, args, logDirectory, basename, env) {
   const captured = await execute(process.execPath, [script, ...args], {
     encoding: 'utf8',
     windowsHide: true,
     maxBuffer: 4 * 1024 * 1024,
+    env,
   }).catch((error) => ({
     stdout: error.stdout ?? '',
     stderr: error.stderr ?? '',
@@ -169,10 +174,21 @@ async function witness(arch, handoff, evidence) {
     throw new Error('Windows witness produced no receipt');
   }
   if (execution.error) throw execution.error;
+
+  const smoke = await child(
+    '--test',
+    ['--test-reporter=tap', join(testRoot, 'standalone-harness-witness.mjs')],
+    evidence,
+    'smoke'
+  );
+  if (smoke.error) throw smoke.error;
+  if (!/^# pass 1\r?$/m.test(smoke.stdout) || !/^# skipped 0\r?$/m.test(smoke.stdout)) {
+    throw new Error('The Windows smoke witness did not record its passing native test');
+  }
 }
 
 /** Build with the selected Node distribution's own tool and a fresh per-run SDK directory. */
-async function inboxWitness(temporary, evidence) {
+async function inboxWitness(temporary, evidence, stockVitest = false) {
   const { arch, versions } = process;
   const inbox = join(root, 'inbox');
   const sources = await readWindowsInboxInputs(inbox);
@@ -189,7 +205,15 @@ async function inboxWitness(temporary, evidence) {
       '--dist-url=https://nodejs.org/dist',
     ],
     evidence,
-    'build'
+    'build',
+    stockVitest
+      ? {
+          ...process.env,
+          GYP_DEFINES: [process.env.GYP_DEFINES, 'stock_vitest_observer=true']
+            .filter(Boolean)
+            .join(' '),
+        }
+      : undefined
   );
   if (build.error) throw build.error;
 
@@ -259,6 +283,158 @@ async function inboxWitness(temporary, evidence) {
   await writeFile(join(evidence, 'receipt.json'), JSON.stringify(observed, null, 2) + '\n', {
     flag: 'wx',
   });
+  if (!stockVitest) return prepared;
+  const observerName = 'stock-vitest-worker-observer.exe';
+  const compiledObserver = join(inbox, 'build', 'Release', observerName);
+  const terminalExecutable = join(evidence, observerName);
+  await copyFile(compiledObserver, terminalExecutable, constants.COPYFILE_EXCL);
+  const terminalSha256 = await digest(terminalExecutable);
+  const observerSources = [
+    'inbox/binding.gyp',
+    'tests/stock-vitest-worker-observer.c',
+    'owner-pipe.c',
+    'owner-pipe.h',
+    'guardian-io.c',
+    'guardian-io.h',
+  ];
+  const sourceSha256 = Object.fromEntries(
+    await Promise.all(
+      observerSources.map(async (source) => [source, await digest(join(root, source))])
+    )
+  );
+  if ((await digest(compiledObserver)) !== terminalSha256)
+    throw new Error('The copied Windows Vitest observer does not match its build');
+  await writeFile(
+    join(evidence, 'stock-vitest-observer-build.json'),
+    JSON.stringify(
+      { architecture: arch, node: versions.node, sourceSha256, terminalSha256 },
+      null,
+      2
+    ) + '\n',
+    { flag: 'wx' }
+  );
+  return { ...prepared, terminalExecutable, terminalSha256 };
+}
+
+async function stockVitestWitness(temporary, evidence, sourceCommit) {
+  const { directory, manifestSha256, terminalExecutable, terminalSha256 } = await inboxWitness(
+    temporary,
+    evidence,
+    true
+  );
+  const result = await child(
+    resolve(
+      'apps/server/src/services/runtimes/opencode/__tests__/custody/fixtures/run-windows-vitest-proof.mjs'
+    ),
+    [directory, manifestSha256, terminalExecutable, terminalSha256],
+    evidence,
+    'stock-vitest'
+  );
+  if (result.error) {
+    process.stderr.write(result.stderr);
+    throw result.error;
+  }
+
+  const expected = new Set(
+    ['root', 'direct'].flatMap((entry) =>
+      ['declined', 'main', 'scope'].map((mode) => entry + ':' + mode)
+    )
+  );
+  for (const line of result.stdout.trim().split(/\r?\n/)) {
+    const receipt = JSON.parse(line);
+    if (
+      receipt.version !== 1 ||
+      receipt.source !== sourceCommit ||
+      receipt.manifestSha256 !== manifestSha256 ||
+      receipt.terminalSha256 !== terminalSha256 ||
+      receipt.arch !== process.arch ||
+      receipt.node !== process.version
+    )
+      throw new Error('Unexpected stock Windows Vitest receipt identity');
+
+    if (receipt.status === 'unavailable') {
+      const rootCases = ['root:declined', 'root:scope', 'root:main'];
+      if (
+        process.arch !== 'ia32' ||
+        process.version !== 'v22.23.3' ||
+        receipt.entry !== 'root' ||
+        receipt.mode !== 'declined' ||
+        receipt.reason !== 'lightningcss-win32-ia32-binding' ||
+        receipt.result?.code !== 1 ||
+        receipt.result?.signal !== null ||
+        !Array.isArray(receipt.events) ||
+        receipt.events.length !== 0 ||
+        !rootCases.every((key) => expected.has(key))
+      )
+        throw new Error('Unexpected stock Windows Vitest unavailable receipt');
+      for (const key of rootCases) expected.delete(key);
+    } else {
+      if (receipt.status !== 'passed' || !expected.delete(receipt.entry + ':' + receipt.mode))
+        throw new Error('Unexpected stock Windows Vitest case receipt');
+      if (
+        receipt.mode === 'main' &&
+        (receipt.workerOutcome !== 'stock-worker-co-exited' ||
+          receipt.workerHandle?.architecture !== process.arch ||
+          receipt.workerHandle?.pid !== receipt.workerHeld?.pid ||
+          receipt.workerTerminal?.pid !== receipt.workerHeld?.pid ||
+          !Number.isInteger(receipt.workerTerminal?.code) ||
+          !(receipt.workerTerminal.observedAt < receipt.workerHeld.stopAt))
+      )
+        throw new Error('Missing independent stock Vitest worker terminal receipt');
+    }
+  }
+  if (expected.size > 0) throw new Error('Stock Windows Vitest did not record all eligible cases');
+}
+
+async function managedInstallWitness(temporary, evidence, source) {
+  const fixtures = resolve('apps/server/src/services/runtimes/opencode/__tests__/custody/fixtures');
+  const { fixtureEnvironment } = await import(
+    pathToFileURL(join(fixtures, 'run-windows-vitest-proof.mjs'))
+  );
+  const { parse } = createRequire(resolve('packages/ci-steward/package.json'))('yaml');
+  const lock = parse(await readFile('pnpm-lock.yaml', 'utf8'));
+  const pins = Object.fromEntries(
+    Object.entries(lock.packages)
+      .filter(([name]) => name.startsWith('opencode-windows-'))
+      .map(([name, pkg]) => [name, pkg.resolution.integrity])
+  );
+  const home = await mkdtemp(join(temporary, 'opencode-install-'));
+  const identity = { source, arch: process.arch, node: process.version };
+  let receipt = { status: 'failed', stage: 'runner', ...identity };
+  try {
+    const env = fixtureEnvironment(home);
+    env.APPDATA = join(home, 'roaming');
+    env.LOCALAPPDATA = join(home, 'local');
+    env.DO_NOT_TRACK = '1';
+    env.SystemRoot ??= 'C:\\Windows';
+    env.PATH += delimiter + join(env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0');
+    const script = join(fixtures, 'windows-managed-install.ts');
+    // The job bounds the install. Ending just the probe could leave npm writing to home.
+    const args = ['--import', import.meta.resolve('tsx'), script, source, JSON.stringify(pins)];
+    const options = { cwd: home, env, windowsHide: true, stdio: 'ignore' };
+    const runner = spawn(process.execPath, args, options);
+    const [code, signal] = await once(runner, 'close');
+    receipt.stage = 'receipt';
+    const { managedReceipt } = await import(
+      pathToFileURL(join(fixtures, 'windows-managed-receipt.mjs'))
+    );
+    const manifest = createRequire(import.meta.url)('../../packages/test-utils/package.json');
+    const versions = manifest.optionalDependencies;
+    const data = JSON.parse(await checkedBytes(join(home, 'result.json'), 4096));
+    const result = managedReceipt(data, { identity, versions, pins, code, signal });
+    if (result.status === 'passed') {
+      receipt.stage = 'cleanup';
+      await rm(home, { recursive: true, maxRetries: 3 });
+    }
+    receipt = result;
+  } catch {
+    // Preserve the failed phase without publishing machine paths or raw installer output.
+  }
+  const cleanup = receipt.status === 'passed' ? 'removed' : 'unconfirmed';
+  const record = JSON.stringify({ ...receipt, cleanup }, null, 2) + '\n';
+  await writeFile(join(evidence, 'managed-install.json'), record, { flag: 'wx' });
+  if (receipt.status !== 'passed')
+    throw new Error('Managed OpenCode installation and version check were not confirmed');
 }
 
 async function main() {
@@ -273,7 +449,8 @@ async function main() {
   if (
     remaining.length ||
     !Object.hasOwn(phases, phase) ||
-    (scope !== undefined && (scope !== 'inbox' || !['x64', 'ia32', 'arm64'].includes(phase)))
+    (scope !== undefined &&
+      (!['inbox', 'vitest'].includes(scope) || !['x64', 'ia32', 'arm64'].includes(phase)))
   ) {
     throw new Error('Choose one Windows custody proof phase');
   }
@@ -316,7 +493,10 @@ async function main() {
     { flag: 'wx' }
   );
 
-  if (scope === 'inbox') await inboxWitness(temporary, evidence);
+  if (scope === 'vitest') {
+    await stockVitestWitness(temporary, evidence, sourceCommit);
+    if (phase !== 'ia32') await managedInstallWitness(temporary, evidence, sourceCommit);
+  } else if (scope === 'inbox') await inboxWitness(temporary, evidence);
   else if (phase === 'prepare') await prepare(evidence);
   else if (phase === 'companion') await prepareCompanion(handoff, evidence);
   else await witness(phase, handoff, evidence);

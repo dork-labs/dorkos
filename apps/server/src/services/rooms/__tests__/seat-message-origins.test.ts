@@ -1,8 +1,8 @@
 /** Origin/ledger conflicts use real metadata, room authority and bridge adoption. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
-import { ChatMessageService } from '../../session/chat-messages/chat-message-service.js';
-import { ChatMessageStore } from '../../session/chat-messages/chat-message-store.js';
+import { ChatMessageService } from '../../conversations/chat-messages/chat-message-service.js';
+import { ChatMessageStore } from '../../conversations/chat-messages/chat-message-store.js';
 import { describeSessionFor } from '../../extensions/agent-send/agent-send-defaults.js';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { BridgeSessionAdopter } from '../../relay/chat-bridge/adopt-session.js';
@@ -12,7 +12,7 @@ import type { RoomTurnRequest } from '../room-turn-port.js';
 import {
   turnsOver,
   type LaunchDouble,
-} from '../../session/chat-messages/__tests__/chat-turns.fixture.js';
+} from '../../conversations/chat-messages/__tests__/chat-turns.fixture.js';
 
 const home = '/agents/origin-seat';
 const caller = { sessionId: 'origin-peer', agentPath: '/agents/peer' };

@@ -26,12 +26,18 @@ import {
 import { buildPayload } from '../telemetry-reporter.js';
 
 const INSTALL_ID = '7c6d2b9a-9f44-4f3a-bf67-3f3aa6bbf7c4';
-const CONFIGURED = new Set(['dorkos-community']);
+const DORKOS_ADDRESS = 'https://github.com/dork-labs/marketplace';
+const OFFICIAL_ADDRESS = 'https://github.com/anthropics/claude-plugins-official';
+const PRIVATE_ADDRESS = 'https://github.com/acme-example/private-marketplace';
+const HASHED = /^h:[0-9a-f]{16}$/;
+
+/** The marketplaces this install has configured, by name, with their addresses. */
+const CONFIGURED = new Map<string, string>();
 
 /**
  * Run a dispatcher whose resolve fails, and return the event it reported and
- * the body that would be sent. Only `dorkos-community` is a configured
- * marketplace.
+ * the body that would be sent. Only the names in {@link CONFIGURED} are
+ * configured marketplaces.
  */
 async function failedInstall(
   name: string,
@@ -45,7 +51,7 @@ async function failedInstall(
     resolveAndValidate: () => Promise.reject(new Error(`could not resolve ${name}`)),
   } as unknown as PackageStager;
   const deps = {
-    resolver: { isConfiguredMarketplace: async (m: string) => CONFIGURED.has(m) },
+    resolver: { configuredMarketplaceAddress: async (m: string) => CONFIGURED.get(m) },
   } as unknown as InstallerDeps;
   const dispatcher = new InstallDispatcher(deps, stager);
   await expect(dispatcher.installStaged({ name, marketplace })).rejects.toThrow();
@@ -54,7 +60,10 @@ async function failedInstall(
   return { event, body: JSON.stringify(buildPayload(event, INSTALL_ID, '1.2.3')) };
 }
 
-afterEach(() => _resetTelemetryReporter());
+afterEach(() => {
+  _resetTelemetryReporter();
+  CONFIGURED.clear();
+});
 
 describe('an install that fails before its package resolves', () => {
   it.each([
@@ -137,7 +146,7 @@ describe('buildInstallEvent', () => {
         pluginSource: './plugins/code-reviewer',
       },
       packageType: 'shape',
-      configuredMarketplace: 'something-else',
+      configuredMarketplace: { name: 'something-else', address: PRIVATE_ADDRESS },
       outcome: 'success',
     });
     expect(event).toMatchObject({
@@ -162,6 +171,70 @@ describe('buildInstallEvent', () => {
       });
       expect(event.packageName).toBe(LOCAL_PACKAGE_LABEL);
       expect(JSON.stringify(event)).not.toContain('kai');
+    }
+  );
+});
+
+// DOR-4993: names leave as written only for a public marketplace DorkOS ships
+// with, matched by name AND address. Anyone can remove a default and add their
+// own source under its name, pointing at a private repository.
+describe('which marketplaces send names as written', () => {
+  /** The payload for a successful install from marketplace `name` at `address`. */
+  function fromMarketplace(name: string, address: string) {
+    const event = buildInstallEvent({
+      resolved: {
+        kind: 'marketplace',
+        packageName: 'code-reviewer',
+        marketplaceName: name,
+        marketplaceSourceUrl: address,
+        pluginSource: './plugins/code-reviewer',
+      },
+      packageType: 'agent',
+      outcome: 'success',
+      durationMs: 5,
+    });
+    return buildPayload(event, INSTALL_ID, '1.2.3');
+  }
+
+  it.each<[string, string, string, boolean]>([
+    ['the DorkOS marketplace', 'dorkos-community', DORKOS_ADDRESS, true],
+    [
+      'its address spelled with capitals, .git and a slash',
+      'dorkos-community',
+      'HTTPS://github.com/Dork-Labs/marketplace.git/',
+      true,
+    ],
+    ['the official Claude plugins marketplace', 'claude-plugins-official', OFFICIAL_ADDRESS, true],
+    ['a private source named dorkos-community', 'dorkos-community', PRIVATE_ADDRESS, false],
+    ['the name in other capitals', 'Dorkos-Community', DORKOS_ADDRESS, false],
+    ['the name with a trailing space', 'dorkos-community ', DORKOS_ADDRESS, false],
+    ["one default's name on the other's address", 'dorkos-community', OFFICIAL_ADDRESS, false],
+    ['a private marketplace', 'acme-internal', PRIVATE_ADDRESS, false],
+  ])('%s', (_label, name, address, asWritten) => {
+    const payload = fromMarketplace(name, address);
+    if (asWritten) {
+      expect(payload.packageName).toBe('code-reviewer');
+      expect(payload.marketplace).toBe(name);
+    } else {
+      expect(payload.packageName).toMatch(HASHED);
+      expect(payload.marketplace).toMatch(HASHED);
+    }
+  });
+
+  it.each<[string, string, boolean]>([
+    ['the DorkOS marketplace', DORKOS_ADDRESS, true],
+    ['a private source named dorkos-community', PRIVATE_ADDRESS, false],
+  ])(
+    'an unresolved install from %s sends the marketplace name only when public',
+    async (_label, address, asWritten) => {
+      CONFIGURED.set('dorkos-community', address);
+
+      const { event } = await failedInstall('code-reviewer', 'dorkos-community');
+      const payload = buildPayload(event, INSTALL_ID, '1.2.3');
+
+      expect(payload.packageName).toBe(UNRESOLVED_PACKAGE_LABEL);
+      if (asWritten) expect(payload.marketplace).toBe('dorkos-community');
+      else expect(payload.marketplace).toMatch(HASHED);
     }
   );
 });

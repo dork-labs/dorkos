@@ -63,7 +63,7 @@ describe('countFile', () => {
     ].join('\n');
     expect(countFile(join(SERVICES, 'runtimes/codex/example.ts'), text)).toEqual(n(0));
     const reach = "import { chatMessages } from '@dorkos/db';\nimport '../tasks/x.js';";
-    expect(countFile(join(SERVICES, 'session/claims/example.ts'), reach)).toEqual(n(0));
+    expect(countFile(join(SERVICES, 'conversations/claims/example.ts'), reach)).toEqual(n(0));
   });
 });
 

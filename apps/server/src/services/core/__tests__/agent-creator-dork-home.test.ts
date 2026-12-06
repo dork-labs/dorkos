@@ -143,7 +143,7 @@ describe('createAgentWorkspace with the shipped default directory', () => {
   });
 
   /** Codex's Edit policy for a turn in `home`, and the targets it found missing. */
-  function editPolicy(home: string) {
+  async function editPolicy(home: string) {
     const roots = {
       cwd: home,
       data: dorkHome,
@@ -155,7 +155,7 @@ describe('createAgentWorkspace with the shipped default directory', () => {
     const policy = { roots, writable: [home] };
     const settings = { permissionMode: 'acceptEdits' };
     const missing: string[] = [];
-    const config = codexProtectedConfig(home, policy, settings, (targets) =>
+    const config = await codexProtectedConfig(home, policy, settings, (targets) =>
       missing.push(...targets)
     );
     const profile = (config.permissions as Record<string, { filesystem: Record<string, string> }>)[
@@ -166,7 +166,7 @@ describe('createAgentWorkspace with the shipped default directory', () => {
 
   it('leaves Codex at Edit nothing missing in a fresh agent home (DOR-3914)', async () => {
     const { path: home } = await createAgentWorkspace({ name: 'codex-edit' });
-    const { missing, settings, policy } = editPolicy(home);
+    const { missing, settings, policy } = await editPolicy(home);
 
     // Only the home's own targets: this fixture sits under the temp folder, a
     // writable root at Edit, so its data and person folders show up too.
@@ -188,7 +188,7 @@ describe('createAgentWorkspace with the shipped default directory', () => {
 
   it('keeps all six scaffolded targets protected at Edit once they exist (DOR-3914)', async () => {
     const { path: home } = await createAgentWorkspace({ name: 'still-protected' });
-    const { roots, filesystem } = editPolicy(home);
+    const { roots, filesystem } = await editPolicy(home);
 
     for (const rel of [
       '.agents',

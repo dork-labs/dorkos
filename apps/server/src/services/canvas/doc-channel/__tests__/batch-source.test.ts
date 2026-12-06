@@ -14,7 +14,7 @@ import {
 } from '@dorkos/db';
 import { batchFixture, FROM, TO, NOW } from './batch-fixtures.js';
 import { DocRouteGrantError } from '../grant-policy.js';
-import type { PrivateSessionMessageSourceAdapter } from '../../../session/private-messages/acceptance.js';
+import type { PrivateSessionMessageSourceAdapter } from '../../../conversations/private-messages/acceptance.js';
 import { renderDocEvents, docEventsPromptBytes } from '../prompt.js';
 import { getRunRecord, installRunRecord, uninstallRunRecord } from '../../../runs/index.js';
 import { wireProtectedStarts } from '../../../../startup/protected-starts.js';

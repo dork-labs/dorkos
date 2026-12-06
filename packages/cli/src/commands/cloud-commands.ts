@@ -15,13 +15,21 @@
  *
  * @module commands/cloud-commands
  */
+import { normalizeDeviceName } from '@dorkos/shared/device-name';
 import type { ConfigStore } from '../config-commands.js';
 
-/** This instance's display metadata carried through the device-link flow. */
-export interface InstanceDescriptor {
-  name: string;
+/** What a heartbeat reports: what this computer runs, never what it is called. */
+export interface InstanceReport {
   platform: string;
   dorkosVersion: string;
+}
+
+/** This instance's display metadata carried through the device-link flow. */
+export interface InstanceDescriptor extends InstanceReport {
+  /** The name the person chose, or the default for this kind of computer. Never the host name. */
+  name: string;
+  /** Whether a person chose `name`, kept locally so a later link may reuse it; never sent. */
+  nameChosen?: boolean;
   /**
    * Anonymous per-install telemetry id, included only when the operator opted
    * into linking this install's analytics to their account (DOR-320). Absent
@@ -64,7 +72,18 @@ export type HeartbeatResult =
  */
 export interface CloudFlowClient {
   resolveCloudBaseUrl(): string;
-  buildInstanceDescriptor(telemetryInstanceId?: string): InstanceDescriptor;
+  /**
+   * The link descriptor. Its name is `name` when given, else `storedName` when
+   * a person chose it or it is a plain default and it is not the host name,
+   * else the default for this kind of computer.
+   */
+  buildInstanceDescriptor(opts?: {
+    name?: string;
+    storedName?: string | null;
+    storedNameChosen?: boolean;
+    telemetryInstanceId?: string;
+  }): InstanceDescriptor;
+  buildInstanceReport(): InstanceReport;
   /** Relink proof for an instance key (HMAC-SHA256 over `dorkos-relink-v1`, base64url, no padding). */
   linkProofForKey(instanceKey: string): string;
   requestDeviceCode(opts: {
@@ -80,7 +99,7 @@ export interface CloudFlowClient {
   sendHeartbeat(opts: {
     baseUrl: string;
     accessToken: string;
-    descriptor: InstanceDescriptor;
+    report: InstanceReport;
   }): Promise<HeartbeatResult>;
   revokeInstanceKey(opts: { baseUrl: string; accessToken: string }): Promise<boolean>;
 }
@@ -107,6 +126,13 @@ export interface CloudCommandDeps {
    * exercise the opt-in (the descriptor then carries no id).
    */
   resolveTelemetryInstanceId?: () => Promise<string | undefined>;
+  /**
+   * What the account should call this computer (`dorkos cloud login --name`).
+   * When omitted, the name it was last linked under, else the default for its
+   * kind (`Mac 4F2`); never the host name. A name with nothing in it is
+   * refused, as the server refuses it.
+   */
+  deviceName?: string;
 }
 
 /**
@@ -115,10 +141,14 @@ export interface CloudCommandDeps {
  * terminal state, and persist the issued instance key.
  *
  * @param deps - Injected flow client, config store, IO, and TTY/browser hooks.
- * @returns Process exit code (`0` linked, `1` denied/expired).
+ * @returns Process exit code (`0` linked, `1` denied/expired or a blank `--name`).
  */
 export async function runCloudLogin(deps: CloudCommandDeps): Promise<number> {
   const { client, configStore, io } = deps;
+  if (deps.deviceName !== undefined && normalizeDeviceName(deps.deviceName) === null) {
+    io.error('Give this computer a name.');
+    return 1;
+  }
   const openUrl = deps.openUrl ?? (() => {});
   const isTty = deps.isTty ?? false;
 
@@ -139,7 +169,13 @@ export async function runCloudLogin(deps: CloudCommandDeps): Promise<number> {
     ? await deps.resolveTelemetryInstanceId()
     : undefined;
   const descriptor: InstanceDescriptor = {
-    ...client.buildInstanceDescriptor(telemetryInstanceId),
+    ...client.buildInstanceDescriptor({
+      name: deps.deviceName,
+      // Linking again keeps the name the account knows this computer by.
+      storedName: configStore.getDot('cloud.instanceName') as string | null,
+      storedNameChosen: configStore.getDot('cloud.instanceNameChosen') === true,
+      telemetryInstanceId,
+    }),
     ...(previousLinkProof ? { previousLinkProof } : {}),
   };
   const codes = await client.requestDeviceCode({ baseUrl, descriptor });
@@ -175,13 +211,18 @@ export async function runCloudLogin(deps: CloudCommandDeps): Promise<number> {
   // Persist the scoped instance key via the config layer (sensitive-field path).
   configStore.setDot('cloud.instanceToken', result.accessToken);
   configStore.setDot('cloud.instanceName', descriptor.name);
+  configStore.setDot('cloud.instanceNameChosen', descriptor.nameChosen === true);
   // The new link has consumed the previous key's proof.
   configStore.setDot('cloud.previousLinkProof', null);
 
   // Best-effort registration heartbeat so the instance appears in the account
   // registry immediately. A failure here never undoes the successful link — the
   // server will retry on its next startup/interval.
-  const beat = await client.sendHeartbeat({ baseUrl, accessToken: result.accessToken, descriptor });
+  const beat = await client.sendHeartbeat({
+    baseUrl,
+    accessToken: result.accessToken,
+    report: client.buildInstanceReport(),
+  });
   if (!beat.ok) {
     io.log('Linked — the first heartbeat has not confirmed yet; it will retry automatically.');
   }
@@ -209,7 +250,7 @@ export async function runCloudLogout(deps: CloudCommandDeps): Promise<number> {
   // cleared) so the next `dorkos cloud login` can ask to continue this link.
   configStore.setDot('cloud.previousLinkProof', client.linkProofForKey(token));
   configStore.setDot('cloud.instanceToken', null);
-  configStore.setDot('cloud.instanceName', null);
+  // The name stays, so the next `dorkos cloud login` continues under it.
   configStore.setDot('cloud.linkedAccountLabel', null);
   io.log('Unlinked this instance from your DorkOS account.');
   return 0;

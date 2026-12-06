@@ -117,10 +117,10 @@ export async function stopAppServerConformance(): Promise<void> {
 /**
  * A fresh `CodexRuntime` on the app-server transport over a fresh fake host.
  *
- * @param options - Where images go, and a stop-ack bound.
+ * @param options - Attachment storage, stop-ack bound and binary availability.
  */
 export function makeAppServerRuntime(
-  options: { attachments?: SessionAttachmentStore; stopAckMs?: number } = {}
+  options: { attachments?: SessionAttachmentStore; stopAckMs?: number; installed?: boolean } = {}
 ): CodexRuntime {
   const host = new FakeAppServerHost();
   host.home(PERSON_HOME).defaultScript = creditsAwareTurn;
@@ -141,7 +141,7 @@ export function makeAppServerRuntime(
   const db = createTestDb();
   const runtime = new CodexRuntime({
     threadMap: new CodexThreadMap(db),
-    resolveBinary: async () => '/opt/codex',
+    resolveBinary: async () => (options.installed === false ? null : '/opt/codex'),
     transport,
     ...(options.attachments ? { attachments: options.attachments } : {}),
   });
@@ -291,7 +291,7 @@ export async function driveContextReading(
  * summarize on its own partway through (a `contextCompaction` item inside an
  * ordinary turn), then answer.
  */
-export function makeAutoCompactingAppServerRuntime(): CodexRuntime {
+function makeAutoCompactingAppServerRuntime(): CodexRuntime {
   const runtime = makeAppServerRuntime();
   wiringOf(runtime)
     .host.home(PERSON_HOME)
@@ -304,6 +304,32 @@ export function makeAutoCompactingAppServerRuntime(): CodexRuntime {
     });
   return runtime;
 }
+
+/** A normal parent turn that reports a helper's lifecycle through native item frames. */
+function appServerSubagentTurn() {
+  const runtime = makeAppServerRuntime();
+  const taskId = 'codex-conformance-helper';
+  const description = 'conformance/helper';
+  wiringOf(runtime)
+    .host.home(PERSON_HOME)
+    .nextTurn((ctx) => {
+      const helper = { type: 'subAgentActivity', agentThreadId: taskId, agentPath: description };
+      ctx.emit('item/completed', {
+        item: { ...helper, id: 'helper-start', kind: 'started' },
+      });
+      ctx.emit('item/completed', {
+        item: { ...helper, id: 'helper-completion', kind: 'completed' },
+      });
+      pongTurn(ctx);
+    });
+  return { runtime, taskId, description, parentReply: 'pong' };
+}
+
+/** Shared stream cases driven through app-server item notifications. */
+export const appServerStreamEventConformance = {
+  makeCompactingRuntime: makeAutoCompactingAppServerRuntime,
+  subagentTurn: appServerSubagentTurn,
+};
 
 /**
  * `warmSession`: one completed turn, the thread left loaded in a live process.

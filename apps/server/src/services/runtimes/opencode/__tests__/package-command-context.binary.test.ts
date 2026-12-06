@@ -235,7 +235,7 @@ describe.skipIf(BINARY === null)('OpenCode installed-command request context', (
       expect(list).toContainEqual(expect.objectContaining({ name: alias, template: TEMPLATE }));
 
       const model = { providerID: 'fixture', modelID: 'x' };
-      const opts = await keepDorkosAsks(client, session.id, project, {
+      const { options: opts } = await keepDorkosAsks(client, session.id, project, {
         systemPromptAppend: SYSTEM,
         additionalContext: [{ kind: 'seed_context', scope: 'per-turn', data: { text: SYNTHETIC } }],
       });
@@ -305,7 +305,7 @@ describe.skipIf(BINARY === null)('OpenCode installed-command request context', (
         signal,
         body: openCodeTurnBody(
           FOLLOW_UP,
-          await keepDorkosAsks(client, session.id, project),
+          (await keepDorkosAsks(client, session.id, project)).options,
           undefined,
           undefined,
           model,

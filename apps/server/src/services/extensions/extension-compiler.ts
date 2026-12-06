@@ -4,6 +4,7 @@ import {
   containmentBoundaryOf,
   containmentPlugin,
   containmentRootOf,
+  readPrebuiltEntry,
   refusePluginChanged,
   stillPinned,
   type ContainmentBoundary,
@@ -411,7 +412,7 @@ export class ExtensionCompiler {
 
     let source: string;
     try {
-      source = await fs.readFile(entryPath, 'utf-8');
+      source = await readPrebuiltEntry(record, runDir, entryPath);
     } catch (err) {
       return { error: buildIoFailureError(record.id, err, 'read the entry point'), sourceHash: '' };
     }

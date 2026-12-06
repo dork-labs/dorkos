@@ -24,9 +24,11 @@
  * cap, the upsert, and the throttle are the guardrails together.
  *
  * Privacy contract:
- *   - The validated schema below is the **complete** set of fields the handler
- *     may persist. No request header — IP, cookies, user agent — is ever
- *     stored, logged, or forwarded.
+ *   - The validated `HeartbeatPayload` shape (from
+ *     `@dorkos/shared/heartbeat-telemetry`) is the **complete** set of fields the
+ *     handler may persist; a field it does not list is refused with a 400.
+ *     No request header — IP, cookies, user agent — is ever stored, logged,
+ *     or forwarded.
  *   - The one header read is the client IP, taken by the throttle into a
  *     process-local counter holding nothing but a count and a timestamp. It
  *     never reaches the row or the logs.
@@ -39,8 +41,8 @@
  * @module app/api/telemetry/heartbeat
  */
 
+import { HeartbeatPayloadSchema, type HeartbeatPayload } from '@dorkos/shared/heartbeat-telemetry';
 import { sql } from 'drizzle-orm';
-import { z } from 'zod';
 
 import { getDb } from '@/db/client';
 import { instanceHeartbeats } from '@/db/schema';
@@ -48,33 +50,11 @@ import { consumeHeartbeatTelemetryQuota } from '@/lib/telemetry/heartbeat-rate-l
 
 export const runtime = 'edge';
 
-const MAX_VERSION_LEN = 32;
-const MAX_OS_LEN = 64;
-const MAX_RUNTIME_LEN = 64;
-const MAX_RUNTIMES = 16;
-const MAX_COUNT = 1_000_000;
-
-/**
- * Wire format for a heartbeat posted by the DorkOS server. Adding a field here
- * is the only way new data can land in `instance_heartbeats` — keep this schema
- * and the Drizzle table in lockstep, and never add a header-derived or
- * PII-shaped field.
- */
-const HeartbeatSchema = z.object({
-  instanceId: z.string().uuid(),
-  dorkosVersion: z.string().min(1).max(MAX_VERSION_LEN),
-  os: z.string().min(1).max(MAX_OS_LEN),
-  runtimesConfigured: z.array(z.string().min(1).max(MAX_RUNTIME_LEN)).max(MAX_RUNTIMES),
-  tunnelEnabled: z.boolean(),
-  cloudLinked: z.boolean(),
-  counts: z.object({
-    agents: z.number().int().min(0).max(MAX_COUNT),
-    tasks: z.number().int().min(0).max(MAX_COUNT),
-    relayAdapters: z.number().int().min(0).max(MAX_COUNT),
-  }),
-});
-
-type Heartbeat = z.infer<typeof HeartbeatSchema>;
+// The wire format lives in `@dorkos/shared/heartbeat-telemetry`, the one
+// definition the server's reporter checks before it sends (DOR-5001). It is
+// strict, so an unknown key or a content key gets a 400. Adding a field there is
+// the only way new data can land in `instance_heartbeats`: keep it and the
+// Drizzle table in lockstep, and never add a header-derived or PII-shaped field.
 
 /**
  * Handle a heartbeat POST. Returns `429` when this IP is over its limit and
@@ -99,7 +79,7 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ error: 'Invalid JSON body' }, { status: 400 });
   }
 
-  const parsed = HeartbeatSchema.safeParse(body);
+  const parsed = HeartbeatPayloadSchema.safeParse(body);
   if (!parsed.success) {
     return Response.json(
       { error: 'Invalid heartbeat', issues: parsed.error.issues },
@@ -119,7 +99,7 @@ export async function POST(request: Request): Promise<Response> {
  * caught and logged so a database hiccup never propagates to the client —
  * graceful degradation is part of the privacy contract.
  */
-async function persistHeartbeat(heartbeat: Heartbeat): Promise<void> {
+async function persistHeartbeat(heartbeat: HeartbeatPayload): Promise<void> {
   try {
     const db = getDb();
     const row = {

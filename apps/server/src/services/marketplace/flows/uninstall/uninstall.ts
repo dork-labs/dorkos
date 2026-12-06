@@ -209,10 +209,11 @@ export class UninstallFlow {
         if (await devLinkInSlot(this.deps.dorkHome, located.installRoot)) {
           throw packageIsDevLinked(req.name);
         }
-        return this.removeLocated(req, located);
+        const removed = await this.removeLocated(req, located);
+        if (removed) await this.forgetInstallRecord(located.installRoot);
+        return removed;
       });
       if (result) {
-        await this.forgetInstallRecord(located.installRoot);
         // The removal half of an update records nothing: the update records
         // itself, once, when the new version lands.
         if (!req.replacing) {

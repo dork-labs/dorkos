@@ -37,6 +37,7 @@ import type {
   ToolDecisionOptions,
 } from '@dorkos/shared/agent-runtime';
 import type { AgentSession } from '../agent-types.js';
+import { captureCreditsChoice } from './dispatch/credits-choice.js';
 import { SESSIONS } from '../../../../config/constants.js';
 import { logger } from '../../../../lib/logger.js';
 import { resolveActiveClaudeRoot } from '../claude-config-dir.js';
@@ -401,7 +402,8 @@ export class SessionStore {
       this.ensureSession(sessionId, {
         permissionMode:
           opts?.permissionMode ?? persisted?.permissionMode ?? this.defaultPermissionMode,
-        model: opts?.model ?? persisted?.model,
+        // A model override belongs to this launch, never the next one.
+        model: persisted?.model,
         effort: opts?.effort ?? persisted?.effort,
         fastMode: opts?.fastMode ?? persisted?.fastMode,
         cwd: opts?.cwd,
@@ -547,27 +549,14 @@ export class SessionStore {
     return !!this.findSession(sessionId);
   }
 
-  /**
-   * Make a model the session's own without the live switch `updateSession`
-   * attempts: the launch about to start is the one that will run it. Used when
-   * DorkOS credits run another model than the session named (DOR-2636), so the
-   * status line, the picker and the next turn show the model that really ran.
-   * Best effort: a store that cannot be written costs the stored row only.
-   *
-   * @param session - The session record the launch holds.
-   * @param sessionId - The id the settings are stored under.
-   * @param model - The model that will run.
-   */
-  async rememberModel(session: AgentSession, sessionId: string, model: string): Promise<void> {
-    session.model = model;
-    try {
-      await this.settingsPort?.saveSessionSettings(sessionId, { model });
-    } catch (err) {
-      logger.warn('[SessionStore] could not store the model credits ran', {
-        sessionId,
-        error: err instanceof Error ? err.message : String(err),
-      });
-    }
+  /** Capture the exact session and preference before a credits swap is evaluated. */
+  creditsChoice(session: AgentSession, sessionId: string) {
+    return captureCreditsChoice(
+      this.settingsPort,
+      sessionId,
+      session,
+      () => this.findSession(sessionId) === session
+    );
   }
 
   /**

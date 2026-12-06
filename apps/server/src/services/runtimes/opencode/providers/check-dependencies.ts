@@ -20,7 +20,7 @@ import type { UserConfig } from '@dorkos/shared/config-schema';
 import { configManager } from '../../../core/config-manager.js';
 import { credentialProvider, type CredentialProvider } from '../../../core/credential-provider.js';
 import { logger } from '../../../../lib/logger.js';
-import { resolveRuntimeBinary } from '../../shared/resolve-binary.js';
+import { resolveRuntimeBinaryCandidate } from '../../shared/resolve-binary.js';
 import { runBinaryProbe, findBinaryOnPath, logProbeFailure } from '../../shared/run-probe.js';
 import { checkCliBinary } from '../../shared/program/cli-binary-check.js';
 import {
@@ -113,7 +113,7 @@ export interface OpenCodeDependencyDeps {
 }
 
 /**
- * Resolve the `opencode` executable to probe.
+ * Resolve the `opencode` executable and retain the source that selected it.
  *
  * Precedence (ADR-0316, refined): a configured `runtimes.opencode.binaryPath` is
  * authoritative — when set but absent we report the dependency missing rather
@@ -121,15 +121,23 @@ export interface OpenCodeDependencyDeps {
  * install (re-provisioned in place when its version has drifted from the pin,
  * DOR-1034), then an `opencode` on `PATH`.
  *
- * @returns Absolute path to the binary, or `null` when unresolvable.
+ * @returns The selected path and source, or `null` when unresolvable.
  */
-export function resolveOpenCodeBinaryPath(): Promise<string | null> {
+export function resolveOpenCodeExecutable(): Promise<{
+  path: string;
+  source: 'configured' | 'managed' | 'path';
+} | null> {
   const { binaryPath } = configManager.get('runtimes').opencode;
-  return resolveRuntimeBinary([
-    { resolve: () => binaryPath, authoritative: true },
-    { resolve: ensureProvisionedOpenCodeVersion },
-    { resolve: () => findBinaryOnPath('opencode', PROBE_TIMEOUT_MS, 'opencode') },
-  ]);
+  return resolveRuntimeBinaryCandidate([
+    { source: 'configured', resolve: () => binaryPath, authoritative: true },
+    { source: 'managed', resolve: ensureProvisionedOpenCodeVersion },
+    { source: 'path', resolve: () => findBinaryOnPath('opencode', PROBE_TIMEOUT_MS, 'opencode') },
+  ] as const).then((found) => found && { path: found.path, source: found.candidate.source });
+}
+
+/** Resolve only the path for callers that do not need the source. */
+export function resolveOpenCodeBinaryPath(): Promise<string | null> {
+  return resolveOpenCodeExecutable().then((found) => found?.path ?? null);
 }
 
 /**

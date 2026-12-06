@@ -20,7 +20,7 @@ import {
 } from '@/layers/shared/ui';
 import { passkeysAvailable } from '../lib/passkey-ceremony';
 import { useOwnerFactors } from '../model/use-owner-factors';
-import { SIGN_IN_CHECKS_ID } from './WifiSignInRequests';
+import { SIGN_IN_CHECKS_ID } from './NetworkSignInRequests';
 
 /**
  * Settings › Login & security › Signing in from other devices (DOR-3647): the

@@ -44,6 +44,8 @@ interface WorkerOptions<Channel extends ScopeChannel> {
   scopeId?: string;
   /** Locally prepared metadata backend. No addon selection travels in the descriptor. */
   inboxes?: CustodyInboxes;
+  /** Select the worker backend only after this caller has passed its gate. */
+  loadInboxes?: () => Promise<CustodyInboxes>;
   connect(reply: ConnectionDescriptor, signal: AbortSignal): Promise<Channel>;
 }
 
@@ -66,12 +68,17 @@ export async function acquireWorkerCustody<Channel extends ScopeChannel>(
       (!Number.isSafeInteger(options.deadline) || options.deadline <= 0))
   )
     throw new Error('Invalid OpenCode custody worker metadata');
-  if (options.signal.aborted || (options.deadline !== null && options.deadline <= Date.now()))
-    throw new Error('OpenCode custody worker deadline or owner expired');
+  function requireOwner() {
+    if (options.signal.aborted || (options.deadline !== null && options.deadline <= Date.now()))
+      throw new Error('OpenCode custody worker deadline or owner expired');
+  }
+  requireOwner();
+  const inboxes = options.inboxes ?? (await options.loadInboxes?.()) ?? posixInboxes;
+  requireOwner();
 
   const controller = new AbortController();
   const requestId = randomBytes(16).toString('hex');
-  const inbox = await (options.inboxes ?? posixInboxes).open(options.provided.inbox);
+  const inbox = await inboxes.open(options.provided.inbox);
   const coordinates = { requestId, scopeId };
   let timer: ReturnType<typeof setTimeout> | undefined;
   let connectionAttempt: Promise<Channel | undefined> | undefined;

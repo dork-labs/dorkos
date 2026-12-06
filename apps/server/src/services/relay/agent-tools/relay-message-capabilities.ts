@@ -20,10 +20,11 @@
  *   as its preset had it, below the `destructive` tier.
  * - **The local token.** `relay_list_endpoints` and `binding_list` need the
  *   local token on the login-off `/mcp` server (`GUARDED_READ_ONLY_TOOL_NAMES`).
- * - **Who calls them where.** `relay_notify_user` and `binding_list_sessions`
- *   stay on Claude Code's in-session server only; the other four are on the
- *   external `/mcp` server too. The loopback listener hides all six from
- *   Codex, OpenCode and Doe until C12e and C12h.
+ * - **Who calls them where.** `relay_notify_user` is in-session only, including
+ *   the native runtime listener for Codex, OpenCode and Doe. That listener shows
+ *   both messaging tools and holds the chat route tools until C12h.
+ *   `binding_list_sessions` is in-session only. The other four are also on
+ *   external `/mcp`.
  * - **Where they run.** The relay tools only while Relay runs, the chat route
  *   tools only while the chat-connection manager runs, and `relay_notify_user`
  *   only while both do: the conditions each handler already refused without.
@@ -41,8 +42,13 @@ import {
   type CapabilityDomain,
 } from '../../core/capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../../core/capabilities/registry.js';
+import { BINDING_TOOL_NAMES } from '../../core/tool-names/tool-names.js';
 import type { ChatRouteRemovedRecorder } from './binding-tools.js';
-import { AdapterBindingSchema, type CreateBindingRequest } from '@dorkos/shared/relay-schemas';
+import {
+  AdapterBindingSchema,
+  RELAY_MESSAGE_TOOL_NAMES,
+  type CreateBindingRequest,
+} from '@dorkos/shared/relay-schemas';
 import { createChatRoute } from '../chat-routes/chat-route-writes.js';
 import { chatRouteCallerOf, chatRouteWriteDeps } from '../chat-routes/chat-route-capabilities.js';
 import { WIDEN_PATH } from '../chat-routes/chat-route-words.js';
@@ -77,22 +83,14 @@ import {
   createBindingListSessionsHandler,
 } from './binding-tools.js';
 
-/** The two relay messaging tools' MCP names, which the loopback listener hides until C12e. */
-export const RELAY_MESSAGE_TOOL_NAMES = ['relay_list_endpoints', 'relay_notify_user'] as const;
-
-/** The four chat route tools' MCP names, which the loopback listener hides until C12h. */
-export const BINDING_TOOL_NAMES = [
-  'binding_list',
-  'binding_create',
-  'binding_delete',
-  'binding_list_sessions',
-] as const;
+const [LIST_ENDPOINTS, NOTIFY_USER] = RELAY_MESSAGE_TOOL_NAMES;
+const [LIST_BINDINGS, CREATE_BINDING, DELETE_BINDING, LIST_BINDING_CHATS] = BINDING_TOOL_NAMES;
 
 /** Every tool's MCP name. */
 type AnyToolName = (typeof RELAY_MESSAGE_TOOL_NAMES)[number] | (typeof BINDING_TOOL_NAMES)[number];
 
 /** The tools `runTool` runs: every one but `binding_create`, which runs the chat route writes. */
-type ToolName = Exclude<AnyToolName, 'binding_create'>;
+type ToolName = Exclude<AnyToolName, typeof CREATE_BINDING>;
 
 /** What a call answers when the registry was composed without the tool deps. */
 const NOTHING_WIRED = 'The DorkOS tools are still starting on this server.';
@@ -144,14 +142,14 @@ async function runTool(
 ): Promise<unknown> {
   // Removing a chat route reads the chat-connection manager, not the agent tool deps, so its
   // HTTP door answers wherever the manager runs, as its hand route did (DOR-4978).
-  if (name === 'binding_delete') return deleteChatRoute(deps, input as { id: string }, context);
+  if (name === DELETE_BINDING) return deleteChatRoute(deps, input as { id: string }, context);
   const tools = deps.operatorDeps;
   if (!tools) throw new CapabilityToolError({ error: NOTHING_WIRED });
   const args = input as never;
   switch (name) {
-    case 'relay_list_endpoints':
+    case LIST_ENDPOINTS:
       return unwrapMcpEnvelope(await createRelayListEndpointsHandler(tools)());
-    case 'relay_notify_user': {
+    case NOTIFY_USER: {
       // The verified agent's home and the session's folder, from the registry, never the input.
       const identity = senderIdentityOf(tools, context.identity?.agentPath, context.cwd);
       const sessionId = context.sessionId;
@@ -161,9 +159,9 @@ async function runTool(
       });
       return unwrapMcpEnvelope(await handler(args));
     }
-    case 'binding_list':
+    case LIST_BINDINGS:
       return unwrapMcpEnvelope(await createBindingListHandler(tools)());
-    case 'binding_list_sessions':
+    case LIST_BINDING_CHATS:
       return unwrapMcpEnvelope(await createBindingListSessionsHandler(tools)(args));
   }
 }
@@ -212,8 +210,8 @@ export const relayMessageAgentToolsDomain: CapabilityDomain = {
       input: z.object({}),
       output: z.unknown(),
       // Needs the local token on the login-off `/mcp` server (`GUARDED_READ_ONLY_TOOL_NAMES`).
-      surfaces: { mcp: surfaceOf('relay_list_endpoints', BOTH, { idempotentHint: true }) },
-      invoke: (deps, input, context) => runTool(deps, 'relay_list_endpoints', input, context),
+      surfaces: { mcp: surfaceOf(LIST_ENDPOINTS, BOTH, { idempotentHint: true }) },
+      invoke: (deps, input, context) => runTool(deps, LIST_ENDPOINTS, input, context),
     }),
     defineCapability({
       id: 'relay.notify_user',
@@ -228,8 +226,8 @@ export const relayMessageAgentToolsDomain: CapabilityDomain = {
       requires: ['relay', 'chat-connections'],
       input: z.object(NOTIFY_USER_INPUT),
       output: z.unknown(),
-      surfaces: { mcp: surfaceOf('relay_notify_user', IN_SESSION_ONLY) },
-      invoke: (deps, input, context) => runTool(deps, 'relay_notify_user', input, context),
+      surfaces: { mcp: surfaceOf(NOTIFY_USER, IN_SESSION_ONLY) },
+      invoke: (deps, input, context) => runTool(deps, NOTIFY_USER, input, context),
     }),
     defineCapability({
       id: 'relay.list_bindings',
@@ -243,8 +241,8 @@ export const relayMessageAgentToolsDomain: CapabilityDomain = {
       input: z.object({}),
       output: z.unknown(),
       // Needs the local token on the login-off `/mcp` server (`GUARDED_READ_ONLY_TOOL_NAMES`).
-      surfaces: { mcp: surfaceOf('binding_list', BOTH, { idempotentHint: true }) },
-      invoke: (deps, input, context) => runTool(deps, 'binding_list', input, context),
+      surfaces: { mcp: surfaceOf(LIST_BINDINGS, BOTH, { idempotentHint: true }) },
+      invoke: (deps, input, context) => runTool(deps, LIST_BINDINGS, input, context),
     }),
     defineCapability({
       id: 'relay.create_binding',
@@ -276,7 +274,7 @@ export const relayMessageAgentToolsDomain: CapabilityDomain = {
         503: { description: '`temporarily_unavailable`: chat routes are still starting.' },
       },
       surfaces: {
-        mcp: surfaceOf('binding_create', BOTH),
+        mcp: surfaceOf(CREATE_BINDING, BOTH),
         // The app's own door onto the same act, under the same gate (A1 ruling R6): no twin.
         // Only a route no wider than a new one's defaults; a wider one is refused whole.
         http: { method: 'post', path: '/api/relay/bindings', success: 201 },
@@ -307,11 +305,11 @@ export const relayMessageAgentToolsDomain: CapabilityDomain = {
       input: z.object(BINDING_DELETE_INPUT),
       output: z.unknown(),
       surfaces: {
-        mcp: surfaceOf('binding_delete', BOTH, { idempotentHint: true, destructiveHint: true }),
+        mcp: surfaceOf(DELETE_BINDING, BOTH, { idempotentHint: true, destructiveHint: true }),
         // The app's own door onto the same act, under the same gate (A1 ruling R6): no twin.
         http: { method: 'delete', path: '/api/relay/bindings/{id}' },
       },
-      invoke: (deps, input, context) => runTool(deps, 'binding_delete', input, context),
+      invoke: (deps, input, context) => runTool(deps, DELETE_BINDING, input, context),
     }),
     defineCapability({
       id: 'relay.list_binding_chats',
@@ -324,8 +322,8 @@ export const relayMessageAgentToolsDomain: CapabilityDomain = {
       requires: CHAT_CONNECTIONS,
       input: z.object(BINDING_LIST_SESSIONS_INPUT),
       output: z.unknown(),
-      surfaces: { mcp: surfaceOf('binding_list_sessions', IN_SESSION_ONLY) },
-      invoke: (deps, input, context) => runTool(deps, 'binding_list_sessions', input, context),
+      surfaces: { mcp: surfaceOf(LIST_BINDING_CHATS, IN_SESSION_ONLY) },
+      invoke: (deps, input, context) => runTool(deps, LIST_BINDING_CHATS, input, context),
     }),
   ],
 };

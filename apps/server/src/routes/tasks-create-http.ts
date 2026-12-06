@@ -29,9 +29,9 @@ import { TASK_ON_CREDITS } from './task-credits-wording.js';
 import { type Context } from 'hono';
 import type { CreateTaskInput, Task } from '@dorkos/shared/schemas';
 import { createScheduledTask } from '../services/tasks/lifecycle/create-task.js';
-import { wifiScheduleRefusal } from './task-wifi-guard.js';
+import { networkScheduleRefusal } from './task-network-guard.js';
 import { holdTaskArm, taskCreateRaises } from './task-arm-raise.js';
-import { readActivityActor } from '../services/activity/activity-actor.js';
+import { readActivityActor } from '../services/record/activity/activity-actor.js';
 import { clearsTheAgentBar } from '../lib/caller-authority.js';
 import { errorRefusalUnlessOwner, runAccountWrite } from './cloud-owner-bar.js';
 import type { ApiEnv } from '../http/api-chain.js';
@@ -57,8 +57,8 @@ export async function createTaskHttp(
   const operatorOnly = operatorOnlyTaskRefusal(body, trusted);
   if (operatorOnly) return taskProblem(c, operatorOnly, 403);
   // From the network a schedule runs at Default at most (DOR-3037).
-  const wifiRefusal = wifiScheduleRefusal(caller, body);
-  if (wifiRefusal) return taskProblem(c, wifiRefusal, 403);
+  const networkRefusal = networkScheduleRefusal(caller, body);
+  if (networkRefusal) return taskProblem(c, networkRefusal, 403);
   const creditsRefusal = namesCredits(body)
     ? errorRefusalUnlessOwner(caller, TASK_ON_CREDITS)
     : undefined;

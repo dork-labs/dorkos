@@ -56,7 +56,7 @@ import type {
   WorkItemSpan,
   WorkKind,
 } from '@dorkos/shared/work-graph-reads';
-import type { AuditReader } from '../../audit/visibility.js';
+import type { AuditReader } from '../../record/audit/visibility.js';
 import type { WorkLink, WorkLinkStore } from '../work-link-store.js';
 import { invalidCursor } from '../../core/capabilities/capability-definition.js';
 import { decodePageCursor, encodePageCursor } from './page-cursor.js';

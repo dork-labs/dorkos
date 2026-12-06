@@ -5,8 +5,9 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js';
 import { noopLogger } from '@dorkos/shared/logger';
+import { createMockSessionWithReading, FakeAgentRuntime } from '@dorkos/test-utils';
 import { expect, it } from 'vitest';
-import { ActivityService } from '../../../services/activity/activity-service.js';
+import { ActivityService } from '../../../services/record/activity/activity-service.js';
 import { ApprovalService } from '../../../services/core/approvals/index.js';
 import { initConfigManager } from '../../../services/core/config-manager.js';
 import { RuntimeRegistry } from '../../../services/core/runtime-registry.js';
@@ -77,8 +78,51 @@ it('serves operator tools through the boot MCP factory without a Claude Code run
       );
       const ping = await client.callTool({ name: 'ping', arguments: {} });
       expect(readToolResult(ping)).toMatchObject({ status: 'pong', server: 'dorkos' });
-      const count = await client.callTool({ name: 'get_session_count', arguments: { cwd } });
-      expect(readToolResult(count)).toEqual({ count: 1, backgroundWork: 0, cwd });
+      const count = async () =>
+        readToolResult(await client.callTool({ name: 'get_session_count', arguments: { cwd } }));
+      const healthy = { runtime: runtime.type, count: 1, complete: true };
+      expect(await count()).toEqual({
+        count: 1,
+        backgroundWork: 0,
+        cwd,
+        complete: true,
+        runtimes: [healthy],
+        warnings: [],
+      });
+
+      // A runtime registered after boot can lose some accounts but still report real chats.
+      const partial = new FakeAgentRuntime('partial');
+      partial.listSessionsWithWarnings.mockResolvedValue({
+        sessions: ['retired', 'current'].map((id) =>
+          createMockSessionWithReading({ id, runtime: partial.type })
+        ),
+        warnings: ['fixture-a', 'fixture-b'].map((account) => ({
+          runtime: partial.type,
+          message: 'Fixture listing details',
+          account,
+        })),
+      });
+      partial.getInternalSessionId.mockReturnValue('current');
+      runtimes.register(partial);
+      const unavailable = new FakeAgentRuntime('unavailable');
+      unavailable.listSessions.mockRejectedValue(new Error('Fixture listing failure'));
+      runtimes.register(unavailable);
+      expect(await count()).toEqual({
+        count: 2,
+        backgroundWork: 0,
+        cwd,
+        complete: false,
+        runtimes: [
+          healthy,
+          { runtime: partial.type, count: 1, complete: false },
+          { runtime: unavailable.type, count: 0, complete: false },
+        ],
+        warnings: [
+          { runtime: partial.type, message: 'Some chats could not be counted.' },
+          { runtime: unavailable.type, message: 'Some chats could not be counted.' },
+        ],
+      });
+      expect(partial.listSessionsWithWarnings).toHaveBeenCalledWith(cwd);
     } finally {
       await client.close();
       await server.close();

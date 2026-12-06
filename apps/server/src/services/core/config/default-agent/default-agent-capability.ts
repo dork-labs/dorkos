@@ -5,7 +5,7 @@
  *
  * Any caller the session gate let in may set it, as on the hand route, a
  * sign-in on the network included (`handler-rules`, with no rule of its
- * own, `http/hand-routes/wifi-reach.baseline.json`). No MCP surface. The write
+ * own, `http/hand-routes/network-reach.baseline.json`). No MCP surface. The write
  * itself is the config routes' purpose-built writer (`writeDefaultAgent` in
  * `routes/config.ts`), handed in by the composition layer, so this module
  * reaches no settings store of its own.
@@ -69,7 +69,7 @@ export const setDefaultAgentCapability = defineCapability({
   }),
   output: z.object({ success: z.literal(true), defaultAgent: z.string() }),
   surfaces: { http: { method: 'put', path: '/api/config/agents/defaultAgent' } },
-  wifi: 'handler-rules',
+  network: 'handler-rules',
   invoke: async (deps, { value }) => {
     const { write } = defaultAgentDepsOf(deps);
     if (typeof value !== 'string' || !value.trim()) {

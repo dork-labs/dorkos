@@ -73,7 +73,7 @@ export type TodoPromiseActor =
       ownerless?: boolean;
       /**
        * True when the request is the owner's own sign-in on a network device not let run agents
-       * (`heldWifiOwner`, DOR-5070). Such a person may not change an agent's promise or answer for
+       * (`heldNetworkOwner`, DOR-5070). Such a person may not change an agent's promise or answer for
        * it (`mayGiveAgentWork`). Set by the server, never from a request body.
        */
       held?: boolean;

@@ -67,7 +67,7 @@ let transport: ReturnType<typeof createMockTransport>;
 /** Everything a card needs around it, and nothing else. */
 function wrap(
   children: ReactNode,
-  answerContext: ApprovalAnswerContext = { answerNeedsStepUp: false, onWifi: false }
+  answerContext: ApprovalAnswerContext = { answerNeedsStepUp: false, onNetwork: false }
 ) {
   transport = createMockTransport();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -106,7 +106,7 @@ describe('the Ask card', () => {
       {
         answerNeedsStepUp: true,
         answeringFrom: 'Safari on a phone over Remote Access',
-        onWifi: false,
+        onNetwork: false,
       }
     );
     expect(screen.getByText(text.trim()).className).not.toContain('truncate');

@@ -94,9 +94,9 @@ describe('chat from the web confirmation', () => {
       }
     );
     it('keeps the network refusal', async () => {
-      expect(
-        (await owner.call(method, `/api/session-relay${path}`, 'wifi').send(body)).status
-      ).toBe(403);
+      expect((await owner.call(method, `/api/session-relay${path}`, 'lan').send(body)).status).toBe(
+        403
+      );
       expect(effect).not.toHaveBeenCalled();
     });
   });
@@ -185,7 +185,7 @@ describe('chat from the web confirmation', () => {
     expect(off.body.detail).toBe('This server has no API route at that path.');
     const asAgent = await owner.call('get', '/api/session-relay/devices').set(AGENT);
     expect(asAgent.body.code).toBe('person_only');
-    const fromWifi = await owner.call('post', '/api/session-relay/pause', 'wifi');
-    expect(fromWifi.body.code).toBe('not_from_wifi');
+    const fromNetwork = await owner.call('post', '/api/session-relay/pause', 'lan');
+    expect(fromNetwork.body.code).toBe('not_from_network');
   });
 });

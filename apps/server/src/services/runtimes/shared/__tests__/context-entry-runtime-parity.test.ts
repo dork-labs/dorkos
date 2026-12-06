@@ -34,7 +34,6 @@ const ENTRIES: Record<string, AdditionalContextEntry> = {
       platform: 'linux',
       osVersion: '6.1.0',
       nodeVersion: 'v24.0.0',
-      hostname: 'sams-box',
     },
   },
   relay_context: {

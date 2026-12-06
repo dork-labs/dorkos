@@ -14,7 +14,7 @@ import {
 import { batchFixture, NOW, type BatchFixture } from './batch-fixtures.js';
 import { DocChannelAuthorization, DocChannelNotFoundError } from '../authorization.js';
 import { DocRouteGrantError } from '../grant-policy.js';
-import { PrivateSessionMessageRefusalError } from '../../../session/private-messages/acceptance.js';
+import { PrivateSessionMessageRefusalError } from '../../../conversations/private-messages/acceptance.js';
 import { getRunRecord, installRunRecord, uninstallRunRecord } from '../../../runs/index.js';
 import { wireProtectedStarts } from '../../../../startup/protected-starts.js';
 

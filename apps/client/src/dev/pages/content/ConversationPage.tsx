@@ -1,5 +1,9 @@
 import { PlaygroundPageLayout } from '../../PlaygroundPageLayout';
-import { CONVERSATION_SECTIONS, IMAGE_LIGHTBOX_SECTIONS } from '../../playground-registry';
+import {
+  CHAT_LINK_SECTIONS,
+  CONVERSATION_SECTIONS,
+  IMAGE_LIGHTBOX_SECTIONS,
+} from '../../playground-registry';
 import { SurfacesShowcase } from '../../showcases/SurfacesShowcases';
 import { MessageShowcases } from '../../showcases/MessageShowcases';
 import { ImageLightboxShowcases } from '../../showcases/ImageLightboxShowcases';
@@ -26,6 +30,7 @@ import {
   AccountLimitBannerShowcases,
   AccountLimitMarkerShowcases,
 } from '../../showcases/AccountLimitShowcases';
+import { ChatLinkShowcases } from '../../showcases/ChatLinkShowcases';
 import { ModelPickerShowcases } from '../../showcases/ModelPickerShowcases';
 import { TrustDialShowcases } from '../../showcases/TrustDialShowcases';
 import { SessionInspectorShowcases } from '../../showcases/SessionInspectorShowcases';
@@ -37,7 +42,7 @@ export function ConversationPage() {
     <PlaygroundPageLayout
       title="Conversation"
       description="The Conversation compound every messaging surface composes — session, room and DM."
-      sections={[...CONVERSATION_SECTIONS, ...IMAGE_LIGHTBOX_SECTIONS]}
+      sections={[...CONVERSATION_SECTIONS, ...IMAGE_LIGHTBOX_SECTIONS, ...CHAT_LINK_SECTIONS]}
     >
       <SurfacesShowcase />
       <MessageShowcases />
@@ -59,6 +64,7 @@ export function ConversationPage() {
       <ContinueOnAccountShowcases />
       <AccountLimitBannerShowcases />
       <AccountLimitMarkerShowcases />
+      <ChatLinkShowcases />
       <ModelPickerShowcases />
       <TrustDialShowcases />
       <SessionInspectorShowcases />

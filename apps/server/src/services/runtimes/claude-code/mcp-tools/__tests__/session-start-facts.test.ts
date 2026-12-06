@@ -4,6 +4,7 @@
  * held agent, or an unknown answer all keep Full named, and what a person set
  * falls back to the configured default.
  */
+import { startServices } from '../../../../../startup/agent-tool-reach/session-start.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
@@ -18,11 +19,13 @@ vi.mock('../../../../session/resolution/resolve-session-defaults.js', () => ({
   resolveUnattendedDefaultStop: () => state.defaultStop,
 }));
 
-const { startLevelFacts } = await import('../session-start-facts.js');
+const { startLevelFacts } =
+  await import('../../../../conversations/chat-messages/spin-off/facts.js');
 
 const runtime = { getCapabilities: () => ({ settings: { configSection: 'claudeCode' } }) };
 const facts = (over: { agentPath?: string; name?: string; raisedCard?: boolean } = {}) =>
   startLevelFacts(
+    startServices,
     {
       agentPath: over.agentPath ?? '/agents/builder',
       name: over.name ?? 'builder',

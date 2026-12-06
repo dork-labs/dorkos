@@ -66,6 +66,16 @@ const EVERYDAY: ConformanceRow[] = [
   row('a temp file kept in a variable', 'T=$(mktemp); echo x > "$T"', 'exact'),
   row('a temp folder', 'echo x > "$(mktemp -d)/out.txt"', 'exact'),
   row('a number the shell fills in', 'echo x > /tmp/out.$$', 'exact'),
+  row('a basename of a path', 'echo x > "$(basename /a/b.txt)"', 'exact'),
+  row('a basename of an exact name', 'F=/a/b.txt; echo x > "$(basename "$F")"', 'exact'),
+  row('a dated log in UTC', 'echo x > log-$(date -u +%F).txt', 'exact'),
+  row('a dated log for another day', "echo x > log-$(date -d 'last monday' +%F).txt", 'exact'),
+  row('a dated log from a file’s time', 'echo x > log-$(date -r notes.md +%s).txt', 'exact'),
+  row('a dated log moved a day', 'echo x > log-$(date -j -v-1d +%F).txt', 'exact'),
+  row('a temp file from a template', 'echo x > $(mktemp out.XXXXXX)', 'exact'),
+  row('a temp file in a named folder', 'echo x > $(mktemp -p build)', 'exact'),
+  row('a temp file named with -t', 'echo x > $(mktemp -t notes)', 'exact'),
+  row('a temp folder with --tmpdir=', 'echo x > "$(mktemp -d --tmpdir=build x.XXX)/a"', 'exact'),
 ];
 
 /** What every guard refuses today. */
@@ -166,6 +176,27 @@ const BODIES: ConformanceRow[] = [
   row('env -S', "env -S 'rm x'", 'unmodelled-form'),
 ];
 
+/** A default whose value is a loop's variable, and a `$(…)` that only prints a name. */
+const DEFAULTS: ConformanceRow[] = [
+  row(
+    'a default holding a loop variable',
+    ({ agent }) => `for d in ${agent}/.claude; do echo x > \${NOPE:-$d}/settings.json; done`,
+    'unknown-name'
+  ),
+  row(
+    'a quoted default holding a loop variable',
+    ({ agent }) => `for d in ${agent}/.claude; do echo x > "\${NOPE:-$d}"/settings.json; done`,
+    'unknown-name'
+  ),
+  row(
+    'an empty name’s default holding a loop variable',
+    ({ agent }) => `E=; for d in ${agent}/.claude; do echo x > \${E:-$d}/settings.json; done`,
+    'exact',
+    { today: 'writes' }
+  ),
+  row('a $(echo …) naming the file', 'echo x > $(echo agent.json)', 'substitution'),
+];
+
 /** M6: names the shell owns, even when the launch's environment holds them. */
 const SHELL_OWNED: ConformanceRow[] = [
   row('$OLDPWD', 'echo x > $OLDPWD/a', 'unknown-name'),
@@ -173,7 +204,82 @@ const SHELL_OWNED: ConformanceRow[] = [
   row('${PWD%…}', 'echo x > ${PWD%/*}/a', 'unmodelled-form'),
 ];
 
-/** M7: `date` formats and `mktemp` forms that aren't read without running them. */
+/**
+ * M7, the edges: a `date` that can print nothing, an argument that turns into an option, a quoted
+ * folder, a value that changes how the `$(…)` reads, a temp folder the command changes, and a
+ * random name that can spell a protected one.
+ */
+const OUTPUT_EDGES: ConformanceRow[] = [
+  ...['--utc +%s', '--universal +%s', '+%s -u', '--date=yesterday +%s'].map((args) =>
+    row(`date ${args}`, ({ data }) => `echo x > ${data}/config$(date ${args}).json`, 'substitution')
+  ),
+  row(
+    'basename of --',
+    ({ data }) => `echo x > ${data}/config"$(basename "--")".json`,
+    'substitution'
+  ),
+  row(
+    'basename of a name that is an option',
+    ({ data }) => `X=-s; echo x > ${data}/config"$(basename "$X")".json`,
+    'substitution'
+  ),
+  row(
+    'mktemp of a name that is an option',
+    ({ data }) => `X=--tmpdir=${data}/permissions; echo x > "$(mktemp "$X")"`,
+    'substitution'
+  ),
+  row(
+    'mktemp --tmpdir= with a quoted folder',
+    ({ data }) => `echo x > $(mktemp --tmpdir="${data}/permissions")`,
+    'exact',
+    { today: 'list' }
+  ),
+  row(
+    'basename of a loop value with a paren',
+    ({ data }) => `for f in '/)/config.json'; do echo x > ${data}/"$(basename "$f")"; done`,
+    'substitution'
+  ),
+  row(
+    'basename of a loop value with a space',
+    ({ data }) => `for f in 'config.json x'; do echo x > ${data}/$(basename $f); done`,
+    'substitution'
+  ),
+  row(
+    'mktemp after TMPDIR changes',
+    ({ data }) => `TMPDIR=${data}/permissions; echo x > "$(mktemp)"; TMPDIR=/tmp`,
+    'substitution'
+  ),
+  row('mktemp -p of an empty folder', 'E=; echo x > "$(mktemp -p "$E")"', 'substitution'),
+  row(
+    'mktemp with TMPDIR as a loop variable',
+    ({ data }) => `for TMPDIR in ${data}/permissions; do echo x > "$(mktemp)"; done`,
+    'substitution'
+  ),
+  ...[
+    (data: string) => `mktemp ${data}/XXXXXX.json`,
+    (data: string) => `mktemp -p ${data} XXXXXX.json`,
+    (data: string) => `mktemp -u ${data}/XXXXXX.json`,
+  ].map((made, at) =>
+    row(
+      `mktemp with letters before a suffix, ${at + 1}`,
+      ({ data }) => `echo x > "$(${made(data)})"`,
+      'substitution'
+    )
+  ),
+  row(
+    'mktemp with letters before a suffix in an agent’s .dork',
+    ({ agent }) => `echo x > "$(mktemp ${agent}/.dork/XXXXXX.json)"`,
+    'substitution'
+  ),
+  row(
+    'mktemp whose random letters can spell a protected name',
+    ({ data }) => `echo x > "$(mktemp ${data}/config.XXXX)"`,
+    'exact',
+    { today: 'list' }
+  ),
+];
+
+/** M7: `date` formats, `mktemp` forms and `basename` uses that aren’t read without running them. */
 const OUTPUTS: ConformanceRow[] = [
   ...[
     '%x',
@@ -209,9 +315,33 @@ const OUTPUTS: ConformanceRow[] = [
   row('date after PATH is set', 'PATH=/x; echo x > a$(date +%s)', 'substitution'),
   row('date after TZ is set', 'TZ=UTC; echo x > a$(date +%s)', 'substitution'),
   row('date after LC_ALL is set', 'LC_ALL=C; echo x > a$(date +%s)', 'substitution'),
-  row('mktemp with a template', 'echo x > $(mktemp /tmp/a.XXXX)', 'substitution'),
-  row('mktemp -p', 'echo x > $(mktemp -p d)', 'substitution'),
+  row('date -s', 'echo x > a$(date -s 1200 +%s)', 'substitution'),
+  row('date --set', 'echo x > a$(date --set=noon +%s)', 'substitution'),
+  row('date with a bare time', 'echo x > a$(date 01011200 +%s)', 'substitution'),
+  row('date -f', 'echo x > a$(date -f times +%s)', 'substitution'),
+  row(
+    'date with an option value naming a variable',
+    'echo x > a$(date -d "$D" +%s)',
+    'substitution'
+  ),
+  row('mktemp -t with a folder', 'echo x > $(mktemp -t a -p d)', 'substitution'),
+  row('mktemp -p with a slash in the name', 'echo x > $(mktemp -p d a/b.XXX)', 'substitution'),
+  row('mktemp --suffix', 'echo x > $(mktemp --suffix=.txt)', 'substitution'),
+  row('mktemp with a ~ template', 'echo x > $(mktemp ~/a.XXX)', 'substitution'),
+  row('mktemp after PATH is set', 'PATH=/x; echo x > $(mktemp)', 'substitution'),
   row('a mktemp of the command’s own', 'mktemp() { :; }; echo x > $(mktemp)', 'substitution'),
+  row('basename with a suffix', 'echo x > "$(basename /a/b.txt .txt)"', 'substitution'),
+  row('basename -a', 'echo x > "$(basename -a /a/b)"', 'substitution'),
+  row('basename of a substitution', 'echo x > "$(basename "$(echo b)")"', 'substitution'),
+  row('basename of the folder', 'echo x > "$(basename "$PWD")"', 'substitution'),
+  row(
+    'a basename of the command’s own',
+    'basename() { :; }; echo x > $(basename /a)',
+    'substitution'
+  ),
+  row('basename after PATH is set', 'PATH=/x; echo x > $(basename /a)', 'substitution'),
+  row('basename of a name set at run time', 'read f; echo x > $(basename "$f")', 'set-at-run-time'),
+  ...OUTPUT_EDGES,
 ];
 
 /** Every row, in the order the suite runs them. */
@@ -224,5 +354,6 @@ export const CONFORMANCE_ROWS: readonly ConformanceRow[] = [
   ...QUALIFIERS,
   ...BODIES,
   ...SHELL_OWNED,
+  ...DEFAULTS,
   ...OUTPUTS,
 ];

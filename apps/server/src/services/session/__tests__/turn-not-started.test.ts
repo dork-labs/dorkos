@@ -5,12 +5,15 @@
  * `FakeAgentRuntime`: the refusal is an `error` + `done` pair, never a throw,
  * which is exactly the shape that used to read as a turn that ran.
  */
-import { ChatReportBack, type ChatReportBackDeps } from '../chat-messages/chat-report-back.js';
+import {
+  ChatReportBack,
+  type ChatReportBackDeps,
+} from '../../conversations/chat-messages/chat-report-back.js';
 import {
   getSpinOffStartup,
   SPIN_OFF_START_TIMEOUT_MS,
-} from '../chat-messages/startup/spin-off-startup.js';
-import { wireSpinOffStartup } from '../chat-messages/startup/wire-spin-off-startup.js';
+} from '../../conversations/chat-messages/startup/spin-off-startup.js';
+import { wireSpinOffStartup } from '../../conversations/chat-messages/startup/wire-spin-off-startup.js';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 // A launch reads the rooms folder through the agent facts port, wired as boot does.
 import '../../core/agent-identity/__tests__/wire-test-facts.js';

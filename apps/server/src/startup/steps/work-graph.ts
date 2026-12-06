@@ -21,8 +21,8 @@ import { sessionAgentById } from '../../services/core/agent-identity/session-age
 import { marksOf } from '../../services/core/turn-power/turn-levels.js';
 import { getRunRecord } from '../../services/runs/index.js';
 import { setProcessTokenPort } from '../../services/runtimes/shared/references/process-token-port.js';
-import { setWorkClaimRecorder } from '../../services/session/claims/work-claim-links.js';
-import { setProgramClaimRecorder } from '../../services/session/claims/program-claim-links.js';
+import { setWorkClaimRecorder } from '../../services/conversations/claims/work-claim-links.js';
+import { setProgramClaimRecorder } from '../../services/conversations/claims/program-claim-links.js';
 import { peekProjector } from '../../services/session/session-state-projector.js';
 import {
   getWorkLinkStore,

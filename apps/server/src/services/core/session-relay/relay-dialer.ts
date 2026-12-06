@@ -27,7 +27,7 @@ import type { KeyObject } from 'node:crypto';
 import type { RemoteCommandOutcome } from '@dork-labs/cloud-api';
 import type { RelayCall } from '@dorkos/shared/session-relay-agent-computer';
 import { relayDialUrl } from '@dorkos/shared/wire/link';
-import type { AgentComputerFeature } from '@dorkos/shared/wire/features';
+import { wireFeatureRefusal, type AgentComputerFeature } from '@dorkos/shared/wire/features';
 import {
   RelaySealedFrameSchema,
   SESSION_RELAY_IDLE_CLOSE_MS,
@@ -221,7 +221,9 @@ export class RelayDialer {
   private dial(pin: RelayPin, computerKey: KeyObject): void {
     // All its server serves (§4.1), and what it reports itself with (W7): the home uses only the overlap.
     const reads = this.deps.reads?.features() ?? [];
-    const features = helloFeatures(this.deps.server.features(), pin.role, this.deps.report, reads);
+    const agents = this.deps.agents?.features() ?? [];
+    const served = this.deps.server.features();
+    const features = helloFeatures(served, pin.role, this.deps.report, reads, agents);
     // `wss:`, or `ws:` only for a pipe its signed link allows (§4.7); else never dialled.
     const url = relayDialUrl(pin);
     if (url === null) throw new Error('The pinned home origin is not one this pin may dial');
@@ -358,6 +360,15 @@ export class RelayDialer {
       const emit = (out: RelayComputerFrame) => this.emit(socket, out);
       const open = () => this.current.state === 'open' && this.current.socket === socket;
       this.deps.reads?.handle(read.frame, emit, () => drained(socket, open));
+      return;
+    }
+    if (read.kind === 'agents') {
+      const agents = this.deps.agents;
+      if (agents) agents.handle(read.frame, (out) => this.emit(socket, out));
+      else {
+        const error = wireFeatureRefusal('agents.sync');
+        this.emit(socket, { type: 'error', id: read.frame.id, ok: false, error });
+      }
       return;
     }
     const frame = read.frame;

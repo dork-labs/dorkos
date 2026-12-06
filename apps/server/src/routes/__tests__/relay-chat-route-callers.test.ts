@@ -9,7 +9,7 @@
  *   person's (`person_only`), where the hand route's hold refused it at the
  *   front door (`operator_only`);
  * - a device on your network: refused before the mount by the central list
- *   (`wifi-level.test.ts`), unchanged;
+ *   (`network-level.test.ts`), unchanged;
  * - an agent computer: the REST paths are the hub's, refused as every write
  *   `AGENT_COMPUTER_WRITES` does not list (`agent-writes-census.test.ts`), and
  *   `/invoke` refuses both new capabilities by id (`hub-owned.test.ts`).

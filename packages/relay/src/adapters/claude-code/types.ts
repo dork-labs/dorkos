@@ -349,7 +349,7 @@ export interface AgentRuntimeLike {
    *
    * @param sessionId - The session key used in ensureSession/sendMessage
    */
-  holdsBackgroundWork?(sessionId: string): boolean;
+  holdsBackgroundWork?(sessionId: string): boolean | Promise<boolean>;
 }
 
 /** One turn the agent started on its own after a relay turn ended (DOR-2717). */

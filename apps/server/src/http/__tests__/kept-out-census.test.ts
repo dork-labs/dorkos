@@ -35,9 +35,9 @@ const KEPT_OUT: Readonly<Record<string, string>> = {
   'POST /api/relay/webhooks/:adapterId': "callback: A chat connection's webhook.",
   'POST /api/desktop/sign-in':
     "sign-in-handshake: The desktop app's sign-in, which sets the cookie.",
-  'POST /api/wifi-sign-in/start':
+  'POST /api/network-sign-in/start':
     'sign-in-handshake: Signing in from your network, before the session gate.',
-  'POST /api/wifi-sign-in/finish':
+  'POST /api/network-sign-in/finish':
     'sign-in-handshake: Sets the cookie of a sign-in from your network.',
   'POST /api/owner-sign-in/passkey/options':
     "sign-in-handshake: The owner's passkey sign-in, before the gate.",

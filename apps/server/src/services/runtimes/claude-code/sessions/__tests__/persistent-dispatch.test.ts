@@ -211,6 +211,8 @@ import {
 } from '../../../../session/session-state-projector.js';
 import { logger } from '../../../../../lib/logger.js';
 import { ClaudeCodeRuntime } from '../../claude-code-runtime.js';
+import { LIVE_SETTING_ACK_TIMEOUT_MS } from '../bounded-control.js';
+import { firstModelResponseCases } from './first-model-response.cases.js';
 import { FakeCli, resultMessage, type FakeCliProcess } from './fake-persistent-cli.js';
 import { recordToolSurface } from '../../mcp-tools/tool-surface.js';
 import { BackgroundWorkLedger } from '../../messaging/background-work-ledger.js';
@@ -267,30 +269,6 @@ async function turn(sessionId: string, content = 'hello'): Promise<StreamEvent[]
   return events;
 }
 
-/**
- * Run `work` with `setTimeout` on a fake clock, moving it on until `work`
- * settles. For a turn that waits out a control bound (`bounded-control.ts`):
- * the bound still expires and the turn still goes on, without the real
- * seconds. Each step also gives real I/O (this case's data directory) a turn.
- */
-async function onFakeClock<T>(work: () => Promise<T>): Promise<T> {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-  try {
-    let settled = false;
-    const result = work().finally(() => {
-      settled = true;
-    });
-    for (let spent = 0; !settled; spent += 100) {
-      if (spent > 60_000) throw new Error('the work never settled on the fake clock');
-      await vi.advanceTimersByTimeAsync(100);
-      await new Promise<void>((resolve) => setImmediate(resolve));
-    }
-    return await result;
-  } finally {
-    vi.useRealTimers();
-  }
-}
-
 beforeEach(() => {
   optIn.persistentSession = false;
   cli = new FakeCli();
@@ -316,38 +294,16 @@ afterEach(() => {
   settingsDb = undefined;
 });
 
+firstModelResponseCases(
+  () => ({ cli, db: settingsDb!, runtime, cwd: CWD }),
+  (enabled) => {
+    optIn.persistentSession = enabled;
+  },
+  nextSession,
+  turn
+);
+
 describe('the opt-in decides which path a message takes', () => {
-  it('starts a fresh process per message while the setting is off', async () => {
-    const sessionId = nextSession();
-
-    await turn(sessionId);
-    await turn(sessionId);
-    await turn(sessionId);
-
-    // Three messages, three subprocesses: the resume-per-message path, byte for
-    // byte. This is the case that goes red if the branch in `sendMessage` ever
-    // stops honoring the flag.
-    expect(cli.launches).toBe(3);
-    expect(runtime.getSessionWarmth(sessionId)).toBe('cold');
-  });
-
-  it('runs ten consecutive turns on ONE process once the setting is on', async () => {
-    optIn.persistentSession = true;
-    const sessionId = nextSession();
-
-    for (let i = 0; i < 10; i++) {
-      const events = await turn(sessionId, `message ${i}`);
-      expect(events.some((e) => e.type === 'done')).toBe(true);
-    }
-
-    // Process IDENTITY, not the absence of an error: one process object, and it
-    // is the one that answered all ten turns. A composition that relaunched per
-    // turn would still produce ten clean turns and would fail here.
-    expect(cli.launches).toBe(1);
-    expect(cli.processes[0]!.answered).toBe(10);
-    expect(cli.processes[0]!.ended).toBe(false);
-  });
-
   it('L-14: leaves a session that is already warm on the pump when the setting goes off', async () => {
     optIn.persistentSession = true;
     const sessionId = nextSession();
@@ -1393,14 +1349,32 @@ describe("a stranger's turn on a warm process (official-community-space D10)", (
     await turn(sessionId);
     const process = cli.processes[0]!;
     await runtime.updateSession(sessionId, { permissionMode: 'acceptEdits' });
+    // Launch does real I/O. Start the fake clock at the control request so a
+    // slow launch cannot exhaust it and leave an unjoined turn at teardown.
     process.permissionModeNeverSettles = true;
-    // The unanswered setter waits out its bound, here on a fake clock.
-    await onFakeClock(() => turn(sessionId, 'the owner, unanswered'));
-    process.permissionModeNeverSettles = false;
+    const setMode = process.setPermissionMode.bind(process);
+    const setter = vi.spyOn(process, 'setPermissionMode').mockImplementationOnce((mode) => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      // awaitControlAck arms the expiry synchronously after requesting the change.
+      queueMicrotask(() => {
+        vi.advanceTimersByTime(LIVE_SETTING_ACK_TIMEOUT_MS);
+        vi.useRealTimers(); // The fake CLI also schedules ordinary response ticks.
+      });
+      return setMode(mode);
+    });
+    try {
+      await turn(sessionId, 'the owner, unanswered');
+      expect(setter).toHaveBeenCalledWith('acceptEdits');
+    } finally {
+      vi.useRealTimers();
+      setter.mockRestore();
+      process.permissionModeNeverSettles = false;
+    }
     await runtime.updateSession(sessionId, { permissionMode: 'default' });
 
     await turn(sessionId, 'the owner, back at default');
 
+    expect(cli.launches).toBe(1);
     expect(process.liveSets.at(-1)).toBe('setPermissionMode:default');
   }, 15_000);
 
@@ -2428,20 +2402,6 @@ describe('the record of background work a process holds (DOR-2065)', () => {
 
     await vi.waitFor(() => expect(atSettle).toBeDefined());
     expect(atSettle).toBe(false);
-  });
-
-  it('tells its listener when a dispatched turn opens, and not for a turn the agent starts (DOR-2717)', async () => {
-    const sessionId = nextSession();
-    const dispatched: string[] = [];
-    runtime.onDispatchedTurn((id) => dispatched.push(id));
-    await turn(sessionId);
-    expect(dispatched).toEqual([sessionId]);
-
-    const process = cli.processes[0]!;
-    process.say('picking my own work back up');
-    process.closeEmpty(undefined);
-    await vi.waitFor(() => expect(process.spoke).toBeGreaterThan(0));
-    expect(dispatched).toEqual([sessionId]);
   });
 
   it('is cleared when the ceiling reap takes a process still holding work', async () => {

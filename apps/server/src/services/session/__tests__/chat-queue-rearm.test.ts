@@ -20,15 +20,15 @@ import {
 } from '../message-dispatcher.js';
 import { rearmChatQueues } from '../message-dispatcher/queue-upkeep.js';
 import { RECOVERED_START_TRIES } from '../message-dispatcher/launch.js';
-import { ChatMessageService } from '../chat-messages/chat-message-service.js';
-import { ChatMessageStore } from '../chat-messages/chat-message-store.js';
+import { ChatMessageService } from '../../conversations/chat-messages/chat-message-service.js';
+import { ChatMessageStore } from '../../conversations/chat-messages/chat-message-store.js';
 import { chatClientId } from '@dorkos/shared/chat-client-id';
 import { passedOnLevelOf } from '../../core/turn-power/turn-levels.js';
 import { MessageQueueStore, setMessageQueueStore } from '../message-queue-store.js';
 import { SESSIONS } from '../../../config/constants.js';
 import { disposeProjector, getOrCreateProjector } from '../session-state-projector.js';
 import { logger } from '../../../lib/logger.js';
-import { turnsOver } from '../chat-messages/__tests__/chat-turns.fixture.js';
+import { turnsOver } from '../../conversations/chat-messages/__tests__/chat-turns.fixture.js';
 
 let session: string;
 let runtime: FakeAgentRuntime;

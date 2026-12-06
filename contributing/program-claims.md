@@ -14,7 +14,7 @@ A session that runs outside DorkOS, such as a coding agent in a terminal, can cl
    Don't use the shared `api-key` file for several sessions. Every session holding one key is the **same program**, so they can't hold claims apart from each other. Make one program per session.
 
 3. **Don't run it from inside a DorkOS agent's shell.** A shell DorkOS started carries `DORKOS_AGENT_TOKEN`, and `dorkos call` sends it as `X-DorkOS-Agent`. A call that carries an agent's token is that agent, whatever key rides beside it, and the claim doors refuse it. Agents claim with `work_claim` in their own chat.
-4. **Reach the right DorkOS.** `dorkos call` talks to `localhost` on `DORKOS_PORT` if set, otherwise on `server.port` from `<dork home>/config.json`, otherwise on 4242. Claiming and releasing are refused from a network sign-in (`403 not_from_wifi`); listing is not. A key also works from this computer and over Remote Access. Run the session on this computer.
+4. **Reach the right DorkOS.** `dorkos call` talks to `localhost` on `DORKOS_PORT` if set, otherwise on `server.port` from `<dork home>/config.json`, otherwise on 4242. Claiming and releasing are refused from a network sign-in (`403 not_from_network`); listing is not. A key also works from this computer and over Remote Access. Run the session on this computer.
 
 The key is checked on every call, with login on or off. A key that DorkOS doesn't know, or that was revoked, turned off or has expired, gets `401`. It never falls back to the person at this computer.
 
@@ -50,7 +50,7 @@ dorkos call work-graph.work_item_chats --input '{"ref":"DOR-1234"}'
 
 **The holder is a program.** A program's id is its API key's record id, and it reaches a handler only as `context.caller` (`services/core/capabilities/context/caller.ts`). That value is set by the server's one caller builder from a verified key, and it is frozen. It is never a request fact (ADR `261125-114705`, amendment 5). The work graph names a program `dork:program:<key record id>` (ADR `261122-124821`, amended).
 
-**The `program` caller bar.** Each door declares `http.callerBar: 'program'` (`context/program-bar.ts`). The registry runs it before the input is read, whatever the door. It passes only when `context.caller` is a program. It refuses an agent's header, an agent's token sent as a bearer (which fails the key check, `401`), an approval-token retry, a browser session alone, and a call with no caller, each with the same `403 program_key_required` sentence, logged by its code only. A session cookie beside a key never gets that far: the session gate answers `401`. Compose refuses the bar with `audience: 'person'`, with an MCP surface, with a network mode and with a confirm-first hold (`declarations/narrow-declarations.ts`). The doors declare no network mode, so the mount's `not_from_wifi` holds.
+**The `program` caller bar.** Each door declares `http.callerBar: 'program'` (`context/program-bar.ts`). The registry runs it before the input is read, whatever the door. It passes only when `context.caller` is a program. It refuses an agent's header, an agent's token sent as a bearer (which fails the key check, `401`), an approval-token retry, a browser session alone, and a call with no caller, each with the same `403 program_key_required` sentence, logged by its code only. A session cookie beside a key never gets that far: the session gate answers `401`. Compose refuses the bar with `audience: 'person'`, with an MCP surface, with a network mode and with a confirm-first hold (`declarations/narrow-declarations.ts`). The doors declare no network mode, so the mount's `not_from_network` holds.
 
 **One claim space per owner.** `work_program_claims` has the primary key (owner account, item): all of one owner's programs share one lock. A claim on an item another of the owner's programs holds is refused `409 claim_held` ("Held by someone else."), naming no one. Across claim spaces nothing is refused. A program's claim never blocks an agent's chat (`work_claims`, one claim space per agent), and a chat's never blocks a program. Instead, each claim's answer lists the **other live holders** as private spans: `{ holder: 'chat' | 'program', startDay, label }`, where the label is "a chat" or "a program key". A chat's `work_claim` answer lists them the same way. Never a chat id, a title, a note or a program's name.
 
@@ -66,9 +66,9 @@ dorkos call work-graph.work_item_chats --input '{"ref":"DOR-1234"}'
 
 ## Where the code is
 
-- `apps/server/src/services/session/claims/program-claim-service.ts`: the lock, renewal, lapse and the key's end
-- `apps/server/src/services/session/claims/program-claim-capabilities.ts`: the three doors
-- `apps/server/src/services/session/claims/claim-others.ts`: the other live holders, as private spans
+- `apps/server/src/services/conversations/claims/program-claim-service.ts`: the lock, renewal, lapse and the key's end
+- `apps/server/src/services/conversations/claims/program-claim-capabilities.ts`: the three doors
+- `apps/server/src/services/conversations/claims/claim-others.ts`: the other live holders, as private spans
 - `apps/server/src/services/core/capabilities/context/program-bar.ts`: the bar
 - `apps/server/src/services/work-graph/reads/work-item-chats.ts`: program spans in the read
 - `packages/db/src/schema/session/work-program-claims.ts`: the table

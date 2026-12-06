@@ -10,7 +10,7 @@ import {
  * aside, never ordinary session dispatch or an automatic public body post.
  */
 import { expect, it, vi } from 'vitest';
-import { ChatMessageStore } from '../../../session/chat-messages/chat-message-store.js';
+import { ChatMessageStore } from '../../../conversations/chat-messages/chat-message-store.js';
 import { agentKey } from '../../room-claims.js';
 import type { RoomTriggerDispatcher } from '../../room-trigger.js';
 import type { RoomTurnRequest } from '../../room-turn-port.js';
@@ -184,7 +184,7 @@ it('M9: ordinary queue actions never adopt private seat receipt IDs after DOR-30
     await import('../../../session/message-queue-store.js');
   const { cancelQueuedMessage } = await import('../../../session/queued-message-edits.js');
   const { setQueuedChatActionsDeps, steerQueuedChatMessage, queuedChatRecordsOf } =
-    await import('../../../session/chat-messages/queued/queued-chat-actions.js');
+    await import('../../../conversations/chat-messages/queued/queued-chat-actions.js');
   const { joinWaitingChatRows } =
     await import('../../../session/message-dispatcher/join-chat-rows.js');
   const { chatClientId } = await import('@dorkos/shared/chat-client-id');

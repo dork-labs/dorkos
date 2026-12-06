@@ -21,4 +21,7 @@ HANDLE dorkos_create_owner_pipe(LPCWSTR scope_id, DorkosOwnerRole role);
  */
 BOOL dorkos_check_owner_pipe_identity(HANDLE pipe);
 
+/* Separate, current-logon-only Docker pipe. It is not an owner-role channel. */
+HANDLE dorkos_create_docker_pipe(LPCWSTR scope_id);
+
 #endif

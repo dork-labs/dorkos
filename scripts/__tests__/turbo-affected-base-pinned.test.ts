@@ -184,7 +184,11 @@ function captureVerifyTurboInvocations(script = 'check:verify:turbo'): TurboInvo
         ...inheritedEnv,
         PATH: `${fixtureDir}:${inheritedEnv.PATH ?? ''}`,
         TURBO_CAPTURE: capturePath,
-        // The real wrappers only run stubs here; unrelated host jobs must not delay them.
+        // The wrapper enters the app's queue before taking the repository lock.
+        // Keep both stages private when running these command stubs.
+        DORK_HOME: fixtureDir,
+        DORKOS_LOAD_GATE_DIR: path.join(fixtureDir, 'line'),
+        DORKOS_LOAD_GATE_LOAD: '0',
         DORKOS_HEAVY_LOCK_DIR: path.join(fixtureDir, 'locks'),
         DORKOS_HEAVY_LOADAVG_CMD: path.join(fixtureDir, 'load-average'),
       },

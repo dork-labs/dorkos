@@ -52,6 +52,28 @@ export function readAccountLoginMetadata(root: string): LoginIdentity | null {
   }
 }
 
+/** Made once per process, so a login key means nothing outside this server's own answers. */
+const LOGIN_KEY_SECRET = crypto.randomBytes(32);
+
+/**
+ * An opaque key for the Claude login a folder holds (DOR-3115): two folders
+ * signed in to the same login in the same organization share one plan, and get
+ * the same key. Keyed with a secret this process makes at start, so the key
+ * names no account, organization or email, and matches nothing across restarts
+ * or installs.
+ *
+ * @param identity - The non-secret sign-in a folder's `.claude.json` names.
+ */
+export function loginKeyOf(
+  identity: Pick<LoginIdentity, 'accountUuid' | 'organizationUuid'>
+): string {
+  return crypto
+    .createHmac('sha256', LOGIN_KEY_SECRET)
+    .update(`${identity.accountUuid}\u0000${identity.organizationUuid}`)
+    .digest('hex')
+    .slice(0, 16);
+}
+
 /** A folder's verdict and the identity it was read from (kept server-side). */
 function inspect(root: string): { view: LoginIdentityView; identity: LoginIdentity | null } {
   const policy = accountSigninPolicy();

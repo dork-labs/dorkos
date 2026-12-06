@@ -13,6 +13,7 @@
  *
  * @module services/runtimes/claude-code/shell-guard/shell-arithmetic
  */
+import { TooMuch, tooMuch } from './shell-substitution.js';
 import type { ShellSegment } from './shell-words.js';
 
 /** How deep quotes and substitutions nest before arithmetic is too much to tell. */
@@ -121,9 +122,6 @@ interface Arithmetic {
   commands: string[];
 }
 
-/** Arithmetic this can't read the way every bash does. */
-class TooMuch extends Error {}
-
 /** What one read shares: its budget, and how deep it is. */
 interface Scan {
   budget: ArithmeticBudget;
@@ -161,7 +159,7 @@ function readArithmetic(
 /** Spend one step of the budget. */
 function spend(scan: Scan): void {
   scan.budget.left -= 1;
-  if (scan.budget.left < 0) throw new TooMuch();
+  if (scan.budget.left < 0) tooMuch();
 }
 
 /**
@@ -179,7 +177,7 @@ function pairEnd(
   inCommand: boolean,
   scan: Scan
 ): number {
-  if (scan.depth > MAX_NESTING) throw new TooMuch();
+  if (scan.depth > MAX_NESTING) tooMuch();
   const deeper = { ...scan, depth: scan.depth + 1 };
   const open = close === ')' ? '(' : '[';
   let depth = 0;
@@ -194,17 +192,17 @@ function pairEnd(
     else if (!inCommand && char === '#' && /\s/.test(text[at - 1]!)) {
       // Bash 3.2 reads a `#` after a space in `$((` as a comment while it looks for the end, and
       // bash 5 doesn't.
-      throw new TooMuch();
+      tooMuch();
     } else if (inCommand && /^<<[^<]/.test(text.slice(at, at + 3)) && text[at - 1] !== '<') {
       // A heredoc's body may hold a `)`, and bash versions disagree on reading it here.
-      throw new TooMuch();
+      tooMuch();
     } else if (inCommand && (at === from || /[\s;&|()]/.test(text[at - 1]!))) {
       // Bash 5 reads a `case` in a `$(…)` whole, and older bash doesn't.
-      if (/^case\s/.test(text.slice(at, at + 5))) throw new TooMuch();
+      if (/^case\s/.test(text.slice(at, at + 5))) tooMuch();
       // A `#` at the start or after a space starts a comment in every bash. After `;&|(` bash
       // versions disagree, and after a `$(…)`'s `)` it is part of the word.
       if (char === '#' && (at === from || /\s/.test(text[at - 1]!))) end = text.indexOf('\n', at);
-      else if (char === '#') throw new TooMuch();
+      else if (char === '#') tooMuch();
     }
     if (end === -1) return -1;
     if (end === at && char === open) depth += 1;
@@ -225,7 +223,7 @@ function quotedEnd(
   inCommand: boolean,
   scan: Scan
 ): number {
-  if (scan.depth > MAX_NESTING) throw new TooMuch();
+  if (scan.depth > MAX_NESTING) tooMuch();
   const char = text[at];
   if (char === '"') {
     for (let next = at + 1; next < text.length; next += 1) {
@@ -245,7 +243,7 @@ function quotedEnd(
       spend(scan);
       if (text[next] === '\\') {
         // `\`` nests one, and `\$` expands: bash reads both otherwise than a plain parse would.
-        if (text[next + 1] === '`' || text[next + 1] === '$') throw new TooMuch();
+        if (text[next + 1] === '`' || text[next + 1] === '$') tooMuch();
         next += 1;
       } else if (text[next] === '`') {
         into?.push(text.slice(at + 1, next));
@@ -263,7 +261,7 @@ function quotedEnd(
   if (next >= text.length) return -1;
   // In arithmetic, quotes don't stop a `$(…)` or backtick from running, and where it ends then
   // isn't plain.
-  if (!inCommand && /\$\(|`/.test(text.slice(at, next))) throw new TooMuch();
+  if (!inCommand && /\$\(|`/.test(text.slice(at, next))) tooMuch();
   return next;
 }
 
@@ -274,7 +272,7 @@ function substitutionEnd(text: string, at: number, into: string[] | undefined, s
     // it again that way would double the work at each one nested: too much to tell.
     const found: string[] = [];
     const end = pairEnd(text, at + 3, ')', found, false, scan);
-    if (end === -1 || text[end + 1] !== ')') throw new TooMuch();
+    if (end === -1 || text[end + 1] !== ')') tooMuch();
     into?.push(...found);
     return end + 1;
   }

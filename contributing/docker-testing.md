@@ -144,7 +144,7 @@ docker volume rm my-test-data
 
 ## Auth-Era Notes for Testers
 
-- The container sets `DORKOS_HOST=0.0.0.0` and `DORKOS_ALLOW_INSECURE_BIND=true`. This isn't a security downgrade — it opts the container out of the non-loopback bind guard that would otherwise refuse to start without a login, because the container itself (not the app) owns the network boundary: Docker's port mapping is the actual exposure control, and `localhost` resolves to `::1` inside the container anyway, which the app can't bind to.
+- The container sets `DORKOS_HOST=0.0.0.0` and `DORKOS_ALLOW_INSECURE_BIND=true`. It opts the container out of the non-loopback bind guard that would otherwise refuse to start without a login, because the container itself (not the app) owns the network boundary: Docker's port mapping is the actual exposure control, and `localhost` resolves to `::1` inside the container anyway, which the app can't bind to. A browser at the published port is still another device: before the owner exists it reaches only the sign-up page, and signing up needs the setup code the container prints at boot (`docker logs <container>`). The `dorkos` command inside the container counts as this computer.
 - Mutating `/mcp` tools require the per-instance bearer token, persisted `0600` at `/home/node/.dork/mcp-local-token` inside the container (see `services/core/auth/mcp-local-token.ts`). Read it with:
 
   ```bash

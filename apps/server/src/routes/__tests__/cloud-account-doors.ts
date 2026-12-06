@@ -22,7 +22,9 @@ import cloudRouter from '../cloud.js';
  *   group it mounts without its gate leaves that gate's precheck out the same way.
  */
 export function cloudAccountDoors(prechecks?: CapabilityDoorPorts['prechecks']): MountedGroup {
-  const domain = createCloudAccountDomain({ startLink: () => getCloudLinkManager().startLink() });
+  const domain = createCloudAccountDomain({
+    startLink: (options) => getCloudLinkManager().startLink(options),
+  });
   return capabilityGroup(domain, {}, prechecks ? { prechecks } : undefined);
 }
 

@@ -98,12 +98,12 @@ describe('File explorer copy + reveal routes', () => {
     await fs.rm(dir, { recursive: true, force: true });
   });
 
-  describe('POST /api/files/copy', () => {
+  describe('POST /api/files/copies', () => {
     it('copies a file, leaving the source in place', async () => {
       await fs.writeFile(path.join(dir, 'from.txt'), 'x\n');
 
       const res = await request(testServer)
-        .post('/api/files/copy')
+        .post('/api/files/copies')
         .send({ cwd: dir, from: 'from.txt', to: 'to.txt' });
 
       expect(res.status).toBe(200);
@@ -118,7 +118,7 @@ describe('File explorer copy + reveal routes', () => {
       await fs.writeFile(path.join(dir, 'src', 'nested', 'b.ts'), 'b\n');
 
       const res = await request(testServer)
-        .post('/api/files/copy')
+        .post('/api/files/copies')
         .send({ cwd: dir, from: 'src', to: 'src-copy' });
 
       expect(res.status).toBe(200);
@@ -130,7 +130,7 @@ describe('File explorer copy + reveal routes', () => {
       await fs.writeFile(path.join(dir, 'from.txt'), 'x\n');
 
       const res = await request(testServer)
-        .post('/api/files/copy')
+        .post('/api/files/copies')
         .send({ cwd: dir, from: 'from.txt', to: 'deep/nested/to.txt' });
 
       expect(res.status).toBe(200);
@@ -139,7 +139,7 @@ describe('File explorer copy + reveal routes', () => {
 
     it('returns 404 when the source is missing', async () => {
       const res = await request(testServer)
-        .post('/api/files/copy')
+        .post('/api/files/copies')
         .send({ cwd: dir, from: 'gone.txt', to: 'to.txt' });
 
       expect(res.status).toBe(404);
@@ -151,7 +151,7 @@ describe('File explorer copy + reveal routes', () => {
       await fs.writeFile(path.join(dir, 'to.txt'), 'existing\n');
 
       const res = await request(testServer)
-        .post('/api/files/copy')
+        .post('/api/files/copies')
         .send({ cwd: dir, from: 'from.txt', to: 'to.txt' });
 
       expect(res.status).toBe(409);
@@ -164,7 +164,7 @@ describe('File explorer copy + reveal routes', () => {
       await fs.writeFile(path.join(dir, 'src', 'a.ts'), 'a\n');
 
       const res = await request(testServer)
-        .post('/api/files/copy')
+        .post('/api/files/copies')
         .send({ cwd: dir, from: 'src', to: 'src/inner' });
 
       expect(res.status).toBe(400);
@@ -181,7 +181,7 @@ describe('File explorer copy + reveal routes', () => {
       await fs.symlink(path.join(dir, 'no-such-target'), path.join(dir, 'dangling'));
 
       const res = await request(testServer)
-        .post('/api/files/copy')
+        .post('/api/files/copies')
         .send({ cwd: dir, from: 'from.txt', to: 'dangling' });
 
       expect(res.status).toBe(409);
@@ -198,7 +198,7 @@ describe('File explorer copy + reveal routes', () => {
       await fs.symlink(path.join(dir, 'real.txt'), path.join(dir, 'alias'));
 
       const res = await request(testServer)
-        .post('/api/files/copy')
+        .post('/api/files/copies')
         .send({ cwd: dir, from: 'from.txt', to: 'alias' });
 
       expect(res.status).toBe(409);
@@ -217,7 +217,7 @@ describe('File explorer copy + reveal routes', () => {
       await fs.symlink(path.join(dir, 'src'), path.join(dir, 'link'), 'dir');
 
       const res = await request(testServer)
-        .post('/api/files/copy')
+        .post('/api/files/copies')
         .send({ cwd: dir, from: 'src', to: 'link/inner' });
 
       expect(res.status).toBe(400);
@@ -233,7 +233,7 @@ describe('File explorer copy + reveal routes', () => {
         await fs.writeFile(path.join(dir, 'src', 'a.ts'), 'a\n');
 
         const res = await request(testServer)
-          .post('/api/files/copy')
+          .post('/api/files/copies')
           .send({ cwd: dir, from: 'src', to: 'SRC/inner' });
 
         expect(res.status).toBe(400);
@@ -246,7 +246,7 @@ describe('File explorer copy + reveal routes', () => {
       await fs.writeFile(path.join(dir, 'from.txt'), 'x\n');
 
       const res = await request(testServer)
-        .post('/api/files/copy')
+        .post('/api/files/copies')
         .send({ cwd: dir, from: '.', to: 'copy-of-root' });
 
       expect(res.status).toBe(400);
@@ -257,7 +257,7 @@ describe('File explorer copy + reveal routes', () => {
       mockBoundaryEscape();
 
       const res = await request(testServer)
-        .post('/api/files/copy')
+        .post('/api/files/copies')
         .send({ cwd: dir, from: '../../etc/passwd', to: 'to.txt' });
 
       expect(res.status).toBe(403);
@@ -266,7 +266,7 @@ describe('File explorer copy + reveal routes', () => {
 
     it('rejects a body missing `to` with 400', async () => {
       const res = await request(testServer)
-        .post('/api/files/copy')
+        .post('/api/files/copies')
         .send({ cwd: dir, from: 'a.txt' });
 
       expect(res.status).toBe(400);

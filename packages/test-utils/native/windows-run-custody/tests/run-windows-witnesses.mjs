@@ -10,6 +10,7 @@ import {
   WINDOWS_CUSTODY_TARGETS,
   windowsCustodySha256,
 } from '../../../src/run-custody/windows/build-inputs.mjs';
+import { observeSmokeScopeLoss } from './standalone-scope-witness.mjs';
 import {
   compileOwnerWitness,
   nativeFixture,
@@ -144,6 +145,12 @@ async function run() {
     receipt.tests = await recordTestRun(directory);
     if (!receipt.tests.passedAll)
       throw new Error('Windows native witness cases are incomplete or failing');
+    if (
+      windowsCustodySha256(await readOwnerWitnessArtifact(directory)) !==
+      receipt.fixture.artifactSha256
+    )
+      throw new Error('The native observer changed before the smoke scope witness');
+    receipt.smokeScope = await observeSmokeScopeLoss(fixturePath, manifestSha256);
     receipt.status = 'passed';
   } catch (error) {
     receipt.error = error.message;

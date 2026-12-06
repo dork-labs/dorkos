@@ -34,9 +34,12 @@ gates:
   - id: wf.browser-native-release-artifact.build-darwin
     source: .github/workflows/browser-native-release-artifact.yml
     purpose: Builds and attests the exact Mac browser observer and workers for the release source commit.
+  - id: wf.browser-native-release-artifact.build-windows-owner
+    source: .github/workflows/browser-native-release-artifact.yml
+    purpose: Builds and attests both Windows OpenCode owners for the exact release source commit.
   - id: wf.browser-native-release-artifact.verify-linux-handoff
     source: .github/workflows/browser-native-release-artifact.yml
-    purpose: Checks that the Linux CLI build accepts the exact attested Mac browser assets from the same source commit.
+    purpose: Checks that the Linux CLI build accepts the exact Mac browser assets and Windows OpenCode owners from the same source commit.
 
   # --- codex-binary-macos.yml ---
   - id: wf.codex-binary-macos.scope
@@ -267,7 +270,7 @@ gates:
   # --- review-redispatch.yml ---
   - id: wf.review-redispatch.redispatch
     source: .github/workflows/review-redispatch.yml
-    purpose: Never gates a merge. On every CLI Smoke Test finish on main (a tick after each push) and a 10-minute cron backstop, re-requests a lost automated review (re-review label) on PRs whose review check is red, up to the ladder in should-redispatch-review.sh, so pr-gates is not left waiting (DOR-5124; was merge-tail's second duty).
+    purpose: Never gates a merge. On every CLI Smoke Test finish on main (a tick after each push) and a 10-minute cron backstop, re-requests a failed automated review (re-review label), even if a skipped check hides that failure, using the retry ladder in should-redispatch-review.sh, so pr-gates is not left waiting (DOR-5124; was merge-tail's second duty).
 
   # --- release-publish.yml ---
   - id: wf.release-publish.prove
@@ -521,6 +524,26 @@ gates:
   - id: wf.windows-custody-witness.native-arm64
     source: .github/workflows/windows-custody-witness.yml
     purpose: Verifies the exact prepared handoff and records the native ARM64 witness cases on the same opt-in draft PR.
+  - id: wf.windows-custody-witness.stock-vitest
+    source: .github/workflows/windows-custody-witness.yml
+    purpose: Records stock Windows Vitest owner closure on separately labeled same-repository draft PRs.
+  - id: wf.windows-custody-witness.desktop-x64
+    source: .github/workflows/windows-custody-witness.yml
+    purpose: Checks the unsigned Windows x64 Desktop package on request and observes parent exit only under a separate explicit draft label.
+  - id: wf.windows-custody-witness.cli-pack
+    source: .github/workflows/windows-custody-witness.yml
+    purpose: Produces one CLI package with both Windows owners on a labeled draft and records its hashes.
+  - id: wf.windows-custody-witness.cli-exit
+    source: .github/workflows/windows-custody-witness.yml
+    purpose: Installs the same CLI package on both native Windows architectures and observes the managed child after its parent exits.
+
+  # --- windows-ordinary-smoke-witness.yml ---
+  - id: wf.windows-ordinary-smoke-witness.producer
+    source: .github/workflows/windows-ordinary-smoke-witness.yml
+    purpose: Produces the exact guardian and inert project probe pairs for a separately selected same-repository draft.
+  - id: wf.windows-ordinary-smoke-witness.native
+    source: .github/workflows/windows-ordinary-smoke-witness.yml
+    purpose: Records project smoke completion and missing-preparation refusal on native Windows x64 and ARM64.
 
   # --- .claude/settings.json ---
   - id: claude.PreToolUse.file-guard

@@ -190,10 +190,10 @@ describe('an SSH-forward computer and its Mac home, with no hosted service', () 
     ).resolves.toMatchObject({ ok: false, reason: 'exposure_not_allowed' });
     expect(ingressOpened).toEqual([]);
     // Its network: the switch, even set on, is turned off and nothing listens.
-    const wifiWrites: boolean[] = [];
-    const wifi = new LanAccess({
-      readSetting: () => wifiWrites.at(-1) ?? true,
-      writeSetting: (enabled) => wifiWrites.push(enabled),
+    const networkWrites: boolean[] = [];
+    const network = new LanAccess({
+      readSetting: () => networkWrites.at(-1) ?? true,
+      writeSetting: (enabled) => networkWrites.push(enabled),
       canExpose,
       setByEnvironment: () => null,
       readLocalName: async () => null,
@@ -205,10 +205,10 @@ describe('an SSH-forward computer and its Mac home, with no hosted service', () 
       platform: 'darwin',
     });
     const port = await freePort();
-    const status = await wifi.attach({ port, createServer: () => http.createServer() });
-    expect(wifiWrites).toEqual([false]);
+    const status = await network.attach({ port, createServer: () => http.createServer() });
+    expect(networkWrites).toEqual([false]);
     expect(status.listening).toBe(false);
-    await wifi.close();
+    await network.close();
     // Nothing the link or the dial did wrote the agent computer's settings.
     expect(fs.readFileSync(configFile).equals(before)).toBe(true);
     expect(dialer!.connected).toBe(true);

@@ -1,23 +1,36 @@
 import { mkdir, readFile, writeFile, copyFile, unlink, rmdir } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { runBounded } from '../../apps/server/src/services/computers/backend/subprocess.js';
 import { userInfo } from 'node:os';
 import { createServer } from 'node:net';
 import { LimaComputerBackend } from '../../apps/server/src/services/computers/backend/lima-backend.js';
+import type { ComputerBackend } from '../../apps/server/src/services/computers/backend/types.js';
 import { qualifyComputerRuntime } from './qualify-runtime.js';
+import {
+  legacyStockBackend,
+  observeStockUpgrade,
+  returnQualificationGuest,
+} from './qualification-lifecycle.js';
+import {
+  guestControlFailure,
+  guestReadinessCommand,
+  readGuestReadiness,
+} from './runtime-readiness.js';
 
 // This attended qualification performs no vendor login or model request.
 const workspace = resolve('.workspace');
 const marker = randomUUID();
 const lock = '/Users/doriancollier/Keep/dork-os/.workspace/shared-local-heavy-producer.lock';
-const evidence = join(workspace, 'agent-computer-qualification', marker);
+const evidence = resolve('.temp', 'agent-computer-qualification', marker);
 const storageRoot = join('/Users/doriancollier/Keep/dork-os/.workspace/c', marker.slice(0, 8));
 const id = randomUUID();
 const identity = { id, instanceName: 'computer' };
 let generation = 1;
 let entered = false;
-const backend = new LimaComputerBackend({ storageRoot });
+let ownsStorage = false;
+const candidate = new LimaComputerBackend({ storageRoot });
+let backend: ComputerBackend = candidate;
 
 async function progress(step: string, extra: Record<string, unknown> = {}) {
   const record = {
@@ -40,7 +53,7 @@ async function guest(argv: string[]) {
     throw new Error(`Guest command refused (${result.exitCode}): ${result.stderr.slice(0, 1000)}`);
   return result.stdout;
 }
-async function admin(argv: string[]): Promise<string> {
+async function admin(argv: string[], timeoutMs = 15_000): Promise<string> {
   const result = await runBounded(
     join(storageRoot, 'runtime/bin/limactl'),
     ['shell', '--workdir', '/home/lima-admin', identity.instanceName, 'sudo', '-n', '--', ...argv],
@@ -51,7 +64,7 @@ async function admin(argv: string[]): Promise<string> {
         USER: userInfo().username,
         LIMA_HOME: join(storageRoot, 'lima'),
       },
-      timeoutMs: 15000,
+      timeoutMs,
     }
   );
   if (result.exitCode !== 0) throw new Error('Owned qualification administration failed');
@@ -140,46 +153,7 @@ async function networkProof() {
   await progress('network-and-privilege-denial-observed');
 }
 
-async function qualify() {
-  await mkdir(evidence, { recursive: true, mode: 0o700 });
-  try {
-    await mkdir(lock, { mode: 0o700 });
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'EEXIST')
-      throw new Error('Shared heavy producer already occupied', { cause: error });
-    throw error;
-  }
-  entered = true;
-  await writeFile(
-    join(lock, 'owner.json'),
-    JSON.stringify({
-      marker,
-      owner: 'agent-computer-mvp',
-      pid: process.pid,
-      evidence,
-      operation: 'bounded-non-inference-vz-qualification',
-      acquiredAt: new Date().toISOString(),
-    }),
-    { flag: 'wx', mode: 0o600 }
-  );
-  await mkdir(storageRoot, { recursive: true, mode: 0o700 });
-  for (const [cached, target] of [
-    ['debian.qcow2', 'linux.qcow2'],
-    ['lima.tar.gz', 'lima.tar.gz'],
-  ]) {
-    try {
-      await copyFile(
-        join(workspace, 'computer-backend-artifacts', cached),
-        join(storageRoot, target)
-      );
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-    }
-  }
-  await progress('owned-lock-acquired-create-intent');
-  const created = await backend.create(identity, generation);
-  await progress('create-observed', { observation: created });
-  if (created.phase !== 'running') throw new Error('VM create did not prove running');
+async function qualifyDesktopBeforeRuntime() {
   await waitReady();
   await frame('first-frame.png');
   await guest([
@@ -244,12 +218,119 @@ async function qualify() {
   if (frozen.trim() !== 'running') throw new Error('Expired guest lease left runtime frozen');
   await progress('guest-control-expiry-and-thaw-observed');
   await networkProof();
+}
+
+async function qualifyDesktopAfterRuntime() {
+  const retained = await guest([
+    '/usr/bin/python3',
+    '-c',
+    "from pathlib import Path; assert Path('/home/agent/project/qualification.txt').read_text()=='persistent computer proof'; print('file and profile persisted across backend restart')",
+  ]);
+  await admin([
+    '/usr/bin/python3',
+    '-c',
+    "from pathlib import Path; assert Path('/home/desktop/.config/chromium/qualification.txt').read_text()=='persistent profile proof'",
+  ]);
+  await writeFile(join(evidence, 'persistence.txt'), retained, { mode: 0o600 });
+  await frame('restarted-frame.png');
+}
+
+async function qualify(args: string[]) {
+  const firstDirectoryRead = args.length === 1 && args[0] === '--first-directory-read';
+  const upgrade = args.length === 1 && args[0] === '--upgrade-stock';
+  const runtimeOnly =
+    firstDirectoryRead || upgrade || (args.length === 1 && args[0] === '--runtime-only');
+  if (args.length && !runtimeOnly)
+    throw new Error(
+      'Usage: qualify.ts [--runtime-only | --first-directory-read | --upgrade-stock]'
+    );
+
+  await mkdir(evidence, { recursive: true, mode: 0o700 });
+  try {
+    await mkdir(lock, { mode: 0o700 });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST')
+      throw new Error('Shared heavy producer already occupied', { cause: error });
+    throw error;
+  }
+  entered = true;
+  await writeFile(
+    join(lock, 'owner.json'),
+    JSON.stringify({
+      marker,
+      owner: 'agent-computer-mvp',
+      pid: process.pid,
+      evidence,
+      operation: 'bounded-non-inference-vz-qualification',
+      acquiredAt: new Date().toISOString(),
+    }),
+    { flag: 'wx', mode: 0o600 }
+  );
+  await mkdir(dirname(storageRoot), { recursive: true, mode: 0o700 });
+  await mkdir(storageRoot, { mode: 0o700 });
+  ownsStorage = true;
+  for (const [cached, target] of [
+    ['debian.qcow2', 'linux.qcow2'],
+    ['lima.tar.gz', 'lima.tar.gz'],
+  ]) {
+    try {
+      await copyFile(
+        join(workspace, 'computer-backend-artifacts', cached),
+        join(storageRoot, target)
+      );
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+  }
+  await progress('owned-lock-acquired-create-intent');
+  if (upgrade) backend = await legacyStockBackend(evidence, storageRoot);
+  const created = await backend.create(identity, generation);
+  await progress('create-observed', { observation: created });
+  if (created.phase !== 'running' || created.generation !== generation)
+    throw new Error('VM create did not prove running');
+  if (upgrade) {
+    const diskMarker = await observeStockUpgrade(backend, identity, 'legacy');
+    await progress('legacy-stock-disk-observed');
+    const saved = await backend.stop(identity, ++generation);
+    if (saved.phase !== 'stopped' || saved.generation !== generation)
+      throw new Error('Legacy disk stop uncertain');
+    await progress('legacy-stock-stop-observed', { observation: saved });
+    backend = candidate;
+    const upgraded = await backend.start(identity, ++generation);
+    if (upgraded.phase !== 'running' || upgraded.generation !== generation)
+      throw new Error('Stock disk upgrade uncertain');
+    await observeStockUpgrade(backend, identity, 'upgraded', diskMarker);
+    await progress('upgraded-stock-disk-observed');
+  }
+  if (!runtimeOnly) await qualifyDesktopBeforeRuntime();
+
+  const observeGuestReadiness = async (timeoutMs: number) => {
+    try {
+      return readGuestReadiness(await admin(guestReadinessCommand(timeoutMs), timeoutMs));
+    } catch (error) {
+      return guestControlFailure(
+        error instanceof Error && error.message === 'Computer command deadline exceeded'
+          ? 'timeout'
+          : 'failed'
+      );
+    }
+  };
   const runtimeProof = async (phase: 'seed' | 'resume') =>
     qualifyComputerRuntime({
       anchor: join(evidence, 'runtime-anchor'),
       evidenceDirectory: evidence,
       phase,
       onProgress: (step) => progress('runtime-' + step),
+      ...(firstDirectoryRead && { firstDirectoryRead: true as const }),
+      ...(runtimeOnly && {
+        readiness: { generation },
+        observeGuestReadiness,
+        reportReadiness: (readiness) => {
+          process.stdout.write(
+            JSON.stringify({ step: 'runtime-readiness-outcome', readiness }) + '\n'
+          );
+        },
+      }),
       ensureEndpoint: async () => {
         const observation = await backend.status(identity);
         if (observation.phase !== 'running')
@@ -264,25 +345,22 @@ async function qualify() {
   const restarted = new LimaComputerBackend({ storageRoot });
   const running = await restarted.start(identity, ++generation);
   if (running.phase !== 'running') throw new Error('Restart uncertain');
-  await waitReady();
+  if (!runtimeOnly) await waitReady();
   await runtimeProof('resume');
-  const retained = await guest([
-    '/usr/bin/python3',
-    '-c',
-    "from pathlib import Path; assert Path('/home/agent/project/qualification.txt').read_text()=='persistent computer proof'; print('file and profile persisted across backend restart')",
-  ]);
-  await admin([
-    '/usr/bin/python3',
-    '-c',
-    "from pathlib import Path; assert Path('/home/desktop/.config/chromium/qualification.txt').read_text()=='persistent profile proof'",
-  ]);
-  await writeFile(join(evidence, 'persistence.txt'), retained, { mode: 0o600 });
-  await frame('restarted-frame.png');
-  await progress('non-inference-qualification-passed');
+  if (!runtimeOnly) await qualifyDesktopAfterRuntime();
+  await progress(
+    firstDirectoryRead
+      ? 'non-inference-warmed-runtime-diagnostic-passed'
+      : upgrade
+        ? 'non-inference-stock-upgrade-qualification-passed'
+        : runtimeOnly
+          ? 'non-inference-runtime-qualification-passed'
+          : 'non-inference-qualification-passed'
+  );
 }
 
 try {
-  await qualify();
+  await qualify(process.argv.slice(2));
 } catch (error) {
   if (entered)
     await progress('qualification-failed', {
@@ -294,8 +372,10 @@ try {
   if (entered) {
     let safeReturn = false;
     try {
-      let observation = await backend.status(identity);
-      if (observation.phase === 'running') observation = await backend.stop(identity, ++generation);
+      const observation = ownsStorage
+        ? await returnQualificationGuest(backend, identity, generation)
+        : { phase: 'missing' as const, generation: 0 };
+      generation = Math.max(generation, observation.generation);
       safeReturn = observation.phase === 'stopped' || observation.phase === 'missing';
       await progress('final-resource-observation', { observation });
     } catch (error) {
@@ -315,7 +395,7 @@ try {
             marker,
             physicalReturnQualified: true,
             nextEntryAuthorized: false,
-            retainedStorage: storageRoot,
+            ...(ownsStorage && { retainedStorage: storageRoot }),
             returnedAt: new Date().toISOString(),
           }),
           { mode: 0o600 }

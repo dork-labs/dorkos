@@ -1,9 +1,9 @@
 /** Private peer messages are fenced/defused data; room traces never contain their words. */
 import { defuseUntrustedPrompt, sanitizeIdentity } from '@dorkos/shared/untrusted-text';
 import { CHAT_MESSAGE_MAX } from '@dorkos/shared/chat-client-id';
-import { defuseMarkers } from '../../session/chat-messages/chat-message-fence.js';
-import { renderChatMessage } from '../../session/chat-messages/chat-message-fence.js';
-import type { NewChatMessage } from '../../session/chat-messages/chat-message-store.js';
+import { defuseMarkers } from '../../conversations/chat-messages/chat-message-fence.js';
+import { renderChatMessage } from '../../conversations/chat-messages/chat-message-fence.js';
+import type { NewChatMessage } from '../../conversations/chat-messages/chat-message-store.js';
 import type { AsideCarry } from '../room-trigger/aside.js';
 import { marksOfCeiling } from '../../core/turn-power/turn-marks.js';
 import { carryFrom } from './seat-carry.js';
@@ -12,7 +12,7 @@ import {
   parseCarriedHold,
   parseCarriedWords,
   parseCeiling,
-} from '../../session/chat-messages/chat-message-ceiling.js';
+} from '../../conversations/chat-messages/chat-message-ceiling.js';
 
 /** Maximum characters of final rendered batch, not merely raw bodies (M9). */
 export const SEAT_MESSAGE_BATCH_MAX = 5 * CHAT_MESSAGE_MAX;

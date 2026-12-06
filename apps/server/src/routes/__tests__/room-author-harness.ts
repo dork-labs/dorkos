@@ -28,7 +28,7 @@ import { agents, createDb, runMigrations, type Db } from '@dorkos/db';
 import { getAuth, initAuth, readOwnerAccount } from '../../services/core/auth/index.js';
 import { configManager, initConfigManager } from '../../services/core/config-manager.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
-import { wifiSignInCookie } from '../../services/core/auth/__tests__/wifi-test-sign-in.js';
+import { networkSignInCookie } from '../../services/core/auth/__tests__/network-test-sign-in.js';
 import { createRoomSubsystem, setRoomService } from '../../services/rooms/index.js';
 import type { AuthorRegistry } from '../../services/rooms/author-registry.js';
 import { setReadCursorService } from '../../services/core/read-cursor-service.js';
@@ -90,7 +90,7 @@ export interface RoomAuthorInstall {
   asNoSessionLoginOn(method: 'get' | 'post' | 'put' | 'patch' | 'delete', url: string): Test;
   /** A request with no session over the network or a tunnel, login off. */
   asUnsignedFrom(
-    via: 'wifi' | 'own-tunnel',
+    via: 'lan' | 'own-tunnel',
     method: 'get' | 'post' | 'put' | 'patch' | 'delete',
     url: string
   ): Test;
@@ -123,7 +123,7 @@ export function roomAuthorInstall(groups: () => readonly MountedGroup[]): RoomAu
   let db: Db;
   let rooms: ReturnType<typeof createRoomSubsystem>;
   let cookie = '';
-  let wifiCookie = '';
+  let networkCookie = '';
   let apiKey = '';
   let sharedKey = '';
   let external = '';
@@ -138,7 +138,7 @@ export function roomAuthorInstall(groups: () => readonly MountedGroup[]): RoomAu
     });
     const listener: RequestListener = (req, res) => {
       const via = req.headers[INGRESS];
-      if (via === 'wifi' || via === 'own-tunnel') markIngress(req, via);
+      if (via === 'lan' || via === 'own-tunnel') markIngress(req, via);
       chain(req, res);
     };
     target.mount(listener);
@@ -149,7 +149,7 @@ export function roomAuthorInstall(groups: () => readonly MountedGroup[]): RoomAu
     configManager.set('auth', { enabled: loginOn });
     const req = request(target.server)[method](url).set('Host', HOST).set('Origin', ORIGIN);
     if (kind === 'person, login on') req.set('Cookie', cookie);
-    if (kind === 'Wi-Fi') req.set('Cookie', wifiCookie).set(INGRESS, 'wifi');
+    if (kind === 'Wi-Fi') req.set('Cookie', networkCookie).set(INGRESS, 'lan');
     if (kind === 'program key') req.set('Authorization', `Bearer ${apiKey}`);
     if (kind === 'verified agent') req.set(AS_AGENT, 'ana');
     if (kind === 'unverified token') req.set('X-DorkOS-Agent', UNVERIFIABLE);
@@ -201,7 +201,7 @@ export function roomAuthorInstall(groups: () => readonly MountedGroup[]): RoomAu
     const shared = await auth.api.createApiKey({ body: { userId: owner.id, name: 'shared' } });
     markLegacyMcpKey(db, shared.id);
     sharedKey = shared.key;
-    wifiCookie = await wifiSignInCookie(getAuth()!, HOST);
+    networkCookie = await networkSignInCookie(getAuth()!, HOST);
     external = rooms.service.authorRegistry.resolveExternal({
       platformType: 'telegram',
       instanceId: 'northwind-bot',

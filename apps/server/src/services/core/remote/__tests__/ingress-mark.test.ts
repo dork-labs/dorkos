@@ -17,7 +17,7 @@ describe('ingress marks', () => {
   // Purpose: each listener's mark reads back as itself, and an unmarked
   // request is the main listener's.
   it('reads back each mark, and direct for none', () => {
-    const kinds: IngressKind[] = ['managed', 'own-tunnel', 'wifi', 'relay'];
+    const kinds: IngressKind[] = ['managed', 'own-tunnel', 'lan', 'relay'];
     for (const kind of kinds) {
       const req = fakeRequest();
       markIngress(req, kind);
@@ -32,7 +32,7 @@ describe('ingress marks', () => {
     const listener = vi.fn();
     setManagedAdmissionListener(listener);
     try {
-      for (const kind of ['own-tunnel', 'wifi', 'relay'] as const) {
+      for (const kind of ['own-tunnel', 'lan', 'relay'] as const) {
         const req = fakeRequest();
         markIngress(req, kind);
         expect(isManagedIngress(req)).toBe(false);

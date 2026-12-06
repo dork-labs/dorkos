@@ -40,6 +40,7 @@ vi.mock('../../../core/usage/account-eligibility.js', async (importOriginal) => 
   ),
 }));
 
+import { eq, sessionMetadata, type Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
 import type { AccountUsage } from '@dorkos/shared/account-usage';
@@ -59,11 +60,18 @@ import {
   type ContinueLaunchDeps,
 } from '../continue-service.js';
 import { carryOverSession } from '../carry-over.js';
+import { CarriedAccountRefusal } from '../carry-over-launch.js';
+import {
+  noteRoomTurnWords,
+  roomTurnReadOutsideWords,
+  setOutsideWordsDb,
+} from '../../../core/turn-power/outside-words.js';
 
 const NOW = new Date('2026-09-27T12:00:00.000Z');
 const SINCE = '2026-09-27T11:59:00.000Z';
 const RESETS = '2026-09-27T17:00:00.000Z';
 
+let db: Db;
 let store: SessionLimitStore;
 let stopPlanning: () => void;
 let uninstall: () => void;
@@ -183,7 +191,7 @@ beforeEach(() => {
     defaultAccountOnlyProjects: null,
     projectAccounts: {},
   };
-  const db = createTestDb();
+  db = createTestDb();
   store = new SessionLimitStore(db, () => new Date());
   setSessionLimitStore(store);
   runtimeRegistry.setDb(db);
@@ -208,6 +216,7 @@ beforeEach(() => {
 afterEach(() => {
   stopPlanning();
   uninstall();
+  setOutsideWordsDb(undefined);
   setSessionLimitStore(undefined);
   setAccountUsageStore(undefined);
   __resetAccountAdvisorForTests();
@@ -306,5 +315,111 @@ describe('carryOverSession (defence in depth)', () => {
       })
     ).resolves.toBe('new-1');
     expect(dispatchSessionMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['withdrawn', 'uncertain', 'bound', 'changed', 'cleanup failed'])(
+    'cleans up an empty account move only while the launch and row are its own (%s)',
+    async (outcome) => {
+      await limitedSession('src-1');
+      const source = readStoredLimit('src-1')!;
+      setOutsideWordsDb(db);
+      noteRoomTurnWords(source.sessionId, true);
+      let id = '';
+      const row = () =>
+        db.select().from(sessionMetadata).where(eq(sessionMetadata.sessionId, id)).get();
+      const attempt = carryOverSession({
+        source,
+        targetAccountId: 'spare',
+        by: 'advisor',
+        activity: undefined,
+        launch: {
+          ...deps,
+          turns: {
+            port: () => ({ withdraw: () => true, get: () => undefined, watch: () => () => {} }),
+            async handOver(input) {
+              id = input.sessionId;
+              expect(roomTurnReadOutsideWords(id)).toBe(true);
+              expect(row()).toMatchObject({
+                model: null,
+                runtime: null,
+                modelLaunchState: 'pending-v1',
+              });
+              if (outcome === 'cleanup failed') {
+                db.$client.exec(`CREATE TRIGGER keep_pending BEFORE DELETE ON session_metadata
+                  BEGIN SELECT RAISE(ABORT, 'fixture cleanup failed'); END`);
+                return {
+                  kind: 'refused',
+                  runId: 'refused-move',
+                  reason: 'account_not_allowed',
+                  refusal: {
+                    code: 'ACCOUNT_NOT_ALLOWED',
+                    message: 'Account unavailable',
+                    account: { accountId: 'spare', projectName: 'project' },
+                  },
+                };
+              }
+              if (outcome === 'uncertain') throw new Error('No launch receipt');
+              if (outcome === 'bound')
+                await runtimeRegistry.persistSessionRuntime(id, 'claude-code', {
+                  kind: 'account-handoff',
+                });
+              if (outcome === 'changed')
+                await runtimeRegistry.saveSessionSettings(id, { model: 'changed' });
+              return { kind: 'waiting', runId: 'waiting-move', queuePosition: 1 };
+            },
+          },
+        },
+      });
+      if (outcome === 'uncertain') await expect(attempt).rejects.toThrow('No launch receipt');
+      else if (outcome === 'cleanup failed')
+        await expect(attempt).rejects.toBeInstanceOf(CarriedAccountRefusal);
+      else await expect(attempt).rejects.toMatchObject({ code: 'NOT_STARTED' });
+      if (outcome === 'withdrawn') expect(row()).toBeUndefined();
+      else expect(row()?.modelLaunchState).toBe('pending-v1');
+      setOutsideWordsDb(db); // Re-read the durable notes after dropping the cache.
+      expect(roomTurnReadOutsideWords(id)).toBe(outcome !== 'withdrawn');
+      expect(roomTurnReadOutsideWords(source.sessionId)).toBe(true);
+      expect(readStoredLimit('src-1')?.planJson).toBe(source.planJson);
+    }
+  );
+
+  it('takes back the provisional row when no launch was attempted', async () => {
+    await limitedSession('src-1');
+    const rows = () => db.select().from(sessionMetadata).all();
+    const before = rows();
+    const handOver = vi.fn();
+    await expect(
+      continueSession(
+        'src-1',
+        { account: 'spare' },
+        {
+          ...deps,
+          turns: {
+            port: () => {
+              expect(rows()).toHaveLength(before.length + 1);
+              throw new Error('Port unavailable');
+            },
+            handOver,
+          },
+        }
+      )
+    ).rejects.toThrow('Port unavailable');
+    expect(handOver).not.toHaveBeenCalled();
+    expect(rows()).toEqual(before);
+  });
+
+  it('reports a changed limit episode as a conflict and never dispatches', async () => {
+    await limitedSession('src-1');
+    const source = readStoredLimit('src-1')!;
+    await expect(
+      carryOverSession({
+        source: { ...source, limit: { ...source.limit, since: 'earlier' } },
+        targetAccountId: 'spare',
+        by: 'person',
+        launch: deps,
+        activity: undefined,
+      })
+    ).rejects.toMatchObject({ status: 409 });
+    expect(dispatchSessionMessage).not.toHaveBeenCalled();
   });
 });

@@ -4,7 +4,14 @@
  * @module shared/lib/transport/load-gate-methods
  */
 import type { LoadGateJobAction, LoadGateWaitingLine } from '@dorkos/shared/load-gate-queue';
-import { fetchJSON } from './http-client';
+import { createTransportApiClient } from './api-client';
+
+/** The operation behind each action on a waiting job. */
+const JOB_ACTIONS = {
+  'let-through': 'system.letThroughLoadGateJob',
+  urgent: 'system.markLoadGateJobUrgent',
+  front: 'system.moveLoadGateJobToFront',
+} as const satisfies Record<LoadGateJobAction, string>;
 
 /**
  * The methods.
@@ -12,19 +19,16 @@ import { fetchJSON } from './http-client';
  * @param baseUrl - The API's base URL.
  */
 export function createLoadGateMethods(baseUrl: string) {
+  const api = createTransportApiClient(baseUrl);
   return {
-    // Stays hand-written: `GET /api/system/load-gate/waiting` has no operationId (DOR-5473).
-    getLoadGateWaitingLine(): Promise<LoadGateWaitingLine> {
-      return fetchJSON<LoadGateWaitingLine>(baseUrl, '/system/load-gate/waiting');
+    async getLoadGateWaitingLine(): Promise<LoadGateWaitingLine> {
+      return (await api.call('system.getLoadGateWaiting', {})) as LoadGateWaitingLine;
     },
 
-    // Stays hand-written: `POST /api/system/load-gate/jobs/{id}/{action}` has no operationId (DOR-5473).
-    actOnLoadGateJob(id: string, action: LoadGateJobAction): Promise<LoadGateWaitingLine> {
-      return fetchJSON<LoadGateWaitingLine>(
-        baseUrl,
-        `/system/load-gate/jobs/${encodeURIComponent(id)}/${action}`,
-        { method: 'POST' }
-      );
+    async actOnLoadGateJob(id: string, action: LoadGateJobAction): Promise<LoadGateWaitingLine> {
+      return (await api.call(JOB_ACTIONS[action], {
+        path: { jobId: id },
+      })) as LoadGateWaitingLine;
     },
   };
 }

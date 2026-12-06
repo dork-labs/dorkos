@@ -13,7 +13,7 @@
  * @module services/work-graph/reads/page-cursor
  */
 import { invalidCursor } from '../../core/capabilities/capability-definition.js';
-import type { AuditReader } from '../../audit/visibility.js';
+import type { AuditReader } from '../../record/audit/visibility.js';
 import {
   openCursor,
   PAGE_CURSOR_BYTES,

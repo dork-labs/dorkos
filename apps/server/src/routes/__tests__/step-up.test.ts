@@ -28,8 +28,8 @@ vi.mock('../../services/core/auth/session-gate.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../services/core/auth/session-gate.js')>()),
   decideSessionGate: vi.fn(async () => ({ allowed: true })),
 }));
-vi.mock('../../services/audit/audit-trail.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../services/audit/audit-trail.js')>()),
+vi.mock('../../services/record/audit/audit-trail.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../services/record/audit/audit-trail.js')>()),
   recordAudit: vi.fn(),
 }));
 
@@ -49,7 +49,7 @@ import {
 import type { ApiEnv } from '../../http/api-chain.js';
 import { readJsonBody } from '@dorkos/http-kit';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
-import { recordAudit } from '../../services/audit/audit-trail.js';
+import { recordAudit } from '../../services/record/audit/audit-trail.js';
 import type { RequestUser } from '../../services/core/auth/session-gate.js';
 import { markIngress, type IngressKind } from '../../services/core/remote/ingress-mark.js';
 import {
@@ -684,10 +684,10 @@ describe('who may confirm', () => {
   });
 
   it('never takes a password over plain http from another device', async () => {
-    const id = await hold({ user: SESSION_A, ingress: 'wifi' });
-    const view = await request(app({ user: SESSION_A, ingress: 'wifi' })).get(`/api/step-up/${id}`);
+    const id = await hold({ user: SESSION_A, ingress: 'lan' });
+    const view = await request(app({ user: SESSION_A, ingress: 'lan' })).get(`/api/step-up/${id}`);
     expect(view.body).toMatchObject({ methods: [], passwordUnavailable: 'insecure-connection' });
-    const res = await confirm(id, PASSWORD, { user: SESSION_A, ingress: 'wifi' });
+    const res = await confirm(id, PASSWORD, { user: SESSION_A, ingress: 'lan' });
     expect(res.status).toBe(403);
     expect(res.body).toMatchObject({
       code: 'insecure_connection',

@@ -25,8 +25,8 @@ vi.mock('@/layers/entities/runtime', () => ({
 
 // Which route this browser came in on: the network caps what a turn sent from here
 // may do (DOR-3037).
-const onWifi = vi.hoisted(() => ({ value: false }));
-vi.mock('@/layers/entities/config', () => ({ useOnWifi: () => onWifi.value }));
+const onNetwork = vi.hoisted(() => ({ value: false }));
+vi.mock('@/layers/entities/config', () => ({ useOnNetwork: () => onNetwork.value }));
 
 // ---------------------------------------------------------------------------
 // Mock the popover shell only — the dial inside it is the real component, so
@@ -91,7 +91,7 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   mockCapabilitiesForRuntime.mockReturnValue(undefined);
-  onWifi.value = false;
+  onNetwork.value = false;
 });
 
 // Import after mocks are set up
@@ -391,7 +391,7 @@ describe('PermissionModeItem', () => {
 
     it('shows the runtime default, marked network, for a chat at Full autonomy', () => {
       mockCapabilitiesForRuntime.mockReturnValue(WITH_DEFAULT);
-      onWifi.value = true;
+      onNetwork.value = true;
       render(
         <PermissionModeItem mode="bypassPermissions" onChangeMode={vi.fn()} runtime="claude-code" />
       );
@@ -403,7 +403,7 @@ describe('PermissionModeItem', () => {
 
     it('says just the level at phone width, keeping network in its name', () => {
       mockCapabilitiesForRuntime.mockReturnValue(WITH_DEFAULT);
-      onWifi.value = true;
+      onNetwork.value = true;
       render(
         <PermissionModeItem
           mode="bypassPermissions"
@@ -420,7 +420,7 @@ describe('PermissionModeItem', () => {
 
     it('shows the default for a chat in Auto too, by the server’s rule', () => {
       mockCapabilitiesForRuntime.mockReturnValue(WITH_DEFAULT);
-      onWifi.value = true;
+      onNetwork.value = true;
       render(
         <PermissionModeItem
           mode="auto"
@@ -436,7 +436,7 @@ describe('PermissionModeItem', () => {
 
     it('leaves a chat already at or below the default as it is', () => {
       mockCapabilitiesForRuntime.mockReturnValue(WITH_DEFAULT);
-      onWifi.value = true;
+      onNetwork.value = true;
       render(<PermissionModeItem mode="plan" onChangeMode={vi.fn()} runtime="claude-code" />);
       expect(screen.getByTestId('permission-mode-trigger')).toHaveAccessibleName(
         'Permissions: Plan'

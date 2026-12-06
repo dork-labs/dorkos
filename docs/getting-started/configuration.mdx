@@ -937,6 +937,12 @@ With `autonomy`, every new chat starts with the approval prompts turned off, so 
       type: 'string | null',
       default: 'null',
     },
+    'runtimes.doe.profiles': {
+      description:
+        'Named API-key accounts for personal DorkOS chats. The computer owner saves them through the local setup API.',
+      type: 'record',
+      default: 'unset',
+    },
     'runtimes.codex.defaultModel': {
       description:
         'The model a new Codex chat starts on. When `null`, Codex picks. Chats you already have are not changed.',
@@ -1252,9 +1258,15 @@ Linking this instance to a DorkOS account lets the account see and manage it. Ru
     },
     'cloud.instanceName': {
       description:
-        "This instance's display name registered with the cloud (typically the hostname).",
+        'The name this computer was linked under: the one you chose, or a default like "Mac 4F2". Never the hostname. Kept after you unlink, so linking again keeps a name you chose.',
       type: 'string | null',
       default: 'null',
+    },
+    'cloud.instanceNameChosen': {
+      description:
+        'Whether you chose that name, in Settings or with --name. Linking again keeps a name you chose.',
+      type: 'boolean',
+      default: 'false',
     },
     'cloud.linkedAccountLabel': {
       description: 'Human-readable label of the linked DorkOS account, when the cloud reports one.',
@@ -1451,7 +1463,7 @@ Tell DorkBot what kind of work you do, and every agent on this machine knows who
 
 ### Telemetry
 
-DorkOS sends us no usage data unless you turn it on. Three anonymous channels are available, all off by default: a daily heartbeat, marketplace install counts, and a few named feature-usage events (no prompts, code, paths, or chat content). DorkOS shows a first-run notice explaining them, and you can turn them on any time in the Privacy & Data settings tab or with `dorkos telemetry enable --channel <name>`. A bare `dorkos telemetry enable` turns on every channel it knows, crash reports included. `DO_NOT_TRACK=1` keeps every channel off no matter what the settings say. Crash reports, AI run summaries (`telemetry.aiMetadata`), and linking analytics to your account (`telemetry.linkAnalyticsToAccount`) are separate choices, and each stays off until you turn it on. See the full [telemetry contract](/docs/self-hosting/telemetry) for the exact payload.
+Today DorkOS sends us no usage data unless you turn it on. The builds we publish will change that ([what changes next](/docs/self-hosting/telemetry#coming-soon-new-defaults-for-the-builds-we-publish)). Three anonymous channels are available, all off by default today: a daily heartbeat, marketplace install counts, and a few named feature-usage events (no prompts, code, paths, or chat content). DorkOS shows a first-run notice explaining them, and you can turn them on any time in the Privacy & Data settings tab or with `dorkos telemetry enable --channel <name>`. A bare `dorkos telemetry enable` turns on every channel it knows, crash reports included. `DO_NOT_TRACK=1` keeps every channel off no matter what the settings say. Crash reports, AI run summaries (`telemetry.aiMetadata`), and linking analytics to your account (`telemetry.linkAnalyticsToAccount`) are separate choices today, and each stays off until you turn it on. On the builds we publish, the account link will change: see [what changes next](/docs/self-hosting/telemetry#coming-soon-new-defaults-for-the-builds-we-publish). See the full [telemetry contract](/docs/self-hosting/telemetry) for the exact payload.
 
 <TypeTable
   type={{
@@ -1487,7 +1499,7 @@ DorkOS sends us no usage data unless you turn it on. Three anonymous channels ar
     },
     'telemetry.linkAnalyticsToAccount': {
       description:
-        "When you link this computer to a DorkOS account, also tie this install's usage data to that account. Takes effect at the next link. A separate opt-in, set by the checkbox in the account-link flow.",
+        "When you link this computer to a DorkOS account, also tie this install's usage data to that account. Takes effect at the next link. Today a separate opt-in, set by the checkbox in the account-link flow.",
       type: 'boolean',
       default: 'false',
     },
@@ -1501,6 +1513,12 @@ DorkOS sends us no usage data unless you turn it on. Three anonymous channels ar
       description:
         'The DorkOS version whose consent notice this install last saw, or null if never prompted. Used internally to decide when to ask again after a data-policy change. Set by the consent surfaces.',
       type: 'string | null',
+      default: 'null',
+    },
+    'telemetry.channelNotice': {
+      description:
+        'A record that DorkOS showed the sharing notice for the builds it publishes, or null. DorkOS writes it itself; you cannot set it. It does nothing today.',
+      type: 'object | null',
       default: 'null',
     },
   }}

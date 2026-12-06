@@ -18,8 +18,8 @@
 import type { Context, Hono } from 'hono';
 import { TrustedSourceRequestSchema } from '@dorkos/shared/extension-approval-schemas';
 import type { ExtensionManager } from '../services/extensions/extension-manager.js';
-import type { ActivityService } from '../services/activity/activity-service.js';
-import { readActivityActor } from '../services/activity/activity-actor.js';
+import type { ActivityService } from '../services/record/activity/activity-service.js';
+import { readActivityActor } from '../services/record/activity/activity-actor.js';
 import { normalizeTrustedSource } from '../services/marketplace/lib/trusted-source.js';
 import { logger } from '../lib/logger.js';
 import { configManager } from '../services/core/config-manager.js';

@@ -845,7 +845,7 @@ test('the P0 deep-review list names the identity paths, and only security paths'
     'packages/shared/src/permissions/levels.ts',
     // On the main list only: a security path, but not a deep one.
     'apps/server/src/services/workspace/hooks.ts',
-    'apps/server/src/services/audit/account-ids.ts',
+    'apps/server/src/services/record/audit/account-ids.ts',
     'apps/server/src/lib/git-safety.test-helpers.ts',
     'apps/server/src/services/core/runtime-registry-cache.ts',
     '.github/workflows/security-gate.yml',
@@ -889,6 +889,27 @@ test('installed package commands, and the person scope that lists them where it 
   }
 });
 
+test('the per-build telemetry default and its build stamp are security paths (DOR-4999)', () => {
+  for (const filename of [
+    'packages/shared/src/telemetry-consent.ts',
+    'packages/shared/src/telemetry-region.ts',
+    'apps/server/src/lib/distribution/build-stamp.ts',
+    'apps/server/src/lib/distribution/channel-default.ts',
+    'apps/server/src/services/core/operator/config-write.ts',
+    'apps/server/src/services/core/operator/config-write-policy.ts',
+    'packages/cli/scripts/build-stamp.ts',
+  ]) {
+    assert.ok(touchesSecurity([{ filename }], pattern), filename);
+  }
+  for (const filename of [
+    'packages/shared/src/telemetry-events.ts',
+    'apps/server/src/lib/distribution-notes.md',
+    'packages/cli/scripts/build.ts',
+  ]) {
+    assert.equal(touchesSecurity([{ filename }], pattern), false, filename);
+  }
+});
+
 test("Security's 07:13 paths are security paths, and their look-alikes are not", () => {
   for (const filename of [
     'packages/db/drizzle/0000_magenta_gladiator.sql',
@@ -901,7 +922,7 @@ test("Security's 07:13 paths are security paths, and their look-alikes are not",
     'apps/server/src/services/workspace/hooks.ts',
     'apps/server/src/services/workspace/room-session-place.ts',
     'apps/server/src/services/relay/agent-tools/binding-tools.ts',
-    'apps/server/src/services/audit/account-ids.ts',
+    'apps/server/src/services/record/audit/account-ids.ts',
     'apps/server/src/services/heartbeats/beat-chat.ts',
     'apps/server/src/services/session/fleet/auto-handoff.ts',
   ]) {

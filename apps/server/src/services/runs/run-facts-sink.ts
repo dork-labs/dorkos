@@ -36,12 +36,8 @@ import type {
 } from '../session/turn-port/index.js';
 import { logger } from '../../lib/logger.js';
 import type { TurnNotices } from './effects/turn-notices.js';
-import {
-  isUniqueViolation,
-  type RunEndingDetail,
-  type RunStore,
-  type TurnRun,
-} from './run-store.js';
+import { withdrawExtensionStart } from './run-stops.js';
+import { isUniqueViolation, type RunStore, type TurnRun } from './run-store.js';
 
 /** What the sink needs of the turn port's hand-overs (`effects/start-turns.ts`). */
 export interface HandedStarts {
@@ -84,7 +80,8 @@ export interface HandedStarts {
  * @param why - What ended it.
  * @param detail - What else to keep in `ending_detail`.
  */
-function cancelRun(store: RunStore, run: TurnRun, why: string, detail: RunEndingDetail = {}): void {
+function cancelRun(store: RunStore, run: TurnRun, why: string, detail?: TurnRun['endingDetail']) {
+  if (withdrawExtensionStart(store, run, { why, detail }) !== undefined) return;
   store.move(run, 'cancelled', {
     ownerEpoch: null,
     leaseUntil: null,
@@ -493,9 +490,8 @@ function dispatcherFeed(
 function rowLeaving(store: RunStore, queueMessageId: string, why: QueueRowExit): void {
   const run = store.findByQueueMessage(queueMessageId);
   if (!run) return;
-  if (run.status === 'queued') {
-    cancelRun(store, run, why, why === 'outcome_unknown' ? { outcomeUnknown: true } : {});
-  } else if (run.status === 'starting' && (why === 'cancelled' || why === 'outcome_unknown')) {
+  const interrupted = why === 'cancelled' || why === 'outcome_unknown';
+  if (run.status === 'queued' || (run.status === 'starting' && interrupted)) {
     cancelRun(store, run, why, why === 'outcome_unknown' ? { outcomeUnknown: true } : {});
   } else if (why === 'outcome_unknown') {
     outcomeUnknownAfterStart(store, run);

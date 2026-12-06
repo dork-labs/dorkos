@@ -45,7 +45,7 @@ function mount(route: 'local' | 'tunnel' = 'local', answerNeedsStepUp = route !=
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(configKeys.current(), {
     callerRoute: route,
-    approvalAnswerContext: { answerNeedsStepUp, onWifi: false },
+    approvalAnswerContext: { answerNeedsStepUp, onNetwork: false },
   });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <TransportProvider transport={transport}>

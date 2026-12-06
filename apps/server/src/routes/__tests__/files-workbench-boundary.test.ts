@@ -140,7 +140,7 @@ describe('Workbench file routes — real boundary + symlink escapes', () => {
   it('POST copy with a target through a symlinked parent cannot escape cwd (403)', async () => {
     await fs.writeFile(path.join(cwd, 'src.txt'), 'x\n');
     const res = await request(testServer)
-      .post('/api/files/copy')
+      .post('/api/files/copies')
       .send({ cwd, from: 'src.txt', to: 'link/pwned.txt' });
     expect(res.status).toBe(403);
     expect(res.body.code).toBe('outside_boundary');
@@ -152,7 +152,7 @@ describe('Workbench file routes — real boundary + symlink escapes', () => {
   it('POST copy with a ../ source cannot read outside cwd (403)', async () => {
     await fs.writeFile(path.join(outside, 'secret.txt'), 'top secret\n');
     const res = await request(testServer)
-      .post('/api/files/copy')
+      .post('/api/files/copies')
       .send({ cwd, from: '../outside/secret.txt', to: 'stolen.txt' });
     expect(res.status).toBe(403);
     expect(res.body.code).toBe('outside_boundary');

@@ -24,6 +24,7 @@ import {
   resolveBlockedAreasFor,
 } from '../../shared/permission-tool-filter.js';
 import { OPENCODE_DORKOS_TOOL_PREFIX } from '../../../core/tool-names/tool-names.js';
+import { renderAgentToolGuidance } from '../../shared/tools/agent-tool-guidance.js';
 import { joinFitted, type ContextPart } from '../../../session/context-window/context-fit.js';
 import { renderSkippedSkillLines } from './skipped-skills.js';
 
@@ -77,21 +78,19 @@ export async function buildOpenCodeTurnContext(
  * @param roomTurn - Whether this turn answers a room.
  * @param source - Where the facts are read from; only the context viewer
  *   passes one (`shared/source/agent-context-source.ts`).
+ * @param offeredAgentTools - The DorkOS tools listed by this turn's DorkOS entry.
  */
 export async function buildOpenCodeTurnParts(
   cwd: string,
   dorkosApplied: boolean,
   agentPath: AgentHome | undefined,
   roomTurn = false,
-  source?: AgentContextSource
+  source?: AgentContextSource,
+  offeredAgentTools?: ReadonlySet<string>
 ): Promise<ContextPart[]> {
-  const append = await buildAgentContextAppend(
-    agentPath,
-    cwd,
-    source,
-    false,
-    openCodeHomeSkillsBlock
-  );
+  const append = await buildAgentContextAppend(agentPath, cwd, source, {
+    homeSkills: openCodeHomeSkillsBlock,
+  });
   // Package skills DorkOS left out so they could not replace a skill with the
   // same name (DOR-4387). Carried whether or not the DorkOS tools are here: it
   // is about what is in the skill folders, not about DorkOS.
@@ -106,12 +105,14 @@ export async function buildOpenCodeTurnParts(
   // Read at the ANCHORED agent (DOR-2091): a room worktree reads as its agent,
   // and a refused turn as nobody — never the directory's own agent.
   const blocked = renderBlockedAreaLines(await resolveBlockedAreasFor(agentPath));
+  const toolGuidance = renderAgentToolGuidance('opencode', offeredAgentTools);
   return [
     ...neutral,
     {
       block: roomTurn ? null : 'room_tools',
       text: buildRoomToolsBlock(OPENCODE_DORKOS_TOOL_PREFIX),
     },
+    ...(toolGuidance ? [{ block: null, text: toolGuidance }] : []),
     ...(blocked ? [{ block: null, text: blocked }] : []),
   ];
 }

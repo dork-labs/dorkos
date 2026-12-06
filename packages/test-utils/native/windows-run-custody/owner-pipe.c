@@ -78,15 +78,7 @@ static BOOL valid_scope_id(LPCWSTR scope_id) {
   return scope_id[32] == L'\0';
 }
 
-HANDLE dorkos_create_owner_pipe(LPCWSTR scope_id, DorkosOwnerRole role) {
-  WCHAR name[96];
-  if (!valid_scope_id(scope_id) || (role != DORKOS_MAIN_OWNER && role != DORKOS_SCOPE_OWNER) ||
-      FAILED(StringCchPrintfW(name, ARRAYSIZE(name), L"\\\\.\\pipe\\dorkos-run-custody-%ls-%ls",
-                              scope_id, role == DORKOS_MAIN_OWNER ? L"main" : L"scope"))) {
-    SetLastError(ERROR_INVALID_PARAMETER);
-    return INVALID_HANDLE_VALUE;
-  }
-
+static HANDLE create_private_pipe(LPCWSTR name) {
   OwnerIdentity guardian = {0};
   HANDLE pipe = INVALID_HANDLE_VALUE;
   DWORD error = ERROR_SUCCESS;
@@ -124,6 +116,27 @@ cleanup:
   release_identity(guardian);
   if (pipe == INVALID_HANDLE_VALUE) SetLastError(error);
   return pipe;
+}
+HANDLE dorkos_create_owner_pipe(LPCWSTR scope_id, DorkosOwnerRole role) {
+  WCHAR name[96];
+  if (!valid_scope_id(scope_id) || (role != DORKOS_MAIN_OWNER && role != DORKOS_SCOPE_OWNER) ||
+      FAILED(StringCchPrintfW(name, ARRAYSIZE(name), L"\\\\.\\pipe\\dorkos-run-custody-%ls-%ls",
+                              scope_id, role == DORKOS_MAIN_OWNER ? L"main" : L"scope"))) {
+    SetLastError(ERROR_INVALID_PARAMETER);
+    return INVALID_HANDLE_VALUE;
+  }
+
+  return create_private_pipe(name);
+}
+
+HANDLE dorkos_create_docker_pipe(LPCWSTR scope_id) {
+  WCHAR name[96];
+  if (!valid_scope_id(scope_id) ||
+      FAILED(StringCchPrintfW(name, ARRAYSIZE(name), L"\\\\.\\pipe\\dorkos-eval-%ls", scope_id))) {
+    SetLastError(ERROR_INVALID_PARAMETER);
+    return INVALID_HANDLE_VALUE;
+  }
+  return create_private_pipe(name);
 }
 
 BOOL dorkos_check_owner_pipe_identity(HANDLE pipe) {

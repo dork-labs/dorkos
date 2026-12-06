@@ -14,7 +14,7 @@
 # completed one — was never measured at all, because there were no retries to
 # measure.
 #
-# .github/workflows/merge-tail.yml asks again, and this script is the decision.
+# .github/workflows/review-redispatch.yml asks again, and this script is the decision.
 # It is a separate script with fixtures, like the arming decision beside it, for
 # the same reason: the expensive mistake is not a crash but a wrong RETRY, and a
 # wrong RETRY is invisible. It spends the operator's Claude subscription — the
@@ -200,6 +200,7 @@ verdict=$(jq -r \
   def runs: [all_runs[]
              | select(((.conclusion // "") | ascii_downcase)
                       | (. == "skipped" or . == "cancelled") | not)];
+  def newest_attempt: (runs | max_by(.updated_at // ""));
   def parse_time: (try (. | fromdateiso8601) catch null);
   def now_t: ((.now // "") | parse_time);
   # The newest completed run decides when the clock started. `null` propagates
@@ -260,13 +261,23 @@ verdict=$(jq -r \
   elif ((review_buckets) | length) == 0               then "SKIP no-review-check"
   elif ((review_buckets) | any(. == "pass"))          then "SKIP review-green"
   elif ((review_buckets) | any(. == "pending"))       then "SKIP review-in-flight"
-  elif ((review_buckets) | any(. == "fail") | not)    then "SKIP review-not-failed"
+  elif ((review_buckets) | any(. == "fail" or . == "skipping") | not)
+                                                      then "SKIP review-not-failed"
 
   # An unfinished run on this SHA means a review is already happening; the check
   # bucket can lag behind it by a minute or two.
   elif (all_runs | any((.status // "") != "completed")) then "SKIP run-in-flight"
 
   elif (runs | length) == 0                           then "SKIP no-runs"
+
+  # gh pr checks can expose only a later skipped label check. The real attempts
+  # above ignore that noise; only a genuine completed failure may recover it.
+  # A newer successful attempt also wins over a stale red check.
+  elif ((newest_attempt.conclusion // "") | ascii_downcase) == "success"
+                                                      then "SKIP review-green"
+  elif ((review_buckets) | any(. == "fail") | not)
+       and (((newest_attempt.conclusion // "") | ascii_downcase) != "failure"
+            or newest_attempt.status != "completed") then "SKIP review-not-failed"
 
   # Time has to be readable before anything below can weigh it, so this moved
   # above the ceiling: every remaining arm is a comparison against the clock.

@@ -84,7 +84,7 @@ describe.skipIf(!codexVendoredRg())('a render of the macOS profile (DOR-4358)', 
     fs.rmSync(root, { recursive: true, force: true });
   });
 
-  it('writes the line for a .env made in the chat’s folder between two renders', () => {
+  it('writes the line for a .env made in the chat’s folder between two renders', async () => {
     const project = path.join(root, 'project');
     fs.mkdirSync(project);
     const roots = {
@@ -98,11 +98,11 @@ describe.skipIf(!codexVendoredRg())('a render of the macOS profile (DOR-4358)', 
     Object.defineProperty(process, 'platform', { value: 'darwin' });
     const render = () =>
       codexProtectedConfig(project, { roots, writable: [] }, {}, undefined, 'chat-1');
-    render();
-    render();
+    await render();
+    await render();
     expect(lines).toEqual([]);
     fs.writeFileSync(path.join(project, '.env'), 'made-up');
-    render();
+    await render();
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatchObject({ sessionId: 'chat-1', files: [`${project}/.env`] });
     expect(JSON.stringify(lines[0])).not.toContain('made-up');
