@@ -117,7 +117,7 @@ export function InboxBell() {
     extensionDecisions,
     pausedConnections,
     browserHandoffId,
-    securityUpdates,
+    securityUpdates = [],
     items: waitingItems,
     isError,
     retry,

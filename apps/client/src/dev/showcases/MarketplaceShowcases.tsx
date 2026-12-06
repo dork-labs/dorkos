@@ -17,6 +17,10 @@ import { ShowcaseLabel } from '../ShowcaseLabel';
 import { ShowcaseDemo } from '../ShowcaseDemo';
 import { IsolatedQueryProvider } from './marketplace-query-provider';
 import {
+  InstalledSecurityFixesShowcase,
+  SecurityUpdateListShowcase,
+} from './MarketplaceSecurityShowcases';
+import {
   InstalledPackagesViewShowcase,
   ConfirmUpdatesDialogShowcase,
   KeepFilesDialogShowcase,
@@ -568,6 +572,8 @@ export function MarketplaceShowcases() {
       <InstallConfirmationDialogShowcase />
       <PermissionPreviewSectionShowcase />
       <InstalledPackagesViewShowcase />
+      <InstalledSecurityFixesShowcase />
+      <SecurityUpdateListShowcase />
       <ConfirmUpdatesDialogShowcase />
       <KeepFilesDialogShowcase />
       <DevLinkShowcase />
