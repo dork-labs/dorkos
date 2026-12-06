@@ -2,8 +2,9 @@
  * Anonymous daily heartbeat reporter (DOR-293; Tier 1 per ADR
  * 260713-143958, opt-in since ADR 260727-182651).
  *
- * Sends one small, anonymous JSON ping to dorkos.ai roughly once a day so the
- * project can count "known daily-active instances". It is a Tier 1 opt-in
+ * Sends one small, anonymous JSON ping roughly once a day, through the
+ * telemetry dispatcher (`services/telemetry/sink`), so the project can count
+ * "known daily-active instances". It is a Tier 1 opt-in
  * channel: `config.telemetry.heartbeat` defaults to `false`, and the caller must
  * still fold in the notice-before-first-send gate (`hasTier1SendGate`) so a
  * never-answered install sends nothing until its first-run notice has been
@@ -26,16 +27,14 @@
  * @module services/telemetry/reporters/heartbeat-reporter
  */
 
-import { siteUrl } from '@dorkos/shared/links';
 import type { HeartbeatCounts, HeartbeatPayload } from '@dorkos/shared/telemetry-payloads';
 import { checkTelemetryPayload, formatTelemetryDrop } from '@dorkos/shared/telemetry-registry';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { getOrCreateInstanceId } from '../../../lib/instance-id.js';
 import { logger } from '../../../lib/logger.js';
-
-/** Where the daily heartbeat is delivered. */
-export const HEARTBEAT_ENDPOINT = siteUrl('/api/telemetry/heartbeat');
+import { deliverTelemetry } from '../sink/telemetry-dispatch.js';
+import type { DeliverTelemetry } from '../sink/telemetry-kinds.js';
 
 /** Minimum gap between heartbeats: one day in milliseconds. */
 export const HEARTBEAT_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -105,19 +104,20 @@ export function isHeartbeatDue(lastSentMs: number | null, nowMs: number): boolea
 }
 
 /**
- * POST a heartbeat payload to the endpoint. Errors are swallowed — telemetry
- * must never surface to the user or destabilize the server. A payload that
- * fails the telemetry registry's check is dropped and counted, never sent; in
- * debug mode the failing field paths (never values) are printed (DOR-5001).
- *
- * In debug mode (`DORKOS_TELEMETRY_DEBUG`), the exact payload is written to
- * stderr and the network call is skipped, so a power user can audit the wire
- * format for themselves.
+ * Hand a heartbeat payload to the dispatcher, which checks it again and sends
+ * it, or prints it in debug mode. A payload that fails the telemetry
+ * registry's check is dropped and counted, never sent; in debug mode the
+ * failing field paths (never values) are printed (DOR-5001). Never throws.
  *
  * @param payload - The anonymous payload to send.
- * @param debug - When true, print the payload to stderr instead of sending it.
+ * @param debug - When true, print the failing field paths of a dropped payload.
+ * @param deliver - Where it goes; the dispatcher by default.
  */
-export async function sendHeartbeat(payload: HeartbeatPayload, debug = false): Promise<void> {
+export async function sendHeartbeat(
+  payload: HeartbeatPayload,
+  debug = false,
+  deliver: DeliverTelemetry = deliverTelemetry
+): Promise<void> {
   const printDrop = (paths: string[]): void => {
     process.stderr.write(
       `[Telemetry] DORKOS_TELEMETRY_DEBUG: ${formatTelemetryDrop('heartbeat_sent', paths)}\n`
@@ -125,19 +125,8 @@ export async function sendHeartbeat(payload: HeartbeatPayload, debug = false): P
   };
   const checked = checkTelemetryPayload('heartbeat_sent', payload, debug ? printDrop : undefined);
   if (!checked) return;
-  if (debug) {
-    process.stderr.write(
-      `[Telemetry] DORKOS_TELEMETRY_DEBUG: heartbeat NOT sent. Would POST to ${HEARTBEAT_ENDPOINT}:\n` +
-        `${JSON.stringify(checked, null, 2)}\n`
-    );
-    return;
-  }
   try {
-    await fetch(HEARTBEAT_ENDPOINT, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(checked),
-    });
+    await deliver('heartbeat', [checked]);
   } catch {
     // Telemetry must never fail user operations.
   }
@@ -183,11 +172,13 @@ export interface HeartbeatOptions {
    */
   isConsentLive: () => boolean;
   /**
-   * Debug mode (`DORKOS_TELEMETRY_DEBUG`): print the exact payload to stderr
-   * instead of sending it, and do not persist the last-sent marker so it can be
-   * re-inspected on every start.
+   * Debug mode (`DORKOS_TELEMETRY_DEBUG`): build the payload on every start
+   * (the dispatcher prints it instead of sending it), and do not persist the
+   * last-sent marker so it can be re-inspected on every start.
    */
   debug: boolean;
+  /** Where the heartbeat goes (tests). Defaults to the dispatcher. */
+  deliver?: DeliverTelemetry;
   /** Resolved dorkHome path (for the instance id and last-sent marker). */
   dorkHome: string;
   /** Current DorkOS version. */
@@ -249,7 +240,7 @@ export async function maybeSendHeartbeat(options: HeartbeatOptions): Promise<boo
     counts,
   });
 
-  await sendHeartbeat(payload, options.debug);
+  await sendHeartbeat(payload, options.debug, options.deliver);
   // Don't advance the cadence marker in debug mode — the payload was printed,
   // not sent, so a real send is still due.
   if (!options.debug) {

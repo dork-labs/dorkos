@@ -26,6 +26,7 @@ import {
   reportUsageEvent,
   shutdownUsageReporter,
 } from '../usage-reporter.js';
+import { createTelemetryDispatch } from '../../sink/telemetry-dispatch.js';
 
 /**
  * Every key path in a JSON value, sorted: `counts.agents`, `events[].properties.os`.
@@ -94,10 +95,14 @@ describe('consent preview examples match the real senders', () => {
     registerUsageReporter({
       enabled: true,
       isConsentLive: () => true,
-      debug: false,
       dorkHome,
       dorkosVersion: '9.9.9',
-      fetchImpl: fetchImpl as unknown as typeof fetch,
+      // The real dispatcher and the DorkOS wire format, with only `fetch` faked.
+      deliver: createTelemetryDispatch({
+        readEnv: () => ({}),
+        readConsent: () => true,
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      }),
     });
     const [example] = USAGE_PAYLOAD_EXAMPLE.events;
     expect(example?.event).toBe('app_started');

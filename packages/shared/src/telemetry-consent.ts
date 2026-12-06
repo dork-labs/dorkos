@@ -335,14 +335,19 @@ export interface ChannelDefaultFacts {
   readonly stamps: readonly string[];
   /** Whether the server's own locale or time zone needs the choice (`telemetry-region`). */
   readonly serverNeedsChoice: boolean;
+  /**
+   * Whether the operator turned the default off (`DORKOS_TELEMETRY_DEFAULT=off`
+   * on the server). When true the default is `off` on any build.
+   */
+  readonly operatorDefaultOff?: boolean;
 }
 
 /**
  * The per-build default for one server:
  *
- * - `off`: the switch is off, or no stamp agrees with the install kind (a
- *   source build, a local pack or image, a fork, `dev`, `unknown`, a
- *   mismatch). Nothing changes from today. `DORKOS_DISTRIBUTION` alone never
+ * - `off`: the switch is off, the operator turned the default off, or no
+ *   stamp agrees with the install kind (a source build, a local pack or image,
+ *   a fork, `dev`, `unknown`, a mismatch). Nothing changes from today. `DORKOS_DISTRIBUTION` alone never
  *   gets past this: it sets the kind, never a stamp.
  * - `choice`: an official build whose server is in, or may be in, a gated
  *   region. The card is a real choice and nothing sends until a person says yes.
@@ -364,7 +369,7 @@ export function resolveChannelDefault(
   facts: ChannelDefaultFacts | undefined | null,
   active: boolean = CHANNEL_DEFAULTS_ACTIVE
 ): ChannelDefault {
-  if (facts == null || !active) return 'off';
+  if (facts == null || !active || facts.operatorDefaultOff === true) return 'off';
   const needed = Object.hasOwn(STAMP_FOR_INSTALL_KIND, facts.installKind)
     ? STAMP_FOR_INSTALL_KIND[facts.installKind]
     : undefined;

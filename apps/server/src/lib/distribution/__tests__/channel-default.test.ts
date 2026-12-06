@@ -1,7 +1,11 @@
-import { describe, expect, it } from 'vitest';
-import { regionNeedsChoice } from '@dorkos/shared/telemetry-consent';
+import { describe, expect, it, vi } from 'vitest';
+import { regionNeedsChoice, resolveChannelDefault } from '@dorkos/shared/telemetry-consent';
 
-import { effectiveTelemetryHere, serverRegionSignals } from '../channel-default.js';
+import {
+  effectiveTelemetryHere,
+  readOperatorDefaultOff,
+  serverRegionSignals,
+} from '../channel-default.js';
 
 const NONE = {
   LC_ALL: undefined,
@@ -56,5 +60,28 @@ describe('effectiveTelemetryHere', () => {
       const shown = effectiveTelemetryHere(unanswered, { channelDefault: 'inform', env });
       expect(shown.channelDefault, JSON.stringify(env)).toBe('off');
     }
+  });
+});
+
+describe('readOperatorDefaultOff (DORKOS_TELEMETRY_DEFAULT)', () => {
+  /** An official npm build outside the gated regions, with the switch on as only a test may. */
+  const official = { installKind: 'npm', stamps: ['npm'], serverNeedsChoice: false };
+
+  it('turns the default off on an official build when set to off', () => {
+    for (const raw of ['off', ' OFF ']) {
+      const operatorDefaultOff = readOperatorDefaultOff(raw, () => {});
+      expect(resolveChannelDefault({ ...official, operatorDefaultOff }, true), raw).toBe('off');
+    }
+  });
+
+  it('ignores any other value, with a warning, and leaves the default as it was', () => {
+    const warn = vi.fn();
+    for (const raw of ['on', 'inform', 'false']) {
+      const operatorDefaultOff = readOperatorDefaultOff(raw, warn);
+      expect(resolveChannelDefault({ ...official, operatorDefaultOff }, true), raw).toBe('inform');
+    }
+    expect(warn).toHaveBeenCalledTimes(3);
+    expect(readOperatorDefaultOff(undefined, warn)).toBe(false);
+    expect(warn).toHaveBeenCalledTimes(3);
   });
 });

@@ -1,12 +1,12 @@
 /**
  * Tests for the anonymous feature-usage reporter (DOR-315).
  *
- * Covers the consent gate (`enabled: false` → zero network; the call site folds
- * channel flag + env kill switch + the captured Tier 1 notice gate into that one
- * boolean — see `decideTier1Boot`), debug mode, the batch-and-flush behavior,
- * graceful-shutdown flush, and a no-PII assertion on the exact wire body.
- * `getOrCreateInstanceId` is mocked so no disk is touched; `fetch` is injected
- * so the payload is captured.
+ * Covers the consent gate (`enabled: false` → nothing handed on; the call site
+ * folds channel flag + env kill switch + the captured Tier 1 notice gate into
+ * that one boolean — see `decideTier1Boot`), the batch-and-flush behavior,
+ * graceful-shutdown flush, and a no-PII assertion on the exact batch.
+ * `getOrCreateInstanceId` is mocked so no disk is touched; a dispatcher double
+ * captures what is handed on (the dispatcher has its own tests).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -23,30 +23,28 @@ import {
   reportUsageEvent,
   flushUsageEvents,
   shutdownUsageReporter,
-  USAGE_ENDPOINT,
 } from '../usage-reporter.js';
+import type { DeliverTelemetry } from '../../sink/telemetry-kinds.js';
 
 const INSTANCE_ID = '7c6d2b9a-9f44-4f3a-bf67-3f3aa6bbf7c4';
 const DORK_HOME = '/tmp/test-dork-home-usage';
 const VERSION = '9.9.9-usage-test';
 
-let fetchMock: ReturnType<typeof vi.fn>;
+let deliver: ReturnType<typeof vi.fn<DeliverTelemetry>>;
 
 function baseOptions(overrides: Record<string, unknown> = {}) {
   return {
     enabled: true,
     isConsentLive: () => true,
-    debug: false,
     dorkHome: DORK_HOME,
     dorkosVersion: VERSION,
-    endpoint: USAGE_ENDPOINT,
-    fetchImpl: fetchMock as unknown as typeof fetch,
+    deliver,
     ...overrides,
   };
 }
 
 beforeEach(() => {
-  fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+  deliver = vi.fn<DeliverTelemetry>().mockResolvedValue(undefined);
   mockGetOrCreateInstanceId.mockResolvedValue(INSTANCE_ID);
 });
 
@@ -63,7 +61,7 @@ describe('usage reporter gating', () => {
       properties: { os: 'linux-x64', runtimesConfigured: 1 },
     });
     await flushUsageEvents();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(deliver).not.toHaveBeenCalled();
   });
 
   it('reportUsageEvent is a no-op before registration', async () => {
@@ -71,17 +69,7 @@ describe('usage reporter gating', () => {
     registerUsageReporter(baseOptions());
     await flushUsageEvents();
     // Nothing was queued before registration, so no batch is sent.
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it('debug mode prints to stderr and sends nothing', async () => {
-    const stderrSpy = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-    registerUsageReporter(baseOptions({ debug: true }));
-    reportUsageEvent({ event: 'session_created', properties: { runtime: 'claude-code' } });
-    await flushUsageEvents();
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(stderrSpy).toHaveBeenCalledWith(expect.stringContaining('DORKOS_TELEMETRY_DEBUG'));
-    stderrSpy.mockRestore();
+    expect(deliver).not.toHaveBeenCalled();
   });
 });
 
@@ -96,21 +84,21 @@ describe('batch + flush behavior', () => {
 
     await flushUsageEvents();
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe(USAGE_ENDPOINT);
-    const body = JSON.parse(init.body as string) as {
-      events: Array<{ event: string; distinctId: string; dorkosVersion: string }>;
-    };
-    expect(body.events).toHaveLength(2);
-    expect(body.events[0].distinctId).toBe(INSTANCE_ID);
-    expect(body.events[0].dorkosVersion).toBe(VERSION);
+    expect(deliver).toHaveBeenCalledTimes(1);
+    const [kind, events] = deliver.mock.calls[0] as [
+      string,
+      Array<{ event: string; distinctId: string; dorkosVersion: string }>,
+    ];
+    expect(kind).toBe('events');
+    expect(events).toHaveLength(2);
+    expect(events[0].distinctId).toBe(INSTANCE_ID);
+    expect(events[0].dorkosVersion).toBe(VERSION);
   });
 
   it('flush is a no-op when the queue is empty', async () => {
     registerUsageReporter(baseOptions());
     await flushUsageEvents();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(deliver).not.toHaveBeenCalled();
   });
 
   it('drops a malformed event rather than sending it', async () => {
@@ -121,11 +109,11 @@ describe('batch + flush behavior', () => {
       properties: { runtime: 'codex', secret: '/Users/kai' },
     } as unknown as Parameters<typeof reportUsageEvent>[0]);
     await flushUsageEvents();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(deliver).not.toHaveBeenCalled();
   });
 
-  it('swallows a fetch rejection without throwing', async () => {
-    fetchMock.mockRejectedValueOnce(new Error('network down'));
+  it('swallows a delivery rejection without throwing', async () => {
+    deliver.mockRejectedValueOnce(new Error('network down'));
     registerUsageReporter(baseOptions());
     reportUsageEvent({ event: 'session_created', properties: { runtime: 'codex' } });
     await expect(flushUsageEvents()).resolves.toBeUndefined();
@@ -135,10 +123,10 @@ describe('batch + flush behavior', () => {
     registerUsageReporter(baseOptions());
     reportUsageEvent({ event: 'session_created', properties: { runtime: 'opencode' } });
     await shutdownUsageReporter();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(deliver).toHaveBeenCalledTimes(1);
     // A second shutdown is a no-op.
     await shutdownUsageReporter();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(deliver).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -155,8 +143,7 @@ describe('person profiles (DOR-4989)', () => {
     reportUsageEvent({ event: 'first_run_completed', properties: {} });
     reportUsageEvent({ event: 'instance_active', properties: {} });
     await flushUsageEvents();
-    const [, init] = fetchMock.mock.calls.at(-1) as [string, RequestInit];
-    return (JSON.parse(init.body as string) as { events: SentEvent[] }).events;
+    return deliver.mock.calls.at(-1)![1] as SentEvent[];
   }
 
   it('marks every usage event anonymous when the install is not linked to an account', async () => {
@@ -208,8 +195,7 @@ describe('privacy — no PII on the wire', () => {
     reportUsageEvent({ event: 'session_created', properties: { runtime: 'claude-code' } });
     await flushUsageEvents();
 
-    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    const bodyStr = init.body as string;
+    const bodyStr = JSON.stringify(deliver.mock.calls[0][1]);
     for (const forbidden of ['cwd', 'path', 'prompt', 'email', 'hostname', 'username', 'token']) {
       expect(bodyStr).not.toContain(`"${forbidden}"`);
     }

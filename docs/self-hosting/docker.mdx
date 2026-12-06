@@ -137,8 +137,36 @@ Pass environment variables with `-e` or an env file. DorkOS reads the same varia
         'Ports to use when showing one of your dev servers in the canvas, as a range like 4243-4252. Publish the same range so previews are reachable (see below).',
       default: 'unset (a free port is picked at random)',
     },
+    DORKOS_TELEMETRY_SINK: {
+      type: 'string',
+      description:
+        'Where usage data goes once someone turns it on: dorkos (dorkos.ai), posthog (your own PostHog), or none. See Usage data from a container below.',
+      default: "'dorkos'",
+    },
+    DORKOS_TELEMETRY_DEFAULT: {
+      type: 'string',
+      description:
+        'Set to off to keep every usage data channel waiting for a person to say yes, whatever default the image ships with.',
+      default: 'unset',
+    },
   }}
 />
+
+### Usage data from a container
+
+Usage data stays off until someone turns it on. To keep a container quiet whatever its settings say, add `-e DO_NOT_TRACK=1`. To keep the data but send it to your own PostHog instead of dorkos.ai, set three variables:
+
+```bash
+docker run -d --name dorkos \
+  -p 4242:4242 \
+  -e DORKOS_TELEMETRY_SINK=posthog \
+  -e DORKOS_POSTHOG_HOST=https://eu.i.posthog.com \
+  -e DORKOS_POSTHOG_KEY=your-project-key \
+  -v dorkos-data:/home/node/.dork \
+  ghcr.io/dork-labs/dorkos:latest
+```
+
+`DORKOS_TELEMETRY_SINK=none` sends it nowhere. With any sink other than `dorkos`, crash reports from a `dorkos` command run on its own are not sent at all. `DORKOS_TELEMETRY_DEFAULT=off` keeps every channel off until a person turns it on, even after the builds we publish start sharing by default. [Telemetry](/docs/self-hosting/telemetry#send-it-to-your-own-posthog-or-nowhere) has the details.
 
 ### Seeing your dev servers in the canvas
 
