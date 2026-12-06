@@ -24,7 +24,11 @@ export const MEDIA_CAPABILITIES: readonly RuntimeCapability[] = [
         reason:
           'In an [offline Linux ARM64 test](../../apps/e2e/codex-native/image-input.ts), the uploaded PNG reached a scripted local model with its original pixels. Delivery to a live model remains unverified.',
       },
-      opencode: IMAGE_INPUT_UNVERIFIED,
+      opencode: {
+        status: 'partial',
+        reason:
+          'In an [offline Linux x64 test](../../apps/e2e/opencode-native/image-input.ts), OpenCode read the uploaded PNG from its saved path and sent the original pixels to a scripted local model. Live models and other image formats remain unverified.',
+      },
       doe: { status: 'not-supported', reason: 'Images cannot be attached to Doe messages yet.' },
       'test-mode': { status: 'n/a', reason: 'Test mode has no backend to receive images.' },
     },

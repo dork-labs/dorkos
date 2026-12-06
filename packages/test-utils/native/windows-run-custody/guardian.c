@@ -1,9 +1,13 @@
 #include "guardian-io.h"
+#include "guardian-bridge.h"
+#include "docker-relay.h"
+#include <strsafe.h>
 #include "guardian-lifetime.h"
 #include "owner-pipe.h"
 
 #include <io.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
 
@@ -31,6 +35,8 @@ typedef struct {
   DWORD bytes;
   DWORD startup_ms;
   DWORD stdio_mask;
+  BOOL bridge;
+  HANDLE relay;
   LPCWSTR executable;
   LPCWSTR cwd;
   LPWSTR command;
@@ -49,6 +55,7 @@ typedef struct {
   OVERLAPPED operation;
   DWORD words[8];
   BOOL pending;
+  DorkosDockerRelay *relay;
 } Reporter;
 
 static DWORD read_word(const BYTE *bytes) {
@@ -69,6 +76,20 @@ static BOOL has_terminator(LPCWSTR value, DWORD size) {
   return value[size - 1] == L'\0';
 }
 
+/* A missing inherited descriptor is malformed input, not a CRT process abort. */
+static void bridge_invalid_descriptor(const wchar_t *expression, const wchar_t *function,
+                                      const wchar_t *file, unsigned int line, uintptr_t reserved) {
+  (void)expression; (void)function; (void)file; (void)line; (void)reserved;
+}
+
+static intptr_t bridge_relay_handle(void) {
+  _invalid_parameter_handler previous =
+    _set_thread_local_invalid_parameter_handler(bridge_invalid_descriptor);
+  intptr_t relay = _get_osfhandle(6);
+  _set_thread_local_invalid_parameter_handler(previous);
+  return relay;
+}
+
 static BOOL read_request(HANDLE input, ULONGLONG deadline, Request *request) {
   BYTE header[HEADER_BYTES];
   if (!dorkos_pipe_transfer(input, header, (DWORD)sizeof(header), FALSE, deadline, NULL))
@@ -79,12 +100,29 @@ static BOOL read_request(HANDLE input, ULONGLONG deadline, Request *request) {
   DWORD cwd = read_word(header + 16);
   DWORD command = read_word(header + 20);
   DWORD environment = read_word(header + 24);
-  if (memcmp(header, "DKG1", 4) != 0 || request->startup_ms == 0 ||
+  BOOL bridge = memcmp(header, "DKG2", 4) == 0;
+  if ((!bridge && memcmp(header, "DKG1", 4) != 0) || request->startup_ms == 0 ||
       request->startup_ms > MAX_START_MS || request->stdio_mask > 7 ||
       exe < 4 || exe > 32767 || cwd < 4 || cwd > 32767 || command < 2 || command > 32767 ||
       environment < 2 || environment > 131072) {
     SetLastError(ERROR_INVALID_DATA);
     return FALSE;
+  }
+
+  if (bridge) {
+    BYTE extension[8];
+    if (!dorkos_pipe_transfer(input, extension, sizeof(extension), FALSE, deadline, NULL))
+      return FALSE;
+    intptr_t relay = bridge_relay_handle();
+    int pipe = relay != -1 && relay != -2 && GetFileType((HANDLE)relay) == FILE_TYPE_PIPE;
+    DorkosBridgeAdmission admission = dorkos_guardian_bridge_admission(
+      read_word(extension), read_word(extension + 4), request->stdio_mask, pipe);
+    if (admission != DORKOS_BRIDGE_ADMITTED) {
+      SetLastError(ERROR_INVALID_DATA);
+      return FALSE;
+    }
+    request->bridge = TRUE;
+    request->relay = (HANDLE)relay;
   }
 
   request->bytes = BINDING_BYTES + (exe + cwd + command + environment) * (DWORD)sizeof(WCHAR);
@@ -146,6 +184,10 @@ static DWORD stop_result(StopRead *stop, BOOL requested) {
 
 static DWORD publish_spawn(const PROCESS_INFORMATION *process, void *context) {
   Reporter *reporter = context;
+  if (reporter->relay != NULL) {
+    DWORD error = dorkos_start_docker_relay(reporter->relay, process->hProcess);
+    if (error != ERROR_SUCCESS) return error;
+  }
   reporter->words[0] = REPORT_MAGIC;
   reporter->words[1] = SPAWNED;
   reporter->words[4] = process->dwProcessId;
@@ -212,6 +254,25 @@ static void close_owned_handle(HANDLE handle, DWORD *error) {
     *error = GetLastError();
 }
 
+static DWORD join_relay(void *context, ULONGLONG deadline) {
+  Reporter *reporter = context;
+  return dorkos_join_docker_relay(reporter->relay, deadline);
+}
+
+static BOOL bridge_command(const Request *request, LPCWSTR scope) {
+  LPCWSTR command = request->command;
+  size_t length = wcslen(request->executable);
+  BOOL quoted = command[0] == L'"';
+  if (quoted) command++;
+  if (wcsncmp(command, request->executable, length) != 0) return FALSE;
+  command += length;
+  if (quoted && *command++ != L'"') return FALSE;
+  WCHAR expected[160];
+  if (FAILED(StringCchPrintfW(expected, ARRAYSIZE(expected),
+      L" --host=npipe:////./pipe/dorkos-eval-%ls image pull --quiet -- ", scope))) return FALSE;
+  return wcsncmp(command, expected, wcslen(expected)) == 0 && command[wcslen(expected)] != L'\0';
+}
+
 static DWORD run_end(DorkosRunEnd end) {
   switch (end) {
     case DORKOS_RUN_COMPLETED: return COMPLETED;
@@ -245,6 +306,8 @@ int wmain(int argc, WCHAR **argv) {
   DWORD cleanup_error = ERROR_SUCCESS;
   DWORD flags = 0;
   DWORD exit_code = 0;
+  DorkosDockerRelay relay = {0};
+  BOOL relay_prepared = FALSE;
   ULONGLONG deadline;
 
   if (!read_request(input, started + START_BUDGET_MS, &request)) goto failed;
@@ -258,6 +321,12 @@ int wmain(int argc, WCHAR **argv) {
   for (size_t i = 0; i < sizeof(request.attempt.scope); ++i) {
     scope_name[i * 2] = hex[request.attempt.scope[i] >> 4];
     scope_name[i * 2 + 1] = hex[request.attempt.scope[i] & 15];
+  }
+  if (request.bridge) {
+    if (!bridge_command(&request, scope_name)) { SetLastError(ERROR_INVALID_DATA); goto failed; }
+    relay_prepared = TRUE;
+    if (!dorkos_prepare_docker_relay(&relay, scope_name, request.relay)) goto failed;
+    reporter.relay = &relay;
   }
   main_pipe = dorkos_create_owner_pipe(scope_name, DORKOS_MAIN_OWNER);
   if (main_pipe == INVALID_HANDLE_VALUE) goto failed;
@@ -287,7 +356,8 @@ int wmain(int argc, WCHAR **argv) {
   size_t used_bytes = (size_t)((BYTE *)request.command - (BYTE *)request.storage);
   SecureZeroMemory(request.command, request.bytes - used_bytes);
 
-  DorkosGuardianControl control = {stop.operation.hEvent, publish_spawn, &reporter};
+  DorkosGuardianControl control = {stop.operation.hEvent, publish_spawn, &reporter,
+    request.bridge ? relay.failed : NULL, request.bridge ? join_relay : NULL};
   DorkosRunResult result = dorkos_run_owned_target(&target, request.executable, &request.attempt,
                                                   main_pipe, scope_pipe, deadline, &control);
   outcome = run_end(result.end);
@@ -304,6 +374,14 @@ failed:
     outcome = STOPPED;
 
 closing:
+  if (relay_prepared) {
+    // Also handles every pre-target failure. Joining is idempotent.
+    DWORD relay_error = dorkos_join_docker_relay(&relay, GetTickCount64() + 1000);
+    if (cleanup_error == ERROR_SUCCESS) cleanup_error = relay_error;
+    relay_error = dorkos_close_docker_relay(&relay);
+    if (cleanup_error == ERROR_SUCCESS) cleanup_error = relay_error;
+    if (_close(6) != 0 && cleanup_error == ERROR_SUCCESS) cleanup_error = ERROR_INVALID_HANDLE;
+  }
   if (stop_started) {
     DWORD stop_error = stop_result(&stop, outcome == STOPPED);
     if (outcome == STOPPED && stop_error != ERROR_SUCCESS) {

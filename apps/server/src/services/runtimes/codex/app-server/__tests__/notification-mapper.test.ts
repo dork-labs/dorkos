@@ -11,9 +11,9 @@ import { rateLimitsToRolloutShape } from '../rate-limits.js';
 
 vi.mock('../../account-usage.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../account-usage.js')>()),
-  noteCodexTurnUsage: vi.fn(() => null),
+  noteCodexSessionLimit: vi.fn(() => null),
 }));
-import { noteCodexTurnUsage } from '../../account-usage.js';
+import { noteCodexSessionLimit } from '../../account-usage.js';
 
 const T = { threadId: 'th', turnId: 'tu' };
 const n = (method: string, params: Record<string, unknown> = {}) => ({
@@ -293,17 +293,18 @@ describe('terminals — exactly one done', () => {
     });
     expect(auth.at(-1)).toEqual({ type: 'done', data: { sessionId: 's1' } });
 
-    vi.mocked(noteCodexTurnUsage).mockClear();
+    vi.mocked(noteCodexSessionLimit).mockClear();
     const accountHome = '/fixtures/codex-home';
-    all(mapper({ rateLimits: () => [{ limit_id: 'codex' }], accountHome }), [
+    const readings = [{ key: 'five_hour', observedAt: '2026-09-10', source: 'rollout' }] as const;
+    all(mapper({ rateLimits: () => readings, accountHome }), [
       completed('failed', {
         message: "You've hit your usage limit.",
         codexErrorInfo: 'usageLimitExceeded',
       }),
     ]);
-    expect(noteCodexTurnUsage).toHaveBeenCalledWith(
+    expect(noteCodexSessionLimit).toHaveBeenCalledWith(
       expect.anything(),
-      [{ limit_id: 'codex' }],
+      readings,
       true,
       expect.any(Date),
       accountHome

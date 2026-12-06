@@ -212,6 +212,7 @@ describe('startChildProcessServer (isolation seam)', () => {
     });
 
     await expect(boot).rejects.toMatchObject({ name: 'AbortError' });
+    expect(fake.spec()?.signal).toBe(controller.signal);
     expect(fake.killed()).toBe(true);
   });
 

@@ -389,6 +389,7 @@ export async function startChildProcessServer(
   const launched = await launcher.launch({
     dorkHome: opts.dorkHome,
     ...(opts.claudeConfigDir !== undefined ? { claudeConfigDir: opts.claudeConfigDir } : {}),
+    ...(opts.signal ? { signal: opts.signal } : {}),
     host,
     port,
     env,

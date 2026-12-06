@@ -26,6 +26,10 @@ typedef struct {
   /* The guardian has resumed the exact native target. Queue its fact without waiting for a reader. */
   DWORD (*publish_spawn)(const PROCESS_INFORMATION *process, void *context);
   void *context;
+  /* Optional relay failure participates in the same owner wait. */
+  HANDLE relay_failed;
+  /* Cancel/join before borrowed target handles close; must not leave live workers. */
+  DWORD (*join_relay)(void *context, ULONGLONG deadline);
 } DorkosGuardianControl;
 
 /*
