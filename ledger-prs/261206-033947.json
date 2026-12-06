@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261206-033947",
+ "file": "ci/ledger/261206-033947-release-gate-security-checked.md",
+ "pr": 5304,
+ "merged_at": "2026-12-06T04:31:31Z",
+ "sha": "d43dc3bdafbd3b046aea0dd771f289a222fe9808",
+ "resolved_at": "2026-12-06T14:18:06.620Z"
+}

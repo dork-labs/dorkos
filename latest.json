@@ -1,17 +1,18 @@
 {
  "schema": 1,
- "date": "2026-12-04",
- "collected_at": "2026-12-05T14:09:23.018Z",
- "snapshot": "snapshots/2026-12-04.json",
+ "date": "2026-12-05",
+ "collected_at": "2026-12-06T14:18:06.620Z",
+ "snapshot": "snapshots/2026-12-05.json",
  "report_ref": "reports/2026-W48.md",
  "healthy": false,
  "failures": [
-  "Ruleset 19893973 has drifted from ci/: required in ci/required-checks.json but not in the ruleset: policy. Either the ruleset was edited by hand (put it back) or ci/required-checks.json and ci/config.yaml need a ledgered PR that matches it."
+  "Ruleset 19893973 has drifted from ci/: required in ci/required-checks.json but not in the ruleset: policy. Either the ruleset was edited by hand (put it back) or ci/required-checks.json and ci/config.yaml need a ledgered PR that matches it.",
+  "The local export from clone clone-71ebf1f648 is 4 days old (last 2026-12-02) and no clone exported in the last 3 days; local-commit and local-push are going stale. Approve or re-run the ci-local-export scheduled skill on that machine (Schedules page, Full autonomy)."
  ],
  "warnings": [
   "Required workflow live comparison failed: Command failed: gh api orgs/dork-labs/rulesets?per_page=100&page=1\ngh: Resource not accessible by integration (HTTP 403)\n. Org rule and bypass-list read access is required; no extra credential is requested or installed by CI.",
   "Secret environments: not checked that CSC_LINK, CSC_KEY_PASSWORD, APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, HOMEBREW_TAP_TOKEN, DOCKERHUB_TOKEN, DOCKERHUB_USERNAME, MERGE_TAIL_APP_CLIENT_ID, MERGE_TAIL_APP_PRIVATE_KEY, NEON_API_KEY stay out of repository level. That needs Secrets: read, which the collector is not given; Security owns this check (DOR-4030). The environment settings are checked on their own.",
-  "1 of 28 days missing to 2026-12-04 (2026-12-01).",
+  "1 of 28 days missing to 2026-12-05 (2026-12-01).",
   "Thin sample: pr-feedback (n=0 < 30); those SLOs read as insufficient, not as a breach or a win."
  ],
  "api_calls": 700,
@@ -19,12 +20,12 @@
   {
    "id": "headroom",
    "kind": "tripwire",
-   "from": "2026-11-28",
-   "to": "2026-12-04",
-   "n": 72888,
+   "from": "2026-11-29",
+   "to": "2026-12-05",
+   "n": 68418,
    "min_n": 10,
    "stats": {
-    "p95_over_timeout": 0.974
+    "p95_over_timeout": 0.982
    },
    "status": "breach",
    "excess_hours": null,
@@ -33,55 +34,55 @@
   {
    "id": "queue-green",
    "kind": "quality",
-   "from": "2026-11-28",
-   "to": "2026-12-04",
-   "n": 466,
+   "from": "2026-11-29",
+   "to": "2026-12-05",
+   "n": 449,
    "min_n": 30,
    "stats": {
-    "share": 0.8541
+    "share": 0.8731
    },
-   "status": "breach",
+   "status": "ok",
    "excess_hours": null
   },
   {
    "id": "wasted-queue-builds",
    "kind": "quality",
-   "from": "2026-11-28",
-   "to": "2026-12-04",
-   "n": 466,
+   "from": "2026-11-29",
+   "to": "2026-12-05",
+   "n": 449,
    "min_n": 30,
    "stats": {
-    "share": 0.0837
+    "share": 0.0802
    },
    "status": "ok",
-   "excess_hours": 39.98
+   "excess_hours": 36.6
   },
   {
    "id": "flaky-test-runs",
    "kind": "quality",
-   "from": "2026-11-28",
-   "to": "2026-12-04",
-   "n": 3390315,
+   "from": "2026-11-29",
+   "to": "2026-12-05",
+   "n": 3653450,
    "min_n": 1000,
    "stats": {
     "share": 0,
-    "failed_jobs": 10,
+    "failed_jobs": 15,
     "unreported_failed_jobs": 0
    },
    "status": "met",
    "excess_hours": null,
-   "note": "44 queue builds sampled"
+   "note": "46 queue builds sampled"
   },
   {
    "id": "main-green",
    "kind": "quality",
-   "from": "2026-11-07",
-   "to": "2026-12-04",
-   "n": 1186,
+   "from": "2026-11-08",
+   "to": "2026-12-05",
+   "n": 1229,
    "min_n": 1,
    "stats": {
-    "red_episodes": 59,
-    "restore_p90": 253.9
+    "red_episodes": 63,
+    "restore_p90": 250.1
    },
    "status": "breach",
    "excess_hours": null
@@ -89,12 +90,12 @@
   {
    "id": "review-completes",
    "kind": "quality",
-   "from": "2026-11-28",
-   "to": "2026-12-04",
-   "n": 711,
+   "from": "2026-11-29",
+   "to": "2026-12-05",
+   "n": 671,
    "min_n": 30,
    "stats": {
-    "share": 0.9086
+    "share": 0.9121
    },
    "status": "breach",
    "excess_hours": null
@@ -102,21 +103,21 @@
   {
    "id": "review-recovery",
    "kind": "quality",
-   "from": "2026-11-28",
-   "to": "2026-12-04",
-   "n": 7,
+   "from": "2026-11-29",
+   "to": "2026-12-05",
+   "n": 14,
    "min_n": 5,
    "stats": {
-    "p90": 90.1
+    "p90": 276.3
    },
-   "status": "ok",
+   "status": "breach",
    "excess_hours": null
   },
   {
    "id": "pr-feedback",
    "kind": "speed",
-   "from": "2026-11-28",
-   "to": "2026-12-04",
+   "from": "2026-11-29",
+   "to": "2026-12-05",
    "n": 0,
    "min_n": 30,
    "stats": {},
@@ -126,54 +127,54 @@
   {
    "id": "queue-build",
    "kind": "speed",
-   "from": "2026-11-28",
-   "to": "2026-12-04",
+   "from": "2026-11-29",
+   "to": "2026-12-05",
    "n": 314,
    "min_n": 20,
    "stats": {
-    "p50": 22.2,
-    "p90": 39.6
+    "p50": 22.7,
+    "p90": 48.9
    },
    "status": "breach",
-   "excess_hours": 40.57
+   "excess_hours": 59.97
   },
   {
    "id": "lead-time",
    "kind": "speed",
-   "from": "2026-11-28",
-   "to": "2026-12-04",
-   "n": 371,
+   "from": "2026-11-29",
+   "to": "2026-12-05",
+   "n": 363,
    "min_n": 30,
    "stats": {
-    "p50": 67.8,
-    "p90": 564.5
+    "p50": 76.3,
+    "p90": 725.9
    },
    "status": "breach",
-   "excess_hours": 1312.32
+   "excess_hours": 1497.18
   },
   {
    "id": "local-commit",
    "kind": "speed",
-   "from": "2026-11-28",
-   "to": "2026-12-04",
-   "n": 1269,
+   "from": "2026-11-29",
+   "to": "2026-12-05",
+   "n": 1003,
    "min_n": 20,
    "stats": {
     "p90": 107,
     "killed_share": 0
    },
    "status": "ok",
-   "excess_hours": 14.08
+   "excess_hours": 11.08
   },
   {
    "id": "local-push",
    "kind": "speed",
-   "from": "2026-11-28",
-   "to": "2026-12-04",
-   "n": 871,
+   "from": "2026-11-29",
+   "to": "2026-12-05",
+   "n": 680,
    "min_n": 20,
    "stats": {
-    "p90": 31,
+    "p90": 32,
     "killed_share": 0
    },
    "status": "met",
@@ -183,20 +184,20 @@
  "constraint": {
   "tier": "tripwire",
   "id": "collector-health",
-  "reason": "The collector's own health failed (1 problem); no other number can be trusted until it is fixed. First: Ruleset 19893973 has drifted from ci/: required in ci/required-checks.json but not in the ruleset: policy. Either the ruleset was edited by hand (put it back) or ci/required-checks.json and ci/config.yaml need a ledgered PR that matches it."
+  "reason": "The collector's own health failed (2 problems); no other number can be trusted until it is fixed. First: Ruleset 19893973 has drifted from ci/: required in ci/required-checks.json but not in the ruleset: policy. Either the ruleset was edited by hand (put it back) or ci/required-checks.json and ci/config.yaml need a ledgered PR that matches it."
  },
  "local_breaches": [],
  "machine": {
-  "n": 54567,
+  "n": 42834,
   "clones": 1,
-  "load_per_core_p90": 1.26,
-  "mem_available_mb_p10": 756.8,
-  "swap_used_mb_p50": 3141
+  "load_per_core_p90": 1.28,
+  "mem_available_mb_p10": 714,
+  "swap_used_mb_p50": 5573
  },
  "safeguards_ok": true,
  "triggers": {
   "red": 13,
-  "amber": 151,
-  "top": "Collector unhealthy 3 of 3 days (2026-12-02, 2026-12-03, 2026-12-04): Ruleset 19893973 has drifted from ci/: required in ci/required-checks.json but not in the ruleset: policy. Either the ruleset was edited by hand (put it back) or ci/required-checks.json and ci/config.yaml need a ledgered PR that matches it."
+  "amber": 156,
+  "top": "Collector unhealthy 3 of 3 days (2026-12-03, 2026-12-04, 2026-12-05): Ruleset 19893973 has drifted from ci/: required in ci/required-checks.json but not in the ruleset: policy. Either the ruleset was edited by hand (put it back) or ci/required-checks.json and ci/config.yaml need a ledgered PR that matches it."
  }
 }

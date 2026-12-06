@@ -3,7 +3,7 @@
  "id": "261203-213357",
  "verdict": "pending",
  "reason": "The after-window runs to 2026-12-18T03:19:55Z; the verdict is computed on 2026-12-19.",
- "computed_at": "2026-12-05T14:09:23.018Z",
+ "computed_at": "2026-12-06T14:18:06.620Z",
  "hypothesis_hash": "95057887e9f6fe64",
  "metric": "gate.wf.codex-binary-macos.codex-binary-macos.duration_p90@pull_request",
  "anchor": "2026-12-04T03:19:55Z",
@@ -25,7 +25,7 @@
  "after": {
   "from": "2026-12-04T03:19:55Z",
   "to": "2026-12-18T03:19:55Z",
-  "n": 12,
+  "n": 24,
   "value": 7
  },
  "confounders": [],

@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261206-020000",
+ "file": "ci/ledger/261206-020000-label-rerun-pull-request-fallback.md",
+ "pr": 5297,
+ "merged_at": "2026-12-06T02:45:29Z",
+ "sha": "05378f8ef0d4cfc18f6ec67577e9fb7b0c4c3792",
+ "resolved_at": "2026-12-06T14:18:06.620Z"
+}
