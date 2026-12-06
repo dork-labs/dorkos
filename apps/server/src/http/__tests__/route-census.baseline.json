@@ -741,6 +741,7 @@
     "POST /api/sessions/:sessionId/stream-health",
     "POST /api/shapes/:name/applications",
     "POST /api/shapes/:name/fork",
+    "POST /api/sharing-card/shown",
     "POST /api/sign-in-landings/:id/retries",
     "POST /api/step-up/:heldActionId/change-password",
     "POST /api/step-up/:heldActionId/password",

@@ -674,6 +674,7 @@
   "POST /api/sessions/{sessionId}/wait": "sessions.createWait",
   "POST /api/shapes/{name}/applications": "shapes.create_application",
   "POST /api/shapes/{name}/fork": "shapes.fork",
+  "POST /api/sharing-card/shown": "telemetry.cardShown",
   "POST /api/sign-in-landings/{id}/retries": "signInLandings.createRetries",
   "POST /api/step-up/{heldActionId}/change-password": "stepUp.createChangePassword",
   "POST /api/step-up/{heldActionId}/password": "stepUp.createPassword",

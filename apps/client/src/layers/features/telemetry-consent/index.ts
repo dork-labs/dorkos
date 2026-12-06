@@ -1,13 +1,27 @@
 /**
  * @module features/telemetry-consent
  *
- * First-run telemetry invitation. Asks about the Tier 1 channels, which are
- * opt-in today (daily anonymous heartbeat, marketplace install counts and
- * feature-usage events, all off until the person says yes; ADR 260727-182651),
- * previews an example payload for each, then records the shared
- * `telemetry.userHasDecided` flag so the disclosure never reappears. Shown as a
- * one-time modal by the moments rail (`widgets/moments`); it used to be an
- * app-wide banner, which asked a yes/no question in a surface built for standing
- * conditions and could sit there unanswered for weeks.
+ * The first-run sharing card, in three variants (ADR 261122-133041):
+ *
+ * - `opt-in` ({@link TelemetryConsentMoment}): today's invitation, on every
+ *   build while the per-build default is off. Every channel is off until the
+ *   person says yes (ADR 260727-182651).
+ * - `inform` ({@link TelemetryInformMoment}): an official build outside the
+ *   gated regions, where sharing is on by default once the card has shown.
+ * - `choice` ({@link TelemetryChoiceMoment}): an official build in, or maybe
+ *   in, the EU, EEA, UK or Switzerland. Two equal buttons.
+ *
+ * Shown as a one-time modal by the moments rail (`widgets/moments`), which
+ * picks the variant with {@link telemetryCardVariant}.
  */
 export { TelemetryConsentMoment } from './ui/TelemetryConsentMoment';
+export { TelemetryInformMoment } from './ui/TelemetryInformMoment';
+export { TelemetryChoiceMoment } from './ui/TelemetryChoiceMoment';
+export {
+  accountLinkTurnedOff,
+  browserRegionSignals,
+  telemetryCardOwed,
+  telemetryCardVariant,
+  type TelemetryCardConfig,
+  type TelemetryCardVariant,
+} from './model/card-variant';

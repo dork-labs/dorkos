@@ -379,7 +379,7 @@
   "telemetry.heartbeat": "boolean (default)",
   "telemetry.install": "boolean (default)",
   "telemetry.lastPromptedVersion": "null | string (default)",
-  "telemetry.linkAnalyticsToAccount": "boolean (default)",
+  "telemetry.linkAnalyticsToAccount": "boolean | undefined",
   "telemetry.usage": "boolean (default)",
   "telemetry.userHasDecided": "boolean (default)",
   "tours": "object (default)",

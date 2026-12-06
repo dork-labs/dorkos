@@ -123,6 +123,8 @@ describe('runTelemetryDisable', () => {
   });
 });
 
+const INFORMED = { version: '0.147.0', informed: true, cardShown: false };
+
 describe('runTelemetryStatus', () => {
   it('shows the config value for each channel and the decision gate', () => {
     const store = createMockStore({
@@ -147,6 +149,48 @@ describe('runTelemetryStatus', () => {
     const out = deps.lines.join('\n');
     expect(out).toContain('forced off by env');
     expect(out).toContain('kill switch');
+  });
+
+  it('prints exactly what it did before the ADR while the per-build default is off', () => {
+    const store = createMockStore({ userHasDecided: false, channelNotice: INFORMED });
+    const off = makeDeps(store);
+    runTelemetryStatus(off);
+    // origin/main's output for this store, before the per-build default existed.
+    expect(off.lines).toEqual([
+      'Telemetry status',
+      '',
+      '  Install events    off (config: false)',
+      '  Daily heartbeat   off (config: false)',
+      '  Crash reports     off (config: false)',
+      '  Feature usage     off (config: false)',
+      '',
+      'You have not chosen yet, so DorkOS will ask on first run.',
+      '',
+      'Config file: /tmp/config.json',
+    ]);
+  });
+
+  it('shows channels the build default holds on, the account link, and what the build does', () => {
+    const deps = makeDeps(createMockStore({ userHasDecided: false, channelNotice: INFORMED }));
+    runTelemetryStatus({ ...deps, channelDefault: 'inform' });
+    const out = deps.lines.join('\n');
+    expect(out).toMatch(/Feature usage\s+on {2}\(on by this build's default\)/);
+    expect(out).toMatch(/Account link\s+on/);
+    expect(out).toContain('shares by default');
+  });
+
+  it('keeps a stored no to linking, and says a gated build asks first', () => {
+    const store = createMockStore({
+      userHasDecided: false,
+      channelNotice: INFORMED,
+      linkAnalyticsToAccount: false,
+    });
+    const deps = makeDeps(store);
+    runTelemetryStatus({ ...deps, channelDefault: 'choice' });
+    const out = deps.lines.join('\n');
+    expect(out).toMatch(/Account link\s+off/);
+    expect(out).toMatch(/Feature usage\s+off/);
+    expect(out).toContain('nothing is sent until you say yes');
   });
 
   it('notes debug mode when DORKOS_TELEMETRY_DEBUG is on', () => {

@@ -47,6 +47,7 @@ import type { TaskModeUndoTransport, TaskRunPageTransport } from './transport-ta
 import type { GlobalMcpTransport } from './transport-global-mcp.js';
 import type { ProgramsTransport } from './transport-programs.js';
 import type { ShellCheckTransport } from './transport-shell-check.js';
+import type { TelemetryCardTransport } from './transport-telemetry-card.js';
 import type { LoadGateTransport } from './transport-load-gate.js';
 import type { QueuedChatTransport } from './transport-queued-chat.js';
 import type { ConnectorSpendingTransport } from './transport-connector-spending.js';
@@ -100,6 +101,7 @@ export interface TransportSlices
     GlobalMcpTransport,
     ProgramsTransport,
     ShellCheckTransport,
+    TelemetryCardTransport,
     LoadGateTransport,
     QueuedChatTransport,
     ConnectorSpendingTransport,

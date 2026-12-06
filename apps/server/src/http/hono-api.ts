@@ -80,6 +80,7 @@ import {
   type ExtensionDecisionsRouterDeps,
 } from '../routes/extension-decisions.js';
 import feedbackRoutes, { feedbackBodyRule } from '../routes/feedback.js';
+import { createTelemetryCardRoutes } from '../routes/telemetry-card.js';
 import { createFileRoutes } from '../routes/files.js';
 import { createHarnessRoutes, type HarnessRouterDeps } from '../routes/harness.js';
 import { createHealthRoutes, type HealthRouteDeps } from '../routes/health.js';
@@ -419,6 +420,8 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
     )
   );
   app.route('/api/feedback', feedbackRoutes);
+  // The first-run sharing card says it rendered (ADR 261122-133041).
+  app.route('/api/sharing-card', createTelemetryCardRoutes());
   app.route(
     '/api/canvas/docs',
     createCanvasDocEventRoutes(
