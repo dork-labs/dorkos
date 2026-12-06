@@ -16,20 +16,29 @@
 /**
  * A frontmatter `allowed-tools` value as its entries: a string list, or one
  * string separated by commas or spaces. A comma or space inside `Bash(...)`
- * stays with its entry, so `Bash(git commit -m "a, b")` is one entry.
+ * stays with its entry, so `Bash(git commit -m "a, b")` is one entry; a stray
+ * `)` closes nothing. One pass, so a long hostile value costs linear time.
  * Anything else reads as none.
  *
  * @param value - The frontmatter value, as parsed.
  */
 export function parseAllowedTools(value: unknown): string[] {
   if (Array.isArray(value)) return value.filter((t): t is string => typeof t === 'string');
-  if (typeof value === 'string') {
-    return value
-      .split(/(?:,\s*|\s+)(?![^(]*\))/)
-      .map((t) => t.trim())
-      .filter(Boolean);
+  if (typeof value !== 'string') return [];
+  const entries: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i <= value.length; i += 1) {
+    const char = value[i];
+    if (char === '(') depth += 1;
+    else if (char === ')' && depth > 0) depth -= 1;
+    else if (char === undefined || (depth === 0 && (char === ',' || /\s/.test(char)))) {
+      const entry = value.slice(start, i).trim();
+      if (entry !== '') entries.push(entry);
+      start = i + 1;
+    }
   }
-  return [];
+  return entries;
 }
 
 /**
@@ -41,68 +50,99 @@ const COMMAND_TOOLS = new Set(['Bash', 'PowerShell']);
 /** `Bash(<specifier>)` or `PowerShell(<specifier>)`, capturing the specifier. */
 const SCOPED_ALLOW = /^(?:Bash|PowerShell)\((.*)\)$/s;
 
+const words = (list: string) => new Set(list.split(' '));
+
 /**
  * Programs that run code they are handed: shells, language interpreters and
  * package runners. `Bash(sh:*)`, `Bash(node -e *)` and `Bash(npx *)` run
  * anything, so they count as broad (the PM's call on DOR-3059). A fixed script
- * or package after them (`Bash(node scripts/build.js:*)`, `Bash(npx prettier:*)`)
- * runs only that, so it does not.
+ * or package straight after them (`Bash(node scripts/build.js:*)`,
+ * `Bash(npx prettier:*)`) runs only that, so it does not.
  */
-const RUNS_CODE = new Set(
-  [
-    'sh bash zsh fish dash ksh csh tcsh pwsh powershell cmd',
-    'node deno bun python python2 python3 ruby perl php lua osascript',
-    'npx pnpx bunx uvx pipx',
-  ]
-    .join(' ')
-    .split(' ')
+const RUNS_CODE = words(
+  'sh bash zsh fish dash ksh csh tcsh pwsh powershell cmd ' +
+    'node deno bun python python2 python3 ruby perl php lua osascript ' +
+    'npx pnpx bunx uvx pipx'
 );
 
 /** A versioned interpreter name, such as `python3.12` or `node22`. */
 const VERSIONED_INTERPRETER = /^(?:python|node|ruby|perl|php|lua)[\d.]+$/;
 
+/** Tools whose subcommand runs a package or script: `npm exec`, `pnpm dlx`, `uv run`. */
+const RUNNER_SUBCOMMANDS: Record<string, Set<string>> = {
+  npm: words('exec x'),
+  pnpm: words('dlx exec'),
+  yarn: words('dlx exec'),
+  uv: words('run'),
+  bundle: words('exec'),
+  deno: words('run eval'),
+  bun: words('x'),
+  pipx: words('run'),
+};
+
 /**
- * Programs that run the command written after them. They are read past, with
- * their options, `NAME=value` settings and numbers (`timeout 10`), to the
- * command they run: `Bash(sudo:*)` runs anything, `Bash(env CI=1 make:*)`
- * runs only `make`.
+ * Programs that run the command written after them. Any wildcard after one
+ * counts as broad: their options take values (`sudo -u root *`), so where the
+ * command starts cannot be read reliably, and this is only a warning.
  */
-const RUNS_NEXT = new Set(
-  'env xargs sudo doas su eval exec command nohup nice timeout time watch'.split(' ')
+const RUNS_NEXT = words(
+  'env xargs sudo doas su eval exec command nohup nice timeout time watch ' +
+    // PowerShell's own ways to run a string or a program.
+    'iex invoke-expression start-process invoke-command & .'
 );
 
-/** A word that is a wildcard, quoted or not. */
-const isWildcard = (word: string) => /^["']?\*/.test(word);
+/** A `NAME=value` setting written before the command. */
+const isSetting = (word: string) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(word);
 
-/** A word a wrapper takes before its command: an option, a setting or a number. */
-const isWrapperArgument = (word: string) =>
-  word.startsWith('-') || /^[A-Za-z_][A-Za-z0-9_]*=/.test(word) || /^\d[\d.]*[smhd]?$/.test(word);
+/** A word with its surrounding quotes removed. */
+const unquoted = (word: string) => word.replace(/^["']+|["']+$/g, '');
 
 /**
- * Whether a `Bash(...)` specifier with a wildcard lets anything run: the
- * wildcard comes before any fixed program, read past wrappers, or straight
- * after a program that runs code (past its options).
+ * Whether what follows a program that runs code lets anything run: a wildcard
+ * in its first argument, or an option first (`-c *`, `-r ./x *`; options take
+ * values, so any later wildcard counts). `python -m <module>` with a fixed
+ * module, like a fixed script, runs only that.
+ */
+function codeArgumentsRunAnything(rest: readonly string[]): boolean {
+  const first = rest[0];
+  if (first === undefined) return false;
+  if (first.includes('*')) return true;
+  if (first === '-m') return rest[1] === undefined || rest[1].includes('*');
+  if (first.startsWith('-') || /^\/c$/i.test(first)) return rest.some((w) => w.includes('*'));
+  return false;
+}
+
+/**
+ * Whether a `Bash(...)` specifier with a wildcard lets anything run. Leading
+ * `NAME=value` settings are read past. Then it is broad when the program word
+ * itself holds a wildcard (`Bash(b*)`, `Bash(/bin/*)`), when the program runs
+ * the command after it and a wildcard follows (`Bash(sudo:*)`), or when the
+ * program runs code and its arguments let anything run (`Bash(sh -c *)`).
  *
  * @param specifier - The text inside `Bash(...)`, trimmed. The legacy prefix
  *   form `cmd:*` reads as `cmd *`.
  */
 function wildcardRunsAnything(specifier: string): boolean {
-  const words = specifier.replace(/:\*$/, ' *').split(/\s+/).filter(Boolean);
+  const all = specifier.replace(/:\*$/, ' *').split(/\s+/).filter(Boolean);
   let i = 0;
-  while (i < words.length) {
-    const word = words[i]!;
-    if (isWildcard(word)) return true;
-    const program = word.slice(word.lastIndexOf('/') + 1);
-    i += 1;
-    if (RUNS_NEXT.has(program)) {
-      while (i < words.length && isWrapperArgument(words[i]!)) i += 1;
-      continue;
-    }
-    if (RUNS_CODE.has(program) || VERSIONED_INTERPRETER.test(program)) {
-      while (i < words.length && words[i]!.startsWith('-')) i += 1;
-      return i < words.length && isWildcard(words[i]!);
-    }
-    return false;
+  while (i < all.length && isSetting(all[i]!)) i += 1;
+  const word = all[i];
+  if (word === undefined) return true;
+  if (word.includes('*')) return true;
+  const raw = unquoted(word);
+  const program = raw.slice(raw.lastIndexOf('/') + 1).toLowerCase();
+  const rest = all.slice(i + 1);
+  if (RUNS_NEXT.has(program)) {
+    // `command -v` only looks a program up.
+    if (program === 'command' && /^-[vV]$/.test(rest[0] ?? '')) return false;
+    return rest.some((w) => w.includes('*'));
+  }
+  if (RUNS_CODE.has(program) || VERSIONED_INTERPRETER.test(program)) {
+    return codeArgumentsRunAnything(rest);
+  }
+  const subcommands = RUNNER_SUBCOMMANDS[program];
+  if (subcommands !== undefined && rest[0] !== undefined && subcommands.has(rest[0])) {
+    return codeArgumentsRunAnything(rest.slice(1));
   }
   return false;
 }
@@ -110,9 +150,10 @@ function wildcardRunsAnything(specifier: string): boolean {
 /**
  * Whether one `allowed-tools` entry lets the agent run ANY shell command
  * without asking: a bare `Bash`, a `Bash(...)` whose specifier is empty or
- * only wildcards (`Bash(*)`, `Bash(:*)`), one whose wildcard comes before any
- * fixed program (`Bash(* --help)`, `Bash(sudo:*)`) or straight after a program
- * that runs code (`Bash(sh:*)`, `Bash(python3 -c *)`), or a bare `*` tool.
+ * only wildcards (`Bash(*)`, `Bash(:*)`), one whose program word holds a
+ * wildcard (`Bash(b*)`), one where a wildcard follows a wrapper
+ * (`Bash(sudo:*)`) or lets a program that runs code run anything
+ * (`Bash(sh:*)`, `Bash(python3 -c *)`, `Bash(npm exec *)`), or a bare `*` tool.
  *
  * @param tool - One entry, as written.
  */
@@ -184,7 +225,12 @@ export function readAllowReason(frontmatter: Record<string, unknown>): AllowReas
     return undefined;
   const raw = (metadata as Record<string, unknown>)['allowed-tools-reason'];
   if (typeof raw !== 'string') return undefined;
-  const line = raw.replace(/\s+/g, ' ').trim();
+  // Lookalike quotes become straight ones, which JSON-quoting escapes, so a
+  // reason cannot seem to close its own quote and add a sentence.
+  const line = raw
+    .replace(/[\u00AB\u00BB\u201C-\u201F\u2033\u2036\u275D\u275E\uFF02]/g, '"')
+    .replace(/\s+/g, ' ')
+    .trim();
   if (line === '') return undefined;
   const chars = Array.from(line);
   if (chars.length <= ALLOW_REASON_MAX_CHARS) return { text: line, cut: false };

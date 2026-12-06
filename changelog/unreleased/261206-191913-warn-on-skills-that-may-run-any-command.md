@@ -2,6 +2,7 @@
 covers:
   - 'feat(marketplace): warn on skills that may run any command, and say so before install (DOR-3059)'
   - 'feat(marketplace): count shells and wrappers as broad, and let a skill say why (DOR-3059)'
+  - 'fix(marketplace): read broad command allows conservatively, and parse allowed-tools in one pass (DOR-3059)'
 ---
 
 ### Added
@@ -12,3 +13,7 @@ covers:
 ### Changed
 
 - Before you install a package, its summary line now says when a skill can run commands without asking, and whether it can run any command. Before, a package whose skill was allowed `Bash` still read "Declares no commands". A skill that can run any command is marked as a warning on the install card and in `dorkos install` (DOR-3059)
+
+### Note for people upgrading
+
+- If an installed plugin's skill writes a comma inside `Bash(...)` in a one-line `allowed-tools`, DorkOS now reads that as one entry instead of two. A global plugin like that is held back until you approve it again, once (DOR-3059)

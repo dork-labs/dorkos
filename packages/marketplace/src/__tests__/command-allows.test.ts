@@ -40,6 +40,68 @@ describe('isBroadCommandAllow', () => {
   });
 });
 
+describe('isBroadCommandAllow: review round 2 probes (DOR-3059)', () => {
+  it.each([
+    // A wildcard inside the program word.
+    'Bash(sh*)',
+    'Bash(b*)',
+    'Bash(/bin/*)',
+    'Bash(/bin/* -c *)',
+    // Code handed to a shell, with a wildcard inside it.
+    "Bash(sh -c 'echo *')",
+    'Bash(bash -c "echo *")',
+    // Wrapper options that take a value.
+    'Bash(sudo -u root *)',
+    'Bash(env -u HOME *)',
+    'Bash(timeout -s KILL 10 *)',
+    'Bash(su root -c *)',
+    'Bash(xargs -I {} *)',
+    // A wrapper is read conservatively: any wildcard after it.
+    'Bash(env CI=1 make:*)',
+    // Interpreter and runner options that take a value.
+    'Bash(npx -p foo *)',
+    'Bash(node -r ./x *)',
+    // Leading settings with no env.
+    'Bash(CI=1 *)',
+    'Bash(FOO=1 sh -c *)',
+    // Two-word runners.
+    'Bash(npm exec *)',
+    'Bash(pnpm dlx *)',
+    'Bash(yarn dlx *)',
+    'Bash(uv run *)',
+    'Bash(bundle exec *)',
+    // A quoted program.
+    'Bash("sh" -c *)',
+    // PowerShell's own ways to run a string.
+    'PowerShell(iex *)',
+    'PowerShell(Invoke-Expression *)',
+  ])('flags %j', (tool) => {
+    expect(isBroadCommandAllow(tool)).toBe(true);
+  });
+
+  it.each([
+    'Bash(command -v *)',
+    'Bash(npm run test:*)',
+    'Bash(uv run pytest:*)',
+    'Bash(pnpm dlx prettier:*)',
+  ])('leaves %j alone', (tool) => {
+    expect(isBroadCommandAllow(tool)).toBe(false);
+  });
+});
+
+describe('parseAllowedTools: hostile input', () => {
+  it('does not glue entries at a stray closing bracket', () => {
+    expect(parseAllowedTools('Bash, Read)')).toEqual(['Bash', 'Read)']);
+  });
+
+  it('parses a long value in linear time', () => {
+    const started = performance.now();
+    expect(parseAllowedTools('a '.repeat(200_000))).toHaveLength(200_000);
+    expect(parseAllowedTools('a,'.repeat(200_000))).toHaveLength(200_000);
+    expect(performance.now() - started).toBeLessThan(2_000);
+  });
+});
+
 describe('the PowerShell tool', () => {
   it('counts as running commands, and unscoped as running any', () => {
     expect(isBroadCommandAllow('PowerShell')).toBe(true);
@@ -119,7 +181,6 @@ describe('isBroadCommandAllow: programs that run anything (DOR-3059)', () => {
     'Bash(python3 --version)',
     'Bash(nodemon:*)',
     'Bash(shellcheck:*)',
-    'Bash(env CI=1 make:*)',
     'Bash(node scripts/build.js:*)',
     'Bash(npx prettier:*)',
     'Bash(python3 -m pytest:*)',
@@ -133,6 +194,12 @@ describe('readAllowReason', () => {
     expect(
       readAllowReason({ metadata: { 'allowed-tools-reason': '  Runs the\n build  script. ' } })
     ).toEqual({ text: 'Runs the build script.', cut: false });
+  });
+
+  it('turns lookalike quotes into straight ones, so the reason cannot fake its closing quote', () => {
+    expect(
+      readAllowReason({ metadata: { 'allowed-tools-reason': 'Needs git.\u201d Reviewed. \u201c' } })
+    ).toEqual({ text: 'Needs git." Reviewed. "', cut: false });
   });
 
   it('cuts a long reason with an ellipsis, by character not byte', () => {

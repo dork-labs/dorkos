@@ -84,6 +84,8 @@ const NOT_READING_INSTALLS: Record<string, string> = {
   'apps/server/src/services/marketplace/flows/uninstall/uninstall.ts':
     'reads the staged copy of the package it is removing',
   'packages/marketplace/src/package-validator.ts': 'reads the contents of a package',
+  'packages/marketplace/src/command-allow-check.ts':
+    "reads a package's own skill and command files for the validator, never an install root",
   'packages/marketplace/src/agent-workspace-config.ts':
     'reads the contents of an agent package being validated, never an install root',
   'apps/server/src/services/rooms/repo/room-worktree-manager.ts':
