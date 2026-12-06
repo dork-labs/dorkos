@@ -45,7 +45,8 @@ import { MomentHost } from '@/layers/widgets/moments';
 // The telemetry body is what the assertions look for; the trust notice is stubbed out
 // and kept ineligible below (`ui.trustNoticeSeenAt` set) so telemetry is the
 // sole moment — the gate under test is identical for both (they share it).
-vi.mock('@/layers/features/telemetry-consent', () => ({
+vi.mock('@/layers/features/telemetry-consent', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/layers/features/telemetry-consent')>()),
   TelemetryConsentMoment: () => (
     <>
       <DialogTitle>telemetry moment</DialogTitle>

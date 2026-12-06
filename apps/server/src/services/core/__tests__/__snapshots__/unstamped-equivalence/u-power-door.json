@@ -285,7 +285,6 @@
     "heartbeat": false,
     "install": false,
     "lastPromptedVersion": null,
-    "linkAnalyticsToAccount": false,
     "usage": false,
     "userHasDecided": false
   },

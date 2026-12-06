@@ -36,6 +36,7 @@ import { registerSessionRelayOpenApi } from '../session-relay/session-relay-open
 import { registerDirectChatOpenApi } from '../../rooms/direct-chat/direct-chat-openapi.js';
 import { registerDocLinksOpenApi } from '../../docs/links/doc-links-openapi.js';
 import { registerDevicesOpenApi } from '../auth/sessions/devices-openapi.js';
+import { registerTelemetryCardOpenApi } from './telemetry-card-openapi.js';
 import { registerOwnerFactorsOpenApi } from '../auth/factors/owner-factors-openapi.js';
 import { registerCommunityRoomsOpenApi } from './communities/rooms-openapi.js';
 import { registerCommunityAgentsOpenApi } from './communities/agents-openapi.js';
@@ -93,6 +94,7 @@ export function registerDomainOpenApi(registry: OpenAPIRegistry): void {
   registerDirectChatOpenApi(registry);
   registerDocLinksOpenApi(registry);
   registerDevicesOpenApi(registry);
+  registerTelemetryCardOpenApi(registry);
   registerOwnerFactorsOpenApi(registry);
   registerAccountSigninOpenApi(registry);
   registerCommunityRoomsOpenApi(registry);

@@ -229,7 +229,6 @@ describe('UserConfigSchema telemetry', () => {
     errorReporting: false,
     lastPromptedVersion: null,
     usage: false,
-    linkAnalyticsToAccount: false,
     aiMetadata: false,
     channelNotice: null,
   };

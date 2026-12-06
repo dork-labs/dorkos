@@ -537,7 +537,9 @@ export const SAFE_DEFAULTS: Readonly<Record<string, unknown>> = {
   'telemetry.userHasDecided': false,
   'telemetry.lastPromptedVersion': null,
   'telemetry.errorReporting': false,
-  'telemetry.linkAnalyticsToAccount': false,
+  // Nothing is seeded (DOR-4999 part 2): no stored value is a no while the
+  // per-build default is off, and the switch stays off until Security signs.
+  'telemetry.linkAnalyticsToAccount': undefined,
   'telemetry.aiMetadata': false,
   // The per-build default's shown marker (ADR 261122-133041) starts `null`:
   // never shown, so nothing stands in for an answer. Its leaves read undefined.

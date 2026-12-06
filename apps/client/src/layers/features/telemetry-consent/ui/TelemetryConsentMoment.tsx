@@ -1,6 +1,3 @@
-import { siteUrl } from '@dorkos/shared/links';
-import { useState } from 'react';
-
 import {
   Button,
   DialogDescription,
@@ -8,14 +5,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/layers/shared/ui';
-import {
-  useUpdateConfig,
-  TelemetryPayloadBlock,
-  TelemetryPayloadToggle,
-} from '@/layers/entities/config';
+import { useUpdateConfig } from '@/layers/entities/config';
+
+import { TelemetryPayloadDisclosure } from './TelemetryPayloadDisclosure';
 
 /**
- * First-run telemetry invitation, shown once as a moment on the moments rail
+ * First-run telemetry invitation (the `opt-in` variant), shown once as a moment on the moments rail
  * until the user makes an explicit choice. Every channel is off until they say
  * otherwise (ADR 260727-182651), so this asks rather than discloses, and tucks
  * the exact payload behind a "See what's sent" toggle — one click away, never a
@@ -41,7 +36,6 @@ import {
  */
 export function TelemetryConsentMoment() {
   const updateConfig = useUpdateConfig();
-  const [expanded, setExpanded] = useState(false);
 
   const decline = () => {
     updateConfig.mutate({
@@ -64,20 +58,7 @@ export function TelemetryConsentMoment() {
         </DialogDescription>
       </DialogHeader>
 
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <TelemetryPayloadToggle open={expanded} onToggle={() => setExpanded((v) => !v)} />
-          <a
-            href={siteUrl('/telemetry')}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-muted-foreground hover:text-foreground text-xs font-medium underline underline-offset-2"
-          >
-            Full contract
-          </a>
-        </div>
-        {expanded && <TelemetryPayloadBlock />}
-      </div>
+      <TelemetryPayloadDisclosure />
 
       {/* On a phone the type is 17.5px, so the two buttons side by side are wider
           than the card's column. Stacked, they fill it exactly (primary on top, as

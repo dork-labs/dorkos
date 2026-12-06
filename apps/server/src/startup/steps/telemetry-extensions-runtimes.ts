@@ -150,8 +150,9 @@ export async function startTelemetryExtensionsAndRuntimes(
   // or card recorded on THIS boot stands in for an answer from the next boot.
   const telemetryConfig = configManager.get('telemetry');
   const channelFacts = channelDefaultFacts();
+  const channelDefault = resolveChannelDefault(channelFacts);
   const tier1Boot = decideTier1Boot(telemetryConfig, SERVER_VERSION, {
-    channelDefault: resolveChannelDefault(channelFacts),
+    channelDefault,
     noticeReachesPerson: noticeReachesPerson(
       channelFacts.installKind,
       process.stdout.isTTY === true
@@ -175,7 +176,7 @@ export async function startTelemetryExtensionsAndRuntimes(
       configManager.get('telemetry'),
       'install',
       telemetryEnv,
-      channelFacts
+      channelDefault
     );
   const installConsent = installOn() && tier1SendGate;
   registerDorkosCommunityTelemetry({
@@ -198,10 +199,10 @@ export async function startTelemetryExtensionsAndRuntimes(
       configManager.get('telemetry'),
       'heartbeat',
       telemetryEnv,
-      channelFacts
+      channelDefault
     );
   const heartbeatConsent =
-    resolveTier1ChannelConsent(telemetryConfig, 'heartbeat', telemetryEnv, channelFacts) &&
+    resolveTier1ChannelConsent(telemetryConfig, 'heartbeat', telemetryEnv, channelDefault) &&
     tier1SendGate;
 
   // First-run notice: print the plain-language disclosure and record
@@ -250,9 +251,14 @@ export async function startTelemetryExtensionsAndRuntimes(
   const usageOn = () =>
     resolveTier1ChannelConsent(configManager.get('telemetry'), 'usage', telemetryEnv);
   const usageLive = () =>
-    resolveTier1ChannelConsent(configManager.get('telemetry'), 'usage', telemetryEnv, channelFacts);
+    resolveTier1ChannelConsent(
+      configManager.get('telemetry'),
+      'usage',
+      telemetryEnv,
+      channelDefault
+    );
   const usageConsent =
-    resolveTier1ChannelConsent(telemetryConfig, 'usage', telemetryEnv, channelFacts) &&
+    resolveTier1ChannelConsent(telemetryConfig, 'usage', telemetryEnv, channelDefault) &&
     tier1SendGate;
   // Usage events stay anonymous in PostHog (`$process_person_profile: false`)
   // unless this computer is linked to an account AND the person opted into
@@ -263,7 +269,7 @@ export async function startTelemetryExtensionsAndRuntimes(
       linkAnalyticsToAccount: resolveAccountLinkConsent(
         configManager.get('telemetry'),
         telemetryEnv,
-        channelFacts
+        channelDefault
       ),
       env: telemetryEnv,
       getLinkManager: getCloudLinkManager,

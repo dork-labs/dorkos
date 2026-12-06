@@ -13,6 +13,7 @@ export function systemStatusTransportMocks(): Pick<
   | 'continueWithoutShellCheck'
   | 'getLoadGateWaitingLine'
   | 'actOnLoadGateJob'
+  | 'reportTelemetryCardShown'
 > {
   return {
     getMemoryProviderStatus: vi.fn().mockResolvedValue({
@@ -29,5 +30,6 @@ export function systemStatusTransportMocks(): Pick<
       .mockResolvedValue({ down: true, full: true, canContinue: true, continuing: true }),
     getLoadGateWaitingLine: vi.fn().mockResolvedValue({ jobs: [] }),
     actOnLoadGateJob: vi.fn().mockResolvedValue({ jobs: [] }),
+    reportTelemetryCardShown: vi.fn().mockResolvedValue(null),
   };
 }

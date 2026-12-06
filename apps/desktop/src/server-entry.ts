@@ -27,6 +27,7 @@ import {
   readCompanyCertificatesPath,
 } from './extra-ca-certs';
 import { exitWhenOrphaned } from './orphan-watchdog';
+import { takeSharingCardKey } from './server-card-key';
 import { serverOrigin } from './shared/server-address';
 import { SERVER_READY_TIMEOUT_MS } from './shared/boot-timeouts';
 
@@ -122,8 +123,11 @@ async function main() {
   // Verify server is actually responding
   await waitForServer(port);
 
-  // Signal to main process that server is ready
-  sendToParent({ type: 'ready' });
+  // Signal to main process that server is ready, with the per-launch
+  // sharing-card key: its mint leaves the global here, so no other code in
+  // this process can call it later (`server-card-key.ts`).
+  const sharingCardKey = takeSharingCardKey();
+  sendToParent({ type: 'ready', ...(sharingCardKey ? { sharingCardKey } : {}) });
 
   // Listen for shutdown signal from main process
   let shutdownRequested = false;

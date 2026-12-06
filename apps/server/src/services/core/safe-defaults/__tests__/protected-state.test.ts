@@ -153,7 +153,8 @@ describe('salvageProtectedState', () => {
     const sharing = { ...OPTED_OUT, install: true, heartbeat: true, usage: true };
     const salvaged = salvageProtectedState({ telemetry: sharing }, fresh);
     expect(salvaged.telemetry).toBeUndefined();
-    expect(salvaged.leaves).toEqual({});
+    // Only their stored no to linking survives, the protective side (DOR-4999).
+    expect(salvaged.leaves).toEqual({ 'telemetry.linkAnalyticsToAccount': false });
   });
 
   it('never carries a value more permissive than a fresh install', () => {
@@ -792,6 +793,7 @@ describe('ConfigManager recovery keeps protections (real conf + Ajv)', () => {
     expect(telemetry.heartbeat).toBe(false);
     expect(telemetry.usage).toBe(false);
     expect(telemetry.errorReporting).toBe(false);
+    // The stored "no" to linking is carried: absent would follow usage (DOR-4999).
     expect(telemetry.linkAnalyticsToAccount).toBe(false);
     expect(telemetry.aiMetadata).toBe(false);
     // The notice is armed again, so they get asked rather than silently opted out.
