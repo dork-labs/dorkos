@@ -1,5 +1,5 @@
 /** Bounded follow-up scans for directory notifications that represent only part of a burst. */
-import { outsideAuditScope } from '../../audit/audit-context.js';
+import { outsideAuditScope } from '../../record/audit/audit-context.js';
 import { logger } from '../../../lib/logger.js';
 import { scanTaskRoot, type ReadOutcome } from '../skills-root-discovery.js';
 import type { TaskRoot } from '../skills-roots.js';

@@ -25,13 +25,8 @@
  *   (`refuseFrontDoorChange` in `lib/caller-authority.ts`), which refuses
  *   the network as it refuses every caller neither at this computer nor on an
  *   encrypted connection;
- * - **the host itself**: resetting or restarting DorkOS, syncing or adopting
- *   the harness, adding a workspace, folder or agent, turning on and setting
- *   up extensions, installing and removing packages. Pairing a new device
- *   joins here once it is built;
- * - **MCP tokens and app keys**: revealing or rotating the MCP token, and an
- *   app's stored credential;
- * - **signing out everywhere**, here and through Better Auth.
+ * - **the host itself**, including its private prepared-chat controls.
+ * - **MCP tokens and app keys**, plus **signing out everywhere**.
  *
  * A few connection writes that only take power away pass the list on to
  * their route, which keeps them to the owner's own sign-in
@@ -233,8 +228,12 @@ export const NETWORK_REFUSED_ROUTES: readonly NetworkRefusedRoute[] = [
     pattern: /^\/api\/auth\/(?:change-password|set-password|change-email)(?:\/|$)/,
     reason: `Change the password ${ON_THE_COMPUTER}`,
   },
-  // Pairing a new device is not built yet (DOR-2969 part 4). When it is, its
-  // minting and confirming routes join this list as a `host` entry.
+  {
+    surface: 'host',
+    methods: 'all',
+    pattern: /^\/api\/runtime-control(?:\/|$)/,
+    reason: NETWORK_ACTION_REFUSAL,
+  },
   {
     surface: 'host',
     methods: 'writes',

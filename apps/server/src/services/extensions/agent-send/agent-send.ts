@@ -67,7 +67,7 @@
  *
  * @module services/extensions/agent-send/agent-send
  */
-import { outsideAuditScope } from '../../audit/audit-context.js';
+import { outsideAuditScope } from '../../record/audit/audit-context.js';
 import crypto from 'node:crypto';
 import { ulid } from 'ulidx';
 import type { MeshCore } from '@dorkos/mesh';

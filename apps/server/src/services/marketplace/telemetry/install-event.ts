@@ -16,7 +16,10 @@
  * @module services/marketplace/telemetry/install-event
  */
 import type { PackageType } from '@dorkos/marketplace';
-import type { InstallTelemetrySourceType } from '@dorkos/shared/marketplace-install-telemetry';
+import {
+  INSTALL_ERROR_CODE_PATTERN,
+  type InstallTelemetrySourceType,
+} from '@dorkos/shared/marketplace-install-telemetry';
 import type { ResolvedPackageSource } from '../package-resolver.js';
 import { isSeededPublicSource } from '../sources/seeded-sources.js';
 import type { InstallEvent } from './telemetry-hook.js';
@@ -32,9 +35,6 @@ export const LOCAL_PACKAGE_LABEL = '<local>';
 
 /** Error code reported when the real one does not look like an error class name. */
 export const UNKNOWN_ERROR_CODE = 'UnknownError';
-
-/** An error class name: a letter, then up to 63 letters, digits or underscores. */
-const ERROR_CODE_PATTERN = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
 
 /** What {@link buildInstallEvent} needs to know about a finished install. */
 export interface InstallEventInput {
@@ -78,7 +78,7 @@ export function buildInstallEvent(input: InstallEventInput): InstallEvent {
     errorCode:
       input.errorCode === undefined
         ? undefined
-        : ERROR_CODE_PATTERN.test(input.errorCode)
+        : INSTALL_ERROR_CODE_PATTERN.test(input.errorCode)
           ? input.errorCode
           : UNKNOWN_ERROR_CODE,
     sourceType: installSourceType(resolved),

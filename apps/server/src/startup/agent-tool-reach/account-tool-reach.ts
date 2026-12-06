@@ -39,7 +39,7 @@ import {
 } from '../../services/rooms/reseat/reseat-accounts.js';
 import { resolveLaunchAccountRoot } from '../../services/runtimes/claude-code/claude-config-dir.js';
 import { withPersonRepin } from '../../services/runtimes/claude-code/folder-settings/folder-config-consent.js';
-import { auditTrail, recordAudit } from '../../services/audit/audit-trail.js';
+import { auditTrail, recordAudit } from '../../services/record/audit/audit-trail.js';
 import type {
   AccountChangeRecord,
   AccountProposalScope,

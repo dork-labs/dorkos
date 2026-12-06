@@ -30,8 +30,9 @@ import { assertRuntimeTimingEvents } from './runtime-timing-conformance.js';
  * @module test-utils/runtime-conformance
  */
 import { randomUUID } from 'node:crypto';
-import { realpathSync } from 'node:fs';
-import { isAbsolute } from 'node:path';
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { isAbsolute, join } from 'node:path';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import type {
   AgentRuntime,
@@ -48,18 +49,21 @@ import {
   CompactBoundaryEventSchema,
   ErrorEventSchema,
   SessionImageEventSchema,
-  SessionSchema,
   StreamEventSchema,
   UsageStatusSchema,
 } from '@dorkos/shared/schemas';
 import { SessionLifecycleSchema, UNOWNED_STREAM_GENERATION } from '@dorkos/shared/session-stream';
 import {
   chooseUserLastMessageAtArm,
-  evaluateSessionListStream,
   evaluateUserLastMessageAtOmission,
   evaluateUserLastMessageAtPresence,
 } from './runtime-conformance-session-list.js';
 import { INJECTED_CONTEXT_TAGS } from './injected-context-tags.js';
+import {
+  runtimeReads,
+  readRuntimeCapabilities,
+  readSessionListEvents,
+} from './runtime-conformance-reads.js';
 import { assertSubfolderListing } from './runtime-conformance-subfolder.js';
 import type {
   HistoryMessage,
@@ -98,6 +102,8 @@ export interface RuntimeConformanceOpts extends RestartCaseOpts {
    * DorkOS-owned EventLog, not the runtime (ADR-0263).
    */
   expectHistory?: boolean;
+  /** Build an offline runtime for catalog reads in a disposable project. */
+  catalogFixture?: (projectDir: string) => AgentRuntime;
   /** User message content sent during turn-based assertions. Defaults to `'conformance ping'`. */
   messageContent?: string;
   /**
@@ -819,25 +825,10 @@ const TERMINAL_EVENT_TYPE = 'done';
  */
 const WORKING_LIFECYCLE = 'streaming';
 
-/** Valid `DependencyCheck.status` values per the AgentRuntime contract. */
-const DEPENDENCY_STATUSES = ['satisfied', 'missing', 'outdated'];
-
-/** Every documented boolean capability flag on {@link RuntimeCapabilities}. */
-const BOOLEAN_CAPABILITY_FLAGS = [
-  'supportsToolApproval',
-  'supportsCostTracking',
-  'supportsResume',
-  'supportsMcp',
-  'supportsManagedMcpServers',
-  'supportsQuestionPrompt',
-  'supportsPlugins',
-  'supportsAccounts',
-] as const satisfies readonly (keyof RuntimeCapabilities)[];
-
 /**
  * The three disposition flags P4 made first-class, required and compile-time
  * forced (ADR-0256 precedent). Held in their OWN list, and asserted by the
- * dedicated C6 case rather than folded into {@link BOOLEAN_CAPABILITY_FLAGS},
+ * dedicated C6 case rather than folded into the basic capability flags,
  * because they are the flags the whole degradation ladder routes on: a runtime
  * that declares one it cannot honor sends a person's steer somewhere it did not
  * go, so a cast that slips a non-boolean past the compiler must still be caught.
@@ -1448,12 +1439,19 @@ export function runtimeConformance(
         // agent (DOR-202). It may still resolve by id via getSession.
         runtime.ensureSession(sessionId, { permissionMode: resolvePermissionMode(runtime) });
 
-        const sessions = await runtime.listSessions(projectDir);
+        const sessions = await runtimeReads.listSessions({ runtime, projectDir });
         expect(sessions.map((s) => s.id)).not.toContain(sessionId);
       });
 
       it('RT-SES-02: lists a session started INSIDE the project, and never a lookalike sibling (DOR-1550)', async () => {
-        await assertSubfolderListing(makeRuntime(), projectDir, seedListableSession);
+        const runtime = makeRuntime();
+        const sessionId = await assertSubfolderListing(runtime, projectDir, seedListableSession);
+        // Some native readers need a stored transcript even for a byte offset of zero.
+        const chat = { runtime, projectDir, sessionId };
+        await runtimeReads.getSessionTasks(chat);
+        await runtimeReads.getSessionETag(chat);
+        await runtimeReads.getLastMessageIds(chat);
+        await runtimeReads.readFromOffset(chat);
       });
 
       it('RT-SES-01: getSession resolves session metadata or null — and null for an unknown id', async () => {
@@ -1461,44 +1459,10 @@ export function runtimeConformance(
         const sessionId = nextSessionId();
         runtime.ensureSession(sessionId, sessionOpts(runtime));
 
-        // Backends that hydrate metadata from a native store may legitimately
-        // return null before the first turn — the contract is "Session or
-        // null", never a throw.
-        const session = await runtime.getSession(projectDir, sessionId);
-        if (session !== null) {
-          // The wire shape a runtime's own returned Session must satisfy —
-          // in particular `permissionMode`, which is the id THIS runtime
-          // reports and may sit outside the shared `PermissionMode` enum
-          // (test-mode's is `always-allow`). A runtime that reports a mode
-          // `SessionSchema` cannot parse gets silently dropped everywhere the
-          // session list is broadcast (`SessionListBroadcaster`), which is
-          // exactly the defect this parse pins shut (DOR-851).
-          const parsed = SessionSchema.safeParse(session);
-          expect(
-            parsed.success,
-            `runtime.getSession() returned a Session that fails SessionSchema: ${
-              parsed.success ? '' : parsed.error.message
-            }`
-          ).toBe(true);
-          expect(session.id).toBe(sessionId);
-          // The runtime tag is the aggregation key (ADR-0310) — an adapter
-          // must stamp its own type, never another runtime's.
-          expect(session.runtime).toBe(runtime.type);
-          // Context reading is OPTIONAL per runtime (fleet-context-health,
-          // DOR-113): no adapter is forced to produce one. Only assert the
-          // shape WHEN present — never assert presence.
-          if (session.contextTokens !== undefined) {
-            expect(typeof session.contextTokens).toBe('number');
-          }
-          if (session.lastAutoCompactAt !== undefined) {
-            expect(typeof session.lastAutoCompactAt).toBe('string');
-          }
-          if (session.userLastMessageAt !== undefined) {
-            expect(typeof session.userLastMessageAt).toBe('string');
-          }
-        }
-
-        await expect(runtime.getSession(projectDir, nextSessionId())).resolves.toBeNull();
+        await runtimeReads.getSession({ runtime, projectDir, sessionId });
+        expect(
+          await runtimeReads.getSession({ runtime, projectDir, sessionId: nextSessionId() })
+        ).toBeNull();
       });
 
       it('C10: getSessionCwd answers without a directory lookup, never throws, and follows a warmed binding', async (ctx) => {
@@ -1676,33 +1640,9 @@ export function runtimeConformance(
         runtime.ensureSession(sessionId, sessionOpts(runtime));
         await drainTurn(runtime, sessionId);
 
-        const iterator = runtime.subscribeSessionList(sessionOpts(runtime))[Symbol.asyncIterator]();
-        // Closing this stream is CLEANUP, and it is moved off the assertion's
-        // clock onto its own. This applies to EVERY runtime, not just the one
-        // that needed it: closing a list stream can be slow through no fault of
-        // the adapter — claude-code's is a chokidar watch, and on macOS every
-        // watched path is an FSEvents stream torn down through libuv's single
-        // CFRunLoop thread, measured at 50ms to 2.3s for a ONE-file temp tree
-        // and 10-24s against a real `~/.claude`. Awaiting that in a `finally`
-        // inside the 5000ms `it` is what reported a ~5ms assertion as a timeout
-        // on every macOS checkout (DOR-1085).
-        //
-        // State the trade rather than leave it to be discovered: the bound it
-        // moves TO is vitest's default `hookTimeout`, 10_000ms, so the threshold
-        // at which a slow teardown is caught roughly doubles. A `close()` taking
-        // 6-9s now passes where it previously failed. That is deliberate — a
-        // teardown budget and an assertion budget are different questions, and
-        // the signal survives: a close that hangs fails the hook, and one that
-        // throws fails the test.
-        onTestFinished(async () => {
-          await iterator.return?.();
+        await readSessionListEvents(runtime, sessionOpts(runtime), {
+          silentReason: sessionListSilentReason,
         });
-
-        // Both ways a list stream can be wrong live in one exported predicate,
-        // so the proof that they can FAIL (runtime-conformance-session-list.test.ts)
-        // exercises these exact rules rather than a copy of them.
-        const failure = await evaluateSessionListStream(iterator, sessionListSilentReason);
-        if (failure !== null) expect.fail(failure);
       });
 
       it('getInternalSessionId returns a string or undefined — never throws', () => {
@@ -2974,15 +2914,9 @@ export function runtimeConformance(
         runtime.ensureSession(sessionId, sessionOpts(runtime));
         await drainTurn(runtime, sessionId);
 
-        const history = await runtime.getMessageHistory(projectDir, sessionId);
-        expect(Array.isArray(history)).toBe(true);
-        if (expectHistory) {
-          expect(history.length).toBeGreaterThan(0);
-        }
-        for (const message of history) {
-          expect(typeof message.id).toBe('string');
-          expect(typeof message.role).toBe('string');
-        }
+        const chat = { runtime, projectDir, sessionId };
+        const history = await runtimeReads.getMessageHistory(chat);
+        if (expectHistory) expect(history.length).toBeGreaterThan(0);
       });
 
       it('RT-ASK-01: a question NOBODY answered says so in history, and claims no answer (DOR-1293)', async ({
@@ -3108,27 +3042,7 @@ export function runtimeConformance(
     describe('capabilities', () => {
       it('RT-PERM-01: getCapabilities returns a structurally valid RuntimeCapabilities', () => {
         const runtime = makeRuntime();
-        const capabilities = runtime.getCapabilities();
-
-        expect(typeof capabilities.type).toBe('string');
-        expect(capabilities.type.length).toBeGreaterThan(0);
-        // The instance identifier and its declared capabilities must agree.
-        expect(capabilities.type).toBe(runtime.type);
-
-        for (const flag of BOOLEAN_CAPABILITY_FLAGS) {
-          expect(typeof capabilities[flag], `capabilities.${flag} must be a boolean`).toBe(
-            'boolean'
-          );
-        }
-
-        expect(
-          Array.isArray(capabilities.nativeContext),
-          'capabilities.nativeContext must be an array'
-        ).toBe(true);
-        expect(capabilities.features, 'capabilities.features must be an object').toBeTypeOf(
-          'object'
-        );
-        expect(capabilities.features).not.toBeNull();
+        const capabilities = readRuntimeCapabilities(runtime);
 
         // Runtime values can drift from the compile-time type via casts, so the
         // permission-modes contract is re-asserted structurally.
@@ -4004,22 +3918,22 @@ export function runtimeConformance(
       });
     });
 
+    const { catalogFixture } = opts;
+    if (catalogFixture) {
+      it('reads the model, subagent and command catalogs', async () => {
+        const projectDir = realpathSync(mkdtempSync(join(tmpdir(), 'runtime-catalog-')));
+        onTestFinished(() => rmSync(projectDir, { recursive: true, force: true }));
+        const runtime = catalogFixture(projectDir);
+        await runtimeReads.getSupportedModels({ runtime });
+        await runtimeReads.getSupportedSubagents({ runtime });
+        await runtimeReads.getCommands({ runtime, projectDir });
+      });
+    }
+
     describe('dependencies', () => {
       it('checkDependencies returns well-formed DependencyCheck entries', async () => {
         const runtime = makeRuntime();
-        const checks = await runtime.checkDependencies();
-
-        expect(Array.isArray(checks)).toBe(true);
-        for (const check of checks) {
-          expect(typeof check.name).toBe('string');
-          expect(check.name.length).toBeGreaterThan(0);
-          expect(typeof check.description).toBe('string');
-          expect(check.description.length).toBeGreaterThan(0);
-          expect(
-            DEPENDENCY_STATUSES,
-            `invalid dependency status '${String(check.status)}'`
-          ).toContain(check.status);
-        }
+        await runtimeReads.checkDependencies({ runtime });
       });
     });
   });

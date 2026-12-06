@@ -111,12 +111,30 @@ export function recordRunRow(runId: string, queueMessageId: string): boolean {
 }
 
 /**
- * Whether the run was asked to stop before its turn began (DOR-5562).
- *
- * @param runId - The run.
+ * The synchronous last check before a rowless runtime send (DOR-5562).
+ * An owned extension must also win the destination's first-send decision.
  */
-export function runStopAsked(runId: string): boolean {
-  return toRuns('stop asked', (feed) => feed.stopAsked(runId), false);
+export function checkRunSend(plan: DispatchPlan, rowless: boolean) {
+  const {
+    runId,
+    turn: { claimExtensionSend },
+  } = plan;
+  if (claimExtensionSend && (!rowless || !plan.wordsAtSource || plan.messageId !== runId))
+    return { stopAsked: () => true };
+  if (runId === undefined || !rowless) return {};
+  const stopAsked = () => toRuns('stop asked', (feed) => feed.stopAsked(runId), false);
+  if (!claimExtensionSend) return { stopAsked };
+  let release: ReturnType<typeof claimExtensionSend> = false;
+  return {
+    stopAsked: () => {
+      if (stopAsked()) return true;
+      release = claimExtensionSend(runId);
+      return release === false;
+    },
+    onEmptyHold: () => {
+      if (release) release();
+    },
+  };
 }
 
 /**

@@ -32,10 +32,7 @@ import {
   announceAccountMove,
   UNTOLD_ACCOUNT_MOVE_REASON,
 } from '../approvals/account-move.js';
-import {
-  recordAccountSignin,
-  resetAccountSignins,
-} from '../../observability/account-signin-state.js';
+import { recordAccountSignin, resetAccountSignins } from '../../telemetry/account-signin-state.js';
 import {
   accountSigninPolicy,
   initAccountSigninPolicy,

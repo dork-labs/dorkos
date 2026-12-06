@@ -25,10 +25,17 @@ trap 'rm -rf "$payload_dir"' EXIT
 tree=$payload_dir/tree
 for f in apps/server/src/services/core/load-gate/__tests__/load-gate.test.ts \
   scripts/__tests__/load-wait.test.ts apps/server/src/x.test.ts apps/server/src/a.test.ts \
-  a.test.ts b.test.ts c.test.ts d.test.ts apps/client/src/x.spec.tsx; do
+  a.test.ts b.test.ts c.test.ts d.test.ts apps/client/src/x.spec.tsx \
+  apps/server/src/b.test.ts apps/server/src/c.test.ts apps/server/src/d.test.ts; do
   mkdir -p "$tree/$(dirname "$f")" && : >"$tree/$f"
 done
 mkdir -p "$tree/apps/server/src/services/runtimes" "$tree/apps/server/src/routes" "$tree/packages"
+# A workspace, so `--filter <pkg>` can be read to a package folder (a name, an
+# unscoped name, or a path), and a vitest path stat-ed against that folder.
+printf "packages:\n  - 'apps/*'\n  - 'packages/*'\n" >"$tree/pnpm-workspace.yaml"
+printf '{"name":"@dorkos/monorepo"}\n' >"$tree/package.json"
+printf '{"name":"@dorkos/server"}\n' >"$tree/apps/server/package.json"
+printf '{"name":"@dorkos/client"}\n' >"$tree/apps/client/package.json"
 export HEAVY_GUARD_FIXTURE_CWD=$tree
 # The DorkOS-chat bypass is its own case below; every other case is a bare session.
 unset DORKOS_SESSION_ID
@@ -128,6 +135,38 @@ block printf '%s\n' apps/server/src | xargs pnpm vitest run
 block find . -name '*.test.ts' | xargs -n 5 npx vitest run
 allow pnpm vitest run a.test.ts b.test.ts c.test.ts
 allow pnpm vitest run apps/client/src/x.spec.tsx
+# --- vitest inside a package: its paths are package-relative (--filter, -C, --dir). ---
+allow pnpm --filter @dorkos/server exec vitest run src/x.test.ts
+allow pnpm -F @dorkos/server exec vitest run src/x.test.ts
+allow pnpm --filter=@dorkos/server exec vitest run src/x.test.ts
+allow pnpm --filter server exec vitest run src/x.test.ts
+allow pnpm --filter ./apps/server exec vitest run src/x.test.ts
+allow pnpm --filter @dorkos/server vitest run src/x.test.ts
+allow pnpm --filter @dorkos/server exec vitest run --reporter dot src/x.test.ts 2>&1
+allow pnpm -C apps/server exec vitest run src/x.test.ts
+allow pnpm --dir apps/server exec vitest run src/a.test.ts
+allow pnpm --dir=apps/server exec vitest run src/a.test.ts
+allow pnpm -C apps/server vitest run src/x.test.ts
+allow cd apps && pnpm -C server exec vitest run src/x.test.ts
+allow pnpm --filter @dorkos/server exec vitest run src/x.test.ts src/a.test.ts src/b.test.ts
+block pnpm --filter @dorkos/server exec vitest run src
+block pnpm --filter @dorkos/server exec vitest run src/missing.test.ts
+block pnpm --filter @dorkos/server exec vitest run auth
+block pnpm --filter @dorkos/server exec vitest run src/x.test.ts src/a.test.ts src/b.test.ts src/c.test.ts
+block pnpm -C apps/server exec vitest run src/x.test.ts src/a.test.ts src/b.test.ts src/c.test.ts
+block pnpm -C apps/server exec vitest run src
+block pnpm -C apps/server exec vitest run
+block pnpm --dir apps/server vitest run
+block printf '%s\n' src/x.test.ts | xargs pnpm -C apps/server exec vitest run
+block pnpm -C apps/client exec vitest run src/x.test.ts
+block pnpm --filter @dorkos/client exec vitest run src/x.test.ts
+block pnpm --filter @dorkos/nope exec vitest run src/x.test.ts
+block pnpm --filter '@dorkos/*' exec vitest run src/x.test.ts
+block pnpm --filter '...@dorkos/server' exec vitest run src/x.test.ts
+block pnpm --filter @dorkos/server... exec vitest run src/x.test.ts
+block pnpm --filter @dorkos/server --filter @dorkos/client exec vitest run src/x.test.ts
+block pnpm --filter ./apps/* exec vitest run src/x.test.ts
+block pnpm --filter @dorkos/server --filter @dorkos/nope exec vitest run src/x.test.ts
 # --- tsc in any spelling. ---
 block tsc --noEmit
 block npx tsc -p apps/server/tsconfig.json --noEmit
@@ -258,6 +297,8 @@ check 'bash -o pipefail script beside a heredoc keeps the heredoc text' allow \
   "$(verdict $'cat > /tmp/b.md <<\'EOF\'\nrun turbo build later\nEOF\nbash -o pipefail scripts/open-pr.sh --body-file /tmp/b.md')"
 check 'a script written on the same line then run is text' block "$(verdict $'cat > /tmp/m.sh <<\'EOF\'\nturbo build\nEOF\nbash /tmp/m.sh')"
 check 'a script written through tee then run is text' block "$(verdict $'cat <<\'EOF\' | tee /tmp/m.sh\nturbo build\nEOF\nbash /tmp/m.sh')"
+check 'a script written, then run by name after cd into its folder, is text' block "$(verdict $'cat > /tmp/m.sh <<\'EOF\'\nturbo build\nEOF\ncd /tmp && bash m.sh')"
+check 'a script written in one folder, the same name run in another, stays a script' allow "$(verdict $'cat > /tmp/m.sh <<\'EOF\'\nturbo build\nEOF\ncd /other && bash m.sh')"
 check 'bash /dev/stdin runs stdin' block "$(verdict $'cat <<\'EOF\' | bash /dev/stdin\nturbo build\nEOF')"
 check 'bash << EOF with a space runs the heredoc' block "$(verdict $'bash << \'EOF\'\nturbo build\nEOF')"
 check 'sh -lc runs its argument' block "$(verdict "sh -lc 'npx tsc --noEmit'")"

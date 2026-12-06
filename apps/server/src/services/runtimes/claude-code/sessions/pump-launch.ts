@@ -77,7 +77,7 @@ export interface PumpLaunchPlan {
   /** Events the turn must yield before any SDK output. */
   statusEvents: StreamEvent[];
   /** The save a credits swap owes once its notice is delivered (DOR-2636). */
-  substitution?: { commit: () => Promise<void> };
+  substitution?: NonNullable<ResolvedLaunch['substitution']>;
   /** Exactly the options a launch for this dispatch would use. */
   sdkOptions: Options;
   /** What such a launch would be pinned to. */

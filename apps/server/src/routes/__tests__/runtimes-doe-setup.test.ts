@@ -148,6 +148,7 @@ describe('owner authorization before DorkOS model setup effects', () => {
 it('says which format DorkOS would pick in, and null when credits are not in use', async () => {
   expect((await request(server).get('/api/runtimes/doe/inference')).body).toEqual({
     inference: null,
+    profileIds: [],
     hasKey: false,
     autoProtocol: null,
   });
@@ -215,3 +216,25 @@ for (const invalid of [
     expect(logConfigWrite).not.toHaveBeenCalled();
   });
 }
+
+it('shows only profile names to the owner and still shows ordinary setup to members', async () => {
+  config.auth.enabled = true;
+  const url = '/api/runtimes/doe';
+  const secret = 'sample-key';
+  const saved = await request(server)
+    .post(url + '/credential')
+    .set('X-Fixture-User', 'owner-cookie')
+    .send({ inference, profileId: 'north', secret });
+  expect(saved.body).toEqual({ ok: true, hasKey: true });
+  expect(storeDoeCredential).toHaveBeenCalledWith(inference, secret, { profileId: 'north' });
+  config.runtimes.doe.profiles = {
+    north: { ...inference, credentialRef: 'file:example', credentialEndpoint: inference.endpoint },
+  };
+  const read = (user: string) =>
+    request(server)
+      .get(url + '/inference')
+      .set('X-Fixture-User', user);
+  const ordinary = { inference: null, hasKey: false, autoProtocol: null };
+  expect((await read('member-cookie')).body).toEqual(ordinary);
+  expect((await read('owner-cookie')).body).toEqual({ ...ordinary, profileIds: ['north'] });
+});

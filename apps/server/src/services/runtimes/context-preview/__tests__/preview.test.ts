@@ -134,7 +134,6 @@ describe('the template', () => {
     });
     const text = view.blocks.map((block) => block.text ?? '').join('\n');
     expect(text).toContain('Name: {{agent.name}}');
-    expect(text).toContain('Hostname: {{env.hostname}}');
     expect(text).not.toContain(os.hostname());
     expect(text).not.toContain('Sam');
     for (const block of [...view.blocks, ...view.notIncluded]) {

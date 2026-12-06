@@ -8,7 +8,7 @@
  *
  * @module startup/agent-tool-reach/task-tool-reach
  */
-import * as auditTrail from '../../services/audit/audit-trail.js';
+import * as auditTrail from '../../services/record/audit/audit-trail.js';
 import * as operatorTimeZone from '../../services/core/config/operator-time-zone.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import * as turnLevels from '../../services/core/turn-power/turn-levels.js';

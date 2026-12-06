@@ -36,7 +36,7 @@ import { holdTaskRaise, taskEditRaises } from './task-arm-raise.js';
 import { prepareTaskApprovalRequest } from './task-approval-request.js';
 import { applyTaskFileUpdate } from '../services/tasks/lifecycle/update-task-file.js';
 import { conflictingTimingRequest } from '../services/tasks/timing/effective-timing.js';
-import { readActivityActor } from '../services/activity/activity-actor.js';
+import { readActivityActor } from '../services/record/activity/activity-actor.js';
 import { broadcastTasksChanged } from '../services/tasks/task-sse-events.js';
 import { clearsTheAgentBar, refuseUnlessAccountOwner } from '../lib/caller-authority.js';
 import { CREDITS_ACCOUNT_ID } from '@dorkos/shared/account-usage';

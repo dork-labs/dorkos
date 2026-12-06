@@ -77,7 +77,7 @@
  *
  * @module services/tasks/task-file-watcher
  */
-import { outsideAuditScope, runOutsideAuditScope } from '../audit/audit-context.js';
+import { outsideAuditScope, runOutsideAuditScope } from '../record/audit/audit-context.js';
 import chokidar, { type FSWatcher } from 'chokidar';
 import path from 'node:path';
 import fs from 'node:fs/promises';

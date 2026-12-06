@@ -8,10 +8,7 @@ import {
   type ToolApprovalContext,
 } from '../../interactive-handlers.js';
 import { resolveModeDecision } from '../../../turn-permission.js';
-import {
-  autoModeStopStats,
-  resetAutoModeStops,
-} from '../../../../../observability/auto-mode-stops.js';
+import { autoModeStopStats, resetAutoModeStops } from '../../../../../telemetry/auto-mode-stops.js';
 import { resolveApprovalDecision } from '../../../../opencode/messaging/approvals.js';
 import { toRawSessionEvent } from '../../../../../session/session-event-normalizer.js';
 import { PermissionModeSchema, type PermissionMode } from '@dorkos/shared/schemas';

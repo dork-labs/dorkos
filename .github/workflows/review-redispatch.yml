@@ -20,7 +20,7 @@ name: review-redispatch
 # 16 hours, so the scan also ticks whenever CLI Smoke Test finishes on main
 # (after every push, about every 16 minutes on a working day). Each tick scans
 # every open PR, and the ladder in should-redispatch-review.sh decides whether
-# a red review's rung has passed: a tick before it answers `SKIP backoff` in
+# a failed review's rung has passed: a tick before it answers `SKIP backoff` in
 # seconds. The cron stays as the backstop for quiet hours. `workflow_run` runs
 # main's copy of this file, and nothing from a PR is checked out or run on any
 # trigger.
@@ -236,11 +236,24 @@ jobs:
               fi
             fi
 
-            review_bucket=$(jq -r 'first(.[]? | select(.name == "review") | .bucket) // ""' \
-                            "$work/checks.json" 2>/dev/null) || review_bucket=
+            # A label's skipped check can hide an earlier real failure. Ask for
+            # same-head runs in that case; the classifier still proves the failure.
+            # Green/pending checks and obviously ineligible noops need no API read.
+            review_bucket=$(jq -r --slurpfile meta "$work/meta.json" '
+                [.[]? | select(.name == "review") | .bucket] as $b |
+                if ($b | index("pass")) then "pass"
+                elif ($b | index("pending")) then "pending"
+                elif ($b | index("fail")) then "fail"
+                elif ($b | index("skipping"))
+                  and ([.[]? | select(.name == "pr-gates") | .bucket] | index("pass") | not)
+                  and (($meta[0].isDraft // false) | not)
+                  and ([$meta[0].labels[]? | if type == "object" then .name else . end | ascii_downcase]
+                       | any(. == "skip-review" or . == "re-review") | not)
+                  then "skipping" else "" end' \
+                "$work/checks.json" 2>/dev/null) || review_bucket=
             head_sha=$(jq -r '.headRefOid // ""' "$work/meta.json" 2>/dev/null) || head_sha=
 
-            # Two ways in. The ordinary one is a red review check. The other is
+            # A red or skipped review check may hide a failed attempt. The other way in is
             # a PR that is CONFLICTING and still carries `re-review`: GitHub
             # builds no run at all while a PR conflicts, so that label can never
             # be cleared from inside a run and the human button stays pressed
@@ -253,7 +266,7 @@ jobs:
                        "$work/meta.json" 2>/dev/null) || stranded=no
             if [[ "$CAN_READ_RUNS" != "yes" ]]; then
               : # the probe already said why, once; do not repeat it per PR
-            elif [[ ( "$review_bucket" == "fail" || "$stranded" == "yes" ) && -n "$head_sha" ]]; then
+            elif [[ ( "$review_bucket" == "fail" || "$review_bucket" == "skipping" || "$stranded" == "yes" ) && -n "$head_sha" ]]; then
               # Every review run for THIS head, which is what the ladder counts.
               # `actions: read` on the app token is what makes this call work; if
               # it is missing, the call fails and the block below says so loudly
@@ -268,6 +281,23 @@ jobs:
                    --jq '[.workflow_runs[]? | {id, status, conclusion, run_attempt, updated_at}]' \
                    > "$work/runs.json" 2>/dev/null \
                  && jq -e 'type == "array"' "$work/runs.json" >/dev/null 2>&1; then
+
+                newest_run=$(jq -r '
+                      [ .[]
+                        | select(.id != null)
+                        | select(((.conclusion // "") | ascii_downcase)
+                                 | (. == "skipped" or . == "cancelled") | not) ]
+                      | max_by(.updated_at // "") | .id // ""' \
+                               "$work/runs.json" 2>/dev/null) || newest_run=
+                # A skipped-only or post-success label run needs no file/annotation
+                # reads. Reuse the same newest real attempt the class lookup uses.
+                if [[ "$review_bucket" == "skipping" && "$stranded" != "yes" ]] && ! jq -e --arg id "$newest_run" '
+                    all(.[]; .status == "completed") and
+                    any(.[]; (.id | tostring) == $id and .conclusion == "failure")' \
+                    "$work/runs.json" >/dev/null 2>&1; then
+                  echo "PR #$pr -> review-retry SKIP no-failed-attempt"
+                  continue
+                fi
 
                 # The COMPLETE changed-file list, paginated. `gh pr view --json
                 # files` stops at 100 and says nothing about it, which would let
@@ -310,13 +340,6 @@ jobs:
                   # and its job carries no class, so the answer would silently be
                   # empty exactly when the class mattered most.
                   review_class=
-                  newest_run=$(jq -r '
-                      [ .[]
-                        | select(.id != null)
-                        | select(((.conclusion // "") | ascii_downcase)
-                                 | (. == "skipped" or . == "cancelled") | not) ]
-                      | max_by(.updated_at // "") | .id // ""' \
-                               "$work/runs.json" 2>/dev/null) || newest_run=
                   if [[ -n "$newest_run" ]]; then
                     job_id=$(gh api "repos/$REPO/actions/runs/$newest_run/jobs" \
                              --jq '.jobs[0].id // ""' 2>/dev/null) || job_id=
@@ -362,7 +385,13 @@ jobs:
                     echo "PR #$pr -> review-retry RETRY (dry run, no label applied)"
                     rereviewed=$(( rereviewed + 1 ))
                   elif [[ "$rverdict" == "RETRY" ]]; then
-                    if gh pr edit "$pr" --repo "$REPO" --add-label re-review >/dev/null 2>&1; then
+                    # The run/class decision belongs to this head, not a push
+                    # that landed while the API reads above were in flight.
+                    if ! current_head=$(gh pr view "$pr" --repo "$REPO" --json headRefOid \
+                                        --jq '.headRefOid' 2>/dev/null) \
+                       || [[ "$current_head" != "$head_sha" ]]; then
+                      echo "PR #$pr -> review-retry SKIP head-changed-or-unreadable"
+                    elif gh pr edit "$pr" --repo "$REPO" --add-label re-review >/dev/null 2>&1; then
                       echo "PR #$pr -> review-retry REQUESTED"
                       rereviewed=$(( rereviewed + 1 ))
                     else

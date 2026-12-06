@@ -108,7 +108,7 @@ vi.mock('fs/promises', () => ({
 }));
 
 import { createAgentWorkspace, AgentCreationError } from '../agent-creator.js';
-import { runWithAuditActor } from '../../audit/audit-context.js';
+import { runWithAuditActor } from '../../record/audit/audit-context.js';
 import { seedAgentFace, AGENT_COLOR_PRESETS, AGENT_EMOJI_SET } from '@dorkos/shared/agent-face';
 import type { AgentManifest } from '@dorkos/shared/mesh-schemas';
 

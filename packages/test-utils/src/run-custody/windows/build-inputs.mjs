@@ -23,6 +23,7 @@ export const WINDOWS_CUSTODY_TARGETS = Object.freeze([
 ]);
 export const WINDOWS_CUSTODY_SOURCES = Object.freeze([
   'guardian-io.c',
+  'docker-relay.c',
   'guardian-lifetime.c',
   'guardian.c',
   'owned-job.c',
@@ -34,6 +35,9 @@ export const WINDOWS_CUSTODY_INPUTS = Object.freeze(
   [
     ...WINDOWS_CUSTODY_SOURCES,
     'guardian-io.h',
+    'guardian-bridge.h',
+    'docker-relay.h',
+    'relay-copy.h',
     'guardian-lifetime.h',
     'owned-job.h',
     'owner-attempt.h',

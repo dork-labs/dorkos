@@ -69,6 +69,8 @@ export const GENERAL_PROBLEM_CODES = [
   // The state it met.
   { code: 'conflict', status: 409, title: 'That clashes with a change made meanwhile.' },
   { code: 'session_locked', status: 409, title: 'This chat is busy with another reply.' },
+  { code: 'session_start_pending', status: 409, title: 'This chat is still getting ready.' },
+  { code: 'session_start_changed', status: 409, title: 'This chat’s start has changed.' },
   /**
    * A change sent from a page older than this server (DOR-5515): it was
    * refused before any route ran, so nothing happened. The page reloads.

@@ -54,9 +54,9 @@
  *
  * @module services/core/agent-identity/capability-attribution
  */
-import type { ActivityService } from '../../activity/activity-service.js';
-import { activityActorForIdentity } from '../../activity/activity-actor.js';
-import { auditTrail, recordAudit, runAsAgent } from '../../audit/audit-trail.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
+import { activityActorForIdentity } from '../../record/activity/activity-actor.js';
+import { auditTrail, recordAudit, runAsAgent } from '../../record/audit/audit-trail.js';
 import {
   CapabilityGateRefusal,
   type CapabilityDefinition,

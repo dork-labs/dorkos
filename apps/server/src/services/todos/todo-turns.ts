@@ -34,6 +34,7 @@ import {
   todoTurns,
   type TodoRow,
   type Db,
+  type DbTransaction,
   type TodoTurnRow,
 } from '@dorkos/db';
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
@@ -84,6 +85,12 @@ export interface TodoTurnLaunch {
   readonly cardForPerson: boolean;
 }
 
+/** The saved launch plus an optional local reservation for its fresh target. */
+export type PreparedTodo = Omit<WakeRequest['start'], 'origin'> & {
+  /** Present only when preparation minted a separate chat. Never part of a saved wake. */
+  reserveChat?: (tx: DbTransaction, turn: TodoTurnRow) => void;
+};
+
 /** What the turns are built from. */
 export interface TodoTurnsDeps {
   /** The DorkOS database (`todo_turns`). */
@@ -92,7 +99,7 @@ export interface TodoTurnsDeps {
    * Settle where and how the turn runs (its chat, its card, its level); resolves with the turn to
    * start, or rejects.
    */
-  prepare(request: TodoTurnLaunch): Promise<Omit<WakeRequest['start'], 'origin'>>;
+  prepare(request: TodoTurnLaunch): Promise<PreparedTodo>;
   /** Save the turn's wake (the run record's `wakeChat`), inside the write that counts the turn. */
   wake(request: WakeRequest): boolean;
   /** Whether an agent is paused. */
@@ -362,9 +369,9 @@ export class TodoTurns {
     const source = row.sourceRoomEntryId
       ? this.deps.readSource(row.sourceRoomEntryId, agentId)
       : undefined;
-    let start: Omit<WakeRequest['start'], 'origin'>;
+    let prepared: PreparedTodo;
     try {
-      start = await this.deps.prepare({
+      prepared = await this.deps.prepare({
         todoId: row.id,
         agentId,
         content: buildTodoTurnPrompt(row, source),
@@ -382,18 +389,20 @@ export class TodoTurns {
     }
     // Counted again in the write that starts it: another to-do may have spent the last turn while
     // this one's chat was found. The row and its wake commit together, keyed by the row's id.
-    return this.deps.db.transaction(() => {
+    const { reserveChat, ...start } = prepared;
+    return this.deps.db.transaction((tx) => {
       if (chargedTo !== null && this.startedToday(chargedTo) >= TODO_TURNS_PER_ASSIGNER_PER_DAY) {
         this.record(row, agentId, chargedTo, 'queued', 'daily cap');
         return { status: 'queued' as const };
       }
       const turn = this.record(row, agentId, chargedTo, 'started', null, start.sessionId);
       // `chat-message` is the origin whose turns a ceiling read at launch holds (DOR-3088).
-      this.deps.wake({
+      const saved = this.deps.wake({
         sourceKind: 'todo',
         eventId: turn.id,
         start: { ...start, origin: { kind: 'chat-message' } },
       });
+      if (saved) reserveChat?.(tx, turn);
       return { status: 'started' as const, sessionId: start.sessionId };
     });
   }

@@ -184,6 +184,52 @@ export function effectiveTier1Telemetry<T extends Tier1ConsentConfig>(config: T)
   return { ...config, install: false, heartbeat: false, usage: false };
 }
 
+/** The telemetry switches whose value in force can differ from the stored one. */
+export const TELEMETRY_SWITCHES = [
+  ...TIER1_CHANNELS,
+  'errorReporting',
+  'aiMetadata',
+  'linkAnalyticsToAccount',
+] as const;
+
+/** One of {@link TELEMETRY_SWITCHES}. */
+export type TelemetrySwitch = (typeof TELEMETRY_SWITCHES)[number];
+
+/** The stored telemetry shape {@link effectiveTelemetrySwitches} reads; loose, like {@link Tier1ConsentConfig}. */
+export interface TelemetrySwitchesConfig extends Tier1ConsentConfig {
+  errorReporting?: unknown;
+  aiMetadata?: unknown;
+  linkAnalyticsToAccount?: unknown;
+}
+
+/**
+ * Each telemetry switch as it is in force right now, for anything that reports
+ * the switches to an agent or a person (DOR-4406).
+ *
+ * The three Tier 1 channels go through {@link resolveTier1ChannelConsent} (off
+ * until a person has answered); the others through
+ * {@link resolveTelemetryConsent}. Either way an env kill switch turns every
+ * one off. The Tier 1 notice gate is left out: it holds back only the first
+ * boot's sends, not the person's choice.
+ *
+ * @param config - The stored telemetry block (`config.telemetry`), if any.
+ * @param env - The environment record to read (e.g. `process.env`).
+ * @returns One boolean per switch, true when that switch is on in force.
+ */
+export function effectiveTelemetrySwitches(
+  config: TelemetrySwitchesConfig | undefined | null,
+  env: TelemetryEnv
+): Record<TelemetrySwitch, boolean> {
+  return {
+    install: resolveTier1ChannelConsent(config, 'install', env),
+    heartbeat: resolveTier1ChannelConsent(config, 'heartbeat', env),
+    usage: resolveTier1ChannelConsent(config, 'usage', env),
+    errorReporting: resolveTelemetryConsent(config?.errorReporting === true, env),
+    aiMetadata: resolveTelemetryConsent(config?.aiMetadata === true, env),
+    linkAnalyticsToAccount: resolveTelemetryConsent(config?.linkAnalyticsToAccount === true, env),
+  };
+}
+
 /**
  * The Tier 1 channels a person's FIRST answer turns off without naming them
  * (DOR-4400, Security M1).

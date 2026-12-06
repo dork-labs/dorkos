@@ -196,6 +196,11 @@ const HISTORY =
 /** The columns that may hold an agent id and keep the old one. */
 export const AGENT_ID_KEPT: readonly KeptAgentIdColumn[] = [
   { table: 'audit_events', column: 'actor_id', why: HISTORY },
+  {
+    table: 'prepared_chat_starts',
+    column: 'owner_agent_id',
+    why: 'a prepared launch belongs to the exact registered identity that was approved',
+  },
   { table: 'connector_usage_attempts', column: 'actor_id', why: HISTORY },
   {
     table: 'connector_usage_attempts',

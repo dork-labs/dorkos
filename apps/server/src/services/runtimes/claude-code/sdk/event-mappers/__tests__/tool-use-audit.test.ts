@@ -11,12 +11,12 @@ import type { StreamEvent } from '@dorkos/shared/types';
 import { mapStreamEvent } from '../stream-event-mapper.js';
 import { mapMessageEvent } from '../message-event-mapper.js';
 import { createToolState, type AgentSession } from '../../../agent-types.js';
-import { resetAuditTrail } from '../../../../../audit/audit-trail.js';
+import { resetAuditTrail } from '../../../../../record/audit/audit-trail.js';
 import {
   runTurn,
   setUpAuditTrail,
   toolRows,
-} from '../../../../../audit/__tests__/tool-use-harness.js';
+} from '../../../../../record/audit/__tests__/tool-use-harness.js';
 
 const streamEvent = (event: Record<string, unknown>) =>
   ({ type: 'stream_event', event }) as unknown as SDKMessage;

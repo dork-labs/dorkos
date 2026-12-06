@@ -16,7 +16,7 @@ import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { loadCeilingMs } from '@dorkos/shared/test-budget';
 import { relayRoutesListener } from './relay-routes-listener.js';
 import type { ApiEnv } from '../../http/api-chain.js';
-import type { ActivityService } from '../../services/activity/activity-service.js';
+import type { ActivityService } from '../../services/record/activity/activity-service.js';
 import { initAuth, readOwnerAccount } from '../../services/core/auth/index.js';
 import { decideSessionGate } from '../../services/core/auth/session-gate.js';
 import { initConfigManager, configManager } from '../../services/core/config-manager.js';

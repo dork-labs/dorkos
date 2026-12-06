@@ -1,3 +1,4 @@
+import { sendCheckedWarmPrompt } from './dispatch/warm-prompt.js';
 import { isInit } from './diagnostics/credential-init-guard.js';
 import {
   CredentialsUnreadableError,
@@ -357,7 +358,16 @@ export class SessionPump {
       if (this.currentState !== 'warm') {
         throw new IllegalPumpTransitionError(this.currentState, 'running');
       }
-      this.pushOrFail(first);
+      if (first.beforeSend) {
+        await sendCheckedWarmPrompt(
+          first,
+          first.beforeSend,
+          (message) => this.pushOrFail(message),
+          this.consumed
+        );
+      } else {
+        this.pushOrFail(first);
+      }
       this.pushRest(rest);
       this.openTurn();
     } finally {
@@ -398,7 +408,7 @@ export class SessionPump {
 
   /** Push one message into the held stream, or report the process gone. */
   private pushOrFail(message: PumpDispatch): void {
-    if (this.held?.push(message.content, message.messageId) === true) return;
+    if (this.held?.push(message.content, message.messageId, message.beforeSend) === true) return;
     // `false` is the one answer the seam gives that is definite: the stream
     // is finished and nothing was sent. Report the process gone so the caller
     // leaves the message queued for the relaunch.
@@ -832,7 +842,11 @@ export class SessionPump {
     const held =
       firstMessage === undefined
         ? createIdlePrompt()
-        : createHeldUserPrompt(firstMessage.content, firstMessage.messageId);
+        : createHeldUserPrompt(
+            firstMessage.content,
+            firstMessage.messageId,
+            firstMessage.beforeSend
+          );
     this.held = held;
     const ready = deferred();
     this.initReady = ready;

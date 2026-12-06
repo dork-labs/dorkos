@@ -32,7 +32,7 @@ export function TelemetryPayloadBlock({ className }: { className?: string }) {
             aria-label={`${preview.label} example`}
             // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Keyboard users must be able to scroll a line wider than the card.
             tabIndex={0}
-            className="text-muted-foreground bg-background/60 focus-ring max-w-full overflow-x-auto rounded-md border p-3 text-xs"
+            className="text-muted-foreground bg-background/60 focus-ring max-w-full overflow-x-auto rounded-md border p-3 text-xs break-words whitespace-pre-wrap"
           >
             <code>{preview.json}</code>
           </pre>

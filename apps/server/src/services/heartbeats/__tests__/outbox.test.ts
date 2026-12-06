@@ -6,9 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { auditEvents, heartbeatOutbox, type Db } from '@dorkos/db';
 import { resolveWorkingHours } from '@dorkos/shared/working-hours';
-import { AuditLog } from '../../audit/audit-log.js';
-import { AccountIds } from '../../audit/account-ids.js';
-import { initAuditTrail, resetAuditTrail } from '../../audit/audit-trail.js';
+import { AuditLog } from '../../record/audit/audit-log.js';
+import { AccountIds } from '../../record/audit/account-ids.js';
+import { initAuditTrail, resetAuditTrail } from '../../record/audit/audit-trail.js';
 import { HeartbeatStore } from '../heartbeat-store.js';
 import { RaiseStore } from '../raises/raise-store.js';
 import {

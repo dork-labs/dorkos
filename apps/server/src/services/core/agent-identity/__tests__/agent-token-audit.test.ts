@@ -13,9 +13,9 @@ import {
 } from '../agent-identity-service.js';
 import { resolveAgentTokenEnv, AGENT_TOKEN_ENV_VAR } from '../agent-token-env.js';
 import { createAgentIdentityUnregisterCascade } from '../unregister-cascade.js';
-import { AuditLog } from '../../../audit/audit-log.js';
-import { AccountIds } from '../../../audit/account-ids.js';
-import { initAuditTrail, resetAuditTrail } from '../../../audit/audit-trail.js';
+import { AuditLog } from '../../../record/audit/audit-log.js';
+import { AccountIds } from '../../../record/audit/account-ids.js';
+import { initAuditTrail, resetAuditTrail } from '../../../record/audit/audit-trail.js';
 import { clearTestHomes, registerEveryFolderAsHome } from './agent-home-fixture.js';
 
 vi.mock('../../../../lib/logger.js', () => ({

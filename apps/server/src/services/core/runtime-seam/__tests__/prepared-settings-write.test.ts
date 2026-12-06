@@ -327,22 +327,45 @@ it('refuses scoped publication within an enclosing SQLite transaction without co
   expectNothingWritten();
 });
 
-it('retains the durable post-commit tag even when an adapter catches publication failure', async () => {
+it.each([
+  ['birth', true],
+  ['birth', false],
+  ['draft', true],
+  ['draft', false],
+] as const)('keeps committed %s mode=%s after publication fails', async (target, explicitMode) => {
+  if (target === 'draft') {
+    await runPreparedSettingsMutation(id, birth, () => store.updateSession(id, { model: 'seed' }));
+    // Reopen the existing-only draft with a genuinely cold adapter owner.
+    store = new SessionStore();
+    store.configureSettings(registry, 'default');
+  }
+  const draft = target === 'draft' ? currentLocationDraft() : undefined;
   const ensure = store.ensureSession.bind(store);
   vi.spyOn(store, 'ensureSession').mockImplementation((...args) => {
     ensure(...args);
     throw new Error('Local publication failed');
   });
+  const update = async () => {
+    try {
+      return await store.updateSession(id, {
+        model: 'committed',
+        ...(explicitMode ? { permissionMode: 'plan' as const } : {}),
+      });
+    } catch {
+      return { updated: false };
+    }
+  };
   await expect(
-    runPreparedSettingsMutation(id, birth, async () => {
-      try {
-        return await store.updateSession(id, { model: 'committed' });
-      } catch {
-        return { updated: false };
-      }
-    })
+    draft
+      ? runPreparedDraftSettingsMutation(id, draft, update)
+      : runPreparedSettingsMutation(id, birth, update)
   ).rejects.toMatchObject({ code: 'SETTINGS_PUBLICATION_FAILED', committed: true });
-  expect(row()).toMatchObject({ model: 'committed', modelLaunchState: 'pending-v1' });
+  expect(row()).toMatchObject({
+    model: 'committed',
+    modelLaunchState: 'pending-v1',
+    permissionMode: explicitMode ? 'plan' : null,
+    permissionModeByPerson: explicitMode ? true : null,
+  });
   expect(allocation()).toEqual([]);
   expect(store.findSession(id)?.model).toBe('committed');
 });

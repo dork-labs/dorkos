@@ -206,4 +206,5 @@ export {
 } from './lib/session-list-reset';
 export type { PlacedSession } from './lib/cached-session-row';
 export { sessionDetailQueryOptions } from './api/session-detail-query';
+export { readPendingSessionStart, type PendingSessionStart } from './api/pending-start';
 export type { SessionDetailQueryDeps } from './api/session-detail-query';

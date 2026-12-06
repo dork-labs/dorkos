@@ -28,7 +28,7 @@ import { query } from '@anthropic-ai/claude-agent-sdk';
 import type { AccountUsage } from '@dorkos/shared/account-usage';
 import { resolveDorkHome } from '../../../../lib/dork-home.js';
 import { logger } from '../../../../lib/logger.js';
-import { noteSigninProven } from '../../../observability/index.js';
+import { noteSigninProven } from '../../../telemetry/index.js';
 import type { AccountUsageStore } from '../../../core/usage/account-usage-store.js';
 import { getAccountUsageStore } from '../../../core/usage/current-usage-store.js';
 import {

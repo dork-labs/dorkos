@@ -148,7 +148,7 @@ The two indexes back the only two read patterns the marketplace page needs: "cou
 
 ## 7. Privacy contract
 
-**The schema is the contract.** Anything that is not a column on `marketplaceInstallEvents` cannot be stored, by construction. Drizzle will reject the insert at compile time, and the Zod `InstallTelemetryEventSchema` (`@dorkos/shared/marketplace-install-telemetry`) the Edge Function validates with will reject the payload at runtime before it ever reaches the DB.
+**The schema is the contract.** Anything that is not a column on `marketplaceInstallEvents` cannot be stored, by construction. Drizzle will reject the insert at compile time, and the Zod `InstallTelemetryEventSchema` (`@dorkos/shared/marketplace-install-telemetry`) the Edge Function validates with will reject the payload at runtime before it ever reaches the DB. The schema is strict, so a payload with any field it does not list gets a 400, and it is the `package_installed` entry in the telemetry registry, which the reporter checks before it sends ([`telemetry-events.md`](telemetry-events.md)).
 
 The forbidden columns — the ones that are explicitly not on the table and never will be without a public ADR overruling this section — include:
 

@@ -290,6 +290,8 @@ export async function nativeToolsWitness(
         binding,
         { runtime, cwd: home, signal: abort.signal }
       ),
+      /** Read the actual SQLite run, including its terminal fields. */
+      readRun: () => store.get(run.id),
       endRun() {
         store.move(run, 'ended', {
           ending: 'completed',

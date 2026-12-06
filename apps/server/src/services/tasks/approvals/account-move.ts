@@ -30,7 +30,7 @@ import { CREDITS_ACCOUNT_ID, IMPLICIT_ACCOUNT_ID } from '@dorkos/shared/account-
 import { readManifest } from '@dorkos/shared/manifest';
 import type { Task } from '@dorkos/shared/types';
 import { logError, logger } from '../../../lib/logger.js';
-import { recordAudit } from '../../audit/audit-trail.js';
+import { recordAudit } from '../../record/audit/audit-trail.js';
 import { signinAllowsAutoPick } from '../../core/usage/account-ranking.js';
 import { agentSchedulesArmWithoutAsking } from './agent-trust.js';
 import { getAccountUsageStore } from '../../core/usage/current-usage-store.js';

@@ -88,6 +88,10 @@ const ALLOWED: Record<string, { count: number; why: string }> = {
     count: 1,
     why: 'an unbound seat draft must have no recorded agent even inside a registered agent folder',
   },
+  'services/core/runtime-seam/session-metadata-columns.ts': {
+    count: 2,
+    why: 'the model update atomically matches the same row’s recorded agent binding, including NULL, against its earlier snapshot',
+  },
   'services/rooms/handoff/outbox/report-outbox-store.ts': {
     count: 1,
     why: 'a presence test: a report with no runtime and no agent is skipped',

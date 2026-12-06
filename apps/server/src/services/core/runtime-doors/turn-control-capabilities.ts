@@ -34,9 +34,10 @@ import { z } from 'zod';
 import type { BackgroundStopAnswer } from '@dorkos/shared/agent-runtime';
 import {
   InterruptReceiptSchema,
-  QueuedMessageSchema,
+  InterruptSessionResponseSchema,
   SessionQueueResponseSchema,
   type InterruptReceipt,
+  type InterruptSessionResponse,
   type QueuedMessage,
 } from '@dorkos/shared/schemas';
 
@@ -67,10 +68,9 @@ export interface TurnControl {
    * Stop the chat's running turn and empty its queue, as the Stop button does.
    *
    * @param chatId - A chat id that parsed.
+   * @param expectedRunId - When watching a saved start, the exact original run to stop.
    */
-  interrupt(
-    chatId: string
-  ): Promise<{ receipt: InterruptReceipt; cancelledQueued: QueuedMessage[] }>;
+  interrupt(chatId: string, expectedRunId?: string): Promise<InterruptSessionResponse>;
   /**
    * Stop one background task of the chat's turn.
    *
@@ -166,16 +166,26 @@ export const turnControlDomain: CapabilityDomain = {
       description:
         'Stop the chat’s running turn and take every message waiting on it off its queue. ' +
         'The messages come back in `cancelledQueued`, head first, so nothing typed is lost. ' +
-        'The receipt says how the stop ended; `not-running` means nothing was running.',
+        'With `expectedRunId`, stop only that extension start and leave the queue intact.',
       tier: 'act',
       area: null,
       areaNote: STOP_NOTE,
       network: 'lowers-power',
-      input: z.object({ id: ChatIdSchema }),
-      output: z.object({
-        receipt: InterruptReceiptSchema,
-        cancelledQueued: z.array(QueuedMessageSchema),
+      input: z.object({
+        id: ChatIdSchema,
+        expectedRunId: z
+          .string()
+          .ulid()
+          .optional()
+          .describe('Stop only this original extension start.'),
       }),
+      output: InterruptSessionResponseSchema,
+      httpErrors: {
+        409: {
+          description:
+            '`session_start_changed`: the selected original is no longer available to stop',
+        },
+      },
       surfaces: {
         http: {
           method: 'post',
@@ -187,7 +197,7 @@ export const turnControlDomain: CapabilityDomain = {
       },
       invoke: async (_deps, input, context) => {
         const { id, turns } = readableChat(input.id, context);
-        return turns.interrupt(id);
+        return turns.interrupt(id, input.expectedRunId);
       },
     }),
     defineCapability({

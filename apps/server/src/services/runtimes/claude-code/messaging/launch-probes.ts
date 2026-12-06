@@ -1,3 +1,4 @@
+import { recordClaudeModelAliases } from '../sdk/first-model-response.js';
 /**
  * The probes a launch fires at the subprocess it just started: what models it
  * offers, which MCP servers came up, which slash commands and subagents it
@@ -60,6 +61,7 @@ export function fireLaunchProbes(agentQuery: ProbeQuery, opts: MessageSenderOpts
       // Whole objects, never a field pick — see the SdkReportedModel doc for
       // the capability-starvation incident a pick here caused.
       .then((models) => {
+        recordClaudeModelAliases(agentQuery, models);
         opts.onModelsReceived!(models);
       })
       .catch((err) => {

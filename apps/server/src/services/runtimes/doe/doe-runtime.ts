@@ -48,6 +48,7 @@ import { dorkosToolsPosture } from '../shared/dorkos-mcp-injection.js';
 import { CREDITS_PROVIDER_ID } from '../shared/credits/environment.js';
 import { RUNTIME_STOP_ACK_TIMEOUT_MS } from '../shared/timing/stop-ack.js';
 import { type ConnectorRuntimeTools } from '../connector-tools.js';
+import { prepareProfile } from './named-profile.js';
 import { executeDoeTurn, type ActiveTurn } from './execute-turn.js';
 import { DoeSessionRuntime } from './session-runtime.js';
 import { DOE_CAPABILITIES } from './runtime-constants.js';
@@ -56,7 +57,7 @@ import { RuntimeEventQueue } from '../shared/session/event-queue.js';
 import { DoeApprovals } from './approvals.js';
 import { type DoeHostOptions, type DoeHostAssembly } from './tools.js';
 import { renderDoeContextEntry } from './context.js';
-import { DOE_CREDITS_SUPPORT, inspectDoeInference } from './credentials.js';
+import { DOE_CREDITS_SUPPORT, inspectDoeInference, readProfiles } from './credentials.js';
 import { listDoeModels } from './models.js';
 import { AgentPausedError, agentPause } from '../../mesh/pause/agent-pause.js';
 import {
@@ -71,6 +72,8 @@ export interface DoeRuntimeOptions {
   directory?: string;
   defaultCwd?: string;
   inference?: () => DoeInferenceConfig | null;
+  /** Owner-registered named choices, separate from the machine default. */
+  profiles?: typeof readProfiles;
   resolveModel?: (config: DoeInferenceConfig) => Promise<ModelDescriptor>;
   /** How a chat on credits with nothing configured picks its model (DorkOS picks). */
   chooseCreditsInference?: typeof chooseDoeCreditsInference;
@@ -97,6 +100,17 @@ export class DoeRuntime extends DoeSessionRuntime implements AgentRuntime {
   /** Construct local stores only; never resolve a key, launch a model or start another runtime. */
   constructor(private readonly options: DoeRuntimeOptions = {}) {
     super(options);
+  }
+  /** Prepare an exact pick. Only the first binding can establish it. */
+  prepareInferenceProfile(id: string, cwd: string, profileId: string | null, continuing = false) {
+    return prepareProfile(
+      this.sessions,
+      this.options.profiles ?? readProfiles,
+      id,
+      cwd,
+      profileId,
+      continuing
+    );
   }
   /** Persist first; permission changes to an active turn apply on its next turn. */
   async updateSession(id: string, opts: SessionSettings): Promise<SessionUpdateResult> {

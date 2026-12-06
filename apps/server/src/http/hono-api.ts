@@ -19,6 +19,7 @@ import { env } from '../env.js';
 import { clientDistPath } from './client-dist.js';
 import { getAuth } from '../services/core/auth/index.js';
 import type { MainRequestAdmission } from '../services/core/lifecycle/main-request-admission.js';
+import { leaseBodyRule, leasePathOnly } from '../routes/runtime-control/lease-body.js';
 import { createApiApp, type ApiEnv } from './api-chain.js';
 import { mountBetterAuth } from './better-auth.js';
 import { mountDesktopSignIn } from './desktop-sign-in.js';
@@ -27,7 +28,7 @@ import { mountOwnerPasskeySignIn } from './sign-in/owner-passkey-sign-in.js';
 import { createClientFiles } from './client-files.js';
 import { serveRouteCensus } from './route-census/census.js';
 import type { SessionLocationStore } from '../services/core/runtime-seam/session-location-store.js';
-import type { ActivityService } from '../services/activity/activity-service.js';
+import type { ActivityService } from '../services/record/activity/activity-service.js';
 import type { CapabilityRegistry } from '../services/core/capabilities/index.js';
 import type { NotificationService } from '../services/notifications/notification-service.js';
 import type { ApprovalService } from '../services/core/approvals/index.js';
@@ -336,7 +337,8 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
     // signed Relay webhook keeps its raw bytes while its receiver is mounted.
     // A hub's link path is open before its code is checked, so it reads 4 KB.
     bodyRules: [feedbackBodyRule, docEventBodyRule, relayWebhookBodyRule, hubLinkBodyRule].concat(
-      browserViewerBodyRule
+      browserViewerBodyRule,
+      leaseBodyRule
     ),
     clientFiles: options.clientDist ? createClientFiles(options.clientDist) : undefined,
     beforeBodyParsing: (early) => {
@@ -359,15 +361,11 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   // Every capability's own REST path, before any hand group so none can shadow
   // one (`assertNoCapabilityRouteCollisions` below proves it); each request
   // reads the registry boot handed over (ADR 261123-170830).
+  app.use('/api/runtime-control/starts/*', leasePathOnly);
   const capabilityRoutes = mountedCapabilities();
-  app.route(
-    '/',
-    createCapabilityHttpRoutes({
-      registry: () => deps.capabilities,
-      capabilities: capabilityRoutes,
-      ...(deps.capabilityPorts ? { ports: deps.capabilityPorts } : {}),
-    })
-  );
+  const registry = () => deps.capabilities;
+  const ports = deps.capabilityPorts;
+  app.route('/', createCapabilityHttpRoutes({ registry, capabilities: capabilityRoutes, ports }));
   app.route('/api/health', createHealthRoutes(deps));
   app.route('/api/your-browser', createYourBrowserRoutes());
   // Sessions, their messages and the per-session stream. Its WebSocket twin on
