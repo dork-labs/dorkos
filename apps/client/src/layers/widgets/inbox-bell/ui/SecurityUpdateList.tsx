@@ -30,6 +30,9 @@ export interface SecurityUpdateListProps {
   onNavigate?: () => void;
 }
 
+/** The marketplace's summary line, or `undefined` when no fix carries one. */
+const summary = securityUpdateSummary;
+
 /** A row's key: the installation and the version it offers. */
 function keyOf(update: SecurityUpdateNotice): string {
   return `${update.installPath ?? update.packageName}:${update.latestVersion}`;
@@ -131,8 +134,13 @@ export function SecurityUpdateList({ updates, onNavigate }: SecurityUpdateListPr
             key={key}
             icon={ShieldAlert}
             title={securityUpdateTitle(update)}
-            sourceLine={securityUpdateMeta(update)}
-            meta={securityUpdateSummary(update)}
+            // Versions first, then the marketplace's words, as the spec orders them.
+            meta={securityUpdateMeta(update)}
+            details={
+              summary(update) && (
+                <p className="text-muted-foreground text-xs break-words">{summary(update)}</p>
+              )
+            }
             actions={{
               kind: 'yes-no',
               words: true,

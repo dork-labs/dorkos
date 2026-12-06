@@ -90,12 +90,17 @@ export const MARKETPLACE_UPDATE_ENTRIES: {
     // The designer's copy (DOR-3829): one package named in full, or a count
     // that names two and says how many more. Neutral: it never says "security",
     // since a fix also has its own Inbox card.
-    title: (p) => {
-      if (p.packages.length === 1) return `Update for ${line(p.packages[0]!, ': ')}`;
+    // The list sits in the body: a row cuts a long title, and "and 3 more"
+    // is the part that must not be cut.
+    title: (p) =>
+      p.packages.length === 1
+        ? `Update for ${line(p.packages[0]!, ': ')}`
+        : `Updates for ${p.packages.length} packages`,
+    body: (p) => {
+      if (p.packages.length === 1) return undefined;
       const named = p.packages.slice(0, NAMED_IN_ROW).map((pkg) => line(pkg));
       const more = p.packages.length - NAMED_IN_ROW;
-      const list = more > 0 ? `${named.join(', ')} and ${more} more` : named.join(', ');
-      return `Updates for ${p.packages.length} packages: ${list}`;
+      return more > 0 ? `${named.join(', ')} and ${more} more` : named.join(', ');
     },
     dedupeKey: (p) =>
       `marketplace-updates:${p.packages

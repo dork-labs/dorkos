@@ -12,6 +12,7 @@ covers:
   - 'feat(client): the Installed row says a security fix is one, keeps a skipped one with Update anyway, and opens an update the Inbox links to (DOR-3069)'
   - 'feat(client): Marketplace in the sidebar counts the packages with an update (DOR-3829)'
   - 'feat(client): Update notices in Settings → Notifications: all updates, security fixes only, or off (DOR-3069)'
+  - 'fix(marketplace): the Activity row for several updates keeps its list in the body, so "and N more" is never cut; the card shows versions before the summary (DOR-3829)'
 ---
 
 ### Added
