@@ -45,7 +45,7 @@ import { InboxBellPill } from './InboxBellPill';
 import { ExtensionApprovalList } from './ExtensionApprovalList';
 import { WaitingGroups } from './WaitingGroups';
 import { PausedConnectionList } from './PausedConnectionList';
-import { SecurityUpdateList } from './SecurityUpdateList';
+import { SecurityUpdateList, SKIP_CONFIRM_SLOT } from './SecurityUpdateList';
 
 /**
  * The entrance for the "All clear ✓" line — the same fade-and-rise idiom every
@@ -310,6 +310,12 @@ export function InboxBell() {
             align="end"
             side="bottom"
             className="w-[min(30rem,calc(100vw-1.5rem))]"
+            // Esc in a security fix's skip confirm means Keep it, never close
+            // the Inbox: the popover hears Esc first, in the capture phase.
+            onEscapeKeyDown={(event) => {
+              const target = event.target as Element | null;
+              if (target?.closest?.(`[data-slot="${SKIP_CONFIRM_SLOT}"]`)) event.preventDefault();
+            }}
           >
             {/* Mobile sheet header. Returns null on desktop, where the headings
                 below take over — the two are exact complements at the same

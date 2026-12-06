@@ -21,14 +21,19 @@ const flow: SecurityUpdateNotice = {
 
 describe('the security-fix card copy (DOR-3069)', () => {
   it('names the package and the versions, and the agent for a project install', () => {
-    expect(securityUpdateTitle(flow)).toBe('Security fix for Flow');
-    expect(securityUpdateMeta(flow)).toBe('1.4.1 → 1.4.2');
+    expect(securityUpdateTitle({ ...flow, packageName: 'code-reviewer' })).toBe(
+      'Security fix for Code Reviewer'
+    );
+    expect(securityUpdateMeta(flow)).toBe('v1.4.1 → v1.4.2');
     expect(securityUpdateMeta({ ...flow, scope: 'agent-local', agentName: 'Kai' })).toBe(
-      '1.4.1 → 1.4.2 · in Kai'
+      'v1.4.1 → v1.4.2 · in Kai'
     );
     expect(
       securityUpdateMeta({ ...flow, scope: 'agent-local', agentPath: '/work/garden-app/' })
-    ).toBe('1.4.1 → 1.4.2 · in garden-app');
+    ).toBe('v1.4.1 → v1.4.2 · in garden-app');
+    expect(
+      securityUpdateMeta({ ...flow, installedVersion: 'a'.repeat(40), latestVersion: '1.4.2' })
+    ).toBe('aaaaaaa → v1.4.2');
   });
 
   it("quotes the newest summary as the marketplace's words, on one line", () => {
@@ -48,11 +53,12 @@ describe('the security-fix card copy (DOR-3069)', () => {
     ).toBeUndefined();
   });
 
-  it('cuts a summary that reached the cap on a word, with an ellipsis', () => {
-    const long = `${'word '.repeat(39)}wordy`;
-    expect(long).toHaveLength(200);
+  it('shows a summary of the full 200 characters whole, and cuts a longer one on a word', () => {
+    const full = `${'word '.repeat(39)}wordy`;
+    expect(full).toHaveLength(200);
+    expect(cutOnWord(full, 200)).toBe(full);
 
-    const cut = cutOnWord(long, 200);
+    const cut = cutOnWord(`${full} more`, 200);
 
     expect(cut.endsWith('word…')).toBe(true);
     expect([...cut].length).toBeLessThanOrEqual(200);

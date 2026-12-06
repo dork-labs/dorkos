@@ -62,12 +62,44 @@ describe('SecurityUpdateList (DOR-3069)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Skip this version' }));
 
-    expect(screen.getByText('Skip Flow 1.4.2?')).toBeInTheDocument();
+    expect(screen.getByText('Skip Flow v1.4.2?')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Keep it' })).toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: 'Skip this fix' }));
     await waitFor(() =>
       expect(transport.skipSecurityUpdate).toHaveBeenCalledWith(flow.installPath, '1.4.2')
     );
+  });
+
+  it('keeps the confirm open and says why when the skip is refused', async () => {
+    const { transport } = renderList([flow]);
+    vi.mocked(transport.skipSecurityUpdate).mockRejectedValueOnce(
+      new Error("That security fix isn't on offer as shown. Check again, then decide.")
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Skip this version' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Skip this fix' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("isn't on offer as shown");
+    expect(screen.getByText('Skip Flow v1.4.2?')).toBeInTheDocument();
+  });
+
+  it('puts focus back on Skip this version when Keep it closes the confirm', async () => {
+    renderList([flow]);
+    fireEvent.click(screen.getByRole('button', { name: 'Skip this version' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Keep it' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Skip this version' })).toHaveFocus()
+    );
+  });
+
+  it('offers only Update… for a fix listed without its installation', () => {
+    const { installPath: _, ...noPath } = flow;
+    renderList([noPath]);
+
+    expect(screen.getByRole('button', { name: 'Update…' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Skip this version' })).toBeNull();
   });
 
   it('Esc keeps it, and skips nothing', () => {
@@ -76,7 +108,7 @@ describe('SecurityUpdateList (DOR-3069)', () => {
 
     fireEvent.keyDown(screen.getByRole('button', { name: 'Keep it' }), { key: 'Escape' });
 
-    expect(screen.queryByText('Skip Flow 1.4.2?')).toBeNull();
+    expect(screen.queryByText('Skip Flow v1.4.2?')).toBeNull();
     expect(screen.getByText('Security fix for Flow')).toBeInTheDocument();
     expect(transport.skipSecurityUpdate).not.toHaveBeenCalled();
   });

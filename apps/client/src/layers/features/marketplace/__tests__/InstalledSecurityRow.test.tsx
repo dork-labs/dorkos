@@ -4,6 +4,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import type { InstallationUpdateCheck } from '@dorkos/shared/marketplace-schemas';
 import { InstallationUpdateStatus } from '../ui/InstallationUpdateStatus';
 import { UpdateButton } from '../ui/InstalledRowParts';
+import { stillSkipped } from '../ui/InstalledPackagesView';
 
 afterEach(cleanup);
 
@@ -60,5 +61,19 @@ describe('the Installed row for a security fix (DOR-3069)', () => {
     expect(
       screen.getByRole('button', { name: 'Update Reviewer from v1.2.0 to v1.3.0' })
     ).toHaveTextContent('Update anyway');
+  });
+
+  it('treats a skip as stale once a newer fix is on offer', () => {
+    // Purpose: review S4. The live check can see a new fix before the
+    // background check does; it is news, never one the person turned down.
+    const newer = {
+      kind: 'update-available' as const,
+      check: { ...securityCheck, securityFixes: [{ version: '1.2.5' }, { version: '1.3.0' }] },
+    };
+
+    expect(stillSkipped(offered, '1.3.0')).toBe('1.3.0');
+    expect(stillSkipped(newer, '1.2.5')).toBeUndefined();
+    expect(stillSkipped({ kind: 'checking' }, '1.3.0')).toBeUndefined();
+    expect(stillSkipped(offered, undefined)).toBeUndefined();
   });
 });

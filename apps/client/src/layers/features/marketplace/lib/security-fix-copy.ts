@@ -13,8 +13,8 @@ export const SECURITY_SUMMARY_SHOWN_MAX = 200;
 /** `text` whole when it fits under `max`, else cut at its last space before it, with "…". */
 export function cutOnWord(text: string, max: number): string {
   const chars = [...text];
-  // The server already cut at the cap, so text that reaches it was cut there.
-  if (chars.length < max) return text;
+  // The schema caps a summary at the same length, so one that fits is whole.
+  if (chars.length <= max) return text;
   const head = chars.slice(0, max - 1).join('');
   const space = head.lastIndexOf(' ');
   return `${(space > max / 2 ? head.slice(0, space) : head).trimEnd()}…`;

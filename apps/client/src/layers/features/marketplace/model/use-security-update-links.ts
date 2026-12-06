@@ -6,7 +6,7 @@
  *
  * @module features/marketplace/model/use-security-update-links
  */
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { InstalledPackage } from '@dorkos/shared/marketplace-schemas';
 import { useUpdateNotices } from '@/layers/entities/marketplace';
 import { useSafeNavigate, useSafeSearch } from '@/layers/shared/model';
@@ -58,8 +58,12 @@ export function useUpdateFromLink(
   open: (installation: InstalledPackage) => void
 ): void {
   const { target, spend } = link;
+  // One link opens one update, even when an effect runs twice (StrictMode) or
+  // the URL hasn't caught up with the spend yet.
+  const opened = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (!target || !installed || !ready) return;
+    if (!target || !installed || !ready || opened.current === target) return;
+    opened.current = target;
     const installation = installed.find((pkg) => pkg.installPath === target);
     if (installation) open(installation);
     spend();

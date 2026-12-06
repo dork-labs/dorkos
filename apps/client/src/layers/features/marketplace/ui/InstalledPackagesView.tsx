@@ -101,6 +101,19 @@ interface PackageRowProps {
   onInstallPublishedClick: (published: AggregatedPackage) => void;
 }
 
+/**
+ * The skipped fix, while it is still the newest fix the offered update
+ * reaches. A newer fix the live check found before the background check did
+ * is news, never something the person already turned down (DOR-3069).
+ */
+export function stillSkipped(
+  state: RowUpdateState,
+  skippedFix: string | undefined
+): string | undefined {
+  if (!skippedFix || state.kind !== 'update-available') return undefined;
+  return state.check.securityFixes?.at(-1)?.version === skippedFix ? skippedFix : undefined;
+}
+
 function PackageRow({
   installation,
   isActiveShape,
@@ -557,7 +570,7 @@ export function InstalledPackagesView() {
                 onCheckFilesClick={() => handleCheckFilesClick(pkg)}
                 onKeepFilesClick={() => setKeeping(pkg)}
                 onApplyClick={() => openShapeSwitcherToShape(pkg.name)}
-                skippedFix={updates.skippedFixes?.get(pkg.installPath)}
+                skippedFix={stillSkipped(updateState, updates.skippedFixes?.get(pkg.installPath))}
                 onUpdateClick={() => startUpdate(pkg)}
                 onUninstallClick={() => handleUninstallClick(pkg)}
                 onReviewClick={() => handleReview(pkg)}

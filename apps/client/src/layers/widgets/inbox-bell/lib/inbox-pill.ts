@@ -93,18 +93,26 @@ function unreadLabel(count: number): string {
 function securityLabel(counts: {
   waitingCount: number;
   securityCount?: number;
+  browserHandoff?: boolean;
 }): string | undefined {
   const fixes = counts.securityCount ?? 0;
-  if (fixes === 0 || fixes !== counts.waitingCount) return undefined;
-  return fixes === 1
-    ? '1 security fix is ready to install. Open to review it.'
-    : `${fixes} security fixes are ready to install. Open to review them.`;
+  const handoff = counts.browserHandoff ? 1 : 0;
+  // Only security fixes (and maybe a site waiting) need you: say them, never a
+  // list of other kinds that would all be zero.
+  if (fixes === 0 || fixes + handoff !== counts.waitingCount) return undefined;
+  const sentence =
+    fixes === 1
+      ? '1 security fix is ready to install.'
+      : `${fixes} security fixes are ready to install.`;
+  return handoff
+    ? `${sentence} ${BROWSER_HANDOFF_WAITING} Open to answer them.`
+    : `${sentence} Open to review ${fixes === 1 ? 'it' : 'them'}.`;
 }
 
 /** What the mixed label adds for security fixes: nothing when there are none. */
 function securitySuffix(fixes = 0): string {
   if (fixes === 0) return '';
-  return fixes === 1 ? ' 1 security fix too.' : ` ${fixes} security fixes too.`;
+  return fixes === 1 ? ' 1 security fix is ready too.' : ` ${fixes} security fixes are ready too.`;
 }
 
 /** What the pill draws this frame. */

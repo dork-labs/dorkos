@@ -33,7 +33,15 @@ describe('the Inbox pill with security fixes waiting (DOR-3069)', () => {
 
     expect(pill.count).toBe(2);
     expect(pill.label).toBe(
-      '1 request needs your approval. Open to answer it. 1 security fix too.'
+      '1 request needs your approval. Open to answer it. 1 security fix is ready too.'
+    );
+  });
+
+  it('says a security fix and a waiting site together, never an empty list', () => {
+    const pill = resolvePill(counts({ waitingCount: 2, securityCount: 1, browserHandoff: true }));
+
+    expect(pill.label).toBe(
+      '1 security fix is ready to install. A site wants a person to continue. Open to answer them.'
     );
   });
 });

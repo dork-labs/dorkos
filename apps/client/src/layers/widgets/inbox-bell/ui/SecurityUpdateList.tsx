@@ -18,6 +18,8 @@ import {
   securityUpdateMeta,
   securityUpdateSummary,
   securityUpdateTitle,
+  shownPackageName,
+  shownVersion,
 } from '../lib/security-update-copy';
 
 /** Props for {@link SecurityUpdateList}. */
@@ -39,15 +41,21 @@ function keyOf(update: SecurityUpdateNotice): string {
   return `${update.installPath ?? update.packageName}:${update.latestVersion}`;
 }
 
+/** The confirm's slot, so the Inbox can keep Esc inside it from closing the popover. */
+export const SKIP_CONFIRM_SLOT = 'security-update-skip-confirm';
+
 /** The inline question before a skip. Focus starts on Keep it, and Esc keeps it. */
 function SkipConfirm({
   update,
   pending,
+  error,
   onSkip,
   onKeep,
 }: {
   update: SecurityUpdateNotice;
   pending: boolean;
+  /** Why the last skip was refused, in the server's words. */
+  error?: string;
   onSkip: () => void;
   onKeep: () => void;
 }) {
@@ -60,35 +68,33 @@ function SkipConfirm({
     event.stopPropagation();
     onKeep();
   };
+  const name = shownPackageName(update);
+  const offered = shownVersion(update.latestVersion);
   return (
     <div
       role="group"
-      aria-label={`Skip ${update.packageName} ${update.latestVersion}?`}
-      data-slot="security-update-skip-confirm"
-      className="border-border min-w-0 space-y-1 rounded-md border p-3 text-sm"
+      aria-label={`Skip ${name} ${offered}?`}
+      data-slot={SKIP_CONFIRM_SLOT}
+      className="bg-muted/60 min-w-0 space-y-1 rounded-md p-3 text-sm"
     >
       <p className="font-medium">
-        Skip {update.packageName} {update.latestVersion}?
+        Skip {name} {offered}?
       </p>
       <p className="text-muted-foreground">
-        It stays on {update.installedVersion} without this fix.
+        It stays on {shownVersion(update.installedVersion)} without this fix.
       </p>
       <p className="text-muted-foreground">
         You’ll hear again only when a newer security fix comes out.
       </p>
+      {error && (
+        <p role="alert" className="text-destructive">
+          {error}
+        </p>
+      )}
       <div className="flex flex-col gap-2 pt-2 sm:flex-row">
+        {/* The safe answer carries the weight, and the focus. */}
         <Button
           variant="secondary"
-          size="sm"
-          className="min-h-11 sm:min-h-8"
-          disabled={pending}
-          onClick={onSkip}
-          onKeyDown={onKeyDown}
-        >
-          Skip this fix
-        </Button>
-        <Button
-          variant="ghost"
           size="sm"
           className="min-h-11 sm:min-h-8"
           disabled={pending}
@@ -97,6 +103,16 @@ function SkipConfirm({
           onKeyDown={onKeyDown}
         >
           Keep it
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="min-h-11 sm:min-h-8"
+          disabled={pending}
+          onClick={onSkip}
+          onKeyDown={onKeyDown}
+        >
+          Skip this fix
         </Button>
       </div>
     </div>
@@ -107,49 +123,93 @@ function SkipConfirm({
 export function SecurityUpdateList({ updates, onUpdate }: SecurityUpdateListProps) {
   const skip = useSkipSecurityUpdate();
   const [confirming, setConfirming] = useState<string | null>(null);
+  // Where focus goes once a confirm closes: its row's Skip, or the list.
+  const [refocus, setRefocus] = useState<{ key: string | null } | null>(null);
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!refocus || !list.current) return;
+    const row = refocus.key
+      ? list.current.querySelector<HTMLElement>(`[data-security-row="${CSS.escape(refocus.key)}"]`)
+      : null;
+    const back = row
+      ? [...row.querySelectorAll<HTMLButtonElement>('button')].find(
+          (button) => button.textContent?.trim() === 'Skip this version'
+        )
+      : undefined;
+    (back ?? list.current).focus();
+    setRefocus(null);
+  }, [refocus]);
   if (updates.length === 0) return null;
+
+  const close = (key: string | null) => {
+    setConfirming(null);
+    skip.reset();
+    setRefocus({ key });
+  };
   return (
-    <div data-slot="security-update-list" className="mt-2 flex flex-col gap-1">
+    <div
+      ref={list}
+      tabIndex={-1}
+      aria-label="Security fixes"
+      data-slot="security-update-list"
+      className="mt-2 flex flex-col gap-1 outline-none"
+    >
       {updates.map((update) => {
         const key = keyOf(update);
-        if (confirming === key && update.installPath) {
-          const installPath = update.installPath;
+        const installPath = update.installPath;
+        if (confirming === key && installPath) {
           return (
             <SkipConfirm
               key={key}
               update={update}
               pending={skip.isPending}
-              onKeep={() => setConfirming(null)}
+              error={skip.error?.message}
+              onKeep={() => close(key)}
               onSkip={() =>
                 skip.mutate(
                   { installPath, version: update.latestVersion },
-                  { onSettled: () => setConfirming(null) }
+                  // The card leaves on success, so focus goes to the list.
+                  { onSuccess: () => close(null) }
                 )
               }
             />
           );
         }
         return (
-          <InboxDecisionRow
-            key={key}
-            icon={ShieldAlert}
-            title={securityUpdateTitle(update)}
-            // Versions first, then the marketplace's words, as the spec orders them.
-            meta={securityUpdateMeta(update)}
-            details={
-              summary(update) && (
-                <p className="text-muted-foreground text-xs break-words">{summary(update)}</p>
-              )
-            }
-            actions={{
-              kind: 'yes-no',
-              words: true,
-              approveLabel: 'Update…',
-              rejectLabel: 'Skip this version',
-              onApprove: () => onUpdate(update.installPath),
-              onReject: () => setConfirming(key),
-            }}
-          />
+          <div key={key} data-security-row={key}>
+            <InboxDecisionRow
+              icon={ShieldAlert}
+              title={securityUpdateTitle(update)}
+              // Versions first, then the marketplace's words, as the spec orders them.
+              meta={securityUpdateMeta(update)}
+              details={
+                summary(update) && (
+                  <p className="text-muted-foreground text-xs break-words">{summary(update)}</p>
+                )
+              }
+              actions={
+                installPath
+                  ? {
+                      kind: 'yes-no',
+                      words: true,
+                      approveLabel: 'Update…',
+                      rejectLabel: 'Skip this version',
+                      onApprove: () => onUpdate(installPath),
+                      onReject: () => {
+                        skip.reset();
+                        setConfirming(key);
+                      },
+                    }
+                  : // Without its installation there is nothing to skip; Update… still opens Marketplace.
+                    {
+                      kind: 'word',
+                      block: true,
+                      label: 'Update…',
+                      onClick: () => onUpdate(undefined),
+                    }
+              }
+            />
+          </div>
         );
       })}
     </div>

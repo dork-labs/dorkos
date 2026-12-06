@@ -6,25 +6,35 @@
  * @module widgets/inbox-bell/lib/security-update-copy
  */
 import type { SecurityUpdateNotice } from '@dorkos/shared/marketplace-schemas';
-import { securityFixSummary } from '@/layers/features/marketplace';
+import {
+  formatCheckVersion,
+  installationPlace,
+  securityFixSummary,
+} from '@/layers/features/marketplace';
+import { humanizePackageName } from '@/layers/shared/lib';
 
-/** The card's title: "Security fix for Flow". */
+/** A full commit SHA, which a version can be for a package that declares none. */
+const COMMIT_RE = /^[0-9a-f]{40}$/;
+
+/** A version as the Installed tab writes it: `v1.4.2`, or a short commit. */
+export function shownVersion(version: string): string {
+  return formatCheckVersion(version, COMMIT_RE.test(version) ? 'commit' : undefined);
+}
+
+/** The package as every other surface names it: "Code Reviewer", never `code-reviewer`. */
+export function shownPackageName(notice: SecurityUpdateNotice): string {
+  return humanizePackageName(notice.packageName);
+}
+
+/** The card's title: "Security fix for Code Reviewer". */
 export function securityUpdateTitle(notice: SecurityUpdateNotice): string {
-  return `Security fix for ${notice.packageName}`;
+  return `Security fix for ${shownPackageName(notice)}`;
 }
 
-/** Where a non-global install lives: its agent's name, else its folder's last part. */
-function placeOf(notice: SecurityUpdateNotice): string | undefined {
-  if (notice.scope === 'global') return undefined;
-  if (notice.agentName) return notice.agentName;
-  const folder = notice.agentPath?.split(/[\\/]/).filter(Boolean).at(-1);
-  return folder || undefined;
-}
-
-/** The meta line: "1.4.1 → 1.4.2", then " · in Kai" when the install isn't global. */
+/** The meta line: "v1.4.1 → v1.4.2", then " · in Kai" when the install isn't global. */
 export function securityUpdateMeta(notice: SecurityUpdateNotice): string {
-  const versions = `${notice.installedVersion} → ${notice.latestVersion}`;
-  const place = placeOf(notice);
+  const versions = `${shownVersion(notice.installedVersion)} → ${shownVersion(notice.latestVersion)}`;
+  const place = installationPlace(notice);
   return place ? `${versions} · in ${place}` : versions;
 }
 

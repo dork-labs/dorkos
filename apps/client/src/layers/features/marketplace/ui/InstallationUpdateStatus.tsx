@@ -28,7 +28,10 @@ export function InstallationUpdateStatus({
   skippedFix,
 }: {
   state: RowUpdateState;
-  /** The security fix the person skipped for this installation, if they did (DOR-3069). */
+  /**
+   * The security fix the person skipped for this installation (DOR-3069),
+   * passed only while it is still the newest fix this update reaches.
+   */
   skippedFix?: string;
 }) {
   switch (state.kind) {
@@ -63,7 +66,7 @@ export function InstallationUpdateStatus({
           {security && skippedFix ? (
             <p className={`${LINE} text-muted-foreground`}>
               <ShieldAlert className={ICON} aria-hidden />
-              <span>Skipped security fix: {to}</span>
+              <span>Skipped security fix: {formatCheckVersion(skippedFix)}</span>
             </p>
           ) : security ? (
             <p className={`${LINE} text-status-warning-fg font-medium`}>

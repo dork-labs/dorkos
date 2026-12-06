@@ -18,6 +18,8 @@
  * @module features/settings/ui/tabs/NotificationsTab
  */
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { marketplaceKeys } from '@/layers/entities/marketplace';
 import { useConfig, useNotificationPrefs, useUpdateConfig } from '@/layers/entities/config';
 import { ReachMeSection } from '@/layers/features/notifications';
 import { isDesktopShell } from '@/layers/shared/lib';
@@ -54,6 +56,7 @@ const UPDATE_NOTICE_OPTIONS: { value: UpdateNoticeMode; label: string }[] = [
 function UpdateNoticesRow() {
   const { data: config } = useConfig();
   const update = useUpdateConfig();
+  const queryClient = useQueryClient();
   const mode: UpdateNoticeMode = config?.marketplace?.updateNotices ?? 'all';
   return (
     <SettingRow
@@ -63,7 +66,15 @@ function UpdateNoticesRow() {
       <Select
         value={mode}
         onValueChange={(value) =>
-          update.mutate({ marketplace: { updateNotices: value as UpdateNoticeMode } })
+          update.mutate(
+            { marketplace: { updateNotices: value as UpdateNoticeMode } },
+            // The server reads the setting live, so the Inbox card and the
+            // Marketplace count follow at once.
+            {
+              onSuccess: () =>
+                void queryClient.invalidateQueries({ queryKey: marketplaceKeys.updateNotices() }),
+            }
+          )
         }
         disabled={update.isPending}
       >
