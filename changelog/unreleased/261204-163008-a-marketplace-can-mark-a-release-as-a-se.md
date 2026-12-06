@@ -8,6 +8,7 @@ covers:
   - "feat(marketplace): the update notices follow the designer's spec (DOR-3069, DOR-3829)"
   - 'refactor(capabilities): one security-summary check for the three marketplace reads that carry one (DOR-3069)'
   - 'fix(marketplace): the Activity row names a package installed twice once, as the badge counts it (DOR-3829)'
+  - 'feat(client): a security fix on offer is a Needs-you card in the Inbox, with Update… and a skip asked twice (DOR-3069)'
 ---
 
 ### Added

@@ -86,6 +86,27 @@ function unreadLabel(count: number): string {
     : `${count} unread notifications. Open your Inbox.`;
 }
 
+/**
+ * The label when only security fixes wait (DOR-3069), or `undefined` when
+ * anything else does too.
+ */
+function securityLabel(counts: {
+  waitingCount: number;
+  securityCount?: number;
+}): string | undefined {
+  const fixes = counts.securityCount ?? 0;
+  if (fixes === 0 || fixes !== counts.waitingCount) return undefined;
+  return fixes === 1
+    ? '1 security fix is ready to install. Open to review it.'
+    : `${fixes} security fixes are ready to install. Open to review them.`;
+}
+
+/** What the mixed label adds for security fixes: nothing when there are none. */
+function securitySuffix(fixes = 0): string {
+  if (fixes === 0) return '';
+  return fixes === 1 ? ' 1 security fix too.' : ` ${fixes} security fixes too.`;
+}
+
 /** What the pill draws this frame. */
 interface PillState {
   tone: 'waiting' | 'neutral';
@@ -120,6 +141,8 @@ export function resolvePill(counts: {
   extensionCount: number;
   decisionCount: number;
   pausedCount: number;
+  /** Security fixes on offer (DOR-3069); counted in `waitingCount`. */
+  securityCount?: number;
   browserHandoff?: boolean;
   settlingCount: number;
   unreadable: boolean;
@@ -134,14 +157,15 @@ export function resolvePill(counts: {
       label:
         counts.browserHandoff && counts.waitingCount === 1
           ? `${BROWSER_HANDOFF_WAITING} Open to answer it.`
-          : `${waitingLabel(
+          : (securityLabel(counts) ??
+            `${waitingLabel(
               counts.approvalCount,
               counts.scheduleCount,
               counts.askCount,
               counts.extensionCount,
               counts.decisionCount,
               counts.pausedCount
-            )}${counts.browserHandoff ? ` ${BROWSER_HANDOFF_WAITING}` : ''}`,
+            )}${securitySuffix(counts.securityCount)}${counts.browserHandoff ? ` ${BROWSER_HANDOFF_WAITING}` : ''}`),
     };
   }
   if (counts.settlingCount > 0) {

@@ -45,6 +45,7 @@ import { InboxBellPill } from './InboxBellPill';
 import { ExtensionApprovalList } from './ExtensionApprovalList';
 import { WaitingGroups } from './WaitingGroups';
 import { PausedConnectionList } from './PausedConnectionList';
+import { SecurityUpdateList } from './SecurityUpdateList';
 
 /**
  * The entrance for the "All clear ✓" line — the same fade-and-rise idiom every
@@ -116,6 +117,7 @@ export function InboxBell() {
     extensionDecisions,
     pausedConnections,
     browserHandoffId,
+    securityUpdates,
     items: waitingItems,
     isError,
     retry,
@@ -258,6 +260,7 @@ export function InboxBell() {
     extensionCount: extensionApprovals.length,
     decisionCount: extensionDecisions.length,
     pausedCount: pausedConnections.length,
+    securityCount: securityUpdates.length,
     browserHandoff: !!browserHandoffId,
     settlingCount: settling.length,
     unreadable,
@@ -343,6 +346,7 @@ export function InboxBell() {
                           extensionDecisions,
                           pausedConnections,
                           browserHandoffId,
+                          securityUpdates,
                         })}
                       </p>
                     ))}
@@ -397,6 +401,9 @@ export function InboxBell() {
                     <FailingScheduleList schedules={failingSchedules} />
                   )}
                   <PausedConnectionList items={pausedConnections} />
+                  {/* Security fixes on offer for installed packages (DOR-3069):
+                      a decision only the person makes, with no clock. */}
+                  <SecurityUpdateList updates={securityUpdates} onNavigate={() => setOpen(false)} />
                   {/* An agent's stopped until a person answers (DOR-3218). The card
                       carries its buttons, so it works with the chat closed. */}
                   <BrowserHandoffInboxItem />

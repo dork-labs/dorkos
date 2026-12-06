@@ -165,6 +165,7 @@ import type {
   KeepFilesOptions,
   KeepFilesResult,
   HeldBackPackage,
+  UpdateNoticesView,
   DevLinkCreateInput,
   DevLinkListing,
   DevLinkPreviewInput,
@@ -2490,6 +2491,19 @@ export interface Transport extends TransportSlices {
    * decision binds (`GET /api/marketplace/held-back`, DOR-2306).
    */
   listHeldBackPackages(): Promise<HeldBackPackage[]>;
+
+  /**
+   * What the background update check found that the person hears about: the
+   * security fixes still owed a card, the ones skipped, and the badge count
+   * (`GET /api/marketplace/update-notices`, DOR-3069).
+   */
+  listUpdateNotices(): Promise<UpdateNoticesView>;
+
+  /**
+   * Skip a security fix until a newer one is on offer. The person only, and
+   * only the version the card showed (`POST /api/marketplace/update-notices/skip`).
+   */
+  skipSecurityUpdate(installPath: string, version: string): Promise<void>;
 
   /**
    * List every installation of a single package across all scopes (global +

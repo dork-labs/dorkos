@@ -19,6 +19,7 @@ import { useQueryClient, type QueryKey } from '@tanstack/react-query';
 import type { PendingApproval } from '@dorkos/shared/approval-schemas';
 import type { InteractionPendingEvent } from '@dorkos/shared/interaction-events';
 import type { Task } from '@dorkos/shared/types';
+import type { SecurityUpdateNotice } from '@dorkos/shared/marketplace-schemas';
 import type { PendingExtensionApproval } from '@dorkos/shared/extension-approval-schemas';
 import type {
   ExtensionDecisionDTO,
@@ -31,6 +32,7 @@ import {
   usePendingExtensionApprovals,
 } from '@/layers/entities/extension';
 import { useLocalBrowserPersonState } from '@/layers/entities/local-browser';
+import { useUpdateNotices } from '@/layers/entities/marketplace';
 import { TASKS_KEY } from '@/layers/entities/tasks';
 import { useAdapterCatalog, useRelayEnabled } from '@/layers/entities/relay';
 import {
@@ -81,6 +83,8 @@ export interface WaitingQueueState {
   pausedConnections: readonly PausedConnectionItem[];
   /** The id of the Agent browser handoff waiting on a person, if any. */
   browserHandoffId: string | null;
+  /** Security fixes on offer for installed packages, each owed an Inbox card (DOR-3069). */
+  securityUpdates: readonly SecurityUpdateNotice[];
   /**
    * The same four queues, flattened to one id/kind per item — what an
    * agreement check against {@link deriveAttentionSignals} compares against.
@@ -193,6 +197,11 @@ export function useWaitingQueue(): WaitingQueueState {
   );
 
   // A phone is refused this read, and its failure is not a failed approvals read.
+  // Security fixes on offer (DOR-3069). Read from disk on the server; its
+  // failure is not a failed approvals read either.
+  const { data: notices } = useUpdateNotices();
+  const securityUpdates = useMemo(() => notices?.security ?? [], [notices]);
+
   const { data: browserState } = useLocalBrowserPersonState();
   const browserHandoffId = browserState?.handoff?.outcome === null ? browserState.handoff.id : null;
 
@@ -219,6 +228,7 @@ export function useWaitingQueue(): WaitingQueueState {
         extensionDecisions,
         pausedConnections,
         browserHandoffId,
+        securityUpdates,
       }),
     [
       approvals,
@@ -229,6 +239,7 @@ export function useWaitingQueue(): WaitingQueueState {
       extensionDecisions,
       pausedConnections,
       browserHandoffId,
+      securityUpdates,
     ]
   );
 
@@ -242,6 +253,7 @@ export function useWaitingQueue(): WaitingQueueState {
     decisionOffers,
     pausedConnections,
     browserHandoffId,
+    securityUpdates,
     items,
     isLoading:
       approvalsLoading ||

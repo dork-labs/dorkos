@@ -1140,6 +1140,10 @@ export function createMockTransport(overrides: Partial<Transport> = {}): Transpo
     checkPackageFiles: vi.fn(),
     keepPackageFiles: vi.fn(),
     listHeldBackPackages: vi.fn().mockResolvedValue([]),
+    listUpdateNotices: vi
+      .fn()
+      .mockResolvedValue({ mode: 'all', security: [], skipped: [], behindCount: 0 }),
+    skipSecurityUpdate: vi.fn().mockResolvedValue(undefined),
     listDevLinks: vi.fn().mockResolvedValue({ links: [] }),
     previewDevLink: vi.fn(),
     linkDevLink: vi.fn(),

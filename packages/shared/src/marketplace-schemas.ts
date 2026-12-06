@@ -1322,6 +1322,42 @@ export interface HeldBackState {
   reviewable: boolean;
 }
 
+/** One security fix on offer, as `GET /api/marketplace/update-notices` lists it (DOR-3069). */
+export interface SecurityUpdateNotice {
+  /** The installation; absent when an agent reads it. */
+  installPath?: string;
+  packageName: string;
+  /** The marketplace the update comes from, whose words the summaries are. */
+  marketplace: string;
+  installedVersion: string;
+  latestVersion: string;
+  scope: 'global' | 'agent-local' | 'override';
+  /** The project holding a non-global installation; absent when an agent reads it. */
+  agentPath?: string;
+  agentName?: string;
+  /** The marked releases the update reaches, oldest first; never empty. */
+  securityFixes: Array<{ version: string; summary?: string }>;
+}
+
+/** A security fix the person chose to skip. */
+export interface SkippedSecurityNotice extends SecurityUpdateNotice {
+  /** The newest fix they skipped. */
+  skippedFix: string;
+}
+
+/** What the background update check found that the person hears about (DOR-3069, DOR-3829). */
+export interface UpdateNoticesView {
+  mode: 'all' | 'security-only' | 'off';
+  /** When the last background check finished. */
+  checkedAt?: string;
+  /** Security fixes still owed an Inbox card. */
+  security: SecurityUpdateNotice[];
+  /** Security fixes the person skipped. */
+  skipped: SkippedSecurityNotice[];
+  /** Packages with an update the person hears about: the Marketplace badge. */
+  behindCount: number;
+}
+
 /**
  * One held-back global package as `GET /api/marketplace/held-back` lists it:
  * everything a person needs to decide, and what a decision binds.
