@@ -172,6 +172,14 @@
       ]
     },
     {
+      "guide": "turn-context-blocks.md",
+      "description": "The fixed order of the context blocks ahead of a turn's words, the no-repo rule for `<git_status>`, and the change log outside readers watch",
+      "patterns": [
+        "services/session/context-assembler",
+        "runtimes/claude-code/enrich-content"
+      ]
+    },
+    {
       "guide": "keyboard-shortcuts.md",
       "description": "Keyboard shortcuts and hotkeys",
       "patterns": [
