@@ -99,6 +99,12 @@ export interface FormattedPermissionGroups {
   effects: FormattedPermission[];
   /** Shell commands the package registers as harness hooks. */
   commands: FormattedPermission[];
+  /**
+   * What its skills can do without asking: each skill's `allowed-tools`. Its
+   * own group, so "Commands this package declares" holds only commands the
+   * package declares (DOR-3059).
+   */
+  skillAccess: FormattedPermission[];
   /** Scheduled jobs the package will create, and what each may do unattended. */
   schedules: FormattedPermission[];
   /** Secrets the package will request from the user. */
@@ -470,28 +476,7 @@ function formatCommands(
     rows.push(programRow(describeProgramLine(name), 'Added to the agent’s commands (bin/)'));
   }
 
-  // A skill is picked by the model from its description, so the tools it may
-  // use without asking are permission the package grants itself.
-  // One that may run any shell command (an unscoped `Bash`) is flagged, and
-  // the reason the package gives is shown as its own words (DOR-3059).
-  for (const entry of preview.skillTools) {
-    const skill = revealHiddenCharacters(entry.skill);
-    const broad = broadCommandAllows(entry.tools).length > 0;
-    const reason =
-      entry.reason !== undefined
-        ? ` The package says why: ${revealHiddenCharacters(JSON.stringify(entry.reason))}`
-        : '';
-    rows.push({
-      icon: 'key',
-      label: entry.tools.map((t) => revealHiddenCharacters(JSON.stringify(t))).join(', '),
-      description:
-        (broad
-          ? `Skill "${skill}" can run any shell command without asking.`
-          : `Skill "${skill}" can use these without asking.`) + reason,
-      mono: true,
-      ...(broad ? { severity: 'warning' satisfies PermissionSeverity } : {}),
-    });
-  }
+  rows.push(...formatSkillTools(preview));
 
   for (const unreadable of preview.unreadableDeclarations) {
     rows.push({
@@ -505,6 +490,36 @@ function formatCommands(
   }
 
   return rows;
+}
+
+/**
+ * One row per skill whose `allowed-tools` lets it use tools without asking.
+ * A skill is picked by the model from its description, so these are
+ * permission the package grants itself. One that can run any shell command
+ * (an unscoped `Bash`) is flagged, and the package's reason is shown as its
+ * own words (DOR-3059).
+ *
+ * @param preview - The skill tools of a permission preview.
+ */
+function formatSkillTools(preview: Pick<PermissionPreview, 'skillTools'>): FormattedPermission[] {
+  return preview.skillTools.map((entry) => {
+    const skill = revealHiddenCharacters(entry.skill);
+    const broad = broadCommandAllows(entry.tools).length > 0;
+    const reason =
+      entry.reason !== undefined
+        ? ` The package says why: ${revealHiddenCharacters(JSON.stringify(entry.reason))}`
+        : '';
+    return {
+      icon: 'key',
+      label: entry.tools.map((t) => revealHiddenCharacters(JSON.stringify(t))).join(', '),
+      description:
+        (broad
+          ? `Skill "${skill}" can run any shell command without asking.`
+          : `Skill "${skill}" can use these without asking.`) + reason,
+      mono: true,
+      ...(broad ? { severity: 'warning' satisfies PermissionSeverity } : {}),
+    };
+  });
 }
 
 /**
@@ -642,7 +657,9 @@ export function formatPermissionPreview(
   return {
     effects: formatEffects(preview, options.installBase),
 
-    commands: formatCommands(preview),
+    commands: formatCommands({ ...preview, skillTools: [] }),
+
+    skillAccess: formatSkillTools(preview),
 
     schedules: formatSchedules(preview),
 

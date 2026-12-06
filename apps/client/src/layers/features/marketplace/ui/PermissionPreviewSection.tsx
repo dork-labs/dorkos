@@ -320,6 +320,11 @@ export function PermissionPreviewSection({ preview, installBase }: PermissionPre
           {`Its safety checks don't run on ${new Intl.ListFormat('en', { type: 'disjunction' }).format(hooksSkipOn)} yet.`}
         </p>
       )}
+      <PermissionSection
+        title="What its skills can do without asking"
+        items={groups.skillAccess}
+        defaultOpen
+      />
       <PermissionSection title="Jobs it will schedule" items={groups.schedules} defaultOpen />
       <PermissionSection title="Secrets required" items={groups.secrets} />
       <PermissionSection title="External hosts" items={groups.hosts} />

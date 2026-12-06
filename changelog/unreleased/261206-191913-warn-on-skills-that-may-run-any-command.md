@@ -9,6 +9,7 @@ covers:
   - 'fix(marketplace): a wrapper on a path that leaves the package is broad (DOR-3059)'
   - "fix(marketplace): the designer's wording for shell allows, and a showcase (DOR-3059)"
   - 'fix(marketplace): no dotAll regex flag, the site targets ES2017 (DOR-3059)'
+  - "fix(marketplace): skills' tool access gets its own section on the install card (DOR-3059)"
 ---
 
 ### Added

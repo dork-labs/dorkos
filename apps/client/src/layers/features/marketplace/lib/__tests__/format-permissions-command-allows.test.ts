@@ -79,7 +79,7 @@ describe('summarizePermissionPreview: how many skills', () => {
 
 describe('formatPermissionPreview: a skill that may run any command', () => {
   it('marks a skill that may run any command as a warning (DOR-3059)', () => {
-    const { commands } = formatPermissionPreview(
+    const { skillAccess: commands } = formatPermissionPreview(
       makePreview({
         skillTools: [
           { source: 'skills/a/SKILL.md', skill: 'a', tools: ['Bash'] },
@@ -95,7 +95,7 @@ describe('formatPermissionPreview: a skill that may run any command', () => {
   });
 
   it("shows the package's reason as its own words, quoted, hidden characters shown (DOR-3059)", () => {
-    const { commands } = formatPermissionPreview(
+    const { skillAccess: commands } = formatPermissionPreview(
       makePreview({
         skillTools: [
           {
