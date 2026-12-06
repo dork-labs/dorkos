@@ -17,6 +17,7 @@
  */
 import { childEnvironment } from '@dorkos/shared/child-environment';
 import { execFile } from 'node:child_process';
+import { parseArgs } from 'node:util';
 import type { ConfigStore } from '../config-commands.js';
 import {
   runCloudLogin,
@@ -27,6 +28,7 @@ import {
 } from './cloud-commands.js';
 import {
   buildInstanceDescriptor,
+  buildInstanceReport,
   linkProofForKey,
   pollForToken,
   requestDeviceCode,
@@ -48,8 +50,12 @@ Subcommands:
   logout    Unlink this instance and clear the saved cloud token
   status    Show the linked account and instance name, or 'not linked'
 
+Options for login:
+  --name <name>   What your account calls this computer (default: e.g. "Mac 4F2")
+
 Examples:
   dorkos cloud login
+  dorkos cloud login --name "Studio Mac"
   dorkos cloud status
   dorkos cloud logout
 `;
@@ -64,6 +70,7 @@ const consoleIo: CommandIO = {
 const client: CloudFlowClient = {
   resolveCloudBaseUrl,
   buildInstanceDescriptor,
+  buildInstanceReport,
   linkProofForKey,
   requestDeviceCode,
   pollForToken,
@@ -131,7 +138,10 @@ export async function runCloudDispatcher(
         }),
     };
 
-    if (subcommand === 'login') return await runCloudLogin(deps);
+    if (subcommand === 'login') {
+      const { values } = parseArgs({ args: subArgs, options: { name: { type: 'string' } } });
+      return await runCloudLogin({ ...deps, deviceName: values.name });
+    }
     if (subcommand === 'logout') return await runCloudLogout(deps);
     if (subcommand === 'status') return runCloudStatus(deps);
 

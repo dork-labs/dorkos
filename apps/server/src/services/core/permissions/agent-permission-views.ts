@@ -34,7 +34,7 @@ import {
   CapabilityToolError,
 } from '../capabilities/capability-definition.js';
 import { encodePageCursor, openPageCursor } from '../../../lib/paging/keyset-page.js';
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 import { listPermissionHistory } from './permission-history.js';
 import { PermissionError, type PermissionService } from './permission-service.js';
 

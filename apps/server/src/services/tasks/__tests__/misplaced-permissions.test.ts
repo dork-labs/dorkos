@@ -1,8 +1,8 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
-import { AuditLog } from '../../audit/audit-log.js';
-import { AccountIds } from '../../audit/account-ids.js';
-import { initAuditTrail, resetAuditTrail } from '../../audit/audit-trail.js';
+import { AuditLog } from '../../record/audit/audit-log.js';
+import { AccountIds } from '../../record/audit/account-ids.js';
+import { initAuditTrail, resetAuditTrail } from '../../record/audit/audit-trail.js';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';

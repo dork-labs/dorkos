@@ -1,7 +1,6 @@
 /** Observe disposable owner connections from the stock Windows Vitest entry points. */
 import assert from 'node:assert/strict';
-import { Buffer } from 'node:buffer';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import console from 'node:console';
 import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -13,35 +12,21 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL, URL } from 'node:url';
 import { stripVTControlCharacters } from 'node:util';
 import { startFixtureObserver } from './windows-vitest-owner.mjs';
+import {
+  pollMs,
+  until,
+  receipt,
+  checkPass,
+  ownedRunner,
+  stockWatch,
+} from './stock-vitest-runner.mjs';
 
 const gateCase = 'provides only cloneable custody metadata to the actual server project worker';
 const ownerCase =
   'opens a separate disposable owner channel through the stock Windows Vitest broker';
 const observedFile = 'src/services/runtimes/opencode/__tests__/custody/vitest-project.test.ts';
 
-const pollMs = 25;
 const holdWorkerMs = 12_000;
-
-async function until(check, deadline, description) {
-  while (Date.now() < deadline) {
-    const value = await check();
-    if (value !== undefined) return value;
-    await wait(pollMs);
-  }
-  throw new Error(`Timed out waiting for ${description}`);
-}
-
-async function receipt(root, filename) {
-  let bytes;
-  try {
-    bytes = await readFile(join(root, filename));
-  } catch (error) {
-    if (error.code === 'ENOENT') return undefined;
-    throw error;
-  }
-  assert.ok(bytes.length <= 64 * 1024, 'Fixture receipt exceeded its size bound');
-  return JSON.parse(bytes);
-}
 
 /** Supply only the throwaway profile and the Windows tools needed by the fixture. */
 export function fixtureEnvironment(root) {
@@ -64,70 +49,36 @@ export function fixtureEnvironment(root) {
   return environment;
 }
 
-function ownedRunner(cwd, args, environment, executable = process.execPath) {
-  const log = { stdout: Buffer.alloc(0), stderr: Buffer.alloc(0) };
-  const child = spawn(executable, args, {
-    cwd,
-    env: environment,
-    shell: false,
-    windowsHide: true,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  for (const name of ['stdout', 'stderr']) {
-    child[name].on('data', (chunk) => {
-      const available = 32 * 1024 - log[name].length;
-      if (available > 0) log[name] = Buffer.concat([log[name], chunk.subarray(0, available)]);
-    });
-  }
-  let exit;
-  let closed = false;
-  let error;
-  child.once('error', (value) => {
-    error = value;
-  });
-  child.once('exit', (code, signal) => {
-    exit = { code, signal };
-  });
-  child.once('close', () => {
-    closed = true;
-  });
-  return {
-    child,
-    log,
-    exit() {
-      if (error) throw error;
-      return exit;
-    },
-    closed: () => (closed ? true : undefined),
-  };
-}
-
 function sameWorker(receipt, worker) {
   assert.equal(receipt.pid, worker.pid);
   assert.equal(receipt.parentPid, worker.parentPid);
 }
 
-function checkPass(report, testName) {
-  assert.ok(report, 'Missing Vitest case report');
-  assert.equal(report.success, true);
-  assert.equal(report.numPassedTests, 1);
-  const passed = report.testResults.flatMap((file) =>
-    file.assertionResults.filter((test) => test.status === 'passed').map((test) => test.title)
-  );
-  assert.deepEqual(passed, [testName]);
-}
-
 function connectedOwners(events, mainPid) {
   const [main, scope] = events;
-  assert.equal(main?.kind, 'connected');
-  assert.equal(main?.role, 'main');
-  assert.equal(main.pid, mainPid);
-  assert.equal(scope?.kind, 'connected');
-  assert.equal(scope?.role, 'scope');
-  assert.equal(scope.parentPid, main.pid);
+  assert.partialDeepStrictEqual(main, { kind: 'connected', role: 'main', pid: mainPid });
+  assert.partialDeepStrictEqual(scope, { kind: 'connected', role: 'scope', parentPid: mainPid });
   assert.notEqual(scope.pid, main.pid);
   assert.equal(scope.endpointId, main.endpointId);
   return { main, scope };
+}
+
+/** Check both exact owners and their close order for every admitted endpoint. */
+export function checkOwnerEvents(mode, events, mainPid) {
+  assert.equal(events.length, { declined: 0, main: 4, scope: 8, watch: 8 }[mode]);
+  for (let i = 0; i < events.length; i += 4) {
+    const { main, scope } = connectedOwners(events.slice(i), mainPid);
+    if (i > 0) {
+      if (mode === 'scope') sameWorker(scope, events[1]);
+      assert.notEqual(main.endpointId, events[0].endpointId);
+    }
+    const order = mode === 'main' ? [main, scope] : [scope, main];
+    for (const [step, { role, pid, endpointId }] of order.entries()) {
+      const close = events[i + 2 + step];
+      assert.partialDeepStrictEqual(close, { kind: 'closed', role, pid, endpointId });
+    }
+    if (mode !== 'main') assert.equal(events[i + 2].mainAlive, true);
+  }
 }
 
 /** Recognize the two exact stock root configuration failures seen on Windows ia32. */
@@ -277,14 +228,20 @@ export async function runOwnerCase({
   manifestSha256,
   terminalExecutable,
 }) {
-  assert.ok(['declined', 'main', 'scope'].includes(mode));
+  assert.ok(['declined', 'main', 'scope', 'watch'].includes(mode));
   const root = await mkdtemp(join(tmpdir(), 'dorkos-vitest-owners-'));
   const deadline = Date.now() + 90_000;
   const events = [];
-  const testName = mode === 'declined' ? gateCase : ownerCase;
+  const testName = {
+    declined: gateCase,
+    scope: ownerCase,
+    main: ownerCase,
+    watch: 'admits only the current stock watch generation',
+  }[mode];
   const observation = { mode, testName, events };
   let observer;
   let runner;
+  let watch;
   let terminalObserver;
   let completed = false;
   try {
@@ -303,12 +260,14 @@ export async function runOwnerCase({
         holdWorkerMs: mode === 'main' ? holdWorkerMs : undefined,
       }),
     };
+    if (mode === 'watch') watch = await stockWatch(args);
     runner = ownedRunner(
       cwd,
-      [...args, `--testNamePattern=^${testName}$`, `--outputFile=${reportPath}`],
+      [...(watch?.args ?? args), `--testNamePattern=^${testName}$`, `--outputFile=${reportPath}`],
       environment
     );
     observation.mainPid = runner.child.pid;
+    if (watch) await watch.rerun(root, runner, testName, deadline);
     if (mode === 'main') {
       let holdAdmissionDeadline = deadline;
       if (terminalExecutable) {
@@ -384,23 +343,8 @@ export async function runOwnerCase({
       assert.deepEqual(result, { code: 0, signal: null });
       checkPass(await receipt(root, 'vitest-report.json'), testName);
     }
-    const sequence = events.map(({ kind, role }) => `${kind}:${role}`);
-    if (mode === 'declined') {
-      assert.deepEqual(sequence, []);
-    } else {
-      const { main, scope } = connectedOwners(events, runner.child.pid);
-      const [, , firstClose, secondClose] = events;
-      assert.ok(events.every((fact) => fact.endpointId === main.endpointId));
-      assert.deepEqual(
-        sequence,
-        mode === 'main'
-          ? ['connected:main', 'connected:scope', 'closed:main', 'closed:scope']
-          : ['connected:main', 'connected:scope', 'closed:scope', 'closed:main']
-      );
-      assert.equal(firstClose.pid, mode === 'main' ? main.pid : scope.pid);
-      assert.equal(secondClose.pid, mode === 'main' ? scope.pid : main.pid);
-      if (mode === 'scope') assert.equal(firstClose.mainAlive, true);
-    }
+    checkOwnerEvents(mode, events, runner.child.pid);
+    if (watch) observation.rotation = await watch.verify(root, events);
     completed = true;
     return { ...observation, status: 'passed' };
   } catch (error) {
@@ -425,7 +369,11 @@ export async function runOwnerCase({
         );
       })
     );
-    await observer?.close();
+    try {
+      await observer?.close();
+    } finally {
+      await watch?.close();
+    }
     if (completed) {
       await rm(root, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
     } else {
@@ -481,7 +429,7 @@ async function main() {
     for (const mode of ['declined', 'scope', 'main']) {
       let result;
       try {
-        result = await runOwnerCase({
+        const options = {
           mode,
           entry,
           cwd,
@@ -489,7 +437,15 @@ async function main() {
           directory,
           manifestSha256,
           terminalExecutable,
-        });
+        };
+        result = await runOwnerCase(options);
+        if (mode === 'scope' && result.status === 'passed') {
+          result.watch = await runOwnerCase({ ...options, mode: 'watch' });
+          if (result.watch.status !== 'passed') {
+            result.status = 'failed';
+            result.failure = result.watch.failure;
+          }
+        }
       } catch (error) {
         result = { status: 'failed', mode, failure: error.message };
       }

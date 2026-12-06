@@ -15,7 +15,7 @@ import { createMeshRoutes } from '../../mesh.js';
 import { honoGroupListener } from '../../../http/__tests__/hono-group-listener.js';
 import { capabilityGroup } from '../../../http/__tests__/capability-group.js';
 import { meshDomain } from '../../../services/mesh/doors/mesh-capabilities.js';
-import type { ActivityService } from '../../../services/activity/activity-service.js';
+import type { ActivityService } from '../../../services/record/activity/activity-service.js';
 import { initConfigManager } from '../../../services/core/config-manager.js';
 import { meshDoorPorts } from './mesh-read-views.js';
 

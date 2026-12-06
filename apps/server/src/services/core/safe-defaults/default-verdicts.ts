@@ -548,8 +548,8 @@ export const SAFE_DEFAULTS: Readonly<Record<string, unknown>> = {
   'runtimes.opencode.provider': null,
   'runtimes.opencode.baseURL': null,
   'runtimes.codex.credentialRef': null,
-  // The entire inference choice starts null. Every nested slot is absent:
-  // no payer, endpoint, model, token budget or key is silently chosen.
+  // No model, endpoint, budget, payer, key or named account is chosen by default.
+  'runtimes.doe.profiles': undefined,
   'runtimes.doe.inference.source': undefined,
   'runtimes.doe.inference.provider': undefined,
   'runtimes.doe.inference.protocol': undefined,
@@ -571,6 +571,8 @@ export const SAFE_DEFAULTS: Readonly<Record<string, unknown>> = {
   // No account link, so no identity leaves the machine.
   'cloud.instanceToken': null,
   'cloud.instanceName': null,
+  // No name to keep, so the next link never reuses one nobody chose.
+  'cloud.instanceNameChosen': false,
   'cloud.linkedAccountLabel': null,
   // No earlier link to continue, so a first link asks for nothing it did not have.
   'cloud.previousLinkProof': null,

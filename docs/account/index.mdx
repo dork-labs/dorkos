@@ -80,6 +80,14 @@ You land on [dorkos.ai/account](https://dorkos.ai/account): your profile, verifi
 dorkos cloud login
 ```
 
+Your account shows this computer under a plain name like "Mac 4F2". To pick your own, add `--name`:
+
+```bash
+dorkos cloud login --name "Studio Mac"
+```
+
+Run it again without `--name` and the computer keeps a name you gave it. Linking never sends your computer's own name (like "Sam's MacBook Pro"), which often includes your name.
+
 <Steps>
 <Step>
 ### Read the code
@@ -114,9 +122,16 @@ If you prefer the UI, open the **DorkOS account** tab in **Settings**, right aft
 
 <Steps>
 <Step>
+### Name this computer
+
+**Name for this computer** starts with the name you gave this computer before, or a plain name like "Mac 4F2". Keep it or type your own; your account shows this name. To rename a linked computer, unlink it, then link it again here with the new name.
+
+</Step>
+
+<Step>
 ### Link this computer
 
-Click **Link this computer**. The panel shows the same 8-character code, an **Open the approval page** button (the code is pre-filled), and how long the code has left. If the page will not open from the app, the panel says so: copy the code and open the approval page in your browser.
+Click **Link this computer**. The panel shows the name it is linking as, the same 8-character code, an **Open the approval page** button (the code is pre-filled), and how long the code has left. If the page will not open from the app, the panel says so: copy the code and open the approval page in your browser.
 
 <ProductShot
   id="accounts-pending"
@@ -128,7 +143,7 @@ Click **Link this computer**. The panel shows the same 8-character code, an **Op
 <Step>
 ### Approve, and watch it flip
 
-Approve at `/activate`. The tab updates **in place**, from _pending_ to _signed in_, showing the linked account and when it last synced. Below that come the sections listed in [What linking does today](#what-linking-does-today); each one appears only when your account has something to show for it. **Unlink this computer** is at the bottom, and **Link again** sits beside the account name. An expired code offers **Generate a new code**.
+Approve at `/activate`. The tab updates **in place**, from _pending_ to _signed in_, showing the linked account and when it last synced. Below that come the sections listed in [What linking does today](#what-linking-does-today); each one appears only when your account has something to show for it. **Unlink this computer** is at the bottom, and **Link again** sits beside the account name. **Link again** keeps the name you gave the computer. An expired code offers **Generate a new code**.
 
 <ProductShot
   id="accounts-linked"

@@ -15,7 +15,7 @@ import type { Session } from '@dorkos/shared/types';
 import type { AuditActor } from '@dorkos/shared/audit-schemas';
 import { boundaryRefusal } from '../../../lib/route-utils.js';
 import { parseResumeCursor } from '../../../lib/stream-cursor.js';
-import { auditTrail, recordAudit } from '../../audit/audit-trail.js';
+import { auditTrail, recordAudit } from '../../record/audit/audit-trail.js';
 import { runtimeRegistry } from '../runtime-registry.js';
 import type { BroadcastAudience } from '../event-fan-out.js';
 import { aggregateSessionList } from '../../session/catalog/aggregate-session-list.js';

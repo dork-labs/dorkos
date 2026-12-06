@@ -1,5 +1,8 @@
 /** Explicit settings writes and their optional scoped synchronous publication edge. */
+import { reservedChats } from '../../../lib/session-start/reserved-chats.js';
 import { isDeepStrictEqual } from 'node:util';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import type { SessionUpdateResult } from '@dorkos/shared/agent-runtime';
 import {
   chatLinks,
   eq,
@@ -20,6 +23,26 @@ import {
   type SessionBirthWriteContext,
 } from './session-birth-write.js';
 
+const personModeUpdates = new AsyncLocalStorage<{ id: string; mode: string; pending: boolean }>();
+
+/** Pair an admitted ordinary mode change with its exact write, before any live acknowledgement. */
+export async function runPersonModeUpdate(
+  id: string,
+  mode: string,
+  update: () => SessionUpdateResult | Promise<SessionUpdateResult>,
+  noteWithoutStore: () => void
+): Promise<SessionUpdateResult> {
+  const scope = { id, mode, pending: true };
+  try {
+    const result = await personModeUpdates.run(scope, update);
+    // An adapter without a settings port still reports whether it adopted the change.
+    if (result.updated && scope.pending) noteWithoutStore();
+    return result;
+  } finally {
+    scope.pending = false;
+  }
+}
+
 /** A limit move owns a fresh UUID, but points the source at it only after launch. */
 export interface LimitMoveBirth {
   kind: 'limit-move-birth';
@@ -36,7 +59,8 @@ function writeSettingsRow(
   birth: { readonly modelLaunchState?: 'pending-v1' },
   conflict: 'update' | 'reject' = 'update'
 ) {
-  if (readDraftSource(tx, sessionId)) throw new PreparedSettingsWriteError();
+  if (reservedChats(tx, [sessionId]).has(sessionId) || readDraftSource(tx, sessionId))
+    throw new PreparedSettingsWriteError();
   const insert = tx.insert(sessionMetadata).values({
     sessionId,
     // The first turn, rather than its saved settings, binds the runtime.
@@ -153,6 +177,13 @@ export function writeSessionSettings(
     return writeLimitMoveSettings(db, sessionId, patch, birth);
   if (Object.keys(patch).length === 0) return;
   const prepared = preparedSettingsWrite(sessionId, birth);
+  // An admitted explicit mode and its stop marker survive publication failure together.
+  if (prepared && settings.permissionMode !== undefined) patch.permissionModeByPerson = true;
+  const changing = personModeUpdates.getStore();
+  if (changing?.pending && changing.id === sessionId && changing.mode === settings.permissionMode) {
+    changing.pending = false;
+    patch.permissionModeByPerson = true;
+  }
   try {
     // A nested savepoint is not a durable commit edge for local publication.
     if (prepared && db.$client.inTransaction) throw new PreparedSettingsWriteError();
@@ -167,9 +198,6 @@ export function writeSessionSettings(
     } else {
       const source = prepared && 'birth' in prepared.target ? prepared.target.birth : birth;
       const roomSeatSettings = prepared !== undefined && source?.kind === 'room-seat';
-      // The person's chosen mode and its marker are one write while the seat is pending.
-      if (roomSeatSettings && settings.permissionMode !== undefined)
-        patch.permissionModeByPerson = true;
       withSessionBirthWrite(
         db,
         sessionId,

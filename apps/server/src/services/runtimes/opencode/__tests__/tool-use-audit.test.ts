@@ -15,8 +15,12 @@ import {
   toolStateError,
   toolStateRunning,
 } from './opencode-sse-fixtures.js';
-import { resetAuditTrail } from '../../../audit/audit-trail.js';
-import { runTurn, setUpAuditTrail, toolRows } from '../../../audit/__tests__/tool-use-harness.js';
+import { resetAuditTrail } from '../../../record/audit/audit-trail.js';
+import {
+  runTurn,
+  setUpAuditTrail,
+  toolRows,
+} from '../../../record/audit/__tests__/tool-use-harness.js';
 
 describe('OpenCode tool calls in the audit log', () => {
   afterEach(() => resetAuditTrail());

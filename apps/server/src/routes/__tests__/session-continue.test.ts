@@ -82,7 +82,7 @@ import {
 import {
   initSessionVisibility,
   resetSessionVisibility,
-} from '../../services/audit/session-visibility.js';
+} from '../../services/record/audit/session-visibility.js';
 
 const admission = new MainRequestAdmission();
 // Where a chat could continue is `sessions.get_continue_options` on the mount (DOR-4978).

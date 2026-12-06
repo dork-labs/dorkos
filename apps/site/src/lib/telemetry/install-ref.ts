@@ -12,16 +12,17 @@
  * `lib/analytics.ts`); a cookieless, declined, Do Not Track or Global Privacy
  * Control visitor copies the plain command.
  *
- * Wire form, mirrored by `@dorkos/shared/install-ref` (the site keeps its own
- * copy, per ADR-0235): `<token>[.<utm_source>[.<utm_campaign>]]`, where the
- * token is 12 random lowercase base-36 characters.
+ * Wire form, mirrored by `@dorkos/shared/install-ref` (this copy mints refs in
+ * the browser; the app reads them): `<token>[.<utm_source>[.<utm_campaign>]]`,
+ * where the token is 12 random lowercase base-36 characters. The events ingest
+ * checks `first_run_completed` against the shared telemetry registry instead.
  *
  * Only the curl one-liner and `npx` can carry it, because only they run code
  * that can record it. `npm install -g dorkos` and the desktop downloads cannot:
  * npm runs no DorkOS code at install time, and a downloaded app has no way to
  * receive anything from the page that linked to it.
  *
- * Pure and dependency-free so both the browser and the Edge ingest route import it.
+ * Pure and dependency-free so the browser can import it.
  *
  * @module lib/telemetry/install-ref
  */

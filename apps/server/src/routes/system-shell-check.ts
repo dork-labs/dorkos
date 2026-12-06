@@ -21,7 +21,7 @@ import { honoRequestFacts } from '../http/request-facts.js';
 import { classifyRequest } from '../lib/request-classifier.js';
 import { problem } from '@dorkos/http-kit';
 import { currentServerRole } from '../lib/server-role.js';
-import { recordAudit } from '../services/audit/audit-trail.js';
+import { recordAudit } from '../services/record/audit/audit-trail.js';
 import {
   continueWithoutCheck,
   shellCheckStatus,

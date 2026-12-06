@@ -27,7 +27,7 @@ import { runsSchedules } from '../core/agent-computer/sealed.js';
 import { runtimeRegistry } from '../core/runtime-registry.js';
 import type { TodoPromiseService } from '../todos/index.js';
 import { resolveSessionCwd } from '../workspace/resolve-session-cwd.js';
-import { auditTrail } from '../audit/audit-trail.js';
+import { auditTrail } from '../record/audit/audit-trail.js';
 import { liveWakersOffReader } from './wakers-off/live-wakers-off.js';
 import { setWakersOffReader } from './wakers-off/wakers-off-capability.js';
 import type { SessionOriginResolvers } from '../session/origin/session-origin-overlays.js';

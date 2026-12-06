@@ -16,7 +16,7 @@ import { emitQueueUpdate } from '../queue-stream-events.js';
 import { ROOMS, SESSIONS } from '../../../config/constants.js';
 import { logger } from '../../../lib/logger.js';
 import { runInDispatch } from '../../../lib/dispatch-context.js';
-import { recordDispatchEnd, recordDispatchStart } from '../../observability/dispatch-buffers.js';
+import { recordDispatchEnd, recordDispatchStart } from '../../telemetry/dispatch-buffers.js';
 import { isChatClientId } from '@dorkos/shared/chat-client-id';
 import { isPrivateSourceRow } from './private-source-row.js';
 import { launching, pending } from './state.js';

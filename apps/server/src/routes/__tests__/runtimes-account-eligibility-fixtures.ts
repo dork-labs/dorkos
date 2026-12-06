@@ -11,7 +11,7 @@ import {
 } from '../../services/core/runtime-doors/runtime-read-capabilities.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
-import type { ActivityService } from '../../services/activity/activity-service.js';
+import type { ActivityService } from '../../services/record/activity/activity-service.js';
 import type { AccountUsageStore } from '../../services/core/usage/account-usage-store.js';
 
 /**

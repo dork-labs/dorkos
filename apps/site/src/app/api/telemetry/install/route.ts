@@ -45,7 +45,8 @@ import { consumeInstallTelemetryQuota } from '@/lib/telemetry/install-rate-limit
 export const runtime = 'edge';
 
 // The wire format lives in `@dorkos/shared/marketplace-install-telemetry`, the
-// one definition the server's reporter is tested against too (DOR-4988). Adding
+// one definition the server's reporter checks before it sends (DOR-4988,
+// DOR-5001). It is strict, so an unknown key or a content key gets a 400. Adding
 // a field there is the only way new data can land in the
 // `marketplace_install_events` table — keep it and the Drizzle table in lockstep.
 

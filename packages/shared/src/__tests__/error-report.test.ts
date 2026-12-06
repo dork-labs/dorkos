@@ -443,6 +443,36 @@ describe('sendExceptionEvent', () => {
     expect(writeSpy).toHaveBeenCalledWith(expect.stringContaining('$exception'));
     writeSpy.mockRestore();
   });
+  it('drops an event the telemetry registry refuses, printing where in debug mode, never what', async () => {
+    const fetchSpy = vi.fn();
+    const writeSpy = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    const leaky = { ...event, properties: { ...event.properties, cwd: '/Users/sam/acme' } };
+    await sendExceptionEvent(leaky as typeof event, { fetchImpl: fetchSpy });
+    const quiet = writeSpy.mock.calls.length;
+    await sendExceptionEvent(leaky as typeof event, { fetchImpl: fetchSpy, debug: true });
+    expect(fetchSpy).not.toHaveBeenCalled();
+    const printed = writeSpy.mock.calls.map(([line]) => String(line)).join('');
+    writeSpy.mockRestore();
+    expect(quiet).toBe(0);
+    expect(printed).toContain('dropped: $exception, failed registry check at properties.cwd');
+    expect(printed).not.toContain('/Users/sam/acme');
+  });
+
+  it('sends Error as the type when an error name is not a plain class name', () => {
+    const odd = new Error('boom');
+    odd.name = 'Failed for sam at /Users/sam/acme';
+    const built = buildExceptionEvent({
+      error: odd,
+      release: 'dorkos@0.46.0',
+      environment: 'production',
+      surface: 'cli',
+      os: 'linux-x64',
+      cwd: '/srv/dorkos',
+      distinctId: '11111111-1111-4111-8111-111111111111',
+      dorkosVersion: '0.46.0',
+    });
+    expect(built.properties.$exception_list[0]!.type).toBe('Error');
+  });
 });
 
 describe('raceWithTimeout', () => {

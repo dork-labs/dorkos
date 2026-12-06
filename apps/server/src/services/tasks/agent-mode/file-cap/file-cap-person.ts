@@ -12,7 +12,7 @@
  * @module services/tasks/agent-mode/file-cap/file-cap-person
  */
 import type { Task, UpdateTaskRequest } from '@dorkos/shared/types';
-import { recordAudit } from '../../../audit/audit-trail.js';
+import { recordAudit } from '../../../record/audit/audit-trail.js';
 import type { TaskStore } from '../../task-store.js';
 import { attestationOf, attestWrittenBody } from './file-cap-rule.js';
 import { bodyHash, readFileState } from './file-hash.js';

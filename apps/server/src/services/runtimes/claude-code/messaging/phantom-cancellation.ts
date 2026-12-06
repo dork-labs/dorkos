@@ -50,7 +50,7 @@
  *
  * Detection only. What happens with a hit belongs to the callers: BOTH senders
  * (`message-sender.ts` on the resume path, `sessions/pump-turn-stream.ts` on the
- * persistent one) report every hit to `observability/phantom-cancellations.ts`,
+ * persistent one) report every hit to `telemetry/phantom-cancellations.ts`,
  * which owns the counter and the single `[phantom-cancellation]` warning. Only
  * the resume path steers a correction; the pump's reason for not doing so is in
  * its module doc.

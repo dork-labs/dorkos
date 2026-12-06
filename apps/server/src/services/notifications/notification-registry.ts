@@ -446,7 +446,7 @@ export type NotificationPayload<K extends NotificationKind> = NotificationPayloa
  * edges rather than only the last one. Exactly one kind needs this, and the
  * reason is that its owning store is the only one that does not survive a
  * restart: `signin.required` is held in memory by
- * `services/observability/runtime-signin-watch.ts`, so under plain `standing` a
+ * `services/telemetry/runtime-signin-watch.ts`, so under plain `standing` a
  * server that restarted overnight left no push, no row, and no trace at all that
  * a credential had died at 3am. The row written at the raise edge is that trace.
  *
@@ -1197,7 +1197,7 @@ export const NOTIFICATION_REGISTRY_KINDS: readonly NotificationKind[] = NOTIFICA
  *
  * `signin.required` joined them in DOR-1657. Its raise edge is a failing turn
  * and its resolution edge is the next turn on that runtime that gets through,
- * both seen by `services/observability/runtime-signin-watch.ts` — see
+ * both seen by `services/telemetry/runtime-signin-watch.ts` — see
  * `emitters/runtime-signin.ts`.
  *
  * `extension.approval` joined them in DOR-2517. It is raised and resolved by

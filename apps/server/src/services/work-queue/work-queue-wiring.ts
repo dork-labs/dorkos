@@ -20,7 +20,7 @@ import {
 import { queuedWorkLevel } from './work-queue-authority.js';
 import type { MeshCore } from '@dorkos/mesh';
 import { logError, logger } from '../../lib/logger.js';
-import type { ActivityService } from '../activity/activity-service.js';
+import type { ActivityService } from '../record/activity/activity-service.js';
 import type { CapabilityDeps } from '../core/capabilities/index.js';
 import { resolveCallPermission } from '../core/capabilities/permission-enforcement.js';
 import { runtimeRegistry } from '../core/runtime-registry.js';

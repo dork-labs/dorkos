@@ -29,7 +29,7 @@ import type { Problem, ProblemCode } from '@dorkos/shared/problem';
 import type { ApprovalService } from '../approval-service.js';
 import { logger } from '../../../../lib/logger.js';
 import { hashApprovalInput } from '../approval-input-hash.js';
-import { recordAudit } from '../../../audit/audit-trail.js';
+import { recordAudit } from '../../../record/audit/audit-trail.js';
 import type { AgentIdentity } from '../../agent-identity/agent-identity-service.js';
 import { marksOf } from '../../turn-power/turn-levels.js';
 import { marksHold } from '../../turn-power/turn-marks.js';

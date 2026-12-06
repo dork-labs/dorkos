@@ -37,7 +37,7 @@ vi.mock('../../../core/runtime-registry.js', () => ({
 vi.mock('../../../core/config-manager.js', () => ({
   configManager: { get: vi.fn(() => undefined) },
 }));
-vi.mock('../../../core/usage-reporter.js', () => ({ reportUsageEvent: vi.fn() }));
+vi.mock('../../../telemetry/reporters/usage-reporter.js', () => ({ reportUsageEvent: vi.fn() }));
 vi.mock('../../../workspace/room-session-place.js', () => ({
   resolveSessionCwdWithRoom: vi.fn(async (request: { cwd?: string }) =>
     request.cwd !== undefined ? { cwd: request.cwd, rung: 'explicit' } : { rung: 'default' }
@@ -48,7 +48,7 @@ vi.mock('../../session-state-projector.js', () => ({
   getOrCreateProjector: vi.fn(() => ({ cwd: undefined })),
 }));
 vi.mock('../../projector-persistence.js', () => ({ persistenceModeFor: vi.fn(() => 'none') }));
-vi.mock('../../../observability/dispatch-buffers.js', () => ({
+vi.mock('../../../telemetry/dispatch-buffers.js', () => ({
   recordDispatchStart: vi.fn(),
   recordDispatchEnd: vi.fn(),
 }));
@@ -62,11 +62,11 @@ vi.mock('../../message-dispatcher.js', () => ({
   })),
   onDispatchLifecycle: vi.fn(() => () => undefined),
 }));
-vi.mock('../../../audit/audit-trail.js', () => ({ recordAudit: vi.fn() }));
+vi.mock('../../../record/audit/audit-trail.js', () => ({ recordAudit: vi.fn() }));
 
 import { runtimeRegistry } from '../../../core/runtime-registry.js';
 import { dispatchMessage } from '../../message-dispatcher.js';
-import { recordAudit } from '../../../audit/audit-trail.js';
+import { recordAudit } from '../../../record/audit/audit-trail.js';
 import { dispatchSessionMessage, isSessionLaunchRefusal } from '../launch-session.js';
 import type { SessionLauncher } from '../launch-caller.js';
 import { resolveAgentHome } from '../../../core/agent-identity/index.js';

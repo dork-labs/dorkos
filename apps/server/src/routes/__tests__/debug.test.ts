@@ -7,7 +7,7 @@ import { MainRequestAdmission } from '../../services/core/lifecycle/main-request
  * attribute may carry: ids, counts, durations, coarse enums, ISO timestamps. The
  * leak test below poisons every reachable input with message text, an absolute
  * path, and a token, then asserts none of it survives into any response —
- * mirroring the span-poisoning test in `observability/__tests__/`.
+ * mirroring the span-poisoning test in `telemetry/__tests__/`.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs';
@@ -59,17 +59,17 @@ import {
   recordDispatchEnd,
   resetDispatchBuffers,
   DISPATCH_BUFFER_SIZE,
-} from '../../services/observability/dispatch-buffers.js';
-import { logRefusal } from '../../services/observability/refusals.js';
+} from '../../services/telemetry/dispatch-buffers.js';
+import { logRefusal } from '../../services/telemetry/refusals.js';
 import {
   recordPhantomCancellation,
   resetPhantomCancellations,
-} from '../../services/observability/phantom-cancellations.js';
+} from '../../services/telemetry/phantom-cancellations.js';
 import {
   recordAutoModeStop,
   recordClassifierAssertion,
   resetAutoModeStops,
-} from '../../services/observability/auto-mode-stops.js';
+} from '../../services/telemetry/auto-mode-stops.js';
 import { runInDispatch } from '../../lib/dispatch-context.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import {

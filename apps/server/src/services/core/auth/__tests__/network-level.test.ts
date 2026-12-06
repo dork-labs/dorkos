@@ -69,6 +69,7 @@ const REFUSED: readonly [NetworkRefusedSurface, string, string][] = [
   ['front-door', 'POST', '/api/auth/change-password'],
   ['front-door', 'POST', '/api/auth/set-password'],
   ['front-door', 'POST', '/api/auth/change-email'],
+  ['host', 'GET', '/api/runtime-control/capabilities'],
   ['host', 'POST', '/api/admin/reset-tokens'],
   ['host', 'POST', '/api/admin/resets'],
   ['host', 'POST', '/api/admin/restart'],

@@ -26,9 +26,9 @@ import { personProofFor } from '../../services/core/auth/person-proof.js';
 import { initConfigManager } from '../../services/core/config-manager.js';
 import { env } from '../../env.js';
 import { logger } from '../../lib/logger.js';
-import { AuditLog } from '../../services/audit/audit-log.js';
-import { AccountIds } from '../../services/audit/account-ids.js';
-import { initAuditTrail, resetAuditTrail } from '../../services/audit/audit-trail.js';
+import { AuditLog } from '../../services/record/audit/audit-log.js';
+import { AccountIds } from '../../services/record/audit/account-ids.js';
+import { initAuditTrail, resetAuditTrail } from '../../services/record/audit/audit-trail.js';
 import { BrowserViewerRegistry } from '../../services/session/browser-viewers/viewer-registry.js';
 import type {
   ViewerFrame,

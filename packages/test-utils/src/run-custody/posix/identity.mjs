@@ -1,6 +1,7 @@
 /** Read actual execution identity and confirm group absence without sending a signal. */
 import process from 'node:process';
 import { readFile, readlink } from 'node:fs/promises';
+import { setTimeout as delay } from 'node:timers/promises';
 
 function linuxStat(raw) {
   const delimiter = raw.lastIndexOf(') ');
@@ -56,16 +57,31 @@ export function confirmAnchor(snapshot, ownedPid, guardianPid) {
 }
 
 /**
- * A signal-zero query does not send a signal. Only an already observed anchor
- * and its own observed wait permit this check. Present or denied is unknown.
+ * Require an observed anchor, its native wait, and a kernel absence check.
+ * Darwin can briefly deny the check as the killed group is reaped.
+ * Linux can still show group members just after the killed anchor is reaped.
  */
-export function observeClosedGroup(anchor, anchorWaited, queryGroupPresence) {
+export async function observeClosedGroup(
+  anchor,
+  anchorWaited,
+  queryGroupPresence,
+  deadline,
+  { retryPresent = false } = {}
+) {
   if (!anchor || !anchorWaited) return 'cleanup-uncertain';
   try {
-    return queryGroupPresence(anchor.group) === 'absent' ? 'cleaned-owned' : 'cleanup-uncertain';
+    while (Date.now() < deadline) {
+      const presence = queryGroupPresence(anchor.group);
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) break;
+      if (presence === 'absent') return 'cleaned-owned';
+      if (presence !== 'permission-denied' && !(retryPresent && presence === 'present')) break;
+      await delay(Math.min(10, remaining));
+    }
   } catch {
-    return 'cleanup-uncertain';
+    // Keep uncertainty when kernel observation itself fails.
   }
+  return 'cleanup-uncertain';
 }
 
 /** Kernel presence only. Stop/TERM/KILL is exclusively an in-anchor operation. */
@@ -75,6 +91,8 @@ export function queryGroupPresence(group) {
     process.kill(-group, 0);
     return 'present';
   } catch (error) {
-    return error?.code === 'ESRCH' ? 'absent' : 'unknown';
+    if (error?.code === 'ESRCH') return 'absent';
+    if (process.platform === 'darwin' && error?.code === 'EPERM') return 'permission-denied';
+    return 'unknown';
   }
 }

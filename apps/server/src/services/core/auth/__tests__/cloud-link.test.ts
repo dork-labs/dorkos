@@ -1,3 +1,4 @@
+import os from 'node:os';
 import { describe, it, expect, vi } from 'vitest';
 import { configManager } from '../../config-manager.js';
 import { CloudLinkManager } from '../cloud-link.js';
@@ -33,7 +34,10 @@ describe('CloudLinkManager', () => {
     await manager.pendingLink;
 
     expect(configManager.getDot('cloud.instanceToken')).toBe('dork_inst_live');
-    expect(configManager.getDot('cloud.instanceName')).toBeTruthy();
+    // No name chosen: the default for this kind of computer, never its host name.
+    expect(configManager.getDot('cloud.instanceName')).toMatch(
+      /^(Mac|Windows PC|Linux|Computer) [0-9A-F]{3}$/
+    );
     expect(manager.getStatus().state).toBe('linked');
     expect(manager.getStatus().lastHeartbeatAt).toBe('2026-07-03T00:00:00Z');
     expect(manager.getSummary()).toMatchObject({
@@ -43,6 +47,33 @@ describe('CloudLinkManager', () => {
 
     const paths = fetchImpl.mock.calls.map((c) => new URL(c[0] as string).pathname);
     expect(paths).toContain('/api/instances/heartbeat');
+  });
+
+  it('links under the chosen name, keeps it here, and never sends the host name', async () => {
+    const fetchImpl = routerFetch({
+      code: () => CODES,
+      token: () => ({ status: 200, body: { access_token: 'dork_inst_live' } }),
+      heartbeat: () => ({
+        status: 200,
+        body: { ok: true, instanceId: 'inst-1', lastSeenAt: '2026-07-03T00:00:00Z' },
+      }),
+    });
+    manager = new CloudLinkManager({ fetchImpl, sleep: noSleep });
+
+    await manager.startLink({ deviceName: 'Front desk' });
+    await manager.pendingLink;
+
+    const bodyOf = (endsWith: string) =>
+      fetchImpl.mock.calls
+        .filter((c) => new URL(c[0] as string).pathname.endsWith(endsWith))
+        .map((c) => (c[1] as RequestInit).body as string);
+    const [codeBody] = bodyOf('/device/code');
+    expect(JSON.parse(JSON.parse(codeBody!).scope).name).toBe('Front desk');
+    const beats = bodyOf('/instances/heartbeat');
+    expect(beats.length).toBeGreaterThan(0);
+    for (const beat of beats) expect(JSON.parse(beat)).not.toHaveProperty('name');
+    for (const sent of [codeBody, ...beats]) expect(sent).not.toContain(os.hostname());
+    expect(configManager.getDot('cloud.instanceName')).toBe('Front desk');
   });
 
   it('reports the code waiting for approval, then the code whose approval linked it', async () => {

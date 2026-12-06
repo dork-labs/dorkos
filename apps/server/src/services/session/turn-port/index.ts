@@ -42,6 +42,7 @@ export {
   type HandOverRefusal,
   type HandOverResult,
 } from './computer-face.js';
+export type { ExtensionStartHandover } from './extension-start.js';
 export { queueKeyOf as chatKeyOf } from '../resolution/session-key-registry.js';
 // What a protected source's acceptance service (`services/conversations/private-messages`, space side) needs of
 // this computer: the queue store it hands a claimed message to, and a protected row's lock identity.
@@ -49,6 +50,7 @@ export type { MessageQueueStore, QueuedMessageRecord } from '../message-queue-st
 export { privateSourceRowId } from '../message-dispatcher/private-source-row.js';
 export { runTurnWaitsOnPerson, watchRunEvents, watchRunSessionEvents } from './run-events.js';
 export { isAgentLaunchCapFull } from '../launch/launch-cap.js';
+export type { LaunchReservation } from './computer-face.js';
 export { setLaunchGate, wakeChat, type LaunchGate } from './launch-gate.js';
 export { dropKeptRow, keptRowIds, restoreDraftRow, tellSenderTurnLost } from './restart-rows.js';
 export {

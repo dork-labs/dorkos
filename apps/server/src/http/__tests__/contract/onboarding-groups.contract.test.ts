@@ -22,6 +22,7 @@
  * 2. Login on: no credential is refused at the session gate; an API key is not
  *    a person; the owner's cookie may set DorkOS up, but only at this computer.
  */
+import { EMPTY_DOE_SETUP } from './fixtures/doe-setup.js';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, it } from 'vitest';
 import { z } from 'zod';
@@ -310,8 +311,7 @@ contractSuite(
     ),
     {
       name: 'a refused key changed nothing: the DorkOS model setup is still empty',
-      path: '/api/runtimes/doe/inference',
-      expect: { status: 200, body: { inference: null, hasKey: false, autoProtocol: null } },
+      ...EMPTY_DOE_SETUP,
     },
     // The picks, each undoing the one before.
     pick(
@@ -363,8 +363,7 @@ contractSuite(
     ),
     {
       name: 'the DorkOS pick cleared the hand-typed model setup',
-      path: '/api/runtimes/doe/inference',
-      expect: { status: 200, body: { inference: null, hasKey: false, autoProtocol: null } },
+      ...EMPTY_DOE_SETUP,
     },
     // The welcome.
     {
