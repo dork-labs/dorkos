@@ -84,10 +84,10 @@ export interface InstalledPackage {
   /** Capability counts — populated on demand by {@link computeProvides}. */
   provides?: PackageProvides;
   /**
-   * Problems installing this package's npm libraries, from the
-   * `install-metadata.json` sidecar (DOR-1341). Present only when something
-   * went wrong, so the installed-package view can say the package is on disk
-   * but incomplete, and name the command that finishes the job.
+   * What is wrong with this package's npm libraries, from the
+   * `install-metadata.json` sidecar: install problems (DOR-1341) or audit
+   * findings (DOR-2395); never the couldn't-check line. Present only when
+   * there is something to say, each with the command that helps.
    */
   dependencyWarnings?: string[];
   /**

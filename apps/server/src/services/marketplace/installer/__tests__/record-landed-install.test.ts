@@ -18,7 +18,7 @@ import type { InstallResult } from '../../types.js';
 import type { StagedPackage } from '../staging.js';
 
 const FINDING =
-  "npm lists known security problems in 1 of this package's library (1 high). Most serious: bad-lib (high).";
+  "npm lists known security problems in 1 of this package's libraries (1 high). Most serious: bad-lib (high).";
 
 /** Record one landed install whose result carries `dependencyWarnings`. */
 async function record(dependencyWarnings: string[]): Promise<InstallResult> {

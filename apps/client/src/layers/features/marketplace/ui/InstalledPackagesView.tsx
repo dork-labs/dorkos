@@ -219,10 +219,11 @@ function PackageRow({
             onKeepFiles={onKeepFilesClick}
           />
         )}
-        {/* A package whose npm libraries did not install is on disk and usable
-            but incomplete, and that outlives the toast the person dismissed at
-            install time. The note carries its own remedy, so it is shown in
-            full rather than summarised (DOR-1341). */}
+        {/* What is wrong with the package's npm libraries: ones that did not
+            install (DOR-1341), or known security problems npm's audit found
+            (DOR-2395); never the couldn't-check line. Either outlives the toast
+            the person dismissed at install time. Each note carries its own
+            remedy, so it is shown in full rather than summarised. */}
         {dependencyWarnings.length > 0 && (
           <div className="mt-1 space-y-0.5">
             {dependencyWarnings.map((warning) => (

@@ -8,9 +8,9 @@ import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { noopLogger } from '@dorkos/shared/logger';
+import { NPM_AUDIT_FINDINGS_PREFIX } from '@dorkos/shared/marketplace-schemas';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  AUDIT_FINDINGS_PREFIX,
   AUDIT_NAMED_MAX,
   AUDIT_TITLE_MAX_CHARS,
   AUDIT_UNAVAILABLE_WARNING,
@@ -112,6 +112,14 @@ describe('plainAdvisoryText', () => {
     expect(text).toContain('Bad thing click');
   });
 
+  it('caps the length after showing hidden characters, never cutting a marker in half', () => {
+    const text = plainAdvisoryText('\u200B'.repeat(100) + 'tail');
+    expect(text.length).toBeLessThanOrEqual(AUDIT_TITLE_MAX_CHARS);
+    expect(text).toContain('<U+200B>');
+    // Only whole markers survive the cut: no `<U+` without its `>`.
+    expect(text.replace(/<U\+[0-9A-F]{4,6}>/g, '')).not.toMatch(/<|U\+/);
+  });
+
   it('caps the length', () => {
     const text = plainAdvisoryText('a '.repeat(500));
     expect(text.length).toBeLessThanOrEqual(AUDIT_TITLE_MAX_CHARS);
@@ -119,15 +127,41 @@ describe('plainAdvisoryText', () => {
   });
 });
 
+describe('parseNpmAudit, ordering and legacy names', () => {
+  it('names legacy capitalised npm names such as JSONStream', () => {
+    const findings = parseNpmAudit(auditJson({ high: 1 }, { JSONStream: vuln('high', 'old') }));
+    expect(findings?.named.map((f) => f.name)).toEqual(['JSONStream']);
+  });
+
+  it('puts a finding with an advisory title ahead of an untitled parent at the same severity', () => {
+    const findings = parseNpmAudit(
+      auditJson(
+        { critical: 2 },
+        { 'aaa-parent': vuln('critical'), 'zzz-culprit': vuln('critical', 'The real problem') }
+      )
+    );
+    expect(findings?.named.map((f) => f.name)).toEqual(['zzz-culprit', 'aaa-parent']);
+  });
+});
+
 describe('formatAuditWarning', () => {
+  it('says "libraries" for a single finding too', () => {
+    const warning = formatAuditWarning(
+      parseNpmAudit(auditJson({ low: 1 }, { 'low-lib': vuln('low', 'l') }))!,
+      '/p'
+    )!;
+    expect(warning).toContain("1 of this package's libraries (1 low)");
+  });
+
   it('says nothing when nothing was found, and info alone is nothing', () => {
     expect(formatAuditWarning(parseNpmAudit(auditJson({ info: 5 }))!, '/p')).toBeNull();
   });
 
   it('counts every severity, names the worst few, and points at npm audit in the install path', () => {
     const warning = formatAuditWarning(parseNpmAudit(MIXED)!, '/data/plugins/flow')!;
-    expect(warning.startsWith(AUDIT_FINDINGS_PREFIX)).toBe(true);
+    expect(warning.startsWith(NPM_AUDIT_FINDINGS_PREFIX)).toBe(true);
     expect(warning).toContain('7 of this package');
+    expect(warning).toContain("7 of this package's libraries");
     expect(warning).toContain('1 critical, 2 high, 3 moderate, 1 low');
     expect(warning).toContain('beta-lib (critical: “Remote code execution in beta”)');
     expect(warning).toContain('gamma-lib (high)');
@@ -192,7 +226,7 @@ describe('auditStagedNpmDependencies', () => {
       run: async () => ({ ok: true, stdout: MIXED }),
     });
     expect(warnings).toHaveLength(1);
-    expect(warnings[0]!.startsWith(AUDIT_FINDINGS_PREFIX)).toBe(true);
+    expect(warnings[0]!.startsWith(NPM_AUDIT_FINDINGS_PREFIX)).toBe(true);
   });
 
   it.each<[string, NpmAuditRunner]>([
@@ -252,6 +286,27 @@ describe.skipIf(process.platform === 'win32')('spawnNpmAudit', () => {
       args: ['-e', script],
       cwd: workDir,
     });
+    expect(outcome).toEqual({
+      ok: false,
+      detail: `npm audit printed more than ${NPM_AUDIT_OUTPUT_MAX_BYTES} bytes`,
+    });
+  }, 30_000);
+
+  it('stops an audit that runs past its time and says so', async () => {
+    const outcome = await spawnNpmAudit(
+      { command: process.execPath, args: ['-e', 'setTimeout(() => {}, 30000)'], cwd: workDir },
+      200
+    );
     expect(outcome.ok).toBe(false);
+    if (!outcome.ok) expect(outcome.detail).toMatch(/took longer than .* and was stopped/);
+  }, 30_000);
+
+  it('reads empty output with a non-zero exit as no answer, with stderr as the reason', async () => {
+    const outcome = await spawnNpmAudit({
+      command: process.execPath,
+      args: ['-e', "process.stderr.write('npm error code ENOLOCK'); process.exitCode = 1"],
+      cwd: workDir,
+    });
+    expect(outcome).toEqual({ ok: false, detail: 'npm error code ENOLOCK' });
   }, 30_000);
 });

@@ -255,11 +255,11 @@ export async function readNpmDependencies(packageRoot: string): Promise<NpmDepen
  * naming the command to run by hand, which the install result carries to the UI
  * and the installed-package sidecar keeps afterwards.
  *
- * @param opts - Staging directory, the path the package will end up at (named
- *   in the warning), a logger, and an optional runner override for tests.
  * After a successful install the libraries are audited for known problems
  * (`npm-audit.ts`), which may add one warning.
  *
+ * @param opts - Staging directory, the path the package will end up at (named
+ *   in the warning), a logger, and optional runner overrides for tests.
  * @returns Zero warnings on a clean install or when nothing needed installing;
  *   one warning per problem otherwise.
  */

@@ -23,7 +23,7 @@ import { defineCapability } from '../capability-definition.js';
 import { composeRegistry } from '../registry.js';
 import { initCapabilityTierGate, resetCapabilityTierGate } from '../tier-enforcement.js';
 import { initPermissionGate, resetPermissionGate } from '../permission-enforcement.js';
-import { DORKOS_TOOL_READS, dorkosToolReadOf } from '../dorkos-tool-reads.js';
+import { DORKOS_TOOL_READS, dorkosToolReadOf, markAfterDorkosTool } from '../dorkos-tool-reads.js';
 import { marksOf, recordTurnLevels } from '../../turn-power/turn-levels.js';
 import { marksHold } from '../../turn-power/turn-marks.js';
 import { resetChosenTurns } from '../../turn-power/full-autonomy.js';
@@ -410,7 +410,7 @@ describe('npm audit findings on marketplace results (DOR-2395)', () => {
   // marketplace result that carries a findings warning marks the turn reading it;
   // the quiet "couldn't check" line and ordinary warnings do not.
   const finding =
-    "npm lists known security problems in 1 of this package's library (1 high). Most serious: bad-lib (high: “Bad thing”).";
+    "npm lists known security problems in 1 of this package's libraries (1 high). Most serious: bad-lib (high: “Bad thing”).";
   const unavailable = "Couldn't check this package's libraries for known problems.";
   const own = { installedFrom: 'personal' };
 
@@ -426,6 +426,26 @@ describe('npm audit findings on marketplace results (DOR-2395)', () => {
         id
       ).toBe(true);
     }
+  });
+
+  it('marks the turn through markAfterDorkosTool when the result is MCP text content', async () => {
+    const mcp = (body: unknown) => ({ content: [{ type: 'text', text: JSON.stringify(body) }] });
+    const clean = fresh();
+    await ranAtFull(clean);
+    markAfterDorkosTool(
+      'marketplace.install',
+      { sessionId: clean, identity: AGENT },
+      mcp({ status: 'installed', warnings: [unavailable] })
+    );
+    expect(held(clean)).toBe(false);
+    const found = fresh();
+    await ranAtFull(found);
+    markAfterDorkosTool(
+      'marketplace.install',
+      { sessionId: found, identity: AGENT },
+      mcp({ status: 'installed', warnings: [finding] })
+    );
+    expect(held(found)).toBe(true);
   });
 
   it("marks an installed list naming a finding, even from the person's own marketplace", () => {

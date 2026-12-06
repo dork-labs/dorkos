@@ -37,7 +37,7 @@
  * titles are reduced to plain text ({@link plainAdvisoryText}): links,
  * markdown and control characters removed, hidden characters shown, length
  * capped. Every warning that carries them starts with
- * {@link AUDIT_FINDINGS_PREFIX}, which is how the agent-tool read table
+ * `NPM_AUDIT_FINDINGS_PREFIX` (`@dorkos/shared/marketplace-schemas`), which is how the agent-tool read table
  * (`core/capabilities/dorkos-tool-reads.ts`) marks a turn that reads one.
  *
  * ## Containment
@@ -74,13 +74,6 @@ export const AUDIT_NAMED_MAX = 3;
 
 /** The longest advisory title the warning quotes, in characters. */
 export const AUDIT_TITLE_MAX_CHARS = 100;
-
-/**
- * How every findings warning starts. It carries outside text (library names
- * and advisory titles), and the agent-tool read table marks a turn whose
- * result holds a string starting with it.
- */
-export const AUDIT_FINDINGS_PREFIX = NPM_AUDIT_FINDINGS_PREFIX;
 
 /**
  * Said when the audit could not answer. Carries no outside text, and is said on
@@ -170,8 +163,12 @@ export function npmAuditCommand(dir: string): NpmAuditCommand {
   };
 }
 
-/** npm's package-name grammar, scoped or not, at most 214 characters. */
-const NPM_NAME = /^(?:@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/;
+/**
+ * npm's package-name grammar, scoped or not, at most 214 characters. Capitals
+ * are allowed for display: registry names from before npm required lowercase
+ * (`JSONStream`) still appear in audits.
+ */
+const NPM_NAME = /^(?:@[a-zA-Z0-9-~][a-zA-Z0-9-._~]*\/)?[a-zA-Z0-9-~][a-zA-Z0-9-._~]*$/;
 
 /**
  * Reduce an advisory's text to plain words: links, markdown punctuation and
@@ -191,11 +188,17 @@ export function plainAdvisoryText(text: string): string {
     .replace(/[`*_[\]()<>#|~"\\]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-  const capped =
-    plain.length > AUDIT_TITLE_MAX_CHARS
-      ? `${plain.slice(0, AUDIT_TITLE_MAX_CHARS - 1).trimEnd()}…`
-      : plain;
-  return revealHiddenCharacters(capped);
+  // Shown first, then capped: each hidden character grows to an 8-character
+  // marker, so capping first would let a title of them run far past the cap.
+  const revealed = revealHiddenCharacters(plain);
+  if (revealed.length <= AUDIT_TITLE_MAX_CHARS) return revealed;
+  let cut = revealed.slice(0, AUDIT_TITLE_MAX_CHARS - 1);
+  // Never leave half a marker: drop a `<U+…` the cut left without its `>`.
+  const open = cut.lastIndexOf('<');
+  if (open !== -1 && !cut.slice(open).includes('>') && /^<U\+/.test(revealed.slice(open))) {
+    cut = cut.slice(0, open);
+  }
+  return `${cut.trimEnd()}…`;
 }
 
 const count = z.number().int().nonnegative().catch(0);
@@ -223,7 +226,8 @@ const AdvisorySchema = z.object({ title: z.string(), severity: z.enum(SEVERITIES
  * 6's format, anything else) reads as no answer.
  *
  * @param stdout - What `npm audit --json` printed.
- * @returns What it found, or `null` when it did not answer.
+ * @returns What it found, or `null` when it did not answer. Named findings are
+ *   most severe first, titled before untitled, then by name.
  */
 export function parseNpmAudit(stdout: string): AuditFindings | null {
   let raw: unknown;
@@ -254,9 +258,13 @@ export function parseNpmAudit(stdout: string): AuditFindings | null {
     const title = advisory?.success ? plainAdvisoryText(advisory.data.title) : '';
     named.push({ name, severity: entry.data.severity, ...(title && { title }) });
   }
+  // Most severe first; within a severity, a library with its own advisory
+  // title before one that is only vulnerable through another (an untitled
+  // parent), so the parents never push the real culprit out of the names shown.
   named.sort(
     (a, b) =>
       SEVERITIES.indexOf(b.severity) - SEVERITIES.indexOf(a.severity) ||
+      Number(b.title !== undefined) - Number(a.title !== undefined) ||
       (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
   );
   return { counts, named };
@@ -284,7 +292,7 @@ export function formatAuditWarning(findings: AuditFindings, installPath: string)
           .map((f) => `${f.name} (${f.severity}${f.title ? `: “${f.title}”` : ''})`)
           .join(', ')}${more > 0 ? `, and ${more} more` : ''}.`;
   return (
-    `${AUDIT_FINDINGS_PREFIX} ${total} of this package's ${total === 1 ? 'library' : 'libraries'} (${bySeverity}).${named} ` +
+    `${NPM_AUDIT_FINDINGS_PREFIX} ${total} of this package's libraries (${bySeverity}).${named} ` +
     `DorkOS installed them anyway. Run \`npm audit --omit=dev\` in ${installPath} to see each one and whether a fix exists.`
   );
 }
@@ -331,9 +339,13 @@ export async function auditStagedNpmDependencies(opts: {
  * log.
  *
  * @param command - The audit command to run.
+ * @param timeoutMs - How long it may run; tests shorten it.
  * @internal Exported for tests; installs reach it as the default runner.
  */
-export async function spawnNpmAudit(command: NpmAuditCommand): Promise<NpmAuditOutcome> {
+export async function spawnNpmAudit(
+  command: NpmAuditCommand,
+  timeoutMs: number = NPM_AUDIT_TIMEOUT_MS
+): Promise<NpmAuditOutcome> {
   return new Promise<NpmAuditOutcome>((resolve) => {
     const chunks: Buffer[] = [];
     let bytes = 0;
@@ -349,7 +361,7 @@ export async function spawnNpmAudit(command: NpmAuditCommand): Promise<NpmAuditO
     const child = spawn(command.command, command.args, {
       cwd: command.cwd,
       stdio: ['ignore', 'pipe', 'pipe'],
-      timeout: NPM_AUDIT_TIMEOUT_MS,
+      timeout: timeoutMs,
       killSignal: 'SIGKILL',
       env: childEnvironment('npm-install'),
     });
@@ -379,7 +391,7 @@ export async function spawnNpmAudit(command: NpmAuditCommand): Promise<NpmAuditO
       if (signal === 'SIGKILL') {
         return finish({
           ok: false,
-          detail: `npm audit took longer than ${Math.round(NPM_AUDIT_TIMEOUT_MS / 1000)} seconds and was stopped`,
+          detail: `npm audit took longer than ${Math.round(timeoutMs / 1000)} seconds and was stopped`,
         });
       }
       const stdout = Buffer.concat(chunks).toString('utf-8');

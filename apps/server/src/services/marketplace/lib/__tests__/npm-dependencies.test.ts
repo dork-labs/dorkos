@@ -21,6 +21,7 @@ import { chmod, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:f
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { noopLogger } from '@dorkos/shared/logger';
+import { NPM_AUDIT_FINDINGS_PREFIX } from '@dorkos/shared/marketplace-schemas';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   installStagedNpmDependencies,
@@ -30,11 +31,7 @@ import {
   NPM_OUTPUT_MAX_CHARS,
   type NpmInstallRunner,
 } from '../npm-dependencies.js';
-import {
-  AUDIT_FINDINGS_PREFIX,
-  AUDIT_UNAVAILABLE_WARNING,
-  type NpmAuditRunner,
-} from '../npm-audit.js';
+import { AUDIT_UNAVAILABLE_WARNING, type NpmAuditRunner } from '../npm-audit.js';
 
 /** An audit that finds nothing, so a test measures only the install step. */
 const cleanAudit: NpmAuditRunner = async () => ({
@@ -129,7 +126,7 @@ describe('installStagedNpmDependencies', () => {
       expect(audit).toHaveBeenCalledTimes(1);
       expect(audit.mock.calls[0]![0].cwd).toBe(workDir);
       expect(warnings).toHaveLength(1);
-      expect(warnings[0]!.startsWith(AUDIT_FINDINGS_PREFIX)).toBe(true);
+      expect(warnings[0]!.startsWith(NPM_AUDIT_FINDINGS_PREFIX)).toBe(true);
       expect(warnings[0]).toContain('bad-lib');
       expect(warnings[0]).toContain(installPath);
     });

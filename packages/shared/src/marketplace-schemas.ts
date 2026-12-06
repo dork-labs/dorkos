@@ -896,9 +896,12 @@ export interface InstallResult {
   manifest: MarketplaceManifestSummary;
   warnings: string[];
   /**
-   * The subset of `warnings` describing npm dependency problems (DOR-1341).
-   * Persisted to the package's install-metadata sidecar, so the installed-package
-   * view keeps reporting an incomplete package after the toast is gone.
+   * The subset of `warnings` about the package's npm libraries: install
+   * problems (DOR-1341) and audit findings (DOR-2395, starting with
+   * {@link NPM_AUDIT_FINDINGS_PREFIX}), plus, on this result only, the line
+   * saying the audit couldn't check. The installer keeps the first two on the
+   * package's install-metadata sidecar, never the couldn't-check line, so the
+   * installed-package view keeps reporting them after the toast is gone.
    */
   dependencyWarnings?: string[];
   /**
@@ -1267,9 +1270,11 @@ export interface InstalledPackage {
   /** Capability counts — populated by the single-package endpoint only. */
   provides?: PackageProvides;
   /**
-   * Problems installing this package's npm libraries (DOR-1341). Present only
-   * when something went wrong, so the installed-package view can say the
-   * package is on disk but incomplete, and name the command that fixes it.
+   * What is wrong with this package's npm libraries: install problems
+   * (DOR-1341), and known security problems npm's audit found (DOR-2395,
+   * starting with {@link NPM_AUDIT_FINDINGS_PREFIX}); never the line saying
+   * the audit couldn't check. Present only when there is something to say,
+   * each with the command that helps.
    */
   dependencyWarnings?: string[];
   /**
