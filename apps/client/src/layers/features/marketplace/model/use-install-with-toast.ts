@@ -24,15 +24,15 @@
  *
  * @module features/marketplace/model/use-install-with-toast
  */
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { toast } from 'sonner';
 
-import { humanizePackageName } from '@/layers/shared/lib';
-import { useAppStore, useOpenConnections } from '@/layers/shared/model';
+import { appRoutes, humanizePackageName } from '@/layers/shared/lib';
+import { useAppStore, useOpenConnections, useSafeNavigate } from '@/layers/shared/model';
 import { useInstallPackage, type InstallPackageArgs } from '@/layers/entities/marketplace';
 import type { InstallResult } from '@dorkos/shared/marketplace-schemas';
 import { adapterBridge } from '../lib/adapter-bridge';
-import { hasAuditFinding } from '../lib/audit-findings';
+import { warningsToast } from '../lib/audit-findings';
 
 /**
  * Format an install error for a sonner toast message.
@@ -55,18 +55,19 @@ function formatInstallError(err: unknown, label: string): string {
  *
  * @param result - The install outcome (its `type` and `adapterType` decide the action).
  * @param toastId - The loading toast id to replace in place.
- * @param openConnections - Navigates to the Connections page.
+ * @param nav - Navigates to the Connections page, or to Installed.
  */
 function successToastOptions(
   result: InstallResult,
   toastId: string | number,
-  openConnections: () => void
+  nav: LandedToastNavigation
 ) {
   // An install can land and still leave something undone — most often its npm
   // libraries, which warn rather than fail so the package's own files are not
   // rolled back over a missing npm (DOR-1341). The note has to reach the
-  // person, or "Installed" quietly overstates what happened.
-  const description = result.warnings.length > 0 ? result.warnings.join(' ') : undefined;
+  // person, or "Installed" quietly overstates what happened. What npm's audit
+  // found is said in short, with the rest on the package's row (DOR-2395).
+  const { description, findings } = warningsToast(result.warnings);
   if (result.type === 'shape') {
     return {
       id: toastId,
@@ -84,23 +85,53 @@ function successToastOptions(
       description,
       action: {
         label: 'Open Connections',
-        onClick: () => openConnections(),
+        onClick: () => nav.openConnections(),
       },
+    };
+  }
+  if (findings) {
+    return {
+      id: toastId,
+      description,
+      action: { label: 'Show in Installed', onClick: () => nav.openInstalled() },
     };
   }
   return { id: toastId, description };
 }
 
+/** Where a landed install's toast can take the person. */
+export interface LandedToastNavigation {
+  /** Open the Connections page. */
+  openConnections: () => void;
+  /** Open Marketplace on its Installed view. */
+  openInstalled: () => void;
+}
+
 /**
- * The toast an install that landed replaces its loading toast with: a success,
- * or a warning when npm's audit found known problems in its libraries
- * (DOR-2395), so that note is not shown under a success check mark.
+ * Replace the loading toast of an install that landed: a success, a warning
+ * when npm's audit found known problems in its libraries, or neutral info when
+ * the audit couldn't check (DOR-2395), so neither note sits under a success
+ * check mark.
  *
+ * @param label - The package's display name.
  * @param result - The install outcome.
+ * @param toastId - The loading toast id to replace in place.
+ * @param nav - Where the toast's action can take the person.
+ * @param extra - More sonner options (the dev playground keeps its toasts open).
  * @internal Exported for the dev playground's install-result showcase.
  */
-export function landedToast(result: InstallResult): typeof toast.success {
-  return hasAuditFinding(result.warnings) ? toast.warning : toast.success;
+export function showLandedToast(
+  label: string,
+  result: InstallResult,
+  toastId: string | number | undefined,
+  nav: LandedToastNavigation,
+  extra: { duration?: number } = {}
+): void {
+  const { tone } = warningsToast(result.warnings);
+  toast[tone](`Installed ${label}`, {
+    ...successToastOptions(result, toastId as string | number, nav),
+    ...extra,
+  });
 }
 
 /**
@@ -144,6 +175,16 @@ export function landedToast(result: InstallResult): typeof toast.success {
 export function useInstallWithToast() {
   const install = useInstallPackage();
   const openConnections = useOpenConnections();
+  const navigate = useSafeNavigate();
+  const nav = useMemo<LandedToastNavigation>(
+    () => ({
+      openConnections,
+      openInstalled: () => {
+        if (navigate) void navigate({ ...appRoutes.marketplace(), search: { view: 'installed' } });
+      },
+    }),
+    [openConnections, navigate]
+  );
   const { mutate: baseMutate, mutateAsync: baseMutateAsync } = install;
 
   const mutate = useCallback(
@@ -152,17 +193,14 @@ export function useInstallWithToast() {
       const toastId = toast.loading(`Installing ${label}…`);
       baseMutate(args, {
         onSuccess: (result) => {
-          landedToast(result)(
-            `Installed ${label}`,
-            successToastOptions(result, toastId, openConnections)
-          );
+          showLandedToast(label, result, toastId, nav);
         },
         onError: (err) => {
           toast.error(formatInstallError(err, label), { id: toastId });
         },
       });
     },
-    [baseMutate, openConnections]
+    [baseMutate, nav]
   );
 
   const mutateAsync = useCallback(
@@ -171,17 +209,14 @@ export function useInstallWithToast() {
       const toastId = toast.loading(`Installing ${label}…`);
       try {
         const result = await baseMutateAsync(args);
-        landedToast(result)(
-          `Installed ${label}`,
-          successToastOptions(result, toastId, openConnections)
-        );
+        showLandedToast(label, result, toastId, nav);
         return result;
       } catch (err) {
         toast.error(formatInstallError(err, label), { id: toastId });
         throw err;
       }
     },
-    [baseMutateAsync, openConnections]
+    [baseMutateAsync, nav]
   );
 
   return { ...install, mutate, mutateAsync };

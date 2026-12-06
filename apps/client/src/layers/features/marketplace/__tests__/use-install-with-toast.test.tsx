@@ -36,6 +36,7 @@ const mockLoading = vi.fn(() => 'toast-id-abc');
 const mockSuccess = vi.fn();
 const mockError = vi.fn();
 const mockWarning = vi.fn();
+const mockInfo = vi.fn();
 const mockDismiss = vi.fn();
 
 vi.mock('sonner', () => ({
@@ -44,6 +45,7 @@ vi.mock('sonner', () => ({
     success: (...args: unknown[]) => mockSuccess(...(args as Parameters<typeof mockSuccess>)),
     error: (...args: unknown[]) => mockError(...(args as Parameters<typeof mockError>)),
     warning: (...args: unknown[]) => mockWarning(...(args as Parameters<typeof mockWarning>)),
+    info: (...args: unknown[]) => mockInfo(...(args as Parameters<typeof mockInfo>)),
     dismiss: (...args: unknown[]) => mockDismiss(...(args as Parameters<typeof mockDismiss>)),
   },
 }));
@@ -156,9 +158,9 @@ describe('useInstallWithToast', () => {
       expect(opts.description).toContain('npm is not installed');
     });
 
-    it('shows an install with known library problems as a warning, not a success (DOR-2395)', () => {
+    it('shows an install with known library problems as a short warning with a way to Installed (DOR-2395)', () => {
       const finding =
-        'npm lists known security problems in 1 of this package\'s libraries (1 high). Most serious: bad-lib (high: "Bad thing"). The package is installed. To see each problem and whether a fix exists, run `npm audit --omit=dev` in /data/plugins/reviewer.';
+        'npm lists known security problems in 7 of this package\'s libraries (2 critical, 3 high, 1 moderate, 1 low). Most serious: tar-mini (critical: "Arbitrary file write"). The package is installed. To see each problem and whether a fix exists, run `npm audit --omit=dev` in /data/plugins/reviewer.';
       const { result } = renderHook(() => useInstallWithToast());
 
       act(() => {
@@ -173,11 +175,42 @@ describe('useInstallWithToast', () => {
       expect(mockWarning).toHaveBeenCalledTimes(1);
       const [message, opts] = mockWarning.mock.calls[0] as [
         string,
-        { id: string; description?: string },
+        { id: string; description?: string; action?: { label: string; onClick: () => void } },
       ];
       expect(message).toMatch(/^Installed /);
       expect(opts.id).toBe('toast-id-abc');
-      expect(opts.description).toBe(finding);
+      expect(opts.description).toBe(
+        "npm lists known security problems in 7 of this package's libraries (2 critical, 3 high, 1 moderate, 1 low). Details are on its row in Installed."
+      );
+      expect(opts.action?.label).toBe('Show in Installed');
+      opts.action?.onClick();
+      expect(mockNavigate).toHaveBeenCalledWith(
+        expect.objectContaining({ to: '/marketplace', search: { view: 'installed' } })
+      );
+    });
+
+    it('shows an install whose libraries could not be checked in the neutral info tone (DOR-2395)', () => {
+      const { result } = renderHook(() => useInstallWithToast());
+
+      act(() => {
+        result.current.mutate({ name: '@dorkos/code-reviewer' });
+      });
+      const perCall = fakes.mutate.mock.calls[0][1] as { onSuccess: (result: unknown) => void };
+      act(() => {
+        perCall.onSuccess({
+          success: true,
+          warnings: ["Couldn't check this package's libraries for known problems."],
+        });
+      });
+
+      expect(mockSuccess).not.toHaveBeenCalled();
+      expect(mockInfo).toHaveBeenCalledTimes(1);
+      const [, opts] = mockInfo.mock.calls[0] as [
+        string,
+        { description?: string; action?: unknown },
+      ];
+      expect(opts.description).toBe("Couldn't check this package's libraries for known problems.");
+      expect(opts.action).toBeUndefined();
     });
 
     it('replaces the loading toast with an error toast on failure', () => {

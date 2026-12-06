@@ -13,7 +13,7 @@ import { ShowcaseDemo } from '../ShowcaseDemo';
 import { IsolatedQueryProvider } from './marketplace-query-provider';
 import { Button } from '@/layers/shared/ui';
 import { InstalledPackagesView } from '@/layers/features/marketplace';
-import { landedToast } from '@/layers/features/marketplace/model/use-install-with-toast';
+import { showLandedToast } from '@/layers/features/marketplace/model/use-install-with-toast';
 import { marketplaceKeys } from '@/layers/entities/marketplace';
 import type { InstallResult } from '@dorkos/shared/marketplace-schemas';
 import {
@@ -23,13 +23,13 @@ import {
   MOCK_INSTALLED_WITH_FINDINGS,
 } from './marketplace-audit-mocks';
 
+/** The playground has nowhere to go: the toast's action is shown, not followed. */
+const NOWHERE = { openConnections: () => {}, openInstalled: () => {} };
+
 /** Fire the toast an install with these warnings lands with, kept open for review. */
 function showInstallResult(warnings: string[]) {
-  const result = { warnings } as unknown as InstallResult;
-  landedToast(result)('Installed Release Notes', {
-    description: warnings.join(' '),
-    duration: Infinity,
-  });
+  const result = { type: 'plugin', warnings } as unknown as InstallResult;
+  showLandedToast('Release Notes', result, undefined, NOWHERE, { duration: Infinity });
 }
 
 /** The installed list with one package whose record keeps a finding. */
@@ -43,7 +43,7 @@ export function MarketplaceAuditShowcase() {
   return (
     <PlaygroundSection
       title="Library security notes"
-      description="What npm's audit found in a package's libraries: a warning on the install result (never a plain success), counted by severity with only critical and high named; one quiet line when it couldn't check; and the Installed row that keeps a finding until a reinstall."
+      description="What npm's audit found in a package's libraries: a short warning on the install result (the counts, and where the details are), neutral info when it couldn't check, and the Installed row that keeps the finding in full until a reinstall."
     >
       <ShowcaseLabel>Install results (toasts stay open until dismissed)</ShowcaseLabel>
       <ShowcaseDemo>

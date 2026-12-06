@@ -55,6 +55,7 @@ import { z } from 'zod';
 import type { Logger } from '@dorkos/shared/logger';
 import {
   NPM_AUDIT_FINDINGS_PREFIX,
+  NPM_AUDIT_UNAVAILABLE_WARNING,
   revealHiddenCharacters,
 } from '@dorkos/shared/marketplace-schemas';
 import { childEnvironment } from '@dorkos/shared/child-environment';
@@ -80,8 +81,7 @@ export const AUDIT_TITLE_MAX_CHARS = 80;
  * the result only: the installer leaves it off the installed record
  * ({@link recordableDependencyWarnings}).
  */
-export const AUDIT_UNAVAILABLE_WARNING =
-  "Couldn't check this package's libraries for known problems.";
+export const AUDIT_UNAVAILABLE_WARNING = NPM_AUDIT_UNAVAILABLE_WARNING;
 
 /**
  * The dependency warnings worth keeping on the installed record: all of them

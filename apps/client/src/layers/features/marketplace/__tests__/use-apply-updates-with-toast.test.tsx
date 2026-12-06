@@ -34,6 +34,7 @@ const toastMock = vi.hoisted(() => ({
   success: vi.fn(),
   error: vi.fn(),
   warning: vi.fn(),
+  info: vi.fn(),
 }));
 
 vi.mock('sonner', () => ({ toast: toastMock }));
@@ -224,10 +225,8 @@ describe('useApplyUpdatesWithToast', () => {
   });
 
   // Purpose (DOR-2395): an update whose libraries npm's audit found known
-  // problems in lands in the warning style, not a plain success.
-  it('shows an update with known library problems as a warning', async () => {
-    const said =
-      'npm lists known security problems in 1 of this package\'s libraries (1 high). Most serious: bad-lib (high: "Bad thing"). The package is installed. To see each problem and whether a fix exists, run `npm audit --omit=dev` in /data/plugins/reviewer.';
+  // problems in lands in the warning style, summed up in its counts.
+  it('shows an update with known library problems as a short warning', async () => {
     await runApply([ALPHA], {
       result: {
         checks: [
@@ -236,7 +235,9 @@ describe('useApplyUpdatesWithToast', () => {
             applied: {
               version: '1.3.0',
               packageName: ALPHA.packageName,
-              warnings: [said],
+              warnings: [
+                'npm lists known security problems in 7 of this package\'s libraries (2 critical, 3 high, 1 moderate, 1 low). Most serious: tar-mini (critical: "Arbitrary file write"). The package is installed. To see each problem and whether a fix exists, run `npm audit --omit=dev` in /data/plugins/reviewer.',
+              ],
             } as InstallResult,
           },
         ],
@@ -245,7 +246,32 @@ describe('useApplyUpdatesWithToast', () => {
 
     expect(toastMock.warning).toHaveBeenCalledWith('Updated Reviewer on Alpha to v1.3.0', {
       id: 'toast-id',
-      description: said,
+      description:
+        "npm lists known security problems in 7 of this package's libraries (2 critical, 3 high, 1 moderate, 1 low). Details are on its row in Installed.",
+    });
+    expect(toastMock.success).not.toHaveBeenCalled();
+  });
+
+  // Purpose (DOR-2395): an audit that couldn't check is neutral news, not a success.
+  it('shows an update whose libraries could not be checked in the info tone', async () => {
+    await runApply([ALPHA], {
+      result: {
+        checks: [
+          {
+            ...ALPHA,
+            applied: {
+              version: '1.3.0',
+              packageName: ALPHA.packageName,
+              warnings: ["Couldn't check this package's libraries for known problems."],
+            } as InstallResult,
+          },
+        ],
+      },
+    });
+
+    expect(toastMock.info).toHaveBeenCalledWith('Updated Reviewer on Alpha to v1.3.0', {
+      id: 'toast-id',
+      description: "Couldn't check this package's libraries for known problems.",
     });
     expect(toastMock.success).not.toHaveBeenCalled();
   });

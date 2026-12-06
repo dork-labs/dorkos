@@ -526,6 +526,14 @@ function codePointLabel(ch: string): string {
 export const NPM_AUDIT_FINDINGS_PREFIX = 'npm lists known security problems in';
 
 /**
+ * The one line an install's result carries when npm's audit couldn't check the
+ * package's libraries (DOR-2395). Said on that result only, never kept on the
+ * installed record; the app shows it in a neutral tone.
+ */
+export const NPM_AUDIT_UNAVAILABLE_WARNING =
+  "Couldn't check this package's libraries for known problems.";
+
+/**
  * Show every invisible or direction-changing character in a string a person is
  * about to approve, as a visible `<U+202E>` marker, so a command reads exactly
  * as it will run. Used wherever a package's command, argument or address is
