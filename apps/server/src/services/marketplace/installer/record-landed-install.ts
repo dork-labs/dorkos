@@ -6,6 +6,7 @@ import type { Logger } from '@dorkos/shared/logger';
 import { resolvePackageVersion } from '@dorkos/marketplace';
 import { writeInstallMetadata } from '../installed-metadata.js';
 import { materializePackageSchedules } from '../lib/schedules/materialize-schedules.js';
+import { recordableDependencyWarnings } from '../lib/npm-audit.js';
 import { recordProjectInstall } from '../lib/project-install-index.js';
 import { deriveSourceProvenance } from '../lib/source-provenance.js';
 import { trustedSourceOfInstall } from '../lib/trusted-source.js';
@@ -116,10 +117,10 @@ export async function recordLandedInstall(input: {
         entryVersion: staged.resolved.entryVersion,
       }),
       ...(staged.sourceKey !== undefined && { sourceKey: staged.sourceKey }),
-      ...(result.dependencyWarnings !== undefined &&
-        result.dependencyWarnings.length > 0 && {
-          dependencyWarnings: result.dependencyWarnings,
-        }),
+      // A could-not-check line is the result's only, never the package's (DOR-2395).
+      ...(recordableDependencyWarnings(result.dependencyWarnings).length > 0 && {
+        dependencyWarnings: recordableDependencyWarnings(result.dependencyWarnings),
+      }),
       // The uninstall receipt: skill directories this install generated
       // OUTSIDE the package's own install root, which removing the package
       // would otherwise leave behind firing forever.
