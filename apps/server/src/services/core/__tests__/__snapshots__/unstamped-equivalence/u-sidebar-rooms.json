@@ -292,6 +292,10 @@
   "telemetry": {
     "aiMetadata": false,
     "channelNotice": null,
+    "destinations": {
+      "alsoSendToDorkos": true,
+      "list": []
+    },
     "errorReporting": false,
     "heartbeat": false,
     "install": false,

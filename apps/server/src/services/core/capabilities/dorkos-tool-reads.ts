@@ -361,6 +361,14 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'program.list': 'local',
   'program.update': 'local',
   'program.revoke': 'local',
+  // Where a person's usage data goes (DOR-5000): agents are refused, and each returns the
+  // owner's own settings, keys never.
+  'telemetry.list_destinations': 'local',
+  'telemetry.add_destination': 'local',
+  'telemetry.update_destination': 'local',
+  'telemetry.remove_destination': 'local',
+  'telemetry.test_destination': 'local',
+  'telemetry.set_built_in_destination': 'local',
   'rooms.post': 'local',
   'rooms.react': 'local',
   'rooms.merge': 'local',

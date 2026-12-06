@@ -676,6 +676,13 @@
     "telemetryIngest": ["/api/telemetry/events"]
   },
   {
+    "file": "apps/server/src/services/telemetry/sink/destination-test.ts",
+    "destination": "A telemetry destination the owner added",
+    "class": "feature",
+    "reason": "Sends one empty test event to a destination the owner added, only when they press Test.",
+    "offSwitch": "Do not press Test; DO_NOT_TRACK or DORKOS_TELEMETRY_DISABLED refuses it"
+  },
+  {
     "file": "apps/server/src/services/telemetry/sink/formats/dorkos.ts",
     "destination": "dorkos.ai telemetry (heartbeat, install and events ingests)",
     "class": "consent",
@@ -688,7 +695,7 @@
   },
   {
     "file": "apps/server/src/services/telemetry/sink/telemetry-dispatch.ts",
-    "destination": "dorkos.ai telemetry, or the operator's own PostHog (DORKOS_TELEMETRY_SINK)",
+    "destination": "dorkos.ai telemetry, the operator's own PostHog (DORKOS_TELEMETRY_SINK), or destinations the owner added",
     "class": "consent",
     "gatedBy": [
       "apps/server/src/services/telemetry/sink/telemetry-dispatch.ts",

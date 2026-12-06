@@ -1,17 +1,18 @@
 import {
   TELEMETRY_REGISTRY,
   telemetryEntryFields,
-  type TelemetryChannel,
+  type TelemetryEntryChannel,
   type TelemetryRegistryEntry,
 } from '@dorkos/shared/telemetry-registry';
 
 /** The name each channel goes by on this page and in the Privacy and Data tab. */
-const CHANNEL_LABELS: Record<TelemetryChannel, string> = {
+const CHANNEL_LABELS: Record<TelemetryEntryChannel, string> = {
   heartbeat: 'Daily heartbeat',
   install: 'Install counts',
   usage: 'Feature usage',
   errorReporting: 'Crash reports',
   aiMetadata: 'AI run summaries',
+  'owner-test': 'Your Test button',
 };
 
 /** An entry's fields as the page shows them. */

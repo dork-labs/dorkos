@@ -412,6 +412,19 @@ export const CONFIG_DISCLOSURE = {
   'telemetry.channelNotice.version': 'expose',
   'telemetry.channelNotice.informed': 'expose',
   'telemetry.channelNotice.cardShown': 'expose',
+  // Where usage data goes, and references to its keys (DOR-5000): never shown to
+  // an agent. The owner reads it through `/api/telemetry-destinations`.
+  'telemetry.destinations.alsoSendToDorkos': 'withhold',
+  'telemetry.destinations.list[].name': 'withhold',
+  'telemetry.destinations.list[].id': 'withhold',
+  'telemetry.destinations.list[].enabled': 'withhold',
+  'telemetry.destinations.list[].format': 'withhold',
+  'telemetry.destinations.list[].url': 'withhold',
+  'telemetry.destinations.list[].host': 'withhold',
+  'telemetry.destinations.list[].projectKeyRef': 'withhold',
+  'telemetry.destinations.list[].endpoint': 'withhold',
+  'telemetry.destinations.list[].headers[].name': 'withhold',
+  'telemetry.destinations.list[].headers[].valueRef': 'withhold',
 
   'workspace.enabled': 'expose',
   'workspace.rootPath': 'expose',

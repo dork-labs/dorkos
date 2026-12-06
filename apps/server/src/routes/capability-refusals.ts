@@ -24,6 +24,7 @@ import { MESH_TOOL_REFUSALS } from '../services/mesh/doors/mesh-refusals.js';
 import { PROGRAM_TOOL_REFUSALS } from '../services/core/auth/programs/program-refusals.js';
 import { PROGRAM_CLAIM_TOOL_REFUSALS } from '../services/conversations/claims/program-claim-refusals.js';
 import { GLOBAL_MCP_TOOL_REFUSALS } from '../services/mesh/global-mcp/global-mcp-refusals.js';
+import { TELEMETRY_DESTINATION_TOOL_REFUSALS } from '../services/telemetry/sink/destination-refusals.js';
 import { SESSION_RELAY_TOOL_REFUSALS } from '../services/core/session-relay-doors/session-relay-refusals.js';
 import { MARKETPLACE_TOOL_REFUSALS } from '../services/marketplace/doors/marketplace-refusals.js';
 import {
@@ -322,6 +323,7 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   // The MCP servers a person adds for every agent keep their hand routes' codes and
   // sentences (`services/mesh/global-mcp/global-mcp-person-capabilities.ts`).
   ...GLOBAL_MCP_TOOL_REFUSALS,
+  ...TELEMETRY_DESTINATION_TOOL_REFUSALS,
   // Chat from the web's doors (`services/core/session-relay-doors/session-relay-refusals.ts`).
   ...SESSION_RELAY_TOOL_REFUSALS,
   TODO_AGENT_NOT_FOUND: { code: 'not_found', detail: 'No agent on the team has that id.' },

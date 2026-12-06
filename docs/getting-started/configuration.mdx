@@ -1521,6 +1521,12 @@ Today DorkOS sends us no usage data unless you turn it on. The builds we publish
       type: 'object | null',
       default: 'null',
     },
+    'telemetry.destinations': {
+      description:
+        'Where usage data goes: whether it also goes to dorkos.ai, and up to five places of your own. Changed only through the telemetry destinations API, never by editing settings. Keys are kept in the encrypted store, not here.',
+      type: 'object',
+      default: '{ alsoSendToDorkos: true, list: [] }',
+    },
   }}
 />
 

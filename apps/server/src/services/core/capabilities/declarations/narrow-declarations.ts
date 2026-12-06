@@ -111,6 +111,10 @@ export const CONFIRM_FIRST_CAPABILITY_IDS: ReadonlyMap<string, ConfirmFirstBar> 
   ['heartbeat.choose_triage_credits', 'account-owner'],
   ['mcp.add_global_server', 'front-door'],
   ['mcp.replace_global_server', 'front-door'],
+  // Adding a place usage data goes, sending to one more widely, and dorkos.ai again (DOR-5000).
+  ['telemetry.add_destination', 'front-door'],
+  ['telemetry.update_destination', 'front-door'],
+  ['telemetry.set_built_in_destination', 'front-door'],
   ['connectors.let_agent_back_in', 'front-door'],
   ['connectors.answer_agent_request', 'front-door'],
   ['connectors.start_agent_request_sign_in', 'front-door'],

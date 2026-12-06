@@ -40095,6 +40095,7 @@
                         "devices.sign-out-all",
                         "owner-factor.change",
                         "mcp-server.allow-global",
+                        "telemetry-destination.change",
                         "own-browser.enable",
                         "own-browser.add-site",
                         "pairing-code.show",

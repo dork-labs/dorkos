@@ -339,8 +339,9 @@ router.get('/', async (c) => {
     // says otherwise (ADR 260727-181825). Absence is never read as consent.
     // An unanswered file's stored "on" flags read as off here too, so Privacy
     // never shows a switch on for a channel that sends nothing (DOR-4400).
+    // Where usage data goes is read from its own doors (`/api/telemetry-destinations`), never here.
     telemetry: effectiveTelemetryHere(
-      configManager.get('telemetry') ?? {
+      withoutDestinations(configManager.get('telemetry')) ?? {
         userHasDecided: false,
         install: false,
         heartbeat: false,
@@ -621,6 +622,20 @@ const MCP_TOKEN_OVERRIDDEN = 'MCP_API_KEY is set, so clients use it instead of t
 /** Why the local MCP token can't be shown or replaced for a caller the gate doesn't leave open. */
 const MCP_TOKEN_NOT_HERE =
   'The local token works only on this computer without a password. Use an API key.';
+
+/**
+ * The stored telemetry block without `destinations` (DOR-5000): its addresses
+ * and key references are served only by `/api/telemetry-destinations`.
+ *
+ * @param telemetry - The stored block, if any.
+ */
+function withoutDestinations<T extends { destinations?: unknown }>(
+  telemetry: T | undefined
+): Omit<T, 'destinations'> | undefined {
+  if (!telemetry) return undefined;
+  const { destinations: _destinations, ...rest } = telemetry;
+  return rest;
+}
 
 /**
  * Only the person sees or replaces the local MCP token over HTTP (DOR-3330):

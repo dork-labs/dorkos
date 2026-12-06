@@ -1,8 +1,10 @@
 /**
  * Where consented telemetry goes (DOR-5000).
  *
- * Today that is the built-in destination alone, chosen by the operator's
- * `DORKOS_TELEMETRY_SINK`:
+ * Two kinds: the built-in destination, and the owner's own (DOR-5000 part 2,
+ * `telemetry.destinations` in config, resolved by `destination-store.ts`).
+ * The built-in destination is chosen by the operator's `DORKOS_TELEMETRY_SINK`
+ * when it is set, and by `telemetry.destinations.alsoSendToDorkos` when not:
  *
  * - unset or `dorkos`: DorkOS's own ingest at dorkos.ai, as before;
  * - `posthog`: the operator's own PostHog, straight from this server, using
@@ -13,17 +15,24 @@
  * `posthog` without a usable host or key, and a value this list does not know.
  * Each of those comes back with a warning for the operator.
  *
+ * `none` removes only the built-in destination; the owner's own still receive.
+ * `OTEL_SDK_DISABLED` removes every OTLP destination.
+ *
  * The kill switches (`DO_NOT_TRACK`, `DORKOS_TELEMETRY_DISABLED`) are not read
  * here: the dispatcher checks them before it asks where to send.
  *
  * @module services/telemetry/sink/destinations
  */
+import { isEnvFlagOn } from '@dorkos/shared/telemetry-consent';
+
 import { TELEMETRY_SINK_VALUES, type TelemetrySinkEnv } from './sink-env.js';
 
-/** DorkOS's own ingest at dorkos.ai. */
+/** A DorkOS-format ingest: dorkos.ai itself, or one an owner added. */
 export interface DorkosDestination {
-  readonly id: 'dorkos';
+  readonly id: string;
   readonly format: 'dorkos';
+  /** The base address of an owner's own ingest; absent for dorkos.ai. */
+  readonly baseUrl?: string;
 }
 
 /** An operator's own PostHog project, reached through its `/batch/` API. */
@@ -36,8 +45,53 @@ export interface PosthogDestination {
   readonly key: string;
 }
 
+/** An OTLP/HTTP logs endpoint an owner added. */
+export interface OtlpDestination {
+  readonly id: string;
+  readonly format: 'otlp';
+  /** The base address; logs go to `<endpoint>/v1/logs`. */
+  readonly endpoint: string;
+  /** Headers sent with each request, values resolved from the store at send time. */
+  readonly headers: Readonly<Record<string, string>>;
+}
+
 /** One place telemetry can go. */
-export type TelemetryDestination = DorkosDestination | PosthogDestination;
+export type TelemetryDestination = DorkosDestination | PosthogDestination | OtlpDestination;
+
+/** The owner's own destinations, as the store resolves them for one send. */
+export interface ConfiguredDestinations {
+  /** Whether dorkos.ai stays the built-in destination, when no env sink is set. */
+  readonly alsoSendToDorkos: boolean;
+  /** The owner's enabled destinations, secrets resolved; one that failed is left out. */
+  readonly list: readonly TelemetryDestination[];
+}
+
+/** Whether the environment chooses the built-in destination, so config cannot. */
+export function isEnvSinkSet(env: TelemetrySinkEnv): boolean {
+  return (env.DORKOS_TELEMETRY_SINK?.trim() ?? '') !== '';
+}
+
+/**
+ * Every destination in force for one send: the built-in one (the env sink,
+ * or dorkos.ai while `alsoSendToDorkos` holds), then the owner's own.
+ *
+ * @param env - The sink variables and `OTEL_SDK_DISABLED`, as set.
+ * @param configured - The owner's destinations; none when absent.
+ */
+export function resolveDestinations(
+  env: TelemetrySinkEnv & { readonly OTEL_SDK_DISABLED?: unknown },
+  configured: ConfiguredDestinations = { alsoSendToDorkos: true, list: [] }
+): ResolvedDestinations {
+  const builtIn = isEnvSinkSet(env)
+    ? resolveBuiltInDestinations(env)
+    : { destinations: configured.alsoSendToDorkos ? [DORKOS_AI] : [] };
+  const otlpOff = isEnvFlagOn(env.OTEL_SDK_DISABLED);
+  const own = configured.list.filter((d) => !(otlpOff && d.format === 'otlp'));
+  return { ...builtIn, destinations: [...builtIn.destinations, ...own] };
+}
+
+/** dorkos.ai, the built-in destination. */
+const DORKOS_AI: DorkosDestination = { id: 'dorkos', format: 'dorkos' };
 
 /** The destinations in force, and a warning for the operator when a setting was refused. */
 export interface ResolvedDestinations {

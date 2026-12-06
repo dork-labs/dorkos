@@ -47,8 +47,12 @@ import {
   checkTelemetrySinkAtBoot,
   deliverTelemetry,
   setTelemetryConsentReader,
+  setTelemetryDestinationSource,
   telemetryConsentReader,
 } from '../../services/telemetry/sink/telemetry-dispatch.js';
+import { isHub } from './capability-wiring/telemetry-destination-deps.js';
+import { TelemetryDestinationStore } from '../../services/telemetry/sink/destination-store.js';
+import { credentialStore } from '../../services/core/credential-provider.js';
 import type { CoreExtensionInfo } from '../../services/extensions/extension-enable-resolution.js';
 import { ensureCoreExtensions } from '../../services/core-extensions/ensure-core-extensions.js';
 import { warnRedundantEnabledEntries } from '../../services/core-extensions/warn-redundant-enabled.js';
@@ -351,6 +355,21 @@ export async function startTelemetryExtensionsAndRuntimes(
   // Say a sink setting that sends nowhere, or unencrypted, in the log now, not
   // only after the first consented event.
   checkTelemetrySinkAtBoot();
+  // The owner's own destinations, and whether dorkos.ai stays one, read before
+  // every send from here on (DOR-5000). The capability step serves its doors.
+  // It writes `telemetry.destinations` alone, and only for the destination doors.
+  const telemetryDestinations = new TelemetryDestinationStore({
+    read: () => configManager.get('telemetry').destinations,
+    write: (destinations) => {
+      const before = configManager.get('telemetry');
+      configManager.set('telemetry', { ...before, destinations });
+      logConfigWrite('where usage data goes', 'telemetry', before, configManager.get('telemetry'));
+    },
+    secrets: credentialStore,
+    hub: isHub,
+    warn: (message) => logger.warn(`[Telemetry] ${message}`),
+  });
+  setTelemetryDestinationSource(() => telemetryDestinations.configured());
 
   // Stage the bundled core extensions on disk before the discovery pipeline
   // runs, and capture their tier metadata (default-on/off, disableability) to
@@ -415,7 +434,13 @@ export async function startTelemetryExtensionsAndRuntimes(
     .catch((err: unknown) =>
       logger.warn('[DorkOS] could not resume extension messages', { err: String(err) })
     );
-  return { resolvedBoundary, telemetryDebug, heartbeatConsent, heartbeatOn };
+  return {
+    resolvedBoundary,
+    telemetryDebug,
+    heartbeatConsent,
+    heartbeatOn,
+    telemetryDestinations,
+  };
 }
 
 /** What {@link startTelemetryExtensionsAndRuntimes} hands the steps after it. */

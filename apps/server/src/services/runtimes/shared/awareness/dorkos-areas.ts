@@ -355,6 +355,9 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       // A person's own API keys (`program.*`, DOR-5313) ride here with no words of their own:
       // each is person-only, so no agent can call one.
       'program.',
+      // Where usage data goes (`telemetry.*`, DOR-5000) rides here with no words of its own:
+      // each door is person-only, so no agent can call one.
+      'telemetry.',
       // The DorkOS account's reads (link, plan, usage, offers, DOR-4978) ride here with no
       // words of their own: no MCP tool, reached through `dorkos call`.
       'cloud.',

@@ -238,7 +238,26 @@ export OTEL_EXPORTER_OTLP_ENDPOINT=https://eu.i.posthog.com/i
 export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer your-project-key"
 ```
 
-DorkOS sends spans only. It sends no OpenTelemetry metrics today, so PostHog's `/i/v1/metrics` address gets nothing from it. Sending AI run summaries to PostHog's AI address (`/i/v0/ai/otel`), and sending usage events to an OpenTelemetry address of your own, are not built yet. `OTEL_SDK_DISABLED=true` turns all tracing off.
+DorkOS sends spans only. It sends no OpenTelemetry metrics today, so PostHog's `/i/v1/metrics` address gets nothing from it. Sending AI run summaries to PostHog's AI address (`/i/v0/ai/otel`) is not built yet. `OTEL_SDK_DISABLED=true` turns all tracing off. To send usage events as OpenTelemetry logs, add an OTLP destination (below).
+
+### Add your own destinations
+
+The owner can also add up to five places of their own that receive the same consented usage data, beside dorkos.ai or instead of it. Each place is one of:
+
+- **PostHog**: a PostHog address with no path (`https://eu.i.posthog.com`, or your own) and its project key.
+- **OTLP logs**: an OpenTelemetry endpoint and any headers it needs. Each event is one log record, sent to `<endpoint>/v1/logs`. To send events to PostHog's logs this way, use `https://eu.i.posthog.com/i` as the endpoint and `Authorization: Bearer your-project-key` as a header, so they land at `/i/v1/logs`.
+- **DorkOS format**: another ingest that takes what dorkos.ai takes, at the same paths under the address you give.
+
+How it works today:
+
+- A Settings section is coming. Until then, the owner can use the server's HTTP API: `GET`, `POST`, `PATCH` and `DELETE` on `/api/telemetry-destinations`, `POST /api/telemetry-destinations/{id}/test-events` to send one test event, and `PUT /api/telemetry-destinations/built-in` to stop or restart sending to dorkos.ai. Only the owner can use them, at this computer or over their own encrypted connection. Agents can't see or change any of it, and only the owner can read these changes in the audit log.
+- Once an owner account exists, adding a place, giving one a new address or key, turning one back on, and turning dorkos.ai back on each ask you to confirm it's you. Removing, renaming and turning off happen at once.
+- With no owner account and login off, DorkOS can't tell people apart at this computer. Then any program on this computer that doesn't present itself as an agent can make these changes, the same as for other owner-only settings. Create an owner account to close that gap.
+- Keys and header values are kept in DorkOS's encrypted store. They are never shown again, only whether a key is set and which header names there are.
+- An address must be `http` or `https`, with no login, query or fragment. Cloud metadata addresses are refused. On a shared hub, this machine and private networks are refused too. A plain `http` address on another machine works, with a warning that the data crosses the network unencrypted.
+- DorkOS checks the address as written. A name that later points somewhere else (DNS rebinding) is not caught; only add places you control.
+- `DORKOS_TELEMETRY_SINK`, when set, decides the built-in destination and the dorkos.ai choice does nothing. `none` stops only the built-in destination, so your own places still receive. `DO_NOT_TRACK=1` stops everything, and `OTEL_SDK_DISABLED=true` stops OTLP places.
+- A test sends one event with no usage data in it to that place only, and says whether it arrived and how long it took, never what the place answered. The event does carry this install's anonymous id, like every event. A test works even when the place is turned off. One test per place every 5 seconds.
 
 ## See and change it from the command line
 
