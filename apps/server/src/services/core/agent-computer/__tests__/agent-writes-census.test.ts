@@ -600,8 +600,7 @@ describe('the write census', () => {
     // A new write route lands here: add it to AGENT_COMPUTER_WRITES with why an
     // agent needs it, or to REFUSED with why it is the hub's or a person's.
     expect(unclassified).toEqual([]);
-    const twice = classified.filter((route, i) => classified.indexOf(route) !== i);
-    expect(twice).toEqual([]);
+    expect(classified.filter((route, i) => classified.indexOf(route) !== i)).toEqual([]);
   });
 
   it('names only routes the server serves', () => {
