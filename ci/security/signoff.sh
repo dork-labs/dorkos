@@ -19,6 +19,13 @@
 #                                   carried conditions (release-gate);
 #       dorkos-security-release-ok  Security's override for one release
 #                                   (release-gate).
+#
+# A marker is found however many comments repeat its first line: comments from
+# the repository's OWNER, MEMBER or COLLABORATOR associations are tried first,
+# then everyone else's, newest first within each group, until the bodies tried
+# pass SIGNOFF_MAX_BYTES (default 256 KiB) or SIGNOFF_MAX_TRIES of them (default
+# 200) have been tried (signoff_order). Who posted a marker never makes it
+# valid; only the signature does.
 
 SIGNOFF_PRINCIPAL=security@dorkos
 
@@ -41,6 +48,29 @@ security_verdict() {
 # The armor after a marker's first line: the signature, then `-->`. Bodies
 # over 16 KiB are skipped by every reader.
 SIGNED_ARMOR='(?<sig>-----BEGIN SSH SIGNATURE-----\r?\n(?:[A-Za-z0-9+/=]{1,100}\r?\n){1,40}-----END SSH SIGNATURE-----)\r?\n-->'
+
+# How many marker comments a reader tries, and in what order. Both bounds are
+# whole numbers; anything else falls back to the default.
+SIGNOFF_MAX_BYTES=${SIGNOFF_MAX_BYTES:-262144}
+[[ "$SIGNOFF_MAX_BYTES" =~ ^[0-9]{1,9}$ ]] || SIGNOFF_MAX_BYTES=262144
+SIGNOFF_MAX_TRIES=${SIGNOFF_MAX_TRIES:-200}
+[[ "$SIGNOFF_MAX_TRIES" =~ ^[0-9]{1,4}$ ]] || SIGNOFF_MAX_TRIES=200
+
+# A jq function over an array of candidate markers, each with .at (created_at),
+# .id, .trusted (posted by an OWNER, MEMBER or COLLABORATOR) and .bytes (its
+# comment body's size): the trusted ones newest first, then the rest newest
+# first, cut where the running total of .bytes passes $bytes, and at most $tries.
+# signoff_candidate turns a comment {id, created_at, author_association, body}
+# into those fields; a missing or unknown association is not trusted.
+SIGNOFF_ORDER_JQ='def signoff_candidate:
+  {id: (.id // 0), at: (.created_at // ""),
+   trusted: (.author_association as $a | ["OWNER", "MEMBER", "COLLABORATOR"] | any(. == $a)),
+   bytes: (.body | utf8bytelength)};
+def signoff_order($bytes; $tries):
+  (map(select(.trusted)) | sort_by(.at, .id) | reverse)
+  + (map(select(.trusted | not)) | sort_by(.at, .id) | reverse)
+  | [foreach .[] as $c (0; . + $c.bytes; select(. <= $bytes) | $c)]
+  | .[:$tries];'
 
 # signed_text_verifies <allowed_signers> <namespace> <text> <armor> <workdir>:
 # exit 0 when <armor> is a well-formed SSH signature over exactly <text> by
@@ -68,24 +98,25 @@ signed_text_verifies() {
 
 # signed_comment <comments> <text> <namespace> <allowed_signers> <workdir>:
 # whether any comment carries a marker for exactly <text> that verifies.
-# <comments> is a file of JSON objects {id, created_at, body}, one per line.
-# The 20 newest comments carrying that exact first line are tried, newest
-# first, so a junk copy cannot hide a valid one; who posted it does not
-# matter, the signature is the proof. Exit 0 and prints "comment <id>" when
-# one verifies; exit 1 and prints why not; exit 2 when <comments> is unreadable.
+# <comments> is a file of JSON objects {id, created_at, author_association,
+# body}, one per line. Comments carrying that exact first line are tried in
+# signoff_order, so copies of the line cannot hide a valid one; who posted it
+# does not make it valid, the signature is the proof. Exit 0 and prints
+# "comment <id>" when one verifies; exit 1 and prints why not; exit 2 when
+# <comments> is unreadable.
 signed_comment() {
-  local file=$1 text=$2 ns=$3 signers=$4 w=$5 cand id sig why='' n=0
-  jq -c -s --arg first "<!-- $text" --arg armor "$SIGNED_ARMOR" '
+  local file=$1 text=$2 ns=$3 signers=$4 w=$5 cand id sig why=''
+  jq -c -s --arg first "<!-- $text" --arg armor "$SIGNED_ARMOR" \
+    --argjson bytes "$SIGNOFF_MAX_BYTES" --argjson tries "$SIGNOFF_MAX_TRIES" "$SIGNOFF_ORDER_JQ"'
     [ .[] | select(type == "object" and (.body | type) == "string" and (.body | length) <= 16384)
       | . as $c
       | ($c.body | gsub("\r\n"; "\n") | split("\n")) as $l
       | ([range(0; $l | length) | select($l[.] == $first)] | first) as $i
       | select($i != null)
-      | {id: ($c.id // 0), at: ($c.created_at // ""),
-         sig: ([$l[($i + 1):] | join("\n") | capture("^" + $armor)] | first | .sig // null)} ]
-    | sort_by(.at, .id) | reverse | .[:20] | .[]' "$file" >"$w/signoff-candidates" 2>/dev/null || return 2
-  while IFS= read -r cand && [ "$n" -lt 20 ]; do
-    n=$((n + 1))
+      | ($c | signoff_candidate)
+        + {sig: ([$l[($i + 1):] | join("\n") | capture("^" + $armor)] | first | .sig // null)} ]
+    | signoff_order($bytes; $tries) | .[]' "$file" >"$w/signoff-candidates" 2>/dev/null || return 2
+  while IFS= read -r cand; do
     id=$(jq -r '.id' <<<"$cand")
     [[ "$id" =~ ^[0-9]{1,20}$ ]] || id="?"
     sig=$(jq -r '.sig // ""' <<<"$cand")
@@ -93,7 +124,7 @@ signed_comment() {
       echo "comment $id"
       return 0
     fi
-    # Report the newest marker's reason when none verifies.
+    # Report the first tried marker's reason when none verifies.
     [ -n "$why" ] || case "$SIGNOFF_WHY" in
       armor) why="comment $id has no well-formed SSH signature" ;;
       nokey) why="comment $id; main has no Security key in ci/security/allowed_signers" ;;

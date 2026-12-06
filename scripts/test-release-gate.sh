@@ -458,6 +458,20 @@ comments_on() {
     jq -n --arg b "$b" --argjson i "$((n * 100 + i))" '{id: $i, created_at: "2026-11-23T10:\(10 + ($i % 100)):00Z", body: $b}'
   done | jq -s . >"$fx/comments-$n"
 }
+# comments_on_by <issue> <association> <body> [<association> <body>]...: the
+# same, each with GitHub's author_association.
+comments_on_by() {
+  local n=$1 i=0
+  shift
+  while [ $# -ge 2 ]; do
+    i=$((i + 1))
+    jq -n --arg a "$1" --arg b "$2" --argjson i "$((n * 100 + i))" --argjson k "$i" '
+      def two: tostring | if length < 2 then "0" + . else . end;
+      {id: $i, created_at: "2026-11-23T11:\($k / 60 | floor | two):\($k % 60 | two)Z",
+       author_association: $a, body: $b}'
+    shift 2
+  done | jq -s . >"$fx/comments-$n"
+}
 # sec: facts, then decide's one line.
 sec() {
   "$SCRIPT" facts 0.150.0 "$P" >"$tmp/facts.json" 2>/dev/null
@@ -538,6 +552,33 @@ AAAA
 -->"
 sec
 check 'a newer junk CHECKED does not hide a valid one' SHIP "$out"
+# However many comments repeat the first line: OWNER, MEMBER and COLLABORATOR
+# comments first, then the rest, newest first, within a byte budget.
+junk="<!-- $(checked_text 42 "$P")
+-----BEGIN SSH SIGNATURE-----
+AAAA
+-----END SSH SIGNATURE-----
+-->"
+pairs=(MEMBER "$good")
+for _ in $(seq 25); do pairs+=(NONE "$junk"); done
+comments_on_by 42 "${pairs[@]}"
+sec
+check '25 newer junk CHECKED copies from anyone do not hide a MEMBER'"'"'s valid one' SHIP "$out"
+pairs[0]=NONE
+comments_on_by 42 "${pairs[@]}"
+sec
+check 'a valid CHECKED from anyone, older than 25 junk copies, is still found' SHIP "$out"
+big="$junk
+$(printf '%15000s' '')"
+pairs=(NONE "$good")
+for _ in $(seq 18); do pairs+=(NONE "$big"); done
+comments_on_by 42 "${pairs[@]}"
+sec
+check 'junk past the byte budget: the valid CHECKED beyond it is not tried' "REFUSE the Security conditions on #42 $unchecked" "$out"
+pairs[0]=OWNER
+comments_on_by 42 "${pairs[@]}"
+sec
+check '... but from an OWNER it is tried first' SHIP "$out"
 
 sec_reset
 { st security-verdict success; st security-conditions success; } | jq -s . >"$fx/statuses-$HW"

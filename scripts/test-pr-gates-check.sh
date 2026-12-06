@@ -48,6 +48,19 @@ comments() {
     jq -n --arg b "$b" --argjson i "$i" '{id: (100 + $i), created_at: "2026-11-23T10:\(10 + $i):00Z", body: $b}'
   done | jq -s . >"$fx/comments"
 }
+# comments_by <association> <body> [<association> <body>]...: the same, each
+# with GitHub's author_association (`-` leaves it out).
+comments_by() {
+  local i=0
+  while [ $# -ge 2 ]; do
+    i=$((i + 1))
+    jq -n --arg a "$1" --arg b "$2" --argjson i "$i" \
+      'def two: tostring | if length < 2 then "0" + . else . end;
+       {id: (100 + $i), created_at: "2026-11-23T11:\($i / 60 | floor | two):\($i % 60 | two)Z", body: $b}
+       + (if $a == "-" then {} else {author_association: $a} end)'
+    shift 2
+  done | jq -s . >"$fx/comments"
+}
 # Canned answers, one file per endpoint, rewritten by each case.
 fx=$tmp/fx
 mkdir -p "$fx"
@@ -330,16 +343,43 @@ run run 12
 check 'only junk markers: fails' 1 "$rc"
 check "and gives the newest marker's reason" yes "$(has "$out" 'newest marker for this head (comment 103 does not verify')"
 
-bodies=("$(review)")
-for _ in $(seq 19); do bodies+=("$junk"); done
+# However many comments repeat the marker's first line: OWNER, MEMBER and
+# COLLABORATOR comments are tried first, then the rest, newest first, within
+# a byte budget (ci/security/signoff.sh).
+pairs=(MEMBER "$(review)")
+for _ in $(seq 25); do pairs+=(NONE "$junk"); done
 reset_fixtures
-comments "${bodies[@]}"
+comments_by "${pairs[@]}"
 run run 12
-check 'a valid marker among the 20 newest: passes' 0 "$rc"
+check '25 newer junk copies from anyone do not hide a MEMBER'"'"'s valid marker' 0 "$rc"
+check '... and the trusted one is tried first' 'comment 101' "$(grep -o 'comment 101' <<<"$out" | head -n 1)"
+pairs=(NONE "$(review)")
+for _ in $(seq 25); do pairs+=(NONE "$junk"); done
 reset_fixtures
-comments "${bodies[@]}" "$junk"
+comments_by "${pairs[@]}"
 run run 12
-check 'a valid marker older than the 20 newest is not tried' 1 "$rc"
+check 'a valid marker from anyone, older than 25 junk copies, is still found' 0 "$rc"
+check '... no association at all counts the same' 0 "$(
+  pairs=(- "$(review)")
+  for _ in $(seq 25); do pairs+=(- "$junk"); done
+  comments_by "${pairs[@]}"
+  "$SCRIPT" run 12 >/dev/null 2>&1
+  echo $?
+)"
+# The bound: 18 junk copies padded to 15 KB each pass the 256 KiB budget, so
+# the only valid marker, from anyone and older than all of them, is not tried.
+big="$junk
+$(printf '%15000s' '')"
+pairs=(NONE "$(review)")
+for _ in $(seq 18); do pairs+=(NONE "$big"); done
+reset_fixtures
+comments_by "${pairs[@]}"
+run run 12
+check 'junk past the byte budget: the valid marker beyond it is not tried' 1 "$rc"
+pairs[0]=COLLABORATOR
+comments_by "${pairs[@]}"
+run run 12
+check '... but from a COLLABORATOR it is tried first' 0 "$rc"
 
 reset_fixtures
 comments "$(review)" "$(review made-up/repo 12 "$H2")"

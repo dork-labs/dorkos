@@ -240,7 +240,7 @@ security_facts() {
   fi
   for issue in $raw; do
     if ! "$GH" api --hostname github.com --paginate "repos/$REPO/issues/$issue/comments?per_page=100" \
-      --jq '.[] | {id, created_at, body} | tojson' >"$w/release-ok"; then
+      --jq '.[] | {id, created_at, author_association, body} | tojson' >"$w/release-ok"; then
       mark 'Security RELEASE-OK'
       return
     fi
@@ -338,7 +338,7 @@ security_facts() {
     review=none reviewWhy='' checked=null checkedWhy=''
     if [ "$verdict" != pass ] || [ "$conditions" = true ]; then
       if ! "$GH" api --hostname github.com --paginate "repos/$REPO/issues/$mpr/comments?per_page=100" \
-        --jq '.[] | {id, created_at, body} | tojson' >"$w/comments"; then
+        --jq '.[] | {id, created_at, author_association, body} | tojson' >"$w/comments"; then
         mark "Security: #$mpr comments"
         return
       fi

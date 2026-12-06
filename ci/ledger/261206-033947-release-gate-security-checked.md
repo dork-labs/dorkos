@@ -48,3 +48,8 @@ Revert (drop rule 4 from `decide`, keep the shared helper) if it refuses a relea
 cannot make in the cloud (permissions, API budget) more than once in the window, or if Security
 cannot post CHECKED and RELEASE-OK markers with its tooling by the evaluation date. Until then the
 laptop script may still run beside it, but it is no longer the gate.
+
+## Follow-up
+
+Dec 6: a signed marker is now found however many comments repeat its first line (Security's Should
+S1 on #5304). Tracked in its own entry, 261206-035422.
