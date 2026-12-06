@@ -109,6 +109,14 @@ describe('isBroadCommandAllow: review round 3 probes (DOR-3059)', () => {
     'Bash(C:\\Windows\\cmd.exe /c *)',
     'PowerShell(icm *)',
     'PowerShell(saps *)',
+    // A shell is a shell wherever it lives (review round 5).
+    'Bash(../../../../bin/sh -c *)',
+    'Bash(bin/sh -c *)',
+    'Bash(~/bin/bash -c *)',
+    'Bash(./node_modules/.bin/tsx *)',
+    'Bash(.\\bin\\sh.exe -c *)',
+    'Bash(C:/Windows/System32/cmd.exe /c *)',
+    'Bash(/usr/bin/sudo *)',
   ])('flags %j', (tool) => {
     expect(isBroadCommandAllow(tool)).toBe(true);
   });

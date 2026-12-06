@@ -5,6 +5,7 @@ covers:
   - 'fix(marketplace): read broad command allows conservatively, and parse allowed-tools in one pass (DOR-3059)'
   - 'fix(marketplace): approval card shows broad allows and the reason; close review round 3 gaps (DOR-3059)'
   - 'fix(marketplace): show a reason-only change on the update card, word a narrowed skill whole (DOR-3059)'
+  - 'fix(marketplace): a shell under a relative path is still a shell (DOR-3059)'
 ---
 
 ### Added

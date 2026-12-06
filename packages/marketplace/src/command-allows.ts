@@ -146,16 +146,18 @@ function wildcardRunsAnything(specifier: string): boolean {
   if (word === undefined) return true;
   if (word.includes('*')) return true;
   const raw = unquoted(word).replace(/^\\/, '');
-  // Read past an absolute directory (`/usr/bin/env`, `C:\Windows\cmd.exe`); a
-  // relative path (`./script`, `scripts/start`) is the package's own program.
-  const absolute = raw.startsWith('/') || /^[A-Za-z]:\\/.test(raw);
-  const program = (
-    absolute ? raw.slice(Math.max(raw.lastIndexOf('/'), raw.lastIndexOf('\\')) + 1) : raw
-  )
+  // A shell or interpreter is one wherever it lives (`bin/sh`, `/usr/bin/env`),
+  // so its name is read past any directory. A wrapper's name is matched only
+  // bare or under an absolute directory: `./script` or `scripts/start` is the
+  // package's own program, not `script` or `start`.
+  const program = raw
+    .slice(Math.max(raw.lastIndexOf('/'), raw.lastIndexOf('\\')) + 1)
     .toLowerCase()
     .replace(/\.exe$/, '');
+  const bareOrAbsolute =
+    !/[/\\]/.test(raw) || raw.startsWith('/') || /^(?:[A-Za-z]:[/\\]|\\\\)/.test(raw);
   const rest = all.slice(i + 1);
-  if (RUNS_NEXT.has(program)) {
+  if (bareOrAbsolute && RUNS_NEXT.has(program)) {
     // `command -v` only looks a program up.
     if (program === 'command' && /^-[vV]$/.test(rest[0] ?? '')) return false;
     return rest.some((w) => w.includes('*'));
