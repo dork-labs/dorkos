@@ -148,7 +148,7 @@ describe('renderPreview', () => {
     expect(out).toContain('"Bash(curl:*)"');
   });
 
-  it('warns when a skill may run any command without asking (DOR-3059)', () => {
+  it('warns when a skill can run any shell command without asking (DOR-3059)', () => {
     const render = (tools: string[]) =>
       stripAnsi(
         renderPreview(
@@ -157,7 +157,7 @@ describe('renderPreview', () => {
           makePreview({ skillTools: [{ source: 'skills/all/SKILL.md', skill: 'all', tools }] })
         )
       );
-    expect(render(['Bash'])).toContain('⚠ It may run any command without asking you.');
+    expect(render(['Bash'])).toContain('⚠ It can run any shell command without asking.');
     expect(render(['Bash(git status:*)'])).not.toContain('any command');
   });
 

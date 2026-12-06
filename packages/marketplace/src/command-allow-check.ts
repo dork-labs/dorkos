@@ -57,17 +57,17 @@ export interface BroadCommandAllowFinding {
 export function describeBroadCommandAllow(finding: BroadCommandAllowFinding): string {
   const what = finding.kind === 'skill' ? 'Skill' : 'Command';
   const allows = finding.allows.map((a) => JSON.stringify(a)).join(', ');
-  const head = `${what} "${finding.name}" lets the agent run any command without asking (allowed-tools: ${allows}).`;
+  const head = `${what} "${finding.name}" lets the agent run any shell command without asking (allowed-tools: ${allows}).`;
   if (finding.reason === undefined) {
     return (
       `${head} Allow only the commands it needs, for example "Bash(git status:*)", ` +
-      'or say why it needs them in metadata.allowed-tools-reason. People see that before they install.'
+      'or explain why in metadata.allowed-tools-reason. People see that before they install.'
     );
   }
   const cut = finding.reason.cut
-    ? ` Its reason is longer than ${ALLOW_REASON_MAX_CHARS} characters, so it is cut there.`
+    ? ` It's over ${ALLOW_REASON_MAX_CHARS} characters, so people see it cut short.`
     : '';
-  return `${head} People see its metadata.allowed-tools-reason before they install.${cut}`;
+  return `${head} People see metadata.allowed-tools-reason before they install.${cut}`;
 }
 
 /**

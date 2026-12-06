@@ -197,9 +197,9 @@ If something's wrong, you get one line per issue with a code you can look up, li
 dorkos package validate ./packages/my-package
 ```
 
-One warning worth acting on: `BROAD_COMMAND_ALLOW`. It means a skill or command's `allowed-tools` lets the agent run any command without asking. That covers a bare `Bash`, `Bash(*)` or `*`, and a wildcard that starts with a shell, an interpreter or a wrapper, like `Bash(sh:*)`, `Bash(python3 -c *)`, `Bash(npx *)` or `Bash(sudo:*)`. People see a warning about it on the install card before they install.
+One warning worth acting on: `BROAD_COMMAND_ALLOW`. It means a skill or command's `allowed-tools` lets the agent run any shell command without asking. That covers a bare `Bash`, `Bash(*)` or `*`, and a wildcard that starts with a shell, an interpreter or a wrapper, like `Bash(sh:*)`, `Bash(python3 -c *)`, `Bash(npx *)` or `Bash(sudo:*)`. People see a warning about it on the install card before they install.
 
-The best fix is to allow only the commands the skill needs, like `Bash(git status:*)` or `Bash(npm run test)`. If the skill really does need more, say why in its frontmatter. Keep it short and plain: the install card shows it as your words, cut at 200 characters.
+The best fix is to allow only the commands the skill needs, like `Bash(git status:*)` or `Bash(npm run test)`. If the skill really does need more, explain why in its frontmatter. Keep it short and plain: the install card shows it as your words, cut at 200 characters.
 
 ```yaml
 allowed-tools: Bash

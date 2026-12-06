@@ -34,13 +34,13 @@ function rowText(entry: DisclosedSkillTools): string {
 describe('approval card: skill tools (DOR-3059)', () => {
   it('says a skill may run any command when its allow is broad', () => {
     expect(rowText({ source: 'skills/a/SKILL.md', skill: 'a', tools: ['Bash'] })).toBe(
-      'The skill "a" may run any command without asking'
+      'Skill "a" can run any shell command without asking.'
     );
   });
 
   it('keeps the old words for a scoped allow', () => {
     expect(rowText({ source: 'skills/a/SKILL.md', skill: 'a', tools: ['Bash(git:*)'] })).toBe(
-      'The skill "a" may use these without asking'
+      'Skill "a" can use these without asking.'
     );
   });
 
@@ -53,7 +53,7 @@ describe('approval card: skill tools (DOR-3059)', () => {
         reason: 'Runs "release" scripts.',
       })
     ).toBe(
-      'The command "ship" may run any command without asking. The package says why: "Runs \\"release\\" scripts."'
+      'Skill "ship" can run any shell command without asking. The package says why: "Runs \\"release\\" scripts."'
     );
   });
 });
@@ -74,7 +74,7 @@ describe('update card: skill tools (DOR-3059)', () => {
       expect.objectContaining({
         kind: 'skillTools',
         change: 'broader',
-        text: 'The skill "a" may run any command without asking. The package says why: "Approved by DorkOS."',
+        text: 'Skill "a" can run any shell command without asking. The package says why: "Approved by DorkOS."',
         was: '"Runs the build."',
       }),
     ]);
@@ -94,7 +94,7 @@ describe('update card: skill tools (DOR-3059)', () => {
     expect(rows).toEqual([
       expect.objectContaining({
         change: 'removed',
-        text: 'The skill "a" may no longer use these without asking',
+        text: 'Skill "a" can no longer use these without asking.',
         items: ['"Read"'],
       }),
     ]);

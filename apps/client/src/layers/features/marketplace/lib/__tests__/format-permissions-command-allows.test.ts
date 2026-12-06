@@ -41,7 +41,7 @@ describe('summarizePermissionPreview: skills that may run commands', () => {
       skillTools: [{ source: 'skills/all/SKILL.md', skill: 'all', tools: ['Read', 'Bash'] }],
     });
     expect(summarizePermissionPreview(preview)).toBe(
-      'Changes no files. Declares no commands. A skill can run any command without asking.'
+      'Changes no files. Declares no commands. A skill in it can run any shell command without asking.'
     );
   });
 
@@ -50,7 +50,7 @@ describe('summarizePermissionPreview: skills that may run commands', () => {
       skillTools: [{ source: 'skills/git/SKILL.md', skill: 'git', tools: ['Bash(git status:*)'] }],
     });
     expect(summarizePermissionPreview(preview)).toBe(
-      'Changes no files. Declares no commands. A skill can run commands without asking.'
+      'Changes no files. Declares no commands. A skill in it can run shell commands without asking.'
     );
   });
 
@@ -59,6 +59,21 @@ describe('summarizePermissionPreview: skills that may run commands', () => {
       skillTools: [{ source: 'skills/r/SKILL.md', skill: 'r', tools: ['Read', 'Grep'] }],
     });
     expect(summarizePermissionPreview(preview)).toBe('Changes no files. Declares no commands.');
+  });
+});
+
+describe('summarizePermissionPreview: how many skills', () => {
+  it('counts the skills that can run any shell command, when there are two or more', () => {
+    const preview = makePreview({
+      skillTools: [
+        { source: 'skills/a/SKILL.md', skill: 'a', tools: ['Bash'] },
+        { source: 'skills/b/SKILL.md', skill: 'b', tools: ['Bash(*)'] },
+        { source: 'skills/c/SKILL.md', skill: 'c', tools: ['Bash(git:*)'] },
+      ],
+    });
+    expect(summarizePermissionPreview(preview)).toBe(
+      'Changes no files. Declares no commands. 2 skills in it can run any shell command without asking.'
+    );
   });
 });
 
@@ -74,7 +89,7 @@ describe('formatPermissionPreview: a skill that may run any command', () => {
     );
     expect(commands[0]).toMatchObject({
       severity: 'warning',
-      description: 'Skill "a" may run any command without asking you.',
+      description: 'Skill "a" can run any shell command without asking.',
     });
     expect(commands[1]!.severity).toBeUndefined();
   });
@@ -93,7 +108,7 @@ describe('formatPermissionPreview: a skill that may run any command', () => {
       })
     );
     expect(commands[0]!.description).toMatch(
-      /^Skill "a" may run any command without asking you\. The package says why: "Runs the release scripts\..+"$/
+      /^Skill "a" can run any shell command without asking\. The package says why: "Runs the release scripts\..+"$/
     );
     expect(commands[0]!.description).not.toContain('\u202e');
   });

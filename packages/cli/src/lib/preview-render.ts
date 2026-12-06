@@ -268,7 +268,7 @@ export function renderPreview(
       );
       // An unscoped `Bash` runs anything (DOR-3059).
       if (broadCommandAllows(entry.tools).length > 0) {
-        lines.push(`    ${YELLOW}⚠ It may run any command without asking you.${RESET}`);
+        lines.push(`    ${YELLOW}⚠ It can run any shell command without asking.${RESET}`);
       }
       if (entry.reason !== undefined) {
         lines.push(

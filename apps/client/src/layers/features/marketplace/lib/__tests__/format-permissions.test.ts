@@ -403,7 +403,7 @@ describe('formatPermissionPreview → commands → programs', () => {
     expect(commands[0]!.description).toContain('while skills/all/SKILL.md is in use');
     expect(commands[1]).toMatchObject({
       label: '"Bash(curl:*)", "Read"',
-      description: 'Skill "all" may use these without asking you.',
+      description: 'Skill "all" can use these without asking.',
     });
   });
 

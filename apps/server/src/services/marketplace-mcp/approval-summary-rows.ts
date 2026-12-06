@@ -196,17 +196,18 @@ function itemsOf(effects: DisclosedEffects | null, where: string): Item[] {
         // The card where the person says yes says no less than the detail
         // sheet: a broad allow and the package's reason (DOR-3059).
         text:
-          `The ${skillCommandKind(entry.source)} ${whole(entry.skill)} ` +
+          // Worded exactly as the install card's row.
+          `Skill ${whole(entry.skill)} ` +
           (broadCommandAllows(entry.tools).length > 0
-            ? 'may run any command without asking'
-            : 'may use these without asking') +
-          (entry.reason !== undefined ? `. The package says why: ${whole(entry.reason)}` : ''),
+            ? 'can run any shell command without asking.'
+            : 'can use these without asking.') +
+          (entry.reason !== undefined ? ` The package says why: ${whole(entry.reason)}` : ''),
         items: entry.tools.map(whole),
       },
       was: entry.tools.map(whole).join(', '),
       tools: entry.tools,
       ...(entry.reason !== undefined ? { reason: whole(entry.reason) } : {}),
-      removedText: `The ${skillCommandKind(entry.source)} ${whole(entry.skill)} may no longer use these without asking`,
+      removedText: `Skill ${whole(entry.skill)} can no longer use these without asking.`,
     })),
   ];
 }

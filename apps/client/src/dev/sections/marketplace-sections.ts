@@ -63,6 +63,13 @@ export const MARKETPLACE_SECTIONS: PlaygroundSection[] = [
     keywords: ['permission', 'preview', 'section', 'conflicts', 'secrets', 'hosts', 'install'],
   },
   {
+    id: 'skillshellallows',
+    title: 'SkillShellAllows',
+    page: 'marketplace',
+    category: 'Marketplace',
+    keywords: ['skill', 'allowed-tools', 'bash', 'shell', 'reason', 'approval', 'install'],
+  },
+  {
     id: 'installedpackagesview',
     title: 'InstalledPackagesView',
     page: 'marketplace',

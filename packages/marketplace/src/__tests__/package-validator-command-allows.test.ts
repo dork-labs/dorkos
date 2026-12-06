@@ -66,7 +66,7 @@ describe('validatePackage: broad command allows (DOR-3059)', () => {
       path: 'skills/deploy/SKILL.md',
     });
     expect(issues[0]!.message).toContain('"deploy"');
-    expect(issues[0]!.message).toContain('any command');
+    expect(issues[0]!.message).toContain('any shell command');
     expect(issues[0]!.message).toContain('"Bash"');
     expect(issues[0]!.message).toContain('Bash(git status:*)');
     expect(issues[0]!.message).toContain('metadata.allowed-tools-reason');
@@ -192,8 +192,8 @@ describe('validatePackage: broad command allows (DOR-3059)', () => {
     });
     const { issues } = await broadAllows(dir);
     expect(issues).toHaveLength(1);
-    expect(issues[0]!.message).toContain('People see its metadata.allowed-tools-reason');
-    expect(issues[0]!.message).not.toContain('cut there');
+    expect(issues[0]!.message).toContain('People see metadata.allowed-tools-reason');
+    expect(issues[0]!.message).not.toContain('cut short');
   });
 
   it('says when a reason is too long and will be cut', async () => {
@@ -201,7 +201,7 @@ describe('validatePackage: broad command allows (DOR-3059)', () => {
     const dir = await pluginWith({
       'skills/deploy/SKILL.md': `---\nname: deploy\ndescription: Does one thing.\nallowed-tools: Bash\nmetadata:\n  allowed-tools-reason: ${long}\n---\n`,
     });
-    expect((await broadAllows(dir)).issues[0]!.message).toContain('cut there');
+    expect((await broadAllows(dir)).issues[0]!.message).toContain('cut short');
   });
 
   it('warns on a wildcard that starts with a shell', async () => {

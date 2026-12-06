@@ -486,8 +486,8 @@ function formatCommands(
       label: entry.tools.map((t) => revealHiddenCharacters(JSON.stringify(t))).join(', '),
       description:
         (broad
-          ? `Skill "${skill}" may run any command without asking you.`
-          : `Skill "${skill}" may use these without asking you.`) + reason,
+          ? `Skill "${skill}" can run any shell command without asking.`
+          : `Skill "${skill}" can use these without asking.`) + reason,
       mono: true,
       ...(broad ? { severity: 'warning' satisfies PermissionSeverity } : {}),
     });
@@ -606,13 +606,18 @@ export function summarizePermissionPreview(preview: PermissionPreview): string {
 
   // A skill's `allowed-tools` runs commands too, without a hook (DOR-3059), so
   // "Declares no commands" alone would undersell a skill allowed `Bash`.
+  // "Shell", because "commands" above means the package's own commands.
   const skillAllows = preview.skillTools.map((entry) => entry.tools);
-  const allowed = skillAllows.some((tools) => broadCommandAllows(tools).length > 0)
-    ? ' A skill can run any command without asking.'
-    : skillAllows.some(allowsCommands)
-      ? // Not "some": a scoped allow DorkOS reads as narrow may still run more.
-        ' A skill can run commands without asking.'
-      : '';
+  const broadSkills = skillAllows.filter((tools) => broadCommandAllows(tools).length > 0).length;
+  const shellSkills = skillAllows.filter(allowsCommands).length;
+  const skillsInIt = (n: number) => (n === 1 ? 'A skill in it' : `${n} skills in it`);
+  const allowed =
+    broadSkills > 0
+      ? ` ${skillsInIt(broadSkills)} can run any shell command without asking.`
+      : shellSkills > 0
+        ? // Not "some": a scoped allow DorkOS reads as narrow may still run more.
+          ` ${skillsInIt(shellSkills)} can run shell commands without asking.`
+        : '';
 
   return `${files}. ${declares}.${own}${allowed}`;
 }
