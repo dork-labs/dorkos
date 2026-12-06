@@ -1,6 +1,7 @@
 ---
 covers:
   - 'fix(server): a message read from another computer keeps only the types that computer may send'
+  - "fix(server): keep messageType on the remote message type"
 ---
 
 ### Fixed
