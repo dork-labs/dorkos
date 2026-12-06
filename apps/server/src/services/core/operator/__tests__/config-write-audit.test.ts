@@ -16,17 +16,17 @@ describe('config changes in the audit log', () => {
   let db: Db;
   let write: typeof import('../config-write.js');
   let configManager: import('../../config-manager.js').ConfigManager;
-  let runWithAuditActor: typeof import('../../../audit/audit-context.js').runWithAuditActor;
+  let runWithAuditActor: typeof import('../../../record/audit/audit-context.js').runWithAuditActor;
 
   beforeEach(async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dorkos-config-audit-'));
     process.env.DORK_HOME = tmpDir;
     configManager = (await import('../../config-manager.js')).initConfigManager(tmpDir);
     write = await import('../config-write.js');
-    ({ runWithAuditActor } = await import('../../../audit/audit-context.js'));
-    const { AuditLog } = await import('../../../audit/audit-log.js');
-    const { AccountIds } = await import('../../../audit/account-ids.js');
-    const { initAuditTrail } = await import('../../../audit/audit-trail.js');
+    ({ runWithAuditActor } = await import('../../../record/audit/audit-context.js'));
+    const { AuditLog } = await import('../../../record/audit/audit-log.js');
+    const { AccountIds } = await import('../../../record/audit/account-ids.js');
+    const { initAuditTrail } = await import('../../../record/audit/audit-trail.js');
     db = createTestDb();
     initAuditTrail({
       log: new AuditLog(db),

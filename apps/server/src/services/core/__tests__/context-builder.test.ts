@@ -112,17 +112,11 @@ describe('buildSystemPromptAppend', () => {
   it('<env> contains all required fields', async () => {
     const result = (await buildSystemPromptAppend(testHome('/test/dir'), '/test/dir')).text;
     expect(result).toContain('Working directory: /test/dir');
-    for (const field of [
-      'Product',
-      'Version',
-      'Port',
-      'Platform',
-      'OS Version',
-      'Node.js',
-      'Hostname',
-    ]) {
+    for (const field of ['Product', 'Version', 'Port', 'Platform', 'OS Version', 'Node.js']) {
       expect(result).toContain(`${field}: `);
     }
+    // The computer's name never reaches an agent (DOR-5654).
+    expect(result).not.toContain('Hostname: ');
   });
 
   it('<env> shows the version of the process building it, never an earlier one', async () => {

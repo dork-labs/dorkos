@@ -494,6 +494,7 @@ runtimeConformance(
     // completed turn MUST surface real history: scripted session.messages in
     // mocked mode, the sidecar's actual store in live mode.
     expectHistory: true,
+    catalogFixture: () => new OpenCodeRuntime({ provider: makeMockedProvider() }),
     // DOR-189: the EventLog fallback is now persisted, so a completed turn is
     // reconstructable from the durable store after a restart too.
     durableHistory: (runtime, sessionId, content) =>
@@ -513,9 +514,7 @@ runtimeConformance(
     // hide a second write the way it would for a file.
     roomCanvasTurn: () =>
       driveRoomCanvasTurn(
-        new OpenCodeRuntime({
-          provider: LIVE ? liveManager! : makeMockedProvider(),
-        }),
+        new OpenCodeRuntime({ provider: LIVE ? liveManager! : makeMockedProvider() }),
         {
           agentPath: '/agents/ana',
           otherAgentPath: '/agents/ben',

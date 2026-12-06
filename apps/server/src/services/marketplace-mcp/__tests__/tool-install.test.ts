@@ -374,7 +374,7 @@ describe('createInstallHandler — error mapping', () => {
     }>(result);
     expect(payload.code).toBe('CONFLICT');
     expect(payload.conflicts).toEqual(conflicts);
-    expect(payload.error).toContain('Install blocked by conflicts');
+    expect(payload.error).toMatch(/^Installing would clash with what is already here/);
   });
 
   it('maps InvalidPackageError to code INVALID_PACKAGE and surfaces validator errors', async () => {
@@ -396,10 +396,11 @@ describe('createInstallHandler — error mapping', () => {
     expect(payload.errors).toEqual(errors);
   });
 
-  it('short-circuits when preview() throws — no confirmation requested, no install', async () => {
+  it('short-circuits when preview() throws — no confirmation requested, no install, no path told (DOR-2137)', async () => {
     const provider = new FakeConfirmationProvider();
     const installer = createStubInstaller({
-      preview: new Error('package not found in any marketplace'),
+      // A raw error naming the data folder: the agent is told none of it.
+      preview: new Error("ENOENT: open '/home/test-user/.dork/cache/x/plugin.json'"),
       install: installResult({ packageName: 'ghost' }),
     });
     const deps = createStubDeps({ confirmationProvider: provider, installer });
@@ -410,7 +411,7 @@ describe('createInstallHandler — error mapping', () => {
     expect(result.isError).toBe(true);
     const payload = parseToolPayload<{ error: string; code: string }>(result);
     expect(payload.code).toBe('INSTALL_FAILED');
-    expect(payload.error).toContain('package not found');
+    expect(payload.error).toBe('Something went wrong on the DorkOS side. Try again.');
     expect(provider.requestInstallConfirmation).not.toHaveBeenCalled();
     expect(installer.install).not.toHaveBeenCalled();
   });

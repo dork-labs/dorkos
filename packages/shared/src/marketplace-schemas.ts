@@ -1090,6 +1090,11 @@ export interface UpdateCheckResult {
   /** Why a check is `unknown`, or a caveat on a known answer (a rollback, a default branch). */
   note?: string;
   /**
+   * Set on a `current` check whose newer version (`latestVersion`) needs this
+   * DorkOS version or newer, so it is not offered (DOR-4254); `note` says so.
+   */
+  needsDorkosVersion?: string;
+  /**
    * The releases this update reaches that its marketplace marks as security
    * fixes, oldest first (DOR-3069). Only on an `update-available` check; never empty.
    */

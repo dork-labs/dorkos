@@ -25,15 +25,15 @@ function config(): EngineConfiguration {
     runtime: {
       library: {
         package: 'playwright-core',
-        version: '1.65.0-alpha-2026-10-30',
+        version: '1.65.2',
         rootDir: '/fixture/library',
         assets: { manifest: 'browsers.json', cli: 'cli.js' },
       },
       executable: {
         path: '/fixture/chromium',
         sha256: '0'.repeat(64),
-        revision: '1252',
-        version: '157.0.8103.15',
+        revision: '1255',
+        version: '159.0.8154.6',
         platform: 'darwin',
         arch: 'arm64',
       },

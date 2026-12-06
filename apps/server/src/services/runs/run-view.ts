@@ -18,6 +18,7 @@ import { LIVE_RUN_STATUSES, type ChatRun, type RunNotice } from '@dorkos/shared/
 import { logger } from '../../lib/logger.js';
 import { chatKeyOf, emitRunUpdate, waitingRowOrder } from '../session/turn-port/index.js';
 import type { EffectStore } from './effects/effect-store.js';
+import { hasPendingExtensionStop } from './run-stops.js';
 import type { RestartDecision, RunStore, TurnRun } from './run-store.js';
 
 const LIVE: ReadonlySet<string> = new Set(LIVE_RUN_STATUSES);
@@ -91,7 +92,8 @@ function viewOf(run: TurnRun, place: number | null, notice: RunNotice | null): C
 /**
  * A chat's runs as every device reads them, oldest first: its live run, its
  * waiting runs and, while nothing is live, the run that ended last (so its
- * ending and line show until the next turn starts). A waiting run's place is
+ * ending and line show until the next turn starts). An earlier original
+ * remains visible while its computer still owes Stop confirmation. A waiting run's place is
  * derived now (§4.6): its queue row's order, else the order of its chat's
  * waiting starts.
  *
@@ -101,8 +103,9 @@ function viewOf(run: TurnRun, place: number | null, notice: RunNotice | null): C
  */
 export function chatRunsOf(runs: RunStore, effects: EffectStore, chatId: string): ChatRun[] {
   const { open, lastEnded, continued } = runs.shownRunsOf(chatId);
+  const key = chatKeyOf(chatId);
   const rows = waitingRowOrder(chatId);
-  const keyed = effects.openStartRunsOf(chatKeyOf(chatId));
+  const keyed = effects.openStartRunsOf(key);
   // A run whose words will become a queue row waits unkeyed until it is handed
   // over (a full machine holds it first, T6): it follows the keyed ones.
   const unkeyed = open
@@ -116,10 +119,16 @@ export function chatRunsOf(runs: RunStore, effects: EffectStore, chatId: string)
       run.queueMessageId !== null ? rows.indexOf(run.queueMessageId) : starts.indexOf(run.id);
     return place === -1 ? null : place + 1;
   };
-  const shown = open.map((run) => viewOf(run, placeOf(run), null));
-  if (!lastEnded || open.some((run) => LIVE.has(run.status))) return shown;
-  const ended = viewOf(lastEnded, null, noticeOf(lastEnded, continued, runs.epoch));
-  return [...shown, ended].sort((a, b) => a.chatSeq - b.chatSeq);
+  const pendingStop = (run: TurnRun): RunNotice | null =>
+    hasPendingExtensionStop(runs, run) ? 'extension_stop_pending' : null;
+  const shown = open.map((run) => viewOf(run, placeOf(run), pendingStop(run)));
+  const earlier = runs.intents?.()?.pendingEndedStop(key);
+  const pending = earlier && hasPendingExtensionStop(runs, earlier) ? earlier : undefined;
+  if (pending) shown.push(viewOf(pending, null, 'extension_stop_pending'));
+  if (lastEnded && lastEnded.id !== pending?.id && !open.some((run) => LIVE.has(run.status))) {
+    shown.push(viewOf(lastEnded, null, noticeOf(lastEnded, continued, runs.epoch)));
+  }
+  return shown.sort((a, b) => a.chatSeq - b.chatSeq);
 }
 
 /**

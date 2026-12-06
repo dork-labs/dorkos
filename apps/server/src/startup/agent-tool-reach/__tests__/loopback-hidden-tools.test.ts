@@ -13,6 +13,7 @@ import { CORE_AGENT_TOOL_NAMES } from '../../../services/core/operator/agent-too
 import { RELAY_MESSAGE_TOOL_NAMES, RELAY_TRACE_TOOL_NAMES } from '@dorkos/shared/relay-schemas';
 import {
   BINDING_TOOL_NAMES,
+  HOME_SKILL_TOOL_NAME,
   RELAY_SETTINGS_TOOL_NAMES,
 } from '../../../services/core/tool-names/tool-names.js';
 import { MESH_AGENT_TOOL_NAMES } from '../../../services/mesh/agent-tools/mesh-agent-capabilities.js';
@@ -85,6 +86,14 @@ describe('the tools hidden from the loopback runtimes', () => {
       hidden.indexOf('agentToolsServer(')
     );
   });
+
+  it.each(['opencode', 'doe', 'claude-code'])(
+    'keeps the Codex Home skill tool off %s',
+    (runtime) => {
+      const claims = { kind: 'runtime', runtime } as ServerPrincipalProof['claims'];
+      expect(runtimeHiddenToolNames(claims, [])).toContain(HOME_SKILL_TOOL_NAME);
+    }
+  );
 
   it("is the runtime's whole converted list when no runtime is registered for it", () => {
     const claims = { kind: 'runtime', runtime: 'codex' } as ServerPrincipalProof['claims'];

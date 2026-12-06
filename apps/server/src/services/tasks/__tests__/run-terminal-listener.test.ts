@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { TaskStore, type CreateTaskStoreInput } from '../task-store.js';
 import { createRunTerminalListener } from '../run-terminal-broadcaster.js';
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { Db } from '@dorkos/db';
 

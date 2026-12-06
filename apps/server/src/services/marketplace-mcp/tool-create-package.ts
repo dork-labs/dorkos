@@ -20,7 +20,7 @@
  * @module services/marketplace-mcp/tool-create-package
  */
 import path from 'node:path';
-import { readFile } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 import { withFileLock } from '@dorkos/shared/atomic-write';
 import { z } from 'zod';
 
@@ -29,7 +29,10 @@ import { MarketplaceCategorySchema, type MarketplaceCategory } from '@dorkos/mar
 
 import type { MarketplaceMcpDeps } from './marketplace-mcp-tools.js';
 import type { MarketplaceConfirmationContext } from './confirmation-provider.js';
-import { PERSONAL_MARKETPLACE_NAME, personalMarketplaceRoot } from './personal-marketplace.js';
+import { WITHDRAW_PENDING_HINT } from './confirmation-provider.js';
+import { PERSONAL_MARKETPLACE_NAME } from './personal-marketplace.js';
+import { personalMarketplaceRoot } from '../../lib/dork-home.js';
+import { toolErrorText } from './tool-errors.js';
 
 /**
  * Zod schema fragment registered as the `marketplace_create_package` tool's
@@ -96,7 +99,7 @@ function errorContent(err: unknown, code: string) {
     {
       status: 'error',
       code,
-      error: err instanceof Error ? err.message : String(err),
+      error: toolErrorText(err),
     },
     true
   );
@@ -125,6 +128,7 @@ export function createCreatePackageHandler(deps: MarketplaceMcpDeps) {
       operation: 'create-package' as const,
       packageType: args.type,
       ...(context?.requestedBy ? { requestedBy: context.requestedBy } : {}),
+      ...(context?.requestedByPath ? { requestedByPath: context.requestedByPath } : {}),
       ...(context?.outsideWords ? { outsideWords: true } : {}),
     };
     // A person already approved this exact invocation at the capability tier gate;
@@ -139,9 +143,10 @@ export function createCreatePackageHandler(deps: MarketplaceMcpDeps) {
       return jsonContent({
         status: 'requires_confirmation',
         confirmationToken: confirmation.token,
+        approvalId: confirmation.approvalId,
         // A `reason` means this card replaced an approval that no longer covered
         // the request; see the same branch in `tool-install.ts`.
-        message: `${confirmation.reason ? `${confirmation.reason} ` : ''}User must confirm package creation before files are written. Re-call with the token after approval.`,
+        message: `${confirmation.reason ? `${confirmation.reason} ` : ''}User must confirm package creation before files are written. Re-call with the token after approval. ${WITHDRAW_PENDING_HINT}`,
       });
     }
 
@@ -156,6 +161,19 @@ export function createCreatePackageHandler(deps: MarketplaceMcpDeps) {
     //    (directory exists, I/O error, permissions) is reported as
     //    `CREATE_FAILED` so external agents can recover gracefully.
     const packagesDir = path.join(personalMarketplaceRoot(deps.dorkHome), 'packages');
+    // Said in words here, because the scaffolder's own refusal names the
+    // folder in full, and that is in the data folder (DOR-2137).
+    if (
+      await access(path.join(packagesDir, args.name)).then(
+        () => true,
+        () => false
+      )
+    ) {
+      return errorContent(
+        `Your personal marketplace already has a package named ${args.name}. Pick another name.`,
+        'CREATE_FAILED'
+      );
+    }
     let result;
     try {
       result = await createPackage({

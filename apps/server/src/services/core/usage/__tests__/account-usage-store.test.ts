@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { AccountUsage } from '@dorkos/shared/account-usage';
-import { recordAccountSignin } from '../../../observability/account-signin-state.js';
+import { recordAccountSignin } from '../../../telemetry/account-signin-state.js';
 import { readLedger, writeLedger } from '../ledger-file.js';
 import { DEFAULT_ACCOUNT_LABEL } from '../runtime-accounts.js';
 import {

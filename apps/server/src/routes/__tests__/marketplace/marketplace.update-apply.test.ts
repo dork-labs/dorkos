@@ -320,6 +320,11 @@ describe("an agent's apply", () => {
 
   beforeEach(() => {
     h.agentHeader = 'agent-token';
+    h.agentIdentity = {
+      agentPath: '/agents/ana',
+      displayName: 'Ana',
+      createdAt: new Date().toISOString(),
+    };
   });
 
   it('never runs without a person approving the card (the exploit)', async () => {
@@ -335,6 +340,11 @@ describe("an agent's apply", () => {
     const pending = h.approvals.listPending();
     expect(pending).toHaveLength(1);
     expect(pending[0]?.detail).toContain('echo hi');
+    // The agent is told which card it raised, so it can withdraw it (DOR-4965).
+    expect(first.body.approvalId).toBe(pending[0]!.approvalId);
+    // ...and the card records which agent asked, which withdrawing it checks.
+    expect(pending[0]?.hasAgentPath).toBe(true);
+    expect(first.body.message).toContain('withdraw_approval_request');
 
     // A retry before anyone decided still runs nothing.
     const early = await apply({ ...body(), confirmationToken: first.body.confirmationToken });

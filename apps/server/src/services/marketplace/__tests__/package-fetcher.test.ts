@@ -110,6 +110,8 @@ afterEach(async () => {
 });
 
 describe('PackageFetcher', () => {
+  // A `file://` listing is read only inside the boundary (DOR-2138); these use temp folders.
+  beforeEach(() => initBoundary(tmpdir()));
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();

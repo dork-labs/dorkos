@@ -50,7 +50,7 @@ import {
   type CapabilityDeps,
   type CapabilityDomain,
 } from '../../core/capabilities/capability-definition.js';
-import type { RecordAuditInput } from '../../audit/audit-trail.js';
+import type { RecordAuditInput } from '../../record/audit/audit-trail.js';
 import type { AccessChangeReads } from '../access/access-change-ledger.js';
 import {
   WritesBackConnectionNotFoundError,

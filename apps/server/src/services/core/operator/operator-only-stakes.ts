@@ -161,6 +161,7 @@ export const OPERATOR_ONLY_STAKES: readonly OperatorOnlyStakeGroup[] = [
       'providers',
       'cloud.instanceToken',
       'cloud.instanceName',
+      'cloud.instanceNameChosen',
       'cloud.linkedAccountLabel',
       'cloud.previousLinkProof',
       'cloud.credits.defaults',
@@ -176,6 +177,7 @@ export const OPERATOR_ONLY_STAKES: readonly OperatorOnlyStakeGroup[] = [
       'runtimes.environment.inherit.opencode',
       'runtimes.environment.inherit.doe',
       'runtimes.doe.inference.source',
+      'runtimes.doe.profiles',
       'runtimes.doe.inference.provider',
       'runtimes.doe.inference.protocol',
       'runtimes.doe.inference.endpoint',
@@ -265,6 +267,9 @@ export const OPERATOR_ONLY_STAKES: readonly OperatorOnlyStakeGroup[] = [
       'telemetry.usage',
       'telemetry.linkAnalyticsToAccount',
       'telemetry.aiMetadata',
+      'telemetry.channelNotice.version',
+      'telemetry.channelNotice.informed',
+      'telemetry.channelNotice.cardShown',
       // Which backend holds what every agent remembers. Filed here rather than
       // under `code` because the stake is where the NOTES end up, not what runs:
       // `'builtin'` keeps them in a file on this machine, and any other id keeps

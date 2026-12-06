@@ -30,7 +30,7 @@
 import path from 'node:path';
 import type { OpenCodeClientProvider } from '../sessions/session-mapper.js';
 import type { StreamEvent } from '@dorkos/shared/types';
-import type { ActivityService } from '../../../activity/activity-service.js';
+import type { ActivityService } from '../../../record/activity/activity-service.js';
 import { logger, logError } from '../../../../lib/logger.js';
 import {
   assertNoProjectPlugins,

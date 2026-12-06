@@ -12,7 +12,7 @@
  * own DorkOS on host loopback — verified by hand before this was fixed — while
  * the tier's own docstring claimed it "must not touch the host".
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { PassThrough } from 'node:stream';
 import {
   DockerLauncher,
@@ -22,6 +22,7 @@ import {
 } from '../docker-launcher.js';
 import type { NetnsChannel, OpenNetnsChannel } from '../netns-proxy.js';
 import { createLauncherResolver } from '../resolve-launcher.js';
+import type { DockerEndpointOptions } from '../selected-docker-endpoint.js';
 import type { ServerLaunchSpec } from '../types.js';
 
 /** One recorded `docker` invocation. */
@@ -187,6 +188,37 @@ describe('ensureDockerAvailable', () => {
 });
 
 describe('DockerLauncher.launch — containment invariants', () => {
+  it('fails a refused selected launch without using the ambient CLI', async () => {
+    const { docker, calls } = healthyDocker();
+    const refused = new Error('Fixture selected daemon refused');
+    let opens = 0;
+    const launcher = new DockerLauncher({
+      docker,
+      selection: {
+        main: new AbortController().signal,
+        runId: 'fixture-run',
+        endpoint: {
+          async use() {
+            throw new Error('Unexpected selected CLI launch');
+          },
+          async useLocalAddress() {
+            opens++;
+            throw refused;
+          },
+        },
+      },
+    });
+    await expect(launcher.launch(spec())).rejects.toThrow(
+      'Docker eval requires independent owners.'
+    );
+    expect(opens).toBe(0);
+    await expect(launcher.launch(spec({ signal: new AbortController().signal }))).rejects.toBe(
+      refused
+    );
+    expect(opens).toBe(1);
+    expect(calls).toEqual([]);
+  });
+
   it('mounts ONLY the throwaway sandbox root, nothing from the host home', async () => {
     const { docker, calls } = healthyDocker();
     const { launcher, port } = await launcherOn(docker);
@@ -365,6 +397,35 @@ describe('DockerLauncher teardown', () => {
 });
 
 describe('isolation tier resolution', () => {
+  it('starts the selected context once on demand and ends that owner with the suite', async () => {
+    const selectEndpoint = vi.fn(async (_options: DockerEndpointOptions) => {
+      throw new Error('fixture selector unavailable');
+    });
+    const resolver = createLauncherResolver({
+      runId: 'fixture-run',
+      selectEndpoint,
+      notify: () => {},
+    });
+    try {
+      expect(await resolver.forCase({ preferDocker: false })).toBeUndefined();
+      expect(selectEndpoint).not.toHaveBeenCalled();
+      expect(
+        await Promise.all([
+          resolver.forCase({ preferDocker: true }),
+          resolver.forCase({ preferDocker: true }),
+        ])
+      ).toEqual([undefined, undefined]);
+      expect(selectEndpoint).toHaveBeenCalledTimes(1);
+      expect(selectEndpoint.mock.calls[0]?.[0].signal.aborted).toBe(false);
+    } finally {
+      resolver.close();
+    }
+    expect(selectEndpoint.mock.calls[0]?.[0].signal.aborted).toBe(true);
+    await expect(resolver.forCase({ preferDocker: true })).rejects.toThrow(
+      'The eval run is closed.'
+    );
+  });
+
   it('auto: containerizes ONLY the cases that ask for it', async () => {
     const { docker } = healthyDocker();
     const resolver = createLauncherResolver({ isolation: 'auto', docker, notify: () => {} });
@@ -428,7 +489,7 @@ describe('isolation tier resolution', () => {
     // Someone who typed `--isolation docker` asked for containment by name. The
     // honest answer is the runner error naming the two variables, NOT a silent
     // downgrade that runs a destructive turn outside the container they asked for.
-    const { docker } = healthyDocker();
+    const { docker, calls } = healthyDocker();
     const resolver = createLauncherResolver({
       isolation: 'docker',
       docker,
@@ -436,5 +497,6 @@ describe('isolation tier resolution', () => {
       notify: () => {},
     });
     expect((await resolver.forCase({ preferDocker: true }))?.id).toBe('docker');
+    expect(calls).toEqual([]);
   });
 });

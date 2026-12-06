@@ -299,8 +299,8 @@ it('replays more than 2000 retained inputs on cold connect and reconnect with bo
 
 it('ends retained replay at its first high watermark and then drains a captured live commit', async () => {
   const f = fixture();
-  f.store.transaction(() => {
-    for (let index = 0; index < 405; index++) f.append();
+  f.store.transaction((tx) => {
+    for (let index = 0; index < 405; index++) f.append(tx);
   });
   const original = f.service.replay.bind(f.service);
   let concurrent!: ReturnType<typeof f.append>;
@@ -338,8 +338,8 @@ it('ends retained replay at its first high watermark and then drains a captured 
 
 it('cancels a large replay without fetching another page or leaking buffered payloads', async () => {
   const f = fixture();
-  f.store.transaction(() => {
-    for (let index = 0; index < 2001; index++) f.append();
+  f.store.transaction((tx) => {
+    for (let index = 0; index < 2001; index++) f.append(tx);
   });
   const replay = vi.spyOn(f.service, 'replay');
   const reader = f.reader();

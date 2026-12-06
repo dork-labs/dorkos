@@ -208,6 +208,8 @@ export interface DispatchMessageOpts {
    * Otherwise it waits as a queued message does.
    */
   wordsAtSource?: true;
+  /** The exact first send of an owned extension start must win against withdrawal. */
+  claimExtensionSend?: (runId: string) => false | (() => void);
   /**
    * What the launch path found a person is owed to know about this chat
    * (`sessionToolWarnings`), reported on the run's `started` fact.
@@ -425,7 +427,7 @@ export interface MessageDispatchResult extends TriggerTurnResult {
 }
 
 /** Everything one accepted message needs to become a running turn. */
-export interface DispatchPlan {
+export interface DispatchPlan extends Pick<DispatchMessageOpts, 'runId' | 'wordsAtSource'> {
   /** The client-facing session id the turn is triggered under. */
   sessionId: string;
   /** The id this session's in-memory dispatcher state is filed under. */
@@ -434,13 +436,6 @@ export interface DispatchPlan {
   content: string;
   /** The server-minted id shared by the queue row, the turn, and the outcome. */
   messageId: string;
-  /**
-   * The run record's run for this message (spec `turns-survive-restarts`
-   * §4.7). Absent when no run record is wired.
-   */
-  runId?: string;
-  /** Its words stay at their source; see {@link DispatchMessageOpts.wordsAtSource}. */
-  wordsAtSource?: true;
   projector: SessionStateProjector;
   runtime: AgentRuntime;
   /** The whole budget this message may spend waiting for the turns ahead of it. */
@@ -504,6 +499,7 @@ export interface DispatchPlan {
   turn: Pick<
     DispatchMessageOpts,
     | 'turnStarter'
+    | 'claimExtensionSend'
     | 'cwd'
     | 'context'
     | 'packageCommand'

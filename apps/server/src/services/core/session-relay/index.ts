@@ -17,7 +17,7 @@
 import path from 'node:path';
 import { logger } from '../../../lib/logger.js';
 import { resolveDorkHome } from '../../../lib/dork-home.js';
-import { auditTrail, recordAudit } from '../../audit/audit-trail.js';
+import { auditTrail, recordAudit } from '../../record/audit/audit-trail.js';
 import { notify } from '../../notifications/notification-service.js';
 import { eventFanOut, type BroadcastAudience } from '../event-fan-out.js';
 import { ownerOnlyAudience } from '../../../lib/caller-principal.js';

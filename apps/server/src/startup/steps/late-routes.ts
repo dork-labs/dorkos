@@ -33,6 +33,7 @@ import type { OpenConfigAndDatabaseResult } from './config-and-database.js';
 import type { WireConnectorEventsAndApprovalsResult } from './connector-events-approvals.js';
 import type { WireCoreStoresResult } from './core-stores.js';
 import type { MountCoreRoutesResult } from './core-routes.js';
+import type { StartSearchRelayAndMeshResult } from './search-relay-mesh.js';
 import type { WireSessionServicesResult } from './session-services.js';
 import type { StartTelemetryExtensionsAndRuntimesResult } from './telemetry-extensions-runtimes.js';
 import type { ServerRefs } from '../server-refs.js';
@@ -65,6 +66,7 @@ export interface MountLateRoutesInput {
   shapeScheduleService: MountCoreRoutesResult['shapeScheduleService'];
   legacyRecordSweep: AbortController;
   resolvedBoundary: StartTelemetryExtensionsAndRuntimesResult['resolvedBoundary'];
+  relayEnabled: StartSearchRelayAndMeshResult['relayEnabled'];
 }
 
 /**
@@ -93,6 +95,7 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
     shapeScheduleService,
     legacyRecordSweep,
     resolvedBoundary,
+    relayEnabled,
   } = built;
   // The team roster — one READ of every identity on this install (ADR
   // 260806-222535). Always mounted, and mounted even when the mesh did not
@@ -323,13 +326,9 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
   deps.admin = { dorkHome, shutdownServices, closeDb: () => db.$client.close() };
   mountedRouters.push('admin');
 
-  // Mount Marketplace routes. The install pipeline has two optional
-  // collaborators — `extensionManager` (needed by plugin + uninstall flows)
-  // and `adapterManager` (needed by adapter + uninstall flows). When either
-  // is absent the corresponding flows will surface a clear error on call,
-  // but source listing, cache, discovery, agent installs, and skill-pack
-  // installs remain fully functional, so we always mount the router rather
-  // than gating the entire namespace.
+  // Mount Marketplace routes. They need both `extensionManager` and
+  // `adapterManager`; without either the real group is not mounted, and every
+  // `/api/marketplace` call says why instead (DOR-4777).
   ({
     devLinkWatcher: refs.devLinkWatcher,
     templateConfirmationProvider: refs.templateConfirmationProvider,
@@ -339,6 +338,8 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
     dorkHome,
     extensionManager: refs.extensionManager,
     adapterManager: refs.adapterManager,
+    relayEnabled,
+    relayOverride: env.DORKOS_RELAY_ENABLED,
     claudeRuntime: refs.claudeRuntime,
     approvalService,
     shapeScheduleService,

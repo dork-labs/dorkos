@@ -15,6 +15,9 @@ import { connectorKeys } from '@/layers/entities/connectors';
 import { accountSignInKeys } from '@/layers/entities/community';
 import { CloudLinkPanel } from '../ui/CloudLinkPanel';
 
+/** Not linked, with the name the server would link under: the form's Link needs one. */
+const IDLE = { state: 'idle', suggestedDeviceName: 'Linux 4F2' } as const;
+
 function renderPanel(transport: Transport) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   // Intentionally NO AuthClientProvider / AuthGuard — the panel must render with
@@ -53,7 +56,7 @@ describe('CloudLinkPanel', () => {
       verificationUri: 'https://dorkos.ai/activate',
       expiresAt: new Date(Date.now() + 900_000).toISOString(),
     });
-    vi.mocked(transport.getCloudLinkStatus).mockResolvedValue({ state: 'idle' });
+    vi.mocked(transport.getCloudLinkStatus).mockResolvedValue(IDLE);
     const cache = renderPanel(transport);
     cache.setQueryData(connectorKeys.catalog('gmail'), { pages: [] });
     cache.setQueryData(connectorKeys.providers(), []);
@@ -113,7 +116,7 @@ describe('CloudLinkPanel', () => {
       accountLabel: 'kai@dork.dev',
       lastHeartbeatAt: new Date().toISOString(),
     });
-    vi.mocked(transport.getCloudLinkStatus).mockResolvedValue({ state: 'idle' });
+    vi.mocked(transport.getCloudLinkStatus).mockResolvedValue(IDLE);
     const cache = renderPanel(transport);
     cache.setQueryData(connectorKeys.catalog('gmail'), { pages: [] });
     cache.setQueryData(connectorKeys.providers(), []);
@@ -148,7 +151,7 @@ describe('CloudLinkPanel', () => {
       accountLabel: 'kai@dork.dev',
       lastHeartbeatAt: new Date().toISOString(),
     });
-    vi.mocked(transport.getCloudLinkStatus).mockResolvedValue({ state: 'idle' });
+    vi.mocked(transport.getCloudLinkStatus).mockResolvedValue(IDLE);
     // What the transport throws for the owner bar's 403 (DOR-2652).
     const sentence =
       'Only the owner of this DorkOS can unlink this computer from its DorkOS account.';
@@ -235,7 +238,7 @@ describe('CloudLinkPanel', () => {
         ],
       }),
     });
-    vi.mocked(transport.getCloudLinkStatus).mockResolvedValue({ state: 'idle' });
+    vi.mocked(transport.getCloudLinkStatus).mockResolvedValue(IDLE);
     renderPanel(transport);
 
     await user.click(await screen.findByRole('button', { name: /unlink this computer/i }));
@@ -261,7 +264,7 @@ describe('CloudLinkPanel', () => {
       verificationUri: 'https://dorkos.ai/activate',
       expiresAt: new Date(Date.now() + 900_000).toISOString(),
     });
-    vi.mocked(transport.getCloudLinkStatus).mockResolvedValue({ state: 'idle' });
+    vi.mocked(transport.getCloudLinkStatus).mockResolvedValue(IDLE);
     renderPanel(transport);
 
     await user.click(await screen.findByRole('button', { name: /link this computer/i }));
@@ -278,7 +281,7 @@ describe('CloudLinkPanel', () => {
   it('opt-in checkbox writes telemetry.linkAnalyticsToAccount BEFORE the link handshake fires', async () => {
     const user = userEvent.setup();
     const transport = createMockTransport();
-    vi.mocked(transport.getCloudLinkStatus).mockResolvedValue({ state: 'idle' });
+    vi.mocked(transport.getCloudLinkStatus).mockResolvedValue(IDLE);
     vi.mocked(transport.startCloudLink).mockResolvedValue({
       userCode: 'WXYZ7890',
       verificationUri: 'https://dorkos.ai/activate',
@@ -311,7 +314,7 @@ describe('CloudLinkPanel', () => {
   it('defaults the opt-in off and writes false when the box is left unchecked', async () => {
     const user = userEvent.setup();
     const transport = createMockTransport();
-    vi.mocked(transport.getCloudLinkStatus).mockResolvedValue({ state: 'idle' });
+    vi.mocked(transport.getCloudLinkStatus).mockResolvedValue(IDLE);
     vi.mocked(transport.startCloudLink).mockResolvedValue({
       userCode: 'WXYZ7890',
       verificationUri: 'https://dorkos.ai/activate',
@@ -331,7 +334,7 @@ describe('CloudLinkPanel', () => {
   it('fails closed when the consent write fails: no link starts and an error shows', async () => {
     const user = userEvent.setup();
     const transport = createMockTransport();
-    vi.mocked(transport.getCloudLinkStatus).mockResolvedValue({ state: 'idle' });
+    vi.mocked(transport.getCloudLinkStatus).mockResolvedValue(IDLE);
     // The consent write fails (e.g. transient network error to the local server).
     vi.mocked(transport.updateConfig).mockRejectedValue(new Error('write failed'));
     renderPanel(transport);
@@ -353,9 +356,11 @@ describe('CloudLinkPanel', () => {
     vi.mocked(transport.startCloudLink).mockRejectedValue(
       new Error('Couldn’t reach the DorkOS cloud to start linking. Try again shortly.')
     );
+    vi.mocked(transport.getCloudLinkStatus).mockResolvedValue(IDLE);
     renderPanel(transport);
 
-    await user.click(await screen.findByRole('button', { name: /link this computer/i }));
+    await screen.findByDisplayValue('Linux 4F2');
+    await user.click(screen.getByRole('button', { name: /link this computer/i }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/couldn’t reach the dorkos cloud/i);
   });
   describe('pending: time left on the code', () => {
@@ -370,7 +375,7 @@ describe('CloudLinkPanel', () => {
         expiresAt: new Date(Date.now() + msLeft).toISOString(),
       });
       // The server keeps reporting pending, so the countdown is the only thing moving.
-      vi.mocked(transport.getCloudLinkStatus).mockResolvedValue({ state: 'idle' });
+      vi.mocked(transport.getCloudLinkStatus).mockResolvedValue(IDLE);
       renderPanel(transport);
       await flush();
       vi.mocked(transport.getCloudLinkStatus).mockResolvedValue({ state: 'pending' });
@@ -468,7 +473,7 @@ describe('CloudLinkPanel', () => {
         verificationUri: 'https://dorkos.ai/activate',
         expiresAt: 'not a date',
       });
-      vi.mocked(transport.getCloudLinkStatus).mockResolvedValue({ state: 'idle' });
+      vi.mocked(transport.getCloudLinkStatus).mockResolvedValue(IDLE);
       renderPanel(transport);
       await flush();
       await act(async () => {

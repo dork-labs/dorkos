@@ -1,7 +1,7 @@
 /** Reads and changes work queues after the calling surface authorizes the exact action. */
 import path from 'node:path';
 import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
-import { recordAudit } from '../audit/audit-trail.js';
+import { recordAudit } from '../record/audit/audit-trail.js';
 import { ulid } from 'ulidx';
 import type { AgentWorkItemRow } from '@dorkos/db';
 import {

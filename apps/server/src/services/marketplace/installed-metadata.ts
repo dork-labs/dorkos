@@ -17,7 +17,8 @@
  */
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
-import type { PackageType, SourceKey } from '@dorkos/marketplace';
+import { INSTALL_METADATA_POSIX_PATH, type PackageType, type SourceKey } from '@dorkos/marketplace';
+import { PACKAGE_TEXT_MAX_BYTES, readPackageFileWithin } from '@dorkos/shared/bounded-read';
 import { PERSONAL_MARKETPLACE_NAME } from '../marketplace-mcp/personal-marketplace.js';
 
 /** Path to the install-metadata sidecar relative to an install root. */
@@ -49,6 +50,8 @@ export interface InstallMetadata {
   installedFrom?: string;
   /** ISO 8601 timestamp of the successful install. */
   installedAt: string;
+  /** Snapshot equality marker for this project plugin's current install instance. */
+  installGeneration?: string;
   /**
    * Canonical source repository the package was fetched from, recorded
    * exactly as the resolver already represents it — a bare `owner/repo`
@@ -150,6 +153,23 @@ export async function readInstallMetadata(installRoot: string): Promise<InstallM
   }
 }
 
+/** Read only the fixed, contained install metadata used to verify a Home skill receipt. */
+export async function readHomeSkillInstallMetadata(
+  installRoot: string
+): Promise<InstallMetadata | null> {
+  try {
+    const metadata = await readPackageFileWithin(
+      installRoot,
+      INSTALL_METADATA_POSIX_PATH,
+      PACKAGE_TEXT_MAX_BYTES,
+      'The install metadata'
+    );
+    return parseInstallMetadata(metadata);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * {@link readInstallMetadata} for a caller that must tell "no sidecar" from
  * "a sidecar I could not read". Returns `null` only when the file does not
@@ -201,6 +221,12 @@ function parseInstallMetadata(raw: string): InstallMetadata | null {
     type: obj.type as PackageType,
     installedFrom: typeof obj.installedFrom === 'string' ? obj.installedFrom : undefined,
     installedAt: obj.installedAt,
+    ...(typeof obj.installGeneration === 'string' &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        obj.installGeneration
+      ) && {
+        installGeneration: obj.installGeneration,
+      }),
     sourceRepo: typeof obj.sourceRepo === 'string' ? obj.sourceRepo : undefined,
     sourceRef: typeof obj.sourceRef === 'string' ? obj.sourceRef : undefined,
     commitSha: typeof obj.commitSha === 'string' ? obj.commitSha : undefined,

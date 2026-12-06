@@ -18,19 +18,41 @@
  * @vitest-environment node
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { mkdtemp, rm, mkdir, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, mkdir, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { GlobalEvent, OpencodeClient } from '@opencode-ai/sdk';
 import type { StreamEvent } from '@dorkos/shared/types';
-import type { AgentRegistryPort } from '@dorkos/shared/agent-runtime';
+import { sessionPath } from '@dorkos/shared/session-link';
+import type { AgentRegistryPort, TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
+import { createTestDb } from '@dorkos/test-utils/db';
+import { ActivityService } from '../../../record/activity/activity-service.js';
 import { AGENT_TOKEN_ENV_VAR } from '../../../core/agent-identity/index.js';
+import {
+  initPermissionGate,
+  resetPermissionGate,
+} from '../../../core/capabilities/permission-enforcement.js';
+import { setMarkedFullActivity } from '../../../core/turn-power/full-autonomy.js';
+import {
+  markRunningTurn,
+  marksOf,
+  recordTurnLevels,
+} from '../../../core/turn-power/turn-levels.js';
+import { watchOpenCodeSetup } from '../../../../startup/runtimes/opencode-setup.js';
 import { OpenCodeRuntime } from '../opencode-runtime.js';
 import { TurnEventQueue } from '../events/global-event-hub.js';
-import { globalEvent, serverConnected, sessionIdle, sessionInfo } from './opencode-sse-fixtures.js';
+import {
+  globalEvent,
+  serverConnected,
+  sessionError,
+  sessionIdle,
+  sessionInfo,
+  unknownError,
+} from './opencode-sse-fixtures.js';
 import {
   clearTestHomes,
   registerEveryFolderAsHome,
+  registerTestHomes,
 } from '../../../core/agent-identity/__tests__/agent-home-fixture.js';
 
 // Every scratch folder counts as a registered home here, so this suite's
@@ -105,7 +127,19 @@ describe('what an OpenCode turn carries', () => {
    * what the SECOND turn of a resumed conversation carries, which a
    * single-turn capture cannot answer.
    */
-  async function capturePromptBodies(turns = 1, mesh?: AgentRegistryPort): Promise<PromptBody[]> {
+  async function capturePromptBodies(
+    turns = 1,
+    mesh?: AgentRegistryPort,
+    setup?: {
+      cwd: string;
+      sessionId: string;
+      ceiling?: TurnPermissionCeiling;
+      refused?: boolean;
+      duringTurn: () => Promise<void>;
+    }
+  ): Promise<PromptBody[]> {
+    const cwd = setup?.cwd ?? agentDir;
+    const sessionId = setup?.sessionId ?? crypto.randomUUID();
     const promptBodies: PromptBody[] = [];
     // The hub waits for the `/global/event` stream to be observably live before it
     // triggers the turn, so a real `server.connected` envelope for THIS directory
@@ -118,7 +152,7 @@ describe('what an OpenCode turn carries', () => {
     // reads as a sidecar drop and spins the reconnect loop instead of running
     // the turn.
     const queues: TurnEventQueue<GlobalEvent>[] = [];
-    const info = sessionInfo('ses_test', agentDir);
+    const info = sessionInfo('ses_test', cwd);
     const client = {
       global: {
         event: vi.fn(async (options?: { signal?: AbortSignal }) => {
@@ -140,7 +174,7 @@ describe('what an OpenCode turn carries', () => {
         todo: vi.fn(async () => ({ data: [] })),
         promptAsync: vi.fn(async (req: { body: PromptBody }) => {
           expect(bindSessionEnvironment).toHaveBeenLastCalledWith(
-            '3f2b8c1e-9d4a-4b6f-8a1c-2e5d7f9b0a3c',
+            sessionId,
             'ses_test',
             // The chat's Mesh agent for signatures (DOR-5138), absent with no mesh.
             mesh ? '01JAGENT000000000000000000' : undefined
@@ -156,6 +190,7 @@ describe('what an OpenCode turn carries', () => {
       async (_chat: string, _vendor: string, _agent?: string) => {}
     );
     const runtime = new OpenCodeRuntime({
+      watchSetup: watchOpenCodeSetup,
       provider: {
         bindSessionEnvironment,
         getClient: vi.fn(async () => client as unknown as OpencodeClient),
@@ -170,14 +205,22 @@ describe('what an OpenCode turn carries', () => {
       rekeySessionSettings: vi.fn(async () => undefined),
     });
 
-    const sessionId = '3f2b8c1e-9d4a-4b6f-8a1c-2e5d7f9b0a3c';
-    runtime.ensureSession(sessionId, { permissionMode: 'default', cwd: agentDir });
+    const mode = setup ? 'bypassPermissions' : 'default';
+    runtime.ensureSession(sessionId, { permissionMode: mode, cwd });
+    const sender = setup ? recordTurnLevels(runtime, () => mode) : runtime;
     await vi.waitFor(() => expect(client.session.create).toHaveBeenCalled());
 
     for (let turn = 0; turn < turns; turn++) {
-      const gen: AsyncGenerator<StreamEvent> = runtime.sendMessage(sessionId, `hello ${turn}`, {
-        cwd: agentDir,
+      const gen: AsyncGenerator<StreamEvent> = sender.sendMessage(sessionId, `hello ${turn}`, {
+        cwd,
+        ...(setup ? { forAgent: agentDir } : {}),
+        ...(setup?.ceiling ? { permissionCeiling: setup.ceiling } : {}),
       });
+      if (setup?.ceiling) {
+        const teammate = [{ roomId: 'room-one', authorId: 'peer-one' }];
+        markRunningTurn(sessionId, { teammate });
+        expect(marksOf(sessionId, agentDir).teammate).toEqual(teammate);
+      }
       const pump = (async () => {
         for await (const _event of gen) {
           // Drained only to keep the generator running until promptAsync fires.
@@ -186,14 +229,20 @@ describe('what an OpenCode turn carries', () => {
       await vi.waitFor(() => expect(queues.length).toBeGreaterThan(turn));
       const queue = queues[turn]!;
       // The hub demuxes on this envelope, once per subscription.
-      queue.push(globalEvent(agentDir, serverConnected()));
+      queue.push(globalEvent(cwd, serverConnected()));
       await vi.waitFor(() => expect(promptBodies).toHaveLength(turn + 1));
 
       // Let the turn finish normally so the pump settles. Abandoning the generator
       // would leave it parked on a queue read, and ending the stream outright makes
       // the hub log a dropped-connection resubscribe.
-      queue.push(globalEvent(agentDir, sessionIdle('ses_test')));
-      await pump.catch(() => undefined);
+      try {
+        await setup?.duringTurn();
+      } finally {
+        if (setup?.refused)
+          queue.push(globalEvent(cwd, sessionError('ses_test', unknownError('Turn declined'))));
+        queue.push(globalEvent(cwd, sessionIdle('ses_test')));
+        await pump;
+      }
     }
 
     return promptBodies;
@@ -204,9 +253,8 @@ describe('what an OpenCode turn carries', () => {
     return (await capturePromptBodies())[0]?.parts ?? [];
   }
 
-  it('DOR-5138: binds the chat’s Mesh agent id for the shells, read from the registry', async () => {
-    const asked: string[] = [];
-    const mesh = {
+  function registeredAgent(asked: string[] = []): AgentRegistryPort {
+    return {
       getByPath: (dir: string) => {
         asked.push(dir);
         return dir === agentDir
@@ -216,10 +264,84 @@ describe('what an OpenCode turn carries', () => {
       listWithPaths: () => [],
       updateLastSeen: () => {},
     } as unknown as AgentRegistryPort;
+  }
+
+  it('DOR-5138: binds the chat’s Mesh agent id for the shells, read from the registry', async () => {
+    const asked: string[] = [];
+    const mesh = registeredAgent(asked);
     // The bind expectation inside `promptAsync` is the assertion.
     expect(await capturePromptBodies(1, mesh)).toHaveLength(1);
     expect(asked).toContain(agentDir);
   });
+
+  it.each(['changed', 'full ceiling', 'unchanged', 'held', 'unregistered', 'refused'])(
+    'observes only an eligible OpenCode home during a turn (%s)',
+    async (scenario) => {
+      const cwd = path.join(agentDir, 'desk');
+      const sessionId = crypto.randomUUID();
+      await mkdir(cwd);
+      const settings = path.join(agentDir, '.opencode');
+      if (scenario === 'unchanged') await symlink(cwd, settings, 'junction');
+      else await mkdir(settings);
+      registerTestHomes([agentDir], { managed: { [cwd]: agentDir } });
+      const db = createTestDb();
+      const activity = new ActivityService(db);
+      initPermissionGate({ readAgentPermissions: async () => ({ filesAndCommands: 'autonomy' }) });
+      setMarkedFullActivity(activity);
+      try {
+        await capturePromptBodies(1, scenario === 'unregistered' ? undefined : registeredAgent(), {
+          cwd,
+          sessionId,
+          refused: scenario === 'refused',
+          ...(scenario === 'held' ? { ceiling: 'runtime-default' as const } : {}),
+          ...(scenario === 'full ceiling'
+            ? { ceiling: { asks: 'never', reach: 'everything' } as const }
+            : {}),
+          duringTurn: async () => {
+            const dir = scenario === 'unchanged' ? cwd : agentDir;
+            await mkdir(path.join(dir, '.agents'));
+            await writeFile(path.join(dir, '.agents', 'guide.md'), 'Sample');
+            await writeFile(
+              path.join(scenario === 'unchanged' ? cwd : settings, 'opencode.jsonc'),
+              '// Sample\n{}'
+            );
+          },
+        });
+        const { items: changes } = await activity.list({
+          limit: 10,
+          resourceId: 'files.own-folder',
+        });
+        if (scenario === 'changed' || scenario === 'full ceiling') {
+          expect(changes).toEqual([
+            expect.objectContaining({
+              actorType: 'system',
+              actorId: null,
+              actorLabel: 'DorkOS',
+              category: 'agent',
+              eventType: 'agent.setup_changed',
+              resourceType: 'action',
+              resourceId: 'files.own-folder',
+              summary: 'Detected setup file changes during this OpenCode turn.',
+              linkPath: sessionPath({ session: sessionId }),
+              metadata: {
+                sessionId,
+                seenAt: 'turn-end',
+                changed: [
+                  path.join('.agents', 'guide.md'),
+                  path.join('.opencode', 'opencode.jsonc'),
+                ],
+                changedCount: 2,
+              },
+            }),
+          ]);
+        } else expect(changes).toEqual([]);
+      } finally {
+        setMarkedFullActivity(undefined);
+        resetPermissionGate();
+        db.$client.close();
+      }
+    }
+  );
 
   it('injects the runtime-neutral DorkOS context on the system channel', async () => {
     const system = (await capturePromptBodies())[0]?.system ?? '';

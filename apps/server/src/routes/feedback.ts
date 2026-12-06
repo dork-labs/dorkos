@@ -42,7 +42,7 @@ import {
   sendFeedback,
   resolveFeedbackIdentity,
   listMyFeedback,
-} from '../services/core/feedback-reporter.js';
+} from '../services/telemetry/reporters/feedback-reporter.js';
 import { getRecentLogExcerpt } from '../lib/log-excerpt.js';
 import { getSessionTranscriptExcerpt } from '../lib/transcript-excerpt.js';
 import {

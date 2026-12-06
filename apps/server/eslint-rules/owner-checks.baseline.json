@@ -883,7 +883,7 @@
         }
       ]
     },
-    "services/audit/account-ids.ts": {
+    "services/record/audit/account-ids.ts": {
       "owner": [
         {
           "class": "e",
@@ -899,7 +899,7 @@
         }
       ]
     },
-    "services/audit/activity-tee.ts": {
+    "services/record/audit/activity-tee.ts": {
       "owner": [
         {
           "class": "e",
@@ -908,7 +908,7 @@
         }
       ]
     },
-    "services/audit/wire-audit-trail.ts": {
+    "services/record/audit/wire-audit-trail.ts": {
       "readOwnerAccount": [
         {
           "class": "e",

@@ -1,7 +1,7 @@
 /**
  * Records the tools a Claude Code helper agent uses (spec `audit-trail` PR3).
  *
- * The audit record of runtime tool calls (`services/audit/record-tool-use.ts`)
+ * The audit record of runtime tool calls (`services/record/audit/record-tool-use.ts`)
  * reads the turn's stream. A helper agent (the `Task`/`Agent` tool) runs its
  * own tools, and the stream mappers drop every message that carries a
  * `parent_tool_use_id`, so those calls never reach that reader. Claude Code
@@ -19,7 +19,7 @@
 import type { HookCallback, HookCallbackMatcher } from '@anthropic-ai/claude-agent-sdk';
 import type { MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { AuditActor } from '@dorkos/shared/audit-schemas';
-import { recordRuntimeToolCall, toolActorOf } from '../../audit/record-tool-use.js';
+import { recordRuntimeToolCall, toolActorOf } from '../../record/audit/record-tool-use.js';
 import { logger } from '../../../lib/logger.js';
 import type { ShellRefusalRecorder } from './shell-guard/shell-path-guard.js';
 import { UNCLEAR_AUDIT_WORDS } from './shell-guard/refusal-words.js';

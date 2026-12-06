@@ -208,6 +208,7 @@ export const UpdateCheckResultSchema = z.object({
   installedVersionSource: z.enum(['package', 'index', 'commit']).optional(),
   latestVersionSource: z.enum(['package', 'index', 'commit']).optional(),
   note: z.string().optional(),
+  needsDorkosVersion: z.string().optional(),
   securityFixes: z
     .array(z.object({ version: z.string(), summary: z.string().optional() }))
     .optional(),

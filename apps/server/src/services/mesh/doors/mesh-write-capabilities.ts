@@ -38,7 +38,7 @@ import { CapabilityToolError } from '../../core/capabilities/mcp-envelope.js';
 import { validateBoundary, validateBoundaryOrDorkHome } from '../../../lib/boundary.js';
 import { logger } from '../../../lib/logger.js';
 import { notifyAgentCreated } from '../../core/agent-created-hook.js';
-import { personActivityActor } from '../../activity/activity-actor.js';
+import { personActivityActor } from '../../record/activity/activity-actor.js';
 import { logOrphanedInstalls } from '../orphaned-installs.js';
 import { resolveAgentIdentity } from '../normalize-agent-identity.js';
 import { registrationFields } from '../agent-patch.js';

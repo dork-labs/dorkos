@@ -46,6 +46,7 @@ import type { UninstallFlow } from '../flows/uninstall/uninstall.js';
 import { readInstallMetadata } from '../installed-metadata.js';
 import { recordPackageChange, type PackageVersionFacts } from '../lib/record-package-change.js';
 import { locateInstallRoot } from '../lib/locate-install.js';
+import { assertRunsOnThisDorkos, needsNewerDorkos } from '../lib/dorkos-compat.js';
 import {
   hostOf,
   resolvedFromSourceKey,
@@ -61,6 +62,7 @@ import type {
   ResolveLatestOptions,
 } from '../types.js';
 import { InstallDispatcher } from './install-dispatch.js';
+import type { OwnerConfirmedInstallContent } from './metadata.js';
 import { buildResolverInput, PackageStager } from './staging.js';
 import { InstallUpdater } from './update.js';
 
@@ -117,6 +119,12 @@ export interface InstallerDeps {
   shapeUpdateHooks?: ShapeUpdateHooks;
   /** Structured logger for diagnostic output. */
   logger: Logger;
+  /**
+   * The running DorkOS version that a package's `minDorkosVersion` is checked
+   * against (DOR-4254); `undefined` skips the check. Startup passes
+   * `runningDorkosVersion()`, which is `undefined` for a development build.
+   */
+  dorkosVersion?: string;
 }
 
 /**
@@ -126,10 +134,26 @@ export interface InstallerDeps {
  * on the concrete {@link MarketplaceInstaller} class.
  */
 export interface InstallerLike {
-  preview(req: InstallRequest): Promise<PreviewResult>;
-  install(req: InstallRequest): Promise<InstallResult>;
-  update(req: InstallRequest): Promise<InstallResult>;
+  preview(req: InstallRequest, opts?: PreviewOptions): Promise<PreviewResult>;
+  install(
+    req: InstallRequest,
+    confirmedContent?: OwnerConfirmedInstallContent
+  ): Promise<InstallResult>;
+  update(
+    req: InstallRequest,
+    confirmedContent?: OwnerConfirmedInstallContent
+  ): Promise<InstallResult>;
   resolveLatest(req: InstallRequest, opts: ResolveLatestOptions): Promise<LatestResolution>;
+}
+
+/** Options for {@link MarketplaceInstaller.preview}. */
+export interface PreviewOptions {
+  /**
+   * Describe the package for its detail page rather than ready an install:
+   * one this DorkOS is too old to run is still described, so its page opens
+   * with its README and version. Every install path omits it (DOR-4254).
+   */
+  describeOnly?: boolean;
 }
 
 /** The tuple returned by {@link MarketplaceInstaller.preview}. */
@@ -226,11 +250,17 @@ export class MarketplaceInstaller implements InstallerLike {
    * {@link install} uses.
    *
    * @param req - The install request to preview (never dispatched to a flow).
+   * @param opts - `describeOnly` for a detail page, which skips the DorkOS version refusal.
    * @returns The permission preview, the parsed manifest, and the staged package path.
-   * @throws {InvalidPackageError} If the staged package fails validation.
+   * @throws {InvalidPackageError} If the staged package fails validation, or
+   *   needs a newer DorkOS than this one.
    */
-  async preview(req: InstallRequest): Promise<PreviewResult> {
+  async preview(req: InstallRequest, opts: PreviewOptions = {}): Promise<PreviewResult> {
     const { manifest, packagePath } = await this.stager.resolveAndValidate(req);
+    // A package this DorkOS can't run is refused here too, so every surface
+    // stops before an Install button, a confirm step or an approval card.
+    // Only a detail page's description skips it (DOR-4254).
+    if (!opts.describeOnly) assertRunsOnThisDorkos(manifest, this.deps.dorkosVersion);
     const preview = await this.deps.previewBuilder.build(packagePath, manifest, {
       projectPath: req.projectPath,
     });
@@ -246,12 +276,16 @@ export class MarketplaceInstaller implements InstallerLike {
    * in the error path without masking the original throw.
    *
    * @param req - The resolved install request.
+   * @param confirmedContent - An optional preview hash from the owner-confirmed continuation.
    * @returns The populated {@link InstallResult} from the chosen flow.
    * @throws {InvalidPackageError} When validation fails.
    * @throws {ConflictError} When error-level conflicts are present and `req.force` is false.
    */
-  async install(req: InstallRequest): Promise<InstallResult> {
-    const result = await this.dispatcher.installStaged(req);
+  async install(
+    req: InstallRequest,
+    confirmedContent?: OwnerConfirmedInstallContent
+  ): Promise<InstallResult> {
+    const result = await this.dispatcher.installStaged(req, undefined, confirmedContent);
     if (result.ok) await recordInstalled('installed', req, result, this.deps.logger);
     return result;
   }
@@ -287,9 +321,13 @@ export class MarketplaceInstaller implements InstallerLike {
    * the lock is reported as not installed rather than destroying anything).
    *
    * @param req - The install request to apply as an update.
+   * @param confirmedContent - The content identity carried from an explicit owner confirmation.
    * @returns The {@link InstallResult} from the post-uninstall reinstall.
    */
-  async update(req: InstallRequest): Promise<InstallResult> {
+  async update(
+    req: InstallRequest,
+    confirmedContent?: OwnerConfirmedInstallContent
+  ): Promise<InstallResult> {
     // 1. Resolve so the uninstall lookup keys off the canonical package
     //    name, not whatever raw identifier the caller passed.
     const resolved = await this.deps.resolver.resolve(buildResolverInput(req));
@@ -308,8 +346,10 @@ export class MarketplaceInstaller implements InstallerLike {
     try {
       result =
         installRoot === null
-          ? await this.updater.applyUpdate(req, resolved)
-          : await withInstallTargetLock(installRoot, () => this.updater.applyUpdate(req, resolved));
+          ? await this.updater.applyUpdate(req, resolved, confirmedContent)
+          : await withInstallTargetLock(installRoot, () =>
+              this.updater.applyUpdate(req, resolved, confirmedContent)
+            );
     } catch (err) {
       // The removal half can succeed and the install half fail. Record either
       // way, and say which: a package must never disappear without a trace.
@@ -345,6 +385,8 @@ export class MarketplaceInstaller implements InstallerLike {
    *
    * A staged tree that fails validation (including `VERSION_MISMATCH`) is
    * `unresolved`: a version DorkOS would refuse to install is never offered.
+   * One that needs a newer DorkOS than this one is `resolved` with
+   * `needsNewerDorkos`, so the check can say what it would take (DOR-4254).
    * A `file://` source has no key and no commit, so it is always staged in
    * place and validated, which costs nothing remote.
    *
@@ -396,6 +438,9 @@ export class MarketplaceInstaller implements InstallerLike {
           reason: `the new version can't be installed: ${errors.join('; ')}`,
         };
       }
+      const needs = validation.manifest
+        ? needsNewerDorkos(validation.manifest, this.deps.dorkosVersion)
+        : undefined;
       return {
         kind: 'resolved',
         declaredVersion: validation.declaredVersion,
@@ -404,6 +449,7 @@ export class MarketplaceInstaller implements InstallerLike {
         // two is reported as what an install would actually fetch.
         commitSha: staged.commitSha,
         sourceKey: staged.sourceKey,
+        ...(needs && { needsNewerDorkos: needs }),
       };
     } catch (err) {
       return { kind: 'unresolved', reason: err instanceof Error ? err.message : String(err) };

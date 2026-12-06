@@ -88,7 +88,8 @@ export type ContextScope = 'per-turn' | 'per-session';
 /**
  * Structured git status the server derives once (in the assembler) and the
  * adapter formats. Modeled on the fields the legacy `buildGitBlock` consumed
- * from `GitStatusResponse`. For a non-git directory only `isRepo: false` is set.
+ * from `GitStatusResponse`. The assembler adds no entry at all for a non-git
+ * directory (DOR-5656); `isRepo: false` is only for entries built by hand.
  */
 export interface GitStatusData {
   /** Whether `cwd` is inside a git repository. */
@@ -137,8 +138,6 @@ export interface EnvData {
   osVersion: string;
   /** Node.js runtime version (`process.version`). */
   nodeVersion: string;
-  /** Host machine name (`os.hostname()`). */
-  hostname: string;
 }
 
 /**
@@ -1081,7 +1080,6 @@ export const EnvDataSchema = z.object({
   platform: z.string(),
   osVersion: z.string(),
   nodeVersion: z.string(),
-  hostname: z.string(),
 });
 
 /** Zod schema for {@link RelayContextData}. */

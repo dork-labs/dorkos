@@ -24,7 +24,7 @@ import type { MeshCore } from '@dorkos/mesh';
 import { sessionPath } from '@dorkos/shared/session-link';
 import { LEDGER_RUNTIMES, type LedgerRuntime } from '@dorkos/shared/account-usage';
 import { logger } from '../../../lib/logger.js';
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { sessionAgentFacts } from '../turn-port/agent-facts.js';
 import { callAdvisor, validateCarryOverSeed } from '../../core/usage/account-advisor.js';

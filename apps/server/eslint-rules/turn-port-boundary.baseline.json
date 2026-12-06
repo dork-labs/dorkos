@@ -1,11 +1,11 @@
 {
   "$comment": "The turn port's ratchet (apps/server/eslint-rules/turn-port-boundary.js, spec turns-survive-restarts §3.4, DOR-5157). Each number is how many imports of turn code that space-side file still holds. It may only fall. Run `pnpm check:turn-port -- --update` after removing some; never raise a number by hand.",
   "files": {
-    "src/services/activity/plugin-reload-activity.ts": 1,
-    "src/services/audit/outside-text-stream.ts": 2,
-    "src/services/audit/read-transcript.ts": 1,
-    "src/services/audit/session-visibility.ts": 4,
-    "src/services/audit/wire-session-visibility.ts": 2,
+    "src/services/record/activity/plugin-reload-activity.ts": 1,
+    "src/services/record/audit/outside-text-stream.ts": 2,
+    "src/services/record/audit/read-transcript.ts": 1,
+    "src/services/record/audit/session-visibility.ts": 4,
+    "src/services/record/audit/wire-session-visibility.ts": 2,
     "src/services/canvas/doc-channel/delivery/batch-admission.ts": 1,
     "src/services/canvas/doc-channel/delivery/private-gates.ts": 1,
     "src/services/canvas/doc-channel/http-composition.ts": 1,

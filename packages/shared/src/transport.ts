@@ -1,5 +1,5 @@
 import type { WriteFileOptions, WriteFileResult } from './file-save/transport.js';
-import type { DoeCreditsCatalog, DoeInferenceStatus } from './runtime-connect.js';
+import type { DoeKeyWriter, DoeCreditsCatalog, DoeInferenceStatus } from './runtime-connect.js';
 import type { DoeInferenceConfig } from './config-schema.js';
 import type {
   PageEvent,
@@ -119,7 +119,7 @@ import type {
   BrowserMessageOptions,
   QueueMoveTarget,
   QueuedMessage,
-  InterruptReceipt,
+  InterruptSessionResponse,
   KeepAwakeStatus,
   UiCanvasContent,
 } from './schemas.js';
@@ -1017,13 +1017,13 @@ export interface Transport extends TransportSlices {
    * stop", "the runtime declined and it is still running" and "the call blew up"
    * into two values. Read it through `turnEnded` / `worthRetrying` from
    * `@dorkos/shared/schemas`, never by string equality, and say "stopped" only
-   * about an ending DorkOS observed.
+   * about an ending DorkOS observed. A retained original start Stop carries
+   * `pendingConfirmation` and an unconfirmed compatibility receipt with no
+   * adapter answer.
    *
    * @param sessionId - The session whose query should be interrupted
    */
-  interruptSession(
-    sessionId: string
-  ): Promise<{ receipt: InterruptReceipt; cancelledQueued: QueuedMessage[] }>;
+  interruptSession(sessionId: string, expectedRunId?: string): Promise<InterruptSessionResponse>;
   /** Get the current task list for a session. */
   getTasks(sessionId: string, cwd?: string): Promise<{ tasks: TaskItem[] }>;
   /** Browse server filesystem directories for working directory selection. */
@@ -1691,10 +1691,7 @@ export interface Transport extends TransportSlices {
   /** Explicit DorkOS inference metadata; never returns the stored secret. */
   getDoeInference(): Promise<DoeInferenceStatus>;
   setDoeInference(inference: DoeInferenceConfig): Promise<{ ok: true }>;
-  storeDoeCredential(
-    inference: DoeInferenceConfig,
-    secret: string
-  ): Promise<{ ok: true; hasKey: boolean }>;
+  storeDoeCredential: DoeKeyWriter;
   getDoeCreditsModels(protocol: DoeInferenceConfig['protocol']): Promise<DoeCreditsCatalog>;
 
   storeRuntimeCredential(type: string, secret: string): Promise<StoreCredentialResult>;
@@ -2895,9 +2892,10 @@ export interface Transport extends TransportSlices {
   /**
    * Begin device-linking this instance to a DorkOS account. Returns the codes to
    * display to the user; the outcome arrives by polling {@link getCloudLinkStatus}.
-   * Rejects (HTTP 502) when the cloud is unreachable.
+   * Rejects (HTTP 502) when the cloud is unreachable. `deviceName` is what the
+   * account calls this computer; the server's default for its kind when omitted.
    */
-  startCloudLink(): Promise<StartLinkResult>;
+  startCloudLink(request?: { deviceName?: string }): Promise<StartLinkResult>;
   /**
    * Read the live link-flow state machine. Polled after {@link startCloudLink}
    * while the flow transitions from `pending` to a terminal state.

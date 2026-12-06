@@ -84,18 +84,18 @@ import {
   resolveCodexBinaryPath,
 } from './check-dependencies.js';
 import { codexAppServerPool } from './app-server/process-pool.js';
-import { prepareModelReplacement } from './app-server/model-replacement-save.js';
+import {
+  prepareCreditsReplacement,
+  prepareModelReplacement,
+} from './app-server/model-replacement-save.js';
 import { PINNED_CODEX_APP_SERVER_VERSION } from './app-server/protocol/methods.js';
 import { createCodexEventContext } from './event-mapper.js';
 import { readCodexTurnContextUsage, readCodexTurnReading } from './turn-context-usage.js';
 import { ensureCreditsCodexHome, threadRunsOnCredits } from './credits-launch.js';
 import { creditsCodexHome } from './codex-home.js';
+import { CODEX_MODEL_CHANGED } from './app-server/launch-model.js';
+import { catalogNameFor, decideCreditsLaunchModel } from '../../core/cloud/credits-models.js';
 import { resolveCreditsLaunch } from '../../core/cloud/credits-inference.js';
-import {
-  catalogNameFor,
-  decideCreditsLaunchModel,
-  type CreditsModelDecision,
-} from '../../core/cloud/credits-models.js';
 import {
   asCreditsStopped,
   creditsRefusalEvent,
@@ -112,11 +112,9 @@ import { CodexThreadMap, codexThreadMetadata, type CodexThreadRecord } from './t
 import { CODEX_CAPABILITIES } from './runtime-constants.js';
 import { hasPreparedSettingsMutation } from '../../core/runtime-seam/prepared-settings-write.js';
 import { updateCodexSessionSettings } from './sessions/session-settings.js';
-import {
-  createCodexTransport,
-  type CodexTransport,
-  type CodexTransportKind,
-} from './transport/index.js';
+import type { CodexTransport } from './transport/index.js';
+import { beginSetupWatch, buildTransport, type CodexExecutionOptions } from './transport/setup.js';
+import type { CreditsRelay } from '../../core/cloud/credits-relay.js';
 import { backgroundDoneEvent, nothingToSummarize } from './transport/app-server-transport.js';
 import { buildBackgroundUpdate, type BackgroundWake } from './app-server/background-work.js';
 import {
@@ -126,7 +124,6 @@ import {
   wakeContextOf,
   type CodexWakeContext,
 } from './app-server/background-wake.js';
-import type { CreditsRelay } from '../../core/cloud/credits-relay.js';
 import { CodexModelCatalog } from './model-catalog.js';
 import { dorkosToolsPosture } from '../shared/dorkos-mcp-injection.js';
 import { resolveCodexLaunchTools } from './mcp-server-config.js';
@@ -159,43 +156,8 @@ const MCP_STATUS_TTL_MS = 60_000;
  */
 const CONTEXT_USAGE_AT_REST_TIMEOUT_MS = 500;
 
-/** Constructor dependencies for {@link CodexRuntime} (composition root). */
-export interface CodexRuntimeOptions {
-  /** Durable sessionId ↔ threadId binding (backed by the `codex_threads` table). */
-  threadMap: CodexThreadMap;
-  /**
-   * How this runtime finds its `codex` binary. Defaults to the shared ladder
-   * ({@link resolveCodexBinaryPath}: configured `binaryPath` → SDK-vendored →
-   * provisioned → `PATH`), which is the SAME resolution the dependency check
-   * reports on, so the status card and the turn can never disagree. Injectable
-   * for tests; production passes nothing.
-   */
-  resolveBinary?: () => Promise<string | null>;
-  /** Account-aware model catalog; injectable so runtime tests never spawn app-server. */
-  modelCatalog?: Pick<CodexModelCatalog, 'getSupportedModels'>;
-  /**
-   * Fallback working directory for a turn that arrives with no cwd from any
-   * source (send opts, registry, persisted binding) — mirrors the Claude
-   * adapter's default. Guarantees every bound thread persists a real cwd, so
-   * a `codex_threads` row can never be minted cwd-less (DOR-202). Defaults to
-   * the server's resolved workspace root.
-   */
-  defaultCwd?: string;
-  /**
-   * Where images this runtime's turns produce are stored (the local store over
-   * the resolved data directory in production). Omitted, the runtime declares
-   * `mediaOutput: 'none'` and says so per image rather than dropping one
-   * quietly — see {@link CodexRuntime.getCapabilities}.
-   */
-  attachments?: SessionAttachmentStore;
-  /**
-   * How this runtime talks to Codex (`runtimes.codex.transport`, already
-   * resolved — `resolveCodexTransport`), or a ready transport (tests). Fixed
-   * for the runtime's life: capabilities are cached by clients, so a change
-   * takes effect at the next server start. Required, so no caller can fall
-   * back to a transport the product does not default to.
-   */
-  transport: CodexTransportKind | CodexTransport;
+/** Local execution inputs and the optional host credits port. */
+export interface CodexRuntimeOptions extends CodexExecutionOptions {
   /**
    * The loopback credits relay, when boot started one. Only the app-server
    * transport uses it: a credits thread's provider points at the relay, so the
@@ -212,6 +174,7 @@ export class CodexRuntime implements AgentRuntime {
 
   /** How turns reach Codex — see {@link CodexRuntimeOptions.transport}. */
   private readonly transport: CodexTransport;
+  private readonly watchSetup: CodexRuntimeOptions['watchSetup'];
   /** How this runtime finds its `codex` binary — see {@link CodexRuntimeOptions.resolveBinary}. */
   private readonly resolveBinary: () => Promise<string | null>;
   /** Models visible to the same binary and Codex account a real turn uses. */
@@ -289,7 +252,8 @@ export class CodexRuntime implements AgentRuntime {
     this.resolveBinary = options.resolveBinary ?? resolveCodexBinaryPath;
     this.modelCatalog =
       options.modelCatalog ?? new CodexModelCatalog({ resolveBinary: this.resolveBinary });
-    this.transport = this.buildTransport(options.transport, options.creditsRelay);
+    this.transport = buildTransport(options, () => this.connectorRuntimeTools);
+    this.watchSetup = options.watchSetup;
     // Capability-gated members exist only where the transport backs them, so a
     // runtime on exec keeps the shape it always had.
     if (this.transport.getSessionWarmth) {
@@ -428,17 +392,6 @@ export class CodexRuntime implements AgentRuntime {
   /** Nothing to settle; present only on a persistent transport. */
   settleOpenTurn?: (sessionId: string) => Promise<boolean>;
 
-  private buildTransport(
-    choice: CodexTransportKind | CodexTransport,
-    creditsRelay: (() => CreditsRelay | undefined) | undefined
-  ): CodexTransport {
-    if (typeof choice !== 'string') return choice;
-    return createCodexTransport(choice, {
-      connectorTools: () => this.connectorRuntimeTools,
-      ...(creditsRelay ? { creditsRelay } : {}),
-    });
-  }
-
   /** Stop every process this runtime's transport started (server shutdown). */
   async shutdown(): Promise<void> {
     await this.transport.shutdown();
@@ -544,6 +497,33 @@ export class CodexRuntime implements AgentRuntime {
     if (!onCredits) return null;
     ensureCreditsCodexHome();
     return resolveCreditsLaunch(this.getCapabilities(), 'Codex');
+  }
+
+  /** Both prompts and summaries must still own the saved choice after yielding a notice. */
+  private async *chooseCreditsModel(sessionId: string, selected?: string, opts?: MessageOpts) {
+    const { current, remember } = prepareCreditsReplacement(
+      this.registry,
+      this.settingsPort,
+      sessionId,
+      selected,
+      opts?.model !== undefined
+    );
+    const { model, swap } = await decideCreditsLaunchModel({
+      capabilities: this.getCapabilities(),
+      runtimeLabel: 'Codex',
+      sessionId,
+      model: selected,
+      nameOf: async () => (selected === undefined ? undefined : catalogNameFor(this, selected)),
+      remember,
+    });
+    if (swap?.notice && current()) yield swap.notice;
+    if (!current()) {
+      yield { type: 'error', data: CODEX_MODEL_CHANGED } satisfies StreamEvent;
+      yield { type: 'done', data: { sessionId } } satisfies StreamEvent;
+      return;
+    }
+    if (swap) await swap.commit();
+    return { model, current };
   }
 
   /** Install the internal connector tool boundary after its listener starts. */
@@ -838,7 +818,7 @@ export class CodexRuntime implements AgentRuntime {
     // when that is Codex's recorded default. A credits turn with no live token
     // is REFUSED here, and nothing is spawned.
     let credits: CreditsLaunch | null;
-    let creditsSwap: CreditsModelDecision['swap'];
+    let creditsModelCurrent: (() => boolean) | undefined;
     try {
       credits = await this.creditsLaunchFor(boundThreadId);
       // **Which model a credits turn runs** (DOR-2636), the same decision every
@@ -847,19 +827,10 @@ export class CodexRuntime implements AgentRuntime {
       // service's suggestion instead, and a list naming none refuses the turn.
       // While the service says nothing, the session's model stands.
       if (credits) {
-        const decided = await decideCreditsLaunchModel({
-          capabilities: this.getCapabilities(),
-          runtimeLabel: 'Codex',
-          sessionId,
-          model: settings.model,
-          nameOf: async () =>
-            settings.model === undefined ? undefined : catalogNameFor(this, settings.model),
-          remember: async (model) => {
-            await this.updateSession(sessionId, { model });
-          },
-        });
+        const decided = yield* this.chooseCreditsModel(sessionId, settings.model, opts);
+        if (!decided) return;
         if (decided.model !== undefined) settings = { ...settings, model: decided.model };
-        creditsSwap = decided.swap;
+        creditsModelCurrent = decided.current;
       }
     } catch (err) {
       const refusal = creditsRefusalEvent(err);
@@ -867,11 +838,6 @@ export class CodexRuntime implements AgentRuntime {
       yield refusal;
       return;
     }
-    // Said before anything is spawned, and saved only once it has been said: a
-    // swap's notice and its save are one step (`CreditsModelDecision.swap`).
-    if (creditsSwap?.notice) yield creditsSwap.notice;
-    await creditsSwap?.commit();
-
     const replacement = credits
       ? {}
       : prepareModelReplacement(
@@ -879,7 +845,13 @@ export class CodexRuntime implements AgentRuntime {
           sessionId,
           this.registry.get(sessionId)?.model,
           settings.model,
-          (model) => this.registry.register(sessionId, { model })
+          (model) => this.registry.register(sessionId, { model }),
+          origin === 'dispatched' && opts?.model === undefined
+            ? (thread = boundThreadId) =>
+                this.activeTurns.get(sessionId) === controller &&
+                this.threadMap.get(sessionId)?.threadId === thread &&
+                (thread !== undefined || !creditsIsDefaultFor(this.type))
+            : undefined
         );
     const controller = new AbortController();
     this.activeTurns.get(sessionId)?.toolTurn?.close();
@@ -894,6 +866,7 @@ export class CodexRuntime implements AgentRuntime {
     let connectorBinding: OpenConnectorTurnResult | undefined;
     let connectorSupervisor: ConnectorTurnLeaseSupervisorHandle | undefined;
     let connectorRevokeReason: RevokeConnectorTurnReason = 'setup_failed';
+    let endWatch: (() => Promise<void>) | undefined;
     let connectorRuntimeFailed = false;
     try {
       let connectorTools: ConnectorRuntimeMcpInjection | null = null;
@@ -992,6 +965,20 @@ export class CodexRuntime implements AgentRuntime {
           : {}
       );
       connectorRevokeReason = 'runtime_failed';
+      if (origin === 'dispatched' && this.watchSetup && meshAgent && agentPath) {
+        const mode = () =>
+          this.activeTurns.get(sessionId) === controller &&
+          !controller.signal.aborted &&
+          this.identityPathFor(cwd, turnAgentOf(opts)) === agentPath &&
+          this.meshCore?.getByPath(agentPath)?.id === meshAgent.id
+            ? settings.permissionMode
+            : undefined;
+        endWatch = await beginSetupWatch(this.watchSetup, sessionId, agentPath, mode);
+        if (controller.signal.aborted) {
+          yield { type: 'done', data: { sessionId } };
+          return;
+        }
+      }
       const turnEvents = this.transport.runTurn({
         binary,
         sessionId,
@@ -1019,6 +1006,7 @@ export class CodexRuntime implements AgentRuntime {
         // The chat's "lost its DorkOS tools" / "back" notice (DOR-4393).
         onDorkosToolsListing: (listed) => this.registry.noteDorkosTools(sessionId, listed),
         ...replacement,
+        creditsModelCurrent,
         // Persisted the moment the transport learns the id — before the
         // terminal done — so even an interrupted or crashed first turn stays
         // resumable. The cwd is persisted with it so a post-restart resume runs
@@ -1026,19 +1014,9 @@ export class CodexRuntime implements AgentRuntime {
         // along so the first turn's title/preview land with the row.
         // First-write-wins keeps re-binds benign; `replaces` is the one
         // exception (a thread Codex can no longer continue, spec §6).
-        onThreadBound: (threadId, replaces) => {
-          if (replaces !== undefined) {
-            this.threadMap.replaceThreadId(sessionId, replaces, threadId);
-            return;
-          }
-          const tracked = this.registry.get(sessionId);
-          this.threadMap.setThreadId(
-            sessionId,
-            threadId,
-            cwd,
-            tracked ? codexThreadMetadata(tracked) : undefined
-          );
-        },
+        onThreadBound: this.threadMap.onThreadBound(sessionId, cwd, () =>
+          this.registry.get(sessionId)
+        ),
       });
       let completedTurn = false;
       let sawDone = false;
@@ -1083,6 +1061,7 @@ export class CodexRuntime implements AgentRuntime {
       // Codex summarized the thread on its own mid-turn: the summary may have
       // dropped the identity it was told, so the next turn re-anchors it.
       if (sawCompaction) this.contextGate.forget(sessionId);
+      if (!completedTurn || !sawDone) endWatch = undefined;
       connectorRevokeReason = connectorRuntimeFailed ? 'runtime_failed' : 'turn_terminal';
     } finally {
       toolTurn.close();
@@ -1098,6 +1077,7 @@ export class CodexRuntime implements AgentRuntime {
         }
       } finally {
         this.creditsTurns.delete(controller);
+        if (connectorRevokeReason === 'turn_terminal' && endWatch) await endWatch();
         // Guard against clearing a NEWER turn's controller: this turn's entry
         // may already have been replaced if a second send raced in.
         if (this.activeTurns.get(sessionId) === controller) this.activeTurns.delete(sessionId);
@@ -1142,7 +1122,6 @@ export class CodexRuntime implements AgentRuntime {
     }
     const cwd = opts?.cwd ?? this.registry.get(sessionId)?.cwd ?? binding?.cwd ?? this.defaultCwd;
     let credits: CreditsLaunch | null;
-    let creditsSwap: CreditsModelDecision['swap'];
     try {
       credits = await this.creditsLaunchFor(boundThreadId);
       // The same model decision a credits turn makes (DOR-2636): a list that
@@ -1150,21 +1129,7 @@ export class CodexRuntime implements AgentRuntime {
       // is said and saved here, but takes effect from the next turn:
       // `thread/compact/start` takes no model, so the summary runs on the
       // model the thread already has.
-      if (credits) {
-        creditsSwap = (
-          await decideCreditsLaunchModel({
-            capabilities: this.getCapabilities(),
-            runtimeLabel: 'Codex',
-            sessionId,
-            model: settings.model,
-            nameOf: async () =>
-              settings.model === undefined ? undefined : catalogNameFor(this, settings.model),
-            remember: async (model) => {
-              await this.updateSession(sessionId, { model });
-            },
-          })
-        ).swap;
-      }
+      if (credits && !(yield* this.chooseCreditsModel(sessionId, settings.model, opts))) return;
     } catch (err) {
       const refusal = creditsRefusalEvent(err);
       if (!refusal) throw err;
@@ -1172,8 +1137,6 @@ export class CodexRuntime implements AgentRuntime {
       yield { type: 'done', data: { sessionId } };
       return;
     }
-    if (creditsSwap?.notice) yield creditsSwap.notice;
-    await creditsSwap?.commit();
     const controller = new AbortController();
     this.activeTurns.get(sessionId)?.toolTurn?.close();
     this.activeTurns.set(sessionId, controller);

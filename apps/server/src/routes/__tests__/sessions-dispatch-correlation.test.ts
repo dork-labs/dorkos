@@ -77,7 +77,7 @@ import { currentDispatch, currentDispatchId } from '../../lib/dispatch-context.j
 import {
   recentDispatches,
   resetDispatchBuffers,
-} from '../../services/observability/dispatch-buffers.js';
+} from '../../services/telemetry/dispatch-buffers.js';
 
 const admission = new MainRequestAdmission();
 const testServer = listeningServer(composedListener(admission));

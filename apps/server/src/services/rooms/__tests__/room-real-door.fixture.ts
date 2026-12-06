@@ -1,3 +1,4 @@
+import { localTodoStarts } from '../../../startup/computers/todo-starts.js';
 /**
  * The production room runner over the REAL turn port, as startup wires it
  * (T10a, DOR-5221): the run record and its outbox, the space face's
@@ -128,6 +129,7 @@ export function useRealRoomTurnDoor(): RealDoor {
       worktrees: () => null,
     });
     const computer = createComputerTurnPort({
+      todoLaunch: localTodoStarts(world.db)?.todoLaunch,
       meshCore: () => ({
         getProjectPath: (id: string) => [ANA, BO].find((agent) => agent.id === id)?.home,
         listWithPaths: () =>

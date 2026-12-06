@@ -26,9 +26,9 @@ import {
 import { validateBoundary } from '../../lib/boundary.js';
 import { resolveWithinCwd } from '../../lib/file-route-guards.js';
 import { logger } from '../../lib/logger.js';
-import { readerFor } from '../audit/audit-capabilities.js';
-import { auditTrail } from '../audit/audit-trail.js';
-import { readableSessionIds } from '../audit/session-visibility.js';
+import { readerFor } from '../record/audit/audit-capabilities.js';
+import { auditTrail } from '../record/audit/audit-trail.js';
+import { readableSessionIds } from '../record/audit/session-visibility.js';
 import {
   CapabilityToolError,
   defineCapability,

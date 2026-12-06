@@ -28,7 +28,7 @@ import {
 import { MessageQueueStore, setMessageQueueStore } from '../../session/message-queue-store.js';
 import { disposeProjector } from '../../session/session-state-projector.js';
 import { dispatchSessionMessage } from '../../session/launch/launch-session.js';
-import { agentLaunchMaxLive, claimCappedLaunch } from '../../session/launch/launch-cap.js';
+import { agentLaunchMaxLive, reserveCappedLaunch } from '../../session/launch/launch-cap.js';
 import { createComputerTurnPort } from '../../session/turn-port/computer-turn-port.js';
 import { isAgentLaunchCapFull } from '../../session/turn-port/index.js';
 import {
@@ -186,12 +186,20 @@ afterEach(async () => {
 });
 
 describe('a beat at the launch cap', () => {
+  function holdSlots(count: number): void {
+    for (let i = 0; i < count; i++) {
+      const slot = reserveCappedLaunch({ sessionId: `fixture-slot-${i}` });
+      if (!slot) throw new Error('Expected another launch slot');
+      claimed.push(slot.cancel);
+    }
+  }
+
   it('waits for a slot rather than being refused, and starts when a running turn frees one', async () => {
     // Purpose: fails if a beat at the cap ended refused ("Too many chats were
     // running"), or waited for anything but a slot to free.
     runtime.withScenarios([longTurn, quick]);
     // Every slot but one is taken by others; Juno's beat takes the last.
-    for (let i = 1; i < agentLaunchMaxLive(); i++) claimed.push(claimCappedLaunch());
+    holdSlots(agentLaunchMaxLive() - 1);
     const first = beatLaunch(JUNO, beatChat(JUNO));
     await pass();
     expect(await first.launched).toMatchObject({ status: 'started' });
@@ -228,7 +236,7 @@ describe('a beat at the launch cap', () => {
   });
 
   it('takes back a beat still waiting when heartbeats stop, so it never starts late', async () => {
-    for (let i = 0; i < agentLaunchMaxLive(); i++) claimed.push(claimCappedLaunch());
+    holdSlots(agentLaunchMaxLive());
     const stopping = new AbortController();
     const beat = beatLaunch(JUNO, beatChat(JUNO), { signal: stopping.signal });
     await pass();

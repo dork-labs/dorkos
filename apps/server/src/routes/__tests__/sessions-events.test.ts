@@ -75,7 +75,7 @@ import { composedListener } from '../../http/__tests__/composed-listener.js';
 import {
   initSessionVisibility,
   resetSessionVisibility,
-} from '../../services/audit/session-visibility.js';
+} from '../../services/record/audit/session-visibility.js';
 import { STREAM_EPOCH } from '../../lib/stream-cursor.js';
 import { validateBoundary, validateBoundaryOrDorkHome } from '../../lib/boundary.js';
 

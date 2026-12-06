@@ -64,6 +64,15 @@ const UNKNOWN = check({
   note: 'could not reach github.com',
 });
 
+/** A newer version exists, but needs a newer DorkOS than this one (DOR-4254). */
+const HELD = check({
+  latestVersion: '0.99.0',
+  hasUpdate: false,
+  status: 'current',
+  needsDorkosVersion: '0.200.0',
+  note: '0.99.0 needs DorkOS 0.200.0 or newer, and this computer has 0.150.0. Update DorkOS to get it.',
+});
+
 /** Everything printed to stdout through console.log, one string. */
 function printed(spy: MockInstance<typeof console.log>): string {
   return spy.mock.calls.map((c) => String(c[0])).join('\n');
@@ -284,6 +293,30 @@ describe('runMarketplaceOutdated', () => {
     expect(logSpy).not.toHaveBeenCalled();
   });
 
+  it('says which update needs a newer DorkOS instead of calling everything up to date', async () => {
+    // Purpose: a held update is the one thing a person should hear about here
+    // (DOR-4254); "Everything is up to date" would hide it.
+    serverAnswers([HELD, CURRENT]);
+
+    const code = await runMarketplaceOutdated({ json: false });
+
+    expect(code).toBe(0);
+    const out = printed(logSpy);
+    expect(out).toContain('Needs a newer DorkOS:');
+    expect(out).toContain('0.99.0 needs DorkOS 0.200.0 or newer');
+    expect(out).not.toContain('Everything is up to date');
+    expect(out).toContain('1 needs a newer DorkOS. Everything else is up to date (1 checked).');
+  });
+
+  it('claims nothing else is up to date when the only package is held', async () => {
+    serverAnswers([HELD]);
+
+    await runMarketplaceOutdated({ json: false });
+
+    expect(printed(logSpy)).toContain('\n1 needs a newer DorkOS.');
+    expect(printed(logSpy)).not.toContain('up to date');
+  });
+
   it('exits 2 on a server error answer', async () => {
     fetchMock.mockResolvedValueOnce(
       mockResponse(403, {
@@ -333,7 +366,12 @@ describe('runMarketplaceOutdated', () => {
       const code = await runMarketplaceOutdated({ json: true });
 
       expect(code).toBe(1);
-      expect(written()).toEqual({ outdated: [stale], unknown: [UNKNOWN], linked: [LINKED] });
+      expect(written()).toEqual({
+        outdated: [stale],
+        unknown: [UNKNOWN],
+        linked: [LINKED],
+        needsNewerDorkos: [],
+      });
       expect(logSpy).not.toHaveBeenCalled();
     });
 
@@ -343,7 +381,14 @@ describe('runMarketplaceOutdated', () => {
       const code = await runMarketplaceOutdated({ json: true });
 
       expect(code).toBe(0);
-      expect(written()).toEqual({ outdated: [], unknown: [], linked: [] });
+      expect(written()).toEqual({ outdated: [], unknown: [], linked: [], needsNewerDorkos: [] });
+    });
+
+    it('lists an update held for a newer DorkOS, and still exits 0', async () => {
+      serverAnswers([HELD]);
+
+      expect(await runMarketplaceOutdated({ json: true })).toBe(0);
+      expect(written()).toMatchObject({ outdated: [], needsNewerDorkos: [HELD] });
     });
 
     it('uses the same exit codes as the human output', async () => {

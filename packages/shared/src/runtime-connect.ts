@@ -9,6 +9,17 @@
  */
 import type { ModelTier } from './schemas.js';
 
+import type { DoeInferenceConfig } from './config-schema.js';
+
+/** Save a key for the default setup or create a distinct named profile. */
+export type DoeKeyWriter = (
+  inference: DoeInferenceConfig,
+  secret: string,
+  profileId?: string
+) => Promise<{ ok: true; hasKey: boolean }>;
+
+export { isDoeProfileId } from './account-identity.js';
+
 // The reads the capability mount serves keep their schemas in their own module (DOR-4978).
 export type {
   DoeCreditsCatalog,

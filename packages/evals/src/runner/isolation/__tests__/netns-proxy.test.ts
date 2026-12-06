@@ -11,7 +11,7 @@
  * loudly at health-poll time rather than silently degrading; that path is covered
  * by hand against the real image, not here.
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import net from 'node:net';
 import { PassThrough } from 'node:stream';
 import {
@@ -183,6 +183,77 @@ describe('startNetnsProxy', () => {
     const proxy = await startNetnsProxy({ host: '127.0.0.1', port, containerId: 'c1', open });
     await proxy.close();
     await expect(proxy.close()).resolves.toBeUndefined();
+  });
+
+  it('counts a pending relay against the limit and closes it if it arrives after shutdown', async () => {
+    const port = await freePort();
+    let finishOpen!: (value: NetnsChannel) => void;
+    const pending = new Promise<NetnsChannel>((resolve) => {
+      finishOpen = resolve;
+    });
+    let noteOpening!: (value: AbortSignal) => void;
+    const opening = new Promise<AbortSignal>((resolve) => {
+      noteOpening = resolve;
+    });
+    const relay = {
+      stdin: new PassThrough(),
+      stdout: new PassThrough(),
+      stderr: new PassThrough(),
+      close: vi.fn(),
+    };
+    const open = vi.fn<OpenNetnsChannel>((_id, _port, signal) => {
+      noteOpening(signal);
+      return pending;
+    });
+    const proxy = await startNetnsProxy({
+      host: '127.0.0.1',
+      port,
+      containerId: 'c1',
+      maxConcurrent: 1,
+      open,
+    });
+    const first = net.connect(port, '127.0.0.1');
+    first.on('error', () => {});
+    try {
+      const signal = await opening;
+      const second = net.connect(port, '127.0.0.1');
+      second.on('error', () => {});
+      await new Promise<void>((resolve) => second.once('close', () => resolve()));
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(signal.aborted).toBe(false);
+      await proxy.close();
+      expect(signal.aborted).toBe(true);
+      finishOpen(relay);
+      await Promise.resolve();
+      expect(relay.close).toHaveBeenCalledTimes(1);
+    } finally {
+      first.destroy();
+      finishOpen(relay);
+      await proxy.close();
+    }
+  });
+
+  it('releases a connection whose asynchronous relay rejects', async () => {
+    const port = await freePort();
+    const echo = echoChannel('ok');
+    const open = vi.fn<OpenNetnsChannel>(echo.open);
+    open.mockRejectedValueOnce(new Error('fixture relay unavailable'));
+    const proxy = await startNetnsProxy({
+      host: '127.0.0.1',
+      port,
+      containerId: 'c1',
+      maxConcurrent: 1,
+      open,
+    });
+    try {
+      const first = net.connect(port, '127.0.0.1');
+      first.on('error', () => {});
+      await new Promise<void>((resolve) => first.once('close', () => resolve()));
+      expect(await roundTrip(port, 'ping')).toBe('ok');
+      expect(open).toHaveBeenCalledTimes(2);
+    } finally {
+      await proxy.close();
+    }
   });
 
   it('still delivers the response when the client HALF-CLOSES after its request', async () => {

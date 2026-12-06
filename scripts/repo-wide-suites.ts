@@ -34,6 +34,7 @@ export const REPO_WIDE_SUITES = [
   '__tests__/browser-proof-page.test.ts',
   '__tests__/browser-turbo-build-cache.test.ts',
   '__tests__/build-cache-workflow.test.ts',
+  '__tests__/build-stamp.test.ts',
   // Reads docs/api/openapi.json with docs/api/openapi-internal.json, the route
   // census and the server's hand-written OpenAPI registry (DOR-4996).
   '__tests__/check-api-lint.test.ts',
@@ -173,6 +174,7 @@ export const HERMETIC_SUITES = [
   '__tests__/harness-smoke-oracles.test.ts',
   '__tests__/harness-smoke-user-tier-oracle.test.ts',
   '__tests__/harness-smoke-user-tier.test.ts',
+  '__tests__/harness-smoke-windows.test.ts',
   '__tests__/harness-smoke.test.ts',
   '__tests__/heavy-turbo-slot.test.ts',
   '__tests__/knip-ratchet.test.ts',
@@ -196,6 +198,7 @@ export const HERMETIC_SUITES = [
   '__tests__/verify-proof.test.ts',
   '__tests__/verify-scripts-build.test.ts',
   '__tests__/vitest-flake-reporter.test.ts',
+  '__tests__/worktree-janitor-pr-lookup.test.ts',
   '__tests__/worktree-janitor-volumes.test.ts',
   'agent-computer/__tests__/runtime-readiness.test.ts',
   'q3-contention/__tests__/canary.test.ts',

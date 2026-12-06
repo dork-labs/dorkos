@@ -18,6 +18,8 @@ export const QUEUE_NOTE_TEXT = 'composed while the agent was responding to the p
  * (the formatting that moved out of the old `buildGitBlock`).
  */
 export function formatGitStatus(data: GitStatusData): string {
+  // The assembler adds no entry for a non-repo folder (DOR-5656), but the type
+  // still allows `isRepo: false`, and a hand-built entry must not read as a repo.
   if (!data.isRepo) return 'Is git repo: false';
 
   const lines: string[] = [
@@ -59,7 +61,6 @@ export function formatEnv(data: EnvData): string {
     `Platform: ${data.platform}`,
     `OS Version: ${data.osVersion}`,
     `Node.js: ${data.nodeVersion}`,
-    `Hostname: ${data.hostname}`,
   ].join('\n');
 }
 

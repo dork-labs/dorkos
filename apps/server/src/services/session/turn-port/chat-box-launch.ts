@@ -43,7 +43,7 @@ export interface ChatBoxLaunch {
   /** The request fields only the chat box sets. */
   request: Pick<
     DispatchSessionMessageOpts['request'],
-    'disposition' | 'context' | 'workspaceKey' | 'workspaceProvider' | 'packageCommand'
+    'create' | 'disposition' | 'context' | 'workspaceKey' | 'workspaceProvider' | 'packageCommand'
   >;
   /** Who asked for a new workspace, and the person's chat source. */
   launch: Pick<DispatchSessionMessageOpts, 'workspaceCaller' | 'chatBirthSource'>;
@@ -76,6 +76,9 @@ export function chatBoxLaunchOf(request: TurnStartRequest): ChatBoxLaunch | unde
   if (box.workspace?.caller.trusted === true && !person) {
     throw new Error('Only a person’s own message makes a workspace without asking');
   }
+  if (box.create && (!person || request.launcher?.kind !== 'person')) {
+    throw new Error("Only a person's own message carries their first chat choice");
+  }
   if (box.personSource !== undefined && !person) {
     throw new Error('Only a person’s own message carries their chat’s source');
   }
@@ -87,6 +90,7 @@ export function chatBoxLaunchOf(request: TurnStartRequest): ChatBoxLaunch | unde
     clientId: box.window,
     ...(box.messageId !== undefined ? { messageId: box.messageId } : {}),
     request: {
+      ...(box.create && { create: true }),
       ...(box.disposition !== undefined ? { disposition: box.disposition } : {}),
       ...(box.clientContext !== undefined
         ? { context: ClientContextSchema.parse(JSON.parse(box.clientContext)) }

@@ -270,7 +270,7 @@ gates:
   # --- review-redispatch.yml ---
   - id: wf.review-redispatch.redispatch
     source: .github/workflows/review-redispatch.yml
-    purpose: Never gates a merge. On every CLI Smoke Test finish on main (a tick after each push) and a 10-minute cron backstop, re-requests a lost automated review (re-review label) on PRs whose review check is red, up to the ladder in should-redispatch-review.sh, so pr-gates is not left waiting (DOR-5124; was merge-tail's second duty).
+    purpose: Never gates a merge. On every CLI Smoke Test finish on main (a tick after each push) and a 10-minute cron backstop, re-requests a failed automated review (re-review label), even if a skipped check hides that failure, using the retry ladder in should-redispatch-review.sh, so pr-gates is not left waiting (DOR-5124; was merge-tail's second duty).
 
   # --- release-publish.yml ---
   - id: wf.release-publish.prove
@@ -311,6 +311,9 @@ gates:
   - id: wf.required-workflows-on-label.rerun
     source: .github/workflows/required-workflows-on-label.yml
     purpose: Never gates a merge. Owned by ci-steward. When hold, requeue-ok or security-reviewed is added or removed, re-runs the latest completed run of each required workflow (org ruleset 28474099's fixed ids) on the pull request's head, since the ruleset's copies do not run on label events.
+  - id: wf.required-workflows-on-label-pr.rerun
+    source: .github/workflows/required-workflows-on-label-pr.yml
+    purpose: Never gates a merge. Owned by ci-steward. Fallback twin of wf.required-workflows-on-label.rerun on pull_request (ledger 261206-020000), while every pull_request_target workflow ends in startup_failure; same labels, same fixed ids, same re-run. Removed once the original starts again.
   - id: wf.security-verdict.security-verdict
     source: .github/workflows/security-verdict.yml
     purpose: After each Claude review run, posts a security-verdict commit status that is success only when the review's Security lens posted a pass for that exact head (DOR-5099), then re-runs that head's finished, unpassed pr-gates runs after a pass (DOR-5119).
@@ -536,6 +539,14 @@ gates:
   - id: wf.windows-custody-witness.cli-exit
     source: .github/workflows/windows-custody-witness.yml
     purpose: Installs the same CLI package on both native Windows architectures and observes the managed child after its parent exits.
+
+  # --- windows-ordinary-smoke-witness.yml ---
+  - id: wf.windows-ordinary-smoke-witness.producer
+    source: .github/workflows/windows-ordinary-smoke-witness.yml
+    purpose: Produces the exact guardian and inert project probe pairs for a separately selected same-repository draft.
+  - id: wf.windows-ordinary-smoke-witness.native
+    source: .github/workflows/windows-ordinary-smoke-witness.yml
+    purpose: Records project smoke completion and missing-preparation refusal on native Windows x64 and ARM64.
 
   # --- .claude/settings.json ---
   - id: claude.PreToolUse.file-guard

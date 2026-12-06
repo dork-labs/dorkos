@@ -7,6 +7,7 @@
  *
  * @module startup/server-refs
  */
+import type { PreparedStartOwner } from '../services/conversations/chat-messages/spin-off/prepared-start-owner.js';
 import type { ClaudeCodeRuntime } from '../services/runtimes/claude-code/claude-code-runtime.js';
 import type { DoeRuntime } from '../services/runtimes/doe/index.js';
 import type { CreditsRelay } from '../services/core/cloud/credits-relay.js';
@@ -177,6 +178,7 @@ export interface ServerRefs {
   // (they run per request, after boot has assigned it) — assigned once, but after
   // those closures are defined, so it cannot be a `const` initialized in place.
   capabilityRegistry: CapabilityRegistry | undefined;
+  preparedStarts?: PreparedStartOwner;
   /** Set during `start()` and read by more than one startup step. */
   relayChannelDeps: RelayChannelDeps | undefined;
   // The managed checkouts' owners, read by the home resolver (§3.1 source 3).

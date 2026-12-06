@@ -66,6 +66,21 @@
  *
  * COVERAGE THIS DOES NOT HAVE (stated plainly, on purpose)
  *
+ * ACCEPTED TEXT-ONLY LIMITS (Security's PASS on #4440; defense in depth). The
+ * real boundary is ruleset 19893973, with no bypass, and the merge queue; this
+ * hook is the paved road in front of it. Two holes are known and accepted:
+ *   - a script prepared in an EARLIER Bash call that reads stdin
+ *     (`bash m.sh <<'EOF'` with a guarded merge command in the body): this hook sees one
+ *     command line, never the file written by a previous call;
+ *   - a same-line write run under a different spelling than this hook can
+ *     resolve. Paths the line writes (`>`, `tee`) and later runs (`bash <file>`,
+ *     `sh`, `source`) ARE compared after resolving each against the tracked
+ *     folder (the payload cwd plus every `cd` before that point), so
+ *     `cat > /tmp/m.sh …; cd /tmp && bash m.sh` is caught. A `cd` it cannot
+ *     resolve (a variable, `-`, a subshell) falls back to comparing file names;
+ *     anything past that (a symlink, a path built in a variable) walks past.
+ *
+ *
  * This is the paved road, not the fence. Every agent here runs as the admin
  * account, and anything that does not show the command text to this hook
  * walks past it:
@@ -109,6 +124,9 @@ import {
   tokenize,
   stripCommandPrefixes,
   readWrappedCommand,
+  segmentCwds,
+  writtenFiles,
+  wasWritten,
 } from './lib/shell-command.mjs';
 
 const { basename } = path;
@@ -232,9 +250,6 @@ const SHELL_FLAGS_WITH_VALUE = new Set(['-o', '+o', '-O', '+O', '--rcfile', '--i
 /** A redirection written apart from its target: `<`, `<<`, `<<-`, `>`, `2>>`, `>|`, `&>`. */
 const BARE_REDIRECTION = /^(\d*[<>]+[-|&]?|&>>?)$/;
 
-/** A redirection that writes, with its target attached: `>f`, `2>>f`, `>|f`, `&>f` (not `>&2`). */
-const ATTACHED_WRITE = /^(?:\d*>>?\|?|&>>?)([^&].*)$/;
-
 /** A "script file" that is really stdin: `bash /dev/stdin <<EOF` runs the body. */
 const STDIN_DEVICE = /^\/dev\/(stdin|fd\/\d+)$|^\/proc\/self\/fd\/\d+$/;
 
@@ -245,7 +260,7 @@ const STDIN_DEVICE = /^\/dev\/(stdin|fd\/\d+)$|^\/proc\/self\/fd\/\d+$/;
  * @param {number} depth - Current unwrapping depth.
  * @returns {string | null} A refusal message, or null to allow.
  */
-function inspectTokens(tokens, depth) {
+function inspectTokens(tokens, depth, cwd = process.cwd()) {
   if (tokens.length === 0) return null;
   const name = basename(tokens[0]);
 
@@ -254,12 +269,12 @@ function inspectTokens(tokens, depth) {
   // read it the way a runner is read.
   if (RUNNERS.has(name) || /^-|=/.test(tokens[0])) {
     for (let k = 1; k < tokens.length; k++) {
-      const refusal = inspectTokens(tokens.slice(k), depth);
+      const refusal = inspectTokens(tokens.slice(k), depth, cwd);
       if (refusal) return refusal;
       // A single argument holding a whole command line (`ssh host 'gh ...'`,
       // `watch 'gh ...'`) is run by the runner, so read it as one.
       if (depth < 2 && /\s/.test(tokens[k])) {
-        const nested = inspectCommand(tokens[k], depth + 1, true);
+        const nested = inspectCommand(tokens[k], depth + 1, true, cwd);
         if (nested) return nested;
       }
     }
@@ -354,37 +369,14 @@ function checkApi(args) {
  * @param {number} depth - Current unwrapping depth.
  * @returns {string | null} A refusal message, or null to allow.
  */
-function inspectSegment(segment, depth) {
+function inspectSegment(segment, depth, cwd = process.cwd()) {
   const tokens = stripCommandPrefixes(tokenize(segment));
   if (tokens.length === 0) return null;
 
   const wrapped = readWrappedCommand(segment);
-  if (wrapped !== null) return depth < 2 ? inspectCommand(wrapped, depth + 1, true) : null;
+  if (wrapped !== null) return depth < 2 ? inspectCommand(wrapped, depth + 1, true, cwd) : null;
 
-  return inspectTokens(tokens, depth);
-}
-
-/**
- * The files a line writes through a redirection (`> f`, `>>f`, `&> f`) or
- * `tee`, so `bash f` on the same line counts as running text from the line.
- *
- * @param {string[]} segments - The line's command segments.
- * @returns {Set<string>} Normalized paths the line writes.
- */
-function writtenFiles(segments) {
-  const written = new Set();
-  for (const segment of segments) {
-    const tokens = tokenize(segment);
-    const tee = tokens.findIndex((token) => basename(token) === 'tee');
-    tokens.forEach((token, index) => {
-      let target = /^(\d*>>?\|?|&>>?)$/.test(token)
-        ? tokens[index + 1]
-        : (ATTACHED_WRITE.exec(token)?.[1] ?? null);
-      if (tee !== -1 && index > tee && !token.startsWith('-')) target = token;
-      if (target) written.add(path.normalize(target));
-    });
-  }
-  return written;
+  return inspectTokens(tokens, depth, cwd);
 }
 
 /**
@@ -408,9 +400,11 @@ function writtenFiles(segments) {
  *
  * @param {string} segment - One command segment.
  * @param {Set<string>} [written] - Files the line writes (`writtenFiles`).
+ * @param {string | null} [cwd] - The folder this segment runs in (null: unknown).
+ * @param {string | null} [cwd] - The folder this segment runs in (null: unknown).
  * @returns {boolean} True when the segment runs text through a shell.
  */
-function feedsAShell(segment, written = new Set()) {
+function feedsAShell(segment, written = new Set(), cwd = process.cwd()) {
   const tokens = tokenize(segment);
   return tokens.some((token, index) => {
     const name = basename(token);
@@ -426,7 +420,7 @@ function feedsAShell(segment, written = new Set()) {
         continue;
       }
       if (/^[-+]/.test(arg) || /^(\d*[<>]|&>)/.test(arg)) continue;
-      return STDIN_DEVICE.test(arg) || written.has(path.normalize(arg));
+      return STDIN_DEVICE.test(arg) || wasWritten(written, arg, cwd);
     }
     return true;
   });
@@ -436,11 +430,13 @@ function feedsAShell(segment, written = new Set()) {
  * Whether any segment of a line hands text to a shell (`feedsAShell`).
  *
  * @param {string[]} segments - The line's command segments.
+ * @param {string} [cwd] - The folder the line starts in (the payload's cwd).
  * @returns {boolean} True when the line runs text through a shell.
  */
-function lineFeedsAShell(segments) {
-  const written = writtenFiles(segments);
-  return segments.some((segment) => feedsAShell(segment, written));
+function lineFeedsAShell(segments, cwd = process.cwd()) {
+  const written = writtenFiles(segments, cwd);
+  const cwds = segmentCwds(segments, cwd);
+  return segments.some((segment, index) => feedsAShell(segment, written, cwds[index]));
 }
 
 /** Shell operators that end one command, longest first. */
@@ -476,7 +472,7 @@ const SEGMENT_OPERATORS = ['&&', '||', '|&', ';', '|', '&', '\n'];
  *   heredoc body may be read as data.
  * @returns {string[]} Non-empty, trimmed command segments.
  */
-function commandSegments(command, strict) {
+function commandSegments(command, strict, cwd = process.cwd()) {
   if (strict) return splitSegments(command);
   const masked = maskUnexpandedText(command);
   if (masked === null) return splitSegments(command);
@@ -510,7 +506,7 @@ function commandSegments(command, strict) {
     }
   }
   keep(start, masked.length);
-  return lineFeedsAShell(segments) ? splitSegments(command) : segments;
+  return lineFeedsAShell(segments, cwd) ? splitSegments(command) : segments;
 }
 
 /**
@@ -523,12 +519,12 @@ function commandSegments(command, strict) {
  *   commands too: `eval "$(cat <<'EOF' ... EOF)"` runs its body.
  * @returns {string | null} The first refusal message found, or null to allow.
  */
-function inspectCommand(command, depth = 0, strict = false) {
+function inspectCommand(command, depth = 0, strict = false, cwd = process.cwd()) {
   if (!command) return null;
 
-  const segments = commandSegments(command, strict);
+  const segments = commandSegments(command, strict, cwd);
   for (const segment of segments) {
-    const refusal = inspectSegment(segment, depth);
+    const refusal = inspectSegment(segment, depth, cwd);
     if (refusal) return refusal;
   }
 
@@ -536,11 +532,11 @@ function inspectCommand(command, depth = 0, strict = false) {
   // a segment feeds a shell, every argument that holds a whole command line is
   // read as one. Lines with no shell receiver never take this path, so a
   // commit message or PR body naming an admin merge stays allowed.
-  if (depth < 2 && lineFeedsAShell(segments)) {
+  if (depth < 2 && lineFeedsAShell(segments, cwd)) {
     for (const segment of segments) {
       for (const token of tokenize(segment)) {
         if (!/\s/.test(token)) continue;
-        const refusal = inspectCommand(token, depth + 1, true);
+        const refusal = inspectCommand(token, depth + 1, true, cwd);
         if (refusal) return refusal;
       }
     }
@@ -548,7 +544,7 @@ function inspectCommand(command, depth = 0, strict = false) {
 
   if (depth < 2) {
     for (const body of extractSubstitutions(command)) {
-      const refusal = inspectCommand(body, depth + 1, strict);
+      const refusal = inspectCommand(body, depth + 1, strict, cwd);
       if (refusal) return refusal;
     }
   }
@@ -581,7 +577,12 @@ async function main() {
     const payload = JSON.parse(input);
     if (payload.tool_name !== 'Bash') process.exit(0);
 
-    const refusal = inspectCommand(payload.tool_input?.command);
+    const refusal = inspectCommand(
+      payload.tool_input?.command,
+      0,
+      false,
+      typeof payload.cwd === 'string' && payload.cwd ? payload.cwd : process.cwd()
+    );
     if (refusal) {
       console.error(refusal);
       process.exit(2);

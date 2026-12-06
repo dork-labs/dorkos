@@ -13,7 +13,7 @@
  *
  * @module services/connectors/access/access-change-events
  */
-import { recordAudit } from '../../audit/audit-trail.js';
+import { recordAudit } from '../../record/audit/audit-trail.js';
 import { notify } from '../../notifications/notification-service.js';
 import {
   everyAgentActivityLink,

@@ -14,6 +14,7 @@ import {
   clearSessionRouteContext,
   findCachedSessionRow,
   findListHoldingSession,
+  readPendingSessionStart,
   sessionDetailQueryOptions,
 } from '@/layers/entities/session';
 import { toast } from 'sonner';
@@ -125,9 +126,15 @@ export async function sessionRouteLoader({
     } else {
       // Existing-session lookup errors are real errors. A missing ID cannot launch
       // a new conversation or choose a different runtime on someone's behalf.
-      const session = await context.transport
-        .getSession(deps.session, cwd)
-        .catch((error: unknown) => openAgentInstead(context, deps.session!, error, preload));
+      let session: Session;
+      try {
+        session = await context.transport.getSession(deps.session, cwd);
+      } catch (error) {
+        signal?.throwIfAborted();
+        const pendingStart = readPendingSessionStart(deps.session, error);
+        if (pendingStart) return { pendingStart };
+        return openAgentInstead(context, deps.session, error, preload);
+      }
       if (!session) throw new Error('This chat isn’t available.');
       confirmedMissing.delete(deps.session);
       if (session.cwd) {

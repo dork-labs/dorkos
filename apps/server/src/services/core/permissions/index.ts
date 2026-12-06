@@ -11,7 +11,7 @@ import type { AgentPermissions } from '@dorkos/shared/permissions';
 import { agentModeListedActions } from '../../tasks/agent-mode/agent-mode-actions.js';
 import type { CapabilityRegistry } from '../capabilities/index.js';
 import type { ConfigManager } from '../config-manager.js';
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 import type { PermissionObserver } from './permission-observer.js';
 import type { ArrivalRecord } from './arrival-record.js';
 import {

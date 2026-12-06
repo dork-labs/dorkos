@@ -70,8 +70,9 @@ import {
   refuseAgentChange,
   rowToSettings,
   readSessionSettings,
+  readSettingsRow,
   pickSettings,
-  captureCodexModel,
+  captureRuntimeModel,
   keptPermissionMode,
   type SettingsUpdate,
 } from './runtime-seam/session-metadata-columns.js';
@@ -700,27 +701,23 @@ export class RuntimeRegistry {
    */
   storedPermissionModeOf(sessionId: string): string | null {
     const db = this.requireDb('storedPermissionModeOf');
-    const row = db
-      .select({ permissionMode: sessionMetadata.permissionMode })
-      .from(sessionMetadata)
-      .where(eq(sessionMetadata.sessionId, sessionId))
-      .get();
+    const row = readSettingsRow(db, sessionId);
     return row?.permissionMode ?? null;
   }
 
-  /**
-   * Read a session's persisted settings, or null when no row exists. NULL
-   * columns are omitted from the result (not surfaced as explicit values).
-   *
-   * @param sessionId - Session identifier
-   */
+  /** Read persisted settings without NULL fields, or null if no row exists. */
   async getSessionSettings(sessionId: string): Promise<SessionSettings | null> {
     return readSessionSettings(this.requireDb('getSessionSettings'), sessionId);
   }
 
   /** Capture the current Codex model for a conditional replacement after discovery. */
   captureCodexModel(sessionId: string) {
-    return captureCodexModel(this.requireDb('captureCodexModel'), sessionId);
+    return captureRuntimeModel(this.requireDb('captureCodexModel'), sessionId, 'codex');
+  }
+
+  /** Capture the named runtime's saved model before its launch decision. */
+  captureRuntimeModel(sessionId: string, runtime: 'opencode' | 'claude-code') {
+    return captureRuntimeModel(this.requireDb('captureRuntimeModel'), sessionId, runtime);
   }
 
   /**

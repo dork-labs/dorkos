@@ -22,7 +22,7 @@ import { requireConfirmation } from './declarations/confirm-first.js';
 import { SPACE_NOT_FOUND, spaceInCall } from './context/request-facts.js';
 import type { SpaceInCall } from '@dorkos/shared/permissions';
 import { assertHttpSurface } from './input-projection.js';
-import { recordAudit, runAsAgent } from '../../audit/audit-trail.js';
+import { recordAudit, runAsAgent } from '../../record/audit/audit-trail.js';
 import {
   EXTENSION_TOOL_UNAVAILABLE_CODE,
   EXTENSION_TOOL_UNAVAILABLE_MESSAGE,

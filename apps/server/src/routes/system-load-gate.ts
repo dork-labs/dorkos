@@ -31,7 +31,7 @@ import { honoRequestFacts } from '../http/request-facts.js';
 import { classifyRequest } from '../lib/request-classifier.js';
 import { problem } from '@dorkos/http-kit';
 import { currentServerRole } from '../lib/server-role.js';
-import { recordAudit, type RecordAuditInput } from '../services/audit/audit-trail.js';
+import { recordAudit, type RecordAuditInput } from '../services/record/audit/audit-trail.js';
 import type { JobActionResult } from '../services/core/load-gate/job-actions.js';
 import type { LoadGate } from '../services/core/load-gate/load-gate.js';
 import { machineLoadGate } from '../services/core/load-gate/machine-load-gate.js';

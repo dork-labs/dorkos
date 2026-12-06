@@ -16,7 +16,7 @@ import {
   resetSigninEpisodes,
   setRuntimeSigninSink,
   setSigninRecheck,
-} from '../../observability/index.js';
+} from '../../telemetry/index.js';
 import { watchRuntimeSigninFailures } from '../emitters/runtime-signin.js';
 
 const ACCOUNT = '/home/dev/.claude-work';

@@ -42,6 +42,7 @@ import {
 } from '../../capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../../capabilities/registry.js';
 import type { ConnectorRuntimePrincipalPort } from '../../connections-lease/index.js';
+import { preparationOf, SPIN_OFF_ID } from './prepare-spin-off.js';
 import { coreReachOf } from './core-tool-reach.js';
 
 declare module '../../capabilities/capability-definition.js' {
@@ -163,7 +164,7 @@ export const chatStartSpinOffToolsDomain: CapabilityDomain = {
   name: 'chat',
   capabilities: [
     defineCapability({
-      id: 'chat.start_spin_off',
+      id: SPIN_OFF_ID,
       gateActionId: 'session_start',
       title: 'Start a spin-off chat',
       description: START_SPIN_OFF_DESCRIPTION,
@@ -195,7 +196,12 @@ export const chatStartSpinOffToolsDomain: CapabilityDomain = {
         }
         try {
           const caller = (await nativeCaller(deps, context)) ?? callerOf(context);
-          return unwrapMcpEnvelope(await reach.startSpinOff(tools, input, () => caller));
+          const preparation = preparationOf(context, input);
+          return unwrapMcpEnvelope(
+            await reach.startSpinOff(tools, input, () =>
+              preparation && caller ? { ...caller, preparation } : caller
+            )
+          );
         } catch (err) {
           if (!(err instanceof RuntimeToolContextUnavailableError)) throw err;
           throw new CapabilityToolError({

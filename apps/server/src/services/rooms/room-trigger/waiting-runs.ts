@@ -23,7 +23,7 @@ import type { Room, RoomEntry } from '@dorkos/shared/room-schemas';
 import type { HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
 import type { StartTurnInput } from '@dorkos/shared/turn-port';
 import { logError, logger } from '../../../lib/logger.js';
-import { logRefusal } from '../../observability/refusals.js';
+import { logRefusal } from '../../telemetry/refusals.js';
 import type { BuiltTurn, RoomHold, RoomTrigger, TurnRun, WordSource } from '../../runs/index.js';
 
 /** The computer face's answer to a built turn, as the space face passes it on. */

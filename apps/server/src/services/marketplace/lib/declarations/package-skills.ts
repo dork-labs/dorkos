@@ -24,8 +24,9 @@
  *
  * @module services/marketplace/lib/declarations/package-skills
  */
-import { lstat, readdir } from 'node:fs/promises';
-import { basename, dirname, join, normalize, posix } from 'node:path';
+import { lstat, readdir, realpath } from 'node:fs/promises';
+import { basename, dirname, join, normalize, posix, resolve } from 'node:path';
+import { isWithinDirectory } from '@dorkos/shared/paths';
 import { parseFrontmatter } from '@dorkos/skills/frontmatter';
 import type { PreviewSkillCommand, PreviewSkillTools } from '../../types.js';
 import { findSkillShellCommands, usesTypedArguments } from '@dorkos/skills/shell-commands';
@@ -45,8 +46,28 @@ export interface PackageSkills extends PackageHooks {
 const MAX_DEPTH = 4;
 
 /**
+ * Whether a package-relative directory is inside the package, by its spelling
+ * and, once it exists, by where its links lead (DOR-2642). plugin.json names
+ * these folders, so a `skills: "../.."` must never be walked.
+ *
+ * @param packagePath - Absolute path to the package.
+ * @param rel - The package-relative directory.
+ */
+async function insidePackage(packagePath: string, rel: string): Promise<boolean> {
+  const target = resolve(packagePath, rel);
+  if (!isWithinDirectory(target, resolve(packagePath))) return false;
+  try {
+    const [real, realRoot] = await Promise.all([realpath(target), realpath(packagePath)]);
+    return isWithinDirectory(real, realRoot);
+  } catch {
+    // Absent, so there is nothing to walk; `filesUnder` finds the same.
+    return true;
+  }
+}
+
+/**
  * Every file under a package-relative directory that `keep` accepts, never
- * following a link and never leaving the directory.
+ * following a link and never leaving the directory or the package.
  *
  * @param packagePath - Absolute path to the staged package.
  * @param dir - The package-relative directory.
@@ -80,7 +101,9 @@ async function filesUnder(
       else if (keep(entry.name)) found.push(child);
     }
   }
-  await visit(normalize(dir).split('\\').join('/'), 0);
+  const start = normalize(dir).split('\\').join('/');
+  if (!(await insidePackage(packagePath, start))) return [];
+  await visit(start, 0);
   return found.sort();
 }
 
@@ -106,7 +129,10 @@ async function skillFilesOf(
   const files = new Set<string>();
   const add = (paths: string[]) => paths.forEach((p) => files.add(p));
   const fromPath = async (path: string, keep: (name: string) => boolean) => {
-    if (path.endsWith('.md')) add([normalize(path).split('\\').join('/')]);
+    const declared = normalize(path).split('\\').join('/');
+    // A file, or a folder outside the package, is listed as declared: reading
+    // it reports it unreadable, so the package can't be approved (DOR-2642).
+    if (path.endsWith('.md') || !(await insidePackage(packagePath, declared))) add([declared]);
     else add(await filesUnder(packagePath, path, keep));
   };
 

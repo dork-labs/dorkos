@@ -8,9 +8,9 @@ import type { BrowserType, ChromiumBrowser } from 'playwright-core';
 import type { BrowserRuntimeDescriptor } from '../runtime-descriptor.js';
 import { BrowserLifecycleError } from '../lifecycle/errors.js';
 
-// Frozen offline public playwright-core 1.65.0-alpha-2026-10-30: all 116 package files, sorted relative path + SHA-256.
+// Frozen offline public playwright-core 1.65.2: all 116 package files, sorted relative path + SHA-256.
 const PUBLIC_DISTRIBUTION_SHA256 =
-  'e88b7d6034b38fe0929052e012868755207a931b6348507c477afbc6dd430822';
+  '5a4b3aa75b6a87746ab693de9b064e14e22885a432a11e37871b740945d80a34';
 
 // An ambiguous close retains the actual original and blocks subsequent admission.
 // Neither a numeric descriptor nor a new open can discharge this original duty.

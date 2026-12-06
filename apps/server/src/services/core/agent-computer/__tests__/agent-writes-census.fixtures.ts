@@ -156,6 +156,18 @@ export const LOCAL_COMPUTER_REFUSED: RefusedGroup = [
   ],
 ];
 
+/** Prepared chat control is available only on a personal computer. */
+const PREPARED_CHAT_CONTROLS_REFUSED: RefusedGroup = [
+  'a prepared chat starts only on the personal computer that owns its lease',
+  [
+    'ALL /api/runtime-control/starts/*',
+    'POST /api/runtime-control/starts',
+    'POST /api/runtime-control/starts/:leaseId/cancellations',
+    'POST /api/runtime-control/starts/:leaseId/releases',
+    'POST /api/runtime-control/starts/:leaseId/status',
+  ],
+];
+
 /** The groups above, in the census's refused list. */
 export const MOVED_REFUSED: readonly RefusedGroup[] = [
   CONNECTIONS_REFUSED,
@@ -165,4 +177,5 @@ export const MOVED_REFUSED: readonly RefusedGroup[] = [
   SPACE_COMPUTERS_REFUSED,
   MAC_HOME_PATHS_REFUSED,
   LOCAL_COMPUTER_REFUSED,
+  PREPARED_CHAT_CONTROLS_REFUSED,
 ];
