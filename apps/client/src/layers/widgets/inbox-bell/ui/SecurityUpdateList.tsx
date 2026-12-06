@@ -14,8 +14,6 @@ import type { SecurityUpdateNotice } from '@dorkos/shared/marketplace-schemas';
 import { useSkipSecurityUpdate } from '@/layers/entities/marketplace';
 import { InboxDecisionRow } from '@/layers/features/inbox';
 import { Button } from '@/layers/shared/ui';
-import { appRoutes } from '@/layers/shared/lib';
-import { useSafeNavigate } from '@/layers/shared/model';
 import {
   securityUpdateMeta,
   securityUpdateSummary,
@@ -26,8 +24,11 @@ import {
 export interface SecurityUpdateListProps {
   /** Security fixes still owed a card. */
   updates: readonly SecurityUpdateNotice[];
-  /** Called before leaving for Marketplace, so the Inbox can close. */
-  onNavigate?: () => void;
+  /**
+   * Update… : open the Installed view's own confirm for this installation
+   * (the Inbox closes, then goes to Marketplace with its `update` link).
+   */
+  onUpdate: (installPath: string | undefined) => void;
 }
 
 /** The marketplace's summary line, or `undefined` when no fix carries one. */
@@ -103,8 +104,7 @@ function SkipConfirm({
 }
 
 /** The Inbox's security-fix rows, or nothing when none is owed a card. */
-export function SecurityUpdateList({ updates, onNavigate }: SecurityUpdateListProps) {
-  const navigate = useSafeNavigate();
+export function SecurityUpdateList({ updates, onUpdate }: SecurityUpdateListProps) {
   const skip = useSkipSecurityUpdate();
   const [confirming, setConfirming] = useState<string | null>(null);
   if (updates.length === 0) return null;
@@ -146,17 +146,7 @@ export function SecurityUpdateList({ updates, onNavigate }: SecurityUpdateListPr
               words: true,
               approveLabel: 'Update…',
               rejectLabel: 'Skip this version',
-              onApprove: () => {
-                if (!navigate) return;
-                onNavigate?.();
-                void navigate({
-                  ...appRoutes.marketplace(),
-                  search: {
-                    view: 'installed',
-                    ...(update.installPath && { update: update.installPath }),
-                  },
-                });
-              },
+              onApprove: () => onUpdate(update.installPath),
               onReject: () => setConfirming(key),
             }}
           />

@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import { agentWorkTransportMocks } from './mock-work-queue.js';
 import { roomFileTransportMocks } from './mock-room-files.js';
 import { directChatTransportMocks } from './mock-direct-chats.js';
+import { marketplaceAttentionTransportMocks } from './mock-marketplace-attention.js';
 import { backgroundTaskTransportMocks } from './mock-background-tasks.js';
 import { remoteCommunityTransportMocks } from './mock-remote-community.js';
 import { communityConnectionTransportMocks } from './mock-community-connections.js';
@@ -1135,15 +1136,10 @@ export function createMockTransport(overrides: Partial<Transport> = {}): Transpo
     uninstallMarketplacePackage: vi.fn(),
     checkMarketplaceUpdates: vi.fn().mockResolvedValue({ checks: [] }),
     applyMarketplaceUpdates: vi.fn(),
-    reviewHeldBackPackage: vi.fn().mockResolvedValue(undefined),
+    ...marketplaceAttentionTransportMocks(),
     listInstalledPackages: vi.fn().mockResolvedValue([]),
     checkPackageFiles: vi.fn(),
     keepPackageFiles: vi.fn(),
-    listHeldBackPackages: vi.fn().mockResolvedValue([]),
-    listUpdateNotices: vi
-      .fn()
-      .mockResolvedValue({ mode: 'all', security: [], skipped: [], behindCount: 0 }),
-    skipSecurityUpdate: vi.fn().mockResolvedValue(undefined),
     listDevLinks: vi.fn().mockResolvedValue({ links: [] }),
     previewDevLink: vi.fn(),
     linkDevLink: vi.fn(),

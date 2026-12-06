@@ -23,6 +23,7 @@ import type { ActivityTransport } from './transport-activity.js';
 import type { AgentPauseTransport } from './transport-agent-pause.js';
 import type { HeartbeatTransport } from './transport-heartbeats.js';
 import type { FeedbackTransport } from './transport-feedback.js';
+import type { UpdateNoticesTransport } from './transport-update-notices.js';
 import type { RemoteAccessTransport } from './transport-remote-access.js';
 import type { ComputerTransport } from './transport-computers.js';
 import type { LocalBrowserTransport } from './transport-local-browser.js';
@@ -75,6 +76,7 @@ export interface TransportSlices
     AgentPauseTransport,
     HeartbeatTransport,
     FeedbackTransport,
+    UpdateNoticesTransport,
     RemoteAccessTransport,
     OnboardingTransport,
     ComputerTransport,

@@ -96,7 +96,7 @@ export function SecurityUpdateListShowcase() {
       <ShowcaseDemo>
         <IsolatedQueryProvider seed={() => {}}>
           <div className="max-w-sm">
-            <SecurityUpdateList updates={[GLOBAL_FIX, PROJECT_FIX]} />
+            <SecurityUpdateList updates={[GLOBAL_FIX, PROJECT_FIX]} onUpdate={() => {}} />
           </div>
         </IsolatedQueryProvider>
       </ShowcaseDemo>

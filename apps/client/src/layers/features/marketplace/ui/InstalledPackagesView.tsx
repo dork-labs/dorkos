@@ -53,7 +53,7 @@ import { UnlinkDialog } from './UnlinkDialog';
 import { DevLinkActionButtons, DevLinkDetails } from './DevLinkRow';
 import { HeldBackNotice, UpdateButton } from './InstalledRowParts';
 import { useDevLinkActions } from '../model/use-dev-link-actions';
-import { useSkippedSecurityFixes, useUpdateFromLink } from '../model/use-security-update-links';
+import { useUpdateFromLink, useUpdateLink } from '../model/use-security-update-links';
 
 /** The kept files an installation's integrity lists, if any (DOR-2322). */
 function unprovenOf(integrity: InstallIntegrity | undefined): UnprovenFiles | undefined {
@@ -388,7 +388,6 @@ export function InstalledPackagesView() {
   // set aside.
   const needsCatalog = (installed ?? []).some((p) => p.devLink && !p.devLink.parked);
   const { data: catalog } = useMarketplacePackages({ enabled: needsCatalog });
-  const skippedFixes = useSkippedSecurityFixes();
 
   // One row's update: confirmed first when the new version runs anything on
   // its own, with what it runs listed; straight away otherwise (DOR-2306).
@@ -407,7 +406,7 @@ export function InstalledPackagesView() {
     },
     [updates.checks, applying, apply]
   );
-  useUpdateFromLink(installed, !updates.isChecking, startUpdate);
+  useUpdateFromLink(useUpdateLink(), installed, !updates.isChecking, startUpdate);
 
   // The toolbar and the dev-link dialogs sit around every state below, so a
   // folder can be linked from an empty list too.
@@ -558,7 +557,7 @@ export function InstalledPackagesView() {
                 onCheckFilesClick={() => handleCheckFilesClick(pkg)}
                 onKeepFilesClick={() => setKeeping(pkg)}
                 onApplyClick={() => openShapeSwitcherToShape(pkg.name)}
-                skippedFix={skippedFixes.get(pkg.installPath)}
+                skippedFix={updates.skippedFixes?.get(pkg.installPath)}
                 onUpdateClick={() => startUpdate(pkg)}
                 onUninstallClick={() => handleUninstallClick(pkg)}
                 onReviewClick={() => handleReview(pkg)}

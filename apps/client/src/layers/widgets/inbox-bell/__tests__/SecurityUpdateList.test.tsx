@@ -1,23 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { SecurityUpdateNotice } from '@dorkos/shared/marketplace-schemas';
+import { createMockTransport } from '@dorkos/test-utils/mock-factories';
+import { TransportProvider } from '@/layers/shared/model';
 import { SecurityUpdateList } from '../ui/SecurityUpdateList';
 
-const navigate = vi.hoisted(() => vi.fn());
-const mutate = vi.hoisted(() => vi.fn());
-vi.mock('@/layers/shared/model', async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  useSafeNavigate: () => navigate,
-}));
-vi.mock('@/layers/entities/marketplace', async () => {
-  const copy = await import('@/layers/entities/marketplace/lib/security-fix-copy');
-  return { ...copy, useSkipSecurityUpdate: () => ({ mutate, isPending: false }) };
-});
-afterEach(() => {
-  cleanup();
-  vi.clearAllMocks();
-});
+afterEach(cleanup);
 
 const flow: SecurityUpdateNotice = {
   installPath: '/home/kai/.dork/plugins/flow',
@@ -29,14 +20,27 @@ const flow: SecurityUpdateNotice = {
   securityFixes: [{ version: '1.4.2', summary: 'Fixes a hook. **Click [here](https://x.test)**' }],
 };
 
+/** Draw the list over a real query client and a mock transport. */
+function renderList(updates: SecurityUpdateNotice[], onUpdate = vi.fn()) {
+  const transport = createMockTransport();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>
+      <TransportProvider transport={transport}>{children}</TransportProvider>
+    </QueryClientProvider>
+  );
+  const view = render(<SecurityUpdateList updates={updates} onUpdate={onUpdate} />, { wrapper });
+  return { ...view, transport, onUpdate };
+}
+
 describe('SecurityUpdateList (DOR-3069)', () => {
   it('draws nothing when no fix is owed a card', () => {
-    const { container } = render(<SecurityUpdateList updates={[]} />);
+    const { container } = renderList([]);
     expect(container).toBeEmptyDOMElement();
   });
 
   it("shows the marketplace's summary as plain, quoted text, never a link", () => {
-    render(<SecurityUpdateList updates={[flow]} />);
+    renderList([flow]);
 
     expect(screen.getByText('Security fix for Flow')).toBeInTheDocument();
     expect(
@@ -45,40 +49,35 @@ describe('SecurityUpdateList (DOR-3069)', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 
-  it('Update… opens the Installed view on that installation, and closes the Inbox', () => {
-    const onNavigate = vi.fn();
-    render(<SecurityUpdateList updates={[flow]} onNavigate={onNavigate} />);
+  it('Update… asks for that installation’s update', () => {
+    const { onUpdate } = renderList([flow]);
 
     fireEvent.click(screen.getByRole('button', { name: 'Update…' }));
 
-    expect(onNavigate).toHaveBeenCalled();
-    expect(navigate).toHaveBeenCalledWith(
-      expect.objectContaining({ search: { view: 'installed', update: flow.installPath } })
-    );
+    expect(onUpdate).toHaveBeenCalledWith(flow.installPath);
   });
 
-  it('asks again in place before it skips, with focus on Keep it', () => {
-    render(<SecurityUpdateList updates={[flow]} />);
+  it('asks again in place before it skips, with focus on Keep it', async () => {
+    const { transport } = renderList([flow]);
 
     fireEvent.click(screen.getByRole('button', { name: 'Skip this version' }));
 
     expect(screen.getByText('Skip Flow 1.4.2?')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Keep it' })).toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: 'Skip this fix' }));
-    expect(mutate).toHaveBeenCalledWith(
-      { installPath: flow.installPath, version: '1.4.2' },
-      expect.anything()
+    await waitFor(() =>
+      expect(transport.skipSecurityUpdate).toHaveBeenCalledWith(flow.installPath, '1.4.2')
     );
   });
 
   it('Esc keeps it, and skips nothing', () => {
-    render(<SecurityUpdateList updates={[flow]} />);
+    const { transport } = renderList([flow]);
     fireEvent.click(screen.getByRole('button', { name: 'Skip this version' }));
 
     fireEvent.keyDown(screen.getByRole('button', { name: 'Keep it' }), { key: 'Escape' });
 
     expect(screen.queryByText('Skip Flow 1.4.2?')).toBeNull();
     expect(screen.getByText('Security fix for Flow')).toBeInTheDocument();
-    expect(mutate).not.toHaveBeenCalled();
+    expect(transport.skipSecurityUpdate).not.toHaveBeenCalled();
   });
 });

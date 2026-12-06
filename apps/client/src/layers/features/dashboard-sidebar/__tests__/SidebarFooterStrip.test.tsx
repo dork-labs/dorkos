@@ -10,6 +10,8 @@
  * described the branding block and the version row are gone with it.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { marketplaceKeys } from '@/layers/entities/marketplace';
 import { render, screen, fireEvent, cleanup, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
@@ -65,14 +67,6 @@ let mockAgents: { id: string; name: string; projectPath: string }[] = [
 ];
 vi.mock('@/layers/entities/mesh/model/use-mesh-agent-paths', () => ({
   useMeshAgentPaths: () => ({ data: { agents: mockAgents } }),
-}));
-
-// ---------------------------------------------------------------------------
-// Packages with an update the person hears about (DOR-3829): none by default.
-// ---------------------------------------------------------------------------
-let mockBehindCount = 0;
-vi.mock('@/layers/entities/marketplace/model/use-update-notices', () => ({
-  useUpdateNotices: () => ({ data: { behindCount: mockBehindCount } }),
 }));
 
 // ---------------------------------------------------------------------------
@@ -168,11 +162,19 @@ import { busyFixture } from '../model/fixtures';
 import { SidebarFooterStrip } from '../ui/SidebarFooterStrip';
 
 /** Mount the strip with the one provider its tooltips need. */
+/** Packages with an update the person hears about (DOR-3829): none by default. */
+let mockBehindCount = 0;
+
 function renderStrip() {
+  // The notices read seeded fresh, so the strip never fetches it.
+  const client = new QueryClient();
+  client.setQueryData(marketplaceKeys.updateNotices(), { behindCount: mockBehindCount });
   return render(
-    <TooltipProvider>
-      <SidebarFooterStrip />
-    </TooltipProvider>
+    <QueryClientProvider client={client}>
+      <TooltipProvider>
+        <SidebarFooterStrip />
+      </TooltipProvider>
+    </QueryClientProvider>
   );
 }
 

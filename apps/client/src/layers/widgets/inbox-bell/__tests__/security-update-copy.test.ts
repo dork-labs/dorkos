@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SecurityUpdateNotice } from '@dorkos/shared/marketplace-schemas';
-import { cutOnWord } from '@/layers/entities/marketplace';
+import { cutOnWord } from '@/layers/features/marketplace';
 import {
   securityUpdateMeta,
   securityUpdateSummary,

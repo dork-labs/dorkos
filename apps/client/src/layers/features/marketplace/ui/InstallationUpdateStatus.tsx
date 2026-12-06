@@ -6,7 +6,7 @@
  * @module features/marketplace/ui/InstallationUpdateStatus
  */
 import { CircleArrowUp, CircleCheck, CircleHelp, ShieldAlert, TriangleAlert } from 'lucide-react';
-import { securityFixSummary } from '@/layers/entities/marketplace';
+import { securityFixSummary } from '../lib/security-fix-copy';
 import { Spinner } from '@/layers/shared/ui';
 import { formatCheckVersion, type RowUpdateState } from '../lib/installed-updates';
 

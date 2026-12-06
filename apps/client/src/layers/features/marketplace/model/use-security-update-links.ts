@@ -6,7 +6,7 @@
  *
  * @module features/marketplace/model/use-security-update-links
  */
-import { useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import type { InstalledPackage } from '@dorkos/shared/marketplace-schemas';
 import { useUpdateNotices } from '@/layers/entities/marketplace';
 import { useSafeNavigate, useSafeSearch } from '@/layers/shared/model';
@@ -25,32 +25,43 @@ export function useSkippedSecurityFixes(): ReadonlyMap<string, string> {
   );
 }
 
+/** The `update` link the Inbox opened, and how to spend it, from the URL. */
+export function useUpdateLink(): { target: string | undefined; spend: () => void } {
+  // Safe outside a router: the Dev Playground draws this view on its own.
+  const navigate = useSafeNavigate();
+  const search = useSafeSearch();
+  const target = typeof search.update === 'string' ? search.update : undefined;
+  const spend = useCallback(() => {
+    void navigate?.({
+      search: (prev) => ({ ...(prev as Record<string, unknown>), update: undefined }) as never,
+      replace: true,
+    });
+  }, [navigate]);
+  return { target, spend };
+}
+
 /**
- * Open the update the `update` link names, once the list and its checks have
- * loaded, then spend the link, so Back or a refresh never opens it again. A
- * link naming an installation that is gone, or one with nothing to update,
- * is spent without opening anything.
+ * Open the update a link names, once the list and its checks have loaded,
+ * then spend the link, so Back or a refresh never opens it again. A link
+ * naming an installation that is gone, or one with nothing to update, is
+ * spent without opening anything.
  *
+ * @param link - The installation the link names, and how to spend it.
  * @param installed - The installations in view, once loaded.
  * @param ready - The update checks have answered.
  * @param open - Start the update of one installation, as its row's button does.
  */
 export function useUpdateFromLink(
+  link: { target: string | undefined; spend: () => void },
   installed: readonly InstalledPackage[] | undefined,
   ready: boolean,
   open: (installation: InstalledPackage) => void
 ): void {
-  // Safe outside a router: the Dev Playground draws this view on its own.
-  const navigate = useSafeNavigate();
-  const search = useSafeSearch();
-  const target = typeof search.update === 'string' ? search.update : undefined;
+  const { target, spend } = link;
   useEffect(() => {
-    if (!target || !installed || !ready || !navigate) return;
+    if (!target || !installed || !ready) return;
     const installation = installed.find((pkg) => pkg.installPath === target);
     if (installation) open(installation);
-    void navigate({
-      search: (prev) => ({ ...(prev as Record<string, unknown>), update: undefined }) as never,
-      replace: true,
-    });
-  }, [target, installed, ready, open, navigate]);
+    spend();
+  }, [target, installed, ready, open, spend]);
 }

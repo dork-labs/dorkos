@@ -403,7 +403,16 @@ export function InboxBell() {
                   <PausedConnectionList items={pausedConnections} />
                   {/* Security fixes on offer for installed packages (DOR-3069):
                       a decision only the person makes, with no clock. */}
-                  <SecurityUpdateList updates={securityUpdates} onNavigate={() => setOpen(false)} />
+                  <SecurityUpdateList
+                    updates={securityUpdates}
+                    onUpdate={(installPath) => {
+                      setOpen(false);
+                      void navigate({
+                        ...appRoutes.marketplace(),
+                        search: { view: 'installed', ...(installPath && { update: installPath }) },
+                      });
+                    }}
+                  />
                   {/* An agent's stopped until a person answers (DOR-3218). The card
                       carries its buttons, so it works with the chat closed. */}
                   <BrowserHandoffInboxItem />

@@ -4,7 +4,7 @@
  * one line, cut on a word at 200 characters. Plain text: whoever draws it
  * never renders it as markdown or links.
  *
- * @module entities/marketplace/lib/security-fix-copy
+ * @module features/marketplace/lib/security-fix-copy
  */
 
 /** The longest summary shown before it is cut on a word. */

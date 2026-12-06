@@ -6,7 +6,7 @@
  * @module widgets/inbox-bell/lib/security-update-copy
  */
 import type { SecurityUpdateNotice } from '@dorkos/shared/marketplace-schemas';
-import { securityFixSummary } from '@/layers/entities/marketplace';
+import { securityFixSummary } from '@/layers/features/marketplace';
 
 /** The card's title: "Security fix for Flow". */
 export function securityUpdateTitle(notice: SecurityUpdateNotice): string {

@@ -13,6 +13,7 @@ covers:
   - 'feat(client): Marketplace in the sidebar counts the packages with an update (DOR-3829)'
   - 'feat(client): Update notices in Settings → Notifications: all updates, security fixes only, or off (DOR-3069)'
   - 'fix(marketplace): the Activity row for several updates keeps its list in the body, so "and N more" is never cut; the card shows versions before the summary (DOR-3829)'
+  - 'refactor(client): the security-fix card and the Installed link take what they need as arguments, with no new own-module mocks; transport and mock slices leave over-limit files alone (DOR-3069)'
 ---
 
 ### Added
