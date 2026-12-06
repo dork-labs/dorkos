@@ -1,32 +1,27 @@
 /**
- * What level each conversation's latest turn ran at, and what level each room
- * post was written at, so power flows downstream and never up (spec
- * `trusted-by-default-flip` §4).
+ * What level each conversation's latest turn ran at, and what level each room post was written
+ * at, so power flows downstream and never up (spec `trusted-by-default-flip` §4).
  *
  * ## The gap this closes
  *
- * `chat_send` and `post_to_room` run without a card even in a prompting mode,
- * so a turn a Telegram stranger started can post into a room. Before this, the
- * turn that post started on another agent ran at THAT agent's own level, and
- * nothing tied it to the poster's. Under a Full autonomy default that is a path
- * from a stranger to a shell. The rule that closes it is the one `session_start`
- * already keeps: a turn somebody else's message starts runs no looser than that
- * somebody.
+ * `chat_send` and `post_to_room` run without a card even in a prompting mode, so a turn a
+ * Telegram stranger started can post into a room. Before this, the turn that post started on
+ * another agent ran at THAT agent's own level, and nothing tied it to the poster's. Under a Full
+ * autonomy default that is a path from a stranger to a shell. The rule that closes it is the one
+ * `session_start` already keeps: a turn somebody's message starts runs no looser than they do.
  *
  * ## Why it is recorded rather than asked for later
  *
- * A post triggers its turns after the poster's own turn may have moved on, and
- * the poster's NEXT turn can run at a different level (a person talking to it
- * at Full autonomy after a stranger's turn ran at Default). So the level is
- * read at the moment the post is written, from what the poster's current turn
- * ran at, and kept with the post.
+ * A post triggers its turns after the poster's own turn may have moved on, and the poster's NEXT
+ * turn can run at a different level (a person talking to it at Full autonomy after a stranger's
+ * turn ran at Default). So the level is read at the moment the post is written, from what the
+ * poster's current turn ran at, and kept with the post.
  *
  * ## Fails closed
  *
- * Both maps live in memory. After a restart, or for a session this process
- * never ran a turn on, the reader gets nothing and the caller bounds the turn
- * at the receiving runtime's default: a prompt, never a widening. Both maps are
- * bounded, oldest first.
+ * Both maps live in memory. After a restart, or for a session this process never ran a turn on,
+ * the reader gets nothing and the caller bounds the turn at the receiving runtime's default: a
+ * prompt, never a widening. Both maps are bounded, oldest first.
  *
  * @module services/core/turn-power/turn-levels
  */
@@ -59,7 +54,7 @@ import { primaryOf } from '../../session/resolution/session-key-registry.js';
 import { noteBridgedSender, noteTurnHold } from './continuation-hold.js';
 import { aliasRoomTurnWords } from './outside-words.js';
 import { isOwnersCleanTurn, withHeldChatMark } from './held-chat-mark.js';
-import { aliasTurnStart, noteTurnStart } from './turn-start-marks.js';
+import * as turnStarts from './turn-start-marks.js';
 import {
   endReadMark,
   noteReadMark,
@@ -71,6 +66,7 @@ import {
 
 /** The room turn's outside-words note travels with its level; a room runner sets both here. */
 export { noteRoomTurnWords } from './outside-words.js';
+export { chainOriginOf, noteRoomChainOrigin } from './turn-start-marks.js';
 import { aliasChosenTurn, noteChosenTurn, ownLevelBounds } from './full-autonomy.js';
 import {
   ceilingHoldsForOutsider,
@@ -119,8 +115,7 @@ function remember<T>(map: Map<string, T>, key: string, level: T) {
 }
 
 /**
- * The level the latest turn on a conversation ran at, or `undefined` when this
- * process ran none.
+ * The level the latest turn on a conversation ran at, or `undefined` when this process ran none.
  *
  * @param sessionId - The id the turn was sent under.
  */
@@ -304,10 +299,9 @@ export function setEntryMarksStore(next: EntryMarksStore | null): void {
 }
 
 /**
- * Keep a level with a room post. Called as the post is written, before
- * anything it triggers is dispatched, so a later turn of the same author
- * cannot change it. Its marks are also kept on the row, so a restart does not
- * read a teammate-marked post as merely an outsider's.
+ * Keep a level with a room post. Called as the post is written, before anything it triggers is
+ * dispatched, so a later turn of the same author cannot change it. Its marks are also kept on the
+ * row, so a restart does not read a teammate-marked post as merely an outsider's.
  *
  * @param entryId - The post's id.
  * @param level - The level from {@link postLevelFor}; `undefined` keeps nothing.
@@ -509,7 +503,8 @@ export function aliasTurnLevel(from: string, to: string): void {
     remember(turnLevels, to, { level: record.level, capture: record.capture });
   }
   if (record !== undefined) noteCarriedOutsider(from, to, record.level);
-  aliasTurnStart(from, to);
+  turnStarts.aliasTurnStart(from, to);
+  turnStarts.aliasChainOrigin(from, to);
   const handOff = handOffLevels.get(from);
   if (handOff !== undefined && from !== to) remember(handOffLevels, to, handOff);
   if (strangerHeld.has(from) && from !== to) strangerHeld.add(to);
@@ -522,17 +517,18 @@ export function aliasTurnLevel(from: string, to: string): void {
 }
 
 /**
- * Carry a conversation's level onto a DIFFERENT conversation that replaces it
- * (a room seat moved to a fresh session). Unlike {@link aliasTurnLevel}, the
- * target may already have a level of its own, so the two are merged by
- * `stricterLevel`: the lower power and every mark of both. Nothing is lifted.
+ * Carry a conversation's level onto a DIFFERENT conversation that replaces it (a room seat moved
+ * to a fresh session). Unlike {@link aliasTurnLevel}, the target may already have a level of its
+ * own, so the two are merged by `stricterLevel`: the lower power and every mark of both. Nothing
+ * is lifted.
  *
  * @param from - The conversation being replaced.
  * @param to - The conversation replacing it.
  */
 export function carryTurnLevel(from: string, to: string): void {
-  // A moved seat keeps outside words its old session's turn read (DOR-4023); they only add.
+  // A moved seat keeps outside words its old turn read (DOR-4023) and its chain's origin (DOR-5645).
   aliasRoomTurnWords(from, to);
+  turnStarts.carryChainOrigin(from, to);
   const source = turnLevels.get(from);
   const level = source?.level;
   if (level === undefined || from === to) return;
@@ -606,7 +602,7 @@ function recordTurn(
     capture: { serial: undefined, eligible: false, marks: copyCaptureMarks(marksOfLevel(level)) },
   });
   // A continuation picks up a held turn, so it is still that turn: started marked (DOR-4693).
-  noteTurnStart(sessionId, level.outsider === true || opts?.continuationHold === true);
+  turnStarts.noteTurnStart(sessionId, level.outsider === true || opts?.continuationHold === true);
   // What the chat is set to, with no ceiling, and whether anybody can be asked in it (DOR-3394):
   // a chat set to Full asks nobody, whatever the ceiling holds the turn's power to.
   noteChosenTurn(
@@ -697,22 +693,20 @@ function powerForTurn(
 }
 
 /**
- * Wrap a runtime so every turn sent through it records the level it runs at.
- * Applied once, at the registry's registration seam, which every turn passes
- * through (the composer, a room reply, a scheduled run, a relay delivery).
+ * Wrap a runtime so every turn sent through it records the level it runs at. Applied once, at the
+ * registry's registration seam, which every turn passes through (the composer, a room reply, a
+ * scheduled run, a relay delivery).
  *
- * Synchronous on purpose, like the other decorators at that seam: it records
- * at the call and hands back the runtime's own generator untouched, so it adds
- * no step between a dispatch and the turn it starts.
+ * Synchronous on purpose, like the other decorators at that seam: it records at the call and hands
+ * back the runtime's own generator untouched, so it adds no step between a dispatch and the turn
+ * it starts.
  *
- * Returned wrapped in {@link applyTurnMarks} (DOR-3036), so the marks each turn
- * carries take effect after its level is recorded, on every runtime this
- * record is on: the two cannot be applied in the wrong order or one without
- * the other.
+ * Returned wrapped in {@link applyTurnMarks} (DOR-3036), so the marks each turn carries take
+ * effect after its level is recorded, on every runtime this record is on: the two cannot be
+ * applied in the wrong order or one without the other.
  *
  * @param runtime - The runtime to wrap.
- * @param storedModeOf - Reads a session's stored permission mode; a failure
- *   reads as none.
+ * @param storedModeOf - Reads a session's stored permission mode; a failure reads as none.
  */
 export function recordTurnLevels(
   runtime: AgentRuntime,
@@ -725,13 +719,16 @@ export function recordTurnLevels(
       return undefined;
     }
   };
-  return markHeldChats(
-    applyTurnMarks(
-      recordLevels(runtime, storedModeOf),
-      (sessionId) => marksOfLevel(turnLevels.get(sessionId)?.level),
-      (sessionId, opts) => {
-        recordTurn(runtime, sessionId, storedOf(sessionId), opts);
-      }
+  // Words delivered into a running turn loosen who started its chain (DOR-5645).
+  return turnStarts.loosenOriginOnDelivery(
+    markHeldChats(
+      applyTurnMarks(
+        recordLevels(runtime, storedModeOf),
+        (sessionId) => marksOfLevel(turnLevels.get(sessionId)?.level),
+        (sessionId, opts) => {
+          recordTurn(runtime, sessionId, storedOf(sessionId), opts);
+        }
+      )
     )
   );
 }
@@ -802,10 +799,11 @@ function recordLevels(
           // What an earlier turn's read came from is not this turn's to claim (DOR-4794).
           startTurnReadSources(primaryOf(sessionId));
           const level = recordTurn(target, sessionId, stored, opts);
-          // Kept on the chat's row, for the turns that later pick it up on their own. A
-          // turn a continuation's hold clamped read no new words, so it leaves the answer
-          // the last real turn gave (DOR-3203).
-          // A bridged chat's record of whose words it holds rides the same turns (DOR-4593).
+          turnStarts.noteChainOriginAtStart(sessionId, opts, level); // DOR-5645
+          // Kept on the chat's row, for the turns that later pick it up on their own. A turn a
+          // continuation's hold clamped read no new words, so it leaves the answer the last real
+          // turn gave (DOR-3203). A bridged chat's record of whose words it holds rides the same
+          // turns (DOR-4593).
           if (opts?.continuationHold !== true) {
             noteTurnHold(sessionId, level.outsider === true);
             noteBridgedSender(sessionId, {
