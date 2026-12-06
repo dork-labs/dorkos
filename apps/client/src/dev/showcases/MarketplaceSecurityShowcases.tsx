@@ -22,7 +22,10 @@ import { MOCK_INSTALLED_FOR_UPDATES, MOCK_UPDATE_CHECKS } from './marketplace-mo
 // The barrel first, then the leaves it does not carry.
 import { InstalledPackagesView } from '@/layers/features/marketplace';
 import { marketplaceKeys } from '@/layers/entities/marketplace';
-import { SecurityUpdateList } from '@/layers/widgets/inbox-bell/ui/SecurityUpdateList';
+import {
+  keepEscInSkipConfirm,
+  SecurityUpdateList,
+} from '@/layers/widgets/inbox-bell/ui/SecurityUpdateList';
 import {
   ResponsivePopover,
   ResponsivePopoverContent,
@@ -141,6 +144,7 @@ function InboxSheetDemo() {
         align="end"
         side="bottom"
         className="w-[min(30rem,calc(100vw-1.5rem))]"
+        onEscapeKeyDown={keepEscInSkipConfirm}
       >
         <ResponsivePopoverTitle>Inbox</ResponsivePopoverTitle>
         <h2 className="text-muted-foreground text-xs font-medium">Needs you</h2>

@@ -15,6 +15,7 @@ covers:
   - 'fix(marketplace): the Activity row for several updates keeps its list in the body, so "and N more" is never cut; the card shows versions before the summary (DOR-3829)'
   - 'refactor(client): the security-fix card and the Installed link take what they need as arguments, with no new own-module mocks; transport and mock slices leave over-limit files alone (DOR-3069)'
   - "fix(client): review round 1 and the designer's notes on the security-fix card (DOR-3069, DOR-3829)"
+  - 'fix(client): review round 2 on the security-fix card (DOR-3069)'
 ---
 
 ### Added

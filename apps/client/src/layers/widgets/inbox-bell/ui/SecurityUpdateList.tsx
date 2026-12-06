@@ -44,6 +44,21 @@ function keyOf(update: SecurityUpdateNotice): string {
 /** The confirm's slot, so the Inbox can keep Esc inside it from closing the popover. */
 export const SKIP_CONFIRM_SLOT = 'security-update-skip-confirm';
 
+/** The row's skip label, also how focus finds its way back to it. */
+const SKIP_LABEL = 'Skip this version';
+
+/**
+ * For the popover that holds the list: Esc inside a skip confirm means Keep
+ * it, never close the Inbox. The popover hears Esc first, in the capture phase.
+ */
+export function keepEscInSkipConfirm(event: {
+  target: EventTarget | null;
+  preventDefault(): void;
+}) {
+  const target = event.target as Element | null;
+  if (target?.closest?.(`[data-slot="${SKIP_CONFIRM_SLOT}"]`)) event.preventDefault();
+}
+
 /** The inline question before a skip. Focus starts on Keep it, and Esc keeps it. */
 function SkipConfirm({
   update,
@@ -124,27 +139,34 @@ export function SecurityUpdateList({ updates, onUpdate }: SecurityUpdateListProp
   const skip = useSkipSecurityUpdate();
   const [confirming, setConfirming] = useState<string | null>(null);
   // Where focus goes once a confirm closes: its row's Skip, or the list.
-  const [refocus, setRefocus] = useState<{ key: string | null } | null>(null);
+  const [refocus, setRefocus] = useState<{ key: string | null; panel?: boolean } | null>(null);
   const list = useRef<HTMLDivElement>(null);
+  // The panel around the list, for when the last card leaves and the list with it.
+  const panel = useRef<HTMLElement | null>(null);
   useEffect(() => {
-    if (!refocus || !list.current) return;
-    const row = refocus.key
-      ? list.current.querySelector<HTMLElement>(`[data-security-row="${CSS.escape(refocus.key)}"]`)
-      : null;
+    if (!refocus) return;
+    const row =
+      refocus.key && list.current
+        ? list.current.querySelector<HTMLElement>(
+            `[data-security-row="${CSS.escape(refocus.key)}"]`
+          )
+        : null;
     const back = row
       ? [...row.querySelectorAll<HTMLButtonElement>('button')].find(
-          (button) => button.textContent?.trim() === 'Skip this version'
+          (button) => button.textContent?.trim() === SKIP_LABEL
         )
       : undefined;
-    (back ?? list.current).focus();
+    (refocus.panel ? panel.current : (back ?? list.current ?? panel.current))?.focus();
     setRefocus(null);
   }, [refocus]);
   if (updates.length === 0) return null;
 
-  const close = (key: string | null) => {
+  // `toPanel` when the last card is leaving: the list leaves with it.
+  const close = (key: string | null, toPanel = false) => {
+    panel.current = list.current?.closest<HTMLElement>('[role="dialog"]') ?? null;
     setConfirming(null);
     skip.reset();
-    setRefocus({ key });
+    setRefocus({ key, panel: toPanel && panel.current !== null });
   };
   return (
     <div
@@ -169,7 +191,7 @@ export function SecurityUpdateList({ updates, onUpdate }: SecurityUpdateListProp
                 skip.mutate(
                   { installPath, version: update.latestVersion },
                   // The card leaves on success, so focus goes to the list.
-                  { onSuccess: () => close(null) }
+                  { onSuccess: () => close(null, updates.length === 1) }
                 )
               }
             />
@@ -193,7 +215,7 @@ export function SecurityUpdateList({ updates, onUpdate }: SecurityUpdateListProp
                       kind: 'yes-no',
                       words: true,
                       approveLabel: 'Update…',
-                      rejectLabel: 'Skip this version',
+                      rejectLabel: SKIP_LABEL,
                       onApprove: () => onUpdate(installPath),
                       onReject: () => {
                         skip.reset();

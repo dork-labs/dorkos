@@ -62,7 +62,12 @@ export function useUpdateFromLink(
   // the URL hasn't caught up with the spend yet.
   const opened = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (!target || !installed || !ready || opened.current === target) return;
+    // A spent link frees the guard, so the same card's Update… opens again later.
+    if (!target) {
+      opened.current = undefined;
+      return;
+    }
+    if (!installed || !ready || opened.current === target) return;
     opened.current = target;
     const installation = installed.find((pkg) => pkg.installPath === target);
     if (installation) open(installation);

@@ -94,6 +94,30 @@ describe('SecurityUpdateList (DOR-3069)', () => {
     );
   });
 
+  it('moves focus to the panel when the last card is skipped', async () => {
+    // Purpose: review round 2 S2. The list leaves with its last card; focus
+    // must land inside the Inbox, never on the page behind it.
+    const transport = createMockTransport();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const inPanel = (updates: SecurityUpdateNotice[]) => (
+      <QueryClientProvider client={client}>
+        <TransportProvider transport={transport}>
+          <div role="dialog" tabIndex={-1} aria-label="Inbox">
+            <SecurityUpdateList updates={updates} onUpdate={vi.fn()} />
+          </div>
+        </TransportProvider>
+      </QueryClientProvider>
+    );
+    const { rerender } = render(inPanel([flow]));
+    fireEvent.click(screen.getByRole('button', { name: 'Skip this version' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Skip this fix' }));
+    await waitFor(() => expect(screen.getByRole('dialog', { name: 'Inbox' })).toHaveFocus());
+
+    rerender(inPanel([]));
+
+    expect(screen.getByRole('dialog', { name: 'Inbox' })).toHaveFocus();
+  });
+
   it('offers only Update… for a fix listed without its installation', () => {
     const { installPath: _, ...noPath } = flow;
     renderList([noPath]);

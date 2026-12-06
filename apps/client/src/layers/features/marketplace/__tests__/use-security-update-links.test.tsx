@@ -40,4 +40,20 @@ describe('useUpdateFromLink (DOR-3069)', () => {
     expect(open).not.toHaveBeenCalled();
     expect(link.spend).not.toHaveBeenCalled();
   });
+
+  it('opens the same link again after it was spent, while the view stays mounted', () => {
+    // Purpose: review round 2 S1. A guard that never clears blocked the same
+    // card's Update… a second time, and left the link in the URL.
+    const spend = vi.fn();
+    const open = vi.fn();
+
+    const { rerender } = renderHook(
+      ({ target }) => useUpdateFromLink({ target, spend }, [flow], true, open),
+      { initialProps: { target: '/p/flow' as string | undefined } }
+    );
+    rerender({ target: undefined });
+    rerender({ target: '/p/flow' });
+
+    expect(open).toHaveBeenCalledTimes(2);
+  });
 });
