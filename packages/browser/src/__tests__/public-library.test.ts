@@ -45,7 +45,7 @@ describe.skipIf(process.platform === 'win32')(
       runtime = {
         library: {
           package: 'playwright-core',
-          version: '1.65.0-alpha-2026-10-30',
+          version: '1.65.2',
           rootDir: libraryRoot,
           assets: { cli: 'cli.js', manifest: 'browsers.json' },
         },
@@ -54,8 +54,8 @@ describe.skipIf(process.platform === 'win32')(
           sha256: createHash('sha256')
             .update(await readFile(executable))
             .digest('hex'),
-          revision: '1252',
-          version: '157.0.8103.15',
+          revision: '1255',
+          version: '159.0.8154.6',
           platform: process.platform as 'darwin' | 'linux',
           arch: process.arch as 'arm64' | 'x64',
         },
