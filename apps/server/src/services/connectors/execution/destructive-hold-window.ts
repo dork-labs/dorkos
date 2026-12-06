@@ -94,7 +94,7 @@ export interface HoldEligibilitySources {
    */
   strangerTurn?: (sessionId: string, agentPath: string) => boolean;
   /** Whether network access is open over plain `http`. */
-  plainWifiOpen: () => boolean;
+  plainNetworkOpen: () => boolean;
   /** Whether the chat is set to Full autonomy (DOR-3394); the live record when absent. */
   chosenFull?: (sessionId: string) => boolean;
 }
@@ -104,7 +104,7 @@ const LIVE_SOURCES: HoldEligibilitySources = {
   trusted: () => trustPosture(permissionGateSources().readConfig().preset) === 'trusted',
   describeAgent: async (agentPath) => getAgentIdentityService()?.describeAgent(agentPath),
   turnLevel: lastTurnLevelOf,
-  plainWifiOpen: isLanAccessOpen,
+  plainNetworkOpen: isLanAccessOpen,
 };
 
 /** Whether a level never asks and read no stranger's words. */
@@ -149,7 +149,7 @@ export async function holdRequesterFor(
   // undone, so it keeps its card at every level, Full included.
   const chosenFull = sources.chosenFull ?? choseFullAutonomy;
   const full = sessionIds.some((sessionId) => chosenFull(sessionId));
-  if (!full && sources.plainWifiOpen()) return undefined;
+  if (!full && sources.plainNetworkOpen()) return undefined;
   const strangerTurn = sources.strangerTurn ?? turnReadOutsideWords;
   if (sessionIds.some((sessionId) => strangerTurn(sessionId, agentPath))) {
     return undefined;
@@ -199,25 +199,25 @@ export async function allowanceMayRunUnasked(
   const full = [canonicalSessionId, context.sessionId].some(
     (sessionId) => typeof sessionId === 'string' && sessionId !== '' && chosenFull(sessionId)
   );
-  if (!full && sources.plainWifiOpen()) return false;
+  if (!full && sources.plainNetworkOpen()) return false;
   const identity = context.identity ?? (await sources.describeAgent(agentPath));
   return identity !== undefined && !identity.inactive;
 }
 
 /** What a call kept to its card only because network access is open says on the card. */
-export const WIFI_KEEPS_CARD = Object.freeze({ keptCardBecause: 'wifi-open' as const });
+export const NETWORK_KEEPS_CARD = Object.freeze({ keptCardBecause: 'network-open' as const });
 
 /**
  * Whether open network access is the one reason this call keeps its card: it is
  * open, and with it closed the call would have waited out the window.
  */
-async function keptOnlyForWifi(
+async function keptOnlyForNetwork(
   context: CapabilityInvocationContext,
   preflight: CapabilityPreflightResult,
   sources: HoldEligibilitySources
 ): Promise<boolean> {
-  if (!sources.plainWifiOpen()) return false;
-  const closed = { ...sources, plainWifiOpen: () => false };
+  if (!sources.plainNetworkOpen()) return false;
+  const closed = { ...sources, plainNetworkOpen: () => false };
   return (await holdRequesterFor(context, preflight, closed)) !== undefined;
 }
 
@@ -252,7 +252,7 @@ async function stillEligible(
  * @param context - The invocation context the surface supplied.
  * @param preflight - The connector preflight's result for this call.
  * @param sources - What eligibility reads; the live server by default.
- * @returns The wait to run; {@link WIFI_KEEPS_CARD} when open network access is
+ * @returns The wait to run; {@link NETWORK_KEEPS_CARD} when open network access is
  *   the one reason it keeps the card, so the card can say so; or `undefined`.
  */
 export async function cancelWindowFor(
@@ -260,13 +260,13 @@ export async function cancelWindowFor(
   context: CapabilityInvocationContext,
   preflight: CapabilityPreflightResult,
   sources: HoldEligibilitySources = LIVE_SOURCES
-): Promise<CancelWindowHold | typeof WIFI_KEEPS_CARD | undefined> {
+): Promise<CancelWindowHold | typeof NETWORK_KEEPS_CARD | undefined> {
   if (!holds) return undefined;
   const action = preflight.approvalServiceAction;
   const requester = await holdRequesterFor(context, preflight, sources);
   if (!requester || !action) {
-    return action && (await keptOnlyForWifi(context, preflight, sources))
-      ? WIFI_KEEPS_CARD
+    return action && (await keptOnlyForNetwork(context, preflight, sources))
+      ? NETWORK_KEEPS_CARD
       : undefined;
   }
   const started = await holds.start({

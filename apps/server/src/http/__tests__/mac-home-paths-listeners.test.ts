@@ -124,7 +124,7 @@ function upgradeStatus(target: string, via: string | null): Promise<number> {
 }
 
 describe('the Mac home’s paths off its pipes', () => {
-  for (const via of [null, 'wifi', 'own-tunnel', 'managed'] as const) {
+  for (const via of [null, 'lan', 'own-tunnel', 'managed'] as const) {
     it(`answer 404 on ${via ?? 'the main listener'}, for each method and the upgrade`, async () => {
       for (const target of ['/relay/link', '/relay/computer']) {
         for (const method of ['GET', 'POST']) {

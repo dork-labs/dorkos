@@ -304,9 +304,9 @@ describe('the room author agrees with context.caller', () => {
       [
         'Wi-Fi, signed out',
         () =>
-          facts({ ingress: 'wifi', headers: { ...PERSON_REQUEST.headers, ...APPROVAL } } as never),
+          facts({ ingress: 'lan', headers: { ...PERSON_REQUEST.headers, ...APPROVAL } } as never),
       ],
-      ['Wi-Fi', () => facts({ ingress: 'wifi' } as never)],
+      ['Wi-Fi', () => facts({ ingress: 'lan' } as never)],
       ['a tunnel', () => facts({ ingress: 'own-tunnel' } as never)],
       [
         'a key with no record id',

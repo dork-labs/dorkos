@@ -64,10 +64,10 @@ interface Origin {
 /** A browser or client on this computer: loopback peer, loopback Host. */
 const THIS_COMPUTER: Origin = { peerAddress: '127.0.0.1', headers: { host: 'localhost:4242' } };
 /** A phone on the same network, through the network listener. */
-const WIFI: Origin = {
+const NETWORK: Origin = {
   peerAddress: '192.168.1.31',
   headers: { host: '192.168.1.20:4243' },
-  ingress: 'wifi',
+  ingress: 'lan',
 };
 /** The own tunnel: a loopback socket, but marked by its listener. */
 const OWN_TUNNEL: Origin = { ...THIS_COMPUTER, ingress: 'own-tunnel' };
@@ -674,14 +674,14 @@ describe('honoMcpAuth — the key refusal points where keys really are (QA S2)',
 
   it('tells another device to create a key under Login & security when login is on', async () => {
     mockConfig({ authEnabled: true });
-    expect(await refusalTo(WIFI)).toBe(LOGIN_ON);
-    expect(await refusalTo(WIFI, 'a2a')).toBe(LOGIN_ON);
+    expect(await refusalTo(NETWORK)).toBe(LOGIN_ON);
+    expect(await refusalTo(NETWORK, 'a2a')).toBe(LOGIN_ON);
   });
 
   it('tells another device to turn login on first when it is off', async () => {
     mockConfig({ authEnabled: false });
-    expect(await refusalTo(WIFI)).toBe(LOGIN_OFF);
-    expect(await refusalTo(WIFI, 'a2a')).toBe(LOGIN_OFF);
+    expect(await refusalTo(NETWORK)).toBe(LOGIN_OFF);
+    expect(await refusalTo(NETWORK, 'a2a')).toBe(LOGIN_OFF);
   });
 
   it('names the server key, and no Settings page, where MCP_API_KEY is the credential', async () => {
@@ -699,7 +699,7 @@ describe('honoMcpAuth — the key refusal points where keys really are (QA S2)',
     vi.mocked(getMcpLocalToken).mockReturnValue(null);
     vi.mocked(getMcpLocalTokenPath).mockReturnValue(null);
     mockConfig({ authEnabled: false });
-    expect(await refusalTo(WIFI)).toBe(LOGIN_OFF);
+    expect(await refusalTo(NETWORK)).toBe(LOGIN_OFF);
   });
 });
 
@@ -752,7 +752,7 @@ describe('honoMcpAuth — surface "a2a", login off', () => {
  */
 describe('honoMcpAuth — another device needs a key even with the password off', () => {
   const OTHER_DEVICES: Array<[string, Origin]> = [
-    ['a phone on the Wi-Fi', WIFI],
+    ['a phone on the Wi-Fi', NETWORK],
     ['the own tunnel', OWN_TUNNEL],
     ['a same-host proxy that forwards', FORWARDED],
   ];
@@ -801,7 +801,7 @@ describe('honoMcpAuth — another device needs a key even with the password off'
       createMockReq({
         authHeader: 'Bearer user-key',
         body: rpc('tools/call', 'create_extension'),
-        from: WIFI,
+        from: NETWORK,
       }),
       res,
       next
@@ -813,7 +813,7 @@ describe('honoMcpAuth — another device needs a key even with the password off'
   it.each([
     ['the own tunnel', OWN_TUNNEL],
     ['managed remote access', { ...THIS_COMPUTER, ingress: 'managed' } as Origin],
-    ['a phone on the Wi-Fi', WIFI],
+    ['a phone on the Wi-Fi', NETWORK],
     ['a forwarding proxy', FORWARDED],
   ])(
     'never takes a sign-in cookie from %s, on /mcp or /a2a: only a key (DOR-3650)',
@@ -872,7 +872,7 @@ describe('honoMcpAuth — another device needs a key even with the password off'
     const next = vi.fn() as NextFunction;
     const res = createMockRes();
     await mcpAuth(
-      createMockReq({ body: rpc('tools/call', 'create_extension'), from: WIFI }),
+      createMockReq({ body: rpc('tools/call', 'create_extension'), from: NETWORK }),
       res,
       next
     );

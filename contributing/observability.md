@@ -32,7 +32,7 @@ Log level: `debug` in development, `info` in production, overridable with `dorko
 
 ### The four OTel spans
 
-`apps/server/src/services/observability/` — `session.turn`, `runtime.send_message`, `relay.dispatch`, `task.run`. **Off by default and free when off**: `initObservability` returns before importing any OTel module, `startSpan` returns a shared no-op, and the runtime/relay proxies hand back the original object. Turn it on two ways, both the operator's own choice:
+`apps/server/src/services/telemetry/` — `session.turn`, `runtime.send_message`, `relay.dispatch`, `task.run`. **Off by default and free when off**: `initObservability` returns before importing any OTel module, `startSpan` returns a shared no-op, and the runtime/relay proxies hand back the original object. Turn it on two ways, both the operator's own choice:
 
 ```bash
 dorkos --debug-trace                          # sanitized JSONL under <dorkHome>/traces/
@@ -40,7 +40,7 @@ OTEL_EXPORTER_OTLP_ENDPOINT=http://…  dorkos  # your own stack, batched OTLP/H
 OTEL_SDK_DISABLED=true                        # universal kill switch
 ```
 
-Span attributes are **allowlisted** in `services/observability/attributes.ts`. The file span processor drops any key not in `ATTR`, so a trace file can only ever contain durations, counts, opaque ids, and coarse enums. Adding a key is a deliberate act that needs a justification that its value is opaque.
+Span attributes are **allowlisted** in `services/telemetry/attributes.ts`. The file span processor drops any key not in `ATTR`, so a trace file can only ever contain durations, counts, opaque ids, and coarse enums. Adding a key is a deliberate act that needs a justification that its value is opaque.
 
 ### The relay trace table
 
@@ -124,7 +124,7 @@ The `'[tag] message'` string prefix is the convention — roughly 90 tags across
 | `[relay]`                | `services/relay/`                           | Inbound routing and its refusals                                                                 |
 | `[claude-code]`          | `services/runtimes/claude-code/`            | Runtime-specific, including expired prompts                                                      |
 | `[canUseTool]`           | `messaging/interactive-handlers.ts`         | SDK-mirroring exception, kept for grep parity                                                    |
-| `[phantom-cancellation]` | `observability/phantom-cancellations.ts`    | The DOR-1087 tripwire. Written by BOTH claude-code senders, so it is one tag, not one per sender |
+| `[phantom-cancellation]` | `telemetry/phantom-cancellations.ts`        | The DOR-1087 tripwire. Written by BOTH claude-code senders, so it is one tag, not one per sender |
 | `[POST /messages]`       | `services/session/launch/launch-session.ts` | The interactive turn ingress (`dispatchSessionMessage()`)                                        |
 | `[DorkOS]`               | `index.ts`                                  | Process lifecycle: boot, routes mounted, shutdown                                                |
 
@@ -148,7 +148,7 @@ grep -rhoE "logger\.(debug|info|warn|error)\(\s*['\`]\[([a-zA-Z0-9:_-]+)\]" apps
 
 > **Every path that declines to do the obvious thing logs exactly one line, carrying `reason`, `visibility`, and (ambiently) `dispatchId`.**
 
-Use `logRefusal` from `services/observability/refusals.ts`. It is the only correct way to write one:
+Use `logRefusal` from `services/telemetry/refusals.ts`. It is the only correct way to write one:
 
 ```ts
 logRefusal('[rooms] an agent did not answer', {
@@ -233,7 +233,7 @@ Buffers are 256 entries each (the phantom ring is 64), process-lifetime, **never
 
 #### The phantom-cancellation tripwire
 
-`services/observability/phantom-cancellations.ts` counts one specific bug rather than answering an incident question: the Claude Code CLI writing its interrupt sentinel as a `tool_result` when no operator decision is behind it, so the model reads a refusal nobody made (DOR-1087; eight in one session on 2026-08-09, zero real denies). Detection lives in `runtimes/claude-code/messaging/phantom-cancellation.ts`; this module only counts, and both senders record through it — so `byPath.turn` is the resume-per-message path and `byPath.pump` is the persistent one. That split is the measurement in spec `persistent-session-runtime` task 5.1, which tests the claim that persistence removes the class. Every hit also writes one `[phantom-cancellation]` warning carrying the running totals, so a log outlives the process the counter died with.
+`services/telemetry/phantom-cancellations.ts` counts one specific bug rather than answering an incident question: the Claude Code CLI writing its interrupt sentinel as a `tool_result` when no operator decision is behind it, so the model reads a refusal nobody made (DOR-1087; eight in one session on 2026-08-09, zero real denies). Detection lives in `runtimes/claude-code/messaging/phantom-cancellation.ts`; this module only counts, and both senders record through it — so `byPath.turn` is the resume-per-message path and `byPath.pump` is the persistent one. That split is the measurement in spec `persistent-session-runtime` task 5.1, which tests the claim that persistence removes the class. Every hit also writes one `[phantom-cancellation]` warning carrying the running totals, so a log outlives the process the counter died with.
 
 ### From a terminal
 
@@ -339,7 +339,7 @@ The split is by what a check can see. A user who installed from npm has no `@dor
 
 `/api/health/deep` always answers `200`: a failing check is a fact about the machine, not a failed request. It is gated even though `/api/health` is exempt — including when the path is spelled with a trailing slash, which is how an earlier version of that carve-out leaked the whole report with no credential.
 
-Adding a check: write a pure function returning a `CheckResult`, add it to `doctor-checks.ts` (cold) or `services/observability/deep-health/checks.ts` (needs the server), and wire it into the list in `run.ts`. Every deep check is contained — one that throws costs its own line, never the whole report.
+Adding a check: write a pure function returning a `CheckResult`, add it to `doctor-checks.ts` (cold) or `services/telemetry/deep-health/checks.ts` (needs the server), and wire it into the list in `run.ts`. Every deep check is contained — one that throws costs its own line, never the whole report.
 
 ## 9. Startup noise
 

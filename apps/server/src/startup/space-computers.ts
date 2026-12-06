@@ -59,15 +59,27 @@ import {
   readComputerPresenceFrom,
   recordForChannel,
   repairLinkedComputers,
+  spaceComputerStore,
   type SpaceComputerRecord,
   type SpaceComputerStore,
 } from '../services/space-computers/index.js';
 import { hostRefOf } from '@dorkos/shared/space-computers';
-import { auditTrail, recordAudit } from '../services/audit/audit-trail.js';
+import { auditTrail, recordAudit } from '../services/record/audit/audit-trail.js';
 import { notify } from '../services/notifications/notification-service.js';
 
 /** The home's own record's name, until a person renames it. */
 export const OWN_COMPUTER_NAME = 'This computer';
+
+/** The read-only computer lookup used by extension starts on this installation. */
+export function extensionStartComputerReader() {
+  const records = spaceComputerStore();
+  return (
+    records && {
+      get: (id: string) => records.get(id),
+      own: () => records.all().find((record) => record.kind === 'own'),
+    }
+  );
+}
 
 /**
  * An install's one-way hash, as provenance lines sign it.

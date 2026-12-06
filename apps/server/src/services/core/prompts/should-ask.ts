@@ -41,7 +41,7 @@
  */
 import { PROMPT_KINDS, type PromptDecision, type PromptKindKey } from './prompt-kinds.js';
 import { sessionPath } from '@dorkos/shared/session-link';
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 import { primaryOf } from '../../session/resolution/session-key-registry.js';
 import { readSourcesOf } from '../turn-power/live-outsider-turns.js';
 import { roomTurnReadOutsideWords } from '../turn-power/outside-words.js';

@@ -29,7 +29,7 @@ import {
  * the dialog is that, and the rail asks again on a later launch. And it never
  * writes `telemetry.lastPromptedVersion`: the server owns that stamp, advancing
  * it at boot when it prints the first-run notice
- * (`services/core/telemetry-first-run.ts`). A client that also wrote it would be
+ * (`services/telemetry/reporters/telemetry-first-run.ts`). A client that also wrote it would be
  * racing the boot sequence for a field whose whole job is to record what that
  * sequence did.
  *
@@ -79,7 +79,11 @@ export function TelemetryConsentMoment() {
         {expanded && <TelemetryPayloadBlock />}
       </div>
 
-      <DialogFooter className="items-center gap-2 sm:justify-between">
+      {/* On a phone the type is 17.5px, so the two buttons side by side are wider
+          than the card's column. Stacked, they fill it exactly (primary on top, as
+          the shared footer does); `items-center` is for the wide row only, where
+          it kept the error line level with the buttons. */}
+      <DialogFooter className="gap-2 sm:items-center sm:justify-between">
         {updateConfig.isError ? (
           <p role="alert" className="text-destructive text-xs">
             Couldn’t save your choice. Try again.
@@ -87,7 +91,7 @@ export function TelemetryConsentMoment() {
         ) : (
           <span aria-hidden />
         )}
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button variant="outline" size="sm" onClick={decline} disabled={updateConfig.isPending}>
             Don’t share
           </Button>

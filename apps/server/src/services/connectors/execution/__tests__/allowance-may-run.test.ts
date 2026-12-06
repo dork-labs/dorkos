@@ -43,7 +43,7 @@ function sources(change: Partial<HoldEligibilitySources> = {}): HoldEligibilityS
     describeAgent: async () => IDENTITY,
     turnLevel: () => ASKS,
     strangerTurn: () => false,
-    plainWifiOpen: () => false,
+    plainNetworkOpen: () => false,
     chosenFull: () => false,
     ...change,
   };
@@ -59,7 +59,7 @@ describe('an allowed archive still meets the cancel window’s own rules', () =>
   });
 
   it('keeps the card while network access is open over plain http, below Full', async () => {
-    const open = sources({ plainWifiOpen: () => true });
+    const open = sources({ plainNetworkOpen: () => true });
     expect(await allowanceMayRunUnasked(context(), open)).toBe(false);
     expect(await allowanceMayRunUnasked(context(), { ...open, chosenFull: () => true })).toBe(true);
   });

@@ -28,7 +28,7 @@ const OkSchema = z.object({ ok: z.literal(true) });
 
 const BAD_ID = '`invalid_request`: not a valid extension id';
 const NO_SUCH = '`not_found`: no extension by that id is installed';
-const FROM_THE_NETWORK = '`not_from_wifi` (sent from another device on your network)';
+const FROM_THE_NETWORK = '`not_from_network` (sent from another device on your network)';
 
 /** The person bar these lifecycle writes run, said once. */
 const PERSON_BAR =

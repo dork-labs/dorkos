@@ -15,7 +15,7 @@ import { problemResponse } from '../problem-openapi.js';
 /** Said on every admin route: each ends this process. */
 const ADMIN =
   'Ends this server process and starts it again. A device on your network is refused ' +
-  '(`not_from_wifi`). When the desktop app runs this server, every route here answers 409 ' +
+  '(`not_from_network`). When the desktop app runs this server, every route here answers 409 ' +
   'instead, and the app’s own window does it through the desktop shell. ';
 
 /** The admin refusals every route here shares. */
@@ -50,7 +50,7 @@ function registerAdminOpenApi(registry: OpenAPIRegistry): void {
       'Mints the single-use token `POST /api/admin/resets` needs. It changes and deletes ' +
       'nothing. Only the owner, in the app, at this computer. Limited to 10 in 5 minutes, ' +
       'counted apart from resets and restarts. A device on your network is refused ' +
-      '(`not_from_wifi`).',
+      '(`not_from_network`).',
     responses: {
       200: {
         description: 'The token. Spend it at once: it expires within minutes',
@@ -59,7 +59,7 @@ function registerAdminOpenApi(registry: OpenAPIRegistry): void {
         },
       },
       403: problemResponse(
-        '`operator_only` (not the owner in the app at this computer), or `not_from_wifi`'
+        '`operator_only` (not the owner in the app at this computer), or `not_from_network`'
       ),
       ...adminRefusals,
     },
@@ -101,7 +101,7 @@ function registerAdminOpenApi(registry: OpenAPIRegistry): void {
       ),
       403: problemResponse(
         '`operator_only` (not the owner in the app at this computer), `forbidden` (the token ' +
-          'is missing, wrong, expired or spent; nothing was deleted), or `not_from_wifi`'
+          'is missing, wrong, expired or spent; nothing was deleted), or `not_from_network`'
       ),
       ...adminRefusals,
     },
@@ -119,7 +119,7 @@ function registerAdminOpenApi(registry: OpenAPIRegistry): void {
         description: 'The restart has begun',
         content: { 'application/json': { schema: z.object({ message: z.string() }) } },
       },
-      403: problemResponse('`not_from_wifi`: a device on your network'),
+      403: problemResponse('`not_from_network`: a device on your network'),
       ...adminRefusals,
     },
   });

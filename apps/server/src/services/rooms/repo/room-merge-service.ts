@@ -60,7 +60,7 @@
  *
  * @module server/services/rooms/repo/room-merge-service
  */
-import { recordAudit } from '../../audit/audit-trail.js';
+import { recordAudit } from '../../record/audit/audit-trail.js';
 import path from 'node:path';
 import { promises as fs } from 'node:fs';
 import type { Room, RoomEntry } from '@dorkos/shared/room-schemas';

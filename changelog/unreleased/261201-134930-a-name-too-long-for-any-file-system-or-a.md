@@ -8,6 +8,7 @@ covers:
   - "fix(shell-guard): a climb out of a link with .. is found as the word's variables spell it too"
   - "fix(shell-guard): a shell's network file counts whatever runs, every guard path gets the same temp folder in tests, and the census lists CLAUDE_CODE_SHELL"
   - 'fix(shell-guard): the guard reads the output of basename, date and mktemp when it can be known (DOR-5469)'
+  - 'fix(shell-guard): more shell forms are read or refused, and the person-only folders have a row each (DOR-5469)'
 ---
 
 ### Fixed

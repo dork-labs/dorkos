@@ -123,7 +123,6 @@ const neutralEntries: AdditionalContextEntry[] = [
       platform: 'darwin',
       osVersion: 'test',
       nodeVersion: '22',
-      hostname: 'test',
     },
   },
   {
@@ -209,7 +208,9 @@ it.each(neutralEntries)('carries neutral $kind context through its shared format
   expect(rendered).toContain(`<${entry.kind}>`);
   expect(rendered).toContain(`</${entry.kind}>`);
   if (entry.kind === 'room_context') {
-    expect(rendered).toContain('UNTRUSTED');
+    expect(rendered).toMatch(
+      /<room_context>.*BEGIN UNTRUSTED ROOM MESSAGES.*@person \(person\)[^\n]*Untrusted member text.*END UNTRUSTED ROOM MESSAGES.*<\/room_context>/s
+    );
     expect(rendered).toContain('post_to_room');
     expect(rendered).not.toContain('mcp__');
   }

@@ -15,10 +15,9 @@ import {
   type DbTransaction,
 } from '@dorkos/db';
 import { RequiredRoomLaunchStore } from '../../rooms/reseat/required-launch-store.js';
-import { primaryOf } from '../../session/resolution/session-key-registry.js';
 import { PreparedSettingsWriteError } from './prepared-settings-write.js';
 import type { SessionBirthWriteContext } from './session-birth-write.js';
-import type { pickSettings } from './session-metadata-columns.js';
+import { isPrimaryMetadataId, type pickSettings } from './session-metadata-columns.js';
 
 type DraftSource = typeof sessionDraftSources.$inferSelect;
 
@@ -89,7 +88,7 @@ export function assertPersonDraftSource(
     id !== witness.sessionId ||
     !isDeepStrictEqual(draft, witness) ||
     !matchesCurrentSource(tx, witness) ||
-    primaryOf(id) !== id ||
+    !isPrimaryMetadataId(id) ||
     new RequiredRoomLaunchStore(tx).forSession(id) ||
     tx
       .select()

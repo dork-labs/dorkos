@@ -15,9 +15,11 @@ vi.mock('../../services/core/auth/session-gate.js', async (importOriginal) => ({
 vi.mock('../../services/core/config-manager.js', () => ({
   configManager: { get: vi.fn(), set: vi.fn() },
 }));
+// A first run at this computer, before anyone has created the owner account.
+// With an owner, a change here needs the owner's browser session (DOR-3330).
 vi.mock('../../services/core/auth/index.js', async (original) => ({
   ...(await original<typeof import('../../services/core/auth/index.js')>()),
-  readOwnerAccount: () => ({ id: 'owner', name: 'Owner' }),
+  readOwnerAccount: () => null,
 }));
 vi.mock('../../services/core/operator/config-write.js', async (original) => ({
   ...(await original<typeof import('../../services/core/operator/config-write.js')>()),

@@ -20,7 +20,7 @@ import {
 import { formatRelativeTime } from '@/layers/shared/lib';
 import { useSignedInDevices } from '../model/use-signed-in-devices';
 import { useDeviceTrust, type DeviceTrust } from '../model/use-device-trust';
-import { TrustNote, WifiSignInRequests } from './WifiSignInRequests';
+import { TrustNote, NetworkSignInRequests } from './NetworkSignInRequests';
 
 /**
  * How each way in reads under a device's name. This computer says nothing: the
@@ -28,7 +28,7 @@ import { TrustNote, WifiSignInRequests } from './WifiSignInRequests';
  */
 const ROUTE_LABELS: Record<SignedInDeviceRoute, string | null> = {
   local: null,
-  wifi: 'Your network',
+  lan: 'Your network',
   tunnel: 'Remote access',
   managed: 'Remote access',
   network: 'Another network',
@@ -66,7 +66,7 @@ export function SignedInDevicesSection() {
         </p>
       </div>
 
-      {canSignOutOthers && <WifiSignInRequests trust={trust} />}
+      {canSignOutOthers && <NetworkSignInRequests trust={trust} />}
 
       <div className="space-y-1.5">
         {devices.isLoading ? (
@@ -161,7 +161,7 @@ function DeviceRow({
         signingOut={signingOut}
         onSignOut={onSignOut}
       />
-      {device.route === 'wifi' && device.runsAgents !== undefined && (
+      {device.route === 'lan' && device.runsAgents !== undefined && (
         <RunsAgentsSwitch device={device} trust={trust} />
       )}
     </div>
@@ -252,7 +252,7 @@ function DeviceSummary({
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <p className="text-sm font-medium break-words sm:truncate">{device.name}</p>
           {device.current && <Badge variant="secondary">This device</Badge>}
-          {device.route === 'wifi' && (
+          {device.route === 'lan' && (
             <Badge
               variant="outline"
               className="hidden sm:inline-flex"

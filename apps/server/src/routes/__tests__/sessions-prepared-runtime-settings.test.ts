@@ -282,7 +282,12 @@ it('stamps a link-only continuation on an admitted settings write and an in-flig
 
   expect((await update({ permissionMode: 'always-allow', fastMode: false })).status).toBe(200);
   expect(read(id)).toMatchObject({
-    metadata: { runtime: null, modelLaunchState: 'pending-v1', permissionMode: 'always-allow' },
+    metadata: {
+      runtime: null,
+      modelLaunchState: 'pending-v1',
+      permissionMode: 'always-allow',
+      permissionModeByPerson: true,
+    },
     allocation: undefined,
     source: undefined,
     native: [],

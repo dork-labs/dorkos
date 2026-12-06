@@ -45,7 +45,7 @@ import path from 'node:path';
 import type { DirectoryGrant, MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { ApprovalEvent, PermissionModeId, StreamEvent } from '@dorkos/shared/types';
 import { logger, logError } from '../../../../lib/logger.js';
-import { logRefusal } from '../../../observability/refusals.js';
+import { logRefusal } from '../../../telemetry/refusals.js';
 import type { OpenCodePermissionState } from '../events/session-event-mapper.js';
 import type { OpenCodeClientProvider } from '../sessions/session-mapper.js';
 import type { OpenCodeSessionRegistry } from '../sessions/session-registry.js';

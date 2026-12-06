@@ -26,7 +26,19 @@ docker run -d --name dorkos \
 
 This runs DorkOS in the background (`-d`), maps port 4242 on your machine to the container, passes your API key, and creates a named volume so your data survives container restarts.
 
-Open [http://localhost:4242](http://localhost:4242).
+Then create the owner account:
+
+1. Read the setup code from the container's log:
+
+   ```bash
+   docker logs dorkos
+   ```
+
+   Look for the line that says **Enter this setup code when you sign up**. The code looks like `ABCDE-12345`.
+
+2. Open [http://localhost:4242](http://localhost:4242), sign up, and type the setup code when it asks.
+
+The code works once and lasts an hour. If it runs out, try to sign up again, then run `docker logs dorkos` again for the new code. Until the owner exists, the container shows only the sign-up page.
 
 ## Image Versioning
 
@@ -353,11 +365,11 @@ volumes:
 
 <Callout type="error">
   **Create the owner account before you point a domain at DorkOS.** The image binds to every network
-  address so port forwarding works. Until an owner account exists, anyone who reaches the port gets
-  full control: your chats, your files, and your agents, spending your Claude quota. This open start
-  lasts one more release; a later one asks for a one-time setup code instead. Once the owner exists,
-  every browser visit needs a password, and the `dorkos` command inside the container still works
-  without one. Create the owner account first:
+  address so port forwarding works. Until an owner account exists, the port shows only the sign-up
+  page, and signing up needs the setup code from `docker logs dorkos` (see [Quick
+  Start](#quick-start)). Once the owner exists, every browser visit needs a password, and the
+  `dorkos` command inside the container still works without one. You can also create the owner from
+  inside the container:
 
 ```bash
 docker exec -it dorkos dorkos auth enable

@@ -18,13 +18,13 @@ import { profileDoorDeps } from '../../../routes/profile.js';
 import {
   activityActorForIdentity,
   personActivityActor,
-} from '../../../services/activity/activity-actor.js';
+} from '../../../services/record/activity/activity-actor.js';
 import type { ChatRouteRemovedRecorder } from '../../../services/relay/agent-tools/binding-tools.js';
 import type {
   ChatRouteChange,
   ChatRouteChangeRecorder,
 } from '../../../services/relay/chat-routes/chat-route-writes.js';
-import type { ActivityService } from '../../../services/activity/activity-service.js';
+import type { ActivityService } from '../../../services/record/activity/activity-service.js';
 import {
   ContinueError,
   continueOptions,

@@ -33,9 +33,9 @@ import {
 import { ApprovalService } from '../../services/core/approvals/index.js';
 import { eventFanOut } from '../../services/core/event-fan-out.js';
 import type { AgentIdentity } from '../../services/core/agent-identity/index.js';
-import { AuditLog } from '../../services/audit/audit-log.js';
-import { AccountIds } from '../../services/audit/account-ids.js';
-import { initAuditTrail, resetAuditTrail } from '../../services/audit/audit-trail.js';
+import { AuditLog } from '../../services/record/audit/audit-log.js';
+import { AccountIds } from '../../services/record/audit/account-ids.js';
+import { initAuditTrail, resetAuditTrail } from '../../services/record/audit/audit-trail.js';
 import { AgentPauseService } from '../../services/mesh/pause/agent-pause.js';
 import { agentPauseDomain } from '../../services/mesh/pause/pause-capabilities.js';
 import { mcpDomain } from '../../services/mesh/mcp-capabilities.js';
@@ -363,9 +363,9 @@ describe('a person-only capability (audience: person)', () => {
     /** Mark the request as one the gate asked for a credential, with this caller. */
     function gated(credential?: 'cookie' | 'api-key'): MiddlewareHandler<ApiEnv> {
       return async (c, next) => {
-        markIngress(c.env.incoming, 'wifi');
+        markIngress(c.env.incoming, 'lan');
         if (credential === 'cookie') {
-          c.set('user', { userId: 'owner', credential, sessionId: 'sess-1', route: 'wifi' });
+          c.set('user', { userId: 'owner', credential, sessionId: 'sess-1', route: 'lan' });
         }
         // A program: a per-user key, with its record id, as the gate resolves one.
         if (credential === 'api-key') {
@@ -531,19 +531,19 @@ describe('turning a request into input', () => {
       const listener = serve(
         [demo('demo.act', { method: 'post', path: '/api/demo/{agentId}' }, 'act')],
         async (c, next) => {
-          markIngress(c.env.incoming, 'wifi');
+          markIngress(c.env.incoming, 'lan');
           c.set('user', {
             userId: 'owner',
             credential: 'cookie',
-            sessionId: 'wifi-sign-in',
-            route: 'wifi',
+            sessionId: 'network-sign-in',
+            route: 'lan',
           });
           await next();
         }
       );
       const res = await request(listener).post('/api/demo/a1').send({});
       expect(res.status).toBe(403);
-      expect(res.body.code).toBe('not_from_wifi');
+      expect(res.body.code).toBe('not_from_network');
     });
   });
 });
@@ -656,7 +656,7 @@ describe('agent pause from a network sign-in, through both doors', () => {
   });
 
   /** The mount and the invoke endpoint, reached by the owner signed in over the network. */
-  function overWifi() {
+  function overNetwork() {
     return target.mount(
       honoGroupListener(
         [
@@ -671,12 +671,12 @@ describe('agent pause from a network sign-in, through both doors', () => {
         ],
         {
           before: async (c, next) => {
-            markIngress(c.env.incoming, 'wifi');
+            markIngress(c.env.incoming, 'lan');
             c.set('user', {
               userId: 'owner',
               credential: 'cookie',
-              sessionId: 'wifi-sign-in',
-              route: 'wifi',
+              sessionId: 'network-sign-in',
+              route: 'lan',
             });
             await next();
           },
@@ -686,17 +686,17 @@ describe('agent pause from a network sign-in, through both doors', () => {
   }
 
   it('pauses at its REST path, and refuses the resume', async () => {
-    const listener = overWifi();
+    const listener = overNetwork();
     await request(listener).post(`/api/agents/${SCOUT.id}/pause`).send({}).expect(200);
     expect(pauses.isPaused(SCOUT.id)).toBeDefined();
     const resume = await request(target.server).post(`/api/agents/${SCOUT.id}/resume`).send({});
     expect(resume.status).toBe(403);
-    expect(resume.body.code).toBe('not_from_wifi');
+    expect(resume.body.code).toBe('not_from_network');
     expect(pauses.isPaused(SCOUT.id)).toBeDefined();
   });
 
   it('pauses through the invoke endpoint, and refuses the resume', async () => {
-    const listener = overWifi();
+    const listener = overNetwork();
     await request(listener)
       .post('/api/capabilities/agent.pause/invoke')
       .send({ agentId: SCOUT.id })
@@ -706,7 +706,7 @@ describe('agent pause from a network sign-in, through both doors', () => {
       .post('/api/capabilities/agent.resume/invoke')
       .send({ agentId: SCOUT.id });
     expect(resume.status).toBe(403);
-    expect(resume.body.code).toBe('not_from_wifi');
+    expect(resume.body.code).toBe('not_from_network');
     expect(pauses.isPaused(SCOUT.id)).toBeDefined();
   });
 });

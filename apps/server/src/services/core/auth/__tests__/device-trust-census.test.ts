@@ -26,9 +26,12 @@ function sourceFiles(dir: string): string[] {
 
 /** Each guarded function, and the only files besides its own module that may call it. */
 const GUARDED: Record<string, readonly string[]> = {
-  approveWifiSignIn: ['routes/devices.ts'],
-  setWifiAgentTurns: ['routes/devices.ts'],
-  signInCheckedAccount: ['http/sign-in/wifi-sign-in.ts', 'http/sign-in/owner-passkey-sign-in.ts'],
+  approveNetworkSignIn: ['routes/devices.ts'],
+  setNetworkAgentTurns: ['routes/devices.ts'],
+  signInCheckedAccount: [
+    'http/sign-in/network-sign-in.ts',
+    'http/sign-in/owner-passkey-sign-in.ts',
+  ],
   startAddingPasskey: ['routes/owner-factors.ts'],
   finishAddingPasskey: ['routes/owner-factors.ts'],
   addPendingTotp: ['routes/owner-factors.ts'],
@@ -40,8 +43,8 @@ const GUARDED: Record<string, readonly string[]> = {
 
 /** The module each is defined in. */
 const HOME: Record<string, string> = {
-  approveWifiSignIn: 'services/core/auth/sessions/wifi-sign-in-requests.ts',
-  setWifiAgentTurns: 'services/core/auth/sessions/wifi-agent-turns.ts',
+  approveNetworkSignIn: 'services/core/auth/sessions/network-sign-in-requests.ts',
+  setNetworkAgentTurns: 'services/core/auth/sessions/network-agent-turns.ts',
   signInCheckedAccount: 'services/core/auth/sessions/checked-sign-in.ts',
   startAddingPasskey: 'services/core/auth/factors/owner-passkeys.ts',
   finishAddingPasskey: 'services/core/auth/factors/owner-passkeys.ts',
@@ -69,7 +72,7 @@ describe('device trust census', () => {
     const offenders = files
       .filter(({ rel }) => /(^|\/)(mcp|capabilities|mcp-tools|marketplace-mcp)\//.test(rel))
       .filter(({ text }) =>
-        /sign-in-requests|runs-agents|owner-factors|wifi-sign-in|owner-sign-in/.test(text)
+        /sign-in-requests|runs-agents|owner-factors|network-sign-in|owner-sign-in/.test(text)
       )
       .map(({ rel }) => rel);
     expect(offenders).toEqual([]);

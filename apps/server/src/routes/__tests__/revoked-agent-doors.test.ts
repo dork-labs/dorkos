@@ -23,7 +23,7 @@ import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import type { AgentIdentity } from '../../services/core/agent-identity/index.js';
 import { notificationReadDomain } from '../../services/notifications/reads/notification-read-capabilities.js';
 import { pushDoorDomain } from '../../services/notifications/doors/push-door-capabilities.js';
-import { clientErrorDomain } from '../../services/core/telemetry/client-error-capability.js';
+import { clientErrorDomain } from '../../services/telemetry/reporters/client-error-capability.js';
 import { workbenchPortCheckDomain } from '../../services/core/runtime-doors/port-check-capability.js';
 import {
   chatWindowDomain,

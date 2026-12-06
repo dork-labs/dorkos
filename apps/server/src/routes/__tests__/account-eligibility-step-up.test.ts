@@ -167,7 +167,7 @@ describe('widening an account rule waits for the owner', () => {
 
   it('keeps a widening from the network refused, with nothing held', async () => {
     const res = await owner
-      .call('put', '/api/runtimes/claude-code/accounts/northwind/no-auto-move', 'wifi')
+      .call('put', '/api/runtimes/claude-code/accounts/northwind/no-auto-move', 'lan')
       .send({ noAutoMove: false });
     expect(res.status).toBe(403);
     expect(res.body.heldActionId).toBeUndefined();

@@ -29,7 +29,7 @@
  *
  * @module services/core/prompts/agent-allowance
  */
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 import { sessionPath } from '@dorkos/shared/session-link';
 import {
   AGENT_ALLOWANCE_ARCHIVE_OPERATION,

@@ -67,10 +67,10 @@ import {
   type RoomService,
 } from '../../services/rooms/index.js';
 import { wireDirectChats, type DirectChats } from '../../services/rooms/direct-chat/index.js';
-import { AuditLog } from '../../services/audit/audit-log.js';
-import { AccountIds } from '../../services/audit/account-ids.js';
-import { initAuditTrail, resetAuditTrail } from '../../services/audit/audit-trail.js';
-import { matchWifiRefusedRoute } from '../../services/core/auth/sessions/wifi-level.js';
+import { AuditLog } from '../../services/record/audit/audit-log.js';
+import { AccountIds } from '../../services/record/audit/account-ids.js';
+import { initAuditTrail, resetAuditTrail } from '../../services/record/audit/audit-trail.js';
+import { matchNetworkRefusedRoute } from '../../services/core/auth/sessions/network-level.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import type { RoomTurnRequest } from '../../services/rooms/room-turn-port.js';
 import { setEntryMarksStore } from '../../services/core/turn-power/turn-levels.js';
@@ -207,7 +207,7 @@ beforeEach(async () => {
       {
         before: async (c, next) => {
           if (signedInUser) c.set('user', signedInUser as never);
-          if (c.req.header('x-test-via') === 'wifi') markIngress(c.env.incoming, 'wifi');
+          if (c.req.header('x-test-via') === 'lan') markIngress(c.env.incoming, 'lan');
           await next();
         },
       }
@@ -269,7 +269,7 @@ describe('forwarding a comment', () => {
     const res = await request(server)
       .post(FORWARD)
       .set(APP)
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .send({ text: 'From the phone.', itemId: 'item-1' });
     await service.triggersIdle();
 
@@ -633,13 +633,13 @@ describe('the forward agents setting', () => {
 
   it('is refused from the network, and so is the first-use Allow', () => {
     expect(
-      matchWifiRefusedRoute('PUT', ['/api/extensions/desk/forward-agents'], false)
+      matchNetworkRefusedRoute('PUT', ['/api/extensions/desk/forward-agents'], false)
     ).toBeDefined();
     expect(
-      matchWifiRefusedRoute('POST', ['/api/extensions/desk/forward/pending/p1/allow'], false)
+      matchNetworkRefusedRoute('POST', ['/api/extensions/desk/forward/pending/p1/allow'], false)
     ).toBeDefined();
     // The forward itself is not refused there: it is held to the default instead.
-    expect(matchWifiRefusedRoute('POST', [FORWARD], false)).toBeUndefined();
+    expect(matchNetworkRefusedRoute('POST', [FORWARD], false)).toBeUndefined();
   });
 });
 

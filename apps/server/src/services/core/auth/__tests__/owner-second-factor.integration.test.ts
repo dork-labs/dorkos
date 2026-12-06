@@ -27,9 +27,9 @@ import { createDevicesRoutes } from '../../../../routes/devices.js';
 import { createOwnerFactorRoutes } from '../../../../routes/owner-factors.js';
 import { createStepUpRoutes } from '../../../../routes/step-up.js';
 import { APPROVAL_TOKEN_HEADER } from '../../capabilities/index.js';
-import { AuditLog } from '../../../audit/audit-log.js';
-import { AccountIds } from '../../../audit/account-ids.js';
-import { initAuditTrail, resetAuditTrail } from '../../../audit/audit-trail.js';
+import { AuditLog } from '../../../record/audit/audit-log.js';
+import { AccountIds } from '../../../record/audit/account-ids.js';
+import { initAuditTrail, resetAuditTrail } from '../../../record/audit/audit-trail.js';
 import {
   setNotificationService,
   type NotificationService,
@@ -895,7 +895,7 @@ describe('with a passkey set up', () => {
   });
 
   it('is never offered over the network', async () => {
-    const res = await post('/api/owner-sign-in/passkey/options', 'wifi').send({});
+    const res = await post('/api/owner-sign-in/passkey/options', 'lan').send({});
     expect(res.status).toBe(404);
   });
 
@@ -903,7 +903,7 @@ describe('with a passkey set up', () => {
     const asked = await post('/api/owner-sign-in/passkey/options', 'direct').send({});
     expect(asked.status).toBe(200);
     const proof = key.assert({ challenge: asked.body.options.challenge });
-    const res = await post('/api/owner-sign-in/passkey/finish', 'wifi').send({
+    const res = await post('/api/owner-sign-in/passkey/finish', 'lan').send({
       response: {
         id: proof.credentialId,
         rawId: proof.credentialId,

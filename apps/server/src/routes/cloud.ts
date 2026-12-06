@@ -139,12 +139,19 @@ router.delete('/account-link', hubLinkWriteBar);
  *
  * Open to every caller, like the other reads, except for the code itself: a
  * code waiting for approval links this computer to whichever account approves
- * it, so only the person who may start a link (the owner bar) is shown it.
+ * it, so only the person who may start a link (the owner bar) is shown it, and
+ * the name a link would send, which only that person needs.
  */
 router.get('/account-link', (c) => {
-  const { pending, ...status } = getCloudLinkManager().getStatus();
-  const mayLink = refuseUnlessAccountOwner(honoRequestFacts(c)) === undefined;
-  return c.json(pending && mayLink ? { ...status, pending } : status);
+  const manager = getCloudLinkManager();
+  const { pending, ...status } = manager.getStatus();
+  if (refuseUnlessAccountOwner(honoRequestFacts(c)) !== undefined) return c.json(status);
+  if (pending) return c.json({ ...status, pending });
+  // Before a link starts, the name it would send, for the form to show (DOR-4991).
+  const awaitsLink = status.state === 'idle' || status.state === 'expired';
+  return c.json(
+    awaitsLink ? { ...status, suggestedDeviceName: manager.suggestedDeviceName() } : status
+  );
 });
 
 /**

@@ -202,7 +202,7 @@ export function registerFileBytesOpenApi(registry: OpenAPIRegistry): void {
       ),
       403: problemResponse(
         '`outside_boundary` (a path is outside the chat’s folder), `forbidden` (DorkOS may not ' +
-          'read the folder, or the system refused the copy) or `not_from_wifi` (a sign-in on ' +
+          'read the folder, or the system refused the copy) or `not_from_network` (a sign-in on ' +
           'your network)'
       ),
       404: problemResponse('`not_found`: nothing at `from`'),

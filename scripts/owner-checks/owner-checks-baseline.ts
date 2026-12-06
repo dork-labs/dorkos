@@ -121,13 +121,21 @@ export function compare(
  * only changed its name in the same file passes; a move across files, classes
  * or steps, or a rename that grows, is still raised.
  *
+ * A file git renamed since the base keeps its entries (architecture, DOR-5598):
+ * when this tree has no entry under the old name and the base none under the
+ * new one, the base's entries are read under the new name. So a rename with
+ * the same entries passes, and an entry it adds or raises is still raised.
+ *
  * @param current - The baseline on this tree.
- * @param base - The baseline on the base tree.
+ * @param before - The baseline on the base tree.
+ * @param renames - Old file to new file, under `src`, as {@link renamesSince} reads them.
  */
 export function raisedAgainst(
   current: Pick<Baseline, 'counted' | 'allowed'>,
-  base: Pick<Baseline, 'counted' | 'allowed'>
+  before: Pick<Baseline, 'counted' | 'allowed'>,
+  renames: Record<string, string> = {}
 ): Finding[] {
+  const base = withRenames(current, before, renames);
   const findings: Finding[] = [];
   const nowSums = groupSums(current);
   const baseSums = groupSums(base);
@@ -153,6 +161,48 @@ export function raisedAgainst(
     }
   }
   return findings;
+}
+
+/** The base baseline with each renamed file's entries filed under its new name. */
+function withRenames(
+  current: Pick<Baseline, 'counted' | 'allowed'>,
+  base: Pick<Baseline, 'counted' | 'allowed'>,
+  renames: Record<string, string>
+): Pick<Baseline, 'counted' | 'allowed'> {
+  const move = (section: 'counted' | 'allowed'): Section => {
+    const next: Section = { ...base[section] };
+    for (const [from, to] of Object.entries(renames)) {
+      const entries = next[from];
+      if (!entries || from in current[section] || to in next) continue;
+      next[to] = entries;
+      delete next[from];
+    }
+    return next;
+  };
+  return { counted: move('counted'), allowed: move('allowed') };
+}
+
+/**
+ * The server files git records as renamed between `ref` and `HEAD`, old to
+ * new, relative to `src`. A copy or an add is not a rename.
+ *
+ * @param root - The repository root.
+ * @param ref - The base commit.
+ */
+export function renamesSince(root: string, ref: string): Record<string, string> {
+  const src = `${SERVER}/src/`;
+  const out = execFileSync(
+    'git',
+    ['diff', '-M', '--name-status', `${ref}..HEAD`, '--', `${SERVER}/src`],
+    { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
+  );
+  const renames: Record<string, string> = {};
+  for (const line of out.split('\n')) {
+    const [status, from, to] = line.split('\t');
+    if (!status?.startsWith('R') || !from?.startsWith(src) || !to?.startsWith(src)) continue;
+    renames[from.slice(src.length)] = to.slice(src.length);
+  }
+  return renames;
 }
 
 /** A group for {@link raisedAgainst}'s move rule: section, file, class and, for `counted`, step. */

@@ -61,7 +61,7 @@ const LOCAL = {
   headers: { host: '127.0.0.1:4242' } as Record<string, string>,
   ingress: 'direct' as const,
 };
-const POSTURE = { askOnThisComputer: false, insecureBind: false, ownerExists: () => false };
+const POSTURE = { askOnThisComputer: false, insecureBind: false };
 
 /** {@link LOCAL} with extra headers. */
 function local(headers: Record<string, string> = {}) {

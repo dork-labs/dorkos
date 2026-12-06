@@ -11,7 +11,7 @@ import {
   useModeBeforePlan,
 } from '@/layers/entities/session';
 import { useWorkspaceForSession } from '@/layers/entities/workspace';
-import { useOnWifi } from '@/layers/entities/config';
+import { useOnNetwork } from '@/layers/entities/config';
 import { useProjectForCwd } from '@/layers/entities/project';
 import {
   useCapabilitiesForRuntime,
@@ -23,7 +23,7 @@ import {
 import {
   StatusLine,
   SessionPopover,
-  WifiTurnCapPill,
+  NetworkTurnCapPill,
   AutoModeConfirmDialog,
   UsageRevealPopover,
   useGitStatus,
@@ -121,7 +121,7 @@ export function ChatStatusSection({
 }: ChatStatusSectionProps) {
   // The real width of the bar, not a viewport breakpoint — see `useStatusBudget`.
   const { ref: barRef, budget } = useStatusBudget();
-  const onWifi = useOnWifi();
+  const onNetwork = useOnNetwork();
   // Resolved first so the client-known runtime can scope every runtime-aware
   // query below (status/model/auto-mode), even before the session has a
   // server-side row to resolve `sessionId` against.
@@ -359,7 +359,7 @@ export function ChatStatusSection({
     // safest stop does not pull the popover out from under the person.
     permissionPickerOpen: pickerOpen,
     // From the network the chip says what every turn runs at, so it always shows.
-    onWifi,
+    onNetwork,
     // `null` on a runtime with no way of working to offer, which is most of them.
     plan: workingMode ? { active: planActive } : null,
     // `runtimeCaps === undefined` is "the capability map has not arrived", not
@@ -467,7 +467,7 @@ export function ChatStatusSection({
             <span className="flex items-center gap-2">
               {/* From a device on the network every turn asks before acting (DOR-3037): outside the
                 budget, so a busy line never hides it. */}
-              <WifiTurnCapPill compact={budget.density !== 'full'} />
+              <NetworkTurnCapPill compact={budget.density !== 'full'} />
               <SessionPopover
                 open={sessionOpen}
                 onOpenChange={setSessionOpen}

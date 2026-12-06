@@ -39,7 +39,7 @@ export function registerSessionApprovalOpenApi(registry: OpenAPIRegistry): void 
       401: failure('`unauthenticated`: sign-in is on and nobody is signed in'),
       403: failure(
         'Only a person may answer (`person_only`); a yes, or typed words, from the network ' +
-          '(`not_from_wifi`); a remote batch yes of more than one (`forbidden`)'
+          '(`not_from_network`); a remote batch yes of more than one (`forbidden`)'
       ),
       404: failure('`not_found`: nothing of that kind is waiting for an answer'),
       409: failure('`already_resolved`: it was already answered'),

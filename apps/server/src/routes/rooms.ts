@@ -57,7 +57,7 @@ import { readQuery } from '../http/request-query.js';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { roomPostBound } from './room-post-bound.js';
 import { renameAuthorHandle } from '../services/rooms/handles/rename-author-handle.js';
-import { isFromWifi } from '../services/core/auth/sessions/wifi-level.js';
+import { isFromNetwork } from '../services/core/auth/sessions/network-level.js';
 import { logger } from '../lib/logger.js';
 import { roomEventsHandler } from './room-events-handler.js';
 import roomAttachmentRoutes from './room-attachments.js';
@@ -481,7 +481,7 @@ router.patch('/:id/members/:authorId', (c) => {
  * segment matched literally.
  */
 /** What a person on plain-`http` network reads when they try to rename an agent. */
-const PLAIN_WIFI_AGENT_HANDLE_REFUSAL = 'Renaming an agent needs a secure connection.';
+const PLAIN_NETWORK_AGENT_HANDLE_REFUSAL = 'Renaming an agent needs a secure connection.';
 
 router.patch('/authors/:authorId/handle', (c) => {
   const body = parseOrRefuse(c, SetAuthorHandleRequestSchema, readJsonBody(c));
@@ -494,8 +494,8 @@ router.patch('/authors/:authorId/handle', (c) => {
     const authorId = c.req.param('authorId');
     const facts = honoRequestFacts(c);
     const target = service.authorRegistry.getById(authorId);
-    if (target && target.kind !== 'human' && isFromWifi(facts) && !facts.connectionEncrypted) {
-      return problem(c, 'not_from_wifi', { detail: PLAIN_WIFI_AGENT_HANDLE_REFUSAL });
+    if (target && target.kind !== 'human' && isFromNetwork(facts) && !facts.connectionEncrypted) {
+      return problem(c, 'not_from_network', { detail: PLAIN_NETWORK_AGENT_HANDLE_REFUSAL });
     }
     return c.json(toAuthorRef(renameAuthorHandle(service, caller().id, authorId, body.handle)));
   });

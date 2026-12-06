@@ -2,11 +2,10 @@
  * Codex's usage readings into the account usage store, and a hard limit into
  * the session's `limit` (spec `claude-account-fleet` §6 R and D4).
  *
- * Codex has one account per machine, `default` (contract rev 6d), so every
- * reading is recorded as (`codex`, `default`). The readings are the
- * `rate_limits` payloads Codex itself wrote into the rollout tail DorkOS
- * already reads at turn end (`turn-context-usage.ts`), mapped by the shared
- * `codexObservations`. Nothing here asks OpenAI anything or reads a credential.
+ * Personal app-server readings belong to the home of the running process.
+ * The usage store matches that folder to a registered account or the machine
+ * default, and keeps unknown homes in memory. Callers without a process home
+ * retain the original default-account behavior. No credentials are read.
  *
  * A limit is detected when a plain window reads `rejected` or at 100% or
  * more (Codex leaves `rate_limit_reached_type` null in real records even at
@@ -120,43 +119,63 @@ export interface CodexUsageTurnState {
 }
 
 /**
- * Record one finished turn's rate limits against Codex's `default` account and,
+ * Record one finished turn's rate limits against its Codex account and,
  * when they (or the failure) show the account ran out, set the session's
  * `limit`. Returns the `session_status` carrying the limit, or `null`.
  *
  * @param state - The turn (mutated: the once-per-turn flag).
- * @param rateLimits - The turn's `rate_limits` payloads, from the rollout tail.
+ * @param rateLimits - The turn's measurements in Codex rollout format.
  * @param turnFailedOnLimit - Whether the turn failed with a usage-limit error.
  * @param now - When the turn ended.
+ * @param accountHome - The personal Codex process's home, when known.
  */
 export function noteCodexTurnUsage(
   state: CodexUsageTurnState,
   rateLimits: readonly unknown[],
   turnFailedOnLimit: boolean,
-  now: Date = new Date()
+  now: Date = new Date(),
+  accountHome?: string
 ): StreamEvent | null {
   const observedAt = now.toISOString();
   const observations = rateLimits.flatMap((payload) =>
     codexObservations(payload, observedAt, 'rollout')
   );
-  if (observations.length > 0) {
-    try {
-      getAccountUsageStore()?.record('codex', { accountId: IMPLICIT_ACCOUNT_ID }, observations);
-    } catch (err) {
-      logger.warn('[account-usage] could not record a Codex usage reading', { err: String(err) });
-    }
-  }
+  recordCodexAccountUsage(observations, accountHome);
+  return noteCodexSessionLimit(state, observations, turnFailedOnLimit, now, accountHome);
+}
 
+/** Record new account measurements without changing any session's limit. */
+export function recordCodexAccountUsage(
+  observations: readonly LedgerObservation[],
+  accountHome?: string
+): void {
+  if (observations.length === 0) return;
+  try {
+    const key = accountHome ? { path: accountHome } : { accountId: IMPLICIT_ACCOUNT_ID };
+    getAccountUsageStore()?.record('codex', key, observations);
+  } catch (err) {
+    logger.warn('[account-usage] could not record a Codex usage reading', { err: String(err) });
+  }
+}
+
+/** Set a hard limit at turn end without publishing the readings again. */
+export function noteCodexSessionLimit(
+  state: CodexUsageTurnState,
+  observations: readonly LedgerObservation[],
+  turnFailedOnLimit: boolean,
+  now: Date,
+  accountHome?: string
+): StreamEvent | null {
   const found = codexLimitOf(observations, turnFailedOnLimit);
   if (!found || state.limitReportedThisTurn) return null;
   state.limitReportedThisTurn = true;
 
-  const usage = safeDefaultUsage();
+  const usage = safeUsageAt(accountHome);
   const limit: SessionLimit = {
-    accountId: usage?.accountId ?? IMPLICIT_ACCOUNT_ID,
+    accountId: usage?.accountId ?? (accountHome ? null : IMPLICIT_ACCOUNT_ID),
     window: found.window,
     resetsAt: found.resetsAt,
-    since: observedAt,
+    since: now.toISOString(),
     plan: { mode: 'ask' },
     scope: limitScopeOf(found.window),
     state: 'limited',
@@ -166,16 +185,18 @@ export function noteCodexTurnUsage(
       sessionId: state.sessionId,
       limit,
       scope: limitScopeOf(found.window),
-      accountPath: usage?.path || null,
+      accountPath: usage?.path || accountHome || null,
     })
   );
   return { type: 'session_status', data: { sessionId: state.sessionId, limit } };
 }
 
-/** Codex's `default` account usage, or `null`; never throws. */
-function safeDefaultUsage() {
+/** Look up the same account that received the reading, including a default alias. */
+function safeUsageAt(home?: string) {
   try {
-    return getAccountUsageStore()?.peek('codex', [IMPLICIT_ACCOUNT_ID])[0] ?? null;
+    const store = getAccountUsageStore();
+    if (home) return store?.usageAtPath('codex', home) ?? null;
+    return store?.peek('codex', [IMPLICIT_ACCOUNT_ID])[0] ?? null;
   } catch {
     return null;
   }

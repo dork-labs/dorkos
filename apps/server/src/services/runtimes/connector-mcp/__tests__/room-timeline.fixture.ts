@@ -29,6 +29,7 @@ import {
   setMessageQueueStore,
   setSessionEventStore,
 } from '../../../session/index.js';
+import { peekProjector } from '../../../session/session-state-projector.js';
 import { resetMessageDispatcher } from '../../../session/message-dispatcher.js';
 import { setRunAgentResolver } from '../../../session/turn-port/index.js';
 import type { ConnectorRuntimeTools } from '../../connector-tools.js';
@@ -40,17 +41,19 @@ import { startConnectorRuntimeMcpListener } from '../listener.js';
 const privateText = 'I have finished checking the plan.';
 const publicText = 'The plan is ready.';
 
-interface NativeRoomFixture {
+interface RoomFixture {
   db: Db;
   mesh: MeshCore;
   home: string;
   runtime: AgentRuntime;
-  service: ConnectorRuntimePrincipalService;
+  service?: ConnectorRuntimePrincipalService;
   close(): Promise<void>;
 }
 
+type NativeRoomFixture = RoomFixture & { service: ConnectorRuntimePrincipalService };
+
 /** Install the run and room stores, including the seat birth used on the first turn. */
-function openRooms(fixture: NativeRoomFixture) {
+function openRooms(fixture: RoomFixture) {
   const { db, home, runtime } = fixture;
   onTestFinished(async () => {
     try {
@@ -84,7 +87,7 @@ function openRooms(fixture: NativeRoomFixture) {
   } = createRoomSubsystem({
     db,
     turns: createSessionRoomTurnRunner({}, () => directRoomTurnDoor(launch)),
-    runtimePrincipalCurrent: (proof) => fixture.service.isPrincipalCurrent(proof),
+    runtimePrincipalCurrent: (proof) => fixture.service?.isPrincipalCurrent(proof) ?? false,
   });
   setRoomService(rooms);
   const place: ReturnType<typeof roomSessionPlace> = roomSessionPlace({
@@ -156,10 +159,35 @@ export async function roomTimeline(
   ) => Promise<void>,
   onAgentToolsListed?: (bearer: string) => void
 ): Promise<void> {
+  return registeredRoomTimeline(fixture, async (rooms) => {
+    const tools = await roomTools(fixture, rooms, onAgentToolsListed);
+    prepare(tools);
+    return (text, reply) =>
+      drive(text, async (url, headers) => {
+        if (url !== tools.agentToolsUrl) throw new Error('Expected the fixture agent listener');
+        const client = new Client({ name: 'fixture-room-member', version: '1' });
+        try {
+          await client.connect(
+            new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers } })
+          );
+          await reply(client);
+        } finally {
+          await client.close();
+        }
+      });
+  });
+}
+
+type RoomScript = (text: string, reply: (client: Client) => Promise<void>) => Promise<void>;
+
+/** Check the same public timeline and private turn through the runtime's own tool transport. */
+export async function registeredRoomTimeline(
+  fixture: RoomFixture,
+  prepare: (rooms: ReturnType<typeof openRooms>['rooms']) => Promise<RoomScript>
+): Promise<void> {
   const { home, runtime } = fixture;
   const { rooms, authors, events } = openRooms(fixture);
-  const tools = await roomTools(fixture, rooms, onAgentToolsListed);
-  prepare(tools);
+  const drive = await prepare(rooms);
   const human = authors.localHuman().id;
   const viewer = viewerOf(rooms, human);
   for (const addressed of [true, false]) {
@@ -171,24 +199,15 @@ export async function roomTimeline(
     rooms.updateMembership(room.id, viewer, seat.id, addressed ? 'mention-only' : 'always');
     const timeline = () => rooms.listEntries(room.id, viewer, { limit: 50 });
     const before = timeline();
-    const scripted = drive(privateText, async (url, headers) => {
-      if (url !== tools.agentToolsUrl) throw new Error('Expected the fixture agent listener');
-      const client = new Client({ name: 'fixture-room-member', version: '1' });
-      try {
-        await client.connect(
-          new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers } })
-        );
-        const listed = await client.listTools();
-        expect(listed.tools.map(({ name }) => name)).toContain('post_to_room');
-        if (addressed) {
-          const posted = await client.callTool({
-            name: 'post_to_room',
-            arguments: { roomId: room.id, text: publicText },
-          });
-          expect(posted.isError).not.toBe(true);
-        }
-      } finally {
-        await client.close();
+    const scripted = drive(privateText, async (client) => {
+      const listed = await client.listTools();
+      expect(listed.tools.map(({ name }) => name)).toContain('post_to_room');
+      if (addressed) {
+        const posted = await client.callTool({
+          name: 'post_to_room',
+          arguments: { roomId: room.id, text: publicText },
+        });
+        expect(posted.isError).not.toBe(true);
       }
     });
     const trigger = rooms.post(room.id, viewer, {
@@ -217,7 +236,11 @@ export async function roomTimeline(
         lastEnded: { ending: 'completed', runtime: runtime.type },
       });
     expect(turn.some((event) => event.type === 'error')).toBe(false);
-    expect(JSON.stringify(turn.filter(({ type }) => type === 'text_delta'))).toContain(privateText);
+    // Claude retains narration in the session stream and only turn boundaries in SQLite.
+    const stream = runtime.type === 'claude-code' ? peekProjector(sessionId)!.replayFrom(0) : turn;
+    expect(JSON.stringify(stream.filter(({ type }) => type === 'text_delta'))).toContain(
+      privateText
+    );
 
     const after = timeline();
     expect(JSON.stringify(after)).not.toContain(privateText);

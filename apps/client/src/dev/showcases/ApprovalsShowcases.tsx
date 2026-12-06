@@ -411,7 +411,7 @@ export function ApprovalCardShowcase() {
             }),
             // Kept to the card, saying why: network access is on (DOR-3242), or the agent just read
             // words from outside the team (DOR-3969).
-            ...(['wifi-open', 'outside-words'] as const).map((reason, index) =>
+            ...(['network-open', 'outside-words'] as const).map((reason, index) =>
               sample({
                 approvalId: `01JZ000000000000000000006${3 + index}`,
                 capabilityId: 'connectors.execute_destructive',

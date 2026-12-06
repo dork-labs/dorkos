@@ -392,7 +392,7 @@ describe('attachUpgradeRouter', () => {
       resetRemoteStreamsForTests();
     });
 
-    it.each(['own-tunnel', 'managed', 'wifi'] as const)(
+    it.each(['own-tunnel', 'managed', 'lan'] as const)(
       'turned off, refuses a %s upgrade before any route runs',
       async (via) => {
         const authorize = vi.fn(() => ({ ok: true as const, open: () => {} }));

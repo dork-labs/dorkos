@@ -24,7 +24,7 @@ import {
 import { APPROVAL_TOKEN_HEADER } from '../../services/core/capabilities/index.js';
 import { AGENT_IDENTITY_HEADER } from '../../lib/http/agent-identity-header.js';
 import { eventFanOut } from '../../services/core/event-fan-out.js';
-import type { ActivityService } from '../../services/activity/activity-service.js';
+import type { ActivityService } from '../../services/record/activity/activity-service.js';
 import { registerSessionApprovalStepUpCases } from './session-approval-step-up.cases.js';
 import { registerApprovalStepUpCases } from './approvals-step-up.cases.js';
 import { createApprovalsRoutes } from '../approvals.js';

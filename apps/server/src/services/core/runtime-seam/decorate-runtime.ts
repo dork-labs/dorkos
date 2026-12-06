@@ -8,12 +8,12 @@
  */
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import { recordTurnStarters } from '../../session/origin/active-turn-starter.js';
-import { traceRuntime, watchRuntimeSignin } from '../../observability/index.js';
+import { traceRuntime, watchRuntimeSignin } from '../../telemetry/index.js';
 import { holdAwakeDuringTurns } from '../keep-awake/hold-during-turn.js';
 import { recordTurnLevels } from '../turn-power/turn-levels.js';
 import { boundToAgentLevel } from '../turn-power/agent-level-bound.js';
 import { meterTeammateTurns } from '../turn-power/teammate-turn-cost.js';
-import { recordToolUse } from '../../audit/record-tool-use.js';
+import { recordToolUse } from '../../record/audit/record-tool-use.js';
 import { holdPausedAgents, isSessionPaused } from '../../mesh/pause/hold-paused-turns.js';
 import { keepAwakeService } from '../keep-awake/keep-awake-service.js';
 import { reportEmptyTurns } from './report-empty-turns.js';

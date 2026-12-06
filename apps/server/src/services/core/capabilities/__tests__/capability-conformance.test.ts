@@ -144,9 +144,6 @@ import { DocDownstreamError } from '../../../canvas/doc-channel/downstream/servi
 /** A tmp path that need not exist — the fakes never touch real disk. */
 const SANDBOX_CWD = path.join(os.tmpdir(), 'capability-conformance-sandbox');
 
-/** Fake operator service handles — only the methods the invoked handlers call. */
-const operatorDeps = conformanceOperatorDeps(SANDBOX_CWD);
-
 /**
  * Set by the fake `uninstallFlow` if it is ever reached. The destructive-gate
  * probes read it to prove the capability's handler did NOT run.
@@ -385,7 +382,9 @@ const registry = composeDorkOsCapabilityRegistry({
     personProven: () => false,
     ownerExists: () => true,
   },
-  operatorDeps,
+  operatorDeps: conformanceOperatorDeps(SANDBOX_CWD),
+  // This inventory supplies no REST caller binding, so none can reach the owner.
+  preparedStarts: {} as CapabilityDeps['preparedStarts'],
   marketplaceDeps,
   connectorDeps,
   mcpDeps,

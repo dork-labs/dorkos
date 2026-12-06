@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import process from 'node:process';
 import { test } from 'node:test';
-import { stopHeldMain } from './run-windows-vitest-proof.mjs';
+import { checkOwnerEvents, stopHeldMain } from './run-windows-vitest-proof.mjs';
 import { openFixtureOwner, startFixtureObserver } from './windows-vitest-owner.mjs';
 
 for (const firstRole of ['main', 'scope']) {
@@ -41,6 +41,36 @@ for (const firstRole of ['main', 'scope']) {
     }
   );
 }
+
+test('scope reuse needs both close receipts and a different endpoint on the same live worker', () => {
+  const mainPid = 101;
+  function pair(endpointId, pid = 102) {
+    const main = { endpointId, pid: mainPid, role: 'main', kind: 'connected' };
+    const worker = { endpointId, pid, parentPid: mainPid, role: 'scope', kind: 'connected' };
+    return [
+      main,
+      worker,
+      { ...worker, kind: 'closed', mainAlive: true },
+      { ...main, kind: 'closed' },
+    ];
+  }
+  const first = pair('ab'.repeat(16));
+  const next = pair('cd'.repeat(16));
+  const check = (second) => checkOwnerEvents('scope', [...first, ...second], mainPid);
+  check(next);
+  assert.throws(() => check([]));
+  assert.throws(() => check(first));
+  assert.throws(() => check(pair(next[0].endpointId, 103)));
+  assert.throws(() => check([next[0], next[1], next[3], next[2]]));
+  assert.throws(() => check([next[0], next[1], { ...next[2], mainAlive: false }, next[3]]));
+  // A watch rerun can replace the worker, but it must keep the same main.
+  const replacement = pair(next[0].endpointId, 103);
+  checkOwnerEvents('watch', [...first, ...replacement], mainPid);
+  replacement[1].parentPid++;
+  assert.throws(() => checkOwnerEvents('watch', [...first, ...replacement], mainPid));
+  checkOwnerEvents('main', [first[0], first[1], first[3], first[2]], mainPid);
+  assert.throws(() => checkOwnerEvents('main', first, mainPid));
+});
 
 function heldMain(t, lead = 1, admitFor = 15_000) {
   const clock = { now: 100_000 };

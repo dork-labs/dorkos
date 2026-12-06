@@ -14,7 +14,7 @@
 import { describe, it, expect } from 'vitest';
 import { isDispatchId } from '../../../lib/identity/dispatch-id.js';
 import { currentDispatch } from '../../../lib/dispatch-context.js';
-import { recentRefusals, resetDispatchBuffers } from '../../observability/dispatch-buffers.js';
+import { recentRefusals, resetDispatchBuffers } from '../../telemetry/dispatch-buffers.js';
 import {
   agentLookupFor,
   createRoomHarness,

@@ -1,8 +1,12 @@
 /** @vitest-environment node */
+import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import Database from 'better-sqlite3';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { ChatRun } from '@dorkos/shared/run-schemas';
+import type { HistoryMessage } from '@dorkos/shared/types';
 import type { DoeInferenceConfig } from '@dorkos/shared/config-schema';
 import {
   ROOM_RECEIPT_EMOJI,
@@ -40,6 +44,8 @@ describe.skipIf(process.platform === 'win32')('registered Doe room dispatch', ()
   let server: ComposedServer | undefined;
   let root: string;
   let agentPath: string;
+  let data: string;
+  const client = randomUUID();
 
   async function call<T>(method: string, path: string, status: number, body?: object): Promise<T> {
     const origin = server!.baseUrl;
@@ -47,7 +53,7 @@ describe.skipIf(process.platform === 'win32')('registered Doe room dispatch', ()
       method,
       redirect: 'error',
       signal: AbortSignal.timeout(10_000),
-      headers: { Origin: origin, 'Content-Type': 'application/json' },
+      headers: { Origin: origin, 'Content-Type': 'application/json', 'X-Client-Id': client },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const text = await res.text();
@@ -74,10 +80,41 @@ describe.skipIf(process.platform === 'win32')('registered Doe room dispatch', ()
       ].join('\n'),
       { mode: 0o700, flag: 'wx' }
     );
+    // The contract harness discards each process home on close. Keep only
+    // the DorkOS data inside this suite's private root across the two boots.
+    data = join(root, 'dork');
+    await mkdir(data, { mode: 0o700 });
+    await writeFile(
+      join(data, 'config.json'),
+      JSON.stringify({
+        runtimes: {
+          codex: { enabled: false },
+          opencode: { enabled: false },
+          doe: { enabled: true },
+        },
+      })
+    );
+    await boot();
+    const registered = await call<{ runtime: string; name: string }>(
+      'POST',
+      '/api/mesh/agents',
+      201,
+      {
+        path: agentPath,
+        scanRoot: root,
+        overrides: { name: 'doe-proof', runtime: 'doe', behavior: { responseMode: 'silent' } },
+      }
+    );
+    expect(registered).toMatchObject({ name: 'doe-proof', runtime: 'doe' });
+  }, BOOT_HOOK_TIMEOUT_MS);
+
+  async function boot() {
+    await rm(join(root, 'claude-startup.receipt'), { force: true });
     const denyNetwork = 'http://127.0.0.1:9';
     server = await bootComposedServer({
+      DORK_HOME: data,
       DORKOS_TEST_RUNTIME: 'false',
-      DORKOS_CLAUDE_CLI_PATH: warmupFixture,
+      DORKOS_CLAUDE_CLI_PATH: join(root, 'claude-startup-fixture'),
       DORKOS_NO_ROOM_INTRODUCTIONS: 'true',
       DORKOS_CLOUD_CREDITS: '0',
       DORKOS_BOUNDARY: root,
@@ -110,29 +147,41 @@ describe.skipIf(process.platform === 'win32')('registered Doe room dispatch', ()
     );
     console.info('Confirmed isolated no-op startup executable in the contract test home.');
     const config = await call<{ dorkHome: string }>('GET', '/api/config', 200);
-    expect(await realpath(config.dorkHome)).toBe(await realpath(server.dorkHome));
-    const registered = await call<{ runtime: string; name: string }>(
-      'POST',
-      '/api/mesh/agents',
-      201,
-      {
-        path: agentPath,
-        scanRoot: root,
-        overrides: { name: 'doe-proof', runtime: 'doe', behavior: { responseMode: 'silent' } },
-      }
-    );
-    expect(registered).toMatchObject({ name: 'doe-proof', runtime: 'doe' });
-  }, BOOT_HOOK_TIMEOUT_MS);
+    expect(await realpath(config.dorkHome)).toBe(data);
+  }
+
+  async function close() {
+    await server?.close();
+    server = undefined;
+  }
 
   afterAll(async () => {
-    try {
-      await server?.close();
-    } finally {
-      if (root) await rm(root, { recursive: true, force: true });
-    }
+    // Keep the shared data if the harness cannot confirm the child's exit.
+    await close();
+    if (root) await rm(root, { recursive: true, force: true });
   }, CLOSE_HOOK_TIMEOUT_MS);
 
+  async function configure(endpoint: string) {
+    const inference: DoeInferenceConfig = {
+      source: 'local',
+      provider: 'room-proof-fixture',
+      protocol: 'openai-chat-completions',
+      endpoint,
+      model: 'fixture-model',
+      contextWindow: 32_000,
+      maxOutputTokens: 512,
+    };
+    await call('PUT', '/api/runtimes/doe/inference', 200, inference);
+    const saved = await call<{ inference: DoeInferenceConfig; hasKey: boolean }>(
+      'GET',
+      '/api/runtimes/doe/inference',
+      200
+    );
+    expect(saved).toMatchObject({ inference, hasKey: false });
+  }
+
   async function drive(addressed: boolean) {
+    if (!server) await boot(); // The restart case retires both hosts even in a shuffled run.
     const room = await call<RoomWithRoster>('POST', '/api/rooms', 201, {
       kind: 'channel',
       title: addressed ? 'Addressed Doe proof' : 'Quiet Doe proof',
@@ -164,22 +213,7 @@ describe.skipIf(process.platform === 'win32')('registered Doe room dispatch', ()
     });
     let stream: ReturnType<typeof openRoomStream> | undefined;
     try {
-      const inference: DoeInferenceConfig = {
-        source: 'local',
-        provider: 'room-proof-fixture',
-        protocol: 'openai-chat-completions',
-        endpoint: wire.endpoint,
-        model: 'fixture-model',
-        contextWindow: 32_000,
-        maxOutputTokens: 512,
-      };
-      await call('PUT', '/api/runtimes/doe/inference', 200, inference);
-      const saved = await call<{ inference: DoeInferenceConfig; hasKey: boolean }>(
-        'GET',
-        '/api/runtimes/doe/inference',
-        200
-      );
-      expect(saved).toMatchObject({ inference, hasKey: false });
+      await configure(wire.endpoint);
       const roomStream = openRoomStream({
         baseUrl: server!.baseUrl,
         roomId: room.id,
@@ -347,6 +381,112 @@ describe.skipIf(process.platform === 'win32')('registered Doe room dispatch', ()
     { timeout: CASE_TIMEOUT_MS },
     async () => {
       await drive(false);
+    }
+  );
+
+  it(
+    'RT-SES-03: resumes the same Doe conversation across API hosts and keeps a fresh chat separate',
+    { timeout: BOOT_HOOK_TIMEOUT_MS + CLOSE_HOOK_TIMEOUT_MS + CASE_TIMEOUT_MS },
+    async () => {
+      const seed = { role: 'user', content: 'Please remember the cedar box.' };
+      const follow = { role: 'user', content: 'Please continue the list.' };
+      const answer = { role: 'assistant', content: 'The item is recorded.' };
+      const exchange = [seed, answer];
+      const wire = await protocolFixture('openai-completions', { textChunks: [answer.content] });
+
+      async function send(content: string, previous?: { chat: string; runId: string }) {
+        const chat = previous?.chat ?? randomUUID();
+        const prefix = '/api/sessions/' + chat;
+        const result = await call<{ sessionId: string }>('POST', prefix + '/messages', 202, {
+          cwd: agentPath,
+          content,
+          ...(!previous && { create: true, runtime: 'doe' }),
+        });
+        expect(result.sessionId).toBe(chat);
+        const run = await vi.waitFor(
+          async () => {
+            const { runs } = await call<{ runs: ChatRun[] }>('GET', prefix + '/runs', 200);
+            const last = runs.at(-1);
+            expect(last?.id).not.toBe(previous?.runId);
+            expect(last?.ending).toBeTruthy();
+            return last!;
+          },
+          { timeout: ROOM_SETTLEMENT_MS }
+        );
+        expect(run).toMatchObject({
+          ending: 'completed',
+          openedBy: 'caller',
+          attempt: 1,
+          waitingOnPerson: false,
+        });
+        return { chat, runId: run.id };
+      }
+
+      async function history(chat: string) {
+        const prefix = '/api/sessions/' + chat;
+        expect(await call('GET', prefix, 200)).toMatchObject({ id: chat, runtime: 'doe' });
+        const { messages } = await call<{ messages: HistoryMessage[] }>(
+          'GET',
+          prefix + '/messages',
+          200
+        );
+        return messages.map(({ role, content, toolCalls }) => {
+          expect(toolCalls?.length ?? 0).toBe(0);
+          return { role, content };
+        });
+      }
+
+      function nativeRoles(chat: string) {
+        const db = new Database(join(data, 'runtimes', 'doe', 'models.sqlite'), {
+          readonly: true,
+          fileMustExist: true,
+        });
+        try {
+          return db
+            .prepare(
+              "SELECT json_extract(payload, '$.role') FROM messages WHERE session_id = ? AND scope = 'main' ORDER BY seq"
+            )
+            .pluck()
+            .all(chat)
+            .filter((role) => role !== 'system');
+        } finally {
+          db.close();
+        }
+      }
+      try {
+        await configure(wire.endpoint);
+        const first = await call<{ version: string }>('GET', '/api/health', 200);
+        const original = await send(seed.content);
+        expect(await history(original.chat)).toEqual(exchange);
+        await close();
+        expect(nativeRoles(original.chat)).toEqual(['user', 'assistant']);
+
+        await boot();
+        expect((await call<{ version: string }>('GET', '/api/health', 200)).version).not.toBe(
+          first.version
+        );
+        expect(await history(original.chat)).toEqual(exchange);
+        await send(follow.content, original);
+        const fresh = await send(follow.content);
+        expect(fresh.chat).not.toBe(original.chat);
+        expect(await history(original.chat)).toEqual([...exchange, follow, answer]);
+        expect(await history(fresh.chat)).toEqual([follow, answer]);
+        await close();
+        expect(nativeRoles(original.chat)).toEqual(['user', 'assistant', 'user', 'assistant']);
+        expect(nativeRoles(fresh.chat)).toEqual(['user', 'assistant']);
+
+        expect(wire.paths).toEqual(Array(3).fill('/v1/chat/completions'));
+        const inputs = wire.bodies.map(({ messages }) =>
+          (messages as Array<{ role: string; content: unknown }>)
+            .filter(({ role }) => role === 'user' || role === 'assistant')
+            .map(({ role, content }) => ({ role, content }))
+        );
+        expect(inputs).toEqual([[seed], [...exchange, follow], [follow]]);
+        for (const { content } of exchange)
+          expect(JSON.stringify(wire.bodies[2])).not.toContain(content);
+      } finally {
+        await wire.close();
+      }
     }
   );
 });

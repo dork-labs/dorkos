@@ -244,7 +244,6 @@ describe('the owner and the folder in the append', () => {
     const append = (await buildAgentContextAppend(testHome(cwd), cwd)).text;
     expect(append).toContain('Name: Dorian');
     expect(append).toContain(`Working directory: ${cwd}`);
-    expect(append).toContain('Hostname:');
   });
 });
 

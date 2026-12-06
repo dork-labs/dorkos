@@ -10,7 +10,7 @@ import type { PermissionModeId } from '@dorkos/shared/schemas';
 import { inSessionIdentity, runtimeFacts } from '../../agent-facts.js';
 import { PENDING_APPROVAL_TIMING } from '../../shared/timing/pending-approval-timing.js';
 import { logger } from '../../../../lib/logger.js';
-import { logRefusal } from '../../../observability/refusals.js';
+import { logRefusal } from '../../../telemetry/refusals.js';
 import { NEVER_ASK_REASON_TYPE, NO_APPROVAL_SURFACE } from '@dorkos/shared/run-refusals';
 import { alwaysAllowScopeOf, suggestionDestinations } from './always-allow-scope.js';
 import { alwaysAllowBreadthOf } from '../tool-gate/always-allow-breadth.js';
@@ -34,7 +34,7 @@ import {
 import { toSdkQuestionAnswers } from '../sessions/question-answers.js';
 import { isHostServedOrUnattributed } from '../mcp-tools/tool-exposure.js';
 import { IN_SESSION_TOOL_PREFIX } from '../../../core/tool-names/tool-names.js';
-import { recordAutoModeStop } from '../../../observability/auto-mode-stops.js';
+import { recordAutoModeStop } from '../../../telemetry/auto-mode-stops.js';
 import {
   approvalTimeoutDenial,
   describeWaited,
@@ -106,7 +106,7 @@ const ASK_USER_QUESTION_TOOL = 'AskUserQuestion';
  * the session's own queue, so it reaches the live client, the transcript, and
  * the scheduler consuming the run's stream, with no new plumbing.
  *
- * Plus one log line, per the refusal rule (`observability/refusals.ts`), at
+ * Plus one log line, per the refusal rule (`telemetry/refusals.ts`), at
  * `warn` and `visibility: 'silent'` — nothing was shown to anybody, because
  * there was nobody to show it to.
  *

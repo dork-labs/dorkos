@@ -391,11 +391,11 @@ describe('a turn that ended holding work (DOR-3720)', () => {
 
 describe('a report keeps the marks of the turn it speaks for (DOR-3720 M1)', () => {
   const ORIGIN = { roomId: 'r', authorId: 'teammate' };
-  const WIFI = { outsider: true as const, teammate: [ORIGIN] };
+  const NETWORK = { outsider: true as const, teammate: [ORIGIN] };
 
   /** A chat whose latest turn carries `marks.now`, which a test clears as its next turn starts. */
   function marked(over: Partial<ChatReportBackDeps> = {}) {
-    const marks: { now: Record<string, unknown> } = { now: WIFI };
+    const marks: { now: Record<string, unknown> } = { now: NETWORK };
     return {
       marks,
       deps: { marksOfTurn: () => marks.now, ...over } as Partial<ChatReportBackDeps>,
@@ -415,8 +415,8 @@ describe('a report keeps the marks of the turn it speaks for (DOR-3720 M1)', () 
     });
     await harness(deps).end();
     expect(send).toHaveBeenCalledTimes(2);
-    expect(send.mock.calls[0]![0].marksAtTurnEnd).toEqual(WIFI);
-    expect(send.mock.calls[1]![0].marksAtTurnEnd).toEqual(WIFI);
+    expect(send.mock.calls[0]![0].marksAtTurnEnd).toEqual(NETWORK);
+    expect(send.mock.calls[1]![0].marksAtTurnEnd).toEqual(NETWORK);
   });
 
   it('sends the marks to a room seat on every try', async () => {
@@ -432,7 +432,7 @@ describe('a report keeps the marks of the turn it speaks for (DOR-3720 M1)', () 
     });
     await harness(deps).end();
     expect(toRoomSeat).toHaveBeenCalledTimes(2);
-    expect(toRoomSeat.mock.calls[1]![1].marks).toEqual(WIFI);
+    expect(toRoomSeat.mock.calls[1]![1].marks).toEqual(NETWORK);
   });
 
   it('reads them as the turn ends, before the settle lets the next turn start', async () => {
@@ -444,7 +444,7 @@ describe('a report keeps the marks of the turn it speaks for (DOR-3720 M1)', () 
       },
     });
     await harness(deps).end();
-    expect(send.mock.calls[0]![0].marksAtTurnEnd).toEqual(WIFI);
+    expect(send.mock.calls[0]![0].marksAtTurnEnd).toEqual(NETWORK);
   });
 
   it('keeps them on a waiting report, and joins them with a later turn’s', async () => {
@@ -467,7 +467,7 @@ describe('a report keeps the marks of the turn it speaks for (DOR-3720 M1)', () 
     rechecks.at(-1)!();
     await new Promise((resolve) => setImmediate(resolve));
     expect(send).toHaveBeenCalledTimes(1);
-    expect(send.mock.calls[0]![0].marksAtTurnEnd).toEqual(WIFI);
+    expect(send.mock.calls[0]![0].marksAtTurnEnd).toEqual(NETWORK);
   });
 
   it('keeps them on a "needs the person" report too', async () => {
@@ -480,7 +480,7 @@ describe('a report keeps the marks of the turn it speaks for (DOR-3720 M1)', () 
       },
     });
     await harness(deps).reportBack.onWaiting(CHILD, { key: 'w-marks', what: 'It asks.' });
-    expect(send.mock.calls[0]![0].marksAtTurnEnd).toEqual(WIFI);
+    expect(send.mock.calls[0]![0].marksAtTurnEnd).toEqual(NETWORK);
   });
 });
 

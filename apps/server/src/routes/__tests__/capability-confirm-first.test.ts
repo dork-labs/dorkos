@@ -78,12 +78,12 @@ describe('Use credits waits for the owner to confirm it’s them', () => {
   });
 
   it('takes Not now from a network sign-in, and refuses Use credits there before holding', async () => {
-    const yes = await owner.call('put', PATH, 'wifi').send({ useCredits: true });
+    const yes = await owner.call('put', PATH, 'lan').send({ useCredits: true });
     expect(yes.status).toBe(403);
     expect(yes.body.code).toBe('operator_only');
     expect(yes.body.heldActionId).toBeUndefined();
     nothingChanged();
-    const no = await owner.call('put', PATH, 'wifi').send({ useCredits: false });
+    const no = await owner.call('put', PATH, 'lan').send({ useCredits: false });
     expect(no.status).toBe(200);
     expect(choice).toBe(false);
   });
@@ -95,7 +95,7 @@ describe('Use credits waits for the owner to confirm it’s them', () => {
       peerAddress: '192.0.2.10',
       forwardedAddress: '192.0.2.10',
       connectionEncrypted: false,
-      ingress: 'wifi',
+      ingress: 'lan',
       // The real owner, so only the place the confirmation came from fails.
       user: {
         userId: owner.db().select().from(user).get()!.id,

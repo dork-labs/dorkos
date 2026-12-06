@@ -113,7 +113,7 @@ describe('letting a scheduled task do more waits for the owner', () => {
   it('keeps a network raise refused, with nothing held', async () => {
     const task = northwindTask('default');
     const res = await owner
-      .call('patch', `/api/tasks/${task.id}`, 'wifi')
+      .call('patch', `/api/tasks/${task.id}`, 'lan')
       .send({ permissionMode: 'bypassPermissions' });
     expect(res.status).toBe(403);
     expect(res.body.heldActionId).toBeUndefined();

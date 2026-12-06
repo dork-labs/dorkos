@@ -101,7 +101,7 @@ describe('ApprovalCard', () => {
         approvalAnswerContext: {
           answerNeedsStepUp: true,
           answeringFrom: remote().answeringFrom,
-          onWifi: false,
+          onNetwork: false,
         },
       });
       const { transport } = renderCard(

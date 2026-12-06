@@ -76,16 +76,16 @@ async function upgrade(port: number): Promise<void> {
 
 describe('createFrontDoorServer ingress marking', () => {
   // Purpose: a request from another machine through the network listener must
-  // read as `wifi`, or the classifier can only say "network" and session route
+  // read as `lan`, or the classifier can only say "network" and session route
   // binding has nothing to bind to.
   it('marks requests and upgrades from another machine on the network listener', async () => {
-    const { port, upgrades } = await serve('wifi', '192.168.1.40');
+    const { port, upgrades } = await serve('lan', '192.168.1.40');
     const res = await fetch(`http://127.0.0.1:${port}/ingress`);
-    expect(await res.json()).toEqual({ ingress: 'wifi' });
+    expect(await res.json()).toEqual({ ingress: 'lan' });
 
     await upgrade(port);
     expect(upgrades).toHaveLength(1);
-    expect(ingressOf(upgrades[0]!)).toBe('wifi');
+    expect(ingressOf(upgrades[0]!)).toBe('lan');
   });
 
   // Purpose: the network listener binds every interface while the main one binds
@@ -93,7 +93,7 @@ describe('createFrontDoorServer ingress marking', () => {
   // 127.0.0.1) lands here. It is this computer and must stay unmarked.
   it('leaves a loopback peer on the network listener unmarked', async () => {
     for (const peer of ['127.0.0.1', '::ffff:127.0.0.1', '::1']) {
-      const { port, upgrades } = await serve('wifi', peer);
+      const { port, upgrades } = await serve('lan', peer);
       const res = await fetch(`http://127.0.0.1:${port}/ingress`);
       expect(await res.json()).toEqual({ ingress: 'direct' });
       await upgrade(port);

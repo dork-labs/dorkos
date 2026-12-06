@@ -154,10 +154,10 @@ const writeRefusals = {
   503: error('`temporarily_unavailable`: rooms or agents are not running yet; nothing was sent'),
 };
 
-/** The 403 of a write the central network list refuses (`wifi-level.ts`). */
+/** The 403 of a write the central network list refuses (`network-level.ts`). */
 const refusedOnNetwork = error(
   '`person_only`: not the signed-in owner in their own window, an agent, or not a JSON body; ' +
-    '`not_from_wifi`: sent from another device on the network'
+    '`not_from_network`: sent from another device on the network'
 );
 
 /** The refusals every read here gives. */

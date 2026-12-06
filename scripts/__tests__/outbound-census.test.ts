@@ -9,6 +9,11 @@ import {
   callsConsentHelper,
   findNetworkUses,
 } from '../outbound-census/scan.js';
+import {
+  scanTelemetryIngest,
+  telemetryIngestByFile,
+  type IngestScan,
+} from '../outbound-census/telemetry-ingest.js';
 
 // A whole-tree parse, given the same budget as its sibling boundary scans (the
 // `beforeAll` that runs it takes the same limit).
@@ -90,6 +95,8 @@ interface CensusEntry {
   reason?: string;
   offSwitch?: string;
   gatedBy?: string[];
+  /** The dorkos.ai telemetry ingest paths this reporter sends to (DOR-4406). */
+  telemetryIngest?: string[];
 }
 
 /** The reviewed dependency list, as `dependencies.json` holds it. */
@@ -187,7 +194,13 @@ describe('outbound destination census (DOR-4990)', () => {
   });
 
   it('lists no file that no longer reaches the network', () => {
-    const stale = census.map((entry) => entry.file).filter((file) => !senders.has(file));
+    // A file that only starts a telemetry send (it calls a reporter's send
+    // function) is listed for its "telemetryIngest"; the ingest suite below
+    // checks those entries are still current.
+    const stale = census
+      .filter((entry) => !entry.telemetryIngest)
+      .map((entry) => entry.file)
+      .filter((file) => !senders.has(file));
     expect(stale, `Remove these entries from ${CENSUS_PATH}.`).toEqual([]);
   });
 
@@ -220,6 +233,85 @@ describe('outbound destination census (DOR-4990)', () => {
       expect(['consent', 'feature']).toContain(entry.class);
       expect(entry.destination.trim()).toBeTruthy();
     }
+  });
+});
+
+describe('telemetry ingest senders (DOR-4406)', () => {
+  /** Each file whose code names a telemetry ingest path, and the paths. Filled once. */
+  let named = new Map<string, string[]>();
+  beforeAll(() => {
+    const texts = new Map(shippedSources().map((file) => [file, read(file)]));
+    const scans = new Map<string, IngestScan>();
+    for (const [file, text] of texts)
+      if (text.includes('/api/telemetry/')) scans.set(file, scanTelemetryIngest(file, text));
+    // Then every file that may use a constant one of those files exports.
+    const constants = [...scans.values()].flatMap((scan) => [...scan.exportedNames.keys()]);
+    for (const [file, text] of texts)
+      if (!scans.has(file) && constants.some((name) => text.includes(name)))
+        scans.set(file, scanTelemetryIngest(file, text));
+    named = telemetryIngestByFile(scans);
+  }, 120_000);
+
+  it('finds the reporters it is meant to find', () => {
+    expect(named.get('apps/server/src/services/telemetry/reporters/heartbeat-reporter.ts')).toEqual(
+      ['/api/telemetry/heartbeat']
+    );
+  });
+
+  it('lets only a listed reporter name a telemetry ingest path', () => {
+    const unlisted = [...named]
+      .filter(([file, paths]) => {
+        const listed = byFile.get(file)?.telemetryIngest ?? [];
+        return paths.some((p) => !listed.includes(p));
+      })
+      .map(([file, paths]) => `${file}: ${paths.join(', ')}`);
+    expect(
+      unlisted,
+      `These files name a dorkos.ai telemetry ingest path but are not listed reporters. Each ` +
+        `send there must re-check consent right before it goes out, or be started by the person. ` +
+        `Add the path to the file's ` +
+        `"telemetryIngest" in ${CENSUS_PATH} once it does.`
+    ).toEqual([]);
+  });
+
+  it('lists no ingest path a reporter no longer names', () => {
+    for (const entry of census.filter((e) => e.telemetryIngest))
+      expect(named.get(entry.file), entry.file).toEqual([...entry.telemetryIngest!].sort());
+  });
+
+  it('follows a path through a string, a template, an exported constant and a send function, not a comment', () => {
+    const scans = new Map([
+      [
+        'a.ts',
+        scanTelemetryIngest('a.ts', "export const A_ENDPOINT = url('/api/telemetry/events');"),
+      ],
+      ['b.ts', scanTelemetryIngest('b.ts', "import { A_ENDPOINT } from './a';\nsend(A_ENDPOINT);")],
+      ['c.ts', scanTelemetryIngest('c.ts', 'post(`${base}/api/telemetry/${kind}`);')],
+      [
+        'd.ts',
+        scanTelemetryIngest(
+          'd.ts',
+          "// fetch('/api/telemetry/events')\nget('/api/telemetry/updated-at');"
+        ),
+      ],
+      [
+        'e.ts',
+        scanTelemetryIngest(
+          'e.ts',
+          "const BEAT = url('/api/telemetry/heartbeat');\nexport function beat(b) { return post(b.to ?? BEAT, b); }"
+        ),
+      ],
+      ['f.ts', scanTelemetryIngest('f.ts', "import { beat } from './e';\nbeat({});")],
+      // The same name from another module is not the send function.
+      ['g.ts', scanTelemetryIngest('g.ts', "import { beat } from './other';\nbeat({});")],
+    ]);
+    expect(Object.fromEntries(telemetryIngestByFile(scans))).toEqual({
+      'a.ts': ['/api/telemetry/events'],
+      'b.ts': ['/api/telemetry/events'],
+      'c.ts': ['/api/telemetry/*'],
+      'e.ts': ['/api/telemetry/heartbeat'],
+      'f.ts': ['/api/telemetry/heartbeat'],
+    });
   });
 });
 

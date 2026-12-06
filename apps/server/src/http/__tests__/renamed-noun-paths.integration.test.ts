@@ -30,7 +30,7 @@ import { MainRequestAdmission } from '../../services/core/lifecycle/main-request
 import { getAuth, initAuth } from '../../services/core/auth/index.js';
 import { configManager, initConfigManager } from '../../services/core/config-manager.js';
 import { markIngress, type RequestIngress } from '../../services/core/remote/ingress-mark.js';
-import { wifiSignInCookie } from '../../services/core/auth/__tests__/wifi-test-sign-in.js';
+import { networkSignInCookie } from '../../services/core/auth/__tests__/network-test-sign-in.js';
 import { createDevicesRoutes } from '../../routes/devices.js';
 import {
   createSessionRelayRoutes,
@@ -54,12 +54,12 @@ const RENAMES = [
   ['POST /api/session-relay/passkeys/finish', 'POST /api/session-relay/passkeys/registrations'],
 ] as const;
 
-type Caller = 'person' | 'agent' | 'program' | 'wifi' | 'no session' | 'person, by tunnel';
+type Caller = 'person' | 'agent' | 'program' | 'lan' | 'no session' | 'person, by tunnel';
 const CALLERS: readonly Caller[] = [
   'person',
   'agent',
   'program',
-  'wifi',
+  'lan',
   'no session',
   'person, by tunnel',
 ];
@@ -72,7 +72,7 @@ const ANSWERS: Record<string, Record<Caller, string>> = {
     person: '428 step_up_required',
     agent: '403 person_only',
     program: '403 person_only',
-    wifi: '403 not_from_wifi',
+    lan: '403 not_from_network',
     'no session': '401 AUTH_REQUIRED',
     'person, by tunnel': '401 AUTH_REQUIRED',
   },
@@ -83,7 +83,7 @@ const ANSWERS: Record<string, Record<Caller, string>> = {
     person: '400 invalid_request',
     agent: '403 operator_only',
     program: '400 invalid_request',
-    wifi: '403 not_from_wifi',
+    lan: '403 not_from_network',
     'no session': '400 invalid_request',
     'person, by tunnel': '403 operator_only',
   },
@@ -135,7 +135,7 @@ function buildApp(): RequestListener {
 
 let agentToken = '';
 let localCookie = '';
-let wifiCookie = '';
+let networkCookie = '';
 let apiKey = '';
 let home = '';
 
@@ -154,8 +154,8 @@ function headersOf(caller: Caller): Record<string, string> {
       return { ...base, 'x-dorkos-agent': agentToken };
     case 'program':
       return { ...base, authorization: `Bearer ${apiKey}` };
-    case 'wifi':
-      return { ...base, [INGRESS_HEADER]: 'wifi' satisfies RequestIngress, cookie: wifiCookie };
+    case 'lan':
+      return { ...base, [INGRESS_HEADER]: 'lan' satisfies RequestIngress, cookie: networkCookie };
     case 'no session':
       return base;
     case 'person, by tunnel':
@@ -201,7 +201,7 @@ beforeAll(async () => {
   localCookie = ((signUp.headers['set-cookie'] as unknown as string[] | undefined) ?? [])
     .map((value) => value.split(';')[0])
     .join('; ');
-  wifiCookie = await wifiSignInCookie(getAuth()!, LOCAL);
+  networkCookie = await networkSignInCookie(getAuth()!, LOCAL);
   const ownerId = db.select().from(user).get()!.id;
   apiKey = (await getAuth()!.api.createApiKey({ body: { userId: ownerId, name: 'parity' } })).key;
 });
@@ -222,8 +222,8 @@ describe('the old paths are gone on every listener', () => {
       expect(await answerOf(old, caller), caller).toBe('404 not_found');
     }
     // From the network the central list refuses the whole relay group first.
-    expect(await answerOf(old, 'wifi')).toBe(
-      old.includes('/session-relay/') ? '403 not_from_wifi' : '404 not_found'
+    expect(await answerOf(old, 'lan')).toBe(
+      old.includes('/session-relay/') ? '403 not_from_network' : '404 not_found'
     );
     // With no sign-in here the gate refuses first: the old path is no exemption now.
     expect(await answerOf(old, 'no session')).toBe('401 AUTH_REQUIRED');

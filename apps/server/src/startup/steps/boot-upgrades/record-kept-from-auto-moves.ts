@@ -9,7 +9,7 @@
 import path from 'node:path';
 
 import { logger } from '../../../lib/logger.js';
-import type { ActivityService } from '../../../services/activity/activity-service.js';
+import type { ActivityService } from '../../../services/record/activity/activity-service.js';
 import { configManager } from '../../../services/core/config-manager.js';
 import {
   KEPT_FROM_AUTO_MOVES_NOTE,

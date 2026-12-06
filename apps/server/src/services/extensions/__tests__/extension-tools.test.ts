@@ -5,7 +5,7 @@ import { createCreateExtensionHandler } from '../builder-tools/create-extension-
 import { createBuilderToolReach } from '../../../startup/agent-tool-reach/builder-tool-reach.js';
 import type { ExtensionRecordPublic, ExtensionManifest } from '@dorkos/extension-api';
 import type { ExtensionManager } from '../extension-manager.js';
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 
 // --- Helpers ---
 

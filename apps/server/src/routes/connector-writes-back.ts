@@ -6,7 +6,8 @@
  * Owner-only: an agent, an approval token or a program is refused by `resolveConnectorOperator`
  * before the store is reached, so no agent can raise its own power here. Turning it on is a raise,
  * so it waits for the owner to confirm it's them (`runFrontDoorWrite`); turning it off only
- * narrows, and answers at once. It is deliberately not a capability, an MCP tool or a management
+ * narrows, and answers at once. From the network only turning it off goes on, and only for the
+ * owner's own sign-in on a device they let run agents (DOR-4977). It is deliberately not a capability, an MCP tool or a management
  * action kind, all of which programs or agents can ask for (`same-source-writes-census.test.ts`).
  *
  * @module routes/connector-writes-back
@@ -19,7 +20,7 @@ import {
 import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
-import { readActivityActor } from '../services/activity/activity-actor.js';
+import { readActivityActor } from '../services/record/activity/activity-actor.js';
 import {
   WritesBackConnectionNotFoundError,
   WritesBackUnsupportedAppError,
@@ -31,6 +32,7 @@ import {
   type EveryAgentActivitySink,
 } from '../services/connectors/every-agent-activity.js';
 import type { ConnectorOwnerAuthority } from '../services/core/connections-lease/index.js';
+import { refuseNetworkUnlessOwnerLowers } from './network-owner-lowers.js';
 import {
   resolveConnectorOperator,
   type ConnectorOwnerBoundaryDeps,
@@ -67,6 +69,10 @@ export function createConnectorWritesBackRoutes(deps: ConnectorWritesBackRouterD
     if (!input.success) return validationProblem(c, input.error);
     const connectionId = c.req.param('connectionId');
     const on = input.data.writesBackUnasked;
+    // From the network, only the owner's own sign-in may turn it off, and nobody may turn it
+    // on (DOR-4977). Off never raises, whatever is stored; on always counts as a raise.
+    const fromNetwork = refuseNetworkUnlessOwnerLowers(honoRequestFacts(c), on);
+    if (fromNetwork) return problem(c, 'not_from_network', { detail: fromNetwork.error });
     // Turning it off only takes power away, so it answers at once.
     if (!on) return change(c, owner, connectionId, false);
     // An app whose writes can be sends is refused before anyone is asked to confirm (DOR-4794).

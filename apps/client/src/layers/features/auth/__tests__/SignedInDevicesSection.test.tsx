@@ -30,7 +30,7 @@ function listWith(canSignOutOthers: boolean): SignedInDeviceList {
       },
       {
         id: 'phone',
-        route: 'wifi',
+        route: 'lan',
         createdAt: NOW,
         lastSeenAt: NOW,
         current: false,
@@ -155,12 +155,12 @@ describe('SignedInDevicesSection', () => {
     const toggle = await screen.findByRole('switch', { name: 'Run agents from Safari on iPhone' });
     expect(toggle).toBeDisabled();
     expect(screen.getByText('Change this on the computer DorkOS runs on.')).toBeInTheDocument();
-    expect(transport.listWifiSignInRequests).not.toHaveBeenCalled();
+    expect(transport.listNetworkSignInRequests).not.toHaveBeenCalled();
   });
 
   it('shows a waiting device with its match code, and its code once approved', async () => {
     const { transport } = setup(listWith(true));
-    vi.mocked(transport.listWifiSignInRequests).mockResolvedValue({
+    vi.mocked(transport.listNetworkSignInRequests).mockResolvedValue({
       requests: [
         {
           id: 'req-1',
@@ -173,7 +173,7 @@ describe('SignedInDevicesSection', () => {
         },
       ],
     });
-    vi.mocked(transport.approveWifiSignIn)
+    vi.mocked(transport.approveNetworkSignIn)
       .mockResolvedValueOnce({ kind: 'passkey-check', options: { challenge: 'Y2hhbGxlbmdl' } })
       .mockResolvedValueOnce({
         kind: 'approved',
@@ -196,7 +196,7 @@ describe('SignedInDevicesSection', () => {
 
   it('a failed approve says so inside that request’s card', async () => {
     const { transport } = setup(listWith(true));
-    vi.mocked(transport.listWifiSignInRequests).mockResolvedValue({
+    vi.mocked(transport.listNetworkSignInRequests).mockResolvedValue({
       requests: [
         {
           id: 'req-1',
@@ -209,7 +209,7 @@ describe('SignedInDevicesSection', () => {
         },
       ],
     });
-    vi.mocked(transport.approveWifiSignIn).mockRejectedValue(new Error('down'));
+    vi.mocked(transport.approveNetworkSignIn).mockRejectedValue(new Error('down'));
     await userEvent.click(await screen.findByRole('button', { name: 'Approve' }));
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('That didn’t work. Nothing changed. Try again.');
@@ -224,7 +224,7 @@ describe('SignedInDevicesSection', () => {
     try {
       const { transport } = setup(listWith(true));
       // Everything here is what the device chose to send, so none of it may steer the button.
-      vi.mocked(transport.listWifiSignInRequests).mockResolvedValue({
+      vi.mocked(transport.listNetworkSignInRequests).mockResolvedValue({
         requests: [
           {
             id: 'req-1/../../https://evil.example',
@@ -246,7 +246,7 @@ describe('SignedInDevicesSection', () => {
       expect(openExternal).toHaveBeenCalledTimes(1);
       expect(openExternal).toHaveBeenCalledWith(`${window.location.origin}/?settings=security`);
       expect(String(openExternal.mock.calls[0]![0])).not.toContain('evil');
-      expect(transport.approveWifiSignIn).not.toHaveBeenCalled();
+      expect(transport.approveNetworkSignIn).not.toHaveBeenCalled();
       // Declining needs no passkey, so it stays.
       expect(screen.getByRole('button', { name: 'Decline' })).toBeInTheDocument();
     } finally {
@@ -256,7 +256,7 @@ describe('SignedInDevicesSection', () => {
 
   it('with no passkey on this computer, says to add one and shows no code', async () => {
     const { transport } = setup(listWith(true));
-    vi.mocked(transport.listWifiSignInRequests).mockResolvedValue({
+    vi.mocked(transport.listNetworkSignInRequests).mockResolvedValue({
       requests: [
         {
           id: 'req-1',
@@ -269,7 +269,7 @@ describe('SignedInDevicesSection', () => {
         },
       ],
     });
-    vi.mocked(transport.approveWifiSignIn).mockResolvedValue({ kind: 'needs-passkey' });
+    vi.mocked(transport.approveNetworkSignIn).mockResolvedValue({ kind: 'needs-passkey' });
     await userEvent.click(await screen.findByRole('button', { name: 'Approve' }));
     expect(
       await screen.findByText(
@@ -284,7 +284,7 @@ describe('SignedInDevicesSection', () => {
 
   it('once a passkey for this computer is listed, Approve is back', async () => {
     const { transport } = setup(listWith(true));
-    vi.mocked(transport.listWifiSignInRequests).mockResolvedValue({
+    vi.mocked(transport.listNetworkSignInRequests).mockResolvedValue({
       requests: [
         {
           id: 'req-1',
@@ -310,9 +310,9 @@ describe('SignedInDevicesSection', () => {
       ],
       everHadAway: false,
     });
-    vi.mocked(transport.approveWifiSignIn).mockResolvedValue({ kind: 'needs-passkey' });
+    vi.mocked(transport.approveNetworkSignIn).mockResolvedValue({ kind: 'needs-passkey' });
     await userEvent.click(await screen.findByRole('button', { name: 'Approve' }));
-    await waitFor(() => expect(transport.approveWifiSignIn).toHaveBeenCalled());
+    await waitFor(() => expect(transport.approveNetworkSignIn).toHaveBeenCalled());
     expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add a passkey' })).not.toBeInTheDocument();
   });

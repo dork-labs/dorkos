@@ -18,6 +18,7 @@ vi.mock('../../../../lib/logger.js', () => ({
 
 import {
   checkSetupCode,
+  publishSetupCodeAtBoot,
   resetSetupCodeForTests,
   SETUP_CODE_FAILURE_WINDOW_MS,
   SETUP_CODE_MAX_FAILURES,
@@ -140,5 +141,24 @@ describe('the setup code', () => {
 
     expect(output).not.toContain(code);
     expect(output).toContain(codeFile());
+  });
+
+  it('prints the code itself at a container boot, for its log, and only there', () => {
+    Object.defineProperty(process.stdout, 'isTTY', { value: false, configurable: true });
+    expect(publishSetupCodeAtBoot({ insecureBind: false, hasOwner: false }, T0)).toBe(false);
+    expect(publishSetupCodeAtBoot({ insecureBind: true, hasOwner: true }, T0)).toBe(false);
+    expect(printed).toEqual([]);
+    expect(publishSetupCodeAtBoot({ insecureBind: true, hasOwner: false }, T0)).toBe(true);
+    const code = currentCode();
+    expect(fs.statSync(codeFile()).mode & 0o777).toBe(0o600);
+    expect(printed.join('')).toContain(code);
+    expect(JSON.stringify(vi.mocked(logger.info).mock.calls)).not.toContain(code);
+
+    // The boot code is the one a sign-up must carry, and a replacement prints the same way.
+    expect(checkSetupCode({ code: undefined, address: '10.0.0.2' }, T0)).toBe('required');
+    expect(currentCode()).toBe(code);
+    printed = [];
+    checkSetupCode({ code: undefined, address: '10.0.0.2' }, T0 + SETUP_CODE_TTL_MS + 1);
+    expect(printed.join('')).toContain(currentCode());
   });
 });

@@ -38,7 +38,7 @@ import { decideAsPerson } from '../../services/canvas/doc-channel/route-controls
 import { DocChannelNotFoundError } from '../../services/canvas/doc-channel/authorization.js';
 import { ApprovalService } from '../../services/core/approvals/approval-service.js';
 import { getAuth, initAuth, readOwnerAccount } from '../../services/core/auth/index.js';
-import { wifiSignInCookie } from '../../services/core/auth/__tests__/wifi-test-sign-in.js';
+import { networkSignInCookie } from '../../services/core/auth/__tests__/network-test-sign-in.js';
 import { configManager, initConfigManager } from '../../services/core/config-manager.js';
 import { MainRequestAdmission } from '../../services/core/lifecycle/main-request-admission.js';
 import {
@@ -148,7 +148,7 @@ beforeAll(async () => {
   const listener = composedListener(new MainRequestAdmission(), withCanvasDocReads(deps, db));
   // A test-only header stands in for the network listener's own ingress mark.
   fixture.mount((req, res) => {
-    if (req.headers['x-test-ingress'] === 'wifi') markIngress(req, 'wifi');
+    if (req.headers['x-test-ingress'] === 'lan') markIngress(req, 'lan');
     // With no password asked here, a request naming no caller is the owner in
     // their own browser, which holds their session once an owner exists
     // (DOR-3330). With the password on, it stays nobody.
@@ -244,6 +244,9 @@ afterAll(() => {
   db.$client.close();
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+/** The owner's yes, at this computer, to one device running agents. */
+const LET_RUN_AGENTS = { networkAgentTurnsAt: new Date() };
 
 describe('document work review over the mounted app', () => {
   it('lists nothing for a document with nothing to review', async () => {
@@ -454,10 +457,10 @@ describe('document work review over the mounted app', () => {
     allowTasks();
     const expired = await work('expired');
     // The network takes no password; a device signs in by code (DOR-4744).
-    const wifi = (await wifiSignInCookie(getAuth()!, 'localhost')).split('; ');
+    const jar = (await networkSignInCookie(getAuth()!, 'localhost')).split('; ');
     // A replay asks an agent to run, so the device must be one the owner let run agents.
-    db.update(session).set({ wifiAgentTurnsAt: new Date() }).where(eq(session.route, 'wifi')).run();
-    const replayed = await act(expired, 'replay').set('x-test-ingress', 'wifi').set('Cookie', wifi);
+    db.update(session).set(LET_RUN_AGENTS).where(eq(session.route, 'lan')).run();
+    const replayed = await act(expired, 'replay').set('x-test-ingress', 'lan').set('Cookie', jar);
     expect(replayed.status).toBe(200);
     const pending = replayed.body.nextBatchId as string;
     // The replayed work becomes in-doubt work in its turn, and the network can clear it.
@@ -465,7 +468,7 @@ describe('document work review over the mounted app', () => {
       .set({ status: 'in_doubt' })
       .where(eq(canvasDocBatches.batchId, pending))
       .run();
-    const cleared = await act(pending, 'clear').set('x-test-ingress', 'wifi').set('Cookie', wifi);
+    const cleared = await act(pending, 'clear').set('x-test-ingress', 'lan').set('Cookie', jar);
     expect(cleared.status).toBe(200);
   });
 
@@ -473,19 +476,15 @@ describe('document work review over the mounted app', () => {
     allowTasks();
     const uncertain = await work('in_doubt');
     // The network takes no password; a device signs in by code (DOR-4744).
-    const wifi = (await wifiSignInCookie(getAuth()!, 'localhost')).split('; ');
+    const jar = (await networkSignInCookie(getAuth()!, 'localhost')).split('; ');
     // A replay asks an agent to run, so the device must be one the owner let run agents.
-    db.update(session).set({ wifiAgentTurnsAt: new Date() }).where(eq(session.route, 'wifi')).run();
-    const unconfirmed = await act(uncertain, 'replay')
-      .set('x-test-ingress', 'wifi')
-      .set('Cookie', wifi);
-    expect(unconfirmed.status).toBe(409);
-    expect(unconfirmed.body.detail).toBe(
-      'This may already have run. Confirm before running it again.'
-    );
+    db.update(session).set(LET_RUN_AGENTS).where(eq(session.route, 'lan')).run();
+    const asked = await act(uncertain, 'replay').set('x-test-ingress', 'lan').set('Cookie', jar);
+    expect(asked.status).toBe(409);
+    expect(asked.body.detail).toBe('This may already have run. Confirm before running it again.');
     const confirmed = await act(uncertain, 'replay', { confirmRepeat: true })
-      .set('x-test-ingress', 'wifi')
-      .set('Cookie', wifi);
+      .set('x-test-ingress', 'lan')
+      .set('Cookie', jar);
     expect(confirmed.status).toBe(200);
     expect(confirmed.body).toMatchObject({ action: 'replayed', previousStatus: 'in_doubt' });
     expect(batchRow(uncertain)).toMatchObject({

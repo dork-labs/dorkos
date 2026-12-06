@@ -748,23 +748,9 @@ export const SessionSchema = z
      * fallback for a room this reader cannot see.
      */
     originRoomId: z.string().optional(),
-    /**
-     * Which Claude Code account this session belongs to — the absolute Claude
-     * config directory its transcript lives under (`~/.claude`, `~/.claude2`,
-     * …). Derived from disk on every read and never stored: a session's
-     * transcript exists under exactly one account, and that is also the only
-     * account that can resume it (spec `claude-code-accounts` D3). ABSENT means
-     * the account is unknown — the unmarked default — so runtimes with no
-     * account concept (codex, opencode) need no changes and neither does a
-     * single-account machine's history. Best-effort, never a security boundary;
-     * a client turns it into a human label by matching it against the
-     * registered accounts in `GET /api/config`.
-     */
+    /** Best-effort account location, such as the Claude Code transcript's config directory. */
     account: z.string().optional(),
-    /**
-     * The account registry id (`runtimes.claudeCode.accounts[].id`) matching
-     * {@link Session.account}. ABSENT for an unregistered or unknown account.
-     */
+    /** Registered account or named profile ID, when known. */
     accountId: z.string().optional(),
     /**
      * The session's live status in this server process: its lifecycle and any
@@ -1376,6 +1362,22 @@ export const QueuedMessageSchema = z
 /** One message waiting on a session's queue. See {@link QueuedMessageSchema}. */
 export type QueuedMessage = z.infer<typeof QueuedMessageSchema>;
 
+/** A composer Stop, with the words it took off the queue. */
+export const InterruptSessionResponseSchema = z.object({
+  receipt: InterruptReceiptSchema,
+  cancelledQueued: z.array(QueuedMessageSchema),
+  /** The source kept the request and has no answer from the computer yet. */
+  pendingConfirmation: z
+    .literal(true)
+    .optional()
+    .describe(
+      'The Stop is saved and still needs confirmation. The compatibility receipt names no adapter.'
+    ),
+});
+
+/** The composer Stop response. */
+export type InterruptSessionResponse = z.infer<typeof InterruptSessionResponseSchema>;
+
 /** Opaque identity for the current installed command in one workspace. */
 export const PackageCommandReferenceSchema = z.string().regex(/^[a-f0-9]{64}$/u);
 
@@ -1455,16 +1457,12 @@ export const SendMessageRequestSchema = z
      */
     runtime: z.string().optional(),
     /**
-     * Which Claude Code account this session should run and BILL on — a
-     * registry id (`runtimes.claudeCode.accounts[].id`), never a path.
+     * A Claude Code account registry ID can select the account for the first
+     * launch. When no registered account is selected, the existing account
+     * ladder applies (ADR 260821-205323).
      *
-     * A launch hint, on the same lifecycle as `runtime` above: honored only on
-     * the message that CREATES the session, and only for the claude-code
-     * runtime. A later send, another runtime, or an id that is not registered is
-     * ignored with a logged warning — after launch the account is a fact on disk
-     * (ADR 260801-204127) and nothing can move it. Absent means "resolve the
-     * ladder": the agent's own account, else the server default, else the
-     * environment (ADR 260821-205323).
+     * A person's explicit `doe:<id>` picks a named DorkOS profile. A subsequent
+     * message can omit the hint or name the same profile.
      */
     account: z.string().min(1).optional(),
     /**
@@ -5018,12 +5016,12 @@ export const ServerConfigSchema = z
     }),
     approvalAnswerContext: ApprovalAnswerContextSchema.optional(),
     callerRoute: z
-      .enum(['local', 'wifi', 'tunnel', 'managed', 'network', 'hub'])
+      .enum(['local', 'lan', 'tunnel', 'managed', 'network', 'hub'])
       .nullable()
       .optional()
       .openapi({
         description:
-          'The way THIS request reached DorkOS, as the server classified it: `local` at the computer DorkOS runs on, `wifi` over the network listener (any network this computer is on, wired or wireless, or a VPN such as Tailscale), and so on. Read only. A network request answers approvals with Allow once or Deny, never Always allow, so the app hides that choice there. Null for the relay; absent from an older server',
+          'The way THIS request reached DorkOS, as the server classified it: `local` at the computer DorkOS runs on, `lan` over the network listener (any network this computer is on, wired or wireless, or a VPN such as Tailscale), and so on. Read only. A network request answers approvals with Allow once or Deny, never Always allow, so the app hides that choice there. Null for the relay; absent from an older server',
       }),
     capacity: z
       .object({
@@ -5839,7 +5837,7 @@ export const AuthRequiredBodySchema = z
   .object({
     error: z.string(),
     code: z.literal('AUTH_REQUIRED'),
-    signInWith: z.enum(['dorkos', 'wifi-code']).optional(),
+    signInWith: z.enum(['dorkos', 'network-code']).optional(),
   })
   .openapi('AuthRequired');
 

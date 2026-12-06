@@ -1,6 +1,6 @@
 /** Server-owned effects of answering an approval, independent of its button label. */
 import type { RequestFacts } from '../../../../http/request-facts.js';
-import { isFromWifi, NOT_FROM_WIFI } from '../../auth/sessions/wifi-level.js';
+import { isFromNetwork, NOT_FROM_NETWORK } from '../../auth/sessions/network-level.js';
 
 /** A classified effect; an unrecognized effect must be confirmed. */
 export interface ApprovalDecisionEffect {
@@ -29,8 +29,8 @@ export function grantsPower(decision: ApprovalDecisionEffect): boolean {
 }
 
 /** No approval yes on the network opens a password sheet or reaches a grant. */
-export function refuseApprovalYesFromWifi(facts: RequestFacts) {
-  return isFromWifi(facts)
-    ? { code: NOT_FROM_WIFI, error: 'Answer at your computer or over Remote Access.' }
+export function refuseApprovalYesFromNetwork(facts: RequestFacts) {
+  return isFromNetwork(facts)
+    ? { code: NOT_FROM_NETWORK, error: 'Answer at your computer or over Remote Access.' }
     : undefined;
 }

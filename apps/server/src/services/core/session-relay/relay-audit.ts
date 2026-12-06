@@ -12,7 +12,7 @@ import type {
   AuditOutcome,
 } from '@dorkos/shared/audit-schemas';
 import { logger } from '../../../lib/logger.js';
-import type { RecordAuditInput } from '../../audit/audit-trail.js';
+import type { RecordAuditInput } from '../../record/audit/audit-trail.js';
 
 /** One relayed action, as the request server describes it. */
 export interface RelayAuditEntry {

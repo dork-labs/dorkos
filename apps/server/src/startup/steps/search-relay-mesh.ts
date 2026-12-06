@@ -19,7 +19,7 @@ import { relayStartsEnabled, setRelayInitError } from '../../services/relay/rela
 import path from 'path';
 import { AdapterRegistry, RelayCore, SignalEmitter } from '@dorkos/relay';
 import { TraceStore } from '../../services/relay/trace-store.js';
-import { traceRelay } from '../../services/observability/index.js';
+import { traceRelay } from '../../services/telemetry/index.js';
 import { eventFanOut } from '../../services/core/event-fan-out.js';
 import { notify } from '../../services/notifications/notification-service.js';
 import { deadLetterPayload } from '../../services/notifications/emitters/dead-letter.js';

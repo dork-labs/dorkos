@@ -26,7 +26,7 @@ export const PARITY_AGENT = {
 } as const;
 
 /** Where the request came from. */
-export type ParityPlace = 'this-computer' | 'wifi' | 'another-device';
+export type ParityPlace = 'this-computer' | 'lan' | 'another-device';
 
 /** What the caller presents. A `marked` agent is in a turn that read words from outside. */
 export type ParityCredential =
@@ -83,7 +83,7 @@ const NOTHING = { kind: 'none' } as const;
 export const PARITY_CELLS = [
   cell('owner-session-here-login-off', OWNER_SESSION),
   cell('owner-session-here-login-on', OWNER_SESSION, { loginOn: true }),
-  cell('owner-session-wifi', OWNER_SESSION, { place: 'wifi' }),
+  cell('owner-session-network', OWNER_SESSION, { place: 'lan' }),
   cell('owner-session-another-device', OWNER_SESSION, { place: 'another-device' }),
   cell('nothing-no-owner', NOTHING, { ownerExists: false }),
   cell('nothing-login-off', NOTHING),
@@ -98,7 +98,7 @@ export const PARITY_CELLS = [
   cell('peer-login-on', { kind: 'peer' }, { loginOn: true, reachesApi: false }),
   cell('other-account-login-on', OTHER_SESSION, { loginOn: true }),
   // The network asks for a credential whatever the login setting says.
-  cell('other-account-wifi-login-off', OTHER_SESSION, { place: 'wifi' }),
+  cell('other-account-network-login-off', OTHER_SESSION, { place: 'lan' }),
 ] as const;
 
 /** A cell's id. */
@@ -113,7 +113,7 @@ export type ParityCellId = (typeof PARITY_CELLS)[number]['id'];
  * on another device over an encrypted connection, login off and on (Security, t2d).
  */
 export const G10_EXTRA_CELLS = [
-  cell('owner-session-wifi-login-on', OWNER_SESSION, { place: 'wifi', loginOn: true }),
+  cell('owner-session-network-login-on', OWNER_SESSION, { place: 'lan', loginOn: true }),
   cell('owner-session-another-device-login-on', OWNER_SESSION, {
     place: 'another-device',
     loginOn: true,
@@ -138,7 +138,7 @@ export type G10CellId = ParityCellId | (typeof G10_EXTRA_CELLS)[number]['id'];
 /** The transport facts of each place, as the gate matrix's callers carry them. */
 const PLACES: Readonly<Record<ParityPlace, Partial<RequestFacts> & { host: string }>> = {
   'this-computer': { host: 'localhost:4242', peerAddress: '127.0.0.1', ingress: 'direct' },
-  wifi: { host: '192.168.1.20:4243', peerAddress: '192.168.1.31', ingress: 'wifi' },
+  lan: { host: '192.168.1.20:4243', peerAddress: '192.168.1.31', ingress: 'lan' },
   'another-device': { host: 'localhost:4242', peerAddress: '127.0.0.1', ingress: 'managed' },
 };
 

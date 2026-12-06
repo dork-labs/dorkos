@@ -223,6 +223,10 @@ export function bracedVariables(word: string): string {
   });
 }
 
+/** A function a command defines: `f() …` or `function f …`. */
+export const DEFINES =
+  /(?:^|[\s;&|(){}])(?:function\s+([A-Za-z_][\w.-]*)|([A-Za-z_][\w.-]*)\s*\(\s*\))/g;
+
 /** One use of a `for` list's variable in a word: `${name}`, or `${name<op>default}`. */
 export interface ListUse {
   start: number;
@@ -252,7 +256,14 @@ export function listUses(word: string, name: string): ListUse[] | null {
     if (use !== undefined) uses.push(use);
     start = word.indexOf(opener, use?.end ?? at);
   }
-  return uses;
+  // A plain `$d` is left unbraced inside another `${…}` (`${E:-$d}`): it is a use there too.
+  for (const plain of word.matchAll(new RegExp(`\\$${name}(?!\\w)`, 'g'))) {
+    const end = plain.index + plain[0].length;
+    if (!uses.some((use) => plain.index >= use.start && plain.index < use.end)) {
+      uses.push({ start: plain.index, end, op: '', fallback: '' });
+    }
+  }
+  return uses.sort((one, other) => one.start - other.start);
 }
 
 /**

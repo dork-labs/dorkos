@@ -129,27 +129,27 @@ export interface CapabilityRequestFacts {
   readonly atThisComputerWithoutProgramKey: boolean;
   /**
    * Whether the request is the owner's own sign-in on a network device the
-   * network hold holds (`heldWifiOwner`, DOR-5070): it never proves the owner,
+   * network hold holds (`heldNetworkOwner`, DOR-5070): it never proves the owner,
    * and a `person-held` capability gives it no more than its no-owner
    * allowance (ADR 261125-114705, decision 3).
    */
-  readonly heldWifiOwner: boolean;
+  readonly heldNetworkOwner: boolean;
   /**
-   * Whether the network listener admitted the request (`isFromWifi`), the same
+   * Whether the network listener admitted the request (`isFromNetwork`), the same
    * test the network level runs. A `handler-rules` handler reads it to keep its
    * hand route's own network rules: no raise, and no standing or destructive yes
    * (ADR 261125-114705, decision 3). Worked out by the mount from the gate's
    * facts, never from the input or a header.
    */
-  readonly fromWifi: boolean;
+  readonly fromNetwork: boolean;
   /**
    * Whether a turn this request starts or answers is held to the runtime's
-   * default (`wifiTurnHeld`, DOR-3037): from the network and not the owner's own
+   * default (`networkTurnHeld`, DOR-3037): from the network and not the owner's own
    * words on a device they let run agents. A `handler-rules` handler reads it
    * for the turn limit and to refuse a reason on a held Deny. Worked out by
    * the mount from the gate's facts, never from the input or a header.
    */
-  readonly wifiTurnHeld: boolean;
+  readonly networkTurnHeld: boolean;
   /**
    * Whether the caller clears the front-door bar (`refuseFrontDoorChange`):
    * the owner, at this computer or over their own encrypted connection, the

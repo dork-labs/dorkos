@@ -3,12 +3,107 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { createDb, eq, runMigrations, sessionBirthAllocations, sessionMetadata } from '@dorkos/db';
-import { expect, it, onTestFinished } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
+import type { RelayCore } from '@dorkos/relay';
 import { runtimeRegistry } from '../../../core/runtime-registry.js';
 import { sweepInterruptedRuns } from '../../crash-recovery.js';
+import { dispatchRunViaRelay } from '../../relay-dispatch.js';
+import { RunAccounting } from '../../run-accounting.js';
 import { resolveRunSession } from '../../session/sticky-session.js';
 import { TaskStore } from '../../task-store.js';
-import { taskInput } from './task-scheduler.fixtures.js';
+import { freshHarness, taskInput } from './task-scheduler.fixtures.js';
+
+it('publishes a fresh scheduled Relay chat only after binding, and resumes it without another birth', async () => {
+  const { db, store } = await freshHarness();
+  const task = store.createTask(taskInput({ name: 'Daily notes', sticky: true }));
+  const relay = { publish: vi.fn<RelayCore['publish']>() };
+  const runs = new RunAccounting(store);
+  const runtime = 'codex';
+  async function dispatch(resume: boolean) {
+    const run = store.createRun(task.id, 'scheduled');
+    store.recordRunExecution(run.id, { runtime });
+    relay.publish.mockImplementationOnce(async (_, payload) => {
+      const sessionId = store.getRun(run.id)?.sessionId;
+      expect(sessionId).toBeTruthy();
+      expect(payload).toMatchObject({ sessionId, runtime, resumeSession: resume });
+      expect(db.select().from(sessionMetadata).all()).toMatchObject([
+        {
+          sessionId,
+          runtime,
+          launchOrigin: 'schedule',
+          modelLaunchState: resume ? 'established-v1' : 'pending-v1',
+          ...(resume ? { model: 'chosen-model' } : {}),
+        },
+      ]);
+      expect(db.select().from(sessionBirthAllocations).all()).toEqual([]);
+      store.updateRun(run.id, { status: 'completed' });
+      return { messageId: run.id, deliveredTo: 1 };
+    });
+    await dispatchRunViaRelay(
+      {
+        store,
+        relay,
+        runs,
+        resolveCwd: async () => '/tmp',
+        onSession: (sessionId, persist = true) => {
+          if (persist) store.updateRun(run.id, { sessionId });
+        },
+      },
+      task,
+      run,
+      { runtimeType: runtime, capabilities: undefined, settings: {} }
+    );
+    expect(store.getRun(run.id)?.status).toBe('completed');
+    return store.getRun(run.id)?.sessionId;
+  }
+
+  const first = await dispatch(false);
+  if (!first) throw new Error('The first scheduled run did not keep its chat.');
+  db.update(sessionMetadata)
+    .set({ modelLaunchState: 'established-v1', model: 'chosen-model' })
+    .where(eq(sessionMetadata.sessionId, first))
+    .run();
+  expect(await dispatch(true)).toBe(first);
+  expect(relay.publish).toHaveBeenCalledTimes(2);
+});
+
+it.each(['reservation', 'binding'] as const)(
+  'does not publish a refused Relay %s',
+  async (step) => {
+    const { db, store } = await freshHarness();
+    const task = store.createTask(taskInput({ name: 'Daily notes' }));
+    const run = store.createRun(task.id, 'scheduled');
+    const runtime = 'codex';
+    store.recordRunExecution(run.id, { runtime: step === 'reservation' ? 'doe' : runtime });
+    const runs = new RunAccounting(store);
+    const relay = {
+      publish: vi
+        .fn<RelayCore['publish']>()
+        .mockResolvedValue({ messageId: run.id, deliveredTo: 1 }),
+    };
+    await dispatchRunViaRelay(
+      {
+        store,
+        relay,
+        runs,
+        resolveCwd: async () => '/tmp',
+        onSession: () => store.updateRun(run.id, { status: 'cancelled' }),
+      },
+      task,
+      run,
+      { runtimeType: runtime, capabilities: undefined, settings: {} }
+    );
+    expect(relay.publish).not.toHaveBeenCalled();
+    const row = store.getRun(run.id);
+    expect(row?.status).toBe(step === 'reservation' ? 'failed' : 'cancelled');
+    expect(runs.heldRunIds().has(run.id)).toBe(false);
+    expect(db.select().from(sessionMetadata).all()).toEqual([]);
+    if (step === 'reservation') expect(row?.sessionId).toBeNull();
+    expect(db.select().from(sessionBirthAllocations).all()).toMatchObject(
+      step === 'reservation' ? [] : [{ sessionId: row?.sessionId }]
+    );
+  }
+);
 
 it('reopens a pending scheduled chat and transfers birth only for the exact live run', async () => {
   const directory = await mkdtemp(path.join(tmpdir(), 'scheduled-birth-'));

@@ -72,6 +72,7 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
     covers: [
       'chat.',
       'session_start',
+      'runtime-control.',
       'session.compact',
       'work-claims.',
       'diff.',

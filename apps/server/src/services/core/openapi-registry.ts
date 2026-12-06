@@ -665,6 +665,10 @@ registry.registerPath({
       content: { 'application/json': { schema: SessionSchema } },
     },
     404: problemResponse('Session not found'),
+    409: problemResponse(
+      '`session_start_pending`: this person’s original mini-app run has no readable chat yet. ' +
+        'The response includes its runId, startState and optional startTitle.'
+    ),
   },
 });
 
@@ -1541,7 +1545,7 @@ registry.registerPath({
       },
     },
     403: problemResponse(
-      "`reserved_sender`, `reserved_subject` (a destination or reply address DorkOS keeps), `room_conversation` (post in the room instead), `person_only` (a person's address, sent by someone other than the person), `desk_not_own` (a chat a verified agent may not send into, or a place it may not start one), `protected_folder` (a new chat whose folder holds private files) or `not_from_wifi`."
+      "`reserved_sender`, `reserved_subject` (a destination or reply address DorkOS keeps), `room_conversation` (post in the room instead), `person_only` (a person's address, sent by someone other than the person), `desk_not_own` (a chat a verified agent may not send into, or a place it may not start one), `protected_folder` (a new chat whose folder holds private files) or `not_from_network`."
     ),
     503: problemResponse(
       '`temporarily_unavailable`: delivery status storage is unavailable before acceptance, or the answer is unavailable after it. After acceptance the problem carries `messageId` and `statusUrl`; a retained locator does not permit replay.'
@@ -2545,6 +2549,9 @@ const StartLinkResultSchema = z.object({
     description: 'The approval page with the code already filled in, when the service sent one.',
   }),
   expiresAt: z.string().openapi({ description: 'ISO timestamp after which the code is dead.' }),
+  deviceName: z.string().optional().openapi({
+    description: 'The name the account will call this computer once the code is approved.',
+  }),
 });
 
 const CloudLinkStatusSchema = z.object({
@@ -2562,6 +2569,10 @@ const CloudLinkStatusSchema = z.object({
   approvedCode: z.string().optional().openapi({
     description:
       'The code whose approval made this link. Present only while linked by it, never after a relink that did not replace the link.',
+  }),
+  suggestedDeviceName: z.string().optional().openapi({
+    description:
+      'The name a link started now with no name would send. Present only while `idle` or `expired`, and only to the owner of this DorkOS.',
   }),
 });
 
@@ -3278,8 +3289,8 @@ const PERMISSION_WRITE_REFUSALS = {
   401: problemResponse('`unauthenticated`: login is enabled and the caller is not signed in'),
   403: problemResponse(
     '`person_only`: only a person can change permissions; an agent, the caller holding an ' +
-      'approval token, and with login on a per-user API key are refused. `not_from_wifi`: a ' +
-      'raise from Wi-Fi'
+      'approval token, and with login on a per-user API key are refused. `not_from_network`: a ' +
+      'raise from your network'
   ),
   412: problemResponse(
     '`precondition_failed`: permissions changed while the person was choosing; look again'
@@ -3895,7 +3906,7 @@ registry.registerPath({
     ),
     401: roomAgentUnverified,
     403: problemResponse(
-      "An agent caller tried to change a handle (`operator_only`), or a person on a plain-http network sign-in tried to change an agent's (`not_from_wifi`)"
+      "An agent caller tried to change a handle (`operator_only`), or a person on a plain-http network sign-in tried to change an agent's (`not_from_network`)"
     ),
     404: problemResponse('No author carries that id (`not_found`)'),
     409: problemResponse(

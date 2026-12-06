@@ -29,7 +29,7 @@ import { wireAgentFacts } from '../agent-facts.js';
 import { wirePersonGate } from '../person-gate.js';
 import { wireComputerOwner } from './computer-owner.js';
 import path from 'path';
-import { initObservability, isOtlpExporting } from '../../services/observability/index.js';
+import { initObservability, isOtlpExporting } from '../../services/telemetry/index.js';
 import { env } from '../../env.js';
 import { SERVER_VERSION } from '../../lib/version.js';
 import { createDb, databaseHoldsUserData, snapshotBeforeMigrations, type Db } from '@dorkos/db';

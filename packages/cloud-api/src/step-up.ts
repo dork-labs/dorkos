@@ -193,6 +193,9 @@ export const STEP_UP_ENROL_STATEMENT_TYPE = 'dorkos.relay.passkey-enrol.v1';
  * when it is not JSON), and `inputSha256` is the computer's own hash of it,
  * which it checks again before it acts. `hubOrigin` is the only page the
  * approve page answers; `origin` and `rpId` are the passkey's pinned home.
+ * `agentName` is the name this computer has stored for the agent that asked,
+ * by the same rule as `computerName`; a statement written before it existed
+ * leaves it out and still decodes.
  */
 export const StepUpStatementV1Schema = z
   .strictObject({
@@ -200,6 +203,7 @@ export const StepUpStatementV1Schema = z
     challengeId: StepUpChallengeIdSchema,
     computerId: ComputerIdSchema,
     computerName: displayText(64),
+    agentName: displayText(64).optional(),
     hubOrigin: OriginSchema,
     sessionId: SessionIdSchema,
     toolCallId: ToolCallIdSchema,
@@ -290,6 +294,12 @@ export type StepUpAssertion = z.infer<typeof StepUpAssertionSchema>;
  * - `dorkos.stepup.request`: the hub's page hands over the statement bytes.
  * - `dorkos.stepup.result`: the approve page hands back the signed proof.
  * - `dorkos.stepup.cancel`: the approve page closed without one.
+ * - `dorkos.stepup.done`: the hub's page tells the approve page whether the
+ *   computer accepted the proof (`ok`). Display only: it never starts a
+ *   passkey and never changes what the computer does, and the outcome's words
+ *   come from the statement's own `decision`, not from this message. The
+ *   approve page takes it only from `window.opener`, only from the statement's
+ *   `hubOrigin`, and only for the same `challengeId`.
  *
  * Each side still checks who sent a message and from which origin; the shape
  * says nothing about that.
@@ -316,6 +326,11 @@ export const StepUpMessageSchema = z
       type: z.literal('dorkos.stepup.cancel'),
       challengeId: StepUpChallengeIdSchema,
       reason: z.enum(['dismissed', 'expired', 'not-allowed']),
+    }),
+    z.strictObject({
+      type: z.literal('dorkos.stepup.done'),
+      challengeId: StepUpChallengeIdSchema,
+      ok: z.boolean(),
     }),
   ])
   .describe('A message between the hub`s page and the approve page, told apart by `type`.');

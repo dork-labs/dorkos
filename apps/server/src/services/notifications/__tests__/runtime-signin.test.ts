@@ -52,7 +52,7 @@ import {
   setRuntimeSigninSink,
   setSigninRecheck,
   SIGNIN_RECHECK_WINDOW_MS,
-} from '../../observability/index.js';
+} from '../../telemetry/index.js';
 import { logger } from '../../../lib/logger.js';
 import { watchRuntimeSigninFailures } from '../emitters/runtime-signin.js';
 
