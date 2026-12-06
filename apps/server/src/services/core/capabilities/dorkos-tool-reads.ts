@@ -118,43 +118,23 @@ const anyInstalledFromOutside =
   };
 
 /**
- * `anyInstalledFromOutside`, or any listed update carrying a security fix's
- * summary (DOR-3069): that summary is the marketplace's own words, whichever
- * marketplace the package was first installed from.
+ * Whether any entry under any of `keys` carries a security fix with a
+ * marketplace's summary, its own or under `update` (DOR-3069): those are the
+ * marketplace's words, whichever marketplace the package came from.
  */
-const anyInstalledFromOutsideOrSummarized =
-  (key: string): ReturnsOutsideText =>
-  (returned) => {
-    if (anyInstalledFromOutside(key)(returned)) return true;
-    const installed = (returned as Record<string, unknown> | null)?.[key];
-    return (
-      Array.isArray(installed) &&
-      installed.some((entry) => {
-        const fixes = (entry as { update?: { securityFixes?: unknown } }).update?.securityFixes;
-        return (
-          Array.isArray(fixes) &&
-          fixes.some((fix) => typeof (fix as { summary?: unknown }).summary === 'string')
-        );
-      })
-    );
-  };
-
-/** Whether any entry under `key` carries a security fix with a marketplace's summary (DOR-3069). */
 const anySecuritySummary =
-  (key: string): ReturnsOutsideText =>
-  (returned) => {
-    const entries = (returned as Record<string, unknown> | null)?.[key];
-    return (
-      Array.isArray(entries) &&
-      entries.some((entry) => {
-        const fixes = (entry as { securityFixes?: unknown }).securityFixes;
-        return (
-          Array.isArray(fixes) &&
-          fixes.some((fix) => typeof (fix as { summary?: unknown }).summary === 'string')
-        );
-      })
-    );
-  };
+  (...keys: string[]): ReturnsOutsideText =>
+  (returned) =>
+    keys.some((key) => {
+      const entries = (returned as Record<string, unknown> | null)?.[key];
+      return (
+        Array.isArray(entries) &&
+        entries.some((entry: { securityFixes?: unknown; update?: { securityFixes?: unknown } }) => {
+          const fixes = entry?.securityFixes ?? entry?.update?.securityFixes;
+          return Array.isArray(fixes) && fixes.some((fix) => typeof fix?.summary === 'string');
+        })
+      );
+    });
 
 /** Every DorkOS tool an agent can reach, by capability id or hand-registered tool name. */
 export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
@@ -246,13 +226,13 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'connectors.execute_read': 'self',
   // ── Marks when a listed entry came from a third-party package ──────────────
   // ...or carried a marketplace's security-fix summary (DOR-3069).
-  'marketplace.list_installed': anyInstalledFromOutsideOrSummarized('installed'),
+  'marketplace.list_installed': (returned) =>
+    anyInstalledFromOutside('installed')(returned) || anySecuritySummary('installed')(returned),
   // The marketplace's reads on `/api/marketplace/*` (DOR-4978) mark the same way.
   'marketplace.list_installations': anyInstalledFromOutside('packages'),
   'marketplace.read_installed': anyInstalledFromOutside('installations'),
   // A security fix's summary is the marketplace's words (DOR-3069).
-  'marketplace.list_update_notices': (returned) =>
-    anySecuritySummary('security')(returned) || anySecuritySummary('skipped')(returned),
+  'marketplace.list_update_notices': anySecuritySummary('security', 'skipped'),
   // A failed fetch's `reason` can carry git's stderr or a remote's `remote:` lines.
   'marketplace.list_sources': anySourceFetchReason,
   'marketplace.list_marketplaces': anySourceFetchReason,
