@@ -128,6 +128,7 @@ const PAYLOADS: { [K in NotificationKind]: NotificationPayloads[K] } = {
     name: 'flow',
     from: '1.4.1',
     to: '1.4.2',
+    fix: '1.4.2',
   },
   'marketplace.updates_available': { packages: [{ name: 'flow', from: '1.4.0', to: '1.5.0' }] },
   'update.installed': { version: '0.61.0', previousVersion: '0.60.0' },

@@ -4,6 +4,7 @@ covers:
   - "fix(marketplace): a security fix's summary is outsider text: capped at 200 characters, made plain, and reading it marks an agent's turn (DOR-3069)"
   - 'feat(marketplace): a background check tells the person when an installed package has a security fix or is behind (DOR-3069, DOR-3829)'
   - 'fix(marketplace): review round 1 on the update notices (DOR-3069)'
+  - 'fix(marketplace): review round 2 on the update notices (DOR-3069)'
 ---
 
 ### Added

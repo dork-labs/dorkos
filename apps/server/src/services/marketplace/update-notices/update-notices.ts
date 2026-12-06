@@ -141,6 +141,8 @@ export async function runUpdateNoticeCheck(
   const installed = new Set(records.map((r) => r.package.installPath));
 
   return serialized(async () => {
+    // The person may have turned notices off while the marketplaces answered.
+    if (deps.mode() === 'off') return undefined;
     const previous = await readNotices(deps.dorkHome);
     // Forget what was said about an installation that is gone, so a fresh
     // install of the same package is told about afresh.
@@ -164,6 +166,7 @@ export async function runUpdateNoticeCheck(
       deps.raise('marketplace.security_update', {
         ...named(update),
         installPath: update.installPath,
+        fix: newestFix(update)!,
       });
       notifiedSecurity[update.installPath] = newestFix(update)!;
       notified[update.installPath] = update.latestVersion;

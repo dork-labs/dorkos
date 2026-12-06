@@ -95,6 +95,7 @@ describe('update notices (DOR-3069, DOR-3829)', () => {
       from: '1.4.1',
       to: '1.4.2',
       installPath: expect.stringContaining('flow'),
+      fix: '1.4.2',
     });
     const view = await readUpdateNotices(deps);
     expect(view).toMatchObject({
@@ -156,6 +157,38 @@ describe('update notices (DOR-3069, DOR-3829)', () => {
 
     expect(raisedKinds()).toEqual(['marketplace.security_update']);
     expect((await readUpdateNotices(deps)).behindCount).toBe(1);
+  });
+
+  it('after security-only, tells the ordinary updates once and never re-tells a fix', async () => {
+    mode = 'security-only';
+    await install('flow', '1.4.1');
+    await install('kit', '2.0.0');
+    offers.flow = { latest: '1.4.2', fixes: [{ version: '1.4.2' }] };
+    offers.kit = { latest: '2.1.0' };
+    await runUpdateNoticeCheck(deps);
+    mode = 'all';
+
+    await runUpdateNoticeCheck(deps);
+    await runUpdateNoticeCheck(deps);
+
+    expect(raisedKinds()).toEqual(['marketplace.security_update', 'marketplace.updates_available']);
+    expect(raise.mock.calls[1]).toEqual([
+      'marketplace.updates_available',
+      { packages: [{ name: 'kit', from: '2.0.0', to: '2.1.0' }] },
+    ]);
+  });
+
+  it('writes nothing when notices are turned off while the marketplaces answer', async () => {
+    await install('flow', '1.4.1');
+    offers.flow = { latest: '1.4.2', fixes: [{ version: '1.4.2' }] };
+    const plan = planInstallations.getMockImplementation()!;
+    planInstallations.mockImplementationOnce(async (req) => {
+      mode = 'off';
+      return plan(req);
+    });
+
+    expect(await runUpdateNoticeCheck(deps)).toBeUndefined();
+    expect(raise).not.toHaveBeenCalled();
   });
 
   it('reaches no marketplace and shows nothing while the setting is off', async () => {

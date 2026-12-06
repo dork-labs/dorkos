@@ -27,6 +27,8 @@ export interface MarketplaceUpdatePayloads {
   'marketplace.security_update': UpdateNoticePackage & {
     /** The installation, so one install's fix is one notice. */
     installPath: string;
+    /** The newest security release the update reaches; a newer one is news again. */
+    fix: string;
   };
   'marketplace.updates_available': {
     /** The newly found updates, never empty. */
@@ -72,8 +74,9 @@ export const MARKETPLACE_UPDATE_ENTRIES: {
     locate: (p) => ({ subjectId: p.installPath }),
     title: (p) => `Security fix for ${shown(p.name)}`,
     body: (p) => `Update from ${shown(p.from)} to ${shown(p.to)} in Marketplace.`,
-    // One notice per installation and offered version, whatever the check finds again.
-    dedupeKey: (p) => `marketplace-security:${p.installPath}:${p.to}`,
+    // One notice per installation, offered version and newest fix: a fix marked
+    // later on a version already offered is news, the same one again is not.
+    dedupeKey: (p) => `marketplace-security:${p.installPath}:${p.to}:${p.fix}`,
     dedupeWindowMs: UPDATE_NOTICE_DEDUPE_MS,
     relay: 'never',
   },

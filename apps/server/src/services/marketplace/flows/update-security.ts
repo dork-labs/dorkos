@@ -52,7 +52,8 @@ export function securityFixesFor(
  * marketplace's words, so whoever shows it labels it as theirs.
  */
 export function plainSummary(summary: string): string {
-  const plain = stripHiddenCharacters(summary, { lineBreaks: 'drop' })
+  // Line separators become line breaks, which the fold below turns to spaces.
+  const plain = stripHiddenCharacters(summary)
     .replace(/\p{Cc}/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();

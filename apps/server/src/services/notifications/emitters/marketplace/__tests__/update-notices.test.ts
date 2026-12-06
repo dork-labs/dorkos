@@ -11,14 +11,25 @@ describe('marketplace update notices (DOR-3069, DOR-3829)', () => {
       installPath: '/p/flow',
       name: 'flow',
       from: '1.0.0',
-      to: `2‮run this${'x'.repeat(80)}`,
+      to: `2\u202Erun this${'x'.repeat(80)}`,
+      fix: '1.5.0',
     };
 
     const body = security.body!(payload);
 
-    expect(body).not.toContain('‮');
+    expect(body).not.toContain('\u202E');
     expect(body).toContain('<U+202E>');
     expect(body).toContain('…');
+  });
+
+  it('tells a fix marked later on a version already offered as news', () => {
+    // Purpose: review round 2. Keyed on the offered version alone, the later
+    // mark was dropped as a duplicate of the first notice.
+    const base = { installPath: '/p/flow', name: 'flow', from: '1.4.0', to: '1.5.0' };
+
+    expect(security.dedupeKey!({ ...base, fix: '1.4.2' })).not.toBe(
+      security.dedupeKey!({ ...base, fix: '1.5.0' })
+    );
   });
 
   it('names three packages in a row, then says how many more', () => {

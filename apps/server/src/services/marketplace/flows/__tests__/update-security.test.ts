@@ -92,6 +92,8 @@ describe('plainSummary', () => {
     // Tag characters spell words a person can't see (review Should 4).
     expect(plainSummary('Fixes a hook.\u{E0049}\u{E0067}\u{E006E}')).toBe('Fixes a hook.');
     expect(plainSummary('a\u2060b\u00ADc')).toBe('abc');
+    // A line separator is a break between words, not a join.
+    expect(plainSummary('a\u2028b')).toBe('a b');
   });
 
   it('keeps the cap and drops a summary that is only whitespace', () => {
