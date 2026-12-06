@@ -18,7 +18,7 @@ import {
   type UpdateNoticeDeps,
   type UpdateNoticeMode,
 } from '../update-notices.js';
-import { UPDATE_NOTICES_FILE } from '../notices-file.js';
+import { readNotices, UPDATE_NOTICES_FILE } from '../notices-file.js';
 
 /** What the fake marketplace offers, by package name. */
 type Offers = Record<string, { latest: string; fixes?: SecurityRelease[] }>;
@@ -241,7 +241,9 @@ describe('update notices (DOR-3069, DOR-3829)', () => {
     // A newer fix brings the card, and the notice, back.
     offers.flow = { latest: '1.6.0', fixes: [{ version: '1.4.2' }, { version: '1.6.0' }] };
     await runUpdateNoticeCheck(deps);
-    expect((await readUpdateNotices(deps)).security).toHaveLength(1);
+    const afterNewerFix = await readUpdateNotices(deps);
+    expect(afterNewerFix.security).toHaveLength(1);
+    expect(afterNewerFix.skipped).toEqual([]);
     expect(raisedKinds()).toEqual([
       'marketplace.security_update',
       'marketplace.updates_available',
@@ -263,7 +265,13 @@ describe('update notices (DOR-3069, DOR-3829)', () => {
 
     await runUpdateNoticeCheck(deps);
 
+    // Two installations were found and offered the update...
+    expect((await readNotices(dorkHome)).updates).toHaveLength(2);
+    // ...and they are one package to the person, in the badge and the row.
     expect((await readUpdateNotices(deps)).behindCount).toBe(1);
+    expect(raise).toHaveBeenCalledWith('marketplace.updates_available', {
+      packages: [{ name: 'flow', from: '1.4.0', to: '1.5.0' }],
+    });
     await rm(project, { recursive: true, force: true });
   });
 

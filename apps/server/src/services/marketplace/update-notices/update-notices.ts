@@ -176,7 +176,12 @@ export async function runUpdateNoticeCheck(
       notified[update.installPath] = update.latestVersion;
     }
     if (behind.length > 0) {
-      deps.raise('marketplace.updates_available', { packages: behind.map(named) });
+      // One line per package and version: a package installed in two places
+      // is one update to the person, as the badge counts it.
+      const packages = [
+        ...new Map(behind.map((u) => [`${u.packageName}\n${u.latestVersion}`, named(u)])).values(),
+      ];
+      deps.raise('marketplace.updates_available', { packages });
     }
     for (const update of behind) notified[update.installPath] = update.latestVersion;
 
