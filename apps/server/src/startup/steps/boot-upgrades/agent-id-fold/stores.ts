@@ -443,6 +443,7 @@ export const AGENT_ID_STORES: Readonly<Record<string, AgentIdStore>> = {
   },
 
   // Not keyed by agent id.
+  '${channel}.json': notKeyed("a release build's channel stamp, read-only"),
   '.claude.json': notKeyed("a runtime's own file"),
   '.credentials.json': notKeyed("a runtime's sign-in"),
   '.dorkos-journal.json': notKeyed('a marketplace install journal, by package'),

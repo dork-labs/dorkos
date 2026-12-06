@@ -55,7 +55,7 @@ import { hashFile, isAtOrUnder, lstatChain, scanTree, toFsPath } from './tree-sc
 export const INSTALLED_FILES_RECORD_VERSION = 1;
 
 /** Installer-generated paths that are the package's wholesale, when present. */
-const OWNED_PATH_CANDIDATES = ['node_modules', 'package-lock.json'] as const;
+export const OWNED_PATH_CANDIDATES = ['node_modules', 'package-lock.json'] as const;
 
 /**
  * Paths an install over an existing root never carries: the installer rewrites

@@ -6,7 +6,8 @@ vi.mock('../../core/git-status.js', async (importOriginal) => ({
   getGitStatus: vi.fn(),
 }));
 
-import { assembleAdditionalContext } from '../context-assembler.js';
+import { assembleAdditionalContext, ASSEMBLED_CONTEXT_ORDER } from '../context-assembler.js';
+import { enrichContent } from '../../runtimes/claude-code/enrich-content.js';
 import { getGitStatus } from '../../core/git-status.js';
 import type { RoomContextData } from '@dorkos/shared/additional-context';
 import { ClientContextSchema } from '@dorkos/shared/additional-context';
@@ -101,15 +102,6 @@ describe('assembleAdditionalContext', () => {
     expect(bag.find((e) => e.kind === 'queue_note')).toBeDefined();
   });
 
-  it('yields git_status { isRepo: false } when getGitStatus returns an error', async () => {
-    mockedGetGitStatus.mockResolvedValue({ error: 'not_git_repo' as const });
-    const bag = await assembleAdditionalContext({ cwd: '/not-a-repo', nativeContext: [] });
-
-    const git = bag.find((e) => e.kind === 'git_status');
-    expect(git).toBeDefined();
-    expect(git!.kind === 'git_status' && git!.data).toEqual({ isRepo: false });
-  });
-
   it('omits ui_state and queue_note when no client signals are supplied', async () => {
     const bag = await assembleAdditionalContext({ cwd: '/proj', nativeContext: [] });
     expect(bag.find((e) => e.kind === 'ui_state')).toBeUndefined();
@@ -124,13 +116,6 @@ describe('assembleAdditionalContext', () => {
       nativeContext: [],
     });
     expect(bag.find((e) => e.kind === 'queue_note')).toBeUndefined();
-  });
-
-  it('returns { isRepo: false } when getGitStatus throws', async () => {
-    mockedGetGitStatus.mockRejectedValue(new Error('git missing'));
-    const bag = await assembleAdditionalContext({ cwd: '/proj', nativeContext: [] });
-    const git = bag.find((e) => e.kind === 'git_status');
-    expect(git!.kind === 'git_status' && git!.data).toEqual({ isRepo: false });
   });
 
   it('emits room_context only when a room triggered the turn', async () => {
@@ -232,6 +217,70 @@ describe('assembleAdditionalContext', () => {
         nativeContext: ['seed_context'],
       });
       expect(bag.find((e) => e.kind === 'seed_context')).toBeUndefined();
+    });
+  });
+
+  // The order of the blocks ahead of a turn's words is a contract
+  // (contributing/turn-context-blocks.md, DOR-5656). Outside code reads a first
+  // message by its blocks: Marketing's shell guard refused every scheduled run
+  // once the order moved, and nothing here said it could not move.
+  describe('first message block order', () => {
+    const everything = () =>
+      assembleAdditionalContext({
+        cwd: '/proj',
+        clientContext: { uiState: SAMPLE_UI_STATE, queued: true },
+        roomContext: SAMPLE_ROOM_CONTEXT,
+        seedContext: 'they came from the marketplace page',
+        nativeContext: [],
+      });
+
+    it('is the documented order, and changing it means changing the doc', () => {
+      expect(ASSEMBLED_CONTEXT_ORDER).toEqual([
+        'git_status',
+        'ui_state',
+        'queue_note',
+        'room_context',
+        'seed_context',
+        'approval_verdict',
+        'direct_notes',
+      ]);
+    });
+
+    it('assembles in that order, and <accounts_access> renders after every block, then the words', async () => {
+      const bag = await everything();
+      const kinds = bag.map((entry) => entry.kind);
+      expect(kinds).toEqual([
+        'git_status',
+        'ui_state',
+        'queue_note',
+        'room_context',
+        'seed_context',
+      ]);
+      expect(kinds).toEqual(ASSEMBLED_CONTEXT_ORDER.filter((kind) => kinds.includes(kind)));
+
+      // Each runtime appends accounts_access to the assembled bag (claude-code-runtime.ts).
+      const access = { accountCount: 1, changed: false, serviceCatalog: true };
+      const message = enrichContent(
+        'Post the release note.',
+        [...bag, { kind: 'accounts_access', scope: 'per-turn', data: access }],
+        false
+      );
+      const at = [...kinds, 'accounts_access'].map((tag) => message.indexOf(`<${tag}>`));
+      expect(at.every((index) => index >= 0)).toBe(true);
+      expect(at).toEqual([...at].sort((a, b) => a - b));
+      expect(message.endsWith('Post the release note.')).toBe(true);
+    });
+
+    it('sends no <git_status> at all from a folder that is not a git repo', async () => {
+      mockedGetGitStatus.mockResolvedValue({ error: 'not_git_repo' as const });
+      const bag = await everything();
+      expect(bag.find((entry) => entry.kind === 'git_status')).toBeUndefined();
+      expect(enrichContent('hi', bag, false)).not.toContain('git_status');
+    });
+
+    it('sends no <git_status> when reading git fails', async () => {
+      mockedGetGitStatus.mockRejectedValue(new Error('git missing'));
+      expect(await assembleAdditionalContext({ cwd: '/proj', nativeContext: [] })).toEqual([]);
     });
   });
 

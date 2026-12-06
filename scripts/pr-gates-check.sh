@@ -58,8 +58,10 @@
 #         newline. The text is rebuilt from this PR's own values, then:
 #           printf '%s' "$text" | ssh-keygen -Y verify -f <allowed_signers> \
 #             -I security@dorkos -n dorkos-security-review -s <sig>
-#         Any of the 20 newest marker comments for the head may carry it, so a
-#         junk marker cannot hide a valid one; who posted it does not matter,
+#         Any marker comment for the head may carry it, however many repeat
+#         its first line: they are tried in ci/security/signoff.sh's order
+#         (OWNER, MEMBER and COLLABORATOR comments first, then the rest, newest
+#         first, within a byte budget). Who posted it does not make it valid,
 #         the signature is the proof. With no key line on main, no
 #         signature counts.
 #       - the cloud Security lens's passing `security-verdict` status (below).
@@ -76,7 +78,9 @@
 # Reads only, through `gh api` (GH overrides the binary). REPO defaults to
 # $GITHUB_REPOSITORY, then dork-labs/dorkos. Needs scripts/arm-door.sh,
 # qa-real-data.sh and design-ok.sh beside it, ci/required-checks.json
-# (REQUIRED_CHECKS overrides the path), and ssh-keygen when a marker is found.
+# (REQUIRED_CHECKS overrides the path), ci/security/signoff.sh (how Security's
+# sign-offs are counted, shared with scripts/release-gate.sh), and ssh-keygen
+# when a marker is found.
 #
 # Exit codes: 0 gates met; 1 a gate is missing (the reasons are printed);
 # 2 usage, or something could not be read or decided.
@@ -95,7 +99,6 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 REQUIRED_CHECKS=${REQUIRED_CHECKS:-$here/../ci/required-checks.json}
 ALLOWED_SIGNERS=${ALLOWED_SIGNERS:-$here/../ci/security/allowed_signers}
 SIG_NAMESPACE=dorkos-security-review
-SIG_PRINCIPAL=security@dorkos
 
 usage() {
   sed -n '4,7p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
@@ -105,6 +108,9 @@ err() {
   echo "pr-gates-check: $*" >&2
   exit 2
 }
+# How Security's sign-offs are counted, shared with scripts/release-gate.sh.
+# shellcheck source=../ci/security/signoff.sh
+. "$here/../ci/security/signoff.sh" 2>/dev/null || err "could not load ci/security/signoff.sh"
 
 # What each arm-door reason means, for the person reading a red check.
 explain() {
@@ -120,13 +126,10 @@ explain() {
 }
 
 # Security's sign-off may come from the cloud Security lens (Dorian, Nov 23):
-# the newest `security-verdict` commit status on the head, posted by GitHub
-# Actions, in state `success` (security-verdict.yml, from main's copy).
+# its passing `security-verdict` status on the head (security_verdict in
+# ci/security/signoff.sh, the one rule release-gate.sh uses too).
 cloud_security() { # <payload.json> -> pass | none
-  jq -r '[.statuses[] | select(type == "object" and .context == "security-verdict"
-            and (.creator.login // "") == "github-actions[bot]")]
-         | sort_by(.created_at // "", .id // 0) | last
-         | if . != null and .state == "success" then "pass" else "none" end' "$1" 2>/dev/null || echo none
+  security_verdict "$1" .statuses
 }
 
 # Outside contributions (review policy): a pull request from another repository
@@ -203,35 +206,36 @@ decide() {
 # `-->`; bodies over 16 KiB are skipped. Fields are matched by exact patterns and
 # the signature is only ever written to a file for ssh-keygen.
 MARKER_LINE='(^|\n)<!-- dorkos-security-review v1 repo=(?<repo>[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}) pr=(?<pr>[0-9]{1,10}) head=(?<head>[0-9a-f]{40}) verdict=(?<verdict>[a-z]{1,16})\r?\n'
-MARKER_ARMOR='(?<sig>-----BEGIN SSH SIGNATURE-----\r?\n(?:[A-Za-z0-9+/=]{1,100}\r?\n){1,40}-----END SSH SIGNATURE-----)\r?\n-->'
+MARKER_ARMOR=$SIGNED_ARMOR
 
 # signed_review <pr> <head> <workdir>: sets SIGNED (pass | none | bad) and
 # SIGNED_WHY. A failed read is exit 2.
 signed_review() {
-  local pr=$1 head=$2 w=$3 cand n=0 why
+  local pr=$1 head=$2 w=$3 cand why
   SIGNED=none SIGNED_WHY="no signed review marker for this head"
   "$GH" api --paginate "repos/$REPO/issues/$pr/comments?per_page=100" \
-    --jq '.[] | {id, created_at, body} | tojson' >"$w/comments" || err "could not read #$pr's comments"
-  # The 20 newest marker comments for this head, newest first, one per line.
-  jq -c -s --arg head "$head" --arg line "$MARKER_LINE" --arg armor "$MARKER_ARMOR" '
+    --jq '.[] | {id, created_at, author_association, body} | tojson' >"$w/comments" ||
+    err "could not read #$pr's comments"
+  # The marker comments for this head, in signoff_order, one per line.
+  jq -c -s --arg head "$head" --arg line "$MARKER_LINE" --arg armor "$MARKER_ARMOR" \
+    --argjson bytes "$SIGNOFF_MAX_BYTES" --argjson tries "$SIGNOFF_MAX_TRIES" "$SIGNOFF_ORDER_JQ"'
     [ .[] | select(type == "object" and (.body | type) == "string" and (.body | length) <= 16384)
       | . as $c
       | ([$c.body | capture($line)] | .[0]) as $m
       | select($m != null and $m.head == $head)
       | ([$c.body | capture($line + $armor)] | .[0]) as $a
-      | {id: ($c.id // 0), at: ($c.created_at // ""), repo: $m.repo, pr: $m.pr, head: $m.head,
-         verdict: $m.verdict,
-         sig: (if $a != null and ([$a.repo, $a.pr, $a.head, $a.verdict] == [$m.repo, $m.pr, $m.head, $m.verdict])
-               then ($a.sig | gsub("\r"; "")) else null end)} ]
-    | sort_by(.at, .id) | reverse | .[:20] | .[]' "$w/comments" >"$w/markers" ||
+      | ($c | signoff_candidate)
+        + {repo: $m.repo, pr: $m.pr, head: $m.head, verdict: $m.verdict,
+           sig: (if $a != null and ([$a.repo, $a.pr, $a.head, $a.verdict] == [$m.repo, $m.pr, $m.head, $m.verdict])
+                 then ($a.sig | gsub("\r"; "")) else null end)} ]
+    | signoff_order($bytes; $tries) | .[]' "$w/comments" >"$w/markers" ||
     err "could not read #$pr's comments"
-  while IFS= read -r cand && [ "$n" -lt 20 ]; do
-    n=$((n + 1))
+  while IFS= read -r cand; do
     why=$(check_marker "$cand" "$pr" "$head" "$w") && {
       SIGNED=pass SIGNED_WHY=$why
       return 0
     }
-    # Report the newest marker's reason when none verifies.
+    # Report the first tried marker's reason when none verifies.
     [ "$SIGNED" = bad ] || SIGNED_WHY="the newest marker for this head ($why)"
     SIGNED=bad
   done <"$w/markers"
@@ -241,7 +245,7 @@ signed_review() {
 # check_marker <candidate json> <pr> <head> <workdir>: exit 0 and prints
 # "comment <id>" when it verifies, else exit 1 and prints why not.
 check_marker() {
-  local sel=$1 pr=$2 head=$3 w=$4 repo mpr mhead verdict sig id line text
+  local sel=$1 pr=$2 head=$3 w=$4 repo mpr mhead verdict sig id text
   id=$(jq -r '.id' <<<"$sel")
   repo=$(jq -r '.repo' <<<"$sel")
   mpr=$(jq -r '.pr' <<<"$sel")
@@ -257,29 +261,17 @@ check_marker() {
     echo "comment $id is not a pass"
     return 1
   fi
-  [ -n "$sig" ] || { echo "comment $id has no well-formed SSH signature"; return 1; }
-  while IFS= read -r line; do
-    [[ "$line" =~ ^(-----(BEGIN|END)\ SSH\ SIGNATURE-----|[A-Za-z0-9+/=]{1,100})$ ]] || {
-      echo "comment $id has no well-formed SSH signature"
-      return 1
-    }
-  done <<<"$sig"
-  if ! [ -f "$ALLOWED_SIGNERS" ] || ! grep -qvE '^[[:space:]]*(#|$)' "$ALLOWED_SIGNERS"; then
-    echo "comment $id; main has no Security key in ci/security/allowed_signers, so no signature counts yet"
-    return 1
-  fi
-  command -v ssh-keygen >/dev/null 2>&1 || {
-    echo "comment $id; ssh-keygen is not installed"
-    return 1
-  }
-  printf '%s\n' "$sig" >"$w/review.sig"
   text="dorkos-security-review v1 repo=$REPO pr=$pr head=$head verdict=pass"
-  if printf '%s' "$text" | ssh-keygen -Y verify -f "$ALLOWED_SIGNERS" -I "$SIG_PRINCIPAL" \
-    -n "$SIG_NAMESPACE" -s "$w/review.sig" >"$w/verify.out" 2>&1; then
+  if signed_text_verifies "$ALLOWED_SIGNERS" "$SIG_NAMESPACE" "$text" "$sig" "$w"; then
     echo "comment $id"
     return 0
   fi
-  echo "comment $id does not verify against main's key"
+  case "$SIGNOFF_WHY" in
+    armor) echo "comment $id has no well-formed SSH signature" ;;
+    nokey) echo "comment $id; main has no Security key in ci/security/allowed_signers, so no signature counts yet" ;;
+    nokeygen) echo "comment $id; ssh-keygen is not installed" ;;
+    *) echo "comment $id does not verify against main's key" ;;
+  esac
   return 1
 }
 

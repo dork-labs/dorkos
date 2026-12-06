@@ -45,6 +45,7 @@ import {
   selectInstallations,
   type InstallationSelector,
 } from './update-selection.js';
+import type { OwnerConfirmedInstallContent } from '../installer/metadata.js';
 import type { InstallationUpdatesResult } from './update-types.js';
 
 /** What the all-packages door needs from the server. */
@@ -244,7 +245,7 @@ export type ApprovalGate<R> = (updates: ApprovableUpdate[]) => Promise<R | undef
  * now declares something else, before removing anything.
  *
  * @param deps - The server's update dependencies.
- * @param req - The requested project and the selection.
+ * @param req - The project, selection, and targets from the owner-confirmed continuation, if any.
  * @param gate - The surface's way of asking a person.
  * @param settle - Called with the reinstalls that landed, before the refresh
  *   (consent is recorded here, DOR-2306).
@@ -254,7 +255,7 @@ export type ApprovalGate<R> = (updates: ApprovableUpdate[]) => Promise<R | undef
  */
 export async function applyApprovedUpdates<R>(
   deps: InstalledUpdatesDeps,
-  req: RequestedProject & InstallationSelector,
+  req: RequestedProject & InstallationSelector & { ownerConfirmedTargets?: readonly ShownUpdate[] },
   gate: ApprovalGate<R>,
   settle?: (landed: ApprovableUpdate[]) => Promise<void>
 ): Promise<{ refused: R } | { result: InstallationUpdatesResult }> {
@@ -299,16 +300,37 @@ export async function applyApprovedUpdates<R>(
   const refused = await gate(updates);
   if (refused !== undefined) return { refused };
 
-  const result = await deps.updateFlow.applyPlan(
-    plan,
-    new Map(updates.map((u) => [u.installPath, u.disclosed]))
-  );
+  const approved = new Map(updates.map((u) => [u.installPath, u.disclosed]));
+  const confirmed = confirmedProjectContents(updates, req.ownerConfirmedTargets);
+  const result = confirmed.size
+    ? await deps.updateFlow.applyPlan(plan, approved, confirmed)
+    : await deps.updateFlow.applyPlan(plan, approved);
   // The surface settles consent for exactly the reinstalls that landed, and
   // BEFORE the refresh below reads it: a failed one records nothing.
   const landed = new Set(result.checks.filter((c) => c.applied).map((c) => c.installPath));
   await settle?.(updates.filter((u) => landed.has(u.installPath)));
   notifyApplied(deps, result, req);
   return { result };
+}
+
+/**
+ * Carry only project plugin targets that still match the owner's exact confirmation.
+ * The ordinary apply gate's yes alone is not this owner confirmation.
+ */
+function confirmedProjectContents(
+  updates: readonly ApprovableUpdate[],
+  shown: readonly ShownUpdate[] | undefined
+): ReadonlyMap<string, OwnerConfirmedInstallContent> {
+  const confirmed = new Map<string, OwnerConfirmedInstallContent>();
+  if (!shown || updatesNotAsShown(updates, shown).length > 0) return confirmed;
+  for (const update of updates) {
+    if (update.scope === 'global' || update.type !== 'plugin') continue;
+    confirmed.set(update.installPath, {
+      kind: 'owner-step-up',
+      contentHash: update.contentHash,
+    });
+  }
+  return confirmed;
 }
 
 /**

@@ -539,6 +539,11 @@ export const SAFE_DEFAULTS: Readonly<Record<string, unknown>> = {
   'telemetry.errorReporting': false,
   'telemetry.linkAnalyticsToAccount': false,
   'telemetry.aiMetadata': false,
+  // The per-build default's shown marker (ADR 261122-133041) starts `null`:
+  // never shown, so nothing stands in for an answer. Its leaves read undefined.
+  'telemetry.channelNotice.version': undefined,
+  'telemetry.channelNotice.informed': undefined,
+  'telemetry.channelNotice.cardShown': undefined,
   // No Claude account is chosen, so DorkOS points at whatever the environment
   // already pointed at and reaches for no other sign-in. The directory this names
   // is where that account's credential material lives, which puts it on the same

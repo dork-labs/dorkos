@@ -6,7 +6,7 @@
  * without spinning up the real `McpServer`.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import type { MarketplaceJson, MarketplaceJsonEntry } from '@dorkos/marketplace';
+import type { DorkosSidecar, MarketplaceJson, MarketplaceJsonEntry } from '@dorkos/marketplace';
 import { noopLogger } from '@dorkos/shared/logger';
 
 import type { MarketplaceMcpDeps } from '../marketplace-mcp-tools.js';
@@ -50,7 +50,8 @@ function marketplaceJson(name: string, entries: MarketplaceJsonEntry[]): Marketp
  */
 function buildDeps(
   sources: MarketplaceSource[],
-  marketplaces: Record<string, MarketplaceJson | Error>
+  marketplaces: Record<string, MarketplaceJson | Error>,
+  sidecars: Record<string, DorkosSidecar | Error> = {}
 ): MarketplaceMcpDeps {
   const list = vi.fn().mockResolvedValue(sources);
   const fetchMarketplaceJson = vi.fn(async (src: MarketplaceSource) => {
@@ -59,11 +60,20 @@ function buildDeps(
     if (!result) throw new Error(`No canned marketplace for '${src.name}'`);
     return result;
   });
+  // Mirrors the real fetcher: a marketplace without a dorkos.json has a null sidecar.
+  const fetchDorkosSidecar = vi.fn(async (src: MarketplaceSource) => {
+    const result = sidecars[src.name];
+    if (result instanceof Error) throw result;
+    return result ?? null;
+  });
 
   return {
     dorkHome: '/tmp/test-dork-home',
     sourceManager: { list } as unknown as MarketplaceMcpDeps['sourceManager'],
-    fetcher: { fetchMarketplaceJson } as unknown as MarketplaceMcpDeps['fetcher'],
+    fetcher: {
+      fetchMarketplaceJson,
+      fetchDorkosSidecar,
+    } as unknown as MarketplaceMcpDeps['fetcher'],
     cache: undefined as unknown as MarketplaceMcpDeps['cache'],
     installer: undefined as unknown as MarketplaceMcpDeps['installer'],
     uninstallFlow: undefined as unknown as MarketplaceMcpDeps['uninstallFlow'],
@@ -74,7 +84,15 @@ function buildDeps(
 
 /** Parse the JSON payload out of the handler's MCP tool response. */
 function parseResponse(response: { content: { type: 'text'; text: string }[] }): {
-  results: { name: string; type: string; marketplace: string; description?: string }[];
+  results: {
+    name: string;
+    type: string;
+    marketplace: string;
+    description?: string;
+    category?: string;
+    categories?: string[];
+    featured?: boolean;
+  }[];
   total: number;
 } {
   return JSON.parse(response.content[0]!.text);
@@ -187,5 +205,70 @@ describe('createSearchHandler', () => {
     expect(payload.total).toBe(1);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0]![0]).toContain('marketplace_search');
+  });
+  describe('category filter (DOR-4255)', () => {
+    /** One marketplace mixing sidecar-only, legacy-only and inline-list categories. */
+    function categoryDeps(): MarketplaceMcpDeps {
+      return buildDeps(
+        [source({ name: 'community' })],
+        {
+          community: marketplaceJson('community', [
+            // Primary category elsewhere; security is its second membership.
+            entry({ name: 'multi' }),
+            // Predates categories[]: only the CC-inline singular field.
+            entry({ name: 'legacy', category: 'security' }),
+            // A non-strict marketplace.json carrying the list inline.
+            entry({ name: 'inline-list', categories: ['testing', 'security'] } as never),
+            entry({ name: 'other', category: 'dev-tools' }),
+            entry({ name: 'uncategorized' }),
+          ]),
+        },
+        {
+          community: {
+            schemaVersion: 1,
+            plugins: {
+              multi: { type: 'agent', categories: ['code-review', 'security'], featured: true },
+              other: { type: 'plugin', categories: ['dev-tools'] },
+            },
+          } as DorkosSidecar,
+        }
+      );
+    }
+
+    it('matches any category in a package list, and the old single category too', async () => {
+      const response = await createSearchHandler(categoryDeps())(
+        SearchInputZodSchema.parse({ category: 'security' })
+      );
+      const names = parseResponse(response).results.map((r) => r.name);
+      expect(names.sort()).toEqual(['inline-list', 'legacy', 'multi']);
+    });
+
+    it('matches the category case-insensitively, like the free-text query', async () => {
+      const response = await createSearchHandler(categoryDeps())(
+        SearchInputZodSchema.parse({ category: 'SECURITY' })
+      );
+      expect(parseResponse(response).total).toBe(3);
+    });
+
+    it('reports the sidecar categories, primary category, type and featured flag', async () => {
+      const response = await createSearchHandler(categoryDeps())(
+        SearchInputZodSchema.parse({ query: 'multi' })
+      );
+      const [multi] = parseResponse(response).results;
+      expect(multi).toMatchObject({
+        name: 'multi',
+        type: 'agent',
+        category: 'code-review',
+        categories: ['code-review', 'security'],
+        featured: true,
+      });
+    });
+
+    it('filters by a type the sidecar declares', async () => {
+      const response = await createSearchHandler(categoryDeps())(
+        SearchInputZodSchema.parse({ type: 'agent' })
+      );
+      expect(parseResponse(response).results.map((r) => r.name)).toEqual(['multi']);
+    });
   });
 });

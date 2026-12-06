@@ -16,6 +16,10 @@
  *   installation could not be checked, or the request itself failed (the server
  *   is not running, refused the request, or the arguments were wrong).
  *
+ * An installation whose newer version needs a newer DorkOS (`needsDorkosVersion`,
+ * DOR-4254) is current for this DorkOS: it is printed under its own heading
+ * with what it needs, and counts as current in the exit code.
+ *
  * A linked install (a folder linked to a working copy, `linked: true`) is never
  * checked by design. It is printed under its own heading and counts toward no
  * exit code, so a machine with one can still answer a clean `0`.
@@ -42,7 +46,7 @@ import { rethrowUnknownOption } from '../lib/parse-args-error.js';
 export interface MarketplaceOutdatedArgs {
   /** Check this project's view (global installs plus its own) instead of every scope. */
   projectPath?: string;
-  /** Print `{ outdated, unknown, linked }` as JSON instead of lines. */
+  /** Print `{ outdated, unknown, linked, needsNewerDorkos }` as JSON instead of lines. */
   json: boolean;
 }
 
@@ -64,6 +68,8 @@ export interface OutdatedJson {
   unknown: InstallationUpdateCheck[];
   /** Every linked installation (`linked: true`): never checked, never in the exit code. */
   linked: InstallationUpdateCheck[];
+  /** Every installation whose newer version needs a newer DorkOS; current in the exit code. */
+  needsNewerDorkos: InstallationUpdateCheck[];
 }
 
 /** One-line usage string surfaced in error messages. */
@@ -124,6 +130,7 @@ export async function runMarketplaceOutdated(args: MarketplaceOutdatedArgs): Pro
   const linked = result.checks.filter((c) => c.linked === true);
   const unknown = result.checks.filter((c) => c.status === 'unknown' && c.linked !== true);
   const current = result.checks.filter((c) => c.status === 'current');
+  const needsNewerDorkos = current.filter((c) => c.needsDorkosVersion !== undefined);
   const code =
     outdated.length > 0
       ? OUTDATED_EXIT.outdated
@@ -132,7 +139,7 @@ export async function runMarketplaceOutdated(args: MarketplaceOutdatedArgs): Pro
         : OUTDATED_EXIT.current;
 
   if (args.json) {
-    printJson({ outdated, unknown, linked } satisfies OutdatedJson);
+    printJson({ outdated, unknown, linked, needsNewerDorkos } satisfies OutdatedJson);
     return code;
   }
 
@@ -140,7 +147,7 @@ export async function runMarketplaceOutdated(args: MarketplaceOutdatedArgs): Pro
     console.log('No installed packages to check.');
     return code;
   }
-  if (code === OUTDATED_EXIT.current && linked.length === 0) {
+  if (code === OUTDATED_EXIT.current && linked.length === 0 && needsNewerDorkos.length === 0) {
     const n = current.length;
     console.log(`Everything is up to date (${n} ${n === 1 ? 'package' : 'packages'} checked).`);
     return code;
@@ -156,6 +163,15 @@ export async function runMarketplaceOutdated(args: MarketplaceOutdatedArgs): Pro
       ? [
           'Could not check:',
           ...unknown.map((c) => `  ${labelOf(c)}: ${c.note ?? 'no reason given'}`),
+        ]
+      : [],
+    needsNewerDorkos.length > 0
+      ? [
+          'Needs a newer DorkOS:',
+          ...needsNewerDorkos.map(
+            (c) =>
+              `  ${labelOf(c)}: ${c.note ?? `${c.latestVersion} needs DorkOS ${c.needsDorkosVersion} or newer`}`
+          ),
         ]
       : [],
     linked.length > 0
@@ -175,11 +191,14 @@ export async function runMarketplaceOutdated(args: MarketplaceOutdatedArgs): Pro
     outdated.length > 0 &&
       `${outdated.length} ${outdated.length === 1 ? 'update' : 'updates'} available`,
     unknown.length > 0 && `${unknown.length} could not be checked`,
+    needsNewerDorkos.length > 0 &&
+      `${needsNewerDorkos.length} ${needsNewerDorkos.length === 1 ? 'needs' : 'need'} a newer DorkOS`,
     linked.length > 0 && `${linked.length} linked, not checked`,
   ].filter(Boolean);
+  const upToDate = current.length - needsNewerDorkos.length;
   const rest =
-    code === OUTDATED_EXIT.current
-      ? ` Everything else is up to date (${current.length} checked).`
+    code === OUTDATED_EXIT.current && upToDate > 0
+      ? ` Everything else is up to date (${upToDate} checked).`
       : '';
   const hint =
     outdated.length > 0

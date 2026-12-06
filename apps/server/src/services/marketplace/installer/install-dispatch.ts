@@ -6,20 +6,12 @@
  * @module services/marketplace/installer/install-dispatch
  */
 import path from 'node:path';
-import {
-  resolvePackageVersion,
-  type MarketplacePackageManifest,
-  type PackageType,
-} from '@dorkos/marketplace';
+import type { MarketplacePackageManifest, PackageType } from '@dorkos/marketplace';
 import type { ResolvedPackageSource } from '../package-resolver.js';
 import { rebuildInstalledFiles } from '../lib/records/legacy-record.js';
 import { reportInstallEvent } from '../telemetry/telemetry-hook.js';
 import { buildInstallEvent } from '../telemetry/install-event.js';
-import { writeInstallMetadata } from '../installed-metadata.js';
-import { deriveSourceProvenance } from '../lib/source-provenance.js';
 import { materializePackageSchedules } from '../lib/schedules/materialize-schedules.js';
-import { recordProjectInstall } from '../lib/project-install-index.js';
-import { trustedSourceOfInstall } from '../lib/trusted-source.js';
 import {
   describeDisclosedEffects,
   disclosedEffectsOf,
@@ -28,12 +20,19 @@ import {
 import type { InstallRequest, InstallResult } from '../types.js';
 import { ConflictError, DisclosureChangedError } from './errors.js';
 import type { InstallerDeps } from './marketplace-installer.js';
-import { recordableContentHash, recordSourceOf } from './metadata.js';
+import {
+  recordableContentHash,
+  recordSourceOf,
+  type OwnerConfirmedInstallContent,
+} from './metadata.js';
 import { assertInstallable, type PackageStager, type StagedPackage } from './staging.js';
 import { INSTALL_ROOT_DIR_BY_TYPE, projectScopeRoot } from '../lib/install-roots.js';
 import { DevLinkError, packageIsDevLinked } from '../dev-links/errors.js';
 import { devLinkInSlot } from '../dev-links/registry.js';
 import { withInstallTargetLock } from '../transaction.js';
+import type { PackageContentFile } from '../lib/content-hash.js';
+import { captureHomeSkillFiles } from '../lib/home-skill-receipt.js';
+import { recordLandedInstall } from './record-landed-install.js';
 
 /** Runs an install of a staged package, on the installer's dependencies. */
 export class InstallDispatcher {
@@ -49,10 +48,15 @@ export class InstallDispatcher {
    *
    * @param req - The install request.
    * @param prestaged - The update's own resolve and stage, when there is one.
+   * @param confirmedContent - A preview hash bound to an owner's confirmation, when present.
    * @returns The populated {@link InstallResult}.
    * @internal
    */
-  async installStaged(req: InstallRequest, prestaged?: StagedPackage): Promise<InstallResult> {
+  async installStaged(
+    req: InstallRequest,
+    prestaged?: StagedPackage,
+    confirmedContent?: OwnerConfirmedInstallContent
+  ): Promise<InstallResult> {
     const startTime = Date.now();
     let resolved: ResolvedPackageSource | null = null;
     let packageType: PackageType | null = null;
@@ -87,7 +91,7 @@ export class InstallDispatcher {
       // Refusals that depend only on the package's content: a schedule that
       // could never run, an unparseable SKILL.md. Checked before any flow
       // touches disk, so the answer is one clear sentence (see the helper).
-      await assertInstallable(staged);
+      await assertInstallable(staged, this.deps.dorkosVersion);
 
       const preview = await this.deps.previewBuilder.build(staged.packagePath, staged.manifest, {
         projectPath: req.projectPath,
@@ -123,7 +127,14 @@ export class InstallDispatcher {
       // skillRef schedules (neither of which the preview does): what a person's
       // approval of a global package binds, the same hash the preview showed
       // (DOR-2306).
-      const shippedHash = await recordableContentHash(staged.packagePath);
+      const publisherFiles =
+        confirmedContent && req.projectPath !== undefined && packageType === 'plugin'
+          ? new Map<string, PackageContentFile>()
+          : undefined;
+      const shippedHash = await recordableContentHash(
+        staged.packagePath,
+        publisherFiles && ((file) => publisherFiles.set(file.path, file))
+      );
       // Held to the files its preview fetched, whatever the type (DOR-2325):
       // nothing is written when the source served something else since. A
       // copy that cannot be hashed is refused too.
@@ -139,6 +150,19 @@ export class InstallDispatcher {
       // nothing and an uninstall removes it (DOR-2318). Warnings wait for the
       // result, and a rolled-back install says nothing.
       const stagedScheduleWarnings: string[] = [];
+      const approvedSkills =
+        publisherFiles &&
+        confirmedContent &&
+        shippedHash.contentHash === confirmedContent.contentHash
+          ? {
+              contentHash: shippedHash.contentHash,
+              skills: await captureHomeSkillFiles(
+                staged.packagePath,
+                publisherFiles,
+                staged.manifest.userEditable ?? []
+              ),
+            }
+          : undefined;
       const flowRequest: InstallRequest = {
         ...req,
         ownership: {
@@ -169,137 +193,28 @@ export class InstallDispatcher {
       // inline under this hold (the lock is re-entrant), so a dev link made
       // while this install staged and previewed is refused here rather than
       // moved aside and deleted by the transaction.
+      const record = (result: InstallResult) =>
+        recordLandedInstall({
+          dorkHome: this.deps.dorkHome,
+          logger: this.deps.logger,
+          projectPath: req.projectPath,
+          staged,
+          result,
+          shippedHash,
+          stagedScheduleWarnings,
+          approvedSkills,
+        });
+      const recordUnderSlotLock = devLinkSlot !== null && req.projectPath !== undefined;
       const runFlow = () => this.dispatchFlow(staged.packagePath, staged.manifest, flowRequest);
       const result = devLinkSlot
         ? await withInstallTargetLock(devLinkSlot, async () => {
             await this.refuseDevLinkedSlot(devLinkSlot, staged.manifest.name);
-            return runFlow();
+            const landed = await runFlow();
+            if (recordUnderSlotLock) await record(landed);
+            return landed;
           })
         : await runFlow();
-
-      // Turn the package's inline schedules into files. Type-agnostic and
-      // therefore here rather than in each flow: a schedule means the same thing
-      // whichever of the four types shipped it, and three copies of this call
-      // would be three chances to drift. It runs AFTER the flow because it
-      // writes into the skills root the install is scoped to. (`skillRef`
-      // entries were written into the staged tree above.)
-      //
-      // Failures warn rather than fail: the package is already installed and
-      // working, and the schedule problems that genuinely justify refusing an
-      // install were caught in `resolveAndValidate`, before anything touched
-      // disk. See `lib/schedules/materialize-schedules.ts`.
-      const materialized = await materializePackageSchedules({
-        manifest: staged.manifest,
-        installPath: result.installPath,
-        forms: 'inline',
-        dorkHome: this.deps.dorkHome,
-        projectPath: req.projectPath,
-        logger: this.deps.logger,
-      });
-      result.warnings.push(...stagedScheduleWarnings, ...materialized.warnings);
-
-      // Persist install provenance to `.dork/install-metadata.json` so the
-      // update flow can scope its marketplace lookups, the routes layer can
-      // surface "installed from" / "installed at" to API clients, and (DOR-147)
-      // downstream consumers (reinstall integrity, `dorkos contribute`) can
-      // trace an installed package back to its source repo/ref/commit.
-      // Best-effort: a metadata write failure is logged but does not fail
-      // the install — the package itself is already on disk.
-      try {
-        const provenance = deriveSourceProvenance(resolved);
-        // Claude Code's chain, not the manifest: a Claude-Code-only package's
-        // synthesized manifest says 0.0.0 whatever plugin.json states. The
-        // commit is deliberately left out, so `version` stays a version string
-        // and the commit keeps its own field.
-        const resolvedVersion = resolvePackageVersion({
-          declaredVersion: staged.declaredVersion,
-          entryVersion: resolved.entryVersion,
-        });
-        await writeInstallMetadata(result.installPath, {
-          name: result.packageName,
-          version: resolvedVersion?.version ?? result.version,
-          type: result.type,
-          installedFrom: resolved.marketplaceName,
-          installedAt: new Date().toISOString(),
-          sourceRepo: provenance.sourceRepo,
-          sourceRef: provenance.sourceRef,
-          commitSha: staged.commitSha,
-          ...(resolved.entryVersion !== undefined && { entryVersion: resolved.entryVersion }),
-          ...(staged.sourceKey !== undefined && { sourceKey: staged.sourceKey }),
-          ...(result.dependencyWarnings !== undefined &&
-            result.dependencyWarnings.length > 0 && {
-              dependencyWarnings: result.dependencyWarnings,
-            }),
-          // The uninstall receipt: skill directories this install generated
-          // OUTSIDE the package's own install root, which removing the package
-          // would otherwise leave behind firing forever.
-          ...(materialized.generatedPaths.length > 0 && {
-            generatedSchedulePaths: materialized.generatedPaths,
-          }),
-          // What was installed, as it arrived (hashed above, never re-hashed
-          // after npm wrote into it): what a person's approval of a global
-          // package binds (DOR-2306). Left out if it could not be hashed, which
-          // holds the package back until someone reviews it.
-          ...shippedHash,
-        });
-      } catch (metaErr) {
-        this.deps.logger.warn('[marketplace-installer] failed to write install-metadata.json', {
-          packageName: result.packageName,
-          installPath: result.installPath,
-          error: metaErr instanceof Error ? metaErr.message : String(metaErr),
-        });
-        // The receipt is the ONLY record of the directories this install
-        // generated outside the package. Without it, uninstall has no safe way
-        // to find them — it deletes from the receipt and never by scanning — so
-        // they would outlive the package permanently, with the install still
-        // reporting success. Name them, so a person has the list the file was
-        // supposed to keep.
-        if (materialized.generatedPaths.length > 0) {
-          result.warnings.push(
-            `DorkOS could not record what this package installed, so removing it later will ` +
-              `leave its scheduled tasks behind. Delete these folders by hand if you uninstall ` +
-              `it: ${materialized.generatedPaths.join(', ')}`
-          );
-        }
-      }
-
-      // DOR-2249: the package cache's sweep keeps the tree an install records,
-      // but it only finds project installs through the agent registry, which
-      // misses unregistered folders. This record is how it finds the rest.
-      if (req.projectPath && isInsideDir(req.projectPath, result.installPath)) {
-        // Where it came from, recorded HERE rather than trusted from the
-        // sidecar inside the project later: this record is the only proof of
-        // a project copy's origin (spec `flow-multiproject` §9.1). Only a
-        // branch or tag of the source repository counts, and the staged
-        // folder's digest is kept so a later write anywhere in the plugin
-        // never inherits the origin.
-        const source = trustedSourceOfInstall({
-          sourceRepo: deriveSourceProvenance(resolved).sourceRepo,
-          sourceKey: staged.sourceKey,
-        });
-        try {
-          await recordProjectInstall(this.deps.dorkHome, {
-            projectPath: req.projectPath,
-            installRoot: result.installPath,
-            name: result.packageName,
-            ...(staged.commitSha !== undefined && { commitSha: staged.commitSha }),
-            ...(staged.sourceKey !== undefined && { subpath: staged.sourceKey.subpath }),
-            ...(source !== null &&
-              result.installDigest !== undefined && {
-                source,
-                installDigest: result.installDigest,
-              }),
-          });
-        } catch (err) {
-          // Best-effort like the sidecar: the package is installed; at worst
-          // its cached tree is fetched again later.
-          this.deps.logger.warn('[marketplace-installer] failed to record the project install', {
-            packageName: result.packageName,
-            installPath: result.installPath,
-            error: err instanceof Error ? err.message : String(err),
-          });
-        }
-      }
+      if (!recordUnderSlotLock) await record(result);
 
       // The sidecar and the project record above are what prove where a
       // plugin's extensions came from (spec `flow-multiproject` §9.1), and both
@@ -433,15 +348,4 @@ export class InstallDispatcher {
       return undefined;
     }
   }
-}
-
-/**
- * True when `target` is `dir` or inside it.
- *
- * @param dir - Absolute directory path.
- * @param target - Absolute path to test.
- */
-function isInsideDir(dir: string, target: string): boolean {
-  const rel = path.relative(dir, target);
-  return rel === '' || (rel.split(path.sep)[0] !== '..' && !path.isAbsolute(rel));
 }

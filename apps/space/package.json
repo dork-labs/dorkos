@@ -49,7 +49,7 @@
     "@dorkos/db": "workspace:*",
     "@dorkos/eslint-config": "workspace:*",
     "@dorkos/test-utils": "workspace:*",
-    "@playwright/test": "1.65.0-alpha-2026-10-30",
+    "@playwright/test": "1.65.2",
     "@tailwindcss/vite": "^4.3.3",
     "@types/node": "^24",
     "@types/pg": "^8.23.1",

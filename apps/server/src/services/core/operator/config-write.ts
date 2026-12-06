@@ -432,6 +432,34 @@ function namesCloudRemote(patch: unknown): boolean {
   );
 }
 
+/** The refusal code a general config write answers a `telemetry.channelNotice` patch with. */
+export const SERVER_RECORDED_SETTING_CODE = 'SERVER_RECORDED_SETTING';
+
+/** The sentence that refusal carries. */
+const SERVER_RECORDED_SETTING_MESSAGE =
+  'DorkOS records this itself when it shows the sharing notice. DorkOS changed nothing.';
+
+/**
+ * Whether a config patch names `telemetry.channelNotice` at any depth, nested
+ * or dotted.
+ *
+ * @param patch - The raw patch a caller supplied.
+ */
+function namesChannelNotice(patch: unknown): boolean {
+  if (patch === null || typeof patch !== 'object' || Array.isArray(patch)) return false;
+  for (const key of Object.keys(patch)) {
+    if (key === 'telemetry.channelNotice' || key.startsWith('telemetry.channelNotice.'))
+      return true;
+  }
+  const telemetry = (patch as Record<string, unknown>).telemetry;
+  return (
+    telemetry !== null &&
+    typeof telemetry === 'object' &&
+    !Array.isArray(telemetry) &&
+    Object.hasOwn(telemetry, 'channelNotice')
+  );
+}
+
 /** Refuse settings that only their dedicated consent routes may write. */
 export function refuseDedicatedConfigPaths(requested: unknown): ConfigWriteRefusal | undefined {
   // Step 0, before either bar: what agents may do is never written through a
@@ -464,6 +492,21 @@ export function refuseDedicatedConfigPaths(requested: unknown): ConfigWriteRefus
       error: USE_REMOTE_ACCESS_API_MESSAGE,
       message: USE_REMOTE_ACCESS_API_MESSAGE,
       paths: ['cloud.remote'],
+    };
+  }
+
+  // Step 0, once more: the record that the per-build telemetry notice or card
+  // was shown (ADR 261122-133041, DOR-4999) is written by the server alone,
+  // when it shows one to a person. Refused for every caller, the operator
+  // included: a record nobody was shown would stand in for an answer nobody
+  // gave. `CONFIG_WRITE_POLICY` marks it operator-only as a second line.
+  if (namesChannelNotice(requested)) {
+    return {
+      status: 400,
+      code: SERVER_RECORDED_SETTING_CODE,
+      error: SERVER_RECORDED_SETTING_MESSAGE,
+      message: SERVER_RECORDED_SETTING_MESSAGE,
+      paths: ['telemetry.channelNotice'],
     };
   }
 }

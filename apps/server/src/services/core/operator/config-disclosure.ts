@@ -409,6 +409,9 @@ export const CONFIG_DISCLOSURE = {
   'telemetry.usage': 'expose',
   'telemetry.linkAnalyticsToAccount': 'expose',
   'telemetry.aiMetadata': 'expose',
+  'telemetry.channelNotice.version': 'expose',
+  'telemetry.channelNotice.informed': 'expose',
+  'telemetry.channelNotice.cardShown': 'expose',
 
   'workspace.enabled': 'expose',
   'workspace.rootPath': 'expose',

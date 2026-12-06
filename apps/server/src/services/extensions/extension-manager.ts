@@ -83,6 +83,7 @@ import { isExpectedCopy, type ExpectedCopy } from './pin/extension-expected-copy
 import { bundleDigestOf, isPathTrustApproval } from './pin/extension-path-trust.js';
 import { withoutExtension, withoutPersonChoices } from './rooms/extension-room-access.js';
 import { withRunApproval } from './pin/extension-approval-write.js';
+import { approvalHeirOf, isPathWithin } from './pin/approval-heir.js';
 
 /**
  * How long discovery waits for a burst of project changes to settle before it
@@ -1162,18 +1163,10 @@ export class ExtensionManager {
     // decision covers that copy too, so it moves there instead of being lost
     // with this one. A copy with other files (another version) was never
     // approved, so it inherits nothing (DOR-4895).
-    const heir =
-      installRoot && recorded?.origin && isPathWithin(recorded.path, installRoot)
-        ? [...this.extensions.values(), ...this.shadowed].find(
-            (rec) =>
-              rec.id === id &&
-              // Never matches a copy whose files, or the yes's, are unread.
-              rec.currentDigest === (recorded.digest ?? null) &&
-              !isPathWithin(rec.path, installRoot) &&
-              rec.trustedOrigin?.plugin === recorded.origin?.plugin &&
-              rec.trustedOrigin?.source === recorded.origin?.source
-          )
-        : undefined;
+    const heir = approvalHeirOf(id, recorded, installRoot, [
+      ...this.extensions.values(),
+      ...this.shadowed,
+    ]);
     if (heir) {
       configManager.set('extensions', {
         ...extensions,
@@ -1227,6 +1220,20 @@ export class ExtensionManager {
     // carry over to whatever is installed under this id next (DOR-2685).
     if (installRoot) await forgetToolSettings(this.forgetToolPermissions, id, name);
     this.emitChanged();
+  }
+
+  /**
+   * Run `job` between scans, so no scan reads what it changes half-done: an
+   * approved update lands its files and moves their pins in one turn (DOR-4987).
+   * The job must not wait on another queued job.
+   */
+  betweenScans<T>(job: () => Promise<T>): Promise<T> {
+    return this.enqueue(job);
+  }
+
+  /** Every copy the last scan found, shadowed ones too. */
+  listCopies(): ExtensionRecord[] {
+    return [...this.extensions.values(), ...this.shadowed];
   }
 
   /** Initialize server-side extension code (delegated to server lifecycle). */
@@ -1371,15 +1378,4 @@ export class ExtensionManager {
       ['compiled', 'active'].includes(record.status)
     );
   }
-}
-
-/**
- * Whether `target` is `root` or lies inside it, compared lexically.
- *
- * @param target - Path to test.
- * @param root - Directory that may contain it.
- */
-function isPathWithin(target: string, root: string): boolean {
-  const rel = path.relative(path.resolve(root), path.resolve(target));
-  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 }

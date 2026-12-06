@@ -700,7 +700,7 @@
     "file": "apps/server/src/services/telemetry/reporters/heartbeat-reporter.ts",
     "destination": "dorkos.ai telemetry heartbeat",
     "class": "consent",
-    "gatedBy": ["apps/server/src/index.ts"],
+    "gatedBy": ["apps/server/src/startup/steps/telemetry-extensions-runtimes.ts"],
     "telemetryIngest": ["/api/telemetry/heartbeat"]
   },
   {

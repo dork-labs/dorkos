@@ -97,9 +97,9 @@
  *
  * Every firing runs under {@link withProjectLock}, so it takes its turn with the
  * marketplace install path instead of projecting into a tree that path has half
- * written. A lock turn can be LONG — `runAutoProjection` holds one across an
- * approval card, which a person has up to two hours to answer — so the watcher
- * must never queue one turn per file event behind it. It does not: at most ONE
+ * written. A turn no longer waits on a person (DOR-3436), but a burst of file
+ * events still must not queue one turn per event behind an install or a Sync
+ * now, each of which plans and writes the whole repo. It does not: at most ONE
  * firing per root is ever queued or running, and events arriving while it waits
  * set a flag that runs it exactly once more afterwards. Coalescing happens
  * twice, in fact — a burst inside {@link SKILLS_COALESCE_MS} becomes one

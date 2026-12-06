@@ -6,27 +6,28 @@
  * (`packages/harness/src/__tests__/journeys/j12-two-writers.test.ts`). This is
  * the half that only exists in the server: `runAutoProjection` is fire-and-forget
  * from the install route, and it is not one synchronous act. It projects, AWAITS
- * a person's answer about a package's hooks, and projects again. Before
- * DOR-1854, a second install's whole projection could run inside that gap —
- * reading a tree the first install had half-approved, and writing the plan it
- * derived from it.
+ * a person's answer about a package's hooks, and projects again.
  *
- * Two things are asserted, and they are different claims:
+ * Each pass takes its own `withProjectLock` turn, and the wait between them
+ * holds none (DOR-3436; before that, DOR-1854 held one turn across the card,
+ * and Sync now hung behind an unanswered card for hours). Two things are
+ * asserted, and they are different claims:
  *
- * 1. **The runs take turns.** The timeline of seam calls and approval cards has
- *    the second install's projection AFTER the first install's second pass, not
- *    between its two passes.
+ * 1. **The second install does not wait on the first's card, and no card is
+ *    raised twice.** The timeline has beta's projection while alpha's cards are
+ *    still open, beta raising nothing, and alpha's second pass after the yes.
  * 2. **The result is the sequential one.** The same two installs, awaited one
  *    after the other in a separately staged repo, leave a byte-identical tree.
+ *    This is the claim that makes releasing the lock between passes safe: each
+ *    pass plans from the whole repo on disk, so a pass landing in the gap is
+ *    projected over, never lost.
  *
  * Nothing is mocked below the seam: the real `@dorkos/harness` plans and applies
  * over real temp directories, so what is compared is what lands on disk.
  *
- * **The seeded red.** With `withProjectLock` replaced by a pass-through, the
- * timeline came back with `project:beta` between the first install's two passes
- * — assertion 1 fails and names the interleaving. Assertion 2 stays green there,
- * which is the point of keeping them apart: convergence was already true, and
- * saying so is not the same as saying the runs did not overlap.
+ * **The seeded red.** Hold one turn across the card again (the DOR-1854 shape)
+ * and assertion 1 fails with `project:beta` after alpha's second pass.
+ * Assertion 2 stays green there: convergence held either way.
  *
  * @vitest-environment node
  */
@@ -254,7 +255,7 @@ describe('J-12 — two installs into one repo, in one process', () => {
     for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
   });
 
-  it('J-12, AP-10: takes turns: the second install projects after the first has finished, not inside it', async () => {
+  it('J-12, AP-10, DOR-3436: the second install projects while the first’s cards are open, and asks nothing twice', async () => {
     const repo = stageRepo();
     const timeline: string[] = [];
     recordSeamCalls(timeline, homes);
@@ -270,14 +271,15 @@ describe('J-12 — two installs into one repo, in one process', () => {
     );
 
     // alpha's first pass withholds both packages' hooks and raises both cards
-    // (they are both already on disk); its second pass installs them; only THEN
-    // does beta project, and it finds nothing left to ask about.
+    // (they are both already on disk). beta projects while those cards are
+    // open, finds both already asked about, and raises nothing. alpha's second
+    // pass, after the yes, installs them.
     expect(timeline).toEqual([
       'project:alpha',
       'ask:alpha',
       'ask:beta',
-      'project:alpha',
       'project:beta',
+      'project:alpha',
     ]);
   });
 

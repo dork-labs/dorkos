@@ -18,6 +18,19 @@ P=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 X=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 H=cccccccccccccccccccccccccccccccccccccccc
 Q=dddddddddddddddddddddddddddddddddddddddd
+# Rule 4: W (#41) then P (#42) since the previous release, whose release commit
+# R (tag v0.149.0) sits on V; HW and HP are the PRs' merged heads.
+R=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+W=ffffffffffffffffffffffffffffffffffffffff
+V=9999999999999999999999999999999999999999
+HP=1212121212121212121212121212121212121212
+HW=3434343434343434343434343434343434343434
+# Picks: the release branch's tip T (the release commit), a pick K of main's
+# squash M (#47, merged after P from head HM).
+T=7777777777777777777777777777777777777777
+K=5656565656565656565656565656565656565656
+M=7878787878787878787878787878787878787878
+HM=8989898989898989898989898989898989898989
 export RELEASE_GATE_RETRY_SLEEP=0
 # main's ids of pr-gates, not-held and release-window: the repository's own
 # copy and organization ruleset 28474099's (required-workflow-runs.jq).
@@ -53,7 +66,10 @@ d() {
              {id: 8, head_branch: "main", app_id: 15368},
              {id: 9, head_branch: "gh-readonly-queue/main/pr-42-1234", app_id: 15368},
              {id: 10, head_branch: "gh-readonly-queue/main/pr-42-1234", app_id: 15368}],
-    requiredWorkflows: $rw, queueRuns: [{id: 50, suite: 7, workflow_id: 321}]}' |
+    requiredWorkflows: $rw, queueRuns: [{id: 50, suite: 7, workflow_id: 321}],
+    security: {previous: "0.149.0", base: "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", releaseOk: null, tooMany: 0,
+      merges: [{sha: $p, pr: 42, head: "1212121212121212121212121212121212121212", backmerge: false,
+        verdict: "pass", review: "none", reviewWhy: "", conditions: false, checked: null, checkedWhy: ""}]}}' |
     jq --arg p "$P" --arg x "$X" --arg h "$H" --arg q "$Q" --argjson rw "$RW" "${1:-.}" >"$tmp/f.json"
   out=$("$SCRIPT" decide "$tmp/f.json" 2>&1)
   rc=$?
@@ -200,6 +216,48 @@ check 'the module names exactly these six workflow ids' \
   '{"not-held":{"repo":428192937,"ruleset":436948046},"pr-gates":{"repo":428209666,"ruleset":436948047},"release-window":{"repo":428197485,"ruleset":436948048}}' \
   "$(jq -cS . <<<"$RW")"
 
+# --- 4. Security read every merge since the previous release (decide) ---
+d 'del(.security)'
+check 'no Security facts refuse' 'REFUSE unreadable: Security release checks' "$out"
+d '.security.merges = null'
+check 'no merge list refuses' 'REFUSE unreadable: Security release checks' "$out"
+d '.security.merges[0].verdict = "none"'
+check 'a merge with no verdict and no signed review refuses, naming the PR' \
+  "REFUSE Security has not reviewed #42 at the merged head (no passing security-verdict and no verified signed review); a Security RELEASE-OK for v0.150.0 at P $p12 overrides" "$out"
+d '.security.merges[0].verdict = "none" | .security.merges[0].review = "pass"'
+check 'a verified signed review stands in for the verdict' SHIP "$out"
+d '.security.merges[0].conditions = true | .security.merges[0].checked = "none"'
+check 'conditions with no CHECKED refuse' \
+  "REFUSE the Security conditions on #42 have no verified CHECKED marker for the merge on main; a Security RELEASE-OK for v0.150.0 at P $p12 overrides" "$out"
+d '.security.merges[0].conditions = null'
+check 'an unknown conditions state counts as conditions' \
+  "REFUSE the Security conditions on #42 have no verified CHECKED marker for the merge on main; a Security RELEASE-OK for v0.150.0 at P $p12 overrides" "$out"
+d '.security.merges[0].conditions = true | .security.merges[0].checked = "pass"'
+check 'conditions with a verified CHECKED ship' SHIP "$out"
+d '.security.merges[0] |= (.verdict = "none" | .backmerge = true)'
+check 'the back-merge is exempt' SHIP "$out"
+d '.security.merges = [range(12) | {sha: $p, pr: (100 + .), verdict: "none", review: "none", conditions: false}]'
+check 'a long list names ten PRs and counts the rest' \
+  "REFUSE Security has not reviewed #100, #101, #102, #103, #104, #105, #106, #107, #108, #109, and 2 more at the merged head (no passing security-verdict and no verified signed review); a Security RELEASE-OK for v0.150.0 at P $p12 overrides" "$out"
+d '.security.merges[0].pr = 0'
+check 'a main commit with no merged PR refuses' \
+  "REFUSE main commit $p12 since v0.149.0 has no merged pull request, so the Security review of it cannot be checked" "$out"
+d '.security.merges = null | .security.tooMany = 200'
+check 'a range too long to read refuses' \
+  "REFUSE the range since v0.149.0 holds 200 merges, more than the gate reads; a Security RELEASE-OK for v0.150.0 at P $p12 covers it" "$out"
+d '.security = {releaseOk: {issue: 7, comment: "comment 70"}, merges: null}'
+check 'a RELEASE-OK in the facts ships' SHIP "$("$SCRIPT" decide "$tmp/f.json" 2>/dev/null)"
+check '... and says so on stderr' 'release-gate: Security'"'"'s RELEASE-OK (issue #7, comment 70) stood in for the per-merge Security checks since the previous release (never for cherry-picks after P)' \
+  "$("$SCRIPT" decide "$tmp/f.json" 2>&1 >/dev/null)"
+d '.security = {releaseOk: {issue: 7, comment: "comment 70"}, merges: null, tip: $h, picks: [{pick: $x, source: $q, pr: 9, verdict: "none", review: "none", conditions: false}]}'
+check 'a RELEASE-OK in the facts does not cover a failing pick' \
+  "REFUSE Security has not reviewed #9 (picked as ${X:0:12}) at the merged head (no passing security-verdict and no verified signed review); a RELEASE-OK never covers cherry-picks after P" "$out"
+d '.security = {releaseOk: {issue: 7, comment: "comment 70"}, merges: null, tip: $h, picks: null}'
+check '... and picks it could not read refuse' 'REFUSE unreadable: Security release checks' "$out"
+d '.security = {releaseOk: {issue: 7, comment: "comment 70"}, merges: null} | .fullRuns.runs = []'
+check 'RELEASE-OK covers rule 4 only' "REFUSE no completed full browser-test.yml run on P $p12 from push/schedule on main" "$out"
+check '... and is not claimed when the gate refuses' '' "$("$SCRIPT" decide "$tmp/f.json" 2>&1 >/dev/null)"
+
 # --- facts, through a stubbed gh ---
 cat >"$tmp/gh" <<'EOF'
 #!/usr/bin/env bash
@@ -213,15 +271,26 @@ gh_jq() {
 filter=.
 args=("$@")
 for ((i = 0; i < ${#args[@]}; i++)); do [ "${args[$i]}" = --jq ] && filter=${args[$((i + 1))]}; done
+path="$*"
+sha_after() { local r=${path#*/"$1"/}; echo "${r%%[/?]*}"; }
 case "$*" in
   *"/commits/main"*) f=main ;;
+  *"/compare/$R..."*) f=compare-sec ;;
+  *"/compare/$P...$T"*) f=compare-rel ;;
   *"/compare/"*) f=compare ;;
+  *"/contents/ci/security/allowed_signers"*) f=signers ;;
+  *"/git/matching-refs/tags/v"*) f=tags ;;
+  *"/git/ref/tags/"*) f=tagref ;;
+  *"/git/tags/"*) f=tagobj ;;
+  *"/issues?labels=release-ok"*) f=release-ok-issues ;;
+  *"/issues/"*"/comments"*) f=comments-$(sha_after issues) ;;
+  *"/commits/"*"/statuses"*) f=statuses-$(sha_after commits) ;;
+  *"/commits/"*"/pulls"*) f=pulls-$(sha_after commits) && [ -f "$FX/$f" ] || f=pulls ;;
   *"/contents/ci/required-checks.json"*) f=contents ;;
   *"/contents/.github/scripts/required-workflow-runs.jq"*) f=module ;;
   *"/actions/runs?"*) f=qruns ;;
   *"/check-runs"*) f=checkruns ;;
   *"/check-suites"*) f=suites ;;
-  *"/commits/"*"/pulls"*) f=pulls ;;
   *"/commits/"*) f=commit ;;
   *"/pulls?"*) f=open ;;
   *"/actions/workflows/"*) all="$*" && w=${all#*/actions/workflows/} && f=runs-${w%%/*} ;;
@@ -233,7 +302,7 @@ EOF
 chmod +x "$tmp/gh"
 fx=$tmp/fx
 mkdir -p "$fx"
-export GH="$tmp/gh" GH_LOG="$tmp/gh.log" REPO=made-up/repo FX=$fx
+export GH="$tmp/gh" GH_LOG="$tmp/gh.log" REPO=made-up/repo FX=$fx R P T
 echo "{\"sha\":\"$H\"}" >"$fx/main"
 # Two pages, as `gh api --paginate` hands them to --jq.
 jq -nc --arg p "$P" --arg x "$X" '{status: "ahead", ahead_by: 2, behind_by: 0,
@@ -243,7 +312,15 @@ jq -nc --arg x "$X" --arg h "$H" '{status: "ahead", ahead_by: 2, behind_by: 0,
 jq -nc --arg c "$(printf '{"ruleset":1,"contexts":["typecheck","browser-test"]}\n' | base64 | tr -d '\n')" \
   '{content: ($c | .[0:20] + "\n" + .[20:])}' >"$fx/contents"
 printf '%s\n' '{"commit":{"message":"fix(x): a thing (#42)\n\nbody"}}' >"$fx/commit"
-echo '[{"number":41,"merged_at":null},{"number":42,"merged_at":"2026-11-23T09:00:00Z"}]' >"$fx/pulls"
+# merged <n> <squash> <head> [<author> <type> <ref>]: commits/<squash>/pulls.
+merged() {
+  jq -nc --argjson n "$1" --arg m "$2" --arg h "$3" --arg a "${4:-someone}" --arg t "${5:-User}" --arg r "${6:-fix/x}" \
+    '[{number: ($n - 1), merged_at: null},
+      {number: $n, merged_at: "2026-11-23T09:00:00Z", merge_commit_sha: $m, base: {ref: "main"},
+       head: {sha: $h, ref: $r, repo: {full_name: "made-up/repo"}}, user: {login: $a, type: $t}}]'
+}
+merged 42 "$P" "$HP" >"$fx/pulls"
+merged 41 "$W" "$HW" >"$fx/pulls-$W"
 echo '[]' >"$fx/open"
 jq -nc --arg p "$P" '{total_count: 2, workflow_runs: [
   {id: 10, event: "push", status: "completed", conclusion: "success", head_sha: $p, head_branch: "main",
@@ -263,6 +340,44 @@ jq -nc '{total_count: 2, check_suites: [{id: 7, head_branch: "gh-readonly-queue/
 jq -nc --arg c "$(base64 <"$repo_root/.github/scripts/required-workflow-runs.jq" | tr -d '\n')" \
   '{content: ($c | .[0:60] + "\n" + .[60:])}' >"$fx/module"
 jq -nc '{total_count: 1, workflow_runs: [{id: 5, check_suite_id: 7, workflow_id: 321}]}' >"$fx/qruns"
+
+# Rule 4's reads. Throwaway keys: `key` is Security's (in the test signers,
+# under the three namespaces main's file has), `other` is not.
+keys=$tmp/keys
+mkdir -p "$keys"
+ssh-keygen -q -t ed25519 -N '' -C test-security -f "$keys/key" || exit 1
+ssh-keygen -q -t ed25519 -N '' -C test-other -f "$keys/other" || exit 1
+for ns in dorkos-security-review dorkos-security-checked dorkos-security-release-ok; do
+  printf 'security@dorkos namespaces="%s" %s\n' "$ns" "$(cut -d' ' -f1,2 "$keys/key.pub")"
+done >"$keys/allowed_signers"
+jq -nc --arg c "$(base64 <"$keys/allowed_signers" | tr -d '\n')" '{content: ($c | .[0:60] + "\n" + .[60:])}' >"$fx/signers"
+jq -nc '[{ref: "refs/tags/v0.148.0"}, {ref: "refs/tags/v0.149.0"}, {ref: "refs/tags/v0.150.0"},
+  {ref: "refs/tags/v0.99.0"}, {ref: "refs/tags/v0.149.0-rc.1"}]' >"$fx/tags"
+jq -nc --arg r "$R" '{object: {type: "commit", sha: $r}}' >"$fx/tagref"
+# R...P: W then P on main, past V where release v0.149.0 meets it.
+jq -nc --arg p "$P" --arg w "$W" --arg v "$V" '{status: "diverged", ahead_by: 2, behind_by: 1,
+  commits: [{sha: $w, parents: [{sha: $v}], commit: {message: "fix(w): w (#41)"}},
+            {sha: $p, parents: [{sha: $w}], commit: {message: "fix(x): a thing (#42)\n\nbody"}}]}' >"$fx/compare-sec"
+echo '[]' >"$fx/release-ok-issues"
+# st <context> <state> [<login> [<time>]]: one commit status.
+st() {
+  jq -nc --arg c "$1" --arg s "$2" --arg l "${3:-github-actions[bot]}" --arg t "${4:-2026-11-23T08:00:00Z}" \
+    '{id: 1, context: $c, state: $s, creator: {login: $l}, created_at: $t}'
+}
+# Every merge passed the cloud verdict, none carried conditions, no comments.
+sec_reset() {
+  local f
+  for f in "$fx"/statuses-* "$fx"/comments-* "$fx"/release-ok-*; do rm -f "$f"; done
+  echo '[]' >"$fx/release-ok-issues"
+  st security-verdict success | jq -s . >"$fx/statuses-$HP"
+  st security-verdict success | jq -s . >"$fx/statuses-$HW"
+  echo '[]' >"$fx/statuses-$P"
+  echo '[]' >"$fx/statuses-$W"
+  echo '[]' >"$fx/comments-42"
+  echo '[]' >"$fx/comments-41"
+  merged 41 "$W" "$HW" >"$fx/pulls-$W"
+}
+sec_reset
 
 : >"$GH_LOG"
 "$SCRIPT" facts 0.150.0 "$P" >"$tmp/facts.json" 2>"$tmp/err"
@@ -335,8 +450,413 @@ mv "$fx/main.ok" "$fx/main"
 
 mv "$fx/pulls" "$fx/pulls.ok"
 "$SCRIPT" facts 0.150.0 "$P" >"$tmp/facts.json" 2>/dev/null
-check 'an unreadable PR lookup refuses' 'REFUSE unreadable: P pull request' "$("$SCRIPT" decide "$tmp/facts.json")"
+check 'an unreadable PR lookup refuses' 'REFUSE unreadable: P pull request, Security: the pull request for bbbbbbbbbbbb' "$("$SCRIPT" decide "$tmp/facts.json")"
 mv "$fx/pulls.ok" "$fx/pulls"
+
+# --- 4. Security's signed markers, through facts (real signatures) ---
+# sign <key> <namespace> <text>: an armored SSH signature over <text>, no newline.
+sign() { printf '%s' "$3" | ssh-keygen -q -Y sign -f "$1" -n "$2"; }
+# marker <namespace> <text> [<key> [<signed text>]]: a marker comment body.
+marker() { printf '<!-- %s\n%s\n-->' "$2" "$(sign "${3:-$keys/key}" "$1" "${4:-$2}")"; }
+review_text() { echo "dorkos-security-review v1 repo=made-up/repo pr=$1 head=$2 verdict=pass"; }
+checked_text() { echo "dorkos-security-checked v1 repo=made-up/repo pr=$1 sha=$2"; }
+ok_text() { echo "dorkos-security-release-ok v1 repo=made-up/repo version=$1 p=$2"; }
+# comments_on <issue> <body>...: that issue's or PR's comments, oldest first.
+comments_on() {
+  local n=$1 i=0 b
+  shift
+  for b in "$@"; do
+    i=$((i + 1))
+    jq -n --arg b "$b" --argjson i "$((n * 100 + i))" '{id: $i, created_at: "2026-11-23T10:\(10 + ($i % 100)):00Z", body: $b}'
+  done | jq -s . >"$fx/comments-$n"
+}
+# comments_on_by <issue> <association> <body> [<association> <body>]...: the
+# same, each with GitHub's author_association.
+comments_on_by() {
+  local n=$1 i=0
+  shift
+  while [ $# -ge 2 ]; do
+    i=$((i + 1))
+    jq -n --arg a "$1" --arg b "$2" --argjson i "$((n * 100 + i))" --argjson k "$i" '
+      def two: tostring | if length < 2 then "0" + . else . end;
+      {id: $i, created_at: "2026-11-23T11:\($k / 60 | floor | two):\($k % 60 | two)Z",
+       author_association: $a, body: $b}'
+    shift 2
+  done | jq -s . >"$fx/comments-$n"
+}
+# sec: facts, then decide's one line.
+sec() {
+  "$SCRIPT" facts 0.150.0 "$P" >"$tmp/facts.json" 2>/dev/null
+  out=$("$SCRIPT" decide "$tmp/facts.json" 2>/dev/null)
+}
+unreviewed="at the merged head (no passing security-verdict and no verified signed review); a Security RELEASE-OK for v0.150.0 at P $p12 overrides"
+unchecked="have no verified CHECKED marker for the merge on main; a Security RELEASE-OK for v0.150.0 at P $p12 overrides"
+
+sec_reset
+: >"$GH_LOG"
+sec
+check 'cloud verdict only, no conditions: ship' SHIP "$out"
+check 'the range is P back to where v0.149.0 meets main, newest first' "$P $W" "$(jq -r '[.security.merges[].sha] | join(" ")' "$tmp/facts.json")"
+check 'the previous release is the newest vX.Y.Z tag below this version' '0.149.0' "$(jq -r .security.previous "$tmp/facts.json")"
+check 'it reads main'"'"'s signers at the head it compared' yes "$(grep -qF "contents/ci/security/allowed_signers?ref=$H" "$GH_LOG" && echo yes || echo no)"
+check 'nothing past the previous release is read' no "$(grep -qF "$V" "$GH_LOG" && echo yes || echo no)"
+check 'with a verdict and no conditions, no comments are read' 0 "$(grep -c '/comments' "$GH_LOG" | tr -d ' ')"
+check 'statuses are the full list, every page' yes "$(grep -qF -- "--paginate repos/made-up/repo/commits/$HP/statuses?per_page=100" "$GH_LOG" && echo yes || echo no)"
+
+echo '[]' >"$fx/statuses-$HP"
+sec
+check 'missing review: no verdict, no marker refuses' "REFUSE Security has not reviewed #42 $unreviewed" "$out"
+st security-verdict success someone | jq -s . >"$fx/statuses-$HP"
+sec
+check 'a verdict not posted by GitHub Actions does not count' "REFUSE Security has not reviewed #42 $unreviewed" "$out"
+st security-verdict failure | jq -s . >"$fx/statuses-$HP"
+sec
+check 'a failed verdict does not count' "REFUSE Security has not reviewed #42 $unreviewed" "$out"
+echo '[]' >"$fx/statuses-$HP"
+comments_on 42 "$(marker dorkos-security-review "$(review_text 42 "$HP")")"
+sec
+check 'a verified signed review stands in for the verdict' SHIP "$out"
+comments_on 42 "$(marker dorkos-security-review "$(review_text 42 "$HW")")"
+sec
+check 'a signed review for another head does not count' "REFUSE Security has not reviewed #42 $unreviewed" "$out"
+comments_on 42 "$(marker dorkos-security-review "$(review_text 42 "$HP")" "$keys/other")"
+sec
+check 'a review signed by another key does not count' "REFUSE Security has not reviewed #42 $unreviewed" "$out"
+check '... and the facts say why' 'comment 4201 does not verify against main'"'"'s key' "$(jq -r '.security.merges[0].reviewWhy' "$tmp/facts.json")"
+
+sec_reset
+st security-conditions pending | jq -s . >"$fx/statuses-$HP"
+sec
+check 'deleted marker: conditions, and no verdict or signed review left, refuses' "REFUSE Security has not reviewed #42 $unreviewed" "$out"
+
+sec_reset
+{ st security-verdict success; st security-conditions success; } | jq -s . >"$fx/statuses-$HP"
+sec
+check 'conditions without CHECKED refuse' "REFUSE the Security conditions on #42 $unchecked" "$out"
+check '... read from the PR comments' yes "$(grep -qF 'issues/42/comments' "$GH_LOG" && echo yes || echo no)"
+comments_on 42 "$(marker dorkos-security-checked "$(checked_text 42 "$P")")"
+sec
+check 'conditions with a valid CHECKED ship' SHIP "$out"
+comments_on 42 "$(marker dorkos-security-checked "$(checked_text 41 "$P")")"
+sec
+check 'a CHECKED for the wrong PR refuses' "REFUSE the Security conditions on #42 $unchecked" "$out"
+comments_on 42 "$(marker dorkos-security-checked "$(checked_text 42 "$HP")")"
+sec
+check 'a CHECKED for the wrong sha (the head, not the squash) refuses' "REFUSE the Security conditions on #42 $unchecked" "$out"
+comments_on 42 "$(marker dorkos-security-checked "dorkos-security-checked v1 repo=other/repo pr=42 sha=$P")"
+sec
+check 'a CHECKED for another repo refuses' "REFUSE the Security conditions on #42 $unchecked" "$out"
+comments_on 42 "$(marker dorkos-security-review "$(checked_text 42 "$P")")"
+sec
+check 'a CHECKED signed under the review namespace refuses' "REFUSE the Security conditions on #42 $unchecked" "$out"
+check '... because it does not verify' 'comment 4201 does not verify against main'"'"'s key' "$(jq -r '.security.merges[0].checkedWhy' "$tmp/facts.json")"
+comments_on 42 "$(marker dorkos-security-checked "$(checked_text 42 "$P")" "$keys/other")"
+sec
+check 'a CHECKED signed by another key refuses' "REFUSE the Security conditions on #42 $unchecked" "$out"
+comments_on 42 "$(marker dorkos-security-checked "$(checked_text 42 "$P")" '' "$(checked_text 42 "$W")")"
+sec
+check 'a CHECKED whose signature is over other text refuses' "REFUSE the Security conditions on #42 $unchecked" "$out"
+good=$(marker dorkos-security-checked "$(checked_text 42 "$P")")
+comments_on 42 "$good" "<!-- $(checked_text 42 "$P")
+-----BEGIN SSH SIGNATURE-----
+AAAA
+-----END SSH SIGNATURE-----
+-->"
+sec
+check 'a newer junk CHECKED does not hide a valid one' SHIP "$out"
+# However many comments repeat the first line: OWNER, MEMBER and COLLABORATOR
+# comments first, then the rest, newest first, within a byte budget.
+junk="<!-- $(checked_text 42 "$P")
+-----BEGIN SSH SIGNATURE-----
+AAAA
+-----END SSH SIGNATURE-----
+-->"
+pairs=(MEMBER "$good")
+for _ in $(seq 25); do pairs+=(NONE "$junk"); done
+comments_on_by 42 "${pairs[@]}"
+sec
+check '25 newer junk CHECKED copies from anyone do not hide a MEMBER'"'"'s valid one' SHIP "$out"
+pairs[0]=NONE
+comments_on_by 42 "${pairs[@]}"
+sec
+check 'a valid CHECKED from anyone, older than 25 junk copies, is still found' SHIP "$out"
+big="$junk
+$(printf '%15000s' '')"
+pairs=(NONE "$good")
+for _ in $(seq 18); do pairs+=(NONE "$big"); done
+comments_on_by 42 "${pairs[@]}"
+sec
+check 'junk past the byte budget: the valid CHECKED beyond it is not tried' "REFUSE the Security conditions on #42 $unchecked" "$out"
+pairs[0]=OWNER
+comments_on_by 42 "${pairs[@]}"
+sec
+check '... but from an OWNER it is tried first' SHIP "$out"
+
+sec_reset
+{ st security-verdict success; st security-conditions success; } | jq -s . >"$fx/statuses-$HW"
+comments_on 42 "$(marker dorkos-security-checked "$(checked_text 41 "$W")")"
+sec
+check 'a valid CHECKED copied onto another PR refuses' "REFUSE the Security conditions on #41 $unchecked" "$out"
+comments_on 41 "$(marker dorkos-security-checked "$(checked_text 41 "$W")")"
+sec
+check '... and counts on its own PR' SHIP "$out"
+
+sec_reset
+st security-conditions pending | jq -s . >"$fx/statuses-$P"
+sec
+check 'conditions posted on the squash commit count' "REFUSE the Security conditions on #42 $unchecked" "$out"
+sec_reset
+{ st security-verdict success '' 2026-11-23T12:00:00Z; st ci/other success '' 2026-11-23T11:00:00Z
+  st security-conditions success '' 2026-11-23T09:00:00Z; } | jq -s . >"$fx/statuses-$HP"
+sec
+check 'a security-conditions status only in history still counts' "REFUSE the Security conditions on #42 $unchecked" "$out"
+
+# --- RELEASE-OK, on the newest issues labelled release-ok ---
+sec_reset
+{ st security-verdict success; st security-conditions success; } | jq -s . >"$fx/statuses-$HP"
+echo '[{"number":7},{"number":5}]' >"$fx/release-ok-issues"
+comments_on 7 'not a marker'
+comments_on 5 "$(marker dorkos-security-release-ok "$(ok_text 0.150.0 "$X")")"
+sec
+check 'a RELEASE-OK for a different P refuses' "REFUSE the Security conditions on #42 $unchecked" "$out"
+comments_on 5 "$(marker dorkos-security-release-ok "$(ok_text 0.151.0 "$P")")"
+sec
+check 'a RELEASE-OK for a different version refuses' "REFUSE the Security conditions on #42 $unchecked" "$out"
+comments_on 5 "$(marker dorkos-security-checked "$(ok_text 0.150.0 "$P")")"
+sec
+check 'a RELEASE-OK signed under another namespace refuses' "REFUSE the Security conditions on #42 $unchecked" "$out"
+comments_on 5 "$(marker dorkos-security-release-ok "$(ok_text 0.150.0 "$P")" "$keys/other")"
+sec
+check 'a RELEASE-OK signed by another key refuses' "REFUSE the Security conditions on #42 $unchecked" "$out"
+comments_on 5 "$(marker dorkos-security-release-ok "$(ok_text 0.150.0 "$P")")"
+: >"$GH_LOG"
+sec
+check 'a matching RELEASE-OK ships, even with a CHECKED missing' SHIP "$out"
+check '... the facts name where it was' '{"issue":5,"comment":"comment 501"}' "$(jq -c .security.releaseOk "$tmp/facts.json")"
+check '... decide says so' "release-gate: Security's RELEASE-OK (issue #5, comment 501) stood in for the per-merge Security checks since the previous release (never for cherry-picks after P)" \
+  "$("$SCRIPT" decide "$tmp/facts.json" 2>&1 >/dev/null)"
+check '... and no merge is read' 0 "$(grep -c '/statuses' "$GH_LOG" | tr -d ' ')"
+check 'it reads the 10 newest release-ok issues, open or closed' yes \
+  "$(grep -qF 'issues?labels=release-ok&state=all&sort=created&direction=desc&per_page=10' "$GH_LOG" && echo yes || echo no)"
+rm "$fx/comments-5"
+sec
+check 'an unreadable RELEASE-OK issue refuses' 'REFUSE unreadable: Security RELEASE-OK' "$out"
+
+# --- the back-merge, no PR, and reads that fail ---
+sec_reset
+merged 41 "$W" "$HW" 'dorkos-merge-tail[bot]' Bot release-backmerge/v0.149.0 >"$fx/pulls-$W"
+echo '[]' >"$fx/statuses-$HW"
+: >"$GH_LOG"
+sec
+check 'the back-merge with no marker ships' SHIP "$out"
+check '... unread' no "$(grep -qF "$HW" "$GH_LOG" && echo yes || echo no)"
+merged 41 "$W" "$HW" 'dorkos-merge-tail[bot]' User release-backmerge/v0.149.0 >"$fx/pulls-$W"
+sec
+check 'a user named like the app is no back-merge' "REFUSE Security has not reviewed #41 $unreviewed" "$out"
+merged 41 "$W" "$HW" 'dorkos-merge-tail[bot]' Bot feat/x >"$fx/pulls-$W"
+sec
+check 'the app from another branch is no back-merge' "REFUSE Security has not reviewed #41 $unreviewed" "$out"
+
+sec_reset
+jq -c '.[1].merge_commit_sha = "0000000000000000000000000000000000000000"' "$fx/pulls-$W" >"$fx/pulls-$W.x" && mv "$fx/pulls-$W.x" "$fx/pulls-$W"
+sec
+check 'the subject (#41) finds the PR when the merge sha differs' SHIP "$out"
+echo '[]' >"$fx/pulls-$W"
+sec
+check 'a main commit with no merged PR refuses' "REFUSE main commit ${W:0:12} since v0.149.0 has no merged pull request, so the Security review of it cannot be checked" "$out"
+
+sec_reset
+MAX_SECURITY_MERGES=1 "$SCRIPT" facts 0.150.0 "$P" >"$tmp/facts.json" 2>/dev/null
+check 'a range longer than the gate reads refuses' \
+  "REFUSE the range since v0.149.0 holds 2 merges, more than the gate reads; a Security RELEASE-OK for v0.150.0 at P $p12 covers it" \
+  "$("$SCRIPT" decide "$tmp/facts.json" 2>/dev/null)"
+
+rm "$fx/statuses-$HP"
+sec
+check 'unreadable statuses refuse' 'REFUSE unreadable: Security: #42 statuses' "$out"
+sec_reset
+mv "$fx/signers" "$fx/signers.ok"
+sec
+check 'unreadable signers refuse' 'REFUSE unreadable: Security signers' "$out"
+mv "$fx/signers.ok" "$fx/signers"
+jq -nc '{object: {type: "tag", sha: "7777777777777777777777777777777777777777"}}' >"$fx/tagref"
+jq -nc --arg r "$R" '{object: {type: "commit", sha: $r}}' >"$fx/tagobj"
+sec
+check 'an annotated tag is read through to its commit' SHIP "$out"
+jq -nc --arg r "$R" '{object: {type: "commit", sha: $r}}' >"$fx/tagref"
+cp "$fx/tags" "$fx/tags.ok"
+echo '[{"ref":"refs/tags/v0.150.0"}]' >"$fx/tags"
+sec
+check 'no tag below this version refuses' 'REFUSE unreadable: Security: previous release tag' "$out"
+mv "$fx/tags.ok" "$fx/tags"
+cp "$fx/compare-sec" "$fx/compare-sec.ok"
+jq -c '.ahead_by = 3' "$fx/compare-sec.ok" >"$fx/compare-sec"
+sec
+check 'a short range read refuses' 'REFUSE unreadable: Security: merges since the previous release' "$out"
+mv "$fx/compare-sec.ok" "$fx/compare-sec"
+sec_reset
+sec
+# --- the previous release's tag on its own release branch ---
+sec_reset
+sec
+check 'the previous tag sits off main: its compare to P says diverged' diverged "$(jq -r .status "$fx/compare-sec")"
+check '... the range is still every merge from where it meets main to P' "$P $W" "$(jq -r '[.security.merges[].sha] | join(" ")' "$tmp/facts.json")"
+check '... and with clean merges ships' SHIP "$out"
+
+# --- cherry-picks on the release branch after P (Release Publish passes the tip) ---
+# rel <commit json>...: P..T on the release branch, oldest first, then the release commit T.
+rel() {
+  jq -nc --arg t "$T" '[inputs] + [{sha: $t, commit: {message: "chore(release): v0.150.0\n\nversion files"}}]
+    | {status: "ahead", ahead_by: length, behind_by: 0, commits: .}' < <(printf '%s\n' "$@") >"$fx/compare-rel"
+}
+# pick <sha> <message>: one commit on the release branch.
+pick() { jq -nc --arg s "$1" --arg m "$2" '{sha: $s, commit: {message: $m}}'; }
+picked="fix(m): a later fix (#47)
+
+(cherry picked from commit $M)"
+# sect: facts with the release-branch tip, then decide's one line.
+sect() {
+  "$SCRIPT" facts 0.150.0 "$P" "$T" >"$tmp/facts.json" 2>/dev/null
+  out=$("$SCRIPT" decide "$tmp/facts.json" 2>/dev/null)
+}
+pick_reset() {
+  sec_reset
+  merged 47 "$M" "$HM" >"$fx/pulls-$M"
+  st security-verdict success | jq -s . >"$fx/statuses-$HM"
+  echo '[]' >"$fx/statuses-$M"
+  echo '[]' >"$fx/comments-47"
+  rel "$(pick "$K" "$picked")"
+}
+k12=${K:0:12}
+# A RELEASE-OK never covers a pick, so a pick's refusal offers none.
+nocover="a RELEASE-OK never covers cherry-picks after P"
+unreviewed_pick="at the merged head (no passing security-verdict and no verified signed review); $nocover"
+unchecked_pick="have no verified CHECKED marker for the merge on main; $nocover"
+
+pick_reset
+: >"$GH_LOG"
+sec
+check 'no tip (the cut): unchanged, ships' SHIP "$out"
+check '... no tip and no picks in the facts' '[null,null]' "$(jq -c '[.security.tip, .security.picks]' "$tmp/facts.json")"
+check '... and the release branch is not read' no "$(grep -qF "compare/$P...$T" "$GH_LOG" && echo yes || echo no)"
+rel
+sect
+check 'a tip holding only the release commit ships' SHIP "$out"
+check '... with no picks' '[]' "$(jq -c .security.picks "$tmp/facts.json")"
+rel "$(pick "$K" "$picked")"
+: >"$GH_LOG"
+sect
+check 'a pick whose source PR has a verdict and no conditions ships' SHIP "$out"
+check '... the facts tie the pick to its source and PR' "$K $M 47" "$(jq -r '.security.picks[0] | "\(.pick) \(.sha) \(.pr)"' "$tmp/facts.json")"
+check '... read from the release branch after P' yes "$(grep -qF "compare/$P...$T" "$GH_LOG" && echo yes || echo no)"
+echo '[]' >"$fx/statuses-$HM"
+sect
+check 'a pick whose source PR has no review refuses' "REFUSE Security has not reviewed #47 (picked as $k12) $unreviewed_pick" "$out"
+comments_on 47 "$(marker dorkos-security-review "$(review_text 47 "$HM")")"
+sect
+check '... a verified signed review at its merged head ships' SHIP "$out"
+
+pick_reset
+{ st security-verdict success; st security-conditions success; } | jq -s . >"$fx/statuses-$HM"
+sect
+check 'a pick whose source carried conditions, with no CHECKED, refuses' "REFUSE the Security conditions on #47 (picked as $k12) $unchecked_pick" "$out"
+comments_on 47 "$(marker dorkos-security-checked "$(checked_text 47 "$K")")"
+sect
+check '... a CHECKED for the pick, not the source squash, refuses' "REFUSE the Security conditions on #47 (picked as $k12) $unchecked_pick" "$out"
+comments_on 47 "$(marker dorkos-security-checked "$(checked_text 47 "$M")")"
+sect
+check '... a valid CHECKED for the source squash on main ships' SHIP "$out"
+pick_reset
+st security-conditions pending | jq -s . >"$fx/statuses-$M"
+sect
+check 'conditions posted on the source squash count' "REFUSE the Security conditions on #47 (picked as $k12) $unchecked_pick" "$out"
+
+nosource="REFUSE release-branch commit $k12 after P is neither the release commit nor a cherry-pick with exactly one (cherry picked from commit <sha>) line, so the Security review of it cannot be checked; $nocover"
+pick_reset
+rel "$(pick "$K" "fix(m): a later fix (#47)")"
+sect
+check 'a commit with no source line refuses' "$nosource" "$out"
+rel "$(pick "$K" "$picked
+(cherry picked from commit $W)")"
+sect
+check 'a commit naming two sources refuses' "$nosource" "$out"
+rel "$(pick "$K" "fix(m): (cherry picked from commit $M)")"
+sect
+check 'a source named mid-line is no source line' "$nosource" "$out"
+rel "$(pick "$K" "chore(release): v0.151.0")"
+sect
+check 'a release commit for another version is not skipped' "$nosource" "$out"
+rel "$(pick "$K" "$picked")"
+rm "$fx/pulls-$M"
+sect
+check 'a source with no merged PR refuses' "REFUSE cherry-pick $k12 names source ${M:0:12}, which is no merged pull request's squash on main, so the Security review of it cannot be checked; $nocover" "$out"
+merged 47 "$M" "$HM" | jq -c '.[1].base.ref = "release/v0.149.0"' >"$fx/pulls-$M"
+sect
+check 'a source merged into another branch is no source on main' "REFUSE cherry-pick $k12 names source ${M:0:12}, which is no merged pull request's squash on main, so the Security review of it cannot be checked; $nocover" "$out"
+
+pick_reset
+jq -c '.status = "diverged" | .behind_by = 1' "$fx/compare-rel" >"$fx/compare-rel.x" && mv "$fx/compare-rel.x" "$fx/compare-rel"
+sect
+check 'a tip that is not ahead of P refuses' 'REFUSE unreadable: Security: the release branch after P' "$out"
+rm "$fx/compare-rel"
+sect
+check 'an unreadable release branch refuses' 'REFUSE unreadable: Security: the release branch after P' "$out"
+pick_reset
+rm "$fx/statuses-$HM"
+sect
+check "an unreadable pick source's statuses refuse" 'REFUSE unreadable: Security: #47 statuses' "$out"
+
+pick_reset
+echo '[]' >"$fx/statuses-$HM"
+echo '[{"number":5}]' >"$fx/release-ok-issues"
+comments_on 5 "$(marker dorkos-security-release-ok "$(ok_text 0.150.0 "$X")")"
+sect
+check 'a RELEASE-OK naming another P does not cover a failing pick' "REFUSE Security has not reviewed #47 (picked as $k12) $unreviewed_pick" "$out"
+comments_on 5 "$(marker dorkos-security-release-ok "$(ok_text 0.150.0 "$P")")"
+: >"$GH_LOG"
+sect
+check 'a RELEASE-OK naming this P does not cover a failing pick' "REFUSE Security has not reviewed #47 (picked as $k12) $unreviewed_pick" "$out"
+check '... the picks are read and checked anyway' "$K $M" "$(jq -r '.security.picks[0] | "\(.pick) \(.sha)"' "$tmp/facts.json")"
+check '... the facts still name the RELEASE-OK' '{"issue":5,"comment":"comment 501"}' "$(jq -c .security.releaseOk "$tmp/facts.json")"
+check '... and the range since the previous release is not read' no "$(grep -qF "compare/$R..." "$GH_LOG" && echo yes || echo no)"
+st security-verdict success | jq -s . >"$fx/statuses-$HM"
+echo '[]' >"$fx/statuses-$HP"
+sect
+check 'a RELEASE-OK covers a failing merge in the range, with the picks clean' SHIP "$out"
+check '... and decide says what it stood in for' \
+  "release-gate: Security's RELEASE-OK (issue #5, comment 501) stood in for the per-merge Security checks since the previous release (never for cherry-picks after P)" \
+  "$("$SCRIPT" decide "$tmp/facts.json" 2>&1 >/dev/null)"
+{ st security-verdict success; st security-conditions success; } | jq -s . >"$fx/statuses-$HM"
+sect
+check 'with a RELEASE-OK, a pick whose source carried conditions and has no CHECKED refuses' \
+  "REFUSE the Security conditions on #47 (picked as $k12) $unchecked_pick" "$out"
+comments_on 47 "$(marker dorkos-security-checked "$(checked_text 47 "$M")")"
+sect
+check 'with a RELEASE-OK, a pick with conditions and a valid CHECKED for its source ships' SHIP "$out"
+rel "$(pick "$K" "no source")"
+sect
+check 'with a RELEASE-OK, a commit with no source line still refuses' \
+  "REFUSE release-branch commit $k12 after P is neither the release commit nor a cherry-pick with exactly one (cherry picked from commit <sha>) line, so the Security review of it cannot be checked; $nocover" "$out"
+pick_reset
+rel "$(pick "$K" "$picked")" "$(pick "$X" "no source")"
+MAX_SECURITY_MERGES=2 "$SCRIPT" facts 0.150.0 "$P" "$T" >"$tmp/facts.json" 2>/dev/null
+check 'picks count toward the most the gate reads' \
+  "REFUSE the range since v0.149.0 holds 4 merges, more than the gate reads; a Security RELEASE-OK for v0.150.0 at P $p12 covers it" \
+  "$("$SCRIPT" decide "$tmp/facts.json" 2>/dev/null)"
+pick_reset
+echo '[{"number":5}]' >"$fx/release-ok-issues"
+comments_on 5 "$(marker dorkos-security-release-ok "$(ok_text 0.150.0 "$P")")"
+rel "$(pick "$K" "$picked")" "$(pick "$X" "$picked")"
+MAX_SECURITY_MERGES=1 "$SCRIPT" facts 0.150.0 "$P" "$T" >"$tmp/facts.json" 2>/dev/null
+check 'with a RELEASE-OK, picks past the most the gate reads still refuse' \
+  "REFUSE the release branch after P holds 2 cherry-picks, more than the gate reads; $nocover" \
+  "$("$SCRIPT" decide "$tmp/facts.json" 2>/dev/null)"
+sec_reset
+sec
+
+check 'restored fixtures ship again' SHIP "$out"
+check 'rule 4 makes no write call' no "$(grep -qE -- '--method|-X |-f |--field|--input' "$GH_LOG" && echo yes || echo no)"
+check 'rule 4 reads name github.com' 0 "$(grep -cv -- '--hostname github.com ' "$GH_LOG" | tr -d ' ')"
 
 # --- usage ---
 "$SCRIPT" >/dev/null 2>&1
@@ -347,6 +867,10 @@ check 'a bad version is a usage error' 2 "$?"
 check 'a short P is a usage error' 2 "$?"
 "$SCRIPT" facts 0.150.0 >/dev/null 2>&1
 check 'a missing P is a usage error' 2 "$?"
+"$SCRIPT" facts 0.150.0 "$P" abc >/dev/null 2>&1
+check 'a short tip is a usage error' 2 "$?"
+"$SCRIPT" facts 0.150.0 "$P" "$T" extra >/dev/null 2>&1
+check 'a fifth argument is a usage error' 2 "$?"
 "$SCRIPT" decide >/dev/null 2>&1
 check 'decide with no file is a usage error' 2 "$?"
 "$SCRIPT" ship 0.150.0 "$P" >/dev/null 2>&1

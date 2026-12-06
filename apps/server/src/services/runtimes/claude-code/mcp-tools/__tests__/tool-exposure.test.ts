@@ -53,6 +53,7 @@ import {
 } from '../tool-exposure.js';
 import { searchHintSourceOf } from '../capability-mcp-tools.js';
 import {
+  HOME_SKILL_TOOL_NAME,
   IN_SESSION_TOOL_PREFIX,
   inSessionToolName,
 } from '../../../../core/tool-names/tool-names.js';
@@ -550,9 +551,10 @@ describe('complete full-object wire surface', () => {
             } as unknown as Parameters<typeof createDorkOsToolServer>[1]);
       const hidden = new Set(['list_capabilities', 'mesh_list']);
       const server = createDorkOsToolServer(deps, session, undefined, undefined, registry, hidden);
-      const ordinary = capabilitiesForMcpServer(registry, 'in-session').filter(
-        (cap) => !hidden.has(cap.surfaces.mcp!.toolName)
-      );
+      const ordinary = capabilitiesForMcpServer(registry, 'in-session').filter(({ surfaces }) => {
+        const { toolName } = surfaces.mcp!;
+        return toolName !== HOME_SKILL_TOOL_NAME && !hidden.has(toolName);
+      });
       expect(ordinary.length).toBeGreaterThan(0);
       const privateCaps =
         kind === 'principal'
