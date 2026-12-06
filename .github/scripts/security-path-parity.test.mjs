@@ -138,6 +138,8 @@ const additions = [
   // pr-gates' check script and the findings script. Their fixtures stay ungated.
   ['ci/security/review-lens.md', 'ci/securityx.md'],
   ['ci/security/allowed_signers', 'ci/security-gate-promotion.md'],
+  // How Security's sign-offs are counted, sourced by pr-gates-check.sh and release-gate.sh.
+  ['ci/security/signoff.sh', 'scripts/lib/signoff.sh'],
   ['ci/security/findings-recipients.txt', 'docs/ci/security/findings-recipients.txt'],
   ['ci/security/x.txt', 'ci/securityx/x.txt'],
   ['scripts/pr-gates-check.sh', 'scripts/test-pr-gates-check.sh'],

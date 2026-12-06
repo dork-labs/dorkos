@@ -40,7 +40,7 @@ export function createMockLocalBrowserTransport(): LocalBrowserTransport {
       embedded: false,
       newWindow: false,
       platform: 'darwin',
-      managedChromiumVersion: '157.0.8103.15',
+      managedChromiumVersion: '159.0.8154.6',
       unavailableReasons: {},
       playwrightVersion: '',
       defaultMode: 'new-window',

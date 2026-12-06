@@ -76,7 +76,9 @@
 # Reads only, through `gh api` (GH overrides the binary). REPO defaults to
 # $GITHUB_REPOSITORY, then dork-labs/dorkos. Needs scripts/arm-door.sh,
 # qa-real-data.sh and design-ok.sh beside it, ci/required-checks.json
-# (REQUIRED_CHECKS overrides the path), and ssh-keygen when a marker is found.
+# (REQUIRED_CHECKS overrides the path), ci/security/signoff.sh (how Security's
+# sign-offs are counted, shared with scripts/release-gate.sh), and ssh-keygen
+# when a marker is found.
 #
 # Exit codes: 0 gates met; 1 a gate is missing (the reasons are printed);
 # 2 usage, or something could not be read or decided.
@@ -95,7 +97,6 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 REQUIRED_CHECKS=${REQUIRED_CHECKS:-$here/../ci/required-checks.json}
 ALLOWED_SIGNERS=${ALLOWED_SIGNERS:-$here/../ci/security/allowed_signers}
 SIG_NAMESPACE=dorkos-security-review
-SIG_PRINCIPAL=security@dorkos
 
 usage() {
   sed -n '4,7p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
@@ -105,6 +106,9 @@ err() {
   echo "pr-gates-check: $*" >&2
   exit 2
 }
+# How Security's sign-offs are counted, shared with scripts/release-gate.sh.
+# shellcheck source=../ci/security/signoff.sh
+. "$here/../ci/security/signoff.sh" 2>/dev/null || err "could not load ci/security/signoff.sh"
 
 # What each arm-door reason means, for the person reading a red check.
 explain() {
@@ -120,13 +124,10 @@ explain() {
 }
 
 # Security's sign-off may come from the cloud Security lens (Dorian, Nov 23):
-# the newest `security-verdict` commit status on the head, posted by GitHub
-# Actions, in state `success` (security-verdict.yml, from main's copy).
+# its passing `security-verdict` status on the head (security_verdict in
+# ci/security/signoff.sh, the one rule release-gate.sh uses too).
 cloud_security() { # <payload.json> -> pass | none
-  jq -r '[.statuses[] | select(type == "object" and .context == "security-verdict"
-            and (.creator.login // "") == "github-actions[bot]")]
-         | sort_by(.created_at // "", .id // 0) | last
-         | if . != null and .state == "success" then "pass" else "none" end' "$1" 2>/dev/null || echo none
+  security_verdict "$1" .statuses
 }
 
 # Outside contributions (review policy): a pull request from another repository
@@ -203,7 +204,7 @@ decide() {
 # `-->`; bodies over 16 KiB are skipped. Fields are matched by exact patterns and
 # the signature is only ever written to a file for ssh-keygen.
 MARKER_LINE='(^|\n)<!-- dorkos-security-review v1 repo=(?<repo>[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}) pr=(?<pr>[0-9]{1,10}) head=(?<head>[0-9a-f]{40}) verdict=(?<verdict>[a-z]{1,16})\r?\n'
-MARKER_ARMOR='(?<sig>-----BEGIN SSH SIGNATURE-----\r?\n(?:[A-Za-z0-9+/=]{1,100}\r?\n){1,40}-----END SSH SIGNATURE-----)\r?\n-->'
+MARKER_ARMOR=$SIGNED_ARMOR
 
 # signed_review <pr> <head> <workdir>: sets SIGNED (pass | none | bad) and
 # SIGNED_WHY. A failed read is exit 2.
@@ -241,7 +242,7 @@ signed_review() {
 # check_marker <candidate json> <pr> <head> <workdir>: exit 0 and prints
 # "comment <id>" when it verifies, else exit 1 and prints why not.
 check_marker() {
-  local sel=$1 pr=$2 head=$3 w=$4 repo mpr mhead verdict sig id line text
+  local sel=$1 pr=$2 head=$3 w=$4 repo mpr mhead verdict sig id text
   id=$(jq -r '.id' <<<"$sel")
   repo=$(jq -r '.repo' <<<"$sel")
   mpr=$(jq -r '.pr' <<<"$sel")
@@ -257,29 +258,17 @@ check_marker() {
     echo "comment $id is not a pass"
     return 1
   fi
-  [ -n "$sig" ] || { echo "comment $id has no well-formed SSH signature"; return 1; }
-  while IFS= read -r line; do
-    [[ "$line" =~ ^(-----(BEGIN|END)\ SSH\ SIGNATURE-----|[A-Za-z0-9+/=]{1,100})$ ]] || {
-      echo "comment $id has no well-formed SSH signature"
-      return 1
-    }
-  done <<<"$sig"
-  if ! [ -f "$ALLOWED_SIGNERS" ] || ! grep -qvE '^[[:space:]]*(#|$)' "$ALLOWED_SIGNERS"; then
-    echo "comment $id; main has no Security key in ci/security/allowed_signers, so no signature counts yet"
-    return 1
-  fi
-  command -v ssh-keygen >/dev/null 2>&1 || {
-    echo "comment $id; ssh-keygen is not installed"
-    return 1
-  }
-  printf '%s\n' "$sig" >"$w/review.sig"
   text="dorkos-security-review v1 repo=$REPO pr=$pr head=$head verdict=pass"
-  if printf '%s' "$text" | ssh-keygen -Y verify -f "$ALLOWED_SIGNERS" -I "$SIG_PRINCIPAL" \
-    -n "$SIG_NAMESPACE" -s "$w/review.sig" >"$w/verify.out" 2>&1; then
+  if signed_text_verifies "$ALLOWED_SIGNERS" "$SIG_NAMESPACE" "$text" "$sig" "$w"; then
     echo "comment $id"
     return 0
   fi
-  echo "comment $id does not verify against main's key"
+  case "$SIGNOFF_WHY" in
+    armor) echo "comment $id has no well-formed SSH signature" ;;
+    nokey) echo "comment $id; main has no Security key in ci/security/allowed_signers, so no signature counts yet" ;;
+    nokeygen) echo "comment $id; ssh-keygen is not installed" ;;
+    *) echo "comment $id does not verify against main's key" ;;
+  esac
   return 1
 }
 

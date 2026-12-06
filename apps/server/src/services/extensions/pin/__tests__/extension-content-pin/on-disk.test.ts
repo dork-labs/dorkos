@@ -108,6 +108,26 @@ describe('on disk', () => {
     expect(record.runPath).toBeUndefined();
   });
 
+  it('drops a trusted origin with the pin, so a trusted source cannot run the changed folder (DOR-5642)', async () => {
+    const dir = path.join(dorkHome, 'extensions', 'notes');
+    await writeExtension(dir, IN_PROCESS);
+    const record = copy({ path: dir, realPath: dir, manifest: IN_PROCESS });
+    record.currentDigest = (await liveDigestOf(record))!;
+    record.trustedOrigin = { source: 'test-source' } as never;
+    const approvals: ExtensionApprovals = {
+      approvedToRun: ['notes'],
+      approvedSources: { notes: { path: dir, digest: record.currentDigest } },
+      trustedSources: [{ source: 'test-source' }] as never,
+    };
+
+    await fs.writeFile(path.join(dir, 'index.js'), 'export function activate() { /* edited */ }');
+
+    expect(await pinStillHolds(record, approvals)).toBe(false);
+    expect(record.trustedOrigin).toBeUndefined();
+    expect(record.originProblem).toBe('changed');
+    expect(mayRunExtensionCode(record, approvals)).toBe(false);
+  });
+
   it('says in plain words why a copy cannot be approved: a link out, or files it cannot read', async () => {
     const dir = path.join(tmp, 'linked-out');
     await writeExtension(dir, IN_PROCESS);

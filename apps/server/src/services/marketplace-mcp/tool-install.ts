@@ -43,6 +43,7 @@ import type {
   MarketplaceConfirmationContext,
 } from './confirmation-provider.js';
 import type { MarketplaceMcpDeps } from './marketplace-mcp-tools.js';
+import { toolErrorText } from './tool-errors.js';
 
 /**
  * Zod input schema for `marketplace_install`. Exported as a property bag (not
@@ -95,7 +96,7 @@ function jsonContent(data: unknown, isError = false) {
 function errorContent(err: unknown, code: string, extras: Record<string, unknown> = {}) {
   return jsonContent(
     {
-      error: err instanceof Error ? err.message : String(err),
+      error: toolErrorText(err),
       code,
       ...extras,
     },
@@ -183,7 +184,7 @@ export function createInstallHandler(deps: MarketplaceMcpDeps) {
       } catch (err) {
         if (err instanceof BoundaryError) {
           return errorContent(
-            new Error('Access denied: projectPath outside directory boundary'),
+            'That project is outside the folders DorkOS may use.',
             'OUTSIDE_BOUNDARY'
           );
         }

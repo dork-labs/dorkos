@@ -41,6 +41,7 @@ import type { GitTreeSource } from '../lib/git/git-tree.js';
 import { AdapterInstallFlow } from '../flows/install-adapter.js';
 import { AgentInstallFlow } from '../flows/install-agent.js';
 import { PluginInstallFlow } from '../flows/install-plugin.js';
+import type { UpdateApprovalsPort } from '../flows/approval-carry.js';
 import { ShapeInstallFlow } from '../flows/install-shape.js';
 import { SkillPackInstallFlow } from '../flows/install-skill-pack.js';
 import { UninstallFlow } from '../flows/uninstall/uninstall.js';
@@ -105,6 +106,8 @@ export interface InstallerTestOptions {
   extensionManager?: HarnessExtensionManager;
   /** The running DorkOS version `minDorkosVersion` is checked against; unset skips it. */
   dorkosVersion?: string;
+  /** The extension side of an approved update's carry (DOR-4987); none by default. */
+  updateApprovals?: UpdateApprovalsPort;
 }
 
 /**
@@ -191,6 +194,7 @@ export function buildInstallerForTests(
     extensionCompiler,
     extensionManager,
     logger,
+    ...(options.updateApprovals && { updateApprovals: options.updateApprovals }),
   });
   // The agent registry the agent flow unregisters an earlier, different
   // package's agent through (DOR-2245 review 5). Nothing is registered here.

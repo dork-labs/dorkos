@@ -360,6 +360,7 @@ main=$tmp/main
 mkdir -p "$main/scripts" "$main/ci/security" "$tmp/prco/ci/security"
 cp "$repo_root"/scripts/{pr-gates-check.sh,arm-door.sh,qa-real-data.sh,design-ok.sh} "$main/scripts/"
 cp "$repo_root/ci/required-checks.json" "$main/ci/"
+cp "$repo_root/ci/security/signoff.sh" "$main/ci/security/"
 signers "$keys/key" >"$main/ci/security/allowed_signers"
 signers "$keys/other" >"$tmp/prco/ci/security/allowed_signers"
 mainrun() { : >"$GH_LOG"; out=$(cd "$tmp/prco" && env -u ALLOWED_SIGNERS "$@" bash "$main/scripts/pr-gates-check.sh" run 12 2>&1); rc=$?; }
@@ -380,6 +381,8 @@ check "pr-gates.yml checks out main's (or the queue base's) copy" yes \
   "$(grep -qF 'ref: ${{ github.event.merge_group.base_sha || github.event.repository.default_branch }}' "$wf" && echo yes || echo no)"
 check 'pr-gates.yml sparse-checks-out ci/security/allowed_signers' yes \
   "$(grep -qE '^ +ci/security/allowed_signers$' "$wf" && echo yes || echo no)"
+check 'pr-gates.yml sparse-checks-out ci/security/signoff.sh, the shared sign-off rules' yes \
+  "$(grep -qE '^ +ci/security/signoff\.sh$' "$wf" && echo yes || echo no)"
 # shellcheck disable=SC2016 # as above
 check "pr-gates.yml points ALLOWED_SIGNERS at that checkout" yes \
   "$(grep -qF 'ALLOWED_SIGNERS: ${{ github.workspace }}/ci/security/allowed_signers' "$wf" && echo yes || echo no)"

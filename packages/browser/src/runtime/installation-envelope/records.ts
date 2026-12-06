@@ -323,9 +323,9 @@ export const LocalEvidenceSchema = z.strictObject({
 });
 export type LocalEvidence = z.infer<typeof LocalEvidenceSchema>;
 export const pins = Object.freeze({
-  libraryDistributionSHA256: 'e88b7d6034b38fe0929052e012868755207a931b6348507c477afbc6dd430822',
-  chromiumRevision: '1252',
-  observedVersion: '157.0.8103.15',
+  libraryDistributionSHA256: '5a4b3aa75b6a87746ab693de9b064e14e22885a432a11e37871b740945d80a34',
+  chromiumRevision: '1255',
+  observedVersion: '159.0.8154.6',
 });
 
 const allObserved = (a: Accounting) =>
