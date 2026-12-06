@@ -120,6 +120,7 @@ export const GROUP_STABILITY: Readonly<Record<string, ApiStability>> = {
   feedback: 'internal',
   git: 'internal',
   'mcp-config': 'internal',
+  'network-sign-in': 'internal',
   'owner-sign-in': 'internal',
   'person-session': 'internal',
   'sign-in-landings': 'internal',
@@ -127,7 +128,6 @@ export const GROUP_STABILITY: Readonly<Record<string, ApiStability>> = {
   system: 'internal',
   terminal: 'internal',
   uploads: 'internal',
-  'wifi-sign-in': 'internal',
 };
 
 /**
@@ -139,8 +139,9 @@ export const OPERATION_STABILITY: Readonly<Record<string, ApiStability>> = {
   // Paged since DOR-4982, so still settling.
   'GET /api/sessions': 'preview',
   'GET /api/sessions/recent': 'preview',
-  // Not paged yet: it pages when it moves to the capability mount (A5, `routes/mesh.ts`).
+  // Not paged yet: they page when they move to the capability mount (A5, `routes/mesh.ts`).
   'GET /api/mesh/agents/paths': 'preview',
+  'GET /api/mesh/agents/{id}/access': 'preview',
   // The app's own plumbing.
   'POST /api/sessions/{sessionId}/opened': 'internal',
   'POST /api/sessions/{sessionId}/stream-health': 'internal',
@@ -148,6 +149,9 @@ export const OPERATION_STABILITY: Readonly<Record<string, ApiStability>> = {
   'POST /api/sessions/{sessionId}/mcp-app/resource': 'internal',
   'POST /api/sessions/{sessionId}/command-intents/{intent}': 'internal',
   'GET /api/sessions/daily-counts': 'internal',
+  'POST /api/sessions/{sessionId}/devtools/ingest': 'internal',
+  'POST /api/sessions/{sessionId}/devtools/action': 'internal',
+  'POST /api/sessions/{sessionId}/devtools/recording': 'internal',
   // Public docs tell outside callers to use these, in groups otherwise internal.
   'PUT /api/runtimes/claude-code/project-accounts': 'preview',
   'PUT /api/extensions/{id}/secrets/{key}': 'preview',

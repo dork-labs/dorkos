@@ -18,11 +18,16 @@ import {
   eq,
   isNotNull,
   isNull,
+  sessionBirthAllocations,
+  sessionMetadata,
+  sessionNativeBindings,
   type ChatLinkRow,
   type Db,
   type DbTransaction,
 } from '@dorkos/db';
 import { SEED_CONTEXT_MAX_LENGTH } from '@dorkos/shared/schemas';
+import { primaryOf, queueKeyOf } from '../resolution/session-key-registry.js';
+import type { ContinuationBirthWriteContext } from '../../core/runtime-seam/session-birth-write.js';
 
 /** A new chat's link, as the move writes it. */
 export type NewChatLink = Omit<ChatLinkRow, 'seed' | 'seedTakenBy'> & { seed: string | null };
@@ -70,20 +75,69 @@ export class ChatLinkStore {
   }
 
   /**
-   * Save a new chat's first row and its link in one transaction: a move with
-   * no link, or a link with no chat, cannot be left behind.
+   * Save a fresh destination's link and any carried settings or hold in one transaction.
+   * A move with no first metadata insert keeps its birth reservation with the link.
    *
    * @param link - The link, with the seed when a person's move saves one.
-   * @param firstSave - Writes the new chat's first row on the same database.
+   * @param firstSave - Writes the new chat's settings and any carried hold in this transaction.
    */
-  saveMove(link: NewChatLink, firstSave: (db: Db) => void): void {
+  saveMove(link: NewChatLink, firstSave: (tx: DbTransaction) => void): void {
     this.db.transaction(
       (tx) => {
-        firstSave(this.db);
+        const id = link.toSessionId;
+        if (
+          id === link.fromSessionId ||
+          primaryOf(id) !== id ||
+          queueKeyOf(id) !== id ||
+          tx.select().from(sessionMetadata).where(eq(sessionMetadata.sessionId, id)).get() ||
+          tx
+            .select()
+            .from(sessionNativeBindings)
+            .where(eq(sessionNativeBindings.sessionId, id))
+            .get() ||
+          tx
+            .select()
+            .from(sessionBirthAllocations)
+            .where(eq(sessionBirthAllocations.sessionId, id))
+            .get() ||
+          tx.select().from(chatLinks).where(eq(chatLinks.toSessionId, id)).get()
+        ) {
+          throw new Error('The continuation destination already exists.');
+        }
+        firstSave(tx);
         this.insertWithin(tx, link);
+        if (!tx.select().from(sessionMetadata).where(eq(sessionMetadata.sessionId, id)).get()) {
+          tx.insert(sessionBirthAllocations)
+            .values({
+              sessionId: id,
+              createdAt: link.createdAt,
+              version: 1,
+              sourceKind: 'internal',
+              internalSource: { kind: 'server-mint', owner: 'carry-over', mintedSessionId: id },
+            })
+            .run();
+        }
       },
       { behavior: 'immediate' }
     );
+  }
+
+  /** Observe only the reservation minted by a new move; legacy links never acquire one. */
+  pendingBirth(sessionId: string): ContinuationBirthWriteContext | undefined {
+    const allocation = this.db
+      .select()
+      .from(sessionBirthAllocations)
+      .where(eq(sessionBirthAllocations.sessionId, sessionId))
+      .get();
+    const source = allocation?.internalSource;
+    if (
+      allocation?.sourceKind === 'internal' &&
+      source?.kind === 'server-mint' &&
+      source.owner === 'carry-over' &&
+      source.mintedSessionId === sessionId
+    ) {
+      return { kind: 'continuation-link', sessionId, allocationCreatedAt: allocation.createdAt };
+    }
   }
 
   /**
@@ -158,6 +212,48 @@ export class ChatLinkStore {
       .orderBy(desc(chatLinks.createdAt))
       .limit(1)
       .get();
+  }
+
+  /**
+   * The newest automatic move made from this chat, started or not (DOR-5190):
+   * where an agent's work sent to it goes on.
+   *
+   * @param fromSessionId - The chat the work moved from.
+   */
+  newestAccountMoveFrom(fromSessionId: string): ChatLinkRow | undefined {
+    return this.db
+      .select()
+      .from(chatLinks)
+      .where(and(eq(chatLinks.fromSessionId, fromSessionId), eq(chatLinks.why, 'account_out')))
+      .orderBy(desc(chatLinks.createdAt))
+      .limit(1)
+      .get();
+  }
+
+  /**
+   * The chat a chat's automatic moves lead to, following each chat's newest
+   * `account_out` link forward (DOR-5190). A person's own move (`why = 'person'`)
+   * is never followed: the old chat stays theirs to write in. Refused when the
+   * links lead back to a chat already passed, or past `maxHops`.
+   *
+   * @param sessionId - The chat a run was sent to.
+   * @param maxHops - How many moves it follows at most.
+   * @returns The landing chat and how many moves led there, or the refusal.
+   */
+  followAccountMoves(
+    sessionId: string,
+    maxHops: number
+  ): { sessionId: string; hops: number } | { refused: 'link_loop' | 'too_many_hops' } {
+    const passed = new Set([sessionId]);
+    let at = sessionId;
+    for (let hops = 0; ; hops++) {
+      const next = this.newestAccountMoveFrom(at)?.toSessionId;
+      if (next === undefined) return { sessionId: at, hops };
+      if (passed.has(next)) return { refused: 'link_loop' };
+      if (hops === maxHops) return { refused: 'too_many_hops' };
+      passed.add(next);
+      at = next;
+    }
   }
 
   /**

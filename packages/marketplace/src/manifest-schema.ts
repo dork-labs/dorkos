@@ -516,7 +516,7 @@ const ShapeAgentSchema = z.object({
     .object({
       displayName: z.string().max(100).optional(),
       persona: z.string().max(4000).optional(),
-      runtime: z.enum(['claude-code', 'codex', 'opencode']).default('claude-code'),
+      runtime: z.enum(['claude-code', 'codex', 'opencode', 'doe']).optional(),
       capabilities: z.array(z.string()).default([]),
       /** Skill ids the agent needs; delivered through Harness Sync, not embedded. */
       skills: z.array(z.string()).default([]),

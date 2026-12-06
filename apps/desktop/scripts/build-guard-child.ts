@@ -2,6 +2,7 @@ import { execFileSync } from 'child_process';
 import { rmSync } from 'fs';
 import path from 'path';
 import { build, type Message, type Plugin } from 'esbuild';
+import { copyGuestPluginArchive } from '../../server/src/services/computers/backend/guest-plugin-archive.js';
 
 /** What fails a build on a warning it doesn't expect. */
 type AssertNoWarnings = (warnings: Message[]) => Promise<void>;
@@ -31,17 +32,15 @@ export async function checkChildBundle(
 }
 
 /**
- * Bundle the shell guard's child (DOR-3300): the server forks it to read a shell command, so a
- * command that stalls or crashes the reading can't touch the server. One self-contained CommonJS
- * file beside the server bundle, unpacked from app.asar (`electron-builder.yml`). Same entry and name
- * as the CLI build; scripts/__tests__/extension-child-build-entry.test.ts pins both.
+ * Bundle OpenCode's sidecar owner and the shell guard's reader as separate CommonJS children.
+ * Each ships beside the server and is unpacked from app.asar, matching the CLI filenames.
  *
  * @param root - The repo's root.
  * @param out - The desktop build's output folder.
  * @param plugin - The plugin that resolves DorkOS's own packages to source.
  * @param assertNoWarnings - Fails the build on a warning it doesn't expect.
  */
-export async function buildGuardChild(
+export async function buildRuntimeChildren(
   root: string,
   out: string,
   plugin: Plugin,
@@ -60,6 +59,20 @@ export async function buildGuardChild(
     plugins: [plugin],
   });
   await checkChildBundle(out, outfile, result.warnings, assertNoWarnings);
+
+  const ownerOutfile = path.join(out, 'server/opencode-sidecar-owner.cjs');
+  const ownerResult = await build({
+    entryPoints: [
+      path.join(root, 'apps/server/src/services/runtimes/opencode/sidecar-owner/anchor-entry.ts'),
+    ],
+    bundle: true,
+    platform: 'node',
+    target: 'node22.22',
+    format: 'cjs',
+    outfile: ownerOutfile,
+  });
+  await checkChildBundle(out, ownerOutfile, ownerResult.warnings, assertNoWarnings);
+  if (process.platform === 'darwin') await copyGuestPluginArchive(root, path.join(out, 'server'));
 }
 
 /**

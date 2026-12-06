@@ -38,7 +38,10 @@ import {
   decodeQueueContext,
   encodeQueueContext,
 } from './package-commands/queue-package-command.js';
-import type { QueuedPackageCommand } from './package-commands/queue-package-command.js';
+import type {
+  PackageCommandChoice,
+  QueuedPackageCommand,
+} from './package-commands/queue-package-command.js';
 import type { MessageDisposition, QueuedMessage, QueuedWaitingOn } from '@dorkos/shared/schemas';
 import type { SessionMessageQueueRow } from '@dorkos/db';
 import { logger } from '../../lib/logger.js';
@@ -230,12 +233,16 @@ export function moveQueueRowToSession(
  * @param record - A row as the store reads it
  */
 export function toQueuedMessage(record: QueuedMessageRecord): QueuedMessage {
-  const { id, content, disposition, enqueuedAt, enqueuedBy } = record;
+  const { id, content, disposition, enqueuedAt, enqueuedBy, packageCommand } = record;
   const waitingOn = heldFor.get(id);
   const base = { id, content, disposition, enqueuedAt, enqueuedBy };
   return {
     ...base,
     ...(record.restored ? { restored: true } : {}),
+    ...(record.restored &&
+      packageCommand &&
+      packageCommand !== 'invalid' &&
+      packageCommand.explicitlySelected === true && { packageCommandRestored: true }),
     ...(isPersonWindowClientId(enqueuedBy) && !record.heldToDefault && !record.packageCommand
       ? { canRestoreToComposer: true }
       : {}),
@@ -428,6 +435,19 @@ export class MessageQueueStore {
    */
   listShown(sessionId: string): QueuedMessageRecord[] {
     return this.rows(sessionId, this.db, ['waiting', 'restored']).map(toRecord);
+  }
+
+  /** Read one restored explicit command by both its chat key and its original queue id. */
+  getRestoredCommand(
+    sessionId: string,
+    messageId: string
+  ): (QueuedMessageRecord & { packageCommand: PackageCommandChoice }) | undefined {
+    const row = this.row(messageId);
+    if (row?.sessionId !== sessionId || row.state !== 'restored') return;
+    const record = toRecord(row);
+    const choice = record.packageCommand;
+    if (choice && choice !== 'invalid' && choice.explicitlySelected === true)
+      return { ...record, packageCommand: choice };
   }
 
   /**

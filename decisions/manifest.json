@@ -107,7 +107,7 @@
       "supersedes": null,
       "amends": [],
       "affects": [
-        "apps/server/src/services/session/chat-messages/**",
+        "apps/server/src/services/conversations/chat-messages/**",
         "apps/server/src/services/rooms/handoff/**",
         "apps/server/src/services/rooms/room-trigger/aside.ts",
         "packages/db/src/schema/session/chat-messages.ts"
@@ -1707,7 +1707,7 @@
       "extractedFrom": null,
       "specSlug": null,
       "lastVerified": "2026-08-06",
-      "affects": ["apps/server/src/services/observability/**"]
+      "affects": ["apps/server/src/services/telemetry/**"]
     },
     {
       "id": "260711-143626",
@@ -2885,7 +2885,7 @@
       "lastVerified": "2026-08-06",
       "affects": [
         "apps/server/src/routes/activity.ts",
-        "apps/server/src/services/activity/activity-service.ts"
+        "apps/server/src/services/record/activity/activity-service.ts"
       ]
     },
     {
@@ -2897,7 +2897,7 @@
       "extractedFrom": "activity-feed",
       "specSlug": "activity-feed",
       "lastVerified": "2026-08-06",
-      "affects": ["apps/server/src/services/activity/activity-service.ts"]
+      "affects": ["apps/server/src/services/record/activity/activity-service.ts"]
     },
     {
       "number": 217,
@@ -2908,7 +2908,10 @@
       "extractedFrom": "activity-feed",
       "specSlug": "activity-feed",
       "lastVerified": "2026-08-06",
-      "affects": ["packages/db/src/schema/activity.ts", "apps/server/src/services/activity/**"],
+      "affects": [
+        "packages/db/src/schema/activity.ts",
+        "apps/server/src/services/record/activity/**"
+      ],
       "supersedes": 162
     },
     {
@@ -4911,7 +4914,7 @@
       "specSlug": null,
       "lastVerified": "2026-08-06",
       "affects": [
-        "apps/server/src/services/core/error-reporter.ts",
+        "apps/server/src/services/telemetry/reporters/error-reporter.ts",
         "packages/shared/src/error-report.ts"
       ]
     },
@@ -7999,8 +8002,8 @@
         "apps/server/src/lib/distribution/**",
         "apps/server/src/services/core/safe-defaults/default-verdicts.ts",
         "apps/server/src/services/session/session-event-normalizer.ts",
-        "apps/server/src/services/observability/ai-metadata.ts",
-        "apps/server/src/services/observability/trace-runtime.ts",
+        "apps/server/src/services/telemetry/ai-metadata.ts",
+        "apps/server/src/services/telemetry/trace-runtime.ts",
         "apps/server/src/services/core/auth/link-telemetry.ts",
         "packages/cli/**",
         "apps/desktop/**",
@@ -8305,7 +8308,7 @@
         "apps/server/src/services/core/self-description/dorkos-registry.ts",
         "apps/server/src/routes/capability-http.ts",
         "apps/server/src/services/work-graph/**",
-        "apps/server/src/services/audit/visibility.ts",
+        "apps/server/src/services/record/audit/visibility.ts",
         "packages/shared/src/paging.ts",
         "packages/cli/src/commands/call.ts"
       ]

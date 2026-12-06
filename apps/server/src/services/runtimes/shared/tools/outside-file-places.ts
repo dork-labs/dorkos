@@ -30,7 +30,12 @@ import {
 import { expandTilde } from '../../../../lib/boundary.js';
 import { resolveDorkHome } from '../../../../lib/dork-home.js';
 import { claudeCodeScratchFolders } from './claude-code-scratch.js';
-import { hasWildcard, patternReachesFolder } from './outside-file-patterns.js';
+import {
+  dotNamesOpened,
+  hasWildcard,
+  MAX_DOT_PARTS,
+  patternReachesFolder,
+} from './outside-file-patterns.js';
 import { linksReach, newLinkWalk } from './outside-file-links.js';
 import { pathExists } from '../../claude-code/shell-guard/shell-command.js';
 import { readScript } from './shell-script-files.js';
@@ -362,6 +367,31 @@ export function outsideFileTests(
     walk: SearchWalk = ENTERS_ALL
   ): boolean => {
     const parts = pattern.split(path.sep);
+    // A part that spells its dot opens into `.` and `..` too in bash before 5.2, so `.*` can
+    // name the folder above, the home among them: each such reading is tested as its own path.
+    const dotted = parts.findIndex((part) => dotNamesOpened(part).length > 0);
+    if (dotted !== -1) {
+      if (parts.filter((part) => dotNamesOpened(part).length > 0).length > MAX_DOT_PARTS) {
+        return true;
+      }
+      const opened = dotNamesOpened(parts[dotted]!).map((name) =>
+        path.resolve(
+          path.sep,
+          [...parts.slice(0, dotted), name, ...parts.slice(dotted + 1)].join(path.sep)
+        )
+      );
+      if (opened.some((one) => patternReaches(one, asRoot, walk))) return true;
+    }
+    return namedPatternReaches(parts, pattern, asRoot, walk);
+  };
+
+  /** {@link patternReaches} for the names a pattern opens into other than `.` and `..`. */
+  const namedPatternReaches = (
+    parts: string[],
+    pattern: string,
+    asRoot: boolean,
+    walk: SearchWalk
+  ): boolean => {
     const fixed = parts.findIndex(hasWildcard);
     if (fixed === -1) return asRoot ? rootReaches(pattern, walk) : holdsPath(pattern, true);
     // The part before the first wildcard is a real folder: where it resolves counts too.

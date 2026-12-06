@@ -41,7 +41,7 @@ import {
 } from '../../core/turn-power/turn-marks.js';
 import { isFullLevel } from '../../core/turn-power/full-autonomy.js';
 import { resolveAgentLaunchLevel } from '../../session/resolution/agent-launch-level.js';
-import { recordAudit } from '../../audit/audit-trail.js';
+import { recordAudit } from '../../record/audit/audit-trail.js';
 import { logError, logger } from '../../../lib/logger.js';
 import { agentIdOfHome } from './schedule-owner.js';
 

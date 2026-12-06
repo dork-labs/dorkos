@@ -17,6 +17,7 @@ import type {
 } from '../types.js';
 import type { DisclosedEffects } from '../preview/disclosed-effects.js';
 import type { PreviewExtension } from '../types.js';
+import type { OwnerConfirmedInstallContent } from '../installer/metadata.js';
 import type { InstallationRecord, PackageScope } from '../installed-scanner.js';
 
 /**
@@ -30,7 +31,10 @@ export interface InstallerLike {
    * and reinstall, keeping the files the person and their agents added or
    * changed (DOR-2245).
    */
-  update(req: InstallRequest): Promise<InstallResult>;
+  update(
+    req: InstallRequest,
+    confirmedContent?: OwnerConfirmedInstallContent
+  ): Promise<InstallResult>;
   /**
    * Work out what installing a package now would give, without installing.
    * Never throws: a failure is an `unresolved` result with a reason.

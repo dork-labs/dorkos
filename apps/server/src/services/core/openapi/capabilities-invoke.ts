@@ -54,7 +54,7 @@ export function capabilityStandardResponses(): RouteConfig['responses'] {
     ),
     403: problemResponse(
       'Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with ' +
-        '`capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an ' +
+        '`capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an ' +
         'action from a network sign-in, or the capability’s own refusal'
     ),
     404: problemResponse(

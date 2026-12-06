@@ -81,3 +81,12 @@ export const relayTraces = sqliteTable('relay_traces', {
   errorMessage: text('error_message'),
   metadata: text('metadata'),
 });
+
+/**
+ * The local Relay router's bounded, ordered session map. The row's presence
+ * also records the one-time import of the legacy `sessions.json` file.
+ */
+export const relayBindingSessionMap = sqliteTable('relay_binding_session_map', {
+  id: text('id').primaryKey(),
+  entries: text('entries', { mode: 'json' }).$type<unknown>().notNull(),
+});

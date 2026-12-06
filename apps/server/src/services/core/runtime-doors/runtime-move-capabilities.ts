@@ -146,7 +146,10 @@ export const runtimeMoveDomain: CapabilityDomain = {
       description:
         'The chat this one continues (`continuedFrom`, with `gone` when that chat is no ' +
         'longer here), and the newest chat that continues this one (`continuedOn`, with ' +
-        '`more` counting the others). Either is absent when there is none.',
+        '`more` counting the others). Either is absent when there is none. Each says `why`: ' +
+        '`person` for a person’s move to another runtime, `account_out` when its account was ' +
+        'out. An `account_out` move keeps the runtime, so it adds `accounts`: the account ' +
+        'left and the one taken, by registry id, and the reason.',
       tier: 'observe',
       area: null,
       areaNote: AREA_NOTE,

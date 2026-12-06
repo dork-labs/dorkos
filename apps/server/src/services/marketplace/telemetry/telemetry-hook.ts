@@ -28,6 +28,12 @@ export interface InstallEvent {
   packageName: string;
   /** The marketplace the package was resolved from, or `<direct>`. */
   marketplace: string;
+  /**
+   * True only when the marketplace is one of the public ones DorkOS ships with,
+   * matched by name AND address (`isSeededPublicSource`). Never sent: it decides
+   * whether the reporter sends the names as written or hashed (DOR-4993).
+   */
+  fromPublicMarketplace: boolean;
   /** The package taxonomy bucket. */
   type: PackageType;
   /** The terminal outcome of the install pipeline. */

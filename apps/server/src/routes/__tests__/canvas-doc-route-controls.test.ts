@@ -29,7 +29,7 @@ import { RoomRepoStore } from '../../services/rooms/repo/room-repo-store.js';
 import { composeDocChannelHttp } from '../../services/canvas/doc-channel/__tests__/doc-channel-http.js';
 import { ApprovalService } from '../../services/core/approvals/approval-service.js';
 import { getAuth, initAuth, readOwnerAccount } from '../../services/core/auth/index.js';
-import { wifiSignInCookie } from '../../services/core/auth/__tests__/wifi-test-sign-in.js';
+import { networkSignInCookie } from '../../services/core/auth/__tests__/network-test-sign-in.js';
 import { configManager, initConfigManager } from '../../services/core/config-manager.js';
 import { MainRequestAdmission } from '../../services/core/lifecycle/main-request-admission.js';
 import {
@@ -157,7 +157,7 @@ beforeAll(async () => {
   const listener = composedListener(new MainRequestAdmission(), withCanvasDocReads(deps, db));
   // A test-only header stands in for the network listener's own ingress mark.
   fixture.mount((req, res) => {
-    if (req.headers['x-test-ingress'] === 'wifi') markIngress(req, 'wifi');
+    if (req.headers['x-test-ingress'] === 'lan') markIngress(req, 'lan');
     // With no password asked here, a request naming no caller is the owner in
     // their own browser, which holds their session once an owner exists
     // (DOR-3330). With the password on, it stays nobody.
@@ -384,28 +384,28 @@ describe('document route controls over the mounted app', () => {
     declare();
     // A real network sign-in: the session it mints is held to the network level.
     // The network takes no password; a device signs in by code (DOR-4744).
-    const wifi = (await wifiSignInCookie(getAuth()!, 'localhost')).split('; ');
+    const network = (await networkSignInCookie(getAuth()!, 'localhost')).split('; ');
     const reviewed = await request(server)
       .post(`${endpoint()}/routes/helper/review`)
-      .set('x-test-ingress', 'wifi')
-      .set('Cookie', wifi)
+      .set('x-test-ingress', 'lan')
+      .set('Cookie', network)
       .send({ expiresAt: hour() });
     expect(reviewed.status).toBe(200);
     const approvalsBefore = db.select().from(approvalRows).all().length;
     const refused = await request(server)
       .put(`${endpoint()}/routes/helper/grant`)
-      .set('x-test-ingress', 'wifi')
-      .set('Cookie', wifi)
+      .set('x-test-ingress', 'lan')
+      .set('Cookie', network)
       .send({ expiresAt: reviewed.body.expiresAt, reviewHash: reviewed.body.reviewHash });
     expect(refused.status).toBe(403);
-    expect(refused.body.code).toBe('not_from_wifi');
+    expect(refused.body.code).toBe('not_from_network');
     expect(grantRows()).toHaveLength(0);
     expect(db.select().from(approvalRows).all()).toHaveLength(approvalsBefore);
     await allow('helper');
     const off = await request(server)
       .delete(`${endpoint()}/routes/helper/grant`)
-      .set('x-test-ingress', 'wifi')
-      .set('Cookie', wifi)
+      .set('x-test-ingress', 'lan')
+      .set('Cookie', network)
       .send({});
     expect(off.status).toBe(200);
     expect(grantRows().every((row) => row.revokedAt !== null)).toBe(true);

@@ -4,15 +4,15 @@ import { render, screen, cleanup, waitFor, act, fireEvent } from '@testing-libra
 import { createRef } from 'react';
 import { ApprovalPrompt, type ApprovalPromptHandle } from '../ui/ApprovalPrompt';
 
-const wifi = vi.hoisted(() => ({ on: false, remote: false }));
+const network = vi.hoisted(() => ({ on: false, remote: false }));
 vi.mock('@/layers/entities/config', () => ({
-  useOnWifi: () => wifi.on,
+  useOnNetwork: () => network.on,
   useConfig: () => ({
     data: {
       approvalAnswerContext: {
-        answerNeedsStepUp: wifi.remote,
+        answerNeedsStepUp: network.remote,
         answeringFrom: 'Safari on a phone over Remote Access',
-        onWifi: wifi.on,
+        onNetwork: network.on,
       },
     },
   }),
@@ -38,8 +38,8 @@ vi.mock('@/layers/shared/lib/tool-arguments-formatter', () => ({
 
 afterEach(() => {
   cleanup();
-  wifi.on = false;
-  wifi.remote = false;
+  network.on = false;
+  network.remote = false;
   mockApproveTool.mockClear();
   mockDenyTool.mockClear();
 });
@@ -53,7 +53,7 @@ const baseProps = {
 
 describe('ApprovalPrompt', () => {
   it('shows the server-owned remote origin and matching code without shortening the request', () => {
-    wifi.remote = true;
+    network.remote = true;
     const text = 'Review this exact command before it runs. ' + 'Made-up input. '.repeat(30);
     render(
       <ApprovalPrompt
@@ -73,7 +73,7 @@ describe('ApprovalPrompt', () => {
   });
 
   it('says only Always allow asks to confirm on a remote prompt that offers it', () => {
-    wifi.remote = true;
+    network.remote = true;
     render(
       <ApprovalPrompt {...baseProps} approvalHasSuggestions approvalRequestCode="K7MR-4XQ9-HT3W" />
     );
@@ -573,7 +573,7 @@ describe('Always allow on an MCP card that offers its whole server (DOR-4101)', 
   });
 
   it('on the network there is no Always allow, so no step', () => {
-    wifi.on = true;
+    network.on = true;
     render(<ApprovalPrompt {...mcpProps} approvalAlwaysAllowBreadth="server" />);
     expect(screen.queryByRole('button', { name: /always allow/i })).toBeNull();
   });
@@ -644,7 +644,7 @@ describe('a routine ask is calm and says who and what (DOR-4117)', () => {
 
 describe('ApprovalPrompt on the network (DOR-2969)', () => {
   it('shows only Deny on the network and says where to allow', () => {
-    wifi.on = true;
+    network.on = true;
     render(<ApprovalPrompt {...baseProps} approvalHasSuggestions />);
     expect(screen.queryByRole('button', { name: /always allow/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Allow/ })).toBeNull();
@@ -653,7 +653,7 @@ describe('ApprovalPrompt on the network (DOR-2969)', () => {
   });
 
   it('ignores both Allow shortcuts on the network', async () => {
-    wifi.on = true;
+    network.on = true;
     const ref = createRef<ApprovalPromptHandle>();
     render(<ApprovalPrompt {...baseProps} approvalHasSuggestions ref={ref} />);
     act(() => ref.current!.alwaysAllow());
@@ -663,7 +663,7 @@ describe('ApprovalPrompt on the network (DOR-2969)', () => {
   });
 
   it('denies from the network', async () => {
-    wifi.on = true;
+    network.on = true;
     const ref = createRef<ApprovalPromptHandle>();
     render(<ApprovalPrompt {...baseProps} ref={ref} />);
     act(() => ref.current!.deny());

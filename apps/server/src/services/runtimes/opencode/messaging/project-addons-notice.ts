@@ -1,6 +1,5 @@
 /**
- * The once-per-chat notice that a project's own OpenCode add-ons are off
- * (DOR-4404).
+ * Once-per-chat notices for OpenCode project add-ons and helpers (DOR-4404, DOR-4405).
  *
  * The shared sidecar loads no project's config or code (DOR-4394), and nothing
  * should be lost silently. So the first turn of a chat whose project has
@@ -9,7 +8,7 @@
  * (`withheld-project-addons.ts`), never any text the project wrote.
  *
  * Once per chat, across restarts: a chat whose durable record already holds
- * the notice is not told again. The in-memory set saves that read on every
+ * the notice is not told again. The in-memory record saves that read on every
  * later turn.
  *
  * @module services/runtimes/opencode/messaging/project-addons-notice
@@ -18,49 +17,51 @@ import type { StreamEvent } from '@dorkos/shared/types';
 import { getSessionEventStore } from '../../../session/session-state-projector.js';
 import { withheldProjectAddons } from './withheld-project-addons.js';
 
-/** Chats already told, or already found told in the record. */
-const told = new Set<string>();
+type NoticeKind = 'project_addons_off' | 'opencode_helpers_off';
 
-/** The most chats remembered before the oldest is forgotten (the record still answers). */
+const told = new Map<string, Set<NoticeKind>>();
 const TOLD_KEPT = 1_000;
 
-/** Remember a chat as told, forgetting the oldest past the cap. */
-function markTold(sessionId: string): void {
-  told.add(sessionId);
-  if (told.size > TOLD_KEPT) told.delete(told.values().next().value!);
-}
-
-/**
- * Yield the notice for this chat's turn, when it is owed.
- *
- * Never throws: a project DorkOS cannot read, or a record it cannot read,
- * costs the notice and nothing else.
- *
- * @param sessionId - The DorkOS session id the notice is recorded under.
- * @param directory - The session's folder.
- */
-export function* projectAddonsNotice(sessionId: string, directory: string): Generator<StreamEvent> {
-  if (told.has(sessionId)) return;
-  let counts;
+function* oncePerChat(
+  sessionId: string,
+  kind: NoticeKind,
+  notice: () => StreamEvent | undefined
+): Generator<StreamEvent> {
+  const seen = told.get(sessionId) ?? new Set<NoticeKind>();
+  if (seen.has(kind)) return;
+  let event: StreamEvent | undefined;
   try {
-    if ((getSessionEventStore()?.readProjectAddonsOff(sessionId).length ?? 0) > 0) {
-      markTold(sessionId);
-      return;
+    for (const { event } of getSessionEventStore()?.readOpenCodeNotices(sessionId) ?? []) {
+      seen.add(event.type);
     }
-    counts = withheldProjectAddons(directory);
+    if (!seen.has(kind)) event = notice();
   } catch {
+    // A failed record or folder read costs only the notice.
     return;
   }
-  if (counts === undefined) return;
-  markTold(sessionId);
-  yield { type: 'project_addons_off', data: counts };
+  if (event) seen.add(kind);
+  if (seen.size) told.set(sessionId, seen);
+  if (told.size > TOLD_KEPT) told.delete(told.keys().next().value!);
+  if (event) yield event;
 }
 
-/**
- * Forget every chat told, for tests.
- *
- * @internal
- */
+/** Report withheld project add-ons once, using only counts from the session's own folder. */
+export function* projectAddonsNotice(sessionId: string, directory: string): Generator<StreamEvent> {
+  yield* oncePerChat(sessionId, 'project_addons_off', () => {
+    const counts = withheldProjectAddons(directory);
+    return counts && { type: 'project_addons_off', data: counts };
+  });
+}
+
+/** Explain an accepted prompt's verified helper restriction once, without any project data. */
+export function* helpersOffNotice(sessionId: string): Generator<StreamEvent> {
+  yield* oncePerChat(sessionId, 'opencode_helpers_off', () => ({
+    type: 'opencode_helpers_off',
+    data: {},
+  }));
+}
+
+/** Forget the notices seen in memory for tests. */
 export function resetProjectAddonsNotice(): void {
   told.clear();
 }

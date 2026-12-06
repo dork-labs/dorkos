@@ -246,6 +246,9 @@ export function chatBoxStart(message: ChatBoxMessage, agentId: string | null): S
     ...(launch.carriedMarks ? { carriedMarks: launch.carriedMarks } : {}),
     chatBox: {
       window: message.clientId,
+      ...(person &&
+        launch.launcher.kind === 'person' &&
+        request.create === true && { create: true as const }),
       ...(message.messageId !== undefined ? { messageId: message.messageId } : {}),
       ...(request.disposition !== undefined ? { disposition: request.disposition } : {}),
       ...(request.context !== undefined ? { clientContext: JSON.stringify(request.context) } : {}),
@@ -319,6 +322,13 @@ function refusedReply(
   answer: Extract<HandOverNowAnswer, { kind: 'refused' }>
 ): Response {
   const refusal: HandOverRefusal | undefined = answer.refusal;
+  // The chat's account is out: nothing was sent, and the composer offers the
+  // continue choices from the chat's usage limit (DOR-5190).
+  if (answer.reason === 'account_out') {
+    return problem(c, 'conflict', {
+      detail: refusal?.message ?? 'This chat’s account is out of usage.',
+    });
+  }
   if (refusal?.account) {
     const { projectName, accountId } = refusal.account;
     return accountNotAllowedReply(c, {

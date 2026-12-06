@@ -51,7 +51,7 @@ import { isLoopbackHostHeader } from '../lib/trusted-origins.js';
 import { SETUP_CODE_HEADER, withSetupCodeAttempt } from '../services/core/auth/setup-code.js';
 import { annotateRemoteMcpKeyList } from '../services/core/auth/remote-mcp-audit.js';
 import { confirmAuthWrite } from './better-auth-step-up.js';
-import { wifiAuthPathAllowed } from '../services/core/auth/sessions/wifi-auth-paths.js';
+import { networkAuthPathAllowed } from '../services/core/auth/sessions/network-auth-paths.js';
 
 /** Options for {@link mountBetterAuth}. */
 export interface BetterAuthOptions {
@@ -89,9 +89,9 @@ export function mountBetterAuth(app: Hono<ApiEnv>, options: BetterAuthOptions): 
       .replace(/\/{2,}/g, '/')
       .replace(/\/$/, '');
     // Over the network a device signs in with a code from this computer, never a
-    // password (`sessions/wifi-auth-paths.ts`, DOR-4744). The listener's own mark decides.
-    if (ingressOf(c.env.incoming) === 'wifi' && !wifiAuthPathAllowed(authPath)) {
-      return problem(c, 'not_from_wifi', {
+    // password (`sessions/network-auth-paths.ts`, DOR-4744). The listener's own mark decides.
+    if (ingressOf(c.env.incoming) === 'lan' && !networkAuthPathAllowed(authPath)) {
+      return problem(c, 'not_from_network', {
         detail: 'On your network, sign in with a code from the computer DorkOS runs on.',
       });
     }
@@ -170,8 +170,9 @@ function writesApiKey(path: string): boolean {
  * "this computer" (every request is remote), so its owner makes them there. A
  * browser reaching a container through its published port counts as this
  * computer, as everywhere else (`isAtThisComputer`). With
- * `DORKOS_ALLOW_INSECURE_BIND` on, that means anywhere on the network, as the
- * session gate already treats it: the container owns its network boundary.
+ * `DORKOS_ALLOW_INSECURE_BIND` on, that means anywhere on the network: the
+ * container owns its network boundary. Before the owner account exists no
+ * route makes one: a key needs the owner's session.
  *
  * @param requestClass - The classified request.
  */
@@ -267,7 +268,7 @@ function explainDroppedSignIn(
   // carries a cookie the browser already kept, so it is never the loop.
   if (!/^\/api\/auth\/sign-(in|up)\//.test(pathname)) return undefined;
   const { incoming } = c.env;
-  if (ingressOf(incoming) === 'wifi') return undefined;
+  if (ingressOf(incoming) === 'lan') return undefined;
   if (requestScheme(incoming) === 'https') return undefined;
   // The page itself says https: a proxy that forgot X-Forwarded-Proto, not a
   // plain-http browser. Never refuse a sign-in the browser would keep.

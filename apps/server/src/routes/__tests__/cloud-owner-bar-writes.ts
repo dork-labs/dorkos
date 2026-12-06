@@ -78,8 +78,8 @@ export function accountWrites({
     },
     {
       name: 'release a seat',
-      method: 'post',
-      path: '/seats/seat_1/release',
+      method: 'delete',
+      path: '/seats/seat_1/assignment',
       effect: spy(plan.releaseSeat),
       action: 'change who holds a seat',
     },

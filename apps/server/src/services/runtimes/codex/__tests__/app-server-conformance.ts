@@ -11,18 +11,25 @@
  * endpoint, and only through the relay" is observed, not assumed.
  */
 import { randomUUID } from 'node:crypto';
+import type { Db } from '@dorkos/db';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { ApprovalEvent, InterruptReceipt, StreamEvent } from '@dorkos/shared/types';
 import type { DirectoryGrant } from '@dorkos/shared/agent-runtime';
-import type { CreditsTurnObservation, CreditsTurnScenario, HandedGrants } from '@dorkos/test-utils';
+import type {
+  CreditsTurnObservation,
+  CreditsTurnScenario,
+  HandedGrants,
+  TurnPermissionFixture,
+} from '@dorkos/test-utils';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { startCreditsRelay, type CreditsRelay } from '../../../core/cloud/credits-relay.js';
+import { RuntimeRegistry } from '../../../core/runtime-registry.js';
 import type { SessionAttachmentStore } from '../../../session/attachments/index.js';
 import { CodexRuntime } from '../codex-runtime.js';
 import { CodexThreadMap } from '../thread-map.js';
 import { CodexAppServerPool } from '../app-server/process-pool.js';
 import { AppServerCodexTransport } from '../transport/app-server-transport.js';
-import { expect, vi } from 'vitest';
+import { expect, onTestFinished, vi } from 'vitest';
 import {
   driveApprovalTurn,
   driveDispositionTurn,
@@ -48,6 +55,7 @@ export interface UpstreamRequest {
 
 /** Everything one app-server runtime was wired with, for a driver to read. */
 interface Wiring {
+  db: Db;
   host: FakeAppServerHost;
   pool: CodexAppServerPool;
 }
@@ -109,10 +117,10 @@ export async function stopAppServerConformance(): Promise<void> {
 /**
  * A fresh `CodexRuntime` on the app-server transport over a fresh fake host.
  *
- * @param options - Where images go, and a stop-ack bound.
+ * @param options - Attachment storage, stop-ack bound and binary availability.
  */
 export function makeAppServerRuntime(
-  options: { attachments?: SessionAttachmentStore; stopAckMs?: number } = {}
+  options: { attachments?: SessionAttachmentStore; stopAckMs?: number; installed?: boolean } = {}
 ): CodexRuntime {
   const host = new FakeAppServerHost();
   host.home(PERSON_HOME).defaultScript = creditsAwareTurn;
@@ -130,13 +138,14 @@ export function makeAppServerRuntime(
     },
     stopAckMs: options.stopAckMs ?? 3_000,
   });
+  const db = createTestDb();
   const runtime = new CodexRuntime({
-    threadMap: new CodexThreadMap(createTestDb()),
-    resolveBinary: async () => '/opt/codex',
+    threadMap: new CodexThreadMap(db),
+    resolveBinary: async () => (options.installed === false ? null : '/opt/codex'),
     transport,
     ...(options.attachments ? { attachments: options.attachments } : {}),
   });
-  wirings.set(runtime, { host, pool });
+  wirings.set(runtime, { db, host, pool });
   return runtime;
 }
 
@@ -150,6 +159,84 @@ async function drain(gen: AsyncGenerator<StreamEvent>): Promise<StreamEvent[]> {
   const events: StreamEvent[] = [];
   for await (const event of gen) events.push(event);
   return events;
+}
+
+/** A real Codex file profile and approval policy at the fake app-server boundary. */
+interface AppServerTurnPermission {
+  permissions: unknown;
+  approvalPolicy: unknown;
+}
+
+/**
+ * Drive a saved conversation through the configured native permission profile.
+ *
+ * @param projectDir - The working directory for every turn.
+ */
+export async function appServerTurnPermissionFixture(
+  projectDir: string
+): Promise<TurnPermissionFixture<AppServerTurnPermission>> {
+  const runtime = makeAppServerRuntime();
+  const { db, host } = wiringOf(runtime);
+  onTestFinished(async () => {
+    try {
+      await stopAppServerConformance();
+    } finally {
+      db.$client.close();
+    }
+  });
+  const settings = new RuntimeRegistry();
+  settings.setDb(db);
+  runtime.setSessionSettings(settings);
+  const threadMap = new CodexThreadMap(db);
+  const sessionId = randomUUID();
+  await runtime.updateSession(sessionId, { permissionMode: 'bypassPermissions' });
+  const threadIds = new Set<string>();
+
+  return {
+    sessionId,
+    savedMode: 'bypassPermissions',
+    ordinary: { permissions: 'dorkos-files-danger-full-access', approvalPolicy: 'never' },
+    held: { permissions: 'dorkos-files-read-only', approvalPolicy: 'on-request' },
+    readSavedMode: (id) => settings.storedPermissionModeOf(id),
+    sendTurn: async (id, options) => {
+      const previous = threadMap.get(id)?.threadId;
+      const events = await drain(
+        runtime.sendMessage(id, 'conformance ping', { cwd: projectDir, ...options })
+      );
+      expect(events).toContainEqual(
+        expect.objectContaining({
+          type: 'session_status',
+          data: expect.objectContaining({ terminalReason: 'completed' }),
+        })
+      );
+      const threadId = threadMap.get(id)?.threadId;
+      if (!threadId) throw new Error('the completed turn did not bind this conversation');
+      expect(threadIds.has(threadId)).toBe(false);
+      threadIds.add(threadId);
+
+      const processes = host.home(PERSON_HOME).processes;
+      expect(processes.flatMap((process) => process.requestsOf('thread/start'))).toHaveLength(1);
+      const turns = processes.flatMap((process) => process.requestsOf('turn/start'));
+      expect(turns).toHaveLength(threadIds.size);
+      const request = turns.at(-1);
+      expect(request).toMatchObject({ threadId });
+
+      // A loaded profile is immutable. A reload must fork the previous bound
+      // thread with the new profile and carry that conversation forward.
+      const forks = processes.flatMap((process) => process.requestsOf('thread/fork'));
+      expect(forks).toHaveLength(threadIds.size - 1);
+      if (previous !== undefined) {
+        expect(forks.at(-1)).toMatchObject({
+          threadId: previous,
+          permissions: request?.permissions,
+        });
+      }
+      return {
+        events,
+        boundary: { permissions: request?.permissions, approvalPolicy: request?.approvalPolicy },
+      };
+    },
+  };
 }
 
 /**
@@ -204,7 +291,7 @@ export async function driveContextReading(
  * summarize on its own partway through (a `contextCompaction` item inside an
  * ordinary turn), then answer.
  */
-export function makeAutoCompactingAppServerRuntime(): CodexRuntime {
+function makeAutoCompactingAppServerRuntime(): CodexRuntime {
   const runtime = makeAppServerRuntime();
   wiringOf(runtime)
     .host.home(PERSON_HOME)
@@ -217,6 +304,32 @@ export function makeAutoCompactingAppServerRuntime(): CodexRuntime {
     });
   return runtime;
 }
+
+/** A normal parent turn that reports a helper's lifecycle through native item frames. */
+function appServerSubagentTurn() {
+  const runtime = makeAppServerRuntime();
+  const taskId = 'codex-conformance-helper';
+  const description = 'conformance/helper';
+  wiringOf(runtime)
+    .host.home(PERSON_HOME)
+    .nextTurn((ctx) => {
+      const helper = { type: 'subAgentActivity', agentThreadId: taskId, agentPath: description };
+      ctx.emit('item/completed', {
+        item: { ...helper, id: 'helper-start', kind: 'started' },
+      });
+      ctx.emit('item/completed', {
+        item: { ...helper, id: 'helper-completion', kind: 'completed' },
+      });
+      pongTurn(ctx);
+    });
+  return { runtime, taskId, description, parentReply: 'pong' };
+}
+
+/** Shared stream cases driven through app-server item notifications. */
+export const appServerStreamEventConformance = {
+  makeCompactingRuntime: makeAutoCompactingAppServerRuntime,
+  subagentTurn: appServerSubagentTurn,
+};
 
 /**
  * `warmSession`: one completed turn, the thread left loaded in a live process.

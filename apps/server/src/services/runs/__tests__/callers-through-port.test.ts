@@ -16,18 +16,18 @@ const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..
 const CALLERS: Record<string, string> = {
   'services/core/session-relay/relay-request-server.ts': 'this.deps.handOverTurn(',
   'services/core/session-relay/live-deps.ts': 'wiring()?.handOverTurn(',
-  'services/runtimes/claude-code/mcp-tools/session-tools.ts': 'startSpinOffTurn,',
-  'services/session/chat-messages/startup/spin-off-startup.ts': 'await handOver(input',
+  'services/conversations/chat-messages/spin-off/session-tools.ts': 'await startSpinOffTurn(',
+  'services/conversations/chat-messages/startup/spin-off-startup.ts': 'await handOver(input',
   // Chat messages (T6b): sent, and those an earlier version held for a slot.
-  'services/session/chat-messages/sending/chat-turn-hand-over.ts': 'turns?.handOver(',
-  'services/session/chat-messages/chat-held-adoption.ts': 'port.start(',
+  'services/conversations/chat-messages/sending/chat-turn-hand-over.ts': 'turns?.handOver(',
+  'services/conversations/chat-messages/chat-held-adoption.ts': 'port.start(',
 };
 
 /**
  * Chat messaging still follows the dispatcher's lifecycle to keep its receipts
  * current, so its service is held to every bypass but that one: it starts no turn itself.
  */
-const CHAT_SERVICE = 'services/session/chat-messages/chat-message-service.ts';
+const CHAT_SERVICE = 'services/conversations/chat-messages/chat-message-service.ts';
 
 /** What starting a turn any other way looks like. */
 const BYPASSES = [

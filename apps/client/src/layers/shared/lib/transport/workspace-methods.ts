@@ -11,7 +11,6 @@
 import type { Workspace, WorktreeScanResult } from '@dorkos/shared/workspace';
 import { createTransportApiClient } from './api-client';
 import { LIST_PAGE_LIMIT, readAllPages } from '../read-all-pages';
-import { fetchJSON, buildQueryString } from './http-client';
 
 /** Create the workspace methods bound to a base URL. */
 export function createWorkspaceMethods(baseUrl: string) {
@@ -29,12 +28,10 @@ export function createWorkspaceMethods(baseUrl: string) {
       return { root: first.root, worktrees: rows, warnings: first.warnings };
     },
 
-    // Stays hand-written: `GET /api/workspaces/resolve` has no operationId (DOR-5473).
-    resolveWorkspace(absPath: string): Promise<Workspace | null> {
-      const qs = buildQueryString({ path: absPath });
-      return fetchJSON<{ workspace: Workspace | null }>(baseUrl, `/workspaces/resolve${qs}`).then(
-        (r) => r.workspace
-      );
+    // The document reads `owner` as optional (it has a default); the cast keeps today's type.
+    async resolveWorkspace(absPath: string): Promise<Workspace | null> {
+      const answer = await api.call('workspaces.getLookup', { query: { path: absPath } });
+      return answer.workspace as Workspace | null;
     },
   };
 }

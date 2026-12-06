@@ -70,12 +70,12 @@ export const RuntimeTypeSchema = z
   .regex(/^[a-z0-9][a-z0-9-]*$/);
 
 /** A folder on the computer, as the computer names it. */
-const ComputerPathSchema = z.string().min(1).max(1_024);
+export const ComputerPathSchema = z.string().min(1).max(1_024);
 
 /**
- * What a computer reports under `computer.status.runs` (§5.9). Today only
- * `bootId` and `runtimes` have sources; each other list stays empty until the
- * step that builds its source (W8, W11, W14, W15).
+ * What a computer reports under `computer.status.runs` (§5.9). Today
+ * `bootId`, `runtimes` and `facts` (W11) have sources; each other list stays
+ * empty until the step that builds its source (W14, W15).
  */
 export const ComputerStatusRunsSchema = z
   .strictObject({

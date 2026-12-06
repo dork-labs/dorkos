@@ -22,16 +22,16 @@ import { watchNotStarted } from '../../../../session/launch/turn-not-started.js'
 import {
   ChatReportBack,
   type ChatReportBackDeps,
-} from '../../../../session/chat-messages/chat-report-back.js';
+} from '../../../../conversations/chat-messages/chat-report-back.js';
 import {
   getSpinOffStartup,
   SPIN_OFF_START_TIMEOUT_MS,
-} from '../../../../session/chat-messages/startup/spin-off-startup.js';
-import { wireSpinOffStartup } from '../../../../session/chat-messages/startup/wire-spin-off-startup.js';
+} from '../../../../conversations/chat-messages/startup/spin-off-startup.js';
+import { wireSpinOffStartup } from '../../../../conversations/chat-messages/startup/wire-spin-off-startup.js';
 import {
   setChatMessageService,
   setRoomSeatReports,
-} from '../../../../session/chat-messages/chat-message-current.js';
+} from '../../../../conversations/chat-messages/chat-message-current.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -105,7 +105,7 @@ vi.mock('../../../../../lib/boundary.js', () => ({
     return p;
   }),
 }));
-vi.mock('../../../../core/usage-reporter.js', () => ({ reportUsageEvent: vi.fn() }));
+vi.mock('../../../../telemetry/reporters/usage-reporter.js', () => ({ reportUsageEvent: vi.fn() }));
 vi.mock('../../../../workspace/room-session-place.js', () => ({
   resolveSessionCwdWithRoom: vi.fn(async (opts: { cwd?: string }) => ({
     rung: 'explicit',
@@ -123,8 +123,8 @@ vi.mock('../../../../session/projector-persistence.js', async (importOriginal) =
   ...(await importOriginal<object>()),
   persistenceModeFor: vi.fn(() => 'none'),
 }));
-vi.mock('../../../../observability/dispatch-buffers.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../../observability/dispatch-buffers.js')>()),
+vi.mock('../../../../telemetry/dispatch-buffers.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../../telemetry/dispatch-buffers.js')>()),
   recordDispatchStart: vi.fn(),
   recordDispatchEnd: vi.fn(),
 }));
@@ -133,8 +133,8 @@ vi.mock('../../../../observability/dispatch-buffers.js', async (importOriginal) 
 const startFacts = vi.hoisted(() => ({
   value: { personSetStop: null as string | null, fullUnnamedAllowed: true },
 }));
-vi.mock('../session-start-facts.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../session-start-facts.js')>()),
+vi.mock('../../../../conversations/chat-messages/spin-off/facts.js', async (read) => ({
+  ...(await read<typeof import('../../../../conversations/chat-messages/spin-off/facts.js')>()),
   startLevelFacts: async () => startFacts.value,
 }));
 vi.mock('../../../../session/message-dispatcher.js', () => ({
@@ -195,14 +195,14 @@ import {
 } from '../../../../session/origin/session-started-by-store.js';
 import { StartWorkService, setStartWorkService } from '../../../../extensions/start-work.js';
 import { queuedChatCaller } from '../../../../work-queue/work-queue-wiring.js';
-import { WorkClaimService } from '../../../../session/claims/work-claim-service.js';
-import { setWorkClaims } from '../../../../session/claims/work-claim-current.js';
+import { WorkClaimService } from '../../../../conversations/claims/work-claim-service.js';
+import { setWorkClaims } from '../../../../conversations/claims/work-claim-current.js';
 import {
   initSessionVisibility,
   resetSessionVisibility,
-} from '../../../../audit/session-visibility.js';
+} from '../../../../record/audit/session-visibility.js';
 import { SessionStore } from '../../sessions/session-store.js';
-import { UNKNOWN_CALLER_MESSAGE, createSessionStartHandler } from '../session-tools.js';
+import { createSessionStartHandler } from '../../../../../startup/agent-tool-reach/session-start.js';
 import { installSpinOffPort } from './session-tools-port.fixture.js';
 import { externalStart, inSessionStart } from './session-start-capability.fixture.js';
 import { registerClaudeCodeFacts } from '../../../../../startup/register-claude-code-facts.js';
@@ -456,16 +456,15 @@ describe('session_start', () => {
     });
 
     it('a caller with no agent identity', async () => {
-      const noCaller = createSessionStartHandler(makeDeps(), () => undefined);
-      expect(await expectRefused(BASE, noCaller)).toMatchObject({
-        error: UNKNOWN_CALLER_MESSAGE,
-        code: 'UNKNOWN_CALLER',
-      });
-      // The external server with no agent token passes a resolver that names nobody,
-      // and a handler built with none at all refuses the same way.
-      expect(await expectRefused(BASE, createSessionStartHandler(makeDeps()))).toMatchObject({
-        code: 'UNKNOWN_CALLER',
-      });
+      // An external server with no agent token names nobody. An absent resolver refuses too.
+      for (const resolver of [() => undefined, undefined]) {
+        const handler = createSessionStartHandler(makeDeps(), resolver);
+        expect(await expectRefused(BASE, handler)).toMatchObject({
+          error:
+            'Only a registered agent can start a session, and DorkOS could not tell which agent is asking.',
+          code: 'UNKNOWN_CALLER',
+        });
+      }
     });
 
     it('a caller Mesh has not registered', async () => {
@@ -768,12 +767,12 @@ describe('session_start', () => {
   it('writes the granted mode on the settings row with the model and effort, before the send', async () => {
     await asScout()({ ...BASE, permissionMode: 'plan', model: 'claude-opus', effort: 'high' });
     const save = vi.mocked(runtimeRegistry.saveSessionSettings);
-    const [sessionId, settings] = save.mock.calls[0]!;
+    const [sessionId, settings, birth] = save.mock.calls[0]!;
+    expect(birth).toMatchObject({ kind: 'chat-start', sessionId });
     expect(settings).toEqual({ permissionMode: 'plan', model: 'claude-opus', effort: 'high' });
-    expect(vi.mocked(dispatchMessage).mock.calls[0]![0].sessionId).toBe(sessionId);
-    expect(save.mock.invocationCallOrder[0]).toBeLessThan(
-      vi.mocked(dispatchMessage).mock.invocationCallOrder[0]!
-    );
+    const dispatched = vi.mocked(dispatchMessage).mock;
+    expect(dispatched.calls[0]![0].sessionId).toBe(sessionId);
+    expect(save.mock.invocationCallOrder[0]).toBeLessThan(dispatched.invocationCallOrder[0]!);
     // Only the row: no runtime is handed an in-memory session for the new id.
     expect(claude.updateSession).not.toHaveBeenCalled();
   });

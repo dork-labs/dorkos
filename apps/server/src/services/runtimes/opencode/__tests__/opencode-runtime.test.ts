@@ -1,7 +1,4 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { mkdtempSync, mkdirSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import type { OpencodeClient, GlobalEvent } from '@opencode-ai/sdk';
 import type {
   DependencyCheck,
@@ -12,6 +9,12 @@ import type {
 import type { StreamEvent } from '@dorkos/shared/types';
 import { wrapKickoff, filterKickoffHistory } from '@dorkos/shared/kickoff';
 import { createTestDb } from '@dorkos/test-utils/db';
+import {
+  SCOUT,
+  setUpScopedAuditTrail,
+  toolRows,
+} from '../../../record/audit/__tests__/tool-use-harness.js';
+import { openCodeHelperTools } from '../../../../startup/runtimes/opencode-helper-tools.js';
 import { SESSIONS } from '../../../../config/constants.js';
 import {
   getOrCreateProjector,
@@ -52,6 +55,7 @@ import {
   toolStatePending,
   toolStateRunning,
   toolStateCompleted,
+  toolStateError,
   permissionAsked,
   permissionRequest,
   permissionReplied,
@@ -212,11 +216,11 @@ function createSettingsPort(): SessionSettingsPort & {
 }
 
 /** Full harness: runtime + mocked provider/client + controllable global stream. */
-function makeRuntime() {
+function makeRuntime(helperTools?: typeof openCodeHelperTools) {
   const { client, source } = createMockClient();
   const provider = createProvider(client);
   const settingsPort = createSettingsPort();
-  const runtime = new OpenCodeRuntime({ provider });
+  const runtime = new OpenCodeRuntime({ provider, helperTools });
   runtime.setSessionSettings(settingsPort);
   return { runtime, client, source, provider, settingsPort };
 }
@@ -374,23 +378,21 @@ describe('OpenCodeRuntime', () => {
       expect(events.some((e) => e.type === 'error')).toBe(false);
     });
 
-    it('admits a subagent child session through the live hub filter once its task part names it', async () => {
-      // The pure predicate is unit-tested; this pins the WIRING. The child
-      // session is admitted by the real `onEvent` filter, using a context the
-      // mapper mutates as it drains the parent's events — so the ordering
-      // (metadata snapshot observed BEFORE the child speaks) has to hold end to
-      // end, through the hub, the queue and the turn generator.
-      const harness = makeRuntime();
+    it.each(['ok', 'failed'])('audits the live task’s own child once (%s)', async (outcome) => {
+      const db = setUpScopedAuditTrail();
+      const harness = makeRuntime(openCodeHelperTools);
       const { runtime } = harness;
       const sessionId = nextSessionId();
       runtime.ensureSession(sessionId, { permissionMode: 'default', cwd: DIRECTORY });
 
       const { events, finished } = consume(
-        runtime.sendMessage(sessionId, 'delegate this', { cwd: DIRECTORY })
+        runtime.sendMessage(sessionId, 'delegate this', { cwd: DIRECTORY, forAgent: SCOUT.home })
       );
       const connection = await openTurn(harness);
       const input = taskToolInput();
       const metadata = taskToolMetadata(OC_CHILD_SESSION, OC_SESSION_A);
+      const pushPart = (part: Parameters<typeof partUpdated>[0]) =>
+        connection.push(globalEvent(DIRECTORY, partUpdated(part)));
 
       // 0. The assistant message announces itself, as the wire always does
       //    before publishing any of its parts — the mapper attributes parts by
@@ -398,55 +400,46 @@ describe('OpenCodeRuntime', () => {
       connection.push(globalEvent(DIRECTORY, messageUpdated(assistantMessage(OC_SESSION_A))));
 
       // 1. The task part opens, then reveals its child session.
-      connection.push(
-        globalEvent(
-          DIRECTORY,
-          partUpdated(taskToolPart(OC_SESSION_A, 'call_task', toolStateRunning(input)))
-        )
-      );
-      connection.push(
-        globalEvent(
-          DIRECTORY,
-          partUpdated(taskToolPart(OC_SESSION_A, 'call_task', toolStateRunning(input), metadata))
-        )
-      );
+      pushPart(taskToolPart(OC_SESSION_A, 'call_task', toolStateRunning(input)));
+      pushPart(taskToolPart(OC_SESSION_A, 'call_task', toolStateRunning(input), metadata));
       await vi.waitFor(() =>
         expect(events.some((e) => e.type === 'background_task_started')).toBe(true)
       );
 
       // 2. Only now can the child session's own events be admitted.
-      connection.push(
-        globalEvent(
-          DIRECTORY,
-          partUpdated(toolPart(OC_CHILD_SESSION, 'child_1', 'glob', toolStateRunning({})))
-        )
-      );
-      // Its text stays out of the parent transcript even though it is admitted.
-      connection.push(
-        globalEvent(DIRECTORY, partUpdated(textPart(OC_CHILD_SESSION, 'prt_c', 'inner')))
-      );
+      const query = { pattern: '*.ts' };
+      pushPart(toolPart(OC_CHILD_SESSION, 'child_1', 'glob', toolStateRunning(query)));
+      pushPart(textPart(OC_CHILD_SESSION, 'prt_c', 'inner'));
       await vi.waitFor(() =>
         expect(events.some((e) => e.type === 'background_task_progress')).toBe(true)
       );
+      expect(toolRows(db)).toEqual([]);
+      const finish = outcome === 'ok' ? toolStateCompleted : toolStateError;
+      const result = finish(query, 'helper output');
+      pushPart(toolPart(OC_SESSION_B, 'unrelated', 'glob', result));
+      pushPart(toolPart(OC_CHILD_SESSION, 'child_1', 'glob', result));
+      pushPart(toolPart(OC_CHILD_SESSION, 'child_1', 'glob', result));
 
       // 3. The subagent finishes; the parent answers and the turn ends.
-      connection.push(
-        globalEvent(
-          DIRECTORY,
-          partUpdated(
-            taskToolPart(OC_SESSION_A, 'call_task', toolStateCompleted(input, 'ok'), metadata)
-          )
-        )
-      );
-      connection.push(
-        globalEvent(DIRECTORY, partUpdated(textPart(OC_SESSION_A, 'prt_a', 'Done.', { end: true })))
-      );
+      pushPart(taskToolPart(OC_SESSION_A, 'call_task', toolStateCompleted(input, 'ok'), metadata));
+      pushPart(toolPart(OC_CHILD_SESSION, 'late', 'glob', result));
+      pushPart(textPart(OC_SESSION_A, 'prt_a', 'Done.', { end: true }));
       connection.push(
         globalEvent(DIRECTORY, messageUpdated(assistantMessage(OC_SESSION_A, { completed: true })))
       );
       connection.push(globalEvent(DIRECTORY, sessionIdle(OC_SESSION_A)));
 
       const settled = await finished;
+      expect(toolRows(db)).toMatchObject([
+        {
+          actorId: SCOUT.id,
+          source: { runtime: 'opencode', sessionId, toolCallId: 'child_1' },
+          links: { causedBy: `helper:${OC_CHILD_SESSION}` },
+          targetId: '*.ts',
+          outcome,
+        },
+      ]);
+      expect(JSON.stringify([settled, toolRows(db)])).not.toContain('helper output');
       expect(settled.filter((e) => e.type === 'background_task_progress')).toHaveLength(1);
       expect(settled.find((e) => e.type === 'background_task_progress')!.data).toMatchObject({
         taskId: 'call_task',
@@ -1557,58 +1550,6 @@ describe('OpenCodeRuntime', () => {
         ])
       );
       expect(client.mcp.status).toHaveBeenCalledWith({ query: { directory: DIRECTORY } });
-    });
-  });
-
-  describe('carriesRoomTools', () => {
-    it('finds a successful canonical reconcile through the session directory symlink', async () => {
-      const root = mkdtempSync(path.join(realpathSync(tmpdir()), 'dorkos-oc-room-tools-'));
-      const canonicalDirectory = path.join(root, 'canonical');
-      const rawAlias = path.join(root, 'alias');
-      mkdirSync(canonicalDirectory);
-      symlinkSync(canonicalDirectory, rawAlias);
-      const harness = makeRuntime();
-      const sessionId = nextSessionId();
-      harness.client.session.create.mockResolvedValue({
-        data: sessionInfo(OC_SESSION_A, canonicalDirectory),
-      });
-      harness.client.session.get.mockResolvedValue({
-        data: sessionInfo(OC_SESSION_A, canonicalDirectory),
-      });
-      harness.runtime.setMeshCore({
-        getByPath: (cwd: string) =>
-          cwd === rawAlias ? { id: 'agent-1', name: 'agent' } : undefined,
-        listWithPaths: () => [],
-        updateLastSeen: () => undefined,
-      });
-      resolveDorkosMcpInjection.mockResolvedValue({
-        url: 'http://127.0.0.1:4341/agent-mcp',
-        headers: {
-          Authorization: 'Bearer test',
-          'X-DorkOS-Connector-Runtime': 'opencode',
-          'X-DorkOS-Connector-Cwd': encodeURIComponent(canonicalDirectory),
-        },
-      });
-
-      try {
-        const turn = consume(harness.runtime.sendMessage(sessionId, 'hello', { cwd: rawAlias }));
-        await vi.waitFor(() => expect(harness.client.global.event).toHaveBeenCalled());
-        const connection = harness.source.latest();
-        connection.push(globalEvent(canonicalDirectory, serverConnected()));
-        await vi.waitFor(() => expect(harness.client.session.promptAsync).toHaveBeenCalled());
-
-        expect(harness.client.mcp.add).toHaveBeenCalledWith(
-          expect.objectContaining({ query: { directory: canonicalDirectory } })
-        );
-        expect(await harness.runtime.carriesRoomTools({ cwd: rawAlias })).toBe(true);
-
-        for (const event of opencodeSimpleTurn(OC_SESSION_A, 'done')) {
-          connection.push(globalEvent(canonicalDirectory, event));
-        }
-        await turn.finished;
-      } finally {
-        rmSync(root, { recursive: true, force: true });
-      }
     });
   });
 

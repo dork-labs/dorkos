@@ -55,7 +55,7 @@ vi.mock('../../../../core/usage/account-eligibility.js', async (importOriginal) 
     cwd === '/work/project' ? { root: '/work/project', name: 'project' } : null
   ),
 }));
-vi.mock('../../../../core/usage-reporter.js', () => ({ reportUsageEvent: vi.fn() }));
+vi.mock('../../../../telemetry/reporters/usage-reporter.js', () => ({ reportUsageEvent: vi.fn() }));
 vi.mock('../../../../workspace/room-session-place.js', () => ({
   resolveSessionCwdWithRoom: vi.fn(async (opts: { cwd?: string }) => ({
     rung: 'explicit',
@@ -69,7 +69,7 @@ vi.mock('../../../../session/session-state-projector.js', () => ({
 vi.mock('../../../../session/projector-persistence.js', () => ({
   persistenceModeFor: vi.fn(() => 'none'),
 }));
-vi.mock('../../../../observability/dispatch-buffers.js', () => ({
+vi.mock('../../../../telemetry/dispatch-buffers.js', () => ({
   recordDispatchStart: vi.fn(),
   recordDispatchEnd: vi.fn(),
 }));
@@ -99,7 +99,7 @@ import {
 } from '../../../../core/agent-identity/__tests__/agent-home-fixture.js';
 import { checkClaudeLaunchAccount } from '../../launch-account-check.js';
 import type { AgentToolDeps } from '../../../../core/agent-tool-kit/agent-tool-kit.js';
-import { createSessionStartHandler } from '../session-tools.js';
+import { createSessionStartHandler } from '../../../../../startup/agent-tool-reach/session-start.js';
 import { installSpinOffPort } from './session-tools-port.fixture.js';
 import { registerClaudeCodeFacts } from '../../../../../startup/register-claude-code-facts.js';
 

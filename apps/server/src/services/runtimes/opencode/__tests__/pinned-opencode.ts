@@ -14,8 +14,8 @@
  *
  * The version is the one DorkOS provisions for people (`OPENCODE_PACKAGE_VERSION`
  * in `providers/provision.ts`), so the tests run what ships. Updating OpenCode:
- * bump that constant, `@opencode-ai/sdk` and both platform packages in
- * `packages/test-utils/package.json` together, then record each `bin/opencode` SHA-256
+ * bump that constant, `@opencode-ai/sdk` and the platform packages in
+ * `packages/test-utils/package.json` together, then record each native executable’s SHA-256
  * below (`shasum -a 256` on the file from `npm pack opencode-<platform>@<version>`).
  *
  * @module services/runtimes/opencode/__tests__/pinned-opencode
@@ -27,13 +27,31 @@ import path from 'node:path';
 import { resolveOpenCodePlatformManifest } from '@dorkos/test-utils/opencode-binary';
 import { OPENCODE_PACKAGE_VERSION } from '../providers/provision.js';
 
-/** The pinned version, and the SHA-256 of `bin/opencode` for each platform it runs on. */
+/** The pinned version, and the digests of the executable and layout fixtures. */
 export const OPENCODE_PIN = {
   version: OPENCODE_PACKAGE_VERSION,
   sha256: {
     'darwin-arm64': '6d3e6458fce4b649edf974c19959d5dbfe1e7f255a503dcfc01215b24ad3ea5b',
     'linux-x64': '179ca421d61eefeadfa0c50e084a6e79c1623734732f0f4593f81ccfd3ab7ee9',
   } as Record<string, string>,
+  // Hashes for inspecting the Windows installation layout without starting the runtime.
+  windowsLayout: [
+    {
+      key: 'windows-arm64',
+      arch: 'arm64',
+      sha256: '1940b4e543a0969ebf5c476d1af6c72fad3598245ed0b47f4d20a98a2bfd8e01',
+    },
+    {
+      key: 'windows-x64',
+      arch: 'x64',
+      sha256: '81bb8ddc61554dd8328fd1b69ef2411b54037c32838f8009b1066894696722e3',
+    },
+    {
+      key: 'windows-x64-baseline',
+      arch: 'x64',
+      sha256: 'cab0c9a8480f71fbb7cbc88ad91057712ecb500ab41fb9c01dd586cb9d8ea375',
+    },
+  ],
 } as const;
 
 /**

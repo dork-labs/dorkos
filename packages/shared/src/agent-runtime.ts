@@ -26,6 +26,7 @@ import type { SessionSnapshot, SessionEvent, SessionListEvent } from './session-
 import type { RuntimeCommandIntentId } from './command-intents.js';
 import type { InterruptReceipt } from './types.js';
 import type { SessionCapacity } from './running-chats.js';
+import type { PackageCommandAttachment, PackageCommandRetryInput } from './schemas.js';
 
 /**
  * The message-delivery vocabulary of the runtime contract, re-exported here so
@@ -328,31 +329,31 @@ export interface ManagedMcpServerResolver {
   onChange?(listener: () => void): void;
 }
 
+interface CapturedSessionModel {
+  readonly model: string | null;
+  /** Recheck the captured Claude credits owner at SDK input without a write. */
+  isCurrent?(): boolean;
+  replaceIfCurrent(model: string): boolean;
+  /** Commit an owned attempt. Only its attributed reply can use the returned callback. */
+  attempt?(): (() => void) | undefined;
+}
+
 /**
- * Narrow port for durable per-session settings. The API core layer implements
- * this (over the `session_metadata` table) and injects it into runtimes via
- * {@link AgentRuntime.setSessionSettings}; runtimes never touch the DB directly.
- * Mirrors {@link AgentRegistryPort}/{@link RelayPort}. See ADR-0260.
+ * Core injects durable session settings via {@link AgentRuntime.setSessionSettings}.
+ * Runtimes never touch the database directly (ADR-0260).
  */
 export interface SessionSettingsPort {
   /** Read a session's persisted settings, or null when no row exists. */
   getSessionSettings(sessionId: string): Promise<SessionSettings | null>;
-  /**
-   * Persist (UPSERT) the provided settings fields for a session.
-   *
-   * Settings only: this write stores what the person chose and asserts nothing
-   * about the session itself. A session whose first message has not been sent
-   * has no runtime yet, and a settings change is not what decides one — the
-   * first turn is (ADR-0255, DOR-812).
-   */
+  /** Upsert supplied settings. The first turn decides the runtime (ADR-0255, DOR-812). */
   saveSessionSettings(sessionId: string, settings: SessionSettings): Promise<void>;
-  /** Capture an existing Codex/unbound row for a later model-only conditional save. */
-  captureCodexModel?(sessionId: string):
-    | {
-        readonly model: string | null;
-        replaceIfCurrent(model: string): boolean;
-      }
-    | undefined;
+  /** Capture a bound choice. OpenCode also supports replacement before binding. */
+  captureRuntimeModel?(
+    sessionId: string,
+    runtime: 'opencode' | 'claude-code'
+  ): CapturedSessionModel | undefined;
+  /** Capture an existing Codex/unbound row for an owned model replacement and first response. */
+  captureCodexModel?(sessionId: string): CapturedSessionModel | undefined;
   /**
    * Move a session's stored settings to a new id, so they stay under exactly
    * one key. A runtime calls this the moment it rebinds a session to a new
@@ -1143,14 +1144,15 @@ export interface PackageCommandInvocation {
   reference: string;
   name: string;
   arguments: string;
+  /** Original words of an explicit picker selection, before runtime context is added. */
+  selectedInput?: string;
+  /** Workspace uploads verified for the original selected input. */
+  attachments?: PackageCommandAttachment[];
+  /** Retire the queue row immediately before the exact selected request goes on the wire. */
+  beforeNativeDispatch?(): void;
 }
 
-/**
- * Thrown by a runtime's turn when the installed command it was handed cannot
- * run: the runtime cannot carry one here, or the verified install changed
- * since it was chosen (DOR-4440). The launch path turns it into the chat's
- * "isn't available" line; the words are never sent as plain text.
- */
+/** Refuse the exact installed command without sending its words as text (DOR-4440). */
 export class PackageCommandUnavailableError extends Error {
   /** Say which command could not run. */
   constructor() {
@@ -1578,6 +1580,12 @@ export interface SessionUpdateResult {
 export interface AgentRuntime {
   /** Present only when this runtime can carry an installed command through its normal turn. */
   resolvePackageCommand?(cwd: string | undefined, name: string): Promise<string | undefined>;
+  /** Read an explicit command's original input for an exact, accepted native user message. */
+  readAcceptedCommandInput?(
+    cwd: string,
+    sessionId: string,
+    messageId: string
+  ): Promise<PackageCommandRetryInput | undefined>;
 
   /** Runtime type identifier, e.g. 'claude-code' */
   readonly type: string;
@@ -2129,28 +2137,6 @@ export interface AgentRuntime {
    */
   holdsBackgroundWork?(sessionId: string): boolean;
 
-  /**
-   * Subscribe to "a turn somebody dispatched has opened on this session" — a
-   * person's message, a room turn, a scheduled run or a relay message alike
-   * (DOR-2717).
-   *
-   * The companion to {@link holdsBackgroundWork}. A caller that kept listening
-   * for the agent's later turns after its own turn ended has to stop the moment
-   * anyone else gives the session new work: from then on a turn the agent starts
-   * on its own may be answering that work instead, and its words must not reach
-   * a caller who never asked for them.
-   *
-   * Optional, and owed by exactly the runtimes that implement
-   * {@link holdsBackgroundWork}. Any number of listeners may subscribe, each
-   * unsubscribing only itself; a throw from one must neither reach the runtime's
-   * own dispatch nor keep the others from hearing.
-   *
-   * @param listener - Told which session took a dispatched turn, in any id it
-   *   answers to
-   * @returns Unsubscribes the listener
-   */
-  onDispatchedTurn?(listener: (sessionId: string) => void): () => void;
-
   // --- Session queries (storage) ---
 
   /** List all sessions for a project directory. */
@@ -2344,7 +2330,7 @@ export interface AgentRuntime {
    * resolved one.
    *
    * Both spellings of absence mean the same thing to every consumer: *do not
-   * distinguish*. The sign-in watch (`services/observability/runtime-signin-watch.ts`)
+   * distinguish*. The sign-in watch (`services/telemetry/runtime-signin-watch.ts`)
    * is the consumer this exists for, and it degrades by falling back to
    * per-runtime behavior — never by refusing to notice a dead credential.
    *

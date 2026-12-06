@@ -36,22 +36,28 @@ import {
   canonicalChatId,
   emitChatActivity,
   wireChatMessaging,
-} from '../../services/session/chat-messages/chat-message-wiring.js';
-import { backgroundEndingWriter } from '../../services/session/chat-messages/stops/background-stop-record.js';
+} from '../../services/conversations/chat-messages/chat-message-wiring.js';
+import { backgroundEndingWriter } from '../../services/conversations/chat-messages/stops/background-stop-record.js';
 import { backgroundEndingReport } from '../../services/session/turn-cutoff/background-ended.js';
 import { connectBackgroundEndingReporter } from '../../services/runtimes/shared/background/background-endings.js';
-import { setSpinOffTurnPort } from '../../services/session/chat-messages/startup/spin-off-startup.js';
-import { handOverTurn, turnPort } from '../../services/runs/index.js';
-import { ChatMessageStore } from '../../services/session/chat-messages/chat-message-store.js';
+import { setSpinOffTurnPort } from '../../services/conversations/chat-messages/startup/spin-off-startup.js';
+import { getRunRecord, handOverTurn, turnPort, wakeChat } from '../../services/runs/index.js';
+import { localTodoStarts } from '../computers/todo-starts.js';
+import { continuedRoomRunIsCurrent } from '../../services/runs/effects/move-waiting-run.js';
+import { ChatMessageStore } from '../../services/conversations/chat-messages/chat-message-store.js';
 import { wireChatRowsPort } from '../space-views.js';
 import { wireTodos } from '../../services/todos/todo-wiring.js';
-import { wakeChat } from '../../services/runs/index.js';
+import { wakeAccountWaits } from '../../services/runs/account-wake.js';
+import {
+  chatlessCallerStop,
+  createSessionStartHandler,
+} from '../agent-tool-reach/session-start.js';
 import { wireWorkQueue } from '../../services/work-queue/work-queue-wiring.js';
-import { wireWorkClaims } from '../../services/session/claims/work-claim-wiring.js';
-import { wireProgramClaims } from '../../services/session/claims/program-claim-wiring.js';
+import { wireWorkClaims } from '../../services/conversations/claims/work-claim-wiring.js';
+import { wireProgramClaims } from '../../services/conversations/claims/program-claim-wiring.js';
 import { liveProgramIds } from '../../services/core/auth/programs/program-store.js';
 import { onProgramKeyVerified } from '../../services/core/auth/session-gate.js';
-import { recordAudit } from '../../services/audit/audit-trail.js';
+import { recordAudit } from '../../services/record/audit/audit-trail.js';
 import {
   setOnEveryAgentEnded,
   createEveryAgentEndedRecorder,
@@ -87,6 +93,7 @@ import {
 } from '../../services/notifications/escalation-service.js';
 import { NOTIFICATION_PREFS_DEFAULTS } from '@dorkos/shared/config-schema';
 import { watchSessionLifecycle } from '../../services/notifications/emitters/session-lifecycle.js';
+import { withSessionLimitStore } from '../../services/session/fleet/session-limit-store.js';
 import {
   startLimitPlanning,
   installContinueService,
@@ -97,7 +104,7 @@ import {
   recheckSigninByProbe,
 } from '../../services/runtimes/claude-code/accounts/account-probe.js';
 import { startSigninCredentialWatch } from '../../services/runtimes/claude-code/accounts/signin-credential-watch.js';
-import { setSigninRecheck } from '../../services/observability/index.js';
+import { setSigninRecheck } from '../../services/telemetry/index.js';
 import { watchAskResolution } from '../../services/notifications/emitters/ask-resolution.js';
 import { watchRuntimeSigninFailures } from '../../services/notifications/emitters/runtime-signin.js';
 import { watchAccountSigninReviews } from '../../services/notifications/emitters/account-signin-review.js';
@@ -110,6 +117,13 @@ import {
   setDeclaredReaders,
 } from '../../services/core/turn-power/declared-readers.js';
 import { continueOnAccount } from '../../services/session/fleet/continue-on-runtime.js';
+import { getChatLinkStore } from '../../services/session/fleet/chat-link-store.js';
+import { followMovedChat } from '../../services/session/turn-port/follow-moved-chat.js';
+import { recordChatAccountOut } from '../../services/session/turn-port/chat-account-out.js';
+import { outAccountOf } from '../accounts/out-account.js';
+import { describeSessionFor } from '../../services/extensions/agent-send/agent-send-defaults.js';
+import { isChatSendable } from '../../services/conversations/chat-messages/chat-target.js';
+import { localExtensionDestination } from '../computers/extension-starts.js';
 import type { OpenConfigAndDatabaseResult } from './config-and-database.js';
 import { requireOutboxLeases, type WireCoreStoresResult } from './core-stores.js';
 import type { ClaimDataDirectoryResult } from './data-directory.js';
@@ -132,6 +146,7 @@ export interface WireSessionServicesInput {
  */
 export async function wireSessionServices(refs: ServerRefs, built: WireSessionServicesInput) {
   const { db, activityService, dorkHome } = built;
+  const { todoLaunch, reserveChat } = localTodoStarts(db) ?? {};
   // Report-back carries out outbox rows: only under the run record's leases (DOR-5217).
   requireOutboxLeases('report-back');
   // Who started a chat that no person typed into, and the seam that starts
@@ -153,18 +168,20 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
       taskStore: () => refs.taskStore,
     })
   );
-  // The computer face of the turn port (spec `turns-survive-restarts` §3.1):
-  // the one way a run the space face saved reaches this Mac's dispatcher.
   setComputerTurnPort(
     createComputerTurnPort({
+      extensionStart: localExtensionDestination(db),
       meshCore: () => refs.meshCore,
       roomSessionPlace: () => refs.roomSessionPlacePort,
+      todoLaunch,
       // A room's turn launches on its own path (T10): the registry and the runtime ladder.
       roomLaunch: {
         runtimes: runtimeRegistry,
         runtimeTypeOf: resolveTurnRuntimeType,
         // Read at call time: the room's binding port is wired later in boot.
         pendingSeatBirth: (sessionId) => refs.roomSessionPlacePort?.pendingSeatBirth?.(sessionId),
+        continuedRoomRunIsCurrent: (tx, request) =>
+          continuedRoomRunIsCurrent(tx, getRunRecord()?.store, request),
       },
       // The runtime a chat is bound to, never a default: a protected start's binding (T11b).
       boundRuntimeOf: (sessionId) =>
@@ -175,6 +192,15 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
       billsPerToken: () => predictLaunchBillsPerToken(),
       // An agent's chat whose account is out goes on in a new chat (DOR-5190, `continue`).
       continueChat: ({ sessionId, why, resetsAt }) => continueOnAccount(sessionId, why, resetsAt),
+      // A run sent to a chat that already moved runs where the move went, bounded.
+      followChat: (request) =>
+        followMovedChat(request, {
+          links: getChatLinkStore,
+          describe: describeSessionFor(() => refs.roomSessionPlacePort),
+          isChatSendable,
+        }),
+      // A person's chat whose account is out gets the composer's continue choices.
+      chatAccountOut: (request) => recordChatAccountOut(request, outAccountOf),
       // "Stop all background work" reaches the chat's own runtime (DOR-3844).
       runtimeOf: (sessionId) => runtimeRegistry.resolveForSession(sessionId),
     })
@@ -227,13 +253,11 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
   setSpinOffTurnPort({ handOver: handOverTurn, port: turnPort });
   // What agents promised (spec `heartbeats` §12). The due timers are rebuilt
   // from the table here, so a restart loses no wake and no missed mark.
-  const todoPromises = (refs.todoWiring = wireTodos({
-    db,
-    meshCore: () => refs.meshCore,
-    wake: (request) => wakeChat(request),
-  }));
+  const meshCore = () => refs.meshCore;
+  const todoPromises = (refs.todoWiring = wireTodos({ db, meshCore, wake: wakeChat, reserveChat }));
   // An agent's next queued item starts on its own when a slot frees (DOR-3462).
   const workQueue = (refs.workQueueWiring = wireWorkQueue({
+    sessionStart: { chatlessCallerStop, createSessionStartHandler },
     db,
     dorkHome,
     activityService,
@@ -279,6 +303,10 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
   const personSetPermissions = new PersonSetPermissions({
     file: path.join(dorkHome, 'permissions', 'person-set-agent-permissions.json'),
     logger,
+    // An entry the agent id fold can't vouch for, or one for an agent it
+    // holds, only narrows against these (DOR-5632).
+    defaults: () => narrowingContext(configManager, refs.capabilityRegistry),
+    held: (agentId) => arrivalRecord.isHeld(agentId),
   });
   // The tasks and agents that said they read outside text, kept where no agent
   // can write: a file edited back to false never clears one (DOR-3969).
@@ -392,7 +420,10 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
   );
 
   // A finished turn, and the history row an error leaves when it clears.
-  watchSessionLifecycle();
+  watchSessionLifecycle({
+    limitAccountPath: (sessionId) =>
+      withSessionLimitStore('get', (store) => store.get(sessionId))?.accountPath ?? null,
+  });
   // What happens next when a session's account runs out: its plan and state,
   // the advisor's claims, and the recorder behind `accounts.markContinued`
   // (spec claude-account-fleet D9 and §X). After the usage store, which it
@@ -431,7 +462,7 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
   watchAskResolution();
   // A runtime whose sign-in stopped working, noticed at whichever turn trips
   // over it first — including the 3am ones nobody is watching (DOR-1654).
-  watchRuntimeSigninFailures();
+  watchRuntimeSigninFailures({ onSignedInAgain: wakeAccountWaits });
   // One failed sign-in is re-checked before anybody is told (DOR-4424). Not
   // under the test runtime, whose accounts are not real folders to probe.
   if (!env.DORKOS_TEST_RUNTIME) {

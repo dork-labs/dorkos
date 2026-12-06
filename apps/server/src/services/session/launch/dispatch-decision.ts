@@ -15,6 +15,14 @@ import type { QueuedWaitingOn, StreamEvent } from '@dorkos/shared/types';
  */
 export const DISPATCH_DECISION_TIMEOUT_MS = 30_000;
 
+/** Checks scoped to a single invocation of the runtime. */
+export interface DispatchSendChecks {
+  /** Read last before the runtime call. A Stop during startup prevents the send (DOR-5562). */
+  stopAsked?: () => boolean;
+  /** That same invocation accepted a hold and returned without yielding or throwing. */
+  onEmptyHold?: () => void;
+}
+
 /**
  * Start a runtime's stream and wait for its answer to the dispatch handshake
  * before anything is shown (spec `warm-process-lifecycle` D2, DOR-2065).
@@ -28,16 +36,19 @@ export const DISPATCH_DECISION_TIMEOUT_MS = 30_000;
  *
  * @param start - Calls the runtime with the handshake
  * @param timeoutMs - Bound on waiting for an answer
+ * @param onEmptyHold - Release a first-send claim only on a confirmed empty hold
  */
 export async function awaitDispatchDecision(
   start: (hold: DispatchHoldHandshake) => AsyncGenerator<StreamEvent>,
-  timeoutMs = DISPATCH_DECISION_TIMEOUT_MS
+  timeoutMs = DISPATCH_DECISION_TIMEOUT_MS,
+  onEmptyHold?: () => void
 ): Promise<{ held: QueuedWaitingOn } | { stream: AsyncIterable<StreamEvent> }> {
   let held: QueuedWaitingOn | undefined;
   // Once the turn is under way — the runtime proceeded, yielded, ended, or the
   // timeout gave up waiting — a hold can no longer be honoured: there is no
   // queue row to put back, so the runtime is told to go on instead.
   let settled = false;
+  let proceeded = false;
   let decide!: () => void;
   const decided = new Promise<void>((resolve) => {
     decide = () => {
@@ -46,7 +57,10 @@ export async function awaitDispatchDecision(
     };
   });
   const generator = start({
-    proceed: () => decide(),
+    proceed: () => {
+      proceeded = true;
+      decide();
+    },
     hold: (waitingOn) => {
       if (settled) return false;
       held = waitingOn;
@@ -57,8 +71,8 @@ export async function awaitDispatchDecision(
   const first = generator.next();
   // A throw is the turn's to report, through the stream below.
   const firstSettled = first.then(
-    () => undefined,
-    () => undefined
+    (result) => result.done === true,
+    () => false
   );
   let timer: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([
@@ -73,7 +87,7 @@ export async function awaitDispatchDecision(
   settled = true;
   if (held !== undefined) {
     // The runtime ends its stream after holding; let it finish.
-    await firstSettled;
+    if ((await firstSettled) && !proceeded) onEmptyHold?.();
     return { held };
   }
   return {

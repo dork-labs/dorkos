@@ -408,7 +408,7 @@ DorkOS watches `~/.dork/relay/adapters.json` for changes. Edit the file and it r
 You can also trigger a reload by hand:
 
 ```bash
-curl -X POST http://localhost:4242/api/relay/adapters/reload
+curl -X POST http://localhost:4242/api/relay/adapters/reloads
 ```
 
 ## Message tracing
@@ -536,7 +536,7 @@ The `config.json` file controls rate limiting, circuit breakers, and backpressur
 | `GET`    | `/api/relay/adapters`                  | List chat apps and other bridges with status     |
 | `GET`    | `/api/relay/adapters/catalog`          | List available bridge types                      |
 | `GET`    | `/api/relay/adapters/:id`              | Get a single bridge's status                     |
-| `POST`   | `/api/relay/adapters/reload`           | Hot-reload bridge configuration                  |
+| `POST`   | `/api/relay/adapters/reloads`          | Hot-reload bridge configuration                  |
 | `POST`   | `/api/relay/adapters/config-tests`     | Test a bridge configuration before saving it     |
 | `PUT`    | `/api/relay/adapters/:id/enabled`      | Enable a bridge                                  |
 | `DELETE` | `/api/relay/adapters/:id/enabled`      | Disable a bridge                                 |

@@ -224,12 +224,11 @@ vi.mock('../../../core/cloud/v1-client.js', async (importOriginal) => ({
   captureCloudV1Context: () => null,
 }));
 
-// The credits home is never created on disk here, and no conformance thread
-// lives in it: every thread this suite starts is new, so the default decides.
+// No credits home on disk. Only the compact fixture binds a credits thread.
 vi.mock('../credits-launch.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../credits-launch.js')>()),
   ensureCreditsCodexHome: () => {},
-  threadRunsOnCredits: async () => false,
+  threadRunsOnCredits: vi.fn(async () => false),
 }));
 
 vi.mock('../check-dependencies.js', async (importOriginal) => {
@@ -255,6 +254,7 @@ vi.mock('../check-dependencies.js', async (importOriginal) => {
 
 import { CodexRuntime } from '../codex-runtime.js';
 import { __setCreditsStateForTests } from '../../../core/cloud/credits-inference.js';
+import { creditsChoiceCases } from './fixtures/credits-choice.cases.js';
 import { __setCreditsCatalogForTests } from '../../../core/cloud/credits-models.js';
 import { InferenceTokenSchema } from '@dork-labs/cloud-api';
 // The fixture whose token serves every format: Codex speaks only `responses`.
@@ -273,11 +273,11 @@ import {
   appServerDispositionTurn,
   appServerApprovalTurn,
   appServerMediaTurn,
+  appServerStreamEventConformance,
   appServerSystemPromptAppendTurns,
   hangAppServerInterrupt,
   makeFailingAppServerRuntime,
   makeAppServerRuntime,
-  makeAutoCompactingAppServerRuntime,
   startConformanceRelay,
   stopAppServerConformance,
   warmAppServerSession,
@@ -766,7 +766,7 @@ runtimeConformance(
     projectDir,
     // `turns-survive-restarts` §7.2; the real binary's side is measured in §7.6 (T19a).
     restartContinueTurn: codexAppServerRestartDriver(),
-    expectHistory: false,
+    catalogFixture: () => makeAppServerRuntime({ installed: false }),
     durableHistory: (runtime, sessionId, content) =>
       driveDurableTurn(runtime, sessionId, content, projectDir),
     presenceTurn: (runtime, sessionId, content, probes) =>
@@ -869,7 +869,7 @@ runtimeConformance(
             appServerSystemPromptAppendTurns(runtime, sessionId, appends, projectDir),
           makeFailingRuntime: () => makeFailingAppServerRuntime('Simulated Codex turn failure'),
           // DOR-110: Codex summarizing on its own inside an ordinary turn.
-          makeCompactingRuntime: makeAutoCompactingAppServerRuntime,
+          ...appServerStreamEventConformance,
           // DOR-1656 on app-server: Codex reports a dead sign-in as
           // `codexErrorInfo: unauthorized` with the vendor's words; the person
           // must read DorkOS's sentence, the vendor's words kept in details.
@@ -897,9 +897,8 @@ runtimeConformance(
 it.skipIf(LIVE)(
   'app-server credits: the token reaches only the credits endpoint, through the relay, never Codex',
   async () => {
-    const runtime = makeAppServerRuntime();
     const seen = await appServerCreditsTurn(
-      runtime,
+      makeAppServerRuntime(),
       { runsOn: 'credits', heldToken: CONFORMANCE_CREDITS_TOKEN },
       projectDir,
       arrangeCredits
@@ -907,8 +906,9 @@ it.skipIf(LIVE)(
     const handed = seen.handed as { spawns: unknown; received: unknown; upstream: unknown[] };
     expect(JSON.stringify(handed.spawns)).not.toContain(CONFORMANCE_CREDITS_TOKEN);
     expect(JSON.stringify(handed.received)).not.toContain(CONFORMANCE_CREDITS_TOKEN);
+    const url = `${CREDITS_TOKEN_FIXTURE.endpoints.openaiResponses}/responses`;
     expect(handed.upstream).toEqual([
-      expect.objectContaining({ authorization: `Bearer ${CONFORMANCE_CREDITS_TOKEN}` }),
+      expect.objectContaining({ url, authorization: `Bearer ${CONFORMANCE_CREDITS_TOKEN}` }),
     ]);
   }
 );
@@ -957,14 +957,14 @@ describe.skipIf(LIVE)('the model a Codex credits turn runs (DOR-2636)', () => {
     recommendedOn,
   });
 
+  const useCredits = () =>
+    arrangeCredits({ runsOn: 'credits', heldToken: CONFORMANCE_CREDITS_TOKEN });
+  creditsChoiceCases(projectDir, () => {
+    __setCreditsCatalogForTests([served('gpt-pick', ['openaiResponses'], ['openaiResponses'])]);
+    return useCredits();
+  });
   async function creditsTurn(model: string | undefined) {
-    codexRunsOnCredits.value = true;
-    __setCreditsStateForTests({
-      token: InferenceTokenSchema.parse({
-        ...CREDITS_TOKEN_FIXTURE,
-        expiresAt: '2999-01-01T00:00:00.000Z',
-      }),
-    });
+    const reset = useCredits();
     try {
       const runtime = new CodexRuntime({
         transport: LIVE
@@ -983,8 +983,7 @@ describe.skipIf(LIVE)('the model a Codex credits turn runs (DOR-2636)', () => {
       }
       return { events, threads: threadOptionsSeen.slice(before) };
     } finally {
-      codexRunsOnCredits.value = false;
-      __setCreditsStateForTests({ token: null });
+      reset();
     }
   }
 

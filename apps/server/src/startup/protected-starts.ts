@@ -5,7 +5,7 @@
  * recovery's first pass, and upgrade what an earlier version left.
  *
  * Wiring only: what happens to a receipt is decided in
- * `services/session/private-messages/protected-starts.ts`.
+ * `services/conversations/private-messages/protected-starts.ts`.
  *
  * @module startup/protected-starts
  */
@@ -13,14 +13,14 @@ import { and, eq, inArray, sessionMessageAcceptanceReceipts, type Db } from '@do
 import { logger } from '../lib/logger.js';
 import type { SpaceTurnPort, WordSource } from '../services/runs/turn-port.js';
 import { getRunRecord } from '../services/runs/index.js';
-import type { PrivateSessionMessageAcceptanceService } from '../services/session/private-messages/acceptance.js';
+import type { PrivateSessionMessageAcceptanceService } from '../services/conversations/private-messages/acceptance.js';
 import {
   PAGE_BATCH_SOURCE,
   PROTECTED_RECEIPT_SOURCE,
   protectedReceiptSource,
   saveProtectedRun,
   type ProtectedRunPort,
-} from '../services/session/private-messages/protected-starts.js';
+} from '../services/conversations/private-messages/protected-starts.js';
 import type { MessageQueueStore } from '../services/session/message-queue-store.js';
 import { turnFacts } from '../services/session/turn-port/facts.js';
 import { lineCrossed, markLaunchDead } from '../services/session/turn-port/protected-line.js';

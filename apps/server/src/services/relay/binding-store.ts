@@ -35,7 +35,27 @@ import { carryForwardBindingDefaults } from './safe-defaults.js';
 /** Loose file schema — validates structure but not individual entries. */
 const BindingsFileShellSchema = z.object({
   bindings: z.array(z.unknown()),
+  sessionGenerations: z.unknown().optional(),
 });
+
+/** Check that the current match still routes an inbound message with the same authority. */
+export function sameInboundBinding(
+  binding: AdapterBinding,
+  current: AdapterBinding | undefined
+): boolean {
+  return (
+    current?.id === binding.id &&
+    current.agentId === binding.agentId &&
+    current.enabled === binding.enabled &&
+    current.canReceive === binding.canReceive &&
+    current.canInitiate === binding.canInitiate &&
+    current.canReply === binding.canReply &&
+    current.permissionMode === binding.permissionMode &&
+    current.sessionStrategy === binding.sessionStrategy &&
+    current.bridge === binding.bridge &&
+    current.roomId === binding.roomId
+  );
+}
 
 /**
  * Thrown by {@link BindingStore.create}/{@link BindingStore.update} when the
@@ -104,6 +124,8 @@ export type BindingUpdate = {
  */
 export class BindingStore {
   private bindings: Map<string, AdapterBinding> = new Map();
+  private sessionGenerations = new Map<string, string>();
+  private savedSessionGenerations = new Map<string, string>();
   private readonly filePath: string;
   private watcher?: FSWatcher;
   /**
@@ -134,6 +156,16 @@ export class BindingStore {
   /** Find a binding by its UUID. */
   getById(id: string): AdapterBinding | undefined {
     return this.bindings.get(id);
+  }
+
+  /** Route generation used by its sticky conversations. Normal field edits preserve it. */
+  sessionGeneration(id: string): string | undefined {
+    return this.sessionGenerations.get(id) ?? this.bindings.get(id)?.createdAt;
+  }
+
+  /** Whether the current generation made it to the binding file. */
+  hasSavedSessionGeneration(id: string, generation: string): boolean {
+    return this.savedSessionGenerations.get(id) === generation;
   }
 
   /** Find all bindings for a given adapter ID. */
@@ -211,6 +243,7 @@ export class BindingStore {
   async delete(id: string): Promise<boolean> {
     const existed = this.bindings.delete(id);
     if (existed) {
+      this.sessionGenerations.delete(id);
       await this.save();
     }
     return existed;
@@ -303,6 +336,7 @@ export class BindingStore {
     if (!existing) return undefined;
     const moved: AdapterBinding = { ...existing, agentId, updatedAt: new Date().toISOString() };
     this.bindings.set(id, moved);
+    this.sessionGenerations.set(id, randomUUID());
     await this.save();
     return moved;
   }
@@ -502,15 +536,25 @@ export class BindingStore {
       if (!shell.success) {
         logger.error('bindings.json has invalid structure, starting with empty bindings');
         this.bindings.clear();
+        this.sessionGenerations.clear();
+        this.savedSessionGenerations.clear();
         return;
       }
 
       this.bindings.clear();
+      this.sessionGenerations.clear();
+      this.savedSessionGenerations.clear();
+      const sessionGenerations = z
+        .record(z.string(), z.string().uuid())
+        .safeParse(shell.data.sessionGenerations);
       let invalidDiscarded = 0;
       for (const entry of shell.data.bindings) {
         const result = AdapterBindingSchema.safeParse(entry);
         if (result.success) {
           this.bindings.set(result.data.id, result.data);
+          const generation = sessionGenerations.success && sessionGenerations.data[result.data.id];
+          if (generation) this.sessionGenerations.set(result.data.id, generation);
+          this.savedSessionGenerations.set(result.data.id, generation || result.data.createdAt);
         } else {
           invalidDiscarded++;
           logger.warn('Discarding invalid binding entry during load', {
@@ -538,6 +582,8 @@ export class BindingStore {
         logger.info(`Loaded ${this.bindings.size} binding(s) from ${this.filePath}`);
       }
     } catch (err) {
+      this.sessionGenerations.clear();
+      this.savedSessionGenerations.clear();
       if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
         logger.debug('[BindingSubsystem] no bindings.json yet, starting with none');
         this.bindings.clear();
@@ -552,12 +598,21 @@ export class BindingStore {
   }
 
   private async save(): Promise<void> {
-    const data = { bindings: this.getAll() };
+    const data = {
+      bindings: this.getAll(),
+      sessionGenerations: Object.fromEntries(this.sessionGenerations),
+    };
     // The stat stays inside the lock: if a second save landed between our
     // rename and our stat, we would record its mtime as our own and then treat
     // that external change as self-inflicted.
     await withFileLock(this.filePath, async (write) => {
       await write(JSON.stringify(data, null, 2));
+      this.savedSessionGenerations = new Map(
+        data.bindings.map((binding) => [
+          binding.id,
+          data.sessionGenerations[binding.id] ?? binding.createdAt,
+        ])
+      );
       // Record the mtime of our own write so the chokidar handler can
       // distinguish it from an external change.
       const fileStat = await stat(this.filePath);
@@ -572,17 +627,6 @@ export class BindingStore {
         pollInterval: POLL_INTERVAL_MS,
       },
     });
-    this.watcher.on('change', async () => {
-      const fileStat = await stat(this.filePath);
-      if (this.lastWriteMtime !== null && fileStat.mtimeMs === this.lastWriteMtime) {
-        // This change event matches our own write's mtime — skip reload.
-        this.lastWriteMtime = null;
-        return;
-      }
-      logger.info('bindings.json changed on disk, reloading');
-      await this.load();
-    });
-
     // Without this handler a watcher failure (e.g. EMFILE) has nowhere to go
     // but the process-wide unhandled-error path. Bindings already in memory
     // keep routing inbound messages; only hot-reload of external edits stops
@@ -591,7 +635,7 @@ export class BindingStore {
     // EMFILE storm that follows it. The Set lives in this per-instance closure,
     // so one store's latch cannot silence another's.
     const seenCodes = new Set<string>();
-    this.watcher.on('error', (err) => {
+    const reportWatcherError = (err: unknown) => {
       const code = (err as NodeJS.ErrnoException)?.code ?? 'unknown';
       if (seenCodes.has(code)) return;
       seenCodes.add(code);
@@ -608,6 +652,22 @@ export class BindingStore {
           suppressingFurtherErrors: true,
         }
       );
+    };
+    this.watcher.on('error', reportWatcherError);
+    this.watcher.on('change', async () => {
+      // A queued change can outlive the file it describes.
+      const fileStat = await stat(this.filePath).catch((err: unknown) => {
+        if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') reportWatcherError(err);
+        return undefined;
+      });
+      if (!fileStat) return;
+      if (this.lastWriteMtime !== null && fileStat.mtimeMs === this.lastWriteMtime) {
+        // This change event matches our own write's mtime — skip reload.
+        this.lastWriteMtime = null;
+        return;
+      }
+      logger.info('bindings.json changed on disk, reloading');
+      await this.load();
     });
   }
 

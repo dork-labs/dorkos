@@ -10,7 +10,9 @@
  * `cancelledBecause`, else how it ended, else its status.
  */
 const NEVER_STARTED_REASONS: Record<string, string> = {
+  account_out: 'its account was out of usage',
   cancelled: 'cancelled',
+  chat_moved: 'its chat went on in another chat',
   expired: 'waited too long',
   invalid_agent_path: 'its agent’s folder is gone',
   refused_busy: 'the chat was busy',

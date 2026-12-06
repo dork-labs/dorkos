@@ -21,7 +21,7 @@
  * none has a permission area: an agent or a key reaches them as before, now
  * also through `dorkos call`, and gets no MCP tool for them. A network sign-in
  * answered the three writes on purpose, so each declares `handler-rules` with
- * no rule of its own (`http/hand-routes/wifi-reach.baseline.json`), and reads
+ * no rule of its own (`http/hand-routes/network-reach.baseline.json`), and reads
  * the list as before.
  *
  * The list keeps its hand route's answer for a status it does not know: the
@@ -156,7 +156,7 @@ export const ignoreUnclaimedChatCapability = defineCapability({
   surfaces: {
     http: { method: 'post', path: '/api/relay/unclaimed-chats/{id}/ignore', success: 204 },
   },
-  wifi: 'handler-rules',
+  network: 'handler-rules',
   invoke: async (deps, { id }) => {
     claimFeedDepsOf(deps).store.ignore(waitingChat(deps, id).id);
   },
@@ -179,7 +179,7 @@ export const blockUnclaimedChatCapability = defineCapability({
   surfaces: {
     http: { method: 'post', path: '/api/relay/unclaimed-chats/{id}/block', success: 204 },
   },
-  wifi: 'handler-rules',
+  network: 'handler-rules',
   invoke: async (deps, { id }) => {
     claimFeedDepsOf(deps).store.block(waitingChat(deps, id).id);
   },
@@ -203,7 +203,7 @@ export const leaveUnclaimedChatCapability = defineCapability({
   surfaces: {
     http: { method: 'post', path: '/api/relay/unclaimed-chats/{id}/leave', success: 204 },
   },
-  wifi: 'handler-rules',
+  network: 'handler-rules',
   invoke: async (deps, { id }) => {
     const chat = waitingChat(deps, id);
     const { store, leaveChat } = claimFeedDepsOf(deps);

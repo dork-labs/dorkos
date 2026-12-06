@@ -6,6 +6,7 @@
  *
  * @vitest-environment node
  */
+import { startServices } from '../../../../startup/agent-tool-reach/session-start.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import {
@@ -16,9 +17,9 @@ import {
 import { chatReadOutsideWords } from '../chat-outside-words.js';
 import { aliasTurnLevel, carryTurnLevel } from '../turn-levels.js';
 import { runtimeRegistry } from '../../runtime-registry.js';
-import { holdBlocksSteer } from '../../../session/chat-messages/chat-message-ceiling.js';
+import { holdBlocksSteer } from '../../../conversations/chat-messages/chat-message-ceiling.js';
 import { persistSdkSessionRebind } from '../../../runtimes/claude-code/sessions/identity/sdk-session-rebind.js';
-import { discardUnstartedSession } from '../../../runtimes/claude-code/mcp-tools/session-start-setup.js';
+import { discardUnstartedSession } from '../../../conversations/chat-messages/spin-off/session-start-setup.js';
 
 /** The table the note is saved in, as its migration creates it. */
 const CREATE_TABLE =
@@ -139,7 +140,7 @@ describe('the outside-words note across a restart', () => {
     const db = createTestDb();
     setOutsideWordsDb(db);
     noteRoomTurnWords('never-started', true);
-    await discardUnstartedSession('never-started');
+    await discardUnstartedSession(startServices, 'never-started');
 
     setOutsideWordsDb(db);
     expect(roomTurnReadOutsideWords('never-started')).toBe(false);

@@ -1020,22 +1020,22 @@ describe('folder grants on the launch (spec `agent-home-desk` §4.2)', () => {
       { ...makeSession(), fastMode: true }
     );
 
+    const writers = ['Edit', 'Write', 'NotebookEdit'];
+    const configs = ['.opencode/**', 'opencode.json', 'opencode.jsonc', '.codex/config.toml'];
     const expectedDeny = [
-      'Edit(//rooms/r1/repo/**)',
-      'Write(//rooms/r1/repo/**)',
-      'NotebookEdit(//rooms/r1/repo/**)',
+      ...writers.map((tool) => `${tool}(//rooms/r1/repo/**)`),
       // Then the folders only a person may change, on every turn.
       ...PERSON_ONLY_DATA_FOLDERS.flatMap((folder) =>
-        ['Edit', 'Write', 'NotebookEdit'].map(
-          (tool) => `${tool}(/${resolveDorkHome()}/${folder}/**)`
-        )
+        writers.map((tool) => `${tool}(/${resolveDorkHome()}/${folder}/**)`)
       ),
       // And the config files, which hold every approval (DOR-3068).
       ...personOnlyFileRules(resolveDorkHome()),
       // And every agent home's self-grant files, on every launch (DOR-3068 S1).
       ...agentHomesSelfGrantRules(resolveDorkHome(), 'launch'),
-      // And every project's installed plugins (DOR-3068).
-      ...['Edit', 'Write', 'NotebookEdit'].map((tool) => `${tool}(//**/.dork/plugins/**)`),
+      // Project plugins and runtime settings are protected in every checkout.
+      ...['.dork/plugins/**', ...configs].flatMap((file) =>
+        writers.map((tool) => `${tool}(//**/${file})`)
+      ),
       // And the browser sign-in stores in the home folder, on every launch (DOR-4136).
       ...HOME_PERSON_ONLY_RULES,
     ];

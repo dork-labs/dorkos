@@ -1,8 +1,8 @@
 name: harness-windows
 
 # Runs the harness projection engine's own suite, the CLI's `harness sync`
-# suite, and the server's isolated-extension suite (DOR-2686, see its step
-# below), on a REAL Windows runner.
+# suite, the server's isolated-extension suite and its workspace boundary test
+# on a real Windows runner.
 #
 # WHY THIS EXISTS: the engine has a Windows branch nothing has ever executed.
 # `apply/windows-links.ts`'s `symlinkTypeFor()` asks Windows for a real `'dir'`
@@ -410,6 +410,12 @@ jobs:
       - name: Run the isolated-extension suite
         if: ${{ github.event_name != 'pull_request' || steps.scope.outputs.run == 'true' }}
         run: pnpm vitest run apps/server/src/services/extensions/isolation
+
+      # DOR-4792: the fixture derives the drive root from its own temporary
+      # directory. A separate filter fails if the test disappears.
+      - name: Run the workspace boundary test
+        if: ${{ github.event_name != 'pull_request' || steps.scope.outputs.run == 'true' }}
+        run: pnpm vitest run apps/server/src/services/workspace/__tests__/workspace-boundary.test.ts
 
       # Says out loud, in the log, that this run tested nothing — so a green
       # check here is never mistaken for a suite that passed.

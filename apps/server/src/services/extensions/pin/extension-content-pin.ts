@@ -112,6 +112,13 @@ export async function pinStillHolds(
   record.currentDigest = live ?? undefined;
   record.pinnedDigest = undefined;
   record.runPath = undefined;
+  // Its proven origin was proven of the files that changed, so it goes too,
+  // as in `refusePluginChanged`: a trusted source must not run the live,
+  // unpinned folder until the next scan proves it again (DOR-5642).
+  if (record.trustedOrigin) {
+    record.trustedOrigin = undefined;
+    record.originProblem = 'changed';
+  }
   return false;
 }
 

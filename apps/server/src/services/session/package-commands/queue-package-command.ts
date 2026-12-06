@@ -1,9 +1,17 @@
 /** Store an explicit command choice beside, and apart from, neutral client context. */
 import { ClientContextSchema, type ClientContext } from '@dorkos/shared/additional-context';
 import { z } from 'zod';
-import { PackageCommandReferenceSchema } from '@dorkos/shared/schemas';
+import {
+  PackageCommandAttachmentsSchema,
+  PackageCommandReferenceSchema,
+} from '@dorkos/shared/schemas';
 const PackageCommandChoiceSchema = z
-  .object({ reference: PackageCommandReferenceSchema, name: z.string().min(1) })
+  .object({
+    reference: PackageCommandReferenceSchema,
+    name: z.string().min(1),
+    explicitlySelected: z.literal(true).optional(),
+    attachments: PackageCommandAttachmentsSchema.optional(),
+  })
   .strict();
 
 /** The verified identity carried by an accepted turn. */

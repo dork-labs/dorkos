@@ -25,7 +25,7 @@ beforeEach(async () => {
   identity = { id: randomUUID(), instanceName: '' };
   identity.instanceName = 'computer';
   phase = 'Stopped';
-  vi.mocked(runBounded).mockImplementation(async (_executable, argv) => {
+  vi.mocked(runBounded).mockImplementation(async (_executable, argv, options) => {
     if (argv[0] === 'create') {
       const instance = join(root, 'lima', identity.instanceName);
       await mkdir(instance);
@@ -33,6 +33,7 @@ beforeEach(async () => {
     }
     if (argv[0] === 'start') phase = 'Running';
     if (argv[0] === 'stop') phase = 'Stopped';
+    if (options.input) return { exitCode: 0, stderr: '', stdout: 'preserved\n' };
     if (argv.includes('/usr/local/sbin/dorkos-computer-credentials'))
       return {
         exitCode: 0,
@@ -62,6 +63,91 @@ afterEach(async () => {
 });
 
 describe('managed persistent computer', () => {
+  it('prepares dependencies before the guest hook on retained starts', async () => {
+    const backend = new LimaComputerBackend({ storageRoot: root });
+    await backend.create(identity, 1);
+    const configPath = join(root, 'lima/computer/lima.yaml');
+    const config = await readFile(configPath, 'utf8');
+    await backend.stop(identity, 2);
+    vi.mocked(runBounded).mockClear();
+    expect(await backend.start(identity, 3)).toEqual({ phase: 'running', generation: 3 });
+    expect(await readFile(configPath, 'utf8')).toBe(config);
+    const calls = vi.mocked(runBounded).mock.calls;
+    const commands = calls.map(([, argv]) => argv);
+    const seedIndex = calls.findIndex(([, , options]) => options.input !== undefined);
+    const stopIndex = commands.findIndex(
+      (argv) => argv.includes('/usr/bin/systemctl') && argv.includes('stop')
+    );
+    const setup = commands.filter((argv) =>
+      argv.some((argument) => argument.includes('DORKOS_OPENCODE_HOOK'))
+    );
+    expect(stopIndex).toBeGreaterThanOrEqual(0);
+    expect(seedIndex).toBeGreaterThan(stopIndex);
+    expect(commands.indexOf(setup[0]!)).toBeGreaterThan(seedIndex);
+    expect(calls[seedIndex]?.[1]).toEqual(
+      expect.arrayContaining(['-u', 'agent', '--', '/usr/bin/python3'])
+    );
+    expect(setup).toHaveLength(1);
+    expect(setup[0]?.slice(0, -1)).toEqual([
+      'shell',
+      '--workdir',
+      '/home/lima-admin',
+      'computer',
+      'sudo',
+      '-n',
+      '/bin/bash',
+      '-c',
+    ]);
+  });
+  it('withholds readiness and retries an interrupted dependency transfer after restart', async () => {
+    const backend = new LimaComputerBackend({ storageRoot: root });
+    const original = vi.mocked(runBounded).getMockImplementation()!;
+    vi.mocked(runBounded).mockImplementation(async (executable, argv, options) => {
+      if (options.input) throw new Error('Fixture upload failure');
+      return original(executable, argv, options);
+    });
+
+    expect(await backend.create(identity, 1)).toEqual({ phase: 'uncertain', generation: 1 });
+    expect(await backend.status(identity)).toEqual({ phase: 'uncertain', generation: 1 });
+    await expect(backend.endpoints(identity)).rejects.toThrow('not ready');
+    const commands = vi.mocked(runBounded).mock.calls.map(([, argv]) => argv);
+    expect(
+      commands.some((argv) => argv.includes('/usr/bin/systemctl') && argv.includes('start'))
+    ).toBe(true);
+    expect(commands.some((argv) => argv.some((arg) => arg.includes('DORKOS_OPENCODE_HOOK')))).toBe(
+      false
+    );
+
+    const recovered = new LimaComputerBackend({ storageRoot: root });
+    expect(await recovered.create(identity, 2)).toEqual({ phase: 'uncertain', generation: 2 });
+    expect(await recovered.stop(identity, 3)).toEqual({ phase: 'stopped', generation: 3 });
+    vi.mocked(runBounded).mockClear();
+    vi.mocked(runBounded).mockImplementation(original);
+    expect(await recovered.start(identity, 4)).toEqual({ phase: 'running', generation: 4 });
+    expect(vi.mocked(runBounded).mock.calls.some(([, , options]) => options.input)).toBe(true);
+    expect(await recovered.status(identity)).toEqual({ phase: 'running', generation: 4 });
+    await expect(recovered.endpoints(identity)).resolves.toHaveProperty('opencodeUrl');
+  });
+  it('does not restart the service in a guest that changed during preparation', async () => {
+    const backend = new LimaComputerBackend({ storageRoot: root });
+    const original = vi.mocked(runBounded).getMockImplementation()!;
+    vi.mocked(runBounded).mockImplementation(async (executable, argv, options) => {
+      if (options.input) {
+        await writeFile(join(root, 'lima/computer/lima.yaml'), 'changed fixture configuration');
+        throw new Error('Fixture upload failure');
+      }
+      return original(executable, argv, options);
+    });
+
+    expect(await backend.create(identity, 1)).toEqual({ phase: 'uncertain', generation: 1 });
+    const commands = vi.mocked(runBounded).mock.calls.map(([, argv]) => argv);
+    expect(
+      commands.some((argv) => argv.includes('/usr/bin/systemctl') && argv.includes('start'))
+    ).toBe(false);
+    expect(commands.some((argv) => argv.some((arg) => arg.includes('DORKOS_OPENCODE_HOOK')))).toBe(
+      false
+    );
+  });
   it('powers off an exactly owned guest after graceful shutdown loses SSH', async () => {
     const backend = new LimaComputerBackend({ storageRoot: root });
     await backend.create(identity, 1);
@@ -99,7 +185,9 @@ describe('managed persistent computer', () => {
   it('retains the disk and credentials across stop and backend restart', async () => {
     const backend = new LimaComputerBackend({ storageRoot: root });
     expect(await backend.create(identity, 1)).toEqual({ phase: 'running', generation: 1 });
+    vi.mocked(runBounded).mockClear();
     await backend.start(identity, 2);
+    expect(vi.mocked(runBounded).mock.calls.some(([, , options]) => options.input)).toBe(false);
     const endpoints = await backend.endpoints(identity);
     const disk = join(root, 'lima', identity.instanceName, 'diffdisk');
     await writeFile(disk, 'persistent project');

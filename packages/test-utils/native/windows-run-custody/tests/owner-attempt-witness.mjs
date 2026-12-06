@@ -15,6 +15,7 @@ import {
   createOwnerAttemptPeer,
   OWNER_FRAME_BYTES,
 } from '../../../src/run-custody/windows/owner-attempt.mjs';
+import { openWindowsOwnerChannel } from '../../../src/run-custody/windows/owner-channel.mjs';
 
 async function runOwner() {
   const lifetime = new globalThis.AbortController();
@@ -22,6 +23,23 @@ async function runOwner() {
   if (!process.connected) return;
 
   const [binding] = await once(process, 'message', { signal: lifetime.signal });
+  process.on('message', (step) => {
+    if (step === 'exit-owner') process.exit(0);
+    throw new Error('Unexpected owner witness instruction');
+  });
+  if (!binding.invalidFirstResponse) {
+    try {
+      const channel = openWindowsOwnerChannel({ ...binding, signal: lifetime.signal });
+      binding.capability.fill(0);
+      await channel.closed;
+    } finally {
+      binding.capability.fill(0);
+      if (process.connected) process.disconnect();
+    }
+    return;
+  }
+
+  // The native refusal control deliberately changes its first response.
   const capability = binding.capability;
   const owner = createOwnerAttemptPeer({ ...binding, capability });
   capability.fill(0);
@@ -35,10 +53,6 @@ async function runOwner() {
   socket.once('close', () => {
     owner.dispose();
     if (process.connected) process.disconnect();
-  });
-  process.on('message', (step) => {
-    if (step === 'exit-owner') process.exit(0);
-    throw new Error('Unexpected owner witness instruction');
   });
 
   const frame = Buffer.alloc(OWNER_FRAME_BYTES);
@@ -55,7 +69,7 @@ async function runOwner() {
       const result = owner.accept(frame);
       bytes = 0;
       if (result.kind !== 'response') continue;
-      if (binding.invalidFirstResponse && !altered) {
+      if (!altered) {
         result.frame[OWNER_FRAME_BYTES - 1] ^= 1;
         altered = true;
       }

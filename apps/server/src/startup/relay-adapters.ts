@@ -15,7 +15,7 @@ import type { AdapterRegistry, AgentRuntimeLike, RelayCore } from '@dorkos/relay
 import type { Db } from '@dorkos/db';
 import type { MeshCore } from '@dorkos/mesh';
 import { logger, logError } from '../lib/logger.js';
-import type { ActivityService } from '../services/activity/activity-service.js';
+import type { ActivityService } from '../services/record/activity/activity-service.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import { ADAPTER_CONFIG_FILE } from '../services/relay/adapter-secrets.js';
 import { AdapterManager, type AdapterManagerDeps } from '../services/relay/adapter-manager.js';
@@ -175,6 +175,7 @@ export async function startRelayAdapters(
           [relayAgentRuntime.type, runtimeRegistry.get(relayAgentRuntime.type)],
         ]),
         traceStore,
+        db,
         taskStore: taskStore,
         // A scheduled run that took the relay path is the ordinary case once an
         // adapter is connected, and until DOR-1580 it was the case where

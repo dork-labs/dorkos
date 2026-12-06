@@ -6,7 +6,7 @@
  * The hand route asked nobody who was calling, so neither does this read: an
  * agent or a key reads it as it could before, now also through `dorkos call`,
  * and gets no MCP tool for it. It carries no secret and writes nothing. The
- * actions beside it (`POST /enrolment`, `/mode`, `/withdraw`, `/close`) stay
+ * actions beside it (`POST /enrolment`, `/mode`, `/withdraw`, `/closures`) stay
  * hand routes behind their own bars (`routes/remote-access.ts`).
  *
  * @module services/core/remote/reads/remote-access-report-capability

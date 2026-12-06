@@ -93,10 +93,8 @@ import { setEntryMarksStore } from '../../services/core/turn-power/turn-levels.j
 import { createEntryMarksStore } from '../../services/rooms/limits/entry-marks-store.js';
 import { requireMemberDirectory } from '../member-directory.js';
 import { requireOutboxLeases } from './core-stores.js';
-import {
-  createRoomSeatMover,
-  setRoomSeatMover,
-} from '../../services/rooms/reseat/create-seat-mover.js';
+import { createRoomSeatMover } from '../accounts/room-seat-mover.js';
+import { setRoomSeatMover } from '../../services/rooms/reseat/seat-mover-slot.js';
 
 /** What {@link wireRooms} reads from the startup steps before it. */
 export interface WireRoomsInput {

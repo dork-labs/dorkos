@@ -77,6 +77,14 @@ function makeDir(...segments: string[]): string {
 }
 
 describe('resolveServerCwd', () => {
+  it('keeps a project cwd under an explicitly configured volume root', async () => {
+    const projects = makeDir('notes');
+    const boundary = path.parse(home).root;
+    writeConfig({ boundary, cwd: projects });
+    const { resolveServerCwd } = await import('../server-cwd');
+    expect(resolveServerCwd()).toEqual({ cwd: projects, boundary });
+  });
+
   it('falls back to the home directory when nothing is configured', async () => {
     const { resolveServerCwd } = await import('../server-cwd');
 

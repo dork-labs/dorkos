@@ -13,6 +13,20 @@ const AGENT = '01KJXYKJYW4N8QGQ5W4GB6YA01';
 const message = (extra: Record<string, unknown>) =>
   RemoteHistoryMessageSchema.parse({ id: 'm1', role: 'assistant', content: 'hi', ...extra });
 
+describe('remote user message types', () => {
+  it.each(['local_command_output', 'compaction'])('drops %s from a user message', (messageType) => {
+    expect(message({ role: 'user', messageType })).toEqual({
+      id: 'm1',
+      role: 'user',
+      content: 'hi',
+    });
+  });
+
+  it('keeps the same types on assistant messages', () => {
+    expect(message({ messageType: 'compaction' }).messageType).toBe('compaction');
+  });
+});
+
 describe('a message part is taken only of a listed kind', () => {
   it.each([
     [

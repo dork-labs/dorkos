@@ -24,8 +24,8 @@ import {
   getChatMessageService,
   getChatReportBack,
   recoverChatReports,
-} from '../../services/session/chat-messages/chat-message-current.js';
-import { reportLeaseOwner } from '../../services/session/chat-messages/report-back/report-lease-owner.js';
+} from '../../services/conversations/chat-messages/chat-message-current.js';
+import { reportLeaseOwner } from '../../services/conversations/chat-messages/report-back/report-lease-owner.js';
 import { setRoomOutboxOwner } from '../../services/runs/effects/handlers/room-outboxes.js';
 import { sweepExpiredTurnContext } from '../../services/session/turn-context/record-turn-context.js';
 import { INTERVALS } from '../../config/constants.js';

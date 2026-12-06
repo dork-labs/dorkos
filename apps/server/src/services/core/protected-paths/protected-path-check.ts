@@ -94,7 +94,8 @@ function spellings(file: string, cwd: string): string[] {
 function checker(
   roots: ProtectedPathRoots,
   operation: ProtectedPath['deny'],
-  asWritten = false
+  asWritten = false,
+  nativeDeny?: (target: string) => boolean
 ): (input: string) => boolean {
   const cache = new Map<string, string[]>();
   const expanded = (base: string): string[] => {
@@ -134,6 +135,7 @@ function checker(
     });
   return (input) => {
     const targets = asWritten ? [path.resolve(roots.cwd, input)] : spellings(input, roots.cwd);
+    if (nativeDeny && targets.some(nativeDeny)) return true;
     return rules.some(({ base, regex }) =>
       targets.some((target) => {
         const relative = path.relative(base, target);
@@ -235,11 +237,16 @@ function walkFinds(
  * Refuse a native folder search only when its tree contains a protected read,
  * or cannot be checked completely. No file contents are opened. A bounded,
  * cycle-aware walk prevents a symlink loop or a huge tree from blocking a turn.
+ * A runtime can add its native read refusals on both spellings of every entry.
  */
-export function searchTouchesProtectedPath(input: string, roots: ProtectedPathRoots): boolean {
+export function searchTouchesProtectedPath(
+  input: string,
+  roots: ProtectedPathRoots,
+  nativeDeny?: (target: string) => boolean
+): boolean {
   let protectedRead: (input: string) => boolean;
   try {
-    protectedRead = checker(roots, 'read');
+    protectedRead = checker(roots, 'read', false, nativeDeny);
   } catch {
     return true;
   }

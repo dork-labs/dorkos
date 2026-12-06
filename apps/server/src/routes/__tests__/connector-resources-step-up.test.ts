@@ -137,7 +137,7 @@ describe('connection confirmation', () => {
 
   it('keeps connecting an account from the network refused', async () => {
     const res = await owner
-      .call('post', '/api/connectors/connections', 'wifi')
+      .call('post', '/api/connectors/connections', 'lan')
       .send({ providerInstanceId: 'provider-a', toolkit: 'gmail', idempotencyKey: 'connect-b' });
     expect(res.status).toBe(403);
     expect(res.body.heldActionId).toBeUndefined();

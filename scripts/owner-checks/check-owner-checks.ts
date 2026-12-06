@@ -84,6 +84,7 @@ import {
   describe,
   lowered,
   raisedAgainst,
+  renamesSince,
   readBaseline,
   sortKeys,
   summary,
@@ -413,7 +414,7 @@ export function main(argv: string[]): number {
   const base = value('--base');
   if (base) {
     const before = baselineAt(root, base);
-    if (before) findings.push(...raisedAgainst(baseline, before));
+    if (before) findings.push(...raisedAgainst(baseline, before, renamesSince(root, base)));
   }
   if (findings.length === 0) {
     console.log(`owner-checks: clean. ${summary(baseline)}; none added.`);

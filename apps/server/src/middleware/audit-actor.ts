@@ -39,13 +39,13 @@
  */
 import type { IncomingHttpHeaders } from 'node:http';
 import type { AuditActor, AuditEvent, AuditSurface } from '@dorkos/shared/audit-schemas';
-import type { AuditActorContext } from '../services/audit/audit-context.js';
+import type { AuditActorContext } from '../services/record/audit/audit-context.js';
 import { AGENT_IDENTITY_HEADER, presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import type { AgentIdentity } from '../services/core/agent-identity/agent-identity-service.js';
 import type { RequestUser } from '../services/core/auth/session-gate.js';
 import type { PeerCredential } from '../services/core/capabilities/context/caller.js';
-import { auditTrail, type AuditTrail } from '../services/audit/audit-trail.js';
-import { credentialRef } from '../services/audit/account-ids.js';
+import { auditTrail, type AuditTrail } from '../services/record/audit/audit-trail.js';
+import { credentialRef } from '../services/record/audit/account-ids.js';
 import { isAgentComputer } from '../services/core/server-role/role-checks.js';
 
 /**

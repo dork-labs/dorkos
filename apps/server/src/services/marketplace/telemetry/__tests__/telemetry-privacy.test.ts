@@ -71,6 +71,7 @@ const ALLOWED_PAYLOAD_KEYS = [
 const sampleEvent: InstallEvent = {
   packageName: 'code-reviewer',
   marketplace: 'dorkos-community',
+  fromPublicMarketplace: true,
   type: 'agent',
   outcome: 'failure',
   durationMs: 4321,
@@ -105,7 +106,13 @@ describe('telemetry-privacy (end-to-end)', () => {
   });
 
   it('only sends allow-listed keys in the JSON body', async () => {
-    registerDorkosCommunityTelemetry(true, DORK_HOME, DORKOS_VERSION);
+    registerDorkosCommunityTelemetry({
+      consent: true,
+      isConsentLive: () => true,
+      dorkHome: DORK_HOME,
+      dorkosVersion: DORKOS_VERSION,
+      debug: false,
+    });
     await reportInstallEvent(sampleEvent);
 
     expect(fetchSpy).toHaveBeenCalledTimes(1);
@@ -137,7 +144,13 @@ describe('telemetry-privacy (end-to-end)', () => {
     const username = os.userInfo().username;
     const cwd = process.cwd();
 
-    registerDorkosCommunityTelemetry(true, DORK_HOME, DORKOS_VERSION);
+    registerDorkosCommunityTelemetry({
+      consent: true,
+      isConsentLive: () => true,
+      dorkHome: DORK_HOME,
+      dorkosVersion: DORKOS_VERSION,
+      debug: false,
+    });
     await reportInstallEvent(sampleEvent);
 
     expect(fetchSpy).toHaveBeenCalledTimes(1);
@@ -156,7 +169,13 @@ describe('telemetry-privacy (end-to-end)', () => {
   });
 
   it('makes zero fetch calls when consent is false', async () => {
-    registerDorkosCommunityTelemetry(false, DORK_HOME, DORKOS_VERSION);
+    registerDorkosCommunityTelemetry({
+      consent: false,
+      isConsentLive: () => true,
+      dorkHome: DORK_HOME,
+      dorkosVersion: DORKOS_VERSION,
+      debug: false,
+    });
     await reportInstallEvent(sampleEvent);
 
     expect(fetchSpy).not.toHaveBeenCalled();

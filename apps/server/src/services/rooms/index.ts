@@ -55,7 +55,7 @@ import { postAuthorViewer, RoomService } from './room-service.js';
 import type { RoomMirrorAccess, RoomMirrorWritePolicy } from './service/room-service-deps.js';
 import { RoomStore } from './room-store.js';
 import { createRoomMessageLookup } from './session-bindings/room-message-lookup.js';
-import { setRoomMessageLookup } from '../session/chat-messages/room-message-stamps.js';
+import { setRoomMessageLookup } from '../conversations/chat-messages/room-message-stamps.js';
 import { setStoredEntryHoldReader } from '../core/turn-power/turn-levels.js';
 import { storedEntryHoldReader } from './limits/stored-entry-hold.js';
 import { RoomBroadcaster } from './room-stream.js';
@@ -64,12 +64,12 @@ import { RoomTurnBudget, type TurnBudgetLimits } from './limits/turn-budget.js';
 import { rememberTurnBudget } from './limits/shared-turn-budget.js';
 import { createSessionRoomTurnRunner } from './room-turn-runner.js';
 import { storedUsageLimit } from './notices/usage-limit.js';
-import { getRoomSeatMover } from './reseat/create-seat-mover.js';
+import { getRoomSeatMover } from './reseat/seat-mover-slot.js';
 import { roomOutsidersReader } from './reseat/room-outsiders.js';
 import { clearStaleReceipts } from './receipts/turn-receipts.js';
 import { lastPersonSignalAt, WelcomeBackGreeter } from './welcome-back/greeter.js';
 import { createSessionWorkSource, type RecentChats } from './welcome-back/work-source.js';
-import { setRoomSeatRoutes } from '../session/chat-messages/chat-message-current.js';
+import { setRoomSeatRoutes } from '../conversations/chat-messages/chat-message-current.js';
 
 /** The wired rooms subsystem. */
 export interface RoomSubsystem {

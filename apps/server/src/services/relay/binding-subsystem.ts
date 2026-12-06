@@ -9,11 +9,11 @@
  * @module services/relay/binding-subsystem
  */
 import { dirname } from 'node:path';
+import type { Db } from '@dorkos/db';
 import type { AgentRuntimeLike } from '@dorkos/relay';
 import { createChatNoticeSender } from '@dorkos/relay';
 import type { ChatNoticeTargetResolver } from '@dorkos/relay';
 import { parseHumanSubject } from './human-subject.js';
-import type { PermissionMode } from '@dorkos/shared/schemas';
 import type { RelayFlowEvent, Signal, SignalType } from '@dorkos/shared/relay-schemas';
 import { runtimeRegistry } from '../core/runtime-registry.js';
 import { resolveAgentRuntimeType } from '../runtimes/shared/resolve-agent-runtime-type.js';
@@ -66,6 +66,8 @@ const NO_TRANSCRIPT_PROBE: TranscriptProbe = {
 
 /** Dependencies required to initialize the binding subsystem. */
 export interface BindingSubsystemDeps {
+  /** The installation DB shared by the sticky map and runtime metadata. */
+  db?: Db;
   /** Relay publish/subscribe core. */
   relayCore: RelayCoreLike;
   /** MeshCore for resolving agent project paths. */
@@ -389,7 +391,7 @@ export class BindingSubsystem {
       const resolveSettings = createTurnExecutionSettingsResolver();
       const agentRuntimes = deps.agentRuntimes;
       const sessionCreator: AgentSessionCreator = {
-        async createSession(cwd: string, permissionMode: PermissionMode, agentPath: string) {
+        async createSession(cwd, permissionMode, agentPath, prepareBirth) {
           const id = crypto.randomUUID();
           // Which runtime answers is the AGENT's, resolved per session rather
           // than fixed when the subsystem came up (DOR-1614), from its own
@@ -408,37 +410,40 @@ export class BindingSubsystem {
             // — this is the manifest-then-server ladder, every time.
             ...(await resolveSettings({ sessionId: id, runtimeType, agentDirectory: agentPath })),
           });
-          // Write down WHO owns this session, at the one moment it is known.
-          // Without this the ownership table has no row, `getSessionRuntimeType`
-          // infers `claude-code` for every relay session, and the router then
-          // publishes a codex agent's chat turn to `relay.agent.claude-code.*`
-          // — where the wrong program answers under the right agent's name
-          // (DOR-1614). Session creation is the ONE path the registry permits to
-          // write an owner, and this is a session creation.
-          //
-          // Best-effort: a failed ownership write must not swallow somebody's
-          // first message. It degrades to exactly the old behaviour — the
-          // session runs on the runtime chosen above, and its dispatch subject
-          // falls back to the inferred type.
-          try {
-            // The chat is the binding's agent's, wherever it works (DOR-5055).
-            //
-            // The origin seeds no permission mode. The binding already chose
-            // one — it is the `permissionMode` argument above — and a grant
-            // nobody set there is not consent to the operator's own level
-            // (DOR-604, DOR-2105).
-            await runtimeRegistry.persistSessionRuntime(
+          // Relay's origin seeds no permission mode. The binding chose it above
+          // (DOR-604, DOR-2105). Only a genuinely fresh sticky entry can certify birth.
+          const birth = prepareBirth?.(id, runtimeType, agentPath);
+          const persistLegacy = () =>
+            runtimeRegistry.persistSessionRuntime(
               id,
               runtimeType,
               { kind: 'relay-binding' },
               agentPath
             );
+          try {
+            if (birth)
+              await runtimeRegistry.persistSessionRuntime(
+                id,
+                runtimeType,
+                { kind: 'relay-binding' },
+                agentPath,
+                birth
+              );
+            else await persistLegacy();
           } catch (err) {
-            logger.warn(
-              `[BindingSubsystem] could not record that session '${id}' runs on ` +
-                `'${runtimeType}'; its dispatch subject will fall back to the inferred runtime`,
-              err
-            );
+            birth?.assertCurrent();
+            logger.warn('[BindingSubsystem] could not persist Relay session ownership', err);
+            if (birth) {
+              try {
+                // A map save failure still lets the live message route under the old rules.
+                await persistLegacy();
+              } catch (fallbackError) {
+                logger.warn(
+                  '[BindingSubsystem] could not record Relay session runtime',
+                  fallbackError
+                );
+              }
+            }
           }
           return { id };
         },
@@ -488,6 +493,8 @@ export class BindingSubsystem {
           chatNotice,
           ownerViewer: deps.ownerViewer,
           adopter,
+          withChatSessionHandoff: (bindingId, chatId, work) =>
+            self.bindingRouter?.withChatSessionHandoff(bindingId, chatId, work) ?? work(),
           refreshVisibility: deps.refreshVisibility,
         });
         // Held for the cockpit's bridge action (DOR-878), which reaches it via
@@ -597,6 +604,7 @@ export class BindingSubsystem {
       }
 
       subsystem.bindingRouter = new BindingRouter({
+        db: deps.db,
         bindingStore,
         relayCore: deps.relayCore,
         agentManager: sessionCreator,

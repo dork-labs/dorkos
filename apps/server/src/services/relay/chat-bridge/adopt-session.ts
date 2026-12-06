@@ -181,6 +181,11 @@ export class BridgeSessionAdopter {
     return { adopted: true, sessionId: candidate.sessionId };
   }
 
+  /** Vacate any remaining private chat from a bridge replay without adopting or posting again. */
+  async discardPrivateSession(bindingId: string, chatId: string): Promise<void> {
+    await this.deps.takeChatSession(bindingId, chatId);
+  }
+
   /** Start fresh: post the pointer-less notice and adopt nothing. */
   private fresh(roomId: string): AdoptResult {
     this.deps.rooms.postBridgeHistoryNotice(roomId, false);

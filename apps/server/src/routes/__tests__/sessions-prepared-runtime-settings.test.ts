@@ -14,6 +14,7 @@ import {
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { initBoundary } from '../../lib/boundary.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
+import { ChatLinkStore, setChatLinkStore } from '../../services/session/fleet/chat-link-store.js';
 import {
   createChatRiseFacts,
   setChatRiseFacts,
@@ -69,6 +70,7 @@ const harness = frontDoorStepUpHarness(() => {
   });
   doe = new DoeRuntime({ directory: join(root, 'doe-state'), defaultCwd: cwd, inference });
   runtimeRegistry.setDb(db);
+  setChatLinkStore(new ChatLinkStore(db));
   for (const runtime of [codex, doe, new TestModeRuntime(), new TestModeRuntime('test-mode-b')]) {
     runtime.setSessionSettings(runtimeRegistry);
     runtimeRegistry.register(runtime);
@@ -87,6 +89,7 @@ const harness = frontDoorStepUpHarness(() => {
 });
 
 afterAll(async () => {
+  setChatLinkStore(undefined);
   setChatRiseFacts(null);
   await Promise.all([codex?.shutdown(), doe?.shutdown()]);
   vi.unstubAllEnvs();
@@ -251,3 +254,53 @@ it.each([
     }
   }
 );
+
+it('stamps a link-only continuation on an admitted settings write and an in-flight bind only claims it', async () => {
+  runtimeRegistry.setDefault('test-mode');
+  const links = new ChatLinkStore(harness.db());
+  const id = crypto.randomUUID();
+  links.saveMove(
+    {
+      toSessionId: id,
+      fromSessionId: crypto.randomUUID(),
+      fromRuntime: 'codex',
+      toRuntime: 'test-mode',
+      why: 'person',
+      createdAt: '2026-11-19T00:00:00.000Z',
+      createdBy: 'fixture-person',
+      seed: 'saved continuation context',
+    },
+    () => {}
+  );
+  const expected = links.linkTo(id);
+  const pending = links.pendingBirth(id);
+  expect(read(id)).toMatchObject({ metadata: undefined, allocation: expect.anything() });
+  const update = (patch: Record<string, boolean | string>) =>
+    harness.call('patch', `/api/sessions/${id}?cwd=${encodeURIComponent(cwd)}`).send(patch);
+  expect((await update({ permissionMode: 'unknown-fixture-mode' })).status).toBe(400);
+  expect(read(id)).toMatchObject({ metadata: undefined, allocation: expect.anything() });
+
+  expect((await update({ permissionMode: 'always-allow', fastMode: false })).status).toBe(200);
+  expect(read(id)).toMatchObject({
+    metadata: {
+      runtime: null,
+      modelLaunchState: 'pending-v1',
+      permissionMode: 'always-allow',
+      permissionModeByPerson: true,
+    },
+    allocation: undefined,
+    source: undefined,
+    native: [],
+  });
+  expect(
+    await runtimeRegistry.persistSessionRuntime(
+      id,
+      'test-mode',
+      { kind: 'interactive' },
+      undefined,
+      pending
+    )
+  ).toBe(true);
+  expect(read(id).metadata).toMatchObject({ runtime: 'test-mode', modelLaunchState: 'pending-v1' });
+  expect(links.linkTo(id)).toEqual(expected);
+});

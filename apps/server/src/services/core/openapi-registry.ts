@@ -32,7 +32,7 @@ import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-ope
 import { env } from '../../env.js';
 import {
   registerDomainOpenApi,
-  registerStreamOpenApi,
+  registerLateDomainOpenApi,
   RoomStreamFrameSchema,
   SessionStreamFrameSchema,
 } from './openapi/domains.js';
@@ -665,6 +665,10 @@ registry.registerPath({
       content: { 'application/json': { schema: SessionSchema } },
     },
     404: problemResponse('Session not found'),
+    409: problemResponse(
+      '`session_start_pending`: this person’s original mini-app run has no readable chat yet. ' +
+        'The response includes its runId, startState and optional startTitle.'
+    ),
   },
 });
 
@@ -719,6 +723,13 @@ registry.registerPath({
             'Answers only the newest 150 messages, as the stream snapshot carries them, ' +
             'with `earlierMessages` counting the rest (DOR-2889).',
         }),
+      packageCommandMessageId: z.string().max(256).optional().openapi({
+        description: 'Return an exact command input to the person using this chat.',
+      }),
+      packageCommandSource: z.literal('restored').optional().openapi({
+        description:
+          'Identify a restored draft by queue id. Otherwise the id names native history.',
+      }),
     }),
   },
   responses: {
@@ -733,8 +744,9 @@ registry.registerPath({
     404: problemResponse(
       "Could not determine this session's working directory (SESSION_CWD_REQUIRED); " +
         'retry with an explicit `cwd`. Or `before` names a message the history does ' +
-        'not hold (`not_found`).'
+        'not hold (`not_found`). A command input may also be absent (`not_found`).'
     ),
+    503: problemResponse('OpenCode could not confirm the requested command message.'),
   },
 });
 
@@ -904,6 +916,7 @@ registry.registerPath({
     'folder; `room_session_moved`: a room conversation its runtime keeps inside the ' +
     "room's files), or because the account the new session would run on may not work in " +
     "its folder's project (`account_not_allowed_here`, with `project` and `accountId`), " +
+    "or because the open session's account is out of usage (`conflict`), " +
     'and nothing was started. An id this server does not know is a `404 ' +
     'SESSION_NOT_FOUND` and starts nothing, unless the body sends `create: true`, which ' +
     'starts a new session under that id (and is harmless on one that exists). The `202` ' +
@@ -934,7 +947,8 @@ registry.registerPath({
     ),
     404: problemResponse(
       'No session has this id and the body did not send `create: true` ' +
-        '(`session_not_found`); nothing started'
+        '(`session_not_found`), or the exact restored draft is gone ' +
+        '(`queued_message_not_found`); nothing started'
     ),
     409: problemResponse(
       'Refused before anything started, for where the turn would run ' +
@@ -942,8 +956,11 @@ registry.registerPath({
         'this project (`account_not_allowed_here`, whose body also names `project` and ' +
         '`accountId`), or because the agent is paused (`agent_paused`, whose body also ' +
         'names `agentId`), or because the installed command the message runs is gone or ' +
-        'changed (`package_command_unavailable`); the body says what to do instead'
+        'changed (`package_command_unavailable`), or because the account an open chat runs ' +
+        'on is out of usage (`conflict`; the chat then holds a usage limit that offers ' +
+        'continuing on another account, or waiting); the body says what to do instead'
     ),
+    503: problemResponse('The chat could not accept a restored command draft right now.'),
   },
 });
 
@@ -1528,7 +1545,7 @@ registry.registerPath({
       },
     },
     403: problemResponse(
-      "`reserved_sender`, `reserved_subject` (a destination or reply address DorkOS keeps), `room_conversation` (post in the room instead), `person_only` (a person's address, sent by someone other than the person), `desk_not_own` (a chat a verified agent may not send into, or a place it may not start one), `protected_folder` (a new chat whose folder holds private files) or `not_from_wifi`."
+      "`reserved_sender`, `reserved_subject` (a destination or reply address DorkOS keeps), `room_conversation` (post in the room instead), `person_only` (a person's address, sent by someone other than the person), `desk_not_own` (a chat a verified agent may not send into, or a place it may not start one), `protected_folder` (a new chat whose folder holds private files) or `not_from_network`."
     ),
     503: problemResponse(
       '`temporarily_unavailable`: delivery status storage is unavailable before acceptance, or the answer is unavailable after it. After acceptance the problem carries `messageId` and `statusUrl`; a retained locator does not permit replay.'
@@ -2532,6 +2549,9 @@ const StartLinkResultSchema = z.object({
     description: 'The approval page with the code already filled in, when the service sent one.',
   }),
   expiresAt: z.string().openapi({ description: 'ISO timestamp after which the code is dead.' }),
+  deviceName: z.string().optional().openapi({
+    description: 'The name the account will call this computer once the code is approved.',
+  }),
 });
 
 const CloudLinkStatusSchema = z.object({
@@ -2549,6 +2569,10 @@ const CloudLinkStatusSchema = z.object({
   approvedCode: z.string().optional().openapi({
     description:
       'The code whose approval made this link. Present only while linked by it, never after a relink that did not replace the link.',
+  }),
+  suggestedDeviceName: z.string().optional().openapi({
+    description:
+      'The name a link started now with no name would send. Present only while `idle` or `expired`, and only to the owner of this DorkOS.',
   }),
 });
 
@@ -3265,8 +3289,8 @@ const PERMISSION_WRITE_REFUSALS = {
   401: problemResponse('`unauthenticated`: login is enabled and the caller is not signed in'),
   403: problemResponse(
     '`person_only`: only a person can change permissions; an agent, the caller holding an ' +
-      'approval token, and with login on a per-user API key are refused. `not_from_wifi`: a ' +
-      'raise from Wi-Fi'
+      'approval token, and with login on a per-user API key are refused. `not_from_network`: a ' +
+      'raise from your network'
   ),
   412: problemResponse(
     '`precondition_failed`: permissions changed while the person was choosing; look again'
@@ -3882,7 +3906,7 @@ registry.registerPath({
     ),
     401: roomAgentUnverified,
     403: problemResponse(
-      "An agent caller tried to change a handle (`operator_only`), or a person on a plain-http network sign-in tried to change an agent's (`not_from_wifi`)"
+      "An agent caller tried to change a handle (`operator_only`), or a person on a plain-http network sign-in tried to change an agent's (`not_from_network`)"
     ),
     404: problemResponse('No author carries that id (`not_found`)'),
     409: problemResponse(
@@ -5275,7 +5299,7 @@ registerExtensionDecisionsOpenApi(registry);
 registerExtensionApprovalSetOpenApi(registry);
 registerExtensionMediaOpenApi(registry);
 registerConfigBackupsOpenApi(registry);
-registerStreamOpenApi(registry);
+registerLateDomainOpenApi(registry);
 
 documentFrontDoorStepUps(registry);
 documentSpacesGate(registry);

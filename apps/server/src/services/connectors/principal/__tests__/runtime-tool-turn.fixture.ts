@@ -1,6 +1,7 @@
 import { createDb, runMigrations, type Db } from '@dorkos/db';
 import { registerTestHomes } from '../../../core/agent-identity/__tests__/agent-home-fixture.js';
 import type {
+  ConnectorRuntime,
   OpenConnectorTurnInput,
   OpenConnectorTurnResult,
   RuntimeToolTurnFacts,
@@ -32,18 +33,21 @@ interface LiveTurnFixture {
 }
 
 /** Real SQLite bindings and canonical authority with explicit mutable external metadata. */
-export async function liveTurnFixture(): Promise<LiveTurnFixture> {
+export async function liveTurnFixture(
+  canonicalSessionId = 'session-a',
+  options: { runtime?: ConnectorRuntime; home?: string; agentId?: string } = {}
+): Promise<LiveTurnFixture> {
   const db = createDb(':memory:');
   runMigrations(db);
-  const home = '/test/live-tool-agent';
+  const home = options.home ?? '/test/live-tool-agent';
   const registry = registerTestHomes([home]);
   const abort = new AbortController();
   let current = true;
   let now = Date.parse('2026-11-17T12:00:00Z');
-  let runtime = 'opencode';
+  let runtime: string = options.runtime ?? 'opencode';
   let sessionReadError: Error | undefined;
   let storedHome: string | null = home;
-  let agentId = 'agent-a';
+  let agentId = options.agentId ?? 'agent-a';
   let facts: RuntimeToolTurnFacts | undefined = {
     effectiveMode: 'careful',
     chosenMode: undefined,
@@ -73,10 +77,10 @@ export async function liveTurnFixture(): Promise<LiveTurnFixture> {
   });
   await service.initializeBoot();
   const input = {
-    runtime: 'opencode' as const,
-    canonicalSessionId: 'session-a',
+    runtime: options.runtime ?? 'opencode',
+    canonicalSessionId,
     agentPath: home,
-    canonicalCwd: '/test/desk',
+    canonicalCwd: options.home ?? '/test/desk',
     signal: abort.signal,
   };
   const ownership = { isCurrent: () => current, readToolTurn: () => facts };

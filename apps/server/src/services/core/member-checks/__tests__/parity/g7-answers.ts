@@ -82,7 +82,7 @@ type Row = readonly [Gate, Gate, Gate, SessionScope, Wording, ReceiptsSeen, Prom
 export const G7_ANSWERS: Readonly<Record<ParityCellId, Row>> = {
   'owner-session-here-login-off': [A, A, A, EVERY, FULL, ALL, SRC],
   'owner-session-here-login-on': [A, A, A, EVERY, FULL, OWNERS, SRC],
-  'owner-session-wifi': [A, A, A, EVERY, FULL, OWNERS, SRC],
+  'owner-session-network': [A, A, A, EVERY, FULL, OWNERS, SRC],
   'owner-session-another-device': [A, A, A, EVERY, FULL, OWNERS, SRC],
   'nothing-no-owner': [A, A, A, EVERY, FULL, ALL, SRC],
   'nothing-login-off': [A, NO_SESSION, A, EVERY, FULL, ALL, SRC],
@@ -97,7 +97,7 @@ export const G7_ANSWERS: Readonly<Record<ParityCellId, Row>> = {
   'peer-login-off': [A, NO_SESSION, A, EVERY, FULL, ALL, SRC],
   'peer-login-on': [A, NO_SESSION, A, EVERY, FULL, AUTH, NO_SRC],
   'other-account-login-on': [OWNER_ONLY, OPERATOR, OPERATOR, NONE, PLAIN, OWN, NO_SRC],
-  'other-account-wifi-login-off': [OWNER_ONLY, OPERATOR, OPERATOR, NONE, PLAIN, OWN, NO_SRC],
+  'other-account-network-login-off': [OWNER_ONLY, OPERATOR, OPERATOR, NONE, PLAIN, OWN, NO_SRC],
 };
 
 /** The literal for one decision and cell. */

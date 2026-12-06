@@ -20,11 +20,9 @@
  *   `PROGRAM_KEY_ROUTES`, which the routers register from that same list.
  * - **The default**, for everything else: the sign-in cookie or a personal API
  *   key ({@link DOCUMENT_SECURITY}). The session gate asks for one from another
- *   device (except an owner-less container's published port under
- *   `DORKOS_ALLOW_INSECURE_BIND`, `isOwnerlessContainer` in
- *   `services/core/auth/gate-policy.ts`), and from this computer only when "Ask
- *   for a password on this computer too" is on; the schemes' descriptions and
- *   {@link API_DESCRIPTION} say so.
+ *   device, and from this computer only when "Ask for a password on this
+ *   computer too" is on; the schemes' descriptions and {@link API_DESCRIPTION}
+ *   say so.
  *
  * A `registerPath` call that sets its own `security` keeps it.
  *
@@ -43,9 +41,7 @@ import { programKeyOperationKeys } from '../../connectors/principal/program-key-
 const LOCAL_CALLS =
   'From this computer, an operation that takes the sign-in cookie or a personal API key needs ' +
   'neither while "Ask for a password on this computer too" is off, which is how DorkOS ' +
-  'installs (`dorkos auth enable` turns it on). A request from another device needs one, ' +
-  'with one exception for now: a browser reaching a Docker container through its published ' +
-  'port, while the container runs with `DORKOS_ALLOW_INSECURE_BIND` and has no owner account yet.';
+  'installs (`dorkos auth enable` turns it on). A request from another device always needs one.';
 
 /** The document's `info.description`. */
 export const API_DESCRIPTION =

@@ -178,11 +178,11 @@ export function createCloudCommunitiesRoutes(
   // `services/core/cloud/cloud-account-capabilities.ts`).
 
   /**
-   * GET /sign-in — the space servers where the linked account signs a person
-   * in. Unlinked, or a service that does not serve the route yet, answers
+   * GET /sign-in-hosts — the space servers where the linked account signs a
+   * person in. Unlinked, or a service that does not serve the route yet, answers
    * `{ available: false }`, and the app keeps today's flow.
    */
-  router.get('/sign-in', async (c) => {
+  router.get('/sign-in-hosts', async (c) => {
     if (!isCloudLinked())
       return c.json({ available: false } satisfies CloudCommunitySignInResponse);
     try {

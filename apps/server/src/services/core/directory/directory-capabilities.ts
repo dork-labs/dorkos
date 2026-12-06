@@ -24,6 +24,7 @@ import { AGENT_NAME_REGEX } from '@dorkos/shared/validation';
 import {
   getBoundary,
   resolveAgentsRoot,
+  rootModePrivateDirectory,
   validateBoundary,
   validateBoundaryOrDorkHome,
 } from '../../../lib/boundary.js';
@@ -104,10 +105,15 @@ async function browseDirectory(input: z.infer<typeof BrowseDirectoryPageQuerySch
     throw unreadable();
   }
 
+  // Dirents are direct children of the already canonical folder. No child
+  // lookups are needed to omit the one private directory before paging.
+  const volumeRoot = boundary === path.parse(boundary).root;
+  const privateDir = volumeRoot ? await rootModePrivateDirectory() : undefined;
   const entries = dirents
     .filter((d) => d.isDirectory())
     .filter((d) => input.showHidden || !d.name.startsWith('.'))
     .map((d) => ({ name: d.name, path: path.join(resolved, d.name), isDirectory: true }))
+    .filter((d) => d.path !== privateDir)
     .sort((a, b) => a.name.localeCompare(b.name));
 
   // The agents root gets the same "navigate up" treatment as the boundary
@@ -117,10 +123,15 @@ async function browseDirectory(input: z.infer<typeof BrowseDirectoryPageQuerySch
   const parent = path.dirname(resolved);
   const hasParent =
     parent !== resolved &&
-    (parent === boundary ||
-      parent.startsWith(boundary + path.sep) ||
-      parent === agentsRoot ||
-      parent.startsWith(agentsRoot + path.sep));
+    (volumeRoot
+      ? await validateBoundaryOrDorkHome(parent).then(
+          () => true,
+          () => false
+        )
+      : parent === boundary ||
+        parent.startsWith(boundary + path.sep) ||
+        parent === agentsRoot ||
+        parent.startsWith(agentsRoot + path.sep));
 
   // A page at a time, A to Z as the folder always came (DOR-4982). The list is
   // bound to the folder and `showHidden`, so a cursor from another folder is

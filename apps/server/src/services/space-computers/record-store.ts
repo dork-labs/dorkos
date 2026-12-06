@@ -1,8 +1,8 @@
 /**
  * The computer records and placements, as stored (spec `space-computer-contract`
  * §8 and §9, step W5): the only module that writes `space_computers`. It reads
- * `space_computer_agents` and writes none of it: no placement is written before
- * step W18's move.
+ * `space_computer_agents` and writes none of it: `placement-sync.ts` (W11) is
+ * its one writer, whose placement writer has no caller before step W18's move.
  *
  * Every write is a whole transaction. A record is never deleted once a link
  * stood, only marked unlinked; the one exception is a record made for a link

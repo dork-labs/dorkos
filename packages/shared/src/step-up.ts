@@ -399,7 +399,7 @@ export type StepUpRefusalCode = (typeof STEP_UP_REFUSAL_CODES)[number];
 export const ApprovalAnswerContextSchema = z.object({
   answerNeedsStepUp: z.boolean(),
   answeringFrom: z.string().optional(),
-  onWifi: z.boolean(),
+  onNetwork: z.boolean(),
 });
 
 /** Server-owned origin and confirmation requirement for this browser session. */

@@ -56,12 +56,12 @@ const DESKTOP_MANAGED_RESET_REFUSAL =
  */
 const DESKTOP_MANAGED_REFUSALS: Record<string, string> = {
   '/restart': 'Quit DorkOS and open it again. That restarts the server.',
-  '/reset': DESKTOP_MANAGED_RESET_REFUSAL,
+  '/resets': DESKTOP_MANAGED_RESET_REFUSAL,
   // The first step of a reset gets the same answer as the second: a person who
   // arms a reset here is refused for the same reason and needs the same
   // instructions, and "this action is not available" would send them looking for
   // the button they already pressed.
-  '/reset/prepare': DESKTOP_MANAGED_RESET_REFUSAL,
+  '/reset-tokens': DESKTOP_MANAGED_RESET_REFUSAL,
 };
 
 /** Said when the refusal fires on a path with no specific copy (an unknown admin route). */
@@ -74,8 +74,8 @@ const ADMIN_MOUNT = '/api/admin';
  * Pick the refusal copy for a request, tolerating every path spelling that
  * reaches a handler.
  *
- * Routing is non-strict, so `/reset/` reaches the `/reset` handler while the
- * path reads `/reset/`, and a person may type it in any case. A literal table
+ * Routing is non-strict, so `/resets/` reaches the `/resets` handler while the
+ * path reads `/resets/`, and a person may type it in any case. A literal table
  * lookup missed both. Message selection is allowed to fall back; REFUSING is
  * not, which is why the caller refuses everything rather than keying off this
  * (see {@link createAdminRoutes}).
@@ -143,7 +143,7 @@ function triggerRestart(): void {
  *
  * ## Why resetting takes two requests (DOR-1707)
  *
- * `POST /reset` deletes the whole data directory, and `{ confirm: 'reset' }` is
+ * `POST /resets` deletes the whole data directory, and `{ confirm: 'reset' }` is
  * a fixed string sitting in the client's source — it says the caller read the
  * docs, not that a person decided anything. Everything else in front of this
  * router is weaker than it looks in the posture most people run: `hostGuard`
@@ -151,8 +151,8 @@ function triggerRestart(): void {
  * a pass-through. One POST from anything on the machine wiped `~/.dork`.
  *
  * So a reset now needs a value the caller cannot know in advance:
- * `POST /reset/prepare` mints a single-use 256-bit token
- * (`services/core/auth/reset-token.ts`), and `POST /reset` refuses without it.
+ * `POST /reset-tokens` mints a single-use 256-bit token
+ * (`services/core/auth/reset-token.ts`), and `POST /resets` refuses without it.
  *
  * **What that is worth, honestly.** It ends the one-shot attack: anything that
  * can only fire a request and never see the answer — a cross-site form or
@@ -199,7 +199,7 @@ export function createAdminRoutes(deps: AdminDeps): Hono<ApiEnv> {
   //
   // Attached per route rather than to the whole mount, because the two kinds of
   // request here cost different things. `adminLimiter` is ONE instance shared by
-  // `/reset` and `/restart`, so the budget for ending this process is exactly
+  // `/resets` and `/restart`, so the budget for ending this process is exactly
   // what it always was: three in five minutes, counted across both.
   //
   // A reset REFUSED for want of a token costs nothing, though. Counted, three
@@ -234,15 +234,15 @@ export function createAdminRoutes(deps: AdminDeps): Hono<ApiEnv> {
   const resetTokens = new ResetTokenStore();
 
   /**
-   * `POST /api/admin/reset/prepare` — hand out the one-time token `POST /reset`
+   * `POST /api/admin/reset-tokens` — hand out the one-time token `POST /resets`
    * demands. See {@link createAdminRoutes} for what this does and does not buy.
    */
-  router.post('/reset/prepare', prepareLimiter, (c) => {
+  router.post('/reset-tokens', prepareLimiter, (c) => {
     const refused = refuseResetAway(c);
     return refused ?? c.json(resetTokens.mint(), 200);
   });
 
-  router.post('/reset', adminLimiter, (c) => {
+  router.post('/resets', adminLimiter, (c) => {
     const refused = refuseResetAway(c);
     if (refused) return refused;
     const { confirm, token } = readJsonBody(c, { emptyAs: {} }) as {

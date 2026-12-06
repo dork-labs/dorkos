@@ -215,11 +215,13 @@ export function admitPublicHandoff(
   }
   const member = core.store.getMember(roomId, author.id);
   if (!member) throw new HandoffAdmissionRefusal('membership');
+  const existing = core.store.getRoomSession(roomId, author.id);
   const seat = core.store.bindRoomSession(
     roomId,
     author.id,
-    core.store.getRoomSession(roomId, author.id) ?? randomUUID(),
-    new Date(acceptedAt).toISOString()
+    existing ?? randomUUID(),
+    new Date(acceptedAt).toISOString(),
+    existing === null ? 'minted' : undefined
   );
   const envelope = handoffEnvelopeForAdmission(
     admission,

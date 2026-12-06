@@ -20,10 +20,10 @@
 import { readAccountTranscriptTokens } from '../../services/runtimes/claude-code/accounts/transcript-tokens.js';
 import { chatStartersOf, getWorkGraphDb } from '../../services/work-graph/index.js';
 import { sessionAgentOf } from '../../services/core/agent-identity/session-agent.js';
-import { readerFor } from '../../services/audit/audit-capabilities.js';
-import { readableSessionIds } from '../../services/audit/session-visibility.js';
-import { auditTrail } from '../../services/audit/audit-trail.js';
-import { chatTitleOf } from '../../services/session/chat-messages/chat-message-wiring.js';
+import { readerFor } from '../../services/record/audit/audit-capabilities.js';
+import { readableSessionIds } from '../../services/record/audit/session-visibility.js';
+import { auditTrail } from '../../services/record/audit/audit-trail.js';
+import { chatTitleOf } from '../../services/conversations/chat-messages/chat-message-wiring.js';
 import { chatHoldsOutsideText } from '../../services/core/turn-power/chat-outside-words.js';
 import { markCallerTurnOutsider } from '../../services/core/capabilities/mark-caller-turn.js';
 import type { UsageBreakdownReach } from '../../services/core/operator/agent-tools/usage-breakdown-tool.js';

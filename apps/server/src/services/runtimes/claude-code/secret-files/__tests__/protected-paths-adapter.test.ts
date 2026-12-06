@@ -134,6 +134,7 @@ describe('Claude Code protected-path adapter', () => {
     expect([...PERSON_ONLY_DATA_FOLDERS]).toEqual([
       'permissions',
       'session-relay',
+      'agent-computer/synced',
       'hub-relay',
       'extension-snapshots',
       'cache/extensions',

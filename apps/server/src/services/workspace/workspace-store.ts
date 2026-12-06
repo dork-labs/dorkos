@@ -127,6 +127,31 @@ export class WorkspaceStore {
     return null;
   }
 
+  /** Confirm an exact canonical checkout against the current manifest and cache row. */
+  async isReadyCheckout(checkout: string): Promise<boolean> {
+    const key = path.basename(checkout);
+    const project = path.basename(path.dirname(checkout));
+    const expected = this.checkoutPath(project, key);
+    try {
+      if ((await fs.realpath(expected)) !== checkout || !(await fs.lstat(expected)).isDirectory())
+        return false;
+      if (!(await fs.lstat(this.manifestPath(project, key))).isFile()) return false;
+      const manifest = await this.readManifest(project, key);
+      if (
+        manifest?.status !== 'ready' ||
+        manifest.projectKey !== project ||
+        manifest.key !== key ||
+        manifest.path !== expected
+      )
+        return false;
+      // Re-read the live row after disk I/O so a removed registration cannot carry forward.
+      const current = this.getByKey(project, key);
+      return current?.status === 'ready' && current.path === expected && current.id === manifest.id;
+    } catch {
+      return false;
+    }
+  }
+
   /** Read the manifest directly from disk (source of truth) — reconciler use. */
   async readManifest(projectKey: string, key: string): Promise<Workspace | null> {
     try {

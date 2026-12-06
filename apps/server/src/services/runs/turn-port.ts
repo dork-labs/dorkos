@@ -38,6 +38,13 @@
  *
  * @module services/runs/turn-port
  */
+import { RunWatchers, type RunWatchFilter } from './run-watchers.js';
+import {
+  followLateRuns,
+  lateRunsMark,
+  LateRunWords,
+  type FollowLateRunsOptions,
+} from './late-runs.js';
 import {
   RunIdSchema,
   StartTurnInputSchema,
@@ -66,7 +73,7 @@ import type { EffectStore } from './effects/effect-store.js';
 import { letGoOfWakeWords, WAKE_SOURCE } from './effects/wakes.js';
 import { StartPayloadSchema, startPayloadOf, type StartPayload } from './effects/start-payload.js';
 import { composerWordsOf, savedStartOf } from './effects/composer-words.js';
-import { isUndecided, type RunStore, type TurnRun } from './run-store.js';
+import { isUndecided, type NewRun, type RunStore, type TurnRun } from './run-store.js';
 import type { RequeueCause } from './run-types.js';
 import type { AccountRuleSettings } from './admission.js';
 import {
@@ -74,7 +81,12 @@ import {
   type AccountPreview,
   type AccountPreviewProbe,
 } from './account-preview.js';
-import { writeStopReceipt, writeStopRequest } from './run-stops.js';
+import {
+  withdrawExtensionStart,
+  withdrawRun,
+  writeStopReceipt,
+  writeStopRequest,
+} from './run-stops.js';
 import { RUN_ENDS, runTurnEvents, stopRun, type RunTurnReading } from './run-turn-stream.js';
 
 export { RUN_ENDS };
@@ -276,7 +288,7 @@ export type BuiltTurn =
   | { kind: 'busy'; retryAt?: number; wait?: WaitReason };
 
 /** Which runs a watcher hears. */
-export type RunWatchFilter = { runId: string } | { sessionId: string } | undefined;
+export type { RunWatchFilter } from './run-watchers.js';
 
 /** What {@link SpaceTurnPort} needs. */
 export interface SpaceTurnPortDeps {
@@ -349,6 +361,12 @@ export type RunSessionEventsWatch = (
   ended: (err?: Error) => void
 ) => () => void;
 
+type StartOptions = {
+  runId?: string;
+  handOverAt?: number;
+  recordExtensionStarter?: Parameters<RunStore['create']>[1];
+};
+
 /** The space face. See the module documentation. */
 export class SpaceTurnPort {
   /** Words held for runs with no source, by run id, until they start or end. */
@@ -356,7 +374,9 @@ export class SpaceTurnPort {
   /** A room turn's context, by run id, kept like its words (`RoomTurnSchema`). */
   private readonly roomContexts = new Map<string, RoomTurn['context']>();
   private readonly sources = new Map<string, WordSource>();
-  private readonly watchers = new Set<{ filter: RunWatchFilter; hear: (run: TurnRun) => void }>();
+  private readonly watchers = new RunWatchers((runId) => this.deps.runs.get(runId), chatKeyOf);
+  /** What runtime-opened runs say, for {@link followLateRuns}; built after the watchers, heard first. */
+  readonly lateRunWords: LateRunWords = new LateRunWords(this);
 
   /**
    * Build the space face over the run record and its outbox.
@@ -369,20 +389,15 @@ export class SpaceTurnPort {
    * Start a turn: save the run and its `start_turn` and answer at once.
    *
    * @param input - A {@link StartTurnInput}; parsed here, so a caller cannot pass more.
-   * @param opts.runId - The run's id, when the caller minted it (a ULID): a caller
-   *   that keeps the words in its own row names the run by that row's id, so the
-   *   row, the run, the queue row its words become and the caller's receipt share
-   *   one id. Not part of the port's payload; the space side mints every run id.
+   * @param opts.runId - An existing space-side ULID shared with the source, queue and receipt.
+   * @param opts.recordExtensionStarter - Write the starter after inserting its run, before commit.
    * @param opts.handOverAt - Epoch ms before which the worker leaves its hand-over
    *   alone: a caller handing the run over now (`hand-over-now.ts`) goes first.
    * @returns The run's id, its status (`queued`) and its place among the chat's waiting runs.
    *   A start under a `startKey` that already made a run saves nothing and answers that run.
    * @throws {TurnStartRefusedError} When the start is refused before anything is saved.
    */
-  start(
-    input: StartTurnInput,
-    opts: { runId?: string; handOverAt?: number } = {}
-  ): StartTurnResult {
+  start(input: StartTurnInput, opts: StartOptions = {}): StartTurnResult {
     // Only the server's own save marks a start protected, and only its claim carries a
     // page's events (T11b): never a caller.
     const serverOnly = (['protectedWords', 'docEvents'] as const).find(
@@ -413,10 +428,7 @@ export class SpaceTurnPort {
     return this.save(input, {});
   }
 
-  private save(
-    input: StartTurnInput,
-    opts: { runId?: string; handOverAt?: number }
-  ): StartTurnResult {
+  private save(input: StartTurnInput, opts: StartOptions): StartTurnResult {
     const parsed = StartTurnInputSchema.safeParse(input);
     if (!parsed.success) {
       const tooLong =
@@ -452,24 +464,23 @@ export class SpaceTurnPort {
         'Choose a registered agent before starting this chat'
       );
     }
-    const app =
-      start.origin.kind === 'extension-message' || start.origin.kind === 'extension-start';
+    const appStart = start.origin.kind === 'extension-start';
     // A send to a chat by id names no agent or folder: its chat's agent answers.
     // A protected source's start is saved and waits `paused` (§4.7).
     const paused =
-      app && !start.protectedWords
+      (appStart || start.origin.kind === 'extension-message') && !start.protectedWords
         ? this.deps.pausedAgent?.(start.agentId ?? null, start.cwd, start.sessionId)
         : undefined;
     if (paused) {
       // Today's words and today's rule: nothing is queued, nothing kept for later.
       throw new TurnStartRefusedError('agent_paused', `${paused.name} is paused.`);
     }
-    const { runs, effects } = this.deps;
+    const { runs, effects, computer } = this.deps;
     const [run, again] = runs.transaction((): [TurnRun, boolean] => {
       // One key, one run (§6.4): a source asking again is answered, never doubled.
       const made = start.startKey !== undefined ? runs.findByStartKey(start.startKey) : undefined;
       if (made) return [made, true];
-      let created = runs.create({
+      const queued: NewRun = {
         ...(opts.runId !== undefined ? { id: opts.runId } : {}),
         chatKey: start.sessionId,
         status: 'queued',
@@ -480,7 +491,9 @@ export class SpaceTurnPort {
         ...(start.notAfter !== undefined ? { notAfter: start.notAfter } : {}),
         ...(start.startKey !== undefined ? { startKey: start.startKey } : {}),
         ...(start.askedByRef !== undefined ? { askedByRef: start.askedByRef } : {}),
-      });
+      };
+      const save = appStart ? opts.recordExtensionStarter : undefined;
+      let created = runs.create(queued, save && (runs.intents?.().starter(save, computer) ?? save));
       const saved = this.withSavedSeed(start, created.id);
       const waits = this.deps.preview?.(created, startPayloadOf(saved));
       if (waits !== undefined) created = runs.move(created, 'queued', { waitReason: waits });
@@ -583,26 +596,15 @@ export class SpaceTurnPort {
    * app stopped or was removed): its queue row leaves the chat's queue, or a
    * run with no row is cancelled, even while its hand-over is under way (the
    * row that hand-over writes is not kept, and its launch finds the run gone).
-   * A run whose launch has begun is left to end as it ends.
+   * A run whose launch has begun is left to end as it ends. For an offered
+   * extension start, retirement waits for its original computer's decision.
    *
    * @param runId - The run.
    * @param why - Kept on the run when it is cancelled here.
    * @returns Whether it was taken back: false when it had already begun, or ended.
    */
   withdraw(runId: string, why: string): boolean {
-    const run = this.deps.runs.get(runId);
-    if (run?.status !== 'queued') return false;
-    const computer = this.deps.computer?.();
-    if (run.queueMessageId !== null) {
-      // The computer face is always wired at boot; without it nothing removes the row.
-      computer?.removeQueued(run.sessionId, run.queueMessageId);
-      return this.deps.runs.get(runId)?.status === 'cancelled';
-    }
-    // A plan waiting in the dispatcher is dropped; one still being handed
-    // over meets the cancelled run.
-    computer?.withdraw(run.id);
-    this.deps.starts?.()?.cancel(run.id, why);
-    return this.deps.runs.get(runId)?.status === 'cancelled';
+    return withdrawRun(this.deps, runId, why);
   }
 
   /**
@@ -622,6 +624,7 @@ export class SpaceTurnPort {
   async stop(runId: string, by?: string): Promise<InterruptReceipt | undefined> {
     const run = this.deps.runs.get(runId);
     if (!run || RUN_ENDS.has(run.status)) return undefined;
+    if (withdrawExtensionStart(this.deps.runs, run, { why: 'stopped', by }) !== undefined) return;
     if (run.status === 'queued' && this.withdraw(runId, 'stopped')) return undefined;
     const request = writeStopRequest(this.deps.runs, run.sessionId, {
       via: 'stop',
@@ -655,6 +658,44 @@ export class SpaceTurnPort {
    */
   stopTurn(runId: string, by?: string): Promise<InterruptReceipt | undefined> {
     return stopRun(this, runId, by);
+  }
+
+  /**
+   * Whether a chat's runtime still holds background work that may bring a later
+   * turn, as the computer face answers it (§3.4.1, T17b part 2c). No computer
+   * face, or a read that fails, answers no.
+   *
+   * @param chatId - The chat.
+   */
+  async holdsBackgroundWork(chatId: string): Promise<boolean> {
+    return (
+      (await this.deps
+        .computer?.()
+        ?.holdsBackgroundWork(chatId)
+        .catch(() => false)) ?? false
+    );
+  }
+
+  /**
+   * Follow a chat's later turns the agent opens on its own (`late-runs.ts`,
+   * §3.4.1, T17b part 2c), until it holds no more work, the window closes,
+   * other work reaches the chat, or the caller stops.
+   *
+   * @param opts - What to follow, for how long, and who to tell.
+   * @returns Stops following.
+   */
+  followLateRuns(opts: FollowLateRunsOptions): () => void {
+    return followLateRuns(this, opts);
+  }
+
+  /**
+   * A chat's mark for {@link followLateRuns}' `sinceMark`: the newest place
+   * among the runs somebody other than the agent opened.
+   *
+   * @param chatId - The chat.
+   */
+  lateRunsMark(chatId: string): number {
+    return lateRunsMark(this, chatId);
   }
 
   /**
@@ -710,7 +751,8 @@ export class SpaceTurnPort {
 
   /**
    * Hear every committed status change of the runs `filter` names (all, when
-   * absent), and every change of a run's `waitingOnPerson`, as the run reads
+   * absent), the creation of a run the runtime opened included, and every
+   * change of a run's `waitingOnPerson`, as the run reads
    * after the transaction that changed it. One run may be heard more than once
    * in one status. A
    * listener that throws is logged and never stops the others.
@@ -720,12 +762,7 @@ export class SpaceTurnPort {
    * @returns A function that stops listening.
    */
   watch(hear: (run: TurnRun) => void, filter?: RunWatchFilter): () => void {
-    const watcher = {
-      filter: filter && 'sessionId' in filter ? { sessionId: chatKeyOf(filter.sessionId) } : filter,
-      hear,
-    };
-    this.watchers.add(watcher);
-    return () => this.watchers.delete(watcher);
+    return this.watchers.add(hear, filter);
   }
 
   /**
@@ -1081,21 +1118,18 @@ export class SpaceTurnPort {
       }
       this.roomContexts.delete(run.id);
     }
-    if (this.watchers.size === 0) return;
-    // After the synchronous transaction it was called inside: a rolled-back
-    // move is then read as it really stands, never as it was asked for.
-    queueMicrotask(() => this.tell(run.id));
+    this.watchers.tellAfterCommit(run.id);
   }
 
   /**
-   * A run's `waitingOnPerson` changed though its status did not (§3.4.1):
-   * tell the watchers after the transaction commits, as {@link moved} does.
+   * A run the runtime opened was created, or a run's `waitingOnPerson`
+   * changed, though no transition moved it (§3.4.1): tell the watchers after
+   * the transaction commits, as {@link moved} does.
    *
    * @param runId - The run.
    */
-  waitingChanged(runId: string): void {
-    if (this.watchers.size === 0) return;
-    queueMicrotask(() => this.tell(runId));
+  readingChanged(runId: string): void {
+    this.watchers.tellAfterCommit(runId);
   }
 
   /**
@@ -1107,27 +1141,7 @@ export class SpaceTurnPort {
    * @param fromChat - The chat it left.
    */
   changedChat(runId: string, fromChat: string): void {
-    if (this.watchers.size === 0) return;
-    queueMicrotask(() => this.tell(runId, fromChat));
-  }
-
-  /** Tell the watchers how a run reads now, and those of a chat it left. */
-  private tell(runId: string, leftChat?: string): void {
-    const run = this.deps.runs.get(runId);
-    if (!run) return;
-    for (const { filter, hear } of [...this.watchers]) {
-      if (filter && 'runId' in filter && filter.runId !== run.id) continue;
-      if (filter && 'sessionId' in filter && ![run.sessionId, leftChat].includes(filter.sessionId))
-        continue;
-      try {
-        hear(run);
-      } catch (err) {
-        logger.warn('[runs] a run watcher threw', {
-          runId,
-          error: err instanceof Error ? err.message : String(err),
-        });
-      }
-    }
+    this.watchers.tellAfterCommit(runId, fromChat);
   }
 
   /**

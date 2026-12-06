@@ -390,6 +390,22 @@ it('allows searches of clean roots and refuses only trees containing protected f
   }
 });
 
+it.each(['grep', 'glob'])('keeps OpenCode native read rules on %s search roots', (toolName) => {
+  const search = (dorkosSearchRoot: string) =>
+    protectedFileVerdict({ toolName, input: JSON.stringify({ dorkosSearchRoot }) }, roots);
+  mkdirSync(path.join(roots.cwd, 'src'));
+  writeFileSync(path.join(roots.cwd, 'src', '.env.example'), '');
+  writeFileSync(path.join(roots.cwd, 'notes.txt'), '');
+  for (const name of ['prod.env', '.env.ci']) {
+    const file = path.join(roots.cwd, name);
+    writeFileSync(file, '');
+    expect(search('.')).toBe('deny');
+    expect(search('notes.txt')).toBe('allow');
+    expect(search('src')).toBe('allow');
+    rmSync(file);
+  }
+});
+
 it('checks aliased descendants before allowing a folder search', () => {
   const clean = path.join(roots.cwd, 'clean');
   mkdirSync(clean);

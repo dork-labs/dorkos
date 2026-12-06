@@ -18,8 +18,22 @@
  *
  * @module services/runtimes/opencode/session-map
  */
-import { opencodeSessions, eq, or, type Db } from '@dorkos/db';
+import {
+  opencodeSessions,
+  sessionMetadata,
+  sessionNativeBindings,
+  eq,
+  or,
+  and,
+  isNull,
+  type Db,
+  type DbTransaction,
+} from '@dorkos/db';
+import { isWithinDirectory } from '@dorkos/shared/paths';
+import type { Session } from '@dorkos/shared/types';
+import { canonicalDirectory } from '../../../../lib/fs/canonical-directory.js';
 import { logger, logError } from '../../../../lib/logger.js';
+import { OpenCodeCommandInputReceipts } from '../messaging/command-input-receipts.js';
 
 /** One persisted DorkOS <-> OpenCode session binding. */
 export interface OpenCodeSessionBinding {
@@ -33,7 +47,7 @@ export interface OpenCodeSessionBinding {
  * Durable sessionId <-> OpenCode-session-id map for the OpenCode runtime —
  * the production `OpenCodeSessionMapStore`.
  *
- * Per that store contract, neither method throws: the mapper's import graph
+ * Binding writes and hydration reads degrade on failure: the mapper's import graph
  * is filesystem-free by test guard (ADR-0308) so it cannot log, and a
  * persistence failure must degrade to in-memory-only bindings (the old
  * restart-forgets behavior), never break a live session or server boot. Both
@@ -44,7 +58,18 @@ export interface OpenCodeSessionBinding {
  * `.claude/rules/dork-home.md`.
  */
 export class OpenCodeSessionMap {
-  constructor(private readonly db: Db) {}
+  /** Original explicit command input for chats on this adapter's database. */
+  readonly commandInputs: OpenCodeCommandInputReceipts;
+
+  constructor(
+    private readonly db: Db,
+    private readonly writeNativeSession?: (
+      tx: DbTransaction,
+      session: Pick<Session, 'id' | 'runtime' | 'cwd' | 'account'>
+    ) => void
+  ) {
+    this.commandInputs = new OpenCodeCommandInputReceipts(db);
+  }
 
   /**
    * Persist a binding, authoritatively: any existing row for either key is
@@ -76,6 +101,69 @@ export class OpenCodeSessionMap {
         { sessionId, ocSessionId, ...logError(err) }
       );
     }
+  }
+
+  /** Keep a completed turn's observed native folder only for its exact existing owner. */
+  rememberNativeDirectory(sessionId: string, ocSessionId: string, cwd: string): void {
+    const write = this.writeNativeSession;
+    if (!write) return;
+    try {
+      this.db.transaction((tx) => {
+        const bound = tx
+          .select({
+            runtime: sessionMetadata.runtime,
+            nativeRuntime: sessionNativeBindings.runtime,
+            nativeCwd: sessionNativeBindings.cwd,
+          })
+          .from(opencodeSessions)
+          .leftJoin(
+            sessionNativeBindings,
+            eq(opencodeSessions.sessionId, sessionNativeBindings.sessionId)
+          )
+          .innerJoin(sessionMetadata, eq(opencodeSessions.sessionId, sessionMetadata.sessionId))
+          .where(
+            and(
+              eq(opencodeSessions.sessionId, sessionId),
+              eq(opencodeSessions.ocSessionId, ocSessionId)
+            )
+          )
+          .get();
+        if (
+          bound?.runtime !== 'opencode' ||
+          (bound.nativeRuntime !== null && bound.nativeRuntime !== 'opencode')
+        )
+          return;
+        if (bound.nativeCwd === cwd) return;
+        write(tx, { id: sessionId, runtime: 'opencode', cwd });
+      });
+    } catch (err) {
+      logger.warn('[OpenCodeSessionMap] could not keep the native chat folder', {
+        sessionId,
+        ...logError(err),
+      });
+    }
+  }
+
+  /** Admit verified project owners or legacy owned mappings whose native folder is still unknown. */
+  mayHaveSessionsInDirectory(projectDir: string): boolean {
+    const rows = this.db
+      .selectDistinct({ cwd: sessionNativeBindings.cwd })
+      .from(opencodeSessions)
+      .leftJoin(
+        sessionNativeBindings,
+        eq(opencodeSessions.sessionId, sessionNativeBindings.sessionId)
+      )
+      .innerJoin(sessionMetadata, eq(opencodeSessions.sessionId, sessionMetadata.sessionId))
+      .where(
+        and(
+          eq(sessionMetadata.runtime, 'opencode'),
+          or(isNull(sessionNativeBindings.runtime), eq(sessionNativeBindings.runtime, 'opencode'))
+        )
+      )
+      .all();
+    return rows.some(
+      ({ cwd }) => cwd === null || isWithinDirectory(canonicalDirectory(cwd), projectDir)
+    );
   }
 
   /** Strict point lookup for prepared birth. A failed SQL read never establishes absence. */

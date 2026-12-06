@@ -71,7 +71,7 @@ describe('agent credits confirmation', () => {
   });
   it('refuses credits-on from the network without a hold', async () => {
     const response = await owner
-      .call('patch', '/api/mesh/agents/agent-1', 'wifi')
+      .call('patch', '/api/mesh/agents/agent-1', 'lan')
       .send({ account: 'dorkos-credits' });
     expect(response.status).toBe(403);
     expect(response.body.heldActionId).toBeUndefined();

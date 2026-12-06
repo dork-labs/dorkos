@@ -259,6 +259,14 @@
     "offSwitch": "Keep the default font, which ships with the app"
   },
   {
+    "file": "apps/server/src/routes/feedback.ts",
+    "destination": "dorkos.ai feedback",
+    "class": "feature",
+    "reason": "Passes on a report only when a person writes one and presses Send.",
+    "offSwitch": "Do not send feedback",
+    "telemetryIngest": ["/api/telemetry/events"]
+  },
+  {
     "file": "apps/server/src/routes/onboarding.ts",
     "destination": "The model service a person picks at first run",
     "class": "feature",
@@ -336,12 +344,6 @@
     "offSwitch": "Do not create agents from a template"
   },
   {
-    "file": "apps/server/src/services/core/ai-metadata-reporter.ts",
-    "destination": "dorkos.ai telemetry events",
-    "class": "consent",
-    "gatedBy": ["apps/server/src/startup/steps/telemetry-extensions-runtimes.ts"]
-  },
-  {
     "file": "apps/server/src/services/core/auth/cloud-link-client.ts",
     "destination": "DorkOS Cloud",
     "class": "feature",
@@ -375,19 +377,6 @@
     "class": "feature",
     "reason": "Talks to the DorkOS account this computer is linked to.",
     "offSwitch": "Do not link, or unlink, this computer"
-  },
-  {
-    "file": "apps/server/src/services/core/feedback-reporter.ts",
-    "destination": "dorkos.ai feedback",
-    "class": "feature",
-    "reason": "Sends a report only when a person writes one and presses Send.",
-    "offSwitch": "Do not send feedback"
-  },
-  {
-    "file": "apps/server/src/services/core/heartbeat-reporter.ts",
-    "destination": "dorkos.ai telemetry heartbeat",
-    "class": "consent",
-    "gatedBy": ["apps/server/src/index.ts"]
   },
   {
     "file": "apps/server/src/services/core/hub/hub-sign-in.ts",
@@ -429,12 +418,6 @@
     "destination": "The npm registry",
     "class": "consent",
     "reason": "Checks for a newer DorkOS; also off with DORKOS_UPDATE_CHECK_DISABLED."
-  },
-  {
-    "file": "apps/server/src/services/core/usage-reporter.ts",
-    "destination": "dorkos.ai telemetry events",
-    "class": "consent",
-    "gatedBy": ["apps/server/src/startup/steps/telemetry-extensions-runtimes.ts"]
   },
   {
     "file": "apps/server/src/services/decisions/triage-wiring.ts",
@@ -480,7 +463,8 @@
     "file": "apps/server/src/services/marketplace/telemetry/telemetry-reporter.ts",
     "destination": "dorkos.ai install events",
     "class": "consent",
-    "gatedBy": ["apps/server/src/startup/steps/telemetry-extensions-runtimes.ts"]
+    "gatedBy": ["apps/server/src/startup/steps/telemetry-extensions-runtimes.ts"],
+    "telemetryIngest": ["/api/telemetry/install"]
   },
   {
     "file": "apps/server/src/services/marketplace/telemetry/updated-at.ts",
@@ -514,13 +498,6 @@
     "class": "feature",
     "reason": "Sends phone and browser notifications a person turned on.",
     "offSwitch": "Turn push notifications off"
-  },
-  {
-    "file": "apps/server/src/services/observability/otel.ts",
-    "destination": "The operator's own trace endpoint",
-    "class": "feature",
-    "reason": "Sends traces only to the endpoint an operator set.",
-    "offSwitch": "Leave OTEL_EXPORTER_OTLP_ENDPOINT unset, or OTEL_SDK_DISABLED=true"
   },
   {
     "file": "apps/server/src/services/runtimes/connect/check-credential.ts",
@@ -691,6 +668,49 @@
     "offSwitch": "Runs only on a Community server"
   },
   {
+    "file": "apps/server/src/services/telemetry/otel.ts",
+    "destination": "The operator's own trace endpoint",
+    "class": "feature",
+    "reason": "Sends traces only to the endpoint an operator set.",
+    "offSwitch": "Leave OTEL_EXPORTER_OTLP_ENDPOINT unset, or OTEL_SDK_DISABLED=true"
+  },
+  {
+    "file": "apps/server/src/services/telemetry/reporters/ai-metadata-reporter.ts",
+    "destination": "dorkos.ai telemetry events",
+    "class": "consent",
+    "gatedBy": ["apps/server/src/startup/steps/telemetry-extensions-runtimes.ts"],
+    "telemetryIngest": ["/api/telemetry/events"]
+  },
+  {
+    "file": "apps/server/src/services/telemetry/reporters/error-reporter.ts",
+    "destination": "dorkos.ai telemetry events",
+    "class": "consent",
+    "gatedBy": ["apps/server/src/startup/steps/telemetry-extensions-runtimes.ts"],
+    "telemetryIngest": ["/api/telemetry/events"]
+  },
+  {
+    "file": "apps/server/src/services/telemetry/reporters/feedback-reporter.ts",
+    "destination": "dorkos.ai feedback",
+    "class": "feature",
+    "reason": "Sends a report only when a person writes one and presses Send.",
+    "offSwitch": "Do not send feedback",
+    "telemetryIngest": ["/api/telemetry/events"]
+  },
+  {
+    "file": "apps/server/src/services/telemetry/reporters/heartbeat-reporter.ts",
+    "destination": "dorkos.ai telemetry heartbeat",
+    "class": "consent",
+    "gatedBy": ["apps/server/src/startup/steps/telemetry-extensions-runtimes.ts"],
+    "telemetryIngest": ["/api/telemetry/heartbeat"]
+  },
+  {
+    "file": "apps/server/src/services/telemetry/reporters/usage-reporter.ts",
+    "destination": "dorkos.ai telemetry events",
+    "class": "consent",
+    "gatedBy": ["apps/server/src/startup/steps/telemetry-extensions-runtimes.ts"],
+    "telemetryIngest": ["/api/telemetry/events"]
+  },
+  {
     "file": "apps/server/src/services/workbench-serve/devtools-shim.ts",
     "destination": "Nothing outbound: a script inside a previewed app",
     "class": "feature",
@@ -724,6 +744,12 @@
     "class": "feature",
     "reason": "Lists connector tools from the listener this server runs.",
     "offSwitch": "Never leaves the computer"
+  },
+  {
+    "file": "apps/server/src/startup/steps/telemetry-extensions-runtimes.ts",
+    "destination": "dorkos.ai telemetry (starts the install, usage, crash and AI run reporters)",
+    "class": "consent",
+    "telemetryIngest": ["/api/telemetry/events", "/api/telemetry/install"]
   },
   {
     "file": "packages/api-client/src/client.ts",
@@ -801,6 +827,13 @@
     "class": "feature",
     "reason": "CLI commands talk to the running local server.",
     "offSwitch": "Never leaves the computer"
+  },
+  {
+    "file": "packages/cli/src/lib/error-reporter.ts",
+    "destination": "dorkos.ai telemetry events",
+    "class": "consent",
+    "reason": "Crash reports from a standalone CLI command. Each command is short-lived, so it reads consent once when it starts.",
+    "telemetryIngest": ["/api/telemetry/events"]
   },
   {
     "file": "packages/cli/src/update-check.ts",
@@ -927,6 +960,7 @@
     "gatedBy": [
       "apps/server/src/startup/steps/telemetry-extensions-runtimes.ts",
       "packages/cli/src/lib/error-reporter.ts"
-    ]
+    ],
+    "telemetryIngest": ["/api/telemetry/events"]
   }
 ]

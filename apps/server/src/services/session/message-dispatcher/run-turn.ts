@@ -15,10 +15,12 @@
  * @module services/session/message-dispatcher/run-turn
  */
 import { logger } from '../../../lib/logger.js';
+import { PackageCommandUnavailableError } from '@dorkos/shared/agent-runtime';
 import { getMessageQueueStore } from '../message-queue-store.js';
 import { queueKeyOf } from '../resolution/session-key-registry.js';
 import { TURN_NO_ANSWER } from '../launch/turn-not-started.js';
 import { runAgentOf } from '../turn-port/index.js';
+import { restoreDraftRow } from '../turn-port/restart-rows.js';
 import { folderAgentField } from '../turn-port/facts.js';
 import { failureLine } from '../turn-port/failure-line.js';
 import { feedRun, reportRun } from './run-feed.js';
@@ -84,19 +86,42 @@ export function recordTurnDelivered(plan: DispatchPlan, deleteRow: boolean): voi
   });
 }
 
+/** Retire the selected row before the native request can accept it independently. */
+export function takeSelectedCommandRow(messageId: string): void {
+  try {
+    const store = getMessageQueueStore();
+    const row = store?.get(messageId);
+    const choice = row?.packageCommand;
+    if (
+      row?.inTurn &&
+      choice &&
+      choice !== 'invalid' &&
+      choice.explicitlySelected &&
+      store?.remove(messageId)
+    )
+      return;
+  } catch {
+    // A failed queue write stops the handoff before it can reach the sidecar.
+  }
+  throw new PackageCommandUnavailableError();
+}
+
 /**
  * The turn settled: the run is `ended` (11 or 12) with the ending its
  * `turn_end` recorded, else with this settle's, and a row the runtime never
- * read is deleted with it. Its words are not replayed (§6.2).
+ * read is deleted with it. A confirmed refusal of an explicit command choice
+ * gives that row back as a draft (§6.2).
  *
  * @param plan - The message
  * @param outcome - How the turn settled
  * @param reason - The runtime's words when it refused the turn
+ * @param restoreCommand - Runtime positively refused this exact picker choice before dispatch
  */
 export function recordTurnSettled(
   plan: DispatchPlan,
   outcome: 'ok' | 'failed',
-  reason: string | undefined
+  reason: string | undefined,
+  restoreCommand = false
 ): void {
   const refused = reason !== undefined && reason !== TURN_NO_ANSWER && reason.length > 0;
   const ending = refused ? 'refused' : outcome === 'ok' ? 'completed' : 'failed';
@@ -113,9 +138,11 @@ export function recordTurnSettled(
         ...(failure !== undefined ? { failure } : {}),
       });
     }
-    if (getMessageQueueStore()?.get(plan.messageId)?.inTurn === true) {
-      getMessageQueueStore()?.remove(plan.messageId);
-    }
+    const store = getMessageQueueStore();
+    const row = store?.get(plan.messageId);
+    if (!row?.inTurn) return;
+    if (restoreCommand) restoreDraftRow(plan.sessionId, row.id);
+    else store?.remove(row.id);
   });
 }
 

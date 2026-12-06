@@ -19,15 +19,16 @@
  */
 import { randomUUID } from 'node:crypto';
 import { runtimeDisplayName } from '@dorkos/shared/agent-runtime';
-import type { AccountLeaveReason } from '@dorkos/shared/turn-account';
+import { CHAT_ALREADY_MOVED, type AccountLeaveReason } from '@dorkos/shared/turn-account';
 import type { HistoryMessage } from '@dorkos/shared/types';
 import type {
+  ChatLinkAccounts,
   ChatLinksResponse,
   RuntimeMoveTarget,
   RuntimeMoveUnavailable,
 } from '@dorkos/shared/chat-links';
 import { validateBoundaryOrDorkHome } from '../../../lib/boundary.js';
-import type { Db } from '@dorkos/db';
+import type { ChatLinkRow, DbTransaction } from '@dorkos/db';
 import type { SessionSettings } from '@dorkos/shared/schemas';
 import type { RuntimeRegistry } from '../../core/runtime-registry.js';
 import { resolveSessionCwdOrNull } from '../resolution/resolve-read-cwd.js';
@@ -154,7 +155,7 @@ export interface RuntimeMovePorts {
    * (`carryMovedChatMarks`). Called inside the move's transaction; throws when
    * the hold cannot be written.
    */
-  carryMarks: (from: string, to: string) => void;
+  carryMarks: (tx: DbTransaction, from: string, to: string) => void;
   /** This computer's runtimes and their session records (`runtimeRegistry`). */
   registry: Pick<
     RuntimeRegistry,
@@ -166,8 +167,8 @@ export interface RuntimeMovePorts {
     | 'listRuntimes'
     | 'resolveForSession'
   >;
-  /** Write a chat's settings row on `db` (`writeSessionSettings`). */
-  writeSettings: (db: Db, sessionId: string, settings: SessionSettings) => void;
+  /** Save the new chat's carried settings in the move's transaction (`writeContinuationSettings`). */
+  writeSettings: (tx: DbTransaction, sessionId: string, settings: SessionSettings) => void;
 }
 
 let ports: RuntimeMovePorts | undefined;
@@ -315,16 +316,19 @@ async function forkChat(
       createdBy: opts.by,
       seed,
     },
-    (db) => {
-      space.writeSettings(db, newId, settings);
+    (tx) => {
+      space.writeSettings(tx, newId, settings);
       // The seed carries the old chat's words, strangers' included: the new
       // chat starts with every mark the old one carries, and its saved hold,
       // with the link. If they cannot be carried, no link is kept.
-      space.carryMarks(sessionId, newId);
+      space.carryMarks(tx, sessionId, newId);
     }
   );
   return newId;
 }
+
+/** The automatic moves being made now, by the chat they move from. */
+const movingOn = new Map<string, Promise<string>>();
 
 /**
  * An agent's chat whose account is out goes on in a new chat on the same
@@ -332,22 +336,51 @@ async function forkChat(
  * (`account_out`), with the old chat's summary saved as its seed, which the
  * moved run takes for its first turn. Starts no turn. A move this chat already
  * made that has not started yet is used again, so a retry or a restart never
- * makes a second chat. The summary names no account and no account folder: it
- * may be read where outsiders can (Security Must 7).
+ * makes a second chat. A chat whose move already started is never moved
+ * again: work sent to it follows the move (`followChat`). One move per chat at
+ * a time: a second caller waits for the first's move, then asks again, so two
+ * runs at once never fork the chat twice. The summary names no account and no
+ * account folder: it may be read where outsiders can (Security Must 7).
  *
  * @param sessionId - The chat whose account is out.
  * @param why - Why its account cannot take the turn.
  * @param resetsAt - When that account is usable again, or `null` when unknown.
  * @returns The new chat's id.
- * @throws {CarryOverError} When the chat has not started here, or its record cannot be read.
+ * @throws {CarryOverError} When the chat has not started here, already moved,
+ *   or its record cannot be read.
  */
 export async function continueOnAccount(
   sessionId: string,
   why: AccountLeaveReason,
   resetsAt: string | null
 ): Promise<string> {
-  const pending = getChatLinkStore()?.unstartedMoveFrom(sessionId);
+  const earlier = movingOn.get(sessionId);
+  if (earlier) {
+    // Its move is used again, or refused as made; its failure is the first caller's.
+    await earlier.catch(() => undefined);
+    return continueOnAccount(sessionId, why, resetsAt);
+  }
+  const moving = moveOnAccount(sessionId, why, resetsAt);
+  movingOn.set(sessionId, moving);
+  try {
+    return await moving;
+  } finally {
+    if (movingOn.get(sessionId) === moving) movingOn.delete(sessionId);
+  }
+}
+
+/** {@link continueOnAccount}'s one move, with no other move of the chat under way. */
+async function moveOnAccount(
+  sessionId: string,
+  why: AccountLeaveReason,
+  resetsAt: string | null
+): Promise<string> {
+  const links = getChatLinkStore();
+  const pending = links?.unstartedMoveFrom(sessionId);
   if (pending) return pending.toSessionId;
+  if (links?.newestAccountMoveFrom(sessionId)) {
+    throw new CarryOverError(409, CHAT_ALREADY_MOVED, 'This chat already went on in another chat.');
+  }
   const source = await sourceChat(sessionId);
   if (!summaryReadsHistoryOf(source.runtime)) {
     throw new CarryOverError(409, 'HISTORY_UNREADABLE', REFUSALS.history_unreadable);
@@ -367,16 +400,38 @@ export async function continueOnAccount(
 }
 
 /**
+ * The accounts an automatic move left and went on, by the chat it made and the
+ * chat it left, read from the space side's run record (wired at startup), or
+ * `undefined` when no run says.
+ */
+export type AccountMoveReader = (
+  newChatId: string,
+  fromChatId: string
+) => ChatLinkAccounts | undefined;
+
+/**
  * What a chat's links say, for its "Continued on" and "Continued from" lines:
- * the chat it continues and the newest chat that continues it, each by id and
- * runtime, with whether the other chat is gone.
+ * the chat it continues and the newest chat that continues it, each by id,
+ * runtime and why, with whether the other chat is gone. A move because an
+ * account was out (DOR-5190) keeps the runtime, so it also names the accounts
+ * when the run record has them.
  *
  * @param sessionId - The chat.
+ * @param accountsOf - Reads an account move's accounts by the chat it made.
  */
-export async function chatLinks(sessionId: string): Promise<ChatLinksResponse> {
+export async function chatLinks(
+  sessionId: string,
+  accountsOf: AccountMoveReader = () => undefined
+): Promise<ChatLinksResponse> {
   const lines = getChatLinkStore()?.linesFor(sessionId) ?? {};
   const from = lines.continuedFrom;
   const on = lines.continuedOn;
+  /** The accounts of an account move the link records; nothing for a person's move. */
+  const accounts = (link: ChatLinkRow) => {
+    const read =
+      link.why === 'account_out' ? accountsOf(link.toSessionId, link.fromSessionId) : undefined;
+    return read ? { accounts: read } : {};
+  };
   return {
     ...(from
       ? {
@@ -384,6 +439,8 @@ export async function chatLinks(sessionId: string): Promise<ChatLinksResponse> {
             sessionId: from.fromSessionId,
             runtime: from.fromRuntime,
             at: from.createdAt,
+            why: from.why,
+            ...accounts(from),
             gone: !(await chatStillThere(from.fromSessionId)),
           },
         }
@@ -394,6 +451,8 @@ export async function chatLinks(sessionId: string): Promise<ChatLinksResponse> {
             sessionId: on.link.toSessionId,
             runtime: on.link.toRuntime,
             at: on.link.createdAt,
+            why: on.link.why,
+            ...accounts(on.link),
             more: on.more,
           },
         }

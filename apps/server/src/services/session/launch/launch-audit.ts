@@ -11,7 +11,7 @@
  * @module services/session/launch/launch-audit
  */
 import path from 'node:path';
-import { recordAudit } from '../../audit/audit-trail.js';
+import { recordAudit } from '../../record/audit/audit-trail.js';
 import type { LaunchPlace, LaunchPlaceRefusal } from './launch-caller.js';
 
 /** The action every launch row is recorded under. */

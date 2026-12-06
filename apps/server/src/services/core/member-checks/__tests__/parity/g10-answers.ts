@@ -61,7 +61,7 @@ export type G10SiteName = (typeof G10_SITE_NAMES)[number];
 type Row = readonly G10Answer[];
 
 const ALL: Row = [A, A, A, A, A, A, A, A, A, A, A, A, A];
-const WIFI: Row = [WATCH, WATCH, WATCH, USE, USE, USE, CMT, USE, USE, USE, USE, USE, FIND];
+const NETWORK: Row = [WATCH, WATCH, WATCH, USE, USE, USE, CMT, USE, USE, USE, USE, USE, FIND];
 // An encrypted connection passes the scan's own place half; the browser routers stay at the desk.
 const TLS: Row = [WATCH, WATCH, WATCH, USE, USE, USE, CMT, USE, USE, USE, USE, USE, A];
 // A second account there: the scan's place half passes, and its identity test refuses.
@@ -80,7 +80,7 @@ const PROGRAM: Row = [SIGN, SIGN, SIGN, PER, SHR, UNS, CMT, A, A, PER, VIEW, VIE
 export const G10_ANSWERS: Readonly<Record<G10CellId, Row>> = {
   'owner-session-here-login-off': ALL,
   'owner-session-here-login-on': ALL,
-  'owner-session-wifi': WIFI,
+  'owner-session-network': NETWORK,
   'owner-session-another-device': TLS,
   'nothing-no-owner': NO_OWNER,
   'nothing-login-off': NO_SESSION,
@@ -95,8 +95,8 @@ export const G10_ANSWERS: Readonly<Record<G10CellId, Row>> = {
   'peer-login-off': READ_ONLY,
   'peer-login-on': NOT_A_PERSON,
   'other-account-login-on': NOT_A_PERSON,
-  'other-account-wifi-login-off': WIFI,
-  'owner-session-wifi-login-on': WIFI,
+  'other-account-network-login-off': NETWORK,
+  'owner-session-network-login-on': NETWORK,
   'owner-session-another-device-login-on': TLS,
   'program-no-owner-login-off': PROGRAM,
   'program-no-owner-login-on': NOT_A_PERSON,

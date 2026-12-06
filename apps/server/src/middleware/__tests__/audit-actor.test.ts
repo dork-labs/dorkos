@@ -11,9 +11,9 @@ const role = vi.hoisted(() => ({ value: 'computer' as 'computer' | 'hub' | 'agen
 vi.mock('../../lib/server-role.js', () => ({ currentServerRole: () => role.value }));
 import { createTestDb } from '@dorkos/test-utils/db';
 import { apikey } from '@dorkos/db';
-import { AuditLog } from '../../services/audit/audit-log.js';
-import { AccountIds } from '../../services/audit/account-ids.js';
-import { initAuditTrail, resetAuditTrail } from '../../services/audit/audit-trail.js';
+import { AuditLog } from '../../services/record/audit/audit-log.js';
+import { AccountIds } from '../../services/record/audit/account-ids.js';
+import { initAuditTrail, resetAuditTrail } from '../../services/record/audit/audit-trail.js';
 import { auditActorForRequest } from '../audit-actor.js';
 
 const AGENT = { agentPath: '/projects/scout', displayName: 'Scout', createdAt: '2026-10-07' };

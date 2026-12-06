@@ -96,7 +96,7 @@ const CONFIRM = {
   kind: 'confirm',
   userId: OWNER,
   sessionId: SESSION,
-  action: 'wifi-sign-in-approve:abc',
+  action: 'network-sign-in-approve:abc',
 } as const;
 
 beforeAll(() => {
@@ -207,7 +207,7 @@ describe('checking a passkey', () => {
     if (typeof options === 'string') throw new Error(options);
     const response = assertionOf(device, { challenge: options.challenge });
     expect(
-      await finishPasskeyCheck({ ...CONFIRM, action: 'wifi-sign-in-approve:other' }, response)
+      await finishPasskeyCheck({ ...CONFIRM, action: 'network-sign-in-approve:other' }, response)
     ).toBe('challenge');
   });
 

@@ -38,7 +38,7 @@ describe('responseError', () => {
   });
 
   it('reads the login gate, which is not a problem on purpose, keeping the body', async () => {
-    const body = { error: 'Unauthorized', code: 'AUTH_REQUIRED', signInWith: 'wifi-code' };
+    const body = { error: 'Unauthorized', code: 'AUTH_REQUIRED', signInWith: 'network-code' };
     const error = await responseError(json(body, 401));
     expect(error.message).toBe('Unauthorized');
     expect(error.code).toBe('AUTH_REQUIRED');

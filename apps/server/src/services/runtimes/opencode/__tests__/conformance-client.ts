@@ -4,6 +4,7 @@
  * same contract over the same script.
  */
 import { vi } from 'vitest';
+import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { GlobalEvent, Message, Part } from '@opencode-ai/sdk';
 import { TurnEventQueue } from '../events/global-event-hub.js';
 import type { OpenCodeWireEvent } from '../events/event-mapper.js';
@@ -11,6 +12,7 @@ import {
   OC_SESSION_A,
   assistantMessage,
   globalEvent,
+  opencodeSubagentTurn,
   serverConnected,
   sessionCompacted,
   sessionIdle,
@@ -54,7 +56,10 @@ export function makeConformanceClient(
   projectDir: string,
   stored?: StoredMessages
 ) {
-  const info = sessionInfo(OC_SESSION_A, projectDir);
+  let info: ReturnType<typeof sessionInfo> & { metadata?: Record<string, unknown> } = sessionInfo(
+    OC_SESSION_A,
+    projectDir
+  );
   return {
     global: {
       event: vi.fn(async (options?: { signal?: AbortSignal }) => {
@@ -94,7 +99,10 @@ export function makeConformanceClient(
           },
         ],
       })),
-      update: vi.fn(async () => ({ data: info })),
+      update: vi.fn(async (request?: { body?: { metadata?: Record<string, unknown> } }) => {
+        if (request?.body?.metadata) info = { ...info, metadata: request.body.metadata };
+        return { data: info };
+      }),
       fork: vi.fn(async () => ({ data: info })),
       promptAsync: vi.fn(async () => ({})),
       // The command-intent (compact) trigger: OpenCodeRuntime.executeCommandIntent
@@ -124,4 +132,19 @@ export function opencodeCompactingTurn(sessionID: string): OpenCodeWireEvent[] {
     statusEvent(sessionID, { type: 'idle' }),
     sessionIdle(sessionID),
   ];
+}
+
+/** Drive shared compaction and helper cases with the existing native event sequences. */
+export function openCodeStreamEventConformance(
+  makeRuntime: (events: OpenCodeWireEvent[]) => AgentRuntime
+) {
+  return {
+    makeCompactingRuntime: () => makeRuntime(opencodeCompactingTurn(OC_SESSION_A)),
+    subagentTurn: () => ({
+      runtime: makeRuntime(opencodeSubagentTurn(OC_SESSION_A)),
+      taskId: 'call_task',
+      description: 'survey the routes',
+      parentReply: 'The explorer found 3 routes.',
+    }),
+  };
 }

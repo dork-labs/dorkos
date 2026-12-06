@@ -61,7 +61,6 @@
  * | `POST`   | `/api/agents/{agentId}/pause`                           | `agents.pause`                                    |
  * | `POST`   | `/api/auth/revoke-session`                              | `auth.revokeSession`                              |
  * | `POST`   | `/api/hub/computers/link-code` (a named segment)        | `hub.createComputersLinkCode`                     |
- * | `POST`   | `/api/remote-access/close`                              | `remoteAccess.close`                              |
  * | `PATCH`  | `/api/config`                                           | `config.update`                                   |
  * | `DELETE` | `/api/config/backups/{name}`                            | `config.deleteBackups`                            |
  *
@@ -114,6 +113,8 @@ export const NAMED_SEGMENTS: ReadonlySet<string> = new Set([
   'link-code',
   'claim-link',
   'stream-health',
+  // B2 (DOR-4978): a remote channel's read position (`PUT .../rooms/{roomId}/read-cursor`).
+  'read-cursor',
 ]);
 
 /** An operation, as far as this module reads one. */

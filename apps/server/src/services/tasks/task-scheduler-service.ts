@@ -1,12 +1,12 @@
 import { failedRunTerminal, finalizeRunTerminal } from './session/finalize-run-terminal.js';
 import { Cron } from 'croner';
-import { outsideAuditScope } from '../audit/audit-context.js';
+import { outsideAuditScope } from '../record/audit/audit-context.js';
 import type { RelayCore } from '@dorkos/relay';
 import type { MeshCore } from '@dorkos/mesh';
 import type { Task, TaskRun, TaskRunTrigger, PermissionMode } from '@dorkos/shared/types';
 import type { TaskStore } from './task-store.js';
 import { isTerminalRunStatus } from './lifecycle/run-statuses.js';
-import type { ActivityService } from '../activity/activity-service.js';
+import type { ActivityService } from '../record/activity/activity-service.js';
 import { isRelayEnabled } from '../relay/relay-state.js';
 import {
   describeRelayRefusal,
@@ -23,10 +23,10 @@ import {
 import { runTimeLimitError } from '@dorkos/shared/run-time-limit';
 import { createTaggedLogger, logError } from '../../lib/logger.js';
 import { runInDispatch } from '../../lib/dispatch-context.js';
-import { recordDispatchEnd, recordDispatchStart } from '../observability/dispatch-buffers.js';
+import { recordDispatchEnd, recordDispatchStart } from '../telemetry/dispatch-buffers.js';
 import { formatDuration } from '../../lib/format-duration.js';
 import { SchedulerLock, SCHEDULER_HEARTBEAT_MS, type LeaderLock } from './scheduler-lock.js';
-import { withSpan, SPAN, ATTR } from '../observability/index.js';
+import { withSpan, SPAN, ATTR } from '../telemetry/index.js';
 import { consumeRunStream } from './run-stream.js';
 import {
   publishRunStop,
@@ -59,7 +59,7 @@ import { failRun, skipRun } from './lifecycle/fail-run.js';
 import { retryAfterSleep } from './lifecycle/sleep-retry.js';
 import { runMarked, withRunMarks } from './approvals/run-marks.js';
 import { endRunSessions, noteRunSession } from './session/active-run-sessions.js';
-import { recordRunSession } from './session/record-run-session.js';
+import { bindRunSession } from './session/record-run-session.js';
 import { resolveRunExecution, type RunExecution } from './execution/resolve-run-execution.js';
 import { portTaskTurns, type TaskTurns } from './execution/task-turns.js';
 import type { ScheduleCapSource } from '../runs/index.js';
@@ -1032,7 +1032,8 @@ export class TaskSchedulerService {
     awake: TaskAwakeHold | undefined
   ): Promise<void> {
     // On its row as this run's chat before its turn starts, every trigger, either path (MB1).
-    const onSession = (sessionId: string) => noteRunSession(run.id, sessionId, awake, this.store);
+    const onSession = (sessionId: string, persist = true) =>
+      noteRunSession(run.id, sessionId, awake, persist ? this.store : undefined);
     const dispatchId = newDispatchId();
     recordDispatchStart({ dispatchId, origin: 'task' });
     return runInDispatch({ dispatchId, origin: 'task' }, () =>
@@ -1240,7 +1241,7 @@ export class TaskSchedulerService {
     execution: RunExecution,
     effectiveCwd: string,
     forAgent: string | undefined,
-    onSession: (sessionId: string) => void
+    onSession: (sessionId: string, persist?: boolean) => void
   ): Promise<void> {
     // The runtime this run RESOLVED to, read here only for the id it ran the
     // chat under. Safe to `get` unconditionally: `resolveRunExecution` has
@@ -1275,18 +1276,16 @@ export class TaskSchedulerService {
     // that makes that better than the ten-minute wait it replaced is that the
     // result says which tools the agent never got to use.
     const refusals = createRefusedAskLog();
-    // Which session this run runs on. A non-sticky run is isolated on the run's
-    // own id, exactly as before; a sticky run resumes the real SDK session of the
-    // task's previous run, so context carries across runs (DOR-1571). Declared out
-    // here, not inside the `try`, because the failure finalizer needs it too.
+    // A non-sticky run gets a fresh chat. A sticky run may resume the previous
+    // run's real SDK session, so context carries across runs (DOR-1571).
     // A sticky task whose resolved runtime differs from the one its previous RUN
     // used starts FRESH — sessions are runtime-bound and never revised
     // (ADR-0255), so there is nothing there to resume (DOR-1615).
-    const { sessionId, hasStarted } = resolveRunSession(this.store, task, {
+    const session = resolveRunSession(this.store, task, {
       runtimeType: execution.runtimeType,
       agentPath: forAgent,
     });
-    onSession(sessionId);
+    const { sessionId, hasStarted } = session;
 
     // Is somebody waiting in front of the app for this? A scheduled fire is the
     // one trigger that has nobody: its asks are refused the moment they are
@@ -1299,13 +1298,7 @@ export class TaskSchedulerService {
     let emitCancellation = false;
 
     try {
-      // A raw file edit must not inherit the agent's connected apps. Keep its
-      // identity for the turn, but leave the fresh session without app authority.
-      const connectedAgent = this.store.getRun(run.id)?.cappedAt ? undefined : forAgent;
-      await recordRunSession(sessionId, execution.runtimeType, connectedAgent);
-      // On the row before the turn starts, not only when it ends: a run parked on
-      // an approval is exactly when a person needs to open its conversation.
-      if (attended) this.store.updateRun(run.id, { sessionId });
+      await bindRunSession(this.store, run, execution, session, forAgent, onSession);
 
       // DEFENCE IN DEPTH: `pulse_schedules.permission_mode` is `NOT NULL DEFAULT
       // 'acceptEdits'`, so the `??` branch covers only a row that reached memory
@@ -1449,7 +1442,6 @@ export class TaskSchedulerService {
       await finalizeRunTerminal({
         task,
         run,
-        sessionId,
         startTime,
         terminal,
         stop,

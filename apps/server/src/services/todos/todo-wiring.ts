@@ -15,11 +15,11 @@ import { rowCarriesOutsideWords } from './todo-authority.js';
 import { TodoService } from './todo-service.js';
 import { TodoStore } from './todo-store.js';
 import { TodoTurns, type TodoTurnsDeps } from './todo-turns.js';
-import { todoTurnSeams } from './todo-turn-wiring.js';
+import { todoTurnSeams, type TodoTurnSeamDeps } from './todo-turn-wiring.js';
 import { agentInRoom, readTodoSourceFacts } from './todo-source.js';
 import { logger } from '../../lib/logger.js';
 import { getNotificationService, notify } from '../notifications/notification-service.js';
-import { getChatMessageService } from '../session/chat-messages/chat-message-current.js';
+import { getChatMessageService } from '../conversations/chat-messages/chat-message-current.js';
 import { createTodoRecipientNotice } from './notice/todo-recipient-notice.js';
 import { TodoConfirm } from './notice/todo-confirm.js';
 import { readOperatorTimeZone } from '../core/config/operator-time-zone.js';
@@ -28,7 +28,7 @@ import { readOperatorTimeZone } from '../core/config/operator-time-zone.js';
 const TODO_QUEUE_DRAIN_MS = 60 * 60 * 1000;
 
 /** What the wiring needs from boot. */
-export interface TodoWiringDeps {
+export interface TodoWiringDeps extends Pick<TodoTurnSeamDeps, 'reserveChat'> {
   /** The DorkOS database. */
   db: Db;
   /** The agent registry, read lazily: Mesh starts later in boot, or not at all. */

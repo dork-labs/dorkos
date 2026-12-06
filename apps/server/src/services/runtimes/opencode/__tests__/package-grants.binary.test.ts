@@ -5,7 +5,7 @@
  * (DOR-4386).
  *
  * DorkOS's real runtime and real sidecar run turns nobody is watching,
- * each driven by a fake model that asks for one tool call:
+ * driven by a scripted local model. The package cases ask for one tool call:
  *
  * 1. It reads the package's own skill: OpenCode raises `external_directory`,
  *    DorkOS answers it with no card, and the file's words reach the model.
@@ -18,10 +18,14 @@
  *    reaches the person (denied here), and the file's words never reach the model.
  * 5. A shell `touch` in the project at Full still runs.
  *
+ * A text-only case reopens the native conversation and compares the follow-up
+ * model request with the same follow-up in a fresh chat.
+ *
  * Nothing here can spend or reach the internet: a fake model on 127.0.0.1,
  * every other address sent to a proxy that does not answer, HOME, DORK_HOME
  * and every XDG folder throwaway, the model catalog fetch and self-update off.
  */
+import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -124,7 +128,8 @@ describe.skipIf(BINARY === null)('a global package on the real OpenCode (DOR-438
   let backupSkill: string;
   let bodies: string[];
   let model: Awaited<ReturnType<typeof fakeModel>>;
-  let manager: { shutdown: () => Promise<void> } | undefined;
+  let manager:
+    InstanceType<typeof import('../server-manager.js').OpenCodeServerManager> | undefined;
   let custody: ReturnType<typeof createPinnedManagerCustody> | undefined;
   const suite = new AbortController();
   /** When the last turn's refusal was answered on the sidecar. */
@@ -320,4 +325,146 @@ describe.skipIf(BINARY === null)('a global package on the real OpenCode (DOR-438
     expect(events.filter((event) => event.type === 'approval_required')).toHaveLength(1);
     expect(bodies.slice(before).some((body) => body.includes(BACKUP_WORDS))).toBe(false);
   }, 150_000);
+
+  describe('native conversation continuity', () => {
+    const seed = 'Remember the fixture marker cedar-8032.';
+    const followUp = 'What did I mention earlier?';
+    let seeded: { dbPath: string; sessionId: string; ocSessionId: string; reply: string };
+
+    async function openRuntime(
+      db: ReturnType<typeof import('@dorkos/db').createDb>,
+      sidecar: NonNullable<typeof manager>
+    ) {
+      const { OpenCodeRuntime } = await import('../opencode-runtime.js');
+      const { OpenCodeSessionMap } = await import('../sessions/session-map.js');
+      const map = new OpenCodeSessionMap(db);
+      const runtime = new OpenCodeRuntime({ provider: sidecar, sessionMap: map });
+      return { runtime, map };
+    }
+
+    async function send(
+      runtime: InstanceType<typeof import('../opencode-runtime.js').OpenCodeRuntime>,
+      id: string,
+      content: string
+    ) {
+      const before = bodies.length;
+      const toolsBefore = toolServedAt;
+      const events: StreamEvent[] = [];
+      for await (const event of runtime.sendMessage(id, content, {
+        cwd: project,
+        model: 'fake/x',
+        permissionMode: 'default',
+        title: 'Continuity fixture',
+      })) {
+        if (event.type === 'approval_required') {
+          throw new Error('The history fixture unexpectedly received a tool approval request.');
+        }
+        events.push(event);
+      }
+      expect(toolServedAt).toBe(toolsBefore);
+      expect(events.filter(({ type }) => type === 'error')).toEqual([]);
+      expect(events.filter(({ type }) => type === 'done')).toHaveLength(1);
+      const reply = events
+        .filter(({ type }) => type === 'text_delta')
+        .map(({ data }) => (data as { text: string }).text)
+        .join('');
+      expect(reply).toBe('done');
+
+      // The maintained fixture also accepts title requests. A primary chat
+      // advertises tools and ends with the current user message.
+      const primary = bodies
+        .slice(before)
+        .map(
+          (body) =>
+            JSON.parse(body) as {
+              tools?: unknown[];
+              messages: Array<{
+                role: string;
+                content: string | Array<{ type: string; text?: string }>;
+              }>;
+            }
+        )
+        .filter(({ tools, messages }) => tools?.length && messages.at(-1)?.role === 'user');
+      expect(primary).toHaveLength(1);
+      const conversation = primary[0]!.messages
+        .filter(({ role }) => role === 'user' || role === 'assistant')
+        .map(({ role, content }) => ({
+          role,
+          text:
+            typeof content === 'string'
+              ? content
+              : content
+                  .filter(({ type }) => type === 'text')
+                  .map(({ text }) => text)
+                  .join(''),
+        }));
+      expect(conversation.at(-1)).toEqual({ role: 'user', text: content });
+      return { conversation, reply };
+    }
+
+    beforeAll(async () => {
+      const { createDb, runMigrations } = await import('@dorkos/db');
+      const owner = custody!;
+      const firstSidecar = manager!;
+      expect(owner.report().failures).toEqual([]);
+      expect(nextTool).toBeUndefined();
+
+      const dbPath = path.join(root, 'dork', 'continuity.sqlite');
+      const sessionId = randomUUID();
+      const db = createDb(dbPath);
+      try {
+        runMigrations(db);
+        // The suite may have already warmed this sidecar and directory. The
+        // seed still gets an independent runtime, binding map and native chat.
+        const first = await openRuntime(db, firstSidecar);
+        const initial = await send(first.runtime, sessionId, seed);
+        expect(initial.conversation).toEqual([{ role: 'user', text: seed }]);
+        const binding = first.map.listAll();
+        expect(binding).toEqual([{ sessionId, ocSessionId: expect.stringMatching(/^ses_/) }]);
+        seeded = { dbPath, sessionId, ocSessionId: binding[0]!.ocSessionId, reply: initial.reply };
+      } finally {
+        try {
+          await firstSidecar.shutdown();
+        } finally {
+          db.$client.close();
+        }
+      }
+      expect(owner.report()).toEqual({ retain: false, failures: [] });
+    }, 150_000);
+
+    it('sends earlier OpenCode conversation messages after restart only on the resumed session', async () => {
+      const { createDb } = await import('@dorkos/db');
+      const { OpenCodeServerManager } = await import('../server-manager.js');
+      const { dbPath, sessionId, ocSessionId, reply } = seeded;
+      const binding = { sessionId, ocSessionId };
+      const freshId = randomUUID();
+
+      // Both in-memory owners are new. Only the SQLite map and the sidecar's
+      // isolated on-disk profile cross the restart.
+      const db = createDb(dbPath);
+      try {
+        manager = new OpenCodeServerManager({ custody: custody!.port });
+        const restarted = await openRuntime(db, manager);
+        expect(restarted.map.listAll()).toEqual([binding]);
+        const resumed = await send(restarted.runtime, sessionId, followUp);
+        expect(resumed.conversation).toEqual([
+          { role: 'user', text: seed },
+          { role: 'assistant', text: reply },
+          { role: 'user', text: followUp },
+        ]);
+        expect(restarted.map.listAll()).toEqual([binding]);
+
+        const fresh = await send(restarted.runtime, freshId, followUp);
+        expect(fresh.conversation).toEqual([{ role: 'user', text: followUp }]);
+        const current = restarted.map.listAll();
+        expect(current).toHaveLength(2);
+        expect(current).toContainEqual(binding);
+        const freshNativeId = current.find(({ sessionId }) => sessionId === freshId)?.ocSessionId;
+        expect(freshNativeId).toMatch(/^ses_/);
+        expect(freshNativeId).not.toBe(ocSessionId);
+      } finally {
+        db.$client.close();
+      }
+    }, 150_000);
+  });
 });

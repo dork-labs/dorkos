@@ -1,6 +1,6 @@
 /** Display-only provenance while one runtime send is in flight. */
 import type { TurnStarter, AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
-import { clearTurnSteering } from '../chat-messages/chat-started-turns.js';
+import { clearTurnSteering } from '../../conversations/chat-messages/chat-started-turns.js';
 import { primaryOf } from '../resolution/session-key-registry.js';
 
 const LABELS: Record<TurnStarter, string> = {

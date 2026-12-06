@@ -1162,7 +1162,7 @@ Binding endpoints are mounted under `/api/relay`. Reads, delete and the test pro
 | `PATCH`  | `/api/relay/bindings/:id`       | Change a binding in ways that do not widen it                |
 | `POST`   | `/api/relay/bindings/widenings` | Widen, add wider or move a binding, after "Confirm it's you" |
 | `DELETE` | `/api/relay/bindings/:id`       | Delete a binding (cleans up its orphaned session entries)    |
-| `POST`   | `/api/relay/bindings/:id/test`  | Synthetic routing test probe (rate-limited, 10 a minute)     |
+| `POST`   | `/api/relay/bindings/:id/tests` | Synthetic routing test probe (rate-limited, 10 a minute)     |
 
 `chatId`, `channelType` and `label` are optional on create; `sessionStrategy` defaults to `'per-chat'`. Deleting a binding calls `BindingRouter.cleanupOrphanedSessions()`.
 

@@ -8,15 +8,15 @@ import { describe, it, expect, afterEach } from 'vitest';
 import type { DoeEvent, ModelDescriptor } from '@dorkos/doe';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { DoeTurnEvents } from '../turn.js';
-import { resetAuditTrail } from '../../../audit/audit-trail.js';
-import { recordRuntimeToolCall, toolActorOf } from '../../../audit/record-tool-use.js';
+import { resetAuditTrail } from '../../../record/audit/audit-trail.js';
+import { recordRuntimeToolCall, toolActorOf } from '../../../record/audit/record-tool-use.js';
 import { setAgentHomeRegistry } from '../../../core/agent-identity/agent-home.js';
 import {
   runTurn,
   SCOUT,
   setUpAuditTrail,
   toolRows,
-} from '../../../audit/__tests__/tool-use-harness.js';
+} from '../../../record/audit/__tests__/tool-use-harness.js';
 
 const MODEL = { id: 'test-model' } as unknown as ModelDescriptor;
 

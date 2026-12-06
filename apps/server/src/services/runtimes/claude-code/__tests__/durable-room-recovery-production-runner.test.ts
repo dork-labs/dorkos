@@ -12,6 +12,7 @@ import type { AccountUsageStore } from '../../../core/usage/account-usage-store.
 import type { ScriptedTurnRunner } from '../../../rooms/__tests__/room-test-harness.js';
 import type { CapabilityRegistry } from '../../../core/capabilities/index.js';
 import type { Db } from '@dorkos/db';
+import { reseatSettings } from '../../../session/fleet/carry-over-power.js';
 let cleanup: (() => void) | undefined;
 let service: import('../../../rooms/room-service.js').RoomService | undefined;
 let ownedDb: Db | undefined;
@@ -150,7 +151,6 @@ it.each(['eligible', 'paused', 'rejoined', 'independent-reseat'] as const)(
     );
     const { query } = await import('@anthropic-ai/claude-agent-sdk');
     const { sdkSimpleText, wrapSdkQuery } = await import('./sdk-scenarios.js');
-
     const { agents, roomSeatLaunchRequirements } = await import('@dorkos/db');
     const { initBoundary } = await import('../../../../lib/boundary.js');
     const { runInDispatch } = await import('../../../../lib/dispatch-context.js');
@@ -177,12 +177,13 @@ it.each(['eligible', 'paused', 'rejoined', 'independent-reseat'] as const)(
     const { setRoomService } = await import('../../../rooms/index.js');
     const { roomsDomain } = await import('../../../rooms/room-capabilities.js');
     const { RoomSeatMover } = await import('../../../rooms/reseat/seat-mover.js');
-    const { failedSeatCandidate } = await import('../../../rooms/reseat/failed-seat-candidate.js');
+    const { failedSeatCandidate } =
+      await import('../../../../startup/accounts/room-failed-seat-candidate.js');
     const { SessionEventStore } = await import('../../../session/session-event-store.js');
     const { setSessionEventStore, disposeProjector } =
       await import('../../../session/session-state-projector.js');
     const { setRoomSeatReports, disposeRoomSeatMessages } =
-      await import('../../../session/chat-messages/chat-message-current.js');
+      await import('../../../conversations/chat-messages/chat-message-current.js');
     const { latestClaudeRoomServerFailure } =
       await import('../../../session/history/latest-room-failure.js');
     const { claudeTranscriptPath } = await import('../sessions/project-slug.js');
@@ -193,7 +194,7 @@ it.each(['eligible', 'paused', 'rejoined', 'independent-reseat'] as const)(
     const { HandoffTerminalNotices } =
       await import('../../../rooms/handoff/handoff-terminal-notices.js');
     const { PrivateSessionMessageAcceptanceService } =
-      await import('../../../session/private-messages/acceptance.js');
+      await import('../../../conversations/private-messages/acceptance.js');
     const { MessageQueueStore } = await import('../../../session/message-queue-store.js');
     const { initPermissionGate, resetPermissionGate } =
       await import('../../../core/capabilities/permission-enforcement.js');
@@ -518,6 +519,7 @@ it.each(['eligible', 'paused', 'rejoined', 'independent-reseat'] as const)(
     expect(oldMarks).toMatchObject({ outsider: true });
     expect(lastTurnLevelOf(prior)).toMatchObject({ asks: 'always', reach: 'read', outsider: true });
     const mover = new RoomSeatMover({
+      reseatSettings,
       recoveryCandidate: async (seat) => {
         const candidate = await failedSeatCandidate(seat);
         if (variant === 'paused' || variant === 'rejoined' || variant === 'independent-reseat') {

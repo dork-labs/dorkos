@@ -350,7 +350,7 @@ describe('runtime connect endpoints', () => {
     });
   });
 
-  describe('POST /api/runtimes/opencode/provider/credential/check', () => {
+  describe('POST /api/runtimes/opencode/provider/credential/checks', () => {
     it('answers 200 with the refusal when the key is not accepted — a "no" is not an error', async () => {
       vi.mocked(checkProviderCredential).mockResolvedValue({
         ok: false,
@@ -359,7 +359,7 @@ describe('runtime connect endpoints', () => {
       });
 
       const res = await request(server)
-        .post('/api/runtimes/opencode/provider/credential/check')
+        .post('/api/runtimes/opencode/provider/credential/checks')
         .send({ providerId: 'openai', secret: SECRET, baseURL: null });
 
       expect(res.status).toBe(200);
@@ -375,7 +375,7 @@ describe('runtime connect endpoints', () => {
       vi.mocked(checkProviderCredential).mockResolvedValue({ ok: true });
 
       const res = await request(server)
-        .post('/api/runtimes/opencode/provider/credential/check')
+        .post('/api/runtimes/opencode/provider/credential/checks')
         .send({ providerId: 'openai' });
 
       expect(res.status).toBe(200);
@@ -392,7 +392,7 @@ describe('runtime connect endpoints', () => {
       );
 
       const res = await request(server)
-        .post('/api/runtimes/opencode/provider/credential/check')
+        .post('/api/runtimes/opencode/provider/credential/checks')
         .send({ providerId: 'Valut Cloud', secret: SECRET });
 
       expect(res.status).toBe(400);
@@ -402,7 +402,7 @@ describe('runtime connect endpoints', () => {
 
     it('rejects a request with no service id', async () => {
       const res = await request(server)
-        .post('/api/runtimes/opencode/provider/credential/check')
+        .post('/api/runtimes/opencode/provider/credential/checks')
         .send({ secret: SECRET });
       expect(res.status).toBe(400);
       expect(checkProviderCredential).not.toHaveBeenCalled();
@@ -503,7 +503,7 @@ describe('runtime connect endpoints', () => {
     });
   });
 
-  describe('POST /api/runtimes/:type/credential/check', () => {
+  describe('POST /api/runtimes/:type/credential/checks', () => {
     it('answers 200 with the refusal and never echoes the key', async () => {
       vi.mocked(checkRuntimeCredential).mockResolvedValue({
         ok: false,
@@ -512,7 +512,7 @@ describe('runtime connect endpoints', () => {
       });
 
       const res = await request(server)
-        .post('/api/runtimes/claude-code/credential/check')
+        .post('/api/runtimes/claude-code/credential/checks')
         .send({ secret: SECRET });
 
       expect(res.status).toBe(200);
@@ -523,7 +523,7 @@ describe('runtime connect endpoints', () => {
 
     it('passes a missing secret through as null (Express 5 leaves an empty body undefined)', async () => {
       vi.mocked(checkRuntimeCredential).mockResolvedValue({ ok: true });
-      const res = await request(server).post('/api/runtimes/claude-code/credential/check');
+      const res = await request(server).post('/api/runtimes/claude-code/credential/checks');
       expect(res.status).toBe(200);
       expect(checkRuntimeCredential).toHaveBeenCalledWith('claude-code', null);
     });
@@ -532,7 +532,7 @@ describe('runtime connect endpoints', () => {
       vi.mocked(checkRuntimeCredential).mockRejectedValue(
         new ConnectError('Paste the key to check it.', 400)
       );
-      const res = await request(server).post('/api/runtimes/codex/credential/check').send({});
+      const res = await request(server).post('/api/runtimes/codex/credential/checks').send({});
       expect(res.status).toBe(400);
       expect(res.body.code).toBe('invalid_request');
       expect(res.body.detail).toBe('Paste the key to check it.');
@@ -1050,7 +1050,7 @@ describe('DorkOS inference setup', () => {
     vi.mocked(configManager.get).mockImplementation((key) => config[key] as never);
     const response = await request(server).get('/api/runtimes/doe/inference');
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ inference, hasKey: true, autoProtocol: null });
+    expect(response.body).toEqual({ inference, hasKey: true, autoProtocol: null, profileIds: [] });
     expect(response.text).not.toContain('PRIVATE_TEST_KEY');
   });
   it('preserves a same-endpoint key on metadata changes and drops it on an endpoint change', async () => {

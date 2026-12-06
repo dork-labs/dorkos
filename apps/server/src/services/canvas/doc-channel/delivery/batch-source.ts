@@ -17,7 +17,7 @@ import type {
   PrivateSessionMessageDraft,
   PreparedPrivateSessionMessage,
   PrivateSessionMessageSourceClaimDecision,
-} from '../../../session/private-messages/acceptance.js';
+} from '../../../conversations/private-messages/acceptance.js';
 import { DocChannelStore, type DocBatchRow } from '../store.js';
 import type { DocChannelGrants } from '../grants.js';
 import {
@@ -31,10 +31,10 @@ import { DocChannelNotFoundError, DocChannelArchivedError } from '../authorizati
 import { CanvasAppManifestError } from '../../canvas-app-manifest.js';
 import { sessionMessageAcceptanceReceipts } from '@dorkos/db';
 import { appendDocStatus } from '../status.js';
-import { requireSynchronous } from '../../../session/private-messages/synchronous-source.js';
+import { requireSynchronous } from '../../../conversations/private-messages/synchronous-source.js';
 import type { DocBeforeClaim } from './final-budget.js';
 import { DOCUMENT_BUDGET_WAIT } from './final-budget.js';
-import { PrivateSessionMessageRefusalError } from '../../../session/private-messages/refusal.js';
+import { PrivateSessionMessageRefusalError } from '../../../conversations/private-messages/refusal.js';
 
 /** Only immutable document batch identity enters the protected source boundary. */
 export type DocBatchSourceRef = Extract<

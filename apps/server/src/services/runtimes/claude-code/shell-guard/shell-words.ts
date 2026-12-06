@@ -9,97 +9,163 @@
  *
  * @module services/runtimes/claude-code/shell-guard/shell-words
  */
+import { KNOWN_OUTPUT } from './known-outputs.js';
+import {
+  arithmeticAt,
+  arithmeticWithin,
+  opensArithmetic,
+  type ArithmeticWithin,
+} from './shell-arithmetic.js';
+import {
+  dropDeeper,
+  firstAddedAt,
+  heredocAt,
+  readBodies,
+  takeReady,
+  type WaitingHeredoc,
+} from './shell-expansion.js';
+import {
+  BEFORE_COMMAND,
+  bodyExpansions,
+  expansionAt,
+  FILLED,
+  freshSegment,
+  markTooMuch,
+  type ShellSegment,
+  type WordFacts,
+  type Held,
+  MAX_SCOPE_DEPTH,
+  MAX_SUBSTITUTION_DEPTH,
+  olderEnd,
+  PLAIN_SUBSTITUTION,
+  readSubstitution,
+  spend,
+  SUBSTITUTION_WORK,
+  TooMuch,
+  type Opened,
+  type ParsePlace,
+  type ParseShared,
+} from './shell-substitution.js';
 
-/** One command in a chain or pipeline. */
-export interface ShellSegment {
-  /** Its words with quotes removed. */
-  words: string[];
-  /** The words right after a `>`. */
-  redirects: string[];
-  /** Its heredoc bodies, which only mean something to a program that runs them. */
-  scripts: string[];
-  /** The command whose output is its input (`a | b`, `a |& b`), when it has one. */
-  pipedFrom?: ShellSegment;
-  /** What the parse knows about each of {@link words} beyond its text, by index. */
-  wordFacts?: (WordFacts | undefined)[];
-  /** What the parse knows about each of {@link redirects} beyond its text, by index. */
-  redirectFacts?: (WordFacts | undefined)[];
-}
-
-/**
- * What a word's text alone doesn't say: which of its `$` and backticks the shell leaves as they
- * are, and whether the shell would build part of it some way this parse doesn't follow.
- */
-export interface WordFacts {
-  /** Where a `$` or backtick sits that quotes or an escape kept literal. */
-  literal?: number[];
-  /** A `$(…)` or backtick outside quotes ended the word early: the shell's word goes on. */
-  cut?: true;
-  /** It holds `$'…'` with an escape, or `$"…"`, which this parse doesn't decode. */
-  undecoded?: true;
-  /**
-   * The text of a zsh glob qualifier, `*(…)`, that followed the word outside quotes. Bash reads
-   * that `(` as a syntax error; zsh as a filter on the glob's matches.
-   */
-  qualifier?: string;
-}
-
-/**
- * The `date` formats whose output can't steer a path: one `+FMT` of these codes and `-_:` only,
- * at least one code, no flags, widths or `E`/`O` forms. Their output is digits, `:`, `+` and `-`,
- * never empty, never a `/`, a `.`, a space or a letter.
- */
-const DATE_FORMAT = String.raw`(?<quote>['"]?)\+(?=[^'"\s)]*%)(?:%[YCyGgmdjHMSsuwUWVFTRz%]|[-_:])+\k<quote>`;
+export type { ShellSegment, WordFacts } from './shell-substitution.js';
 
 /**
- * A `$(…)` whose output this reads without running it: `date` with a {@link DATE_FORMAT}, or
- * `mktemp`/`mktemp -d` with no template, which names a new file in the temp folder. Whether the
- * command shadows either is the reader's to judge (`word-exactness.ts`).
- */
-export const KNOWN_OUTPUT = new RegExp(
-  String.raw`\$\((?:(?<mktemp>mktemp(?: -d)?)|(?:/bin/)?date ${DATE_FORMAT})\)`,
-  'y'
-);
-
-/**
- * Put stand-ins for every {@link KNOWN_OUTPUT} in a word: a digit for `date`, and a file in the
- * temp folder for `mktemp`, so the path it names lands where the real one does.
- *
- * @param word - A word.
- * @param tempFolder - The temp folder `mktemp` uses.
- */
-export function withKnownOutputs(word: string, tempFolder: string): string {
-  if (!word.includes('$(')) return word;
-  const every = new RegExp(KNOWN_OUTPUT.source, 'g');
-  return word.replace(every, (...found: unknown[]) => {
-    const groups = found.at(-1) as { mktemp?: string };
-    return groups.mktemp ? `${tempFolder.replace(/\/+$/, '')}/tmp.XXXXXXXXXX` : '0';
-  });
-}
-
-/** The most brace alternatives one word opens into before it counts as too much to check. */
-const MAX_BRACE_RESULTS = 256;
-/** A word this long, with no spaces, opening braces, counts as too much to check. */
-const MAX_BRACE_WORD = 1_024;
-/** The most variables may add to one word or one assigned value before it counts as too much. */
-const MAX_VARIABLE_GROWTH = 64 * 1_024;
-/** The longest path any platform here opens (Linux); a longer piece names nothing that exists. */
-export const MAX_PATH_PIECE = 4_096;
-
-/**
- * Split a command line into its commands. Never throws: an unclosed quote just ends the word.
+ * Split a command line into its commands. Never throws: an unclosed quote just ends the word, and
+ * text too much to tell adds a command marked unreadable.
  *
  * @param command - The command line.
+ * @param shared - What every parse of the command shares; leave it out for a command on its own.
  */
-export function parseShell(command: string): ShellSegment[] {
+export function parseShell(command: string, shared: ParseShared = parseShared()): ShellSegment[] {
+  return parseWithin(command, shared.within, { scope: [], shared });
+}
+
+/** A fresh {@link ParseShared}, for one command. */
+export function parseShared(): ParseShared {
+  return { ids: 0, budget: { left: SUBSTITUTION_WORK }, within: arithmeticWithin() };
+}
+
+/** A heredoc waiting for its body. */
+type PendingHeredoc = WaitingHeredoc<ShellSegment>;
+
+/** {@link parseShell}, for a command that may sit inside arithmetic or a substitution. */
+function parseWithin(command: string, within: ArithmeticWithin, place: ParsePlace): ShellSegment[] {
   const segments: ShellSegment[] = [];
-  const fresh = (): ShellSegment => ({
-    words: [],
-    redirects: [],
-    scripts: [],
-    wordFacts: [],
-    redirectFacts: [],
+  const opened: Opened[] = [];
+  // Where each `case` sits in `opened`, so `esac` finds the last one at once.
+  const caseAt: number[] = [];
+  // How many `${` are open.
+  let params = 0;
+  // The scope here, built again only when `opened` changes: every command takes it.
+  let scopeCache: number[] | undefined;
+  const scopeHere = (): number[] =>
+    (scopeCache ??= [...place.scope, ...opened.flatMap((one) => (one.isCase ? [] : [one.id]))]);
+  const child = (outer = scopeHere()): ParsePlace => ({
+    scope: [...outer, ++place.shared.ids],
+    shared: place.shared,
+    ...(place.older ? { older: true as const } : {}),
   });
+  const tooMuch = (): void => markTooMuch(within.budget, segments);
+  /** Read the commands a substitution runs, in a scope of their own. */
+  const run = (text: string, into = segments, outer?: number[]): void => {
+    if (within.depth >= MAX_SUBSTITUTION_DEPTH) return tooMuch();
+    into.push(...parseWithin(text, { ...within, depth: within.depth + 1 }, child(outer)));
+  };
+  const arithmetic =
+    (text: string, into = segments, outer?: number[]) =>
+    (open: number) =>
+      arithmeticAt(text, open, {
+        within,
+        into,
+        read: (inner, deeper) => parseWithin(inner, deeper, child(outer)),
+      });
+  let readOlder = false;
+  const olderReading: ShellSegment[] = [];
+  /** Read the whole text again the way bash 3.2 does, once: a `$(…)` in it ends elsewhere there. */
+  const again = (): void => {
+    if (place.older || readOlder) return;
+    readOlder = true;
+    spend(place.shared.budget, command.length);
+    const older = parseWithin(command, within, { ...child(place.scope), older: true });
+    // That reading starts where this text starts, whatever the commands before here moved, and
+    // comes after this one, so going back into a scope here never forgets its `cd`.
+    for (const segment of older) segment.restart ??= place.scope.length;
+    olderReading.push(...older);
+  };
+  /** Stop reading what is too much to tell: mark it, unless only bash versions disagree on it. */
+  const gaveUp = (error: unknown, quietly = false): void => {
+    if (!(error instanceof TooMuch)) throw error;
+    if (!quietly || place.shared.budget.left < 0) tooMuch();
+  };
+  /** Read the expansion at `at` in double quotes: just past it, or `-1`. */
+  const expansion = (at: number): number => {
+    try {
+      const reading = { budget: place.shared.budget, run, again, arithmetic: arithmetic(command) };
+      return expansionAt(command, at, { ...reading, place: 'quotes', older: place.older === true });
+    } catch (error) {
+      gaveUp(error);
+      // A `$(…)` with no parentheses inside, or a backtick, still has its commands read.
+      PLAIN_SUBSTITUTION.lastIndex = at;
+      const plain = PLAIN_SUBSTITUTION.exec(command);
+      if (plain) run(plain[1] ?? plain[2] ?? '');
+      return -1;
+    }
+  };
+  /** Read what a heredoc body bash expands runs, just before the command it belongs to. */
+  const expandBody = (body: string, heredoc: PendingHeredoc): void => {
+    const found: ShellSegment[] = [];
+    try {
+      bodyExpansions(body, {
+        budget: place.shared.budget,
+        run: (text) => run(text, found, heredoc.scope),
+        arithmetic: arithmetic(body, found, heredoc.scope),
+        older: place.older === true,
+      });
+    } catch (error) {
+      gaveUp(error);
+    }
+    if (found.length === 0) return;
+    const at = segments.indexOf(heredoc.owner);
+    segments.splice(at === -1 ? segments.length : at, 0, ...found);
+  };
+  /** An unquoted `$(…)` at `dollar`: in bash 3.2's reading, just past where bash 3.2 ends it. */
+  const unquoted = (dollar: number): number => {
+    try {
+      if (place.older) return olderEnd(command, dollar + 2, place.shared.budget, 0);
+      // This reading follows bash 5 and zsh; when bash 3.2 ends it elsewhere, read that way too.
+      if (readSubstitution(command, dollar, place.shared.budget).older !== undefined) again();
+    } catch (error) {
+      gaveUp(error, !place.older);
+      // Where bash 5's end can't be told, bash 3.2's reading is read all the same.
+      try {
+        again();
+      } catch (inner) {
+        gaveUp(inner);
+      }
+    }
+    return -2;
+  };
+  const fresh = freshSegment;
   let current: ShellSegment = fresh();
   let word = '';
   let facts: WordFacts = {};
@@ -108,12 +174,26 @@ export function parseShell(command: string): ShellSegment[] {
     if (char === '$' || char === '`') (facts.literal ??= []).push(word.length);
   };
   let inWord = false;
+  // Whether a quote or `\` went into the word: then it is never a keyword.
+  let wordQuoted = false;
   let inBackticks = false;
   let nextIsRedirect = false;
-  const heredocs: string[] = [];
+  // Whether the next word is a command's first, where `case` and `esac` are keywords.
+  let commandStart = true;
+  // Just past a substitution's close: a `#` there is part of the word, not a comment.
+  let wordGoesOn = -1;
+  // Just past a `<` or `>` operator: an `&` there is part of it (`2>&1`, `<&0`).
+  let afterRedirect = -1;
+  // The next `)` after the last glob qualifier looked for, or `-1` when there is none.
+  let nextClose = 0;
+  const heredocs: PendingHeredoc[] = [];
+  // The last run of bare `$`, outside quotes and escapes: only an odd run ends in one that expands.
+  let bare = { end: -2, run: 0 };
   // Where in the word the last `$` the shell expands was put, so `"$TMPDIR"page.html` keeps its
   // variable's name apart from the text after it: the word becomes `${TMPDIR}page.html`.
   let dollarAt = -1;
+  const quotes = { from: -1, to: -1 };
+  const firstAdded = (at: number) => firstAddedAt(command, at, quotes);
   const keepNameApart = (next: string | undefined): void => {
     if (dollarAt === -1 || !/\w/.test(next ?? '')) return;
     const name = /^\$([A-Za-z_]\w*)$/.exec(word.slice(dollarAt))?.[1];
@@ -128,6 +208,14 @@ export function parseShell(command: string): ShellSegment[] {
         current.redirects.push(word);
         current.redirectFacts!.push(known);
       } else {
+        const plain = !known && !wordQuoted && current.redirects.length === 0;
+        const top = opened.at(-1);
+        if (top?.isCase && (top.head || top.patterns)) {
+          // `case x in`, then patterns: a pattern spelled `case` opens nothing.
+          if (plain && top.head && word === 'in') [top.head, top.patterns] = [false, true];
+          else if (plain && top.patterns && word === 'esac') opensOrEnds(word);
+        } else if (commandStart && plain) opensOrEnds(word);
+        commandStart &&= plain && BEFORE_COMMAND.has(word);
         current.words.push(word);
         current.wordFacts!.push(known);
       }
@@ -136,6 +224,7 @@ export function parseShell(command: string): ShellSegment[] {
     word = '';
     facts = {};
     inWord = false;
+    wordQuoted = false;
     dollarAt = -1;
   };
   // What a `|` at `i` pipes from: the command before it, or, after a `)` or a backtick that
@@ -144,24 +233,98 @@ export function parseShell(command: string): ShellSegment[] {
     /[)`]\s*$/.test(command.slice(Math.max(0, i - 64), i))
       ? { words: [')'], redirects: [], scripts: [] }
       : segments.at(-1);
-  const endSegment = (piped = false): void => {
+  const endSegment = (piped = false, background = false): void => {
     endWord();
     nextIsRedirect = false;
     const empty = current.words.length === 0 && current.redirects.length === 0;
+    if (!empty && (piped || background || place.scope.length > 0 || opened.length > 0)) {
+      // A command that pipes into the next, or runs in the background, runs in a subshell.
+      current.scope = piped || background ? [...scopeHere(), ++place.shared.ids] : scopeHere();
+    }
+    if (!empty && background) current.background = true;
     if (!empty) segments.push(current);
     // A line break after `|`, or the `&` of `|&`, leaves the pipe open: the next command still
     // reads its output.
     const from = piped ? feeder() : empty ? current.pipedFrom : undefined;
     current = { ...fresh(), ...(from ? { pipedFrom: from } : {}) };
+    commandStart = true;
   };
+  /**
+   * Go back to the command a `$(…)`, backtick or `<(…)` sat in, and to its word. A `$(…)` or
+   * backtick puts its output in that word, which is marked, unless it stands where the command's
+   * name goes: then the next word is marked, as before.
+   */
+  const pickUp = (held: Held): void => {
+    current = held.segment;
+    commandStart = false;
+    [word, facts, nextIsRedirect, wordQuoted] = [
+      held.word,
+      held.facts,
+      held.nextIsRedirect,
+      !!held.quoted,
+    ];
+    const named = held.word === '' && !held.nextIsRedirect && current.words.length === 0;
+    if (held.fill && !named) {
+      [word, facts, inWord] = [word + FILLED, { ...facts, cut: true }, true];
+      return;
+    }
+    inWord = word.length > 0;
+    if (held.fill && !/[\s;&|()<>]/.test(command[i + 1] ?? ' ')) facts.cut = true;
+  };
+  /** How many substitutions are open. */
+  const substitutions = (): number => opened.filter((one) => one.substitution).length;
+  /** Open a scope, unless that is too deep to tell. */
+  const open = (entry: Omit<Opened, 'params'>): void => {
+    if (opened.length >= MAX_SCOPE_DEPTH) return tooMuch();
+    if (entry.isCase) caseAt.push(opened.length);
+    opened.push({ ...entry, params });
+    scopeCache = undefined;
+  };
+  /** A command's first word `case` opens a `case`, and `esac` ends the last one. */
+  function opensOrEnds(first: string): void {
+    if (first === 'case') open({ id: 0, isCase: true, head: true });
+    if (first !== 'esac') return;
+    while (caseAt.length > 0 && !opened[caseAt.at(-1)!]?.isCase) caseAt.pop();
+    const last = caseAt.pop();
+    if (last !== undefined) opened.length = last;
+    scopeCache = undefined;
+  }
 
   let i = 0;
   while (i < command.length) {
     const char = command[i]!;
-    if (char === '\\' && command[i + 1] === '\n') {
+    // Inside a `${…}`, a space, `#`, `<<`, `(`, `)`, `;`, `&` or `|` is its text: `${x/)/y}`. A
+    // `$(…)`, backtick or `<(…)` there still runs.
+    const inParams = params > (opened.at(-1)?.params ?? 0);
+    if (
+      inParams &&
+      /[\s#<>;&|()]/.test(char) &&
+      char !== '\n' &&
+      !(char === '(' && /[$<>=]/.test(command[i - 1] ?? ''))
+    ) {
+      word += char;
+      inWord = true;
+      i += 1;
+      continue;
+    }
+    // `$((…))`, a `((…))` command and `$[…]` are arithmetic: one word, and a `<<` in them is a
+    // shift, not a heredoc. The commands it runs are read on their own (`shell-arithmetic.ts`).
+    const sum = opensArithmetic(command, i, { bare, inWord }) ? arithmetic(command)(i) : -1;
+    if (sum !== -1) {
+      word += command.slice(i, sum);
+      inWord = true;
+      i = sum;
+    } else if (char === '\\' && command[i + 1] === '\n') {
       // A line continuation: the command carries on, as if the break weren't there.
+      if (bare.end === i - 1) bare = { ...bare, end: i + 1 };
       i += 2;
+    } else if (char === '\\' && inBackticks && (command[i + 1] === '$' || command[i + 1] === '`')) {
+      // In backticks the shell takes the `\` out before it runs the text: `\$` expands there, and
+      // `\`` nests another backtick, which this doesn't follow.
+      if (command[i + 1] === '`') tooMuch();
+      i += 1;
     } else if (char === '\\') {
+      wordQuoted = true;
       keepNameApart(command[i + 1]);
       keepLiteral(command[i + 1]);
       word += command[i + 1] ?? '';
@@ -172,6 +335,7 @@ export function parseShell(command: string): ShellSegment[] {
       // that follows looks quoted. Its other escapes aren't decoded: a path spelled in them is the
       // stated limit.
       keepNameApart(command[i + 2]);
+      wordQuoted = true;
       i += 2;
       while (i < command.length && command[i] !== "'") {
         if (command[i] === '\\') {
@@ -185,84 +349,121 @@ export function parseShell(command: string): ShellSegment[] {
       inWord = true;
       i += 1;
     } else if (char === "'") {
+      wordQuoted = true;
       keepNameApart(command[i + 1]);
       const close = command.indexOf(char, i + 1);
-      const end = close === -1 ? command.length : close;
+      // In backticks a quote never reaches past the closing backtick: the shell finds that first.
+      const tick = inBackticks ? command.indexOf('`', i + 1) : -1;
+      const cut = tick !== -1 && (close === -1 || tick < close);
+      const end = cut ? tick : close === -1 ? command.length : close;
       const text = command.slice(i + 1, end);
       for (const match of text.matchAll(/[$`]/g)) {
         (facts.literal ??= []).push(word.length + match.index);
       }
       word += text;
       inWord = true;
-      i = end + 1;
+      i = cut ? end : end + 1;
     } else if (char === '"') {
+      wordQuoted = true;
       keepNameApart(command[i + 1]);
       inWord = true;
       i += 1;
-      while (i < command.length && command[i] !== '"') {
+      // A `${…}` in double quotes holds quotes of its own: `"${x:-"a b"}"`.
+      let inner = 0;
+      let nested = false;
+      while (i < command.length && (command[i] !== '"' || inner > 0)) {
+        // In backticks the closing backtick ends the quotes too: the shell finds it first.
+        if (inBackticks && command[i] === '`') break;
+        if (command[i] === '"') {
+          nested = !nested;
+          i += 1;
+          continue;
+        }
+        if (command.startsWith('${', i)) inner += 1;
+        else if (command[i] === '}' && inner > 0 && !nested) inner -= 1;
         // Inside double quotes a backslash only escapes these, so `\"` never ends the word.
         if (command[i] === '\\' && '"\\$`'.includes(command[i + 1] ?? '')) {
           i += 1;
           keepLiteral(command[i]);
-        } else if (command[i] === '$') dollarAt = word.length;
+        } else if (command.startsWith('$$', i)) {
+          // The shell's id: no expansion opens on its second `$`.
+          dollarAt = word.length;
+          word += '$';
+          i += 1;
+        } else if (command[i] === '$' || command[i] === '`') {
+          // A `$(…)`, backtick or arithmetic here runs, and its output joins the word. One whose
+          // output is read without running it stays in the word, as it does outside quotes.
+          if (command[i] === '$') dollarAt = word.length;
+          KNOWN_OUTPUT.lastIndex = i;
+          const end = KNOWN_OUTPUT.test(command) ? KNOWN_OUTPUT.lastIndex : expansion(i);
+          if (end !== -1) {
+            word += command.slice(i, end);
+            i = end;
+            continue;
+          }
+        }
         word += command[i] ?? '';
         i += 1;
       }
-      i += 1;
-      keepNameApart(firstAdded(command, i));
-    } else if (char === '#' && !inWord) {
+      // A `${` never closed: the shell reads on to the end and runs none of it.
+      if (inner > 0) tooMuch();
+      if (command[i] === '"') i += 1;
+      keepNameApart(firstAdded(i));
+    } else if (char === '#' && !inWord && i !== wordGoesOn) {
+      // A comment runs to the end of the line, or in backticks to the closing one.
       const newline = command.indexOf('\n', i);
-      i = newline === -1 ? command.length : newline;
-    } else if (command.startsWith('<<', i) && command[i + 2] !== '<') {
+      const tick = inBackticks ? command.indexOf('`', i) : -1;
+      const end = newline === -1 ? command.length : newline;
+      i = tick !== -1 && tick < end ? tick : end;
+    } else if (command.startsWith('<<', i) && command[i + 2] !== '<' && !opened.at(-1)?.array) {
       endWord();
-      // A delimiter starts with a letter: `$((1<<2))` is arithmetic, and would swallow the rest.
-      const match = /^<<-?\s*\\?(['"]?)([A-Za-z_][\w.-]*)\1/.exec(command.slice(i));
-      if (match) {
-        heredocs.push(match[2]!);
-        i += match[0].length;
+      const heredoc = heredocAt(command, i);
+      if (heredoc) {
+        const { delimiter, tabs, quoted, end } = heredoc;
+        const scope = scopeHere();
+        heredocs.push({
+          delimiter,
+          tabs,
+          quoted,
+          owner: current,
+          scope,
+          subs: substitutions(),
+          params,
+          inBackticks,
+        });
+        i = end;
       } else {
         i += 2;
       }
     } else if (char === '\n') {
-      if (heredocs.length > 0) {
-        let at = i + 1;
-        for (const delimiter of heredocs.splice(0)) {
-          // Line by line from here, never the whole rest per delimiter: 42,000 heredocs that all
-          // close took 7 s when each one split what was left.
-          let line = at;
-          let bodyEnd = command.length;
-          let next = command.length;
-          while (line <= command.length) {
-            const newline = command.indexOf('\n', line);
-            const end = newline === -1 ? command.length : newline;
-            if (command.slice(line, end).trim() === delimiter) {
-              bodyEnd = Math.max(at, line - 1);
-              next = newline === -1 ? command.length : newline + 1;
-              break;
-            }
-            if (newline === -1) break;
-            line = newline + 1;
-          }
-          current.scripts.push(command.slice(at, bodyEnd));
-          at = next;
+      const pending = takeReady(heredocs, substitutions(), params);
+      if (pending.length > 0) {
+        const { bodies, next } = readBodies(command, i + 1, pending);
+        for (const [at, heredoc] of pending.entries()) {
+          // Its command reads it, and so does the command the line ends on: `cat <<EOF | sh`.
+          heredoc.owner.scripts.push(bodies[at]!);
+          if (heredoc.owner !== current) current.scripts.push(bodies[at]!);
+          // A body in backticks whose `\`` or `\$` the shell would take out is too much to tell.
+          if (heredoc.inBackticks && /\\[`$]/.test(bodies[at]!)) tooMuch();
+          if (!heredoc.quoted) expandBody(bodies[at]!, heredoc);
         }
         // The line the heredoc started on ends with it: what follows is the next command.
         endSegment();
-        i = at;
+        i = next;
       } else {
         endSegment();
         i += 1;
       }
     } else if (';&|()`'.includes(char)) {
-      // `$((…))` and a `((…))` command are arithmetic: one piece of text, never a command, and
-      // a `<<` in them is a shift, not a heredoc.
-      const sum = char === '(' && (word.endsWith('$') || !inWord) ? arithmeticEnd(command, i) : -1;
-      if (sum !== -1) {
-        word += command.slice(i, sum);
-        inWord = true;
-        i = sum;
+      const top = opened.at(-1);
+      // Where `case` patterns go, `(` and `|` are pattern syntax.
+      if (top?.patterns && (char === '(' || char === '|')) {
+        endWord();
+        i += 1;
         continue;
       }
+      // `;;`, `;&` and `;|` end a pattern's commands: patterns come next.
+      if (top?.isCase && char === ';' && /[;&|]/.test(command[i + 1] ?? '')) top.patterns = true;
       // An unquoted `$(…)` or backtick ends this parse's word, but not the shell's: the shell puts
       // the output in. A redirect it ends still has a target, so it is kept, empty.
       // A `$(…)` whose output is read without running it stays in the word, as the shell's does.
@@ -273,34 +474,102 @@ export function parseShell(command: string): ShellSegment[] {
         i += known[0].length - 1;
         continue;
       }
+      // `$(pwd)` names where the command stands, which the reader follows.
+      if (char === '(' && word.endsWith('$') && command.startsWith('pwd)', i + 1)) {
+        word += '(pwd)';
+        i += 5;
+        continue;
+      }
+      // In bash 3.2's reading, a `$(…)` ends where bash 3.2 ends it, and stays in the word.
+      const close = char === '(' && word.endsWith('$') ? unquoted(i - 1) : -2;
+      if (close !== -2) {
+        const end = close === -1 ? command.length : close;
+        run(command.slice(i + 1, end));
+        word += command.slice(i, end + 1);
+        inWord = true;
+        i = end + 1;
+        continue;
+      }
       // A `(` straight after an unquoted wildcard is a zsh glob qualifier: kept with the word.
       // Its text is the qualifier's, never a command of its own.
       if (char === '(' && inWord && /[*?\]]$/.test(word) && !inBackticks) {
-        const close = command.indexOf(')', i + 1);
+        // The read only moves forward, so one search serves every `(` before the `)` it found.
+        if (nextClose !== -1 && nextClose <= i) nextClose = command.indexOf(')', i + 1);
+        const close = nextClose;
         if (close !== -1) {
           facts.qualifier = command.slice(i + 1, close);
           i = close + 1;
           continue;
         }
       }
+      // `<(…)`, `>(…)` and zsh's `=(…)` run their commands as a substitution does; a `(` after
+      // an assignment's `=` opens an array, except inside a `${…}` (`${x:=(…)}`).
+      const prev = command[i - 1] ?? '';
+      const array = char === '(' && prev === '=' && word !== '=' && !inParams;
+      const processes = char === '(' && (/[<>]/.test(prev) || (prev === '=' && !array));
       const opens = (char === '(' && word.endsWith('$')) || (char === '`' && !inBackticks);
+      const closesBacktick = char === '`' && inBackticks;
       if (char === '`') inBackticks = !inBackticks;
-      if (opens) {
-        if (char === '(') word = word.slice(0, -1);
-        inWord = word.length > 0 || nextIsRedirect;
-        if (inWord) facts.cut = true;
-      }
-      // `&>` and `2>&1` write or copy; `&` only ends a command when no `>` leads to or from it.
+      if (opens && char === '(') word = word.slice(0, -1);
+      // `&>`, `2>&1` and `<&0` write or copy; `&` ends a command only when no `<` or `>` is next to it.
       // The `&` of `|&` ends an empty command, which hands the pipe on.
-      if (char === '&' && (command[i + 1] === '>' || command[i - 1] === '>')) {
+      if (char === '&' && (command[i + 1] === '>' || i === afterRedirect)) {
         endWord();
         i += 1;
         continue;
       }
-      // A lone `|` (or `|&`) pipes; `||` runs the next command on failure.
-      endSegment(char === '|' && command[i + 1] !== '|' && command[i - 1] !== '|');
+      // A lone `|` (or `|&`) pipes; `||` runs the next command on failure. A lone `&` runs the
+      // command before it in the background.
+      const lone = command[i + 1] !== char && !/[;|&]/.test(command[i - 1] ?? '');
+      // The command a `$(…)`, backtick or `<(…)` sits in goes on after it, and so does the word:
+      // the substitution's commands come first.
+      const resume: Held | undefined =
+        opens || processes
+          ? { segment: current, word, facts, nextIsRedirect: nextIsRedirect && !processes }
+          : undefined;
+      if (resume) {
+        if (opens) resume.fill = true;
+        if (wordQuoted) resume.quoted = true;
+        [word, facts, inWord, nextIsRedirect, wordQuoted, dollarAt] = [
+          '',
+          {},
+          false,
+          false,
+          false,
+          -1,
+        ];
+        current = fresh();
+        commandStart = true;
+      } else endSegment(char === '|' && lone, char === '&' && lone);
+      // A subshell, `$(…)` or backtick opens a scope of its own, and its close ends it. A `case`
+      // pattern's `)` closes nothing.
+      if (char === '(' || (char === '`' && opens)) {
+        const substitution = opens || processes ? { substitution: true as const } : {};
+        open({
+          id: ++place.shared.ids,
+          ...substitution,
+          ...(array ? { array: true as const } : {}),
+          ...(resume ? { resume } : {}),
+        });
+      } else if (char === ')' && opened.at(-1)?.patterns) {
+        opened.at(-1)!.patterns = false;
+      } else if ((char === ')' && !opened.at(-1)?.isCase) || closesBacktick) {
+        const closed = opened.pop();
+        scopeCache = undefined;
+        if (closed) params = closed.params;
+        if (closed?.resume) pickUp(closed.resume);
+        if (closed?.substitution) {
+          wordGoesOn = i + 1;
+          // A heredoc opened inside it has its body inside it, never on the lines after it.
+          dropDeeper(heredocs, substitutions());
+        }
+      }
       i += 1;
     } else if (char === '<' || char === '>') {
+      // `2>` and `1>&2`: the digits right before name the file descriptor, not a word.
+      if (inWord && !wordQuoted && /^\d+$/.test(word) && Object.keys(facts).length === 0) {
+        [word, inWord] = ['', false];
+      }
       endWord();
       // `>` writes, and so does `<>`, which opens the file to read and write.
       nextIsRedirect = char === '>' || (char === '<' && command[i + 1] === '>');
@@ -315,234 +584,30 @@ export function parseShell(command: string): ShellSegment[] {
         i += 1;
       }
       i += 1;
+      afterRedirect = i;
     } else if (char === ' ' || char === '\t' || char === '\r') {
       endWord();
       i += 1;
     } else {
       if (char === '$') dollarAt = word.length;
+      if (char === '$') bare = { end: i, run: bare.end === i - 1 ? bare.run + 1 : 1 };
       if (char === '$' && command[i + 1] === '"') facts.undecoded = true;
+      // A `${` that expands opens one; its `}` closes it.
+      if (char === '$' && command[i + 1] === '{' && bare.run % 2 === 1) params += 1;
+      else if (char === '}' && params > (opened.at(-1)?.params ?? 0)) params -= 1;
       word += char;
       inWord = true;
       i += 1;
     }
   }
   endSegment();
+  // A `$(…)` never closed leaves the command it sat in still to be read.
+  for (const one of [...opened].reverse()) {
+    const left = one.resume?.segment;
+    if (left && (left.words.length > 0 || left.redirects.length > 0)) segments.push(left);
+  }
+  // A `${` never closed: bash reads on to the end and runs none of it.
+  if (params > 0) tooMuch();
+  segments.push(...olderReading);
   return segments;
-}
-
-/**
- * Where an arithmetic `((…))` that opens at `open` ends, just past its `))`; `-1` when it isn't
- * one (`$( (a) )` is a command in a subshell) or never closes.
- */
-function arithmeticEnd(command: string, open: number): number {
-  if (command[open + 1] !== '(') return -1;
-  let depth = 0;
-  for (let at = open + 2; at < command.length; at++) {
-    if (command[at] === '(') depth += 1;
-    else if (command[at] === ')') {
-      if (depth > 0) depth -= 1;
-      else return command[at + 1] === ')' ? at + 2 : -1;
-    }
-  }
-  return -1;
-}
-
-/** The first character a word takes from `at` on, past the quotes that open there. */
-function firstAdded(command: string, at: number): string | undefined {
-  let next = at;
-  while (command[next] === '"' || command[next] === "'") next += 1;
-  if (command[next] === '$' && command[next + 1] === "'") return command[next + 2];
-  return command[next] === '\\' ? command[next + 1] : command[next];
-}
-
-/**
- * Open `{a,b}` alternatives, keeping `${…}` for the variable step. A word with a space in it was
- * quoted, so a shell opens none of its braces, and a script's `{a, b}` is the script's.
- *
- * @param word - A word.
- * @returns What it opens into, or `null` when that is too much to check.
- */
-export function expandBraces(word: string): string[] | null {
-  if (/\s/.test(word) || !word.includes('{')) return [word];
-  if (word.length > MAX_BRACE_WORD) return null;
-  const results: string[] = [];
-  const pending = [word];
-  while (pending.length > 0) {
-    const next = pending.pop()!;
-    const group = firstBraceGroup(next);
-    if (!group) {
-      results.push(next);
-      continue;
-    }
-    const parts = next.slice(group.start + 1, group.end).split(',');
-    // Counted before any is built: a single group can name thousands.
-    if (results.length + pending.length + parts.length > MAX_BRACE_RESULTS) return null;
-    for (const part of parts) {
-      pending.push(`${next.slice(0, group.start)}${part}${next.slice(group.end + 1)}`);
-    }
-  }
-  return results;
-}
-
-/** The first `{a,b}` with no brace inside, skipping `${…}`. A scan, so a run of commas stays linear. */
-function firstBraceGroup(word: string): { start: number; end: number } | undefined {
-  let open = -1;
-  let comma = false;
-  for (let i = 0; i < word.length; i++) {
-    const char = word[i];
-    if (char === '{') {
-      open = word[i - 1] === '$' ? -1 : i;
-      comma = false;
-    } else if (char === ',') {
-      comma = true;
-    } else if (char === '}') {
-      if (open !== -1 && comma) return { start: open, end: i };
-      open = -1;
-    }
-  }
-  return undefined;
-}
-
-/** A variable's name, read at a set place. */
-const VARIABLE_NAME = /[A-Za-z_]\w*/y;
-
-/**
- * Put in `~` at a word's start and any `$NAME`, `${NAME}` or `${NAME:-default}` it knows. An
- * unknown name stays as text, which names no real path: the known limit, stated above.
- *
- * A scan rather than a regex, so an unclosed run of `${A:- ` stays linear with no limit on a
- * default's length, and what variables add is counted before it is built: `a1=$a0$a0…` lines
- * multiply, and 344 bytes of them ran the server out of memory.
- *
- * @param word - A word.
- * @param home - The home folder.
- * @param vars - The variables known here.
- * @returns The word, or `null` when variables would add too much to it.
- */
-export function expandVariables(
-  word: string,
-  home: string,
-  vars: Readonly<Record<string, string | undefined>>
-): string | null {
-  return expandAt(word, home, vars, 0);
-}
-
-/** How deep `${A:-${B:-…}}` defaults are opened before the word counts as too much. */
-const MAX_DEFAULT_DEPTH = 8;
-
-/**
- * Where the `${…}` whose operator text starts at `from` closes, counting the `${` inside it;
- * `-1` when it never does.
- *
- * @param word - The word.
- * @param from - Just past the operator.
- */
-export function closingBrace(word: string, from: number): number {
-  let depth = 1;
-  for (let at = from; at < word.length; at++) {
-    if (word.startsWith('${', at)) {
-      depth += 1;
-      at += 1;
-    } else if (word[at] === '}' && --depth === 0) return at;
-  }
-  return -1;
-}
-
-/** {@link expandVariables}, `depth` defaults deep. */
-function expandAt(
-  word: string,
-  home: string,
-  vars: Readonly<Record<string, string | undefined>>,
-  depth: number
-): string | null {
-  if (depth > MAX_DEFAULT_DEPTH) return null;
-  let named = '';
-  let at = 0;
-  let added = 0;
-  while (at < word.length) {
-    const dollar = word.indexOf('$', at);
-    if (dollar === -1) break;
-    named += word.slice(at, dollar);
-    at = dollar + 1;
-    const braced = word[at] === '{';
-    VARIABLE_NAME.lastIndex = braced ? at + 1 : at;
-    const name = VARIABLE_NAME.exec(word)?.[0];
-    let value: string | undefined;
-    let end = at;
-    if (name !== undefined) {
-      const after = dollar + (braced ? 2 : 1) + name.length;
-      if (!braced) {
-        value = vars[name] ?? word.slice(dollar, after);
-        end = after;
-      } else if (word[after] === '}') {
-        value = vars[name] ?? word.slice(dollar, after + 1);
-        end = after + 1;
-      } else if ('-=+?'.includes(word[word[after] === ':' ? after + 1 : after] ?? ' ')) {
-        const colon = word[after] === ':';
-        const op = word[colon ? after + 1 : after]!;
-        const close = closingBrace(word, after);
-        // No close here means none later either: the rest is text, in one step.
-        if (close === -1) {
-          named += '$';
-          break;
-        }
-        // As the shell reads it: `:` counts a set but empty value as unset, and `+` gives its
-        // word when the name is set. A name not known here counts as unset, as before.
-        const known = vars[name];
-        const unset = known === undefined || (colon && known === '');
-        const usesWord = op === '+' ? known === undefined || !unset : unset;
-        if (usesWord) {
-          const inner = expandAt(
-            word.slice(colon ? after + 2 : after + 1, close),
-            home,
-            vars,
-            depth + 1
-          );
-          if (inner === null) return null;
-          value = inner;
-        } else value = op === '+' ? '' : known;
-        end = close + 1;
-      }
-    }
-    if (value === undefined) {
-      named += '$';
-      continue;
-    }
-    added += value.length;
-    if (added > MAX_VARIABLE_GROWTH) return null;
-    named += value;
-    at = end;
-  }
-  named += word.slice(at);
-  return named === '~' || named.startsWith('~/') ? `${home}${named.slice(1)}` : named;
-}
-
-/** The longest name a path can have on the systems DorkOS runs on (macOS's `PATH_MAX`). */
-const MAX_PATH_NAME = 1_024;
-
-/** Whether a stretch of text could be one path, spaces and all: one line, and not too long. */
-function couldBePath(text: string): boolean {
-  return (
-    text.length > 0 && text.length <= MAX_PATH_NAME && !text.startsWith('-') && !/\n/.test(text)
-  );
-}
-
-/**
- * The pieces of a word that could each be a path: the whole word, each quoted string in it, and
- * what is left when it is cut at anything a path rarely holds. So `--file=/x` and a script's
- * `open('/x')` both give `/x`, and a path with a space in it (`~/Library/Application Support/…`,
- * as an interpreter's argument or inside `open('…')`) is also tried whole (DOR-3613).
- *
- * @param word - A word, already opened.
- */
-export function pathPieces(word: string): string[] {
-  const pieces = word
-    .split(/[\s'"`(),;:<>|&=]+|[{}]/)
-    .map((piece) => piece.replace(/^-[A-Za-z]+(?=[/~.])/, ''))
-    .filter((piece) => piece.length > 0 && !piece.startsWith('-'));
-  const quoted = [...word.matchAll(/'([^'\n]*)'|"([^"\n]*)"|`([^`\n]*)`/g)]
-    .map((match) => match[1] ?? match[2] ?? match[3] ?? '')
-    .filter(couldBePath);
-  const whole = couldBePath(word) ? [word] : [];
-  return [...new Set([...whole, ...quoted, ...pieces])];
 }

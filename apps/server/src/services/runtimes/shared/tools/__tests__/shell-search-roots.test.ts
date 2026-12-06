@@ -275,6 +275,54 @@ describe('a wildcard root', () => {
     expect(marksIn(project, 'grep -rn TODO ./*')).toBe(false);
     expect(marksIn(project, 'grep -rn TODO ./.t*')).toBe(true);
   });
+
+  // Bash before 5.2 (macOS's /bin/bash) opens a `.*` into `.` and `..` too.
+  it('a wildcard part that spells its dot reaches the folder above, as `..` does', () => {
+    const home = standIn(['Downloads', 'projects/app']);
+    const project = path.join(home, 'projects');
+    expect(marksIn(project, 'grep -r secret ..')).toBe(true);
+    expect(marksIn(project, 'grep -r secret .*')).toBe(true);
+    expect(marksIn(project, 'find .?')).toBe(true);
+    expect(marksIn(project, 'cat .*/Downloads/notes.txt')).toBe(true);
+    expect(marksIn(path.join(project, 'app'), 'grep -r secret .*/.*')).toBe(true);
+    expect(marksIn(project, 'grep -r secret .x*')).toBe(false);
+  });
+
+  it.each([
+    'grep -r x .*/..',
+    'cat .*/../Downloads/notes.txt',
+    'grep -r x app/.*/../..',
+    'grep -r x "$PWD"/.*/..',
+  ])('%s reaches the folder above before the `..` is folded away', (command) => {
+    const home = standIn(['Downloads', 'projects/app']);
+    expect(marksIn(path.join(home, 'projects'), command)).toBe(true);
+  });
+});
+
+describe('a function’s own arguments after a shift', () => {
+  it.each([
+    'f() { shift; cat "$@"; }; f x ..',
+    'f() { shift; grep -r secret "$@"; }; f x ~',
+    'f() { shift 2; grep -r secret "$@"; }; f x y ~',
+    'f() { shift; grep -r secret "$1"; }; f x ~',
+    'function f { shift; find "$@" -name x; }; f x ~',
+    'f() { shift; for d in "$@"; do grep -r secret "$d"; done; }; f x ~',
+    'f() { for x do grep -r secret "$x"; done; }; f ~',
+    'f() { for x; do grep -r secret "$x"; done; }; f ~',
+    'f() { grep -r secret "${!#}"; }; f ~',
+    'f() { eval "grep -r secret \\${$#}"; }; f ~',
+    'f() { grep -r secret "${BASH_ARGV[0]}"; }; f ~',
+  ])('%s marks', (command) => {
+    const home = standIn(['Downloads', 'projects']);
+    expect(marksIn(path.join(home, 'projects'), command)).toBe(true);
+  });
+
+  it('a function given only its own folder does not', () => {
+    const home = standIn(['Downloads', 'projects']);
+    expect(marksIn(path.join(home, 'projects'), 'f() { shift; grep -r x "$@"; }; f y .')).toBe(
+      false
+    );
+  });
 });
 
 describe('a quoted variable followed by more of the path', () => {

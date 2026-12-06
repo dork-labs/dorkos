@@ -28,11 +28,12 @@ import { logger } from '../../lib/logger.js';
 import { createToolLister, type LeftOutTools } from './list.js';
 import { boundMessage, outcomeOf } from './outcome.js';
 import { runOfCall, type RunOfCall } from './run-of-call.js';
-import type { LoopbackCaller, RunReads, ToolSource } from './types.js';
+import { ToolCallNotYours, type LoopbackCaller, type RunReads, type ToolSource } from './types.js';
 
 export type { LeftOutTools } from './list.js';
 export { CUT_MARK, MESSAGE_MAX } from './outcome.js';
 export type { LoopbackCaller, RunReads, SourceTool, ToolSource } from './types.js';
+export { ToolCallNotYours } from './types.js';
 
 /** What startup hands the port. */
 export interface ToolsPortDeps {
@@ -85,6 +86,15 @@ export function createToolsPort(deps: ToolsPortDeps): ToolsPort<LoopbackCaller> 
       try {
         return outcomeOf(await deps.source.invoke(tool, input, caller, signal));
       } catch (error) {
+        if (error instanceof ToolCallNotYours) {
+          const claims = caller.principal.claims;
+          logger.warn('[tools-port] a call was refused', {
+            ...(claims.kind === 'runtime' ? { bindingId: claims.bindingId } : {}),
+            tool,
+            why: error.message,
+          });
+          return toolsPortRefusal('not_your_run');
+        }
         const text = error instanceof Error ? error.message : String(error);
         return { ok: false, code: 'tool_error', message: boundMessage(text) };
       }

@@ -13,9 +13,9 @@ import { getMessageQueueStore } from '../../session/message-queue-store.js';
 import {
   ChatMessageStore,
   setChatMessageStore,
-} from '../../session/chat-messages/chat-message-store.js';
-import { ChatReportBack } from '../../session/chat-messages/chat-report-back.js';
-import { setChatReportBack } from '../../session/chat-messages/chat-message-current.js';
+} from '../../conversations/chat-messages/chat-message-store.js';
+import { ChatReportBack } from '../../conversations/chat-messages/chat-report-back.js';
+import { setChatReportBack } from '../../conversations/chat-messages/chat-message-current.js';
 import { RUNS } from '../../../config/constants.js';
 import {
   AGENT,

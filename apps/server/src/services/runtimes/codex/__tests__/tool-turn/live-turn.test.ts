@@ -1,3 +1,5 @@
+import { runtimeTurnPermissionConformance } from '@dorkos/test-utils';
+import { appServerTurnPermissionFixture } from '../app-server-conformance.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { toolTurnFixture } from './fixture.js';
@@ -32,6 +34,10 @@ function deferred() {
   });
   return { promise, release };
 }
+
+runtimeTurnPermissionConformance('Codex app-server', () =>
+  appServerTurnPermissionFixture('/projects/conformance')
+);
 
 // Native process/model execution is the only scripted boundary: the runtime and wire are real.
 describe('Codex current tool turn', () => {

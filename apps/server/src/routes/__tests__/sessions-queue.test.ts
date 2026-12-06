@@ -85,8 +85,8 @@ import {
   MessageQueueStore,
   setMessageQueueStore,
 } from '../../services/session/message-queue-store.js';
-import { ChatMessageStore } from '../../services/session/chat-messages/chat-message-store.js';
-import { setQueuedChatActionsDeps } from '../../services/session/chat-messages/queued/queued-chat-actions.js';
+import { ChatMessageStore } from '../../services/conversations/chat-messages/chat-message-store.js';
+import { setQueuedChatActionsDeps } from '../../services/conversations/chat-messages/queued/queued-chat-actions.js';
 import { steering } from '../../services/session/message-dispatcher/state.js';
 import {
   dispatchMessage,
@@ -95,7 +95,7 @@ import {
 import {
   initSessionVisibility,
   resetSessionVisibility,
-} from '../../services/audit/session-visibility.js';
+} from '../../services/record/audit/session-visibility.js';
 
 const admission = new MainRequestAdmission();
 const server = listeningServer(composedListener(admission, withTurnControls()));

@@ -79,7 +79,7 @@ capability flag.
 - **Emitting an `approval_required`**: include `timeoutMs` — the budget after which the ask is auto-denied and the run continues. The card's countdown is gated on it, so a card raised without one shows no deadline at all.
 - **Storage queries** (`listSessions`, `getSession`, `getMessageHistory`, `getSessionSnapshot`, `subscribeSession`, `subscribeSessionList`, `getSessionTasks`, `getSessionETag`, `getLastMessageIds`, `getSessionCwd`, `getSessionAccount`, `readFromOffset`): serve from your backend's native storage or the EventLog (see the split below). `getSession` returns `Session | null`, never throws, and must stamp `runtime: this.type`. `getSessionCwd` is optional (DOR-1322): a synchronous, best-effort answer to "what directory is this session id bound to right now", using only a LIVE binding your adapter already holds — no directory lookup, no filesystem scan. Omit it and callers fall back to an explicit `projectDir`; implement it and C10 holds you to the same shape `getLastMessageIds` already assumes internally (claude-code's is `this.sessionStore.findSession(sessionId)?.cwd`): it must answer `undefined` for an id you have never heard of, and **must never throw, for any id** — a route that calls it is on a graceful-degradation path and has nowhere to send an exception.
 
-  `getSessionAccount` is its sibling and optional on the same terms (DOR-1682): synchronous, never-throwing, and answering _which of your backend's credentials_ a turn on this session runs on. **Implement it only if your runtime genuinely has more than one sign-in.** Codex and opencode each have exactly one home directory, so they omit it, and the sign-in watch (`services/observability/runtime-signin-watch.ts`) reads that absence as "do not distinguish" and behaves exactly as it did before accounts existed — omission is the right answer, never a gap. Claude-code implements it because a credential belongs to an account root (`CLAUDE_CONFIG_DIR`) and DorkOS supports several; without it, a clean turn on a healthy account resolved a dead one's standing condition, which cancelled the escalation ladder every time and meant the phone leg never ran.
+  `getSessionAccount` is its sibling and optional on the same terms (DOR-1682): synchronous, never-throwing, and answering _which of your backend's credentials_ a turn on this session runs on. **Implement it only if your runtime genuinely has more than one sign-in.** Codex and opencode each have exactly one home directory, so they omit it, and the sign-in watch (`services/telemetry/runtime-signin-watch.ts`) reads that absence as "do not distinguish" and behaves exactly as it did before accounts existed — omission is the right answer, never a gap. Claude-code implements it because a credential belongs to an account root (`CLAUDE_CONFIG_DIR`) and DorkOS supports several; without it, a clean turn on a healthy account resolved a dead one's standing condition, which cancelled the escalation ladder every time and meant the phone leg never ran.
 
   Two rules if you do implement it. The string is **opaque** — consumers compare it with `===` and never parse it, so you may answer with a path, an email, a workspace id, anything you can tell your own credentials apart by. And it is **canonical for the runtime**: every session on one account answers the same string, whichever route put it there. That second rule is the one that bites, because the watch's two edges are different sessions — one turn discovers the dead credential, a LATER turn proves it works again — so an identity spelled two ways reads as two accounts and the notice stands forever. Claude-code's answer is `path.resolve`d for exactly this reason: the launch ladder's rungs hand back config-spelled roots verbatim, and nothing in the schema makes them agree. Read the account **late** — at the edge that needs it, never at turn setup — because a brand-new session's account is decided by its launch, and the launch has not happened until the first event is pulled.
 
@@ -94,8 +94,29 @@ capability flag.
 
 - **Capabilities** (`getCapabilities`, `getSupportedModels`, `getSupportedSubagents`, `checkDependencies`): see the next two sections.
 - **Lifecycle** (`checkSessionHealth`, `getInternalSessionId`): `getInternalSessionId` is a loaded gun; see [Common Traps](#common-traps).
-- **Work that outlives the turn** (`onRuntimeTurn`, `isSegmentPending`, `onDispatchGateChange`, `holdsBackgroundWork`, `onDispatchedTurn`, `isHelperWorking`, `acquireRuntimeLock`, a real `stopTask`): only a runtime that keeps a process between turns can hear a background command or helper finish after its reply, so only it implements these, and then all of them. Claude Code's warm process and Codex on app-server (`codex/app-server/background-work.ts`) are the worked examples. The rule both keep: **a wake follows a completion and nothing else.** Never wake on a clock — a `pnpm dev` terminal never finishes, and a periodic wake would restart the agent on it for ever. Coalesce a burst into one wake, start a model turn only when the work's own turn ended normally and nobody stopped the task, bound `isSegmentPending` (Codex: 5 s), and stop work at a ceiling without waking the model. Say "lost track", never "stopped", when the process dies under work that may outlive it.
+- **Work that outlives the turn** (`onRuntimeTurn`, `isSegmentPending`, `onDispatchGateChange`, `holdsBackgroundWork`, `isHelperWorking`, `acquireRuntimeLock`, a real `stopTask`): only a runtime that keeps a process between turns can hear a background command or helper finish after its reply, so only it implements these, and then all of them. Claude Code's warm process and Codex on app-server (`codex/app-server/background-work.ts`) are the worked examples. The rule both keep: **a wake follows a completion and nothing else.** Never wake on a clock — a `pnpm dev` terminal never finishes, and a periodic wake would restart the agent on it for ever. Coalesce a burst into one wake, start a model turn only when the work's own turn ended normally and nobody stopped the task, bound `isSegmentPending` (Codex: 5 s), and stop work at a ceiling without waking the model. Say "lost track", never "stopped", when the process dies under work that may outlive it.
 - **Optional DI setters** (`setSessionSettings`, `setMeshCore`, `setRelay`, `setManagedMcpServers`, ...): implement `setSessionSettings` so per-session settings (model, permission mode) hydrate from and write through to the durable `session_metadata` store (ADR-0260). The composition root injects `runtimeRegistry` as the port. If you declare `supportsManagedMcpServers: true`, implement `setManagedMcpServers(resolver: ManagedMcpServerResolver)` too — nothing else enforces that link, so a runtime that declares the capability but skips the setter ships a UI affordance ("Add server" on an agent profile's MCP servers page) that silently does nothing. Codex and OpenCode are the worked examples (`setManagedMcpServers` in their runtime files); the composition root wires it via `runtime.setManagedMcpServers?.(agentMcpServerService)`.
+
+### Turn permission ceilings
+
+`MessageOpts.permissionCeiling` limits the current turn. It accepts a permission
+level, `'runtime-default'` for the receiving runtime's default mode, or a list
+of bounds that all apply. An omitted ceiling adds no bound.
+
+- **At send time**, resolve the mode the turn would normally use. When a ceiling
+  is supplied, pass the runtime's declared `permissionModes`, that mode's ID,
+  and the ceiling to `clampModeToCeiling` from
+  `@dorkos/shared/permission-semantics`. Use the resulting effective mode in
+  the native launch or send policy. A mode that already fits the ceiling stays
+  in effect.
+- **At approval time**, enforce the active turn's effective mode alongside the
+  runtime's existing tool rules. If the approval path reads the session's
+  current mode, apply the turn's ceiling to that choice again before deciding.
+- **On the next send**, replace the previous active-turn ceiling, clearing it
+  when the new turn omits it. Keep the ceiling and clamped mode in turn state
+  and leave the persisted session mode as the person's choice.
+
+See [the shared ceiling helper](../packages/shared/src/permission-semantics.ts).
 
 ### Connections authority on long turns
 
@@ -438,6 +459,15 @@ runtimeConformance(() => new MyRuntime({ /* fresh isolated deps per test */ }), 
 ```
 
 `runtimeConformance(makeRuntime, opts)` registers a `describe` block asserting session lifecycle, StreamEvent well-formedness and the terminal `done`, interrupt semantics, history shape, presence truthfulness (below), `RuntimeCapabilities` structure (including the permission-modes contract), and `DependencyCheck` validity. The factory runs once per test; declare legitimate cross-runtime differences via `RuntimeConformanceOpts` (`name`, `projectDir`, `permissionMode`, `expectHistory`, `messageContent`) instead of weakening assertions. `test-mode/__tests__/conformance.test.ts` is the minimal wiring; `codex/__tests__/conformance.test.ts` is the full pattern.
+
+**Per-turn permission invariant.** Use
+[`runtimeTurnPermissionConformance`](../packages/test-utils/src/runtime-conformance-turn-permission.ts)
+to send an ordinary turn, a turn with a lower ceiling, and another ordinary
+turn in the same saved conversation. Observe the native launch or approval
+decision on each turn and check the durable mode after each send. Use the
+adapter's native conversation lifecycle in the fixture. Codex, for example,
+carries the conversation forward when a change to the native profile requires
+a new thread.
 
 **Your `subscribeSessionList` must actually emit something, and that is not the default you might expect.** One case subscribes to the list stream and parses the first event through `SessionListEventSchema` — the schema `SessionListBroadcaster` applies before fanning events to the sidebar, dropping whatever fails it with nothing louder than a log line (DOR-851). A stream that says nothing gives that check no event to parse, so the case would pass having asserted nothing. It therefore **fails** instead: seed your mocked backend so at least one session is observable the moment the suite subscribes, the way claude-code seeds a transcript into a hermetic Claude account. If your adapter genuinely cannot — its list stream observes a store the mocked backend has no way to write to — declare `sessionListSilentReason` with a sentence saying why, like `autonomyDefaultReason`, and whitespace waives nothing. All four shipped runtimes clear this without a waiver. The rule lives in `evaluateSessionListStream` (`packages/test-utils/src/runtime-conformance.ts`) and `packages/test-utils/src/__tests__/runtime-conformance-session-list.test.ts` proves it rejects a dead stream; this default is strict precisely because the lenient one hid a claude-code case that never ran in CI at all (DOR-1085).
 

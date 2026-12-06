@@ -59,11 +59,6 @@ export function createCoreToolReach(): CoreToolReach {
     // `session_start`: loaded on first call, as the running read is, so the tool deps never
     // load the launch path at boot.
     startSpinOff: async (deps, args, resolveCaller) =>
-      (
-        await import('../../services/runtimes/claude-code/mcp-tools/session-tools.js')
-      ).createSessionStartHandler(
-        deps,
-        resolveCaller
-      )(args),
+      (await import('./session-start.js')).createSessionStartHandler(deps, resolveCaller)(args),
   };
 }

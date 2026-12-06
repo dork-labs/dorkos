@@ -33,6 +33,7 @@
       "offer": "none"
     },
     "instanceName": null,
+    "instanceNameChosen": false,
     "instanceToken": null,
     "linkedAccountLabel": null,
     "previousLinkProof": null,
@@ -287,6 +288,7 @@
   },
   "telemetry": {
     "aiMetadata": false,
+    "channelNotice": null,
     "errorReporting": false,
     "heartbeat": false,
     "install": false,

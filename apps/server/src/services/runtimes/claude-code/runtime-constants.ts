@@ -7,18 +7,9 @@
 import type { RuntimeCapabilities } from '@dorkos/shared/agent-runtime';
 import type { PermissionMode, PermissionModeId } from '@dorkos/shared/types';
 import { PermissionModeSchema } from '@dorkos/shared/schemas';
+import { CLAUDE_NEVER_ASK_MODE_ID as NEVER_ASK_MODE_ID } from '@dorkos/shared/permissions';
 
-/**
- * Claude Code's `dontAsk` mode, "Never ask": what the agent's own allow rules
- * permit runs, and everything the Default mode would ask a person about is
- * refused instead (the SDK's "deny if not pre-approved"). DorkOS's own gate
- * refuses it too, should the CLI ever hand it a call (`resolveModeDecision`).
- *
- * Only a person sets it: `session_start` will not name it for another chat, and
- * a chat in it may only start chats that cannot ask either
- * (`mcp-tools/session-start-permission.ts`).
- */
-export const NEVER_ASK_MODE_ID = 'dontAsk';
+export { NEVER_ASK_MODE_ID };
 
 /**
  * Static Claude Code capabilities.

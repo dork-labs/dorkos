@@ -31,11 +31,20 @@ const plain: Record<string, () => Promise<unknown>> = {
   [`GET ${S}/recent?limit=5&touchedSince=2026-01-01T00%3A00%3A00Z`]: () =>
     chats.listRecentSessions(5, '2026-01-01T00:00:00Z'),
   [`GET ${S}/daily-counts?days=7`]: () => chats.getSessionDailyCounts(7),
+  [`GET ${S}/s1/messages?cwd=%2Fp&packageCommandMessageId=m%2F1&packageCommandSource=restored`]:
+    () =>
+      chats.getMessages('s1', '/p', {
+        packageCommandMessageId: 'm/1',
+        packageCommandSource: 'restored',
+      }),
   [`GET ${S}/pending-interactions`]: () => chats.listPendingInteractions(),
   // The session id is escaped now; the hand-written call sent it raw.
   [`GET ${S}/chat%20a/chat-messages`]: () => chats.getChatActivity('chat a'),
   [`GET ${S}/s1/runtime-type`]: () => chats.getSessionRuntimeType('s1'),
   [`GET ${S}/s1/settings`]: () => chats.getStoredSessionSettings('s1'),
+  [`POST ${S}/s1/interrupt`]: () => chats.interruptSession('s1'),
+  [`POST ${S}/s1/interrupt {"expectedRunId":"01M8ZTWNMWH3GTS6QW70N5S4YW"}`]: () =>
+    chats.interruptSession('s1', '01M8ZTWNMWH3GTS6QW70N5S4YW'),
   [`POST ${S}/s1/mcp-app/resource {"serverName":"fs","uri":"ui://a"}`]: () =>
     chats.fetchMcpAppResource('s1', { serverName: 'fs', uri: 'ui://a' }),
   [`GET ${S}/s1/continue-options`]: () => accounts.getContinueOptions('s1'),

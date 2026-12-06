@@ -22,7 +22,7 @@ import {
   type ExtensionManifest,
 } from '@dorkos/extension-api';
 import { problem } from '@dorkos/http-kit';
-import { recordAudit } from '../services/audit/audit-trail.js';
+import { recordAudit } from '../services/record/audit/audit-trail.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { CALLER_TOKEN_HEADER, isNotAWindow, resolveCallerToken } from './extension-caller-token.js';

@@ -48,6 +48,7 @@ import { dorkosToolsPosture } from '../shared/dorkos-mcp-injection.js';
 import { CREDITS_PROVIDER_ID } from '../shared/credits/environment.js';
 import { RUNTIME_STOP_ACK_TIMEOUT_MS } from '../shared/timing/stop-ack.js';
 import { type ConnectorRuntimeTools } from '../connector-tools.js';
+import { prepareProfile } from './named-profile.js';
 import { executeDoeTurn, type ActiveTurn } from './execute-turn.js';
 import { DoeSessionRuntime } from './session-runtime.js';
 import { DOE_CAPABILITIES } from './runtime-constants.js';
@@ -56,7 +57,7 @@ import { RuntimeEventQueue } from '../shared/session/event-queue.js';
 import { DoeApprovals } from './approvals.js';
 import { type DoeHostOptions, type DoeHostAssembly } from './tools.js';
 import { renderDoeContextEntry } from './context.js';
-import { DOE_CREDITS_SUPPORT, inspectDoeInference } from './credentials.js';
+import { DOE_CREDITS_SUPPORT, inspectDoeInference, readProfiles } from './credentials.js';
 import { listDoeModels } from './models.js';
 import { AgentPausedError, agentPause } from '../../mesh/pause/agent-pause.js';
 import {
@@ -65,12 +66,14 @@ import {
   listDoeCreditsModels,
   peekDoeCreditsPick,
 } from './auto-model.js';
-import { skillCommandsFor } from '../shared/home-skill-commands.js';
+import { doeSkillCommands } from './skill-menu.js';
 /** Host injection permits real offline fixtures without replacing the adapter's session behavior. */
 export interface DoeRuntimeOptions {
   directory?: string;
   defaultCwd?: string;
   inference?: () => DoeInferenceConfig | null;
+  /** Owner-registered named choices, separate from the machine default. */
+  profiles?: typeof readProfiles;
   resolveModel?: (config: DoeInferenceConfig) => Promise<ModelDescriptor>;
   /** How a chat on credits with nothing configured picks its model (DorkOS picks). */
   chooseCreditsInference?: typeof chooseDoeCreditsInference;
@@ -97,6 +100,17 @@ export class DoeRuntime extends DoeSessionRuntime implements AgentRuntime {
   /** Construct local stores only; never resolve a key, launch a model or start another runtime. */
   constructor(private readonly options: DoeRuntimeOptions = {}) {
     super(options);
+  }
+  /** Prepare an exact pick. Only the first binding can establish it. */
+  prepareInferenceProfile(id: string, cwd: string, profileId: string | null, continuing = false) {
+    return prepareProfile(
+      this.sessions,
+      this.options.profiles ?? readProfiles,
+      id,
+      cwd,
+      profileId,
+      continuing
+    );
   }
   /** Persist first; permission changes to an active turn apply on its next turn. */
   async updateSession(id: string, opts: SessionSettings): Promise<SessionUpdateResult> {
@@ -380,11 +394,14 @@ export class DoeRuntime extends DoeSessionRuntime implements AgentRuntime {
     return this.inference()?.provider ?? null;
   }
   /**
-   * The folder's skills as `/` commands, plus the agent's own outside its home (DOR-5262), as
-   * Codex lists them. A chosen one reaches the model as text, and it loads the skill by name.
+   * The folder's skills as `/` commands, the agent's own outside its home, and qualified
+   * installed skills. A chosen one reaches the turn as text, with the name the loader accepts.
    */
   async getCommands(_force?: boolean, cwd?: string, agentPath?: string): Promise<CommandRegistry> {
-    return { commands: skillCommandsFor(cwd, agentPath), lastScanned: new Date().toISOString() };
+    return {
+      commands: await doeSkillCommands(cwd, agentPath, this.mesh),
+      lastScanned: new Date().toISOString(),
+    };
   }
   /** Turns own their cleanup; idle metadata does not expire out of session listing. */
   checkSessionHealth(): void {}

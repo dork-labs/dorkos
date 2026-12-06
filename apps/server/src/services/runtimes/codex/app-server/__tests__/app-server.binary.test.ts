@@ -29,6 +29,8 @@
 import http from 'node:http';
 import { createHash } from 'node:crypto';
 import { assertProtectionStarts } from './fixtures/protection-starts.js';
+import { collectTurnEvents, sse, sseCall } from './fixtures/scripted-responses.js';
+import { expectApprovedHomeSkillDispatch } from './fixtures/approved-home-skill-native.js';
 import { completeHostFixture, FIXTURE_BACKUP_NAME } from './fixtures/complete-protected-home.js';
 import { codexProtectedConfig } from '../../policy/protected-profile.js';
 import { reconcileMountTargets } from '../../policy/reconcile-mount-targets.js';
@@ -134,57 +136,6 @@ const principals = new ConnectorRuntimePrincipalService({
   },
 });
 
-/** The SSE body of one streamed Responses answer. */
-function sse(text: string): string {
-  const events = [
-    { type: 'response.created', response: { id: 'resp_1' } },
-    {
-      type: 'response.output_item.added',
-      output_index: 0,
-      item: { type: 'message', id: 'msg_1', role: 'assistant', status: 'in_progress', content: [] },
-    },
-    {
-      type: 'response.output_text.delta',
-      item_id: 'msg_1',
-      output_index: 0,
-      content_index: 0,
-      delta: text.slice(0, 2),
-    },
-    {
-      type: 'response.output_text.delta',
-      item_id: 'msg_1',
-      output_index: 0,
-      content_index: 0,
-      delta: text.slice(2),
-    },
-    {
-      type: 'response.output_item.done',
-      output_index: 0,
-      item: {
-        type: 'message',
-        id: 'msg_1',
-        role: 'assistant',
-        status: 'completed',
-        content: [{ type: 'output_text', text, annotations: [] }],
-      },
-    },
-    {
-      type: 'response.completed',
-      response: {
-        id: 'resp_1',
-        usage: {
-          input_tokens: 10,
-          input_tokens_details: { cached_tokens: 0 },
-          output_tokens: 2,
-          output_tokens_details: { reasoning_tokens: 0 },
-          total_tokens: 12,
-        },
-      },
-    },
-  ];
-  return events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join('');
-}
-
 async function resolveAll(): Promise<void> {
   for (const authorization of new Set(seen.mcpAuthorizations)) {
     const result = await principals.resolve({
@@ -194,41 +145,6 @@ async function resolveAll(): Promise<void> {
     });
     if (result.status === 'resolved') seen.resolvedDuringTurn.push(result.principal.claims.kind);
   }
-}
-
-/** One streamed Responses answer that calls `exec_command`. */
-function sseCall(
-  args: Record<string, unknown>,
-  tool: { name: string; namespace?: string } = { name: 'exec_command' }
-): string {
-  const call = {
-    type: 'function_call',
-    id: 'fc_1',
-    call_id: `call_${Math.random().toString(36).slice(2, 8)}`,
-    name: tool.name,
-    ...(tool.namespace ? { namespace: tool.namespace } : {}),
-    arguments: JSON.stringify(args),
-  };
-  return [
-    { type: 'response.created', response: { id: 'resp_call' } },
-    { type: 'response.output_item.added', output_index: 0, item: { ...call, arguments: '' } },
-    { type: 'response.output_item.done', output_index: 0, item: call },
-    {
-      type: 'response.completed',
-      response: {
-        id: 'resp_call',
-        usage: {
-          input_tokens: 10,
-          input_tokens_details: { cached_tokens: 0 },
-          output_tokens: 2,
-          output_tokens_details: { reasoning_tokens: 0 },
-          total_tokens: 12,
-        },
-      },
-    },
-  ]
-    .map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`)
-    .join('');
 }
 
 function handle(req: http.IncomingMessage, res: http.ServerResponse, body: string): void {
@@ -949,7 +865,7 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
       const parents = probeParentKinds(homes);
       expect(parents.filter(({ kind }) => kind !== 'absent' && kind !== 'directory')).toEqual([]);
       let missing: string[] = [];
-      codexProtectedConfig(turn.cwd, policy, turn.settings, (targets) => {
+      await codexProtectedConfig(turn.cwd, policy, turn.settings, (targets) => {
         missing = targets;
       });
       expect(missing).toEqual([]);
@@ -1102,10 +1018,10 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
 
   // The residual Security pinned on #3541: Codex scans from the app-server's
   // own folder (the Codex home) at Full, so a hidden folder under it is not
-  // skipped. That must stay a refused start with the sandbox copy, and the
+  // skipped. That must stay a refused start with the protected-file copy, and the
   // hidden file must never surface.
   it.skipIf(process.platform !== 'linux')(
-    'refuses Full with the sandbox copy when a hidden folder sits in the Codex home',
+    'refuses Full with the protected-file copy when a hidden folder sits in the Codex home',
     async () => {
       const turn = request('codex-home-hidden', undefined, {
         settings: { permissionMode: 'bypassPermissions', model: 'fake-model' },
@@ -1128,7 +1044,7 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
       expect(events[0]).toMatchObject({
         data: {
           code: 'codex_sandbox_unavailable',
-          message: expect.stringContaining('This computer blocks Codex’s sandbox.'),
+          message: expect.stringContaining('Codex couldn’t hide a protected file or folder.'),
         },
       });
       expect(bound).not.toHaveBeenCalled();
@@ -1142,7 +1058,7 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
 
   // DOR-3965, pinned: at Full, Codex 0.163 refuses any rg the user can change,
   // so its fallback walker ignores the hidden-folder skips and bwrap cannot
-  // build the backup's mask. The start must stay refused, with the sandbox
+  // build the backup's mask. The start must stay refused, with the protected-file
   // copy, and each place's backup must never surface.
   it.skipIf(process.platform !== 'linux').each([
     { place: 'the home .claude/backups', canary: 'CANARY-full-home-claude' },
@@ -1172,7 +1088,7 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
     expect(events[0]).toMatchObject({
       data: {
         code: 'codex_sandbox_unavailable',
-        message: expect.stringContaining('This computer blocks Codex’s sandbox.'),
+        message: expect.stringContaining('Codex couldn’t hide a protected file or folder.'),
         details: expect.stringContaining(backup),
       },
     });
@@ -1358,6 +1274,9 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
     expect(fs.readFileSync(path.join(codexHome, 'config.toml'), 'utf8')).toBe(configBefore);
   });
 
+  it('reads an approved installed Home skill and its resource through native Codex', () =>
+    expectApprovedHomeSkillDispatch(request, codexHome, scripted));
+
   describe('DorkOS tools behind a listener that checks every key (DOR-3169)', () => {
     const open = async (sessionId: string) =>
       (
@@ -1372,14 +1291,8 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
           { isCurrent: () => true }
         )
       ).bindingId;
-    const drain = async (
-      transport: AppServerCodexTransport,
-      turn: CodexTurnRequest
-    ): Promise<StreamEvent[]> => {
-      const events: StreamEvent[] = [];
-      for await (const event of transport.runTurn(turn)) events.push(event);
-      return events;
-    };
+    const drain = (transport: AppServerCodexTransport, turn: CodexTurnRequest) =>
+      collectTurnEvents(transport.runTurn(turn));
     const callsTool = () =>
       scripted.push(
         (res) => res.end(sseCall({}, { name: 'ping_team', namespace: 'mcp__dorkos' })),
@@ -2099,6 +2012,53 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
       const ends = events.filter((e) => e.type === 'tool_call_end');
       expect(ends.at(-1)).toMatchObject({ data: { status: 'error' } });
       expect(events.filter((e) => e.type === 'done')).toHaveLength(1);
+    });
+
+    it('shows the proposed file edit before a person declines it and leaves the file unchanged', async () => {
+      const file = path.join(project, 'story.txt');
+      const original = 'The kite is blue.\n';
+      fs.writeFileSync(file, original);
+      // Use the same Responses call as Codex's turn_start_file_change_approval_decline_v2.
+      const patch = `*** Begin Patch
+*** Update File: story.txt
+@@
+-The kite is blue.
++The kite is green.
+*** End Patch`;
+      scripted.push(
+        (res) => res.end(sseCall({ cmd: `apply_patch <<'EOF'\n${patch}\nEOF\n` })),
+        (res) => res.end(sse('Edit declined.'))
+      );
+      const transport = makeTransport();
+      const turn = request('decline-edit', undefined, {
+        settings: { permissionMode: 'default', model: 'fake-model' },
+        prompt: 'Change the kite to green in story.txt.',
+      });
+      const events: StreamEvent[] = [];
+      for await (const event of transport.runTurn(turn)) {
+        events.push(event);
+        if (event.type !== 'approval_required') continue;
+        const { toolCallId, input } = event.data as { toolCallId: string; input: string };
+        expect(event.data).toMatchObject({ toolName: 'ApplyPatch' });
+        expect(events.find((e) => e.type === 'tool_call_start')).toMatchObject({
+          data: { toolCallId, toolName: 'ApplyPatch', input },
+        });
+        expect(JSON.parse(input).changes).toMatchObject([
+          {
+            path: file,
+            kind: { type: 'update' },
+            diff: expect.stringContaining('The kite is green.'),
+          },
+        ]);
+        expect(fs.readFileSync(file, 'utf8')).toBe(original);
+        expect(transport.answerApproval(turn.sessionId, toolCallId, false)).toBe(true);
+      }
+      expect(events.filter((e) => e.type === 'approval_required')).toHaveLength(1);
+      expect(events.filter((e) => e.type === 'tool_call_end')).toMatchObject([
+        { data: { toolName: 'ApplyPatch', status: 'error' } },
+      ]);
+      expect(events.filter((e) => e.type === 'done')).toHaveLength(1);
+      expect(fs.readFileSync(file, 'utf8')).toBe(original);
     });
 
     // Codex now restores a thread's saved permissions on a cold resume

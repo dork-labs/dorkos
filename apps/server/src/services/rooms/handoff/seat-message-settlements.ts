@@ -3,7 +3,7 @@
  * reads when that wait runs out, and bounded terminal-write ownership for the receipts.
  */
 import { logger } from '../../../lib/logger.js';
-import type { ChatMessageStore } from '../../session/chat-messages/chat-message-store.js';
+import type { ChatMessageStore } from '../../conversations/chat-messages/chat-message-store.js';
 import { seatName } from './seat-message-prompt.js';
 import type { SeatMessagePending } from './seat-message-types.js';
 import { SEAT_REPORT_WAIT_MAX_MS } from './seat-report.js';

@@ -21,6 +21,8 @@
  */
 import { OpenCodeSessionEnvironment } from './session-environment.js';
 import { SidecarCustodyAttempt, type SidecarSpawnPort } from './sidecar-custody.js';
+import { stopDirectSidecar } from './sidecar-owner/direct-stop.js';
+import { SIDECAR_TIMING } from './sidecar-owner/timing.js';
 import { childEnvironment } from '../shared/runtime-environment-config.js';
 import { turnReferenceEnv } from '../shared/references/turn-reference-env.js';
 import { spawn, type ChildProcess } from 'node:child_process';
@@ -31,7 +33,10 @@ import { CreditsUnavailableError } from '../../core/cloud/credits-protocols.js';
 import { configManager } from '../../core/config-manager.js';
 import { resolveOpenCodeProviderEnv } from '../../core/credential-env.js';
 import { logger, logError } from '../../../lib/logger.js';
-import { resolveOpenCodeBinaryPath } from './providers/check-dependencies.js';
+import {
+  resolveOpenCodeBinaryPath,
+  resolveOpenCodeExecutable,
+} from './providers/check-dependencies.js';
 import type { OpenCodeClientProvider } from './sessions/session-mapper.js';
 import {
   OPENCODE_LABEL,
@@ -86,21 +91,7 @@ export const OPENCODE_SIDECAR_CONFIG = {
  */
 export const NO_PROJECT_CODE = { OPENCODE_DISABLE_PROJECT_CONFIG: '1' } as const;
 
-/** @internal Exported for tests — lifecycle timing and backoff constants. */
-export const SIDECAR_TIMING = {
-  /** How long a booting sidecar may take to print its ready line. */
-  startupTimeoutMs: 15_000,
-  /** Grace window between SIGTERM and SIGKILL at shutdown. */
-  shutdownGraceMs: 3_000,
-  /** First crash-restart delay; doubles per consecutive attempt. */
-  restartBaseDelayMs: 500,
-  /** Ceiling on the exponential restart delay. */
-  restartMaxDelayMs: 8_000,
-  /** Consecutive restart attempts before giving up until the next explicit use. */
-  maxRestartAttempts: 6,
-  /** Uptime after which a crash is considered fresh (resets the backoff ladder). */
-  backoffResetUptimeMs: 30_000,
-} as const;
+export { SIDECAR_TIMING };
 
 type SidecarPhase = 'idle' | 'starting' | 'ready' | 'stopped';
 
@@ -193,7 +184,7 @@ export class OpenCodeServerManager implements OpenCodeClientProvider {
   private restartAttempts = 0;
   private rejectRestart?: (error: Error) => void;
   private restartGeneration = 0;
-  private readonly custody?: SidecarSpawnPort;
+  private custody?: SidecarSpawnPort;
   private attempt?: SidecarCustodyAttempt;
   private retirement?: Promise<void>;
   private readyAt = 0;
@@ -231,6 +222,14 @@ export class OpenCodeServerManager implements OpenCodeClientProvider {
     this.planSidecar = planners.planSidecar;
     this.planTurn = planners.planTurn;
     this.relay = planners.relay ?? null;
+  }
+
+  /** Install group ownership before the composition root registers the runtime. */
+  useCustody(custody?: SidecarSpawnPort): void {
+    if (this.attempt || this.child || this.starting || this.isStopped()) {
+      throw new Error('OpenCode sidecar ownership cannot change after startup');
+    }
+    this.custody = custody;
   }
 
   /** The credits relay, once installed. */
@@ -395,7 +394,7 @@ export class OpenCodeServerManager implements OpenCodeClientProvider {
     const child = this.child;
     this.child = null;
     if (child) {
-      await this.killChild(child);
+      await stopDirectSidecar(child, SIDECAR_TIMING.shutdownGraceMs);
       logger.info('[OpenCode] sidecar stopped');
     }
     if (this.attempt) await this.confirmCustodyStop('shutdown');
@@ -436,10 +435,11 @@ export class OpenCodeServerManager implements OpenCodeClientProvider {
     this.restartAttempts = 0;
     this.phase = 'idle';
     if (child) {
-      await this.killChild(child, opts.immediate === true);
+      await stopDirectSidecar(child, SIDECAR_TIMING.shutdownGraceMs, opts.immediate === true);
       logger.info('[OpenCode] sidecar recycled — next use reboots with fresh provider env');
+    } else if (this.attempt) {
+      await this.confirmCustodyStop(opts.immediate ? 'immediate-recycle' : 'recycle');
     }
-    if (this.attempt) await this.confirmCustodyStop('recycle');
   }
 
   private cancelRestart(): void {
@@ -525,13 +525,13 @@ export class OpenCodeServerManager implements OpenCodeClientProvider {
 
   private async bootSidecar(attempt?: SidecarCustodyAttempt): Promise<OpencodeClient> {
     this.phase = 'starting';
-    const binary = await resolveOpenCodeBinaryPath();
+    const managedOnly = this.custody?.managedOnly;
+    const selected = managedOnly ? await resolveOpenCodeExecutable() : null;
+    const binary = managedOnly ? selected?.path : await resolveOpenCodeBinaryPath();
     attempt?.checkCurrent();
     if (!binary) {
-      // resolveOpenCodeBinaryPath() is async, so shutdown() may have flipped the
-      // phase to 'stopped' while we awaited it. Never resurrect a stopped manager
-      // to 'idle' (mirrors the catch-block guard below), or a later getClient()
-      // would spawn a sidecar after shutdown.
+      // Shutdown may run while selection is pending. Keep a stopped manager
+      // closed so a later getClient() cannot spawn after shutdown.
       if (!this.isStopped()) this.phase = 'idle';
       throw new Error(
         'OpenCode CLI not found — set runtimes.opencode.binaryPath or install it (npm i -g opencode-ai)'
@@ -566,7 +566,7 @@ export class OpenCodeServerManager implements OpenCodeClientProvider {
       grant,
       this.sessionEnvironment.plugin()
     );
-    if (attempt) {
+    if (attempt && (!managedOnly || selected?.source === 'managed')) {
       this.running = plan;
       const url = await attempt.start(
         binary,
@@ -581,6 +581,9 @@ export class OpenCodeServerManager implements OpenCodeClientProvider {
     // Its own process group, so a kill reaches whatever it started too (DOR-4412).
     const detached = process.platform !== 'win32';
     const child = spawn(binary, argv, { env, stdio: ['ignore', 'pipe', 'pipe'], detached });
+    // For a configured or PATH binary the attempt guarded planning only.
+    // From here the direct child owns readiness and retirement.
+    if (this.attempt === attempt) this.attempt = undefined;
     this.child = child;
     this.running = plan;
 
@@ -615,7 +618,7 @@ export class OpenCodeServerManager implements OpenCodeClientProvider {
         child.pid !== undefined &&
         child.exitCode === null &&
         child.signalCode === null;
-      if (weOwnLiveChild) await this.killChild(child);
+      if (weOwnLiveChild) await stopDirectSidecar(child, SIDECAR_TIMING.shutdownGraceMs);
       if (this.child === child) {
         this.child = null;
         this.clearRunning();
@@ -775,45 +778,6 @@ export class OpenCodeServerManager implements OpenCodeClientProvider {
       this.maybeScheduleRestart();
     });
   }
-
-  /**
-   * SIGTERM the child's process group and escalate to SIGKILL after the grace
-   * window, or SIGKILL it at once when `now`.
-   */
-  private async killChild(child: ChildProcess, now = false): Promise<void> {
-    // Nothing to reap when the child already exited, or when spawn failed so no
-    // OS process ever existed (`pid` undefined means no 'exit' will ever fire,
-    // so awaiting one would hang). Returning here keeps this safe to await.
-    if (child.exitCode !== null || child.signalCode !== null || child.pid === undefined) return;
-    const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()));
-    if (now) {
-      signalGroup(child, 'SIGKILL');
-      await exited;
-      return;
-    }
-    signalGroup(child, 'SIGTERM');
-    const escalation = setTimeout(() => {
-      signalGroup(child, 'SIGKILL');
-    }, SIDECAR_TIMING.shutdownGraceMs);
-    await exited;
-    clearTimeout(escalation);
-  }
-}
-
-/**
- * Signal the sidecar's whole process group (it is spawned detached, so its pid
- * leads one), falling back to the child alone where there is no group.
- */
-function signalGroup(child: ChildProcess, signal: NodeJS.Signals): void {
-  try {
-    if (process.platform !== 'win32' && child.pid !== undefined) {
-      process.kill(-child.pid, signal);
-      return;
-    }
-  } catch {
-    // No such group (already gone, or not a leader): signal the child itself.
-  }
-  child.kill(signal);
 }
 
 /**

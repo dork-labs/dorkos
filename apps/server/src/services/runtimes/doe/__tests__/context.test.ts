@@ -22,8 +22,7 @@ describe('Doe context tool names', () => {
     expect(context).toContain('compact_my_session');
     expect(context).not.toContain('mcp__');
   });
-  // DOR-2790: Doe gets DorkOS tools only through the host server, which carries
-  // the capability tools. mesh_list and mesh_inspect never reach it.
+  // Directory guidance comes from the offered list, independently of the chat tools.
   it('names only the chat tools Doe really has loaded', () => {
     const line = chatToolsLine(true, true, new Set());
     expect(line).toContain('chat_send and chat_read are loaded');
@@ -124,7 +123,6 @@ const neutralEntries: AdditionalContextEntry[] = [
       platform: 'darwin',
       osVersion: 'test',
       nodeVersion: '22',
-      hostname: 'test',
     },
   },
   {
@@ -210,7 +208,9 @@ it.each(neutralEntries)('carries neutral $kind context through its shared format
   expect(rendered).toContain(`<${entry.kind}>`);
   expect(rendered).toContain(`</${entry.kind}>`);
   if (entry.kind === 'room_context') {
-    expect(rendered).toContain('UNTRUSTED');
+    expect(rendered).toMatch(
+      /<room_context>.*BEGIN UNTRUSTED ROOM MESSAGES.*@person \(person\)[^\n]*Untrusted member text.*END UNTRUSTED ROOM MESSAGES.*<\/room_context>/s
+    );
     expect(rendered).toContain('post_to_room');
     expect(rendered).not.toContain('mcp__');
   }

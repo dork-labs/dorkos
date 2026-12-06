@@ -5,6 +5,7 @@
  * @vitest-environment node
  */
 import type { Options } from '@anthropic-ai/claude-agent-sdk';
+import type { DirectoryGrant } from '@dorkos/shared/agent-runtime';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../../../../lib/logger.js', () => ({
@@ -145,7 +146,7 @@ describe('prepareOwnFolder (Security M1 and M2 on #3319)', () => {
   });
   afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
-  const launch = async () => {
+  const launch = async (grants?: DirectoryGrant[]) => {
     const options: Options = {
       systemPrompt: { type: 'preset', preset: 'claude_code', append: 'base' },
     };
@@ -153,9 +154,21 @@ describe('prepareOwnFolder (Security M1 and M2 on #3319)', () => {
       ...turn({ home }),
       accountRoot: account,
       agentName: 'Mailroom',
+      grants,
     });
     return { options, result, deny: denyOf(options) };
   };
+
+  it("leaves a room turn's own copy out of the data-folder rules, and its neighbour in (DOR-5640)", async () => {
+    const worktrees = path.join(dork.home, 'rooms', 'R1', 'worktrees');
+    const [copy, other] = ['mailroom-1a2b', 'other-0b1c'].map((name) => path.join(worktrees, name));
+    for (const dir of [copy!, other!]) fs.mkdirSync(dir, { recursive: true });
+    const { deny } = await launch([{ path: copy!, access: 'write' }]);
+    expect(deny).toContain(`Write(/${other}/**)`);
+    expect(deny.some((rule) => rule.startsWith(`Write(/${dork.home}/rooms/**`))).toBe(false);
+    expect(deny.some((rule) => rule.includes(copy!))).toBe(false);
+    expect((await launch()).deny).toContain(`Write(/${dork.home}/rooms/**)`);
+  });
 
   it('keeps a linked-in file outside the home denied, by its link and by the file behind it', async () => {
     const { result, deny } = await launch();

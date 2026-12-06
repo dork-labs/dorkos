@@ -50,7 +50,7 @@ describe('API key confirmation', () => {
 
   it.each(['create', 'update'])('keeps network key %s refused', async (action) => {
     expect(
-      (await owner.call('post', `/api/auth/api-key/${action}`, 'wifi').send({ name: 'Northwind' }))
+      (await owner.call('post', `/api/auth/api-key/${action}`, 'lan').send({ name: 'Northwind' }))
         .status
     ).toBe(403);
   });

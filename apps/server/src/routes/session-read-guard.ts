@@ -6,7 +6,8 @@
  * `routes/sessions.ts` registers it once, as middleware on `/:id/*` ahead of
  * every route, so it covers each route under a session id by construction, the
  * way `router.param('id', ...)` did on Express, a route added later included.
- * The owner (no agent header) passes straight through, and so does an id that
+ * Pending reservations are withheld from every reader until release settles.
+ * Otherwise the owner (no agent header) passes through, and so does an id that
  * does not parse: a static path such as `/recent`, which its own route answers,
  * or a malformed id, which the route answers 400. So does a path no session
  * route answers, which gets the `/api` 404 like any other unknown path.
@@ -25,6 +26,7 @@ import { readJsonBody } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { parseSessionId } from '../lib/route-utils.js';
 import { sessionExists } from '../services/session/launch/session-exists.js';
+import { sessionIsReserved } from '../services/record/audit/session-visibility.js';
 import { canReadSession, readerOfRequest } from './audit-reader.js';
 import { sessionNotFound } from './session-route-replies.js';
 
@@ -59,8 +61,9 @@ export const guardSessionParam: MiddlewareHandler<ApiEnv> = async (c, next) => {
   const sessionId = parseSessionId(c.req.param('id'));
   if (!sessionId || !answeredBySessionRoute(c)) return next();
   const facts = honoRequestFacts(c);
-  if (readerOfRequest(facts).kind === 'owner') return next();
-  if (await startsNewSession(c, sessionId)) return next();
+  if (readerOfRequest(facts).kind === 'owner' || (await startsNewSession(c, sessionId))) {
+    return sessionIsReserved(sessionId) ? sessionNotFound(c) : next();
+  }
   if (!canReadSession(facts, sessionId)) return sessionNotFound(c);
   await next();
 };

@@ -35,7 +35,28 @@ import { IDENTITY_CASES } from './wire-cases/identity.js';
 import { STATUS_CASES } from './wire-cases/status.js';
 import { INSTANCE_CASES } from './wire-cases/instance.js';
 import { READ_CASES } from './wire-cases/reads.js';
+import { AGENT_CASES } from './wire-cases/agents.js';
 import { inProcessRunner, overWireRunner } from './wire-runners.js';
+import type {
+  WatchedCopies,
+  WireAgentFacts,
+  WireAgentsChannel,
+  WireAgentsComputer,
+  WireAgentsHome,
+  WireAgentsStart,
+  WireSyncAnswer,
+} from './wire-agents.js';
+import type { AgentsSyncRequest } from '@dorkos/shared/wire/agents';
+
+export type {
+  WireAgentFacts,
+  WireAgentsChannel,
+  WireAgentsComputer,
+  WireAgentsHome,
+  WireAgentsStart,
+  WireSyncAnswer,
+  WireSyncOutcome,
+} from './wire-agents.js';
 
 export {
   fakeComputer,
@@ -92,6 +113,8 @@ export interface WireStart extends Partial<WireIdentity> {
   now?: () => number;
   /** What the computer's read server reads (step W8); none, it serves no reads. */
   reads?: WireReadBacking;
+  /** The home's agents and the computer's copies of them (step W11); none, no sync. */
+  agents?: WireAgentsStart;
 }
 
 /** What a computer's read server reads (step W8): its runtimes, and where each chat is. */
@@ -161,6 +184,8 @@ export interface WireHomeState {
   lastHeardAt(computerId: string): string | null;
   /** Its latest applied report, or `null`. */
   latest(computerId: string): { bootId: string; statusId: string; runtimes: string[] } | null;
+  /** The agents' facts its latest applied report named (step W11). */
+  reportedFacts(computerId: string): { agentId: string; version: number }[];
   /** Stop the home's timers. */
   stop(): void;
 }
@@ -237,6 +262,18 @@ export interface WireEnds {
   forwarding(runtimeType: string, folders?: readonly string[]): AgentRuntime;
   /** Every frame the computer's read server was handed, in order. */
   readsHandled(): readonly unknown[];
+  /** The home's sync and the computer's copies (step W11), when the case has agents. */
+  readonly agents: WireAgentsView | null;
+}
+
+/** The home's sync and the computer's copies, as a case drives and reads them (step W11). */
+export interface WireAgentsView extends WireAgentsHome {
+  /** The current computer process's copies, watched. */
+  readonly copies: WatchedCopies;
+  /** Change an agent's facts on the home; Mesh is told only by `changed`. */
+  change(agentId: string, facts: WireAgentFacts): void;
+  /** Send one request on the home's live channel, past its sync. */
+  send(request: AgentsSyncRequest): Promise<WireSyncAnswer>;
 }
 
 /** A home faced by a computer that skips its own checks. */
@@ -312,6 +349,8 @@ export interface WireReport {
   bootId: string;
   /** Its boot key; {@link wireBootKey} of its boot when not given. */
   bootKey?: string;
+  /** The agents' facts it holds (step W11); none, an empty list. */
+  facts?: () => { facts: { agentId: string; version: number }[]; factsMore: boolean };
 }
 
 /** A second process of the same computer (step W7). */
@@ -342,6 +381,19 @@ export interface HomeParts {
   readServer(backing: WireReadBacking): WireReadServer;
   /** A home's forwarding runtime (step W8). */
   forwarding(options: WireForwardingOptions): AgentRuntime;
+  /**
+   * A home's sync over `state`, sending through `channel`, reading `facts`
+   * (step W11), keeping its records on `disk`: the same object across a home
+   * restart, as a real home's database is.
+   */
+  agentsHome(
+    disk: object,
+    state: WireHomeState,
+    channel: () => WireAgentsChannel | null,
+    facts: (agentId: string) => WireAgentFacts | null
+  ): WireAgentsHome;
+  /** A computer process's copies, over a fresh data folder (step W11). */
+  agentsComputer(): WireAgentsComputer;
 }
 
 /** One end of a home's connection, in process: what the home's registry closes. */
@@ -377,7 +429,8 @@ export interface InProcessParts extends HomeParts {
     served: readonly string[],
     role: WireRole,
     report: WireReport | null,
-    reads?: readonly string[]
+    reads?: readonly string[],
+    agents?: readonly string[]
   ): readonly string[];
   /** The computer's link, for a connection whose `hello` named `named` under a pin of `role`. */
   computerLink(
@@ -411,6 +464,8 @@ export interface OverWireParts extends HomeParts {
     readonly agreedFeatures: readonly string[];
     /** The connection as a forwarding runtime reads through it (step W8). */
     channel(): WireReadChannel;
+    /** The connection as the home's sync sends through it (step W11). */
+    agents(): WireAgentsChannel;
   };
   /** A new computer process: its dialer, connecting with `connect`. */
   computer(
@@ -419,7 +474,8 @@ export interface OverWireParts extends HomeParts {
     now: (() => number) | undefined,
     identity: WireIdentity,
     report: WireReport | null,
-    reads?: WireReadServer
+    reads?: WireReadServer,
+    agents?: Pick<WatchedCopies, 'features' | 'handle'>
   ): {
     readonly connected: boolean;
     readonly agreedFeatures: readonly string[];
@@ -454,6 +510,7 @@ export const WIRE_CASES: readonly WireCase[] = [
   ...STATUS_CASES,
   ...INSTANCE_CASES,
   ...READ_CASES,
+  ...AGENT_CASES,
 ];
 
 /**

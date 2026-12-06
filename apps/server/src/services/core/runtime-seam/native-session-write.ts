@@ -1,12 +1,22 @@
 /** Native discovery writes ownership evidence without certifying a new conversation. */
-import { eq, isNull, sessionMetadata, sessionNativeBindings, type Db } from '@dorkos/db';
+import {
+  eq,
+  isNull,
+  sessionMetadata,
+  sessionNativeBindings,
+  type Db,
+  type DbTransaction,
+} from '@dorkos/db';
 import type { Session } from '@dorkos/shared/types';
 import { AmbiguousSessionError } from '../../session/resolution/session-lookup-error.js';
 import { readDraftSource } from './person-draft-settings.js';
 import { SessionBirthWriteError, withinSessionBirthWrite } from './session-birth-write.js';
 
-/** Called only after the owning registry's caller and actual-directory checks. */
-export function writeNativeSession(db: Db, session: Session): void {
+/** Called only after owning caller or admitted native-turn directory checks. */
+export function writeNativeSession(
+  db: Db | DbTransaction,
+  session: Pick<Session, 'id' | 'runtime' | 'cwd' | 'account'>
+): void {
   db.transaction((tx) =>
     withinSessionBirthWrite(tx, session.id, undefined, (tx) => {
       // A saved-folder draft can only be claimed by its first ordinary send.

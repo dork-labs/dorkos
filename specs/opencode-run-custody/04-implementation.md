@@ -95,6 +95,26 @@ The coordinator ran one real owned Node target through the root Vitest configura
 
 The follow-up used the default stock setup at `2e7819484ea435642c437024c636547adbb6911e`, with no setup overlay. The root and direct server entry points each passed their owned Node case. The worker independently observed the main, worker, guardian, anchor and target, and the wrapper matched the main to its own child handle. Both streams reached EOF, native close verified the executable and target bytes, and stock teardown removed the exact inbox and socket directory. The coordinator archived the receipts and removed the disposable worktree.
 
+### Stock Windows Vitest proof entry points
+
+An explicit Windows-only fixture selection uses the reviewed native metadata inbox from the regular server global setup. It opens separate disposable observer connections only when an admitted worker acquires a scope. Ordinary Windows runs still report `windows-acl-unverified`.
+
+For hosted evidence, apply `run:windows-vitest-custody` to a reviewed same-repository draft. The Windows custody workflow checks out that exact head and builds and verifies a fresh inbox addon in each Windows Node row before calling the same driver. It retains a separate architecture artifact with the inbox build and receipt, the fixture worker observer build digests, the stock JSON lines, and bounded logs. A partial run retains its evidence and fails the optional job. The label uses the existing workflow path filter, so a proof PR must touch one of those paths.
+
+Run the driver from a clean Windows checkout with installed workspace dependencies and that Node architecture's source-built inbox artifact. The driver takes the prepared addon and the fixture-only worker observer, with absolute paths and their independently captured digests.
+
+```text
+node apps/server/src/services/runtimes/opencode/__tests__/custody/fixtures/run-windows-vitest-proof.mjs <prepared-directory> <manifest-sha256> <worker-observer-path> <worker-observer-sha256>
+```
+
+The driver starts the outside observer and invokes the normal root and direct server configurations with one fork worker and zero retries. Each eligible configuration emits three JSON lines with the exact source SHA, inbox manifest digest, Node architecture, and child and owner observations. The declined case proves the actual gated test passed with no observer connections. The scope case observes scope close while the owning main is still live. The main case acts only on its own Vitest child after both roles connect. The fixture observer retains a read-only process handle for the exact connected worker. The worker acknowledges retention before entering its existing hold. The driver requires main and scope close plus independent worker termination before the hold ends. The receipt calls that outcome `stock-worker-co-exited`. Worker survival after main exit remains unproved on stock Windows. JavaScript worker milestones remain available when observed, and incomplete cases retain partial observations. The fixture receives no runtime launch data.
+
+The first hosted run at `de45fa4af9cb1bbbc316cc258d24861aeee3f2c7` reached main closure on x64 root and direct and on ia32 direct. Those cases did not produce the worker exit receipt. Stock ia32 root failed as the client and design-system configs loaded the missing lightningcss ia32 Windows binding. The driver records only that exact startup failure as unavailable on the pinned Node 22 x86 row. Direct-server cases still run there. The other configurations require their three cases.
+
+The next hosted run confirmed all ten eligible gate-declined and scope cases plus the ia32 root compatibility result. In all five forced-main cases, the scope connection closed within 2 ms of the main connection and neither worker resumption nor a JavaScript exit receipt arrived. The retained native observer adds the separate process terminal fact to that stock evidence. The hosted run with that observer is still due.
+
+A separate watch proof can reuse the macOS method above in a disposable Windows checkout. Trigger a watched fixture change under the stock config, record the same run ID with a new generation, verify the old inbox is retired, confirm a request made for the old generation gets no reply, and confirm an admitted request on the new generation. The portable generation tests already exercise rotation, and the hosted watch receipt is still due. The original Windows helper label still runs its separate process and inbox witness. The stock driver receipts are still due for x64, ARM64 and eligible ia32. Native target cleanup remains in tasks 3.1 and 4.1.
+
 ## Task 3.1 — Credits fixture uses authenticated custody
 
 The server Vitest setup now provides the POSIX backend. Its guardian starts only after an authenticated claim. The six existing credits binary cases use the pinned executable with an owned worker scope. They retain their original platform gate and observation budget. Each case keeps its own folder and request observations. Teardown closes the loopback listeners and retains the fixture folder if native or scope cleanup is still pending or uncertain.

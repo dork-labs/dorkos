@@ -102,6 +102,8 @@ const NOT_READING_INSTALLS: Record<string, string> = {
     'lists a folder a shell command names only to tell whether a secret would land or be read there; it loads nothing from it',
   'apps/server/src/startup/steps/boot-upgrades/agent-id-fold/stores.ts':
     "lists Relay's mailboxes to move an old agent id's mail, never an install or skills root",
+  'apps/server/src/services/core/session-relay/agent-sync/agent-sync-server.ts':
+    "lists only its own synced copies under {dorkHome}/agent-computer/synced, and names agent-computer/agents only to build an agent's folder path, never an install or skills root",
   'apps/server/src/services/harness/skills-watcher.ts':
     'lists a skills root only to notice change; a sibling appearing triggers a projection, whose scanner skips it',
 };

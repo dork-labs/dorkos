@@ -3,7 +3,7 @@ import { createCanvasDocRouteControlRoutes } from './canvas-doc-route-controls.j
 import { createCanvasDocWorkReviewRoutes } from './canvas-doc-work-review.js';
 import type { DocRouteControls } from '../services/canvas/doc-channel/route-controls/controls.js';
 import type { DocWorkReview } from '../services/canvas/doc-channel/route-controls/work-review.js';
-import type { ActivityService } from '../services/activity/activity-service.js';
+import type { ActivityService } from '../services/record/activity/activity-service.js';
 import type { InstallationFileWrites } from '../services/canvas/doc-channel/writes/installation-file-writes.js';
 /**
  * Private document event endpoints, behind the app's host, origin and session
@@ -28,7 +28,7 @@ import { logger } from '../lib/logger.js';
 import type {
   DocChannelMetrics,
   DocChannelHttpOutcome,
-} from '../services/observability/doc-channel-metrics.js';
+} from '../services/telemetry/doc-channel-metrics.js';
 
 /** Where the routes read the document channel from, at request time. */
 export type DocChannelHttpSource = () => DocChannelHttp | undefined;

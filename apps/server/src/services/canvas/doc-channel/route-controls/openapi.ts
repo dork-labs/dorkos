@@ -35,7 +35,7 @@ export function registerDocRouteControlsOpenApi(registry: OpenAPIRegistry): void
     400: refusal('`invalid_request`: invalid path, query or body'),
     401: refusal('`unauthenticated` or `agent_identity_unverified`: sign-in required'),
     403: refusal(
-      '`person_only` (not a person), `not_from_wifi` (allowing a route from Wi-Fi), or `forbidden` (the document is out of reach; `detail` says why)'
+      '`person_only` (not a person), `not_from_network` (allowing a route from your network), or `forbidden` (the document is out of reach; `detail` says why)'
     ),
     404: refusal('`not_found`: document, route or grant unavailable (`detail` says which)'),
     503: refusal('`temporarily_unavailable`: document routes are not composed on this server'),

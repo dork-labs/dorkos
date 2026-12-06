@@ -93,3 +93,15 @@ export interface RunReads {
    */
   liveRunOf(chatId: string): RunRuleView | undefined;
 }
+
+/**
+ * Thrown by a tool source when the call turned out not to be the caller's after all (a held
+ * call whose turn binding was revoked while it waited, C10-5d). The port answers `not_your_run`
+ * and runs nothing.
+ */
+export class ToolCallNotYours extends Error {
+  constructor(why: string) {
+    super(why);
+    this.name = 'ToolCallNotYours';
+  }
+}

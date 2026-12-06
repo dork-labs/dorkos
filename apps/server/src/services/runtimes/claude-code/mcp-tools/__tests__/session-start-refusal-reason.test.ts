@@ -15,7 +15,10 @@ vi.mock('../../../../core/runtime-registry.js', () => ({
   },
 }));
 
-const { resolveStartPermission } = await import('../session-start-permission.js');
+const { resolveStartPermission: resolvePermission } =
+  await import('../../../../conversations/chat-messages/spin-off/session-start-permission.js');
+const { runtimeRegistry: startRegistry } = await import('../../../../core/runtime-registry.js');
+const resolveStartPermission = resolvePermission.bind(null, startRegistry);
 
 const FULL = 'bypassPermissions';
 

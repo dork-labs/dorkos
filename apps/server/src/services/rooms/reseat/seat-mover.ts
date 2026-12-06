@@ -37,8 +37,11 @@
  *
  * @module services/rooms/reseat/seat-mover
  */
-import { replaceRoomSeat, type SeatReplacementPlan } from './seat-replacement.js';
-import type { FailedSeatCandidate } from './failed-seat-candidate.js';
+import {
+  replaceRoomSeat,
+  type FailedSeatCandidate,
+  type SeatReplacementPlan,
+} from './seat-replacement.js';
 import type { RequiredRoomLaunchStore } from './required-launch-store.js';
 import type { AccountUsage } from '@dorkos/shared/account-usage';
 import type { DeclaredPermissionModes } from '@dorkos/shared/permission-semantics';
@@ -211,6 +214,16 @@ export interface SeatMoverDeps {
   saveSettings(sessionId: string, settings: SessionSettings): Promise<void>;
   /** A runtime's declared permission modes. */
   declaredModes(runtime: string): DeclaredPermissionModes | undefined;
+  /**
+   * The settings a moved seat's new session starts with (Must 1): the old
+   * seat's, with its mode pinned to the one it ran at when it stored none. The
+   * computer side's rule (`reseatSettings`), handed in by the factory.
+   */
+  reseatSettings(
+    source: SessionSettings | null,
+    declared: DeclaredPermissionModes | undefined,
+    ranAt?: string
+  ): SessionSettings;
   /**
    * The mode a seat that stored none ran at: what the room's unattended
    * resolver gives its agent on this runtime (the agent's own Files & commands

@@ -20,7 +20,7 @@ import { ConnectorSubscriptionService } from '../subscription-service.js';
 import { ConnectorEventInboxStore } from '../../event-inbox-store.js';
 import { ConnectorEventDeliveryService } from '../delivery-service.js';
 import { ConnectorEventSessionSourceAdapter } from '../session-source-adapter.js';
-import { PrivateSessionMessageAcceptanceService } from '../../../session/private-messages/acceptance.js';
+import { PrivateSessionMessageAcceptanceService } from '../../../conversations/private-messages/acceptance.js';
 import { MessageQueueStore } from '../../../session/message-queue-store.js';
 import { authorizeRoomDestination } from '../../../../startup/steps/connector-services.js';
 import { openOwnerAccountWorld } from '../../../../__tests__/owner-account-unreadable.js';
@@ -145,7 +145,6 @@ async function fixture(destination: 'room' | 'channel' = 'room') {
     resolve: async () => undefined,
     bind: async () => {},
     current: () => false,
-    holdsSeedMode: () => true,
   };
   const sessions = new ConnectorEventSessionSourceAdapter(
     subscriptions,

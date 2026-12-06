@@ -150,7 +150,7 @@ export interface FrontDoorServerOptions {
   /**
    * Mark every request and upgrade this server takes from another machine as
    * having come through this listener (`services/core/remote/ingress-mark.ts`).
-   * The main listener marks nothing; the network listener marks `wifi`.
+   * The main listener marks nothing; the network listener marks `lan`.
    *
    * A loopback peer is never marked. The network listener binds every interface,
    * while the main one binds `localhost`, which macOS resolves to `::1` alone,

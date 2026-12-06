@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./harness-boot": "./src/harness-boot.ts",
+    "./eval-shutdown": "./src/startup/shutdown/eval-contract.ts",
     "./services/runtimes/claude-code": "./src/services/runtimes/claude-code/index.ts",
     "./services/runtimes/claude-code/auth-probe": "./src/services/runtimes/claude-code/tooling/claude-cli-auth.ts",
     "./services/session": "./src/services/session/index.ts",
@@ -20,7 +21,7 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "dev:tunnel": "TUNNEL_ENABLED=true tsx watch src/index.ts",
-    "build": "tsc -p tsconfig.build.json && node -e \"require('fs').cpSync('src/core-extensions','dist/core-extensions',{recursive:true})\"",
+    "build": "tsc -p tsconfig.build.json && node scripts/copy-assets.mjs",
     "start": "NODE_ENV=production node dist/index.js",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -87,7 +88,7 @@
     "micromark-extension-frontmatter": "2.0.0",
     "micromark-extension-gfm-task-list-item": "2.1.0",
     "node-pty": "^1.1.0",
-    "playwright-core": "1.65.0-alpha-2026-10-30",
+    "playwright-core": "1.65.2",
     "semver": "^7.8.5",
     "send": "^1.1.0",
     "serve-static": "^2.2.0",

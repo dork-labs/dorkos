@@ -16,7 +16,7 @@
  *
  * The hand route asked nobody who was calling. This is a tightening the
  * rulings name on purpose. A sign-in from another device on your network is still
- * refused before the mount, by `WIFI_REFUSED_ROUTES`. On an agent computer it is no agent's,
+ * refused before the mount, by `NETWORK_REFUSED_ROUTES`. On an agent computer it is no agent's,
  * as anywhere else.
  *
  * An id that names no connection, or the built-in connection, is refused

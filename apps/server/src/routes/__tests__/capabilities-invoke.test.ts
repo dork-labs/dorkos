@@ -31,15 +31,15 @@ import type { ApiEnv } from '../../http/api-chain.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import type { MiddlewareHandler } from 'hono';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
-import { NOT_FROM_WIFI } from '../../services/core/auth/sessions/wifi-level.js';
-import { WIFI_DENY_REASON_REFUSAL } from '../session-answer-wifi.js';
+import { NOT_FROM_NETWORK } from '../../services/core/auth/sessions/network-level.js';
+import { NETWORK_DENY_REASON_REFUSAL } from '../session-answer-network.js';
 
 /** One answer to a card, as the app sends it. */
 const decide = (target: Parameters<typeof request>[0], id: string, body: object) =>
   request(target).post(`/api/approvals/${id}/decision`).send(body);
 
 /** What every approval yes from the network hears (DOR-3648): it may only deny. */
-const WIFI_APPROVAL_REFUSAL = 'Answer at your computer or over Remote Access.';
+const NETWORK_APPROVAL_REFUSAL = 'Answer at your computer or over Remote Access.';
 
 // The routes are served through the `/api` chain, whose host guard and session
 // gate read the login setting: off, as on a fresh install.
@@ -61,9 +61,9 @@ vi.mock('../../services/core/auth/index.js', async (importOriginal) => ({
   readOwnerAccount: () => ({ id: 'owner' }),
   // The owner allowed this network sign-in to run agents, at the computer (DOR-4744).
   readAuthDb: await (async () => {
-    const { allowedWifiDeviceDb } =
-      await import('../../services/core/auth/__tests__/wifi-allowed-device.js');
-    const db = allowedWifiDeviceDb('owner', 'wifi-sign-in');
+    const { allowedNetworkDeviceDb } =
+      await import('../../services/core/auth/__tests__/network-allowed-device.js');
+    const db = allowedNetworkDeviceDb('owner', 'sign-in');
     return () => db;
   })(),
 }));
@@ -474,7 +474,7 @@ describe('a network sign-in and capabilities (DOR-2969)', () => {
    * The invoke and approvals routes, reached over the network by a signed-in person:
    * the owner unless `userId` names somebody else.
    */
-  function wifiApp(userId = 'owner') {
+  function networkApp(userId = 'owner') {
     const registry = composeRegistry([tierDomain()], { logger: noopLogger });
     return honoGroupListener(
       [
@@ -486,8 +486,8 @@ describe('a network sign-in and capabilities (DOR-2969)', () => {
       ],
       {
         before: async (c, next) => {
-          markIngress(c.env.incoming, 'wifi');
-          c.set('user', { userId, credential: 'cookie', sessionId: 'wifi-sign-in', route: 'wifi' });
+          markIngress(c.env.incoming, 'lan');
+          c.set('user', { userId, credential: 'cookie', sessionId: 'sign-in', route: 'lan' });
           await next();
         },
       }
@@ -512,7 +512,7 @@ describe('a network sign-in and capabilities (DOR-2969)', () => {
   });
 
   it('reads through an observe capability', async () => {
-    const res = await request(fixtureTarget.mount(wifiApp())).post(
+    const res = await request(fixtureTarget.mount(networkApp())).post(
       '/api/capabilities/tiers.observe/invoke'
     );
     expect(res.status).toBe(200);
@@ -520,11 +520,14 @@ describe('a network sign-in and capabilities (DOR-2969)', () => {
   });
 
   it.each(['act', 'destructive'])('refuses a %s capability before it runs', async (tier) => {
-    const res = await request(fixtureTarget.mount(wifiApp())).post(
+    const res = await request(fixtureTarget.mount(networkApp())).post(
       `/api/capabilities/tiers.${tier}/invoke`
     );
     expect(res.status).toBe(403);
-    expect(res.body).toMatchObject({ code: 'not_from_wifi', detail: 'Do this at this computer.' });
+    expect(res.body).toMatchObject({
+      code: 'not_from_network',
+      detail: 'Do this at this computer.',
+    });
     expect(ran).toEqual([]);
   });
 
@@ -533,7 +536,7 @@ describe('a network sign-in and capabilities (DOR-2969)', () => {
       approvals.request({ capabilityId, inputHash: hashApprovalInput({}), summary: 'x' });
     const destructive = ask('tiers.destructive');
     const act = ask('tiers.act');
-    const server = fixtureTarget.mount(wifiApp());
+    const server = fixtureTarget.mount(networkApp());
     for (const [id, body] of [
       [destructive.approvalId, { answer: 'once' }],
       [act.approvalId, { answer: 'always' }],
@@ -544,7 +547,10 @@ describe('a network sign-in and capabilities (DOR-2969)', () => {
     ] as const) {
       const refused = await decide(server, id, body);
       expect(refused.status).toBe(403);
-      expect(refused.body).toMatchObject({ code: 'not_from_wifi', detail: WIFI_APPROVAL_REFUSAL });
+      expect(refused.body).toMatchObject({
+        code: 'not_from_network',
+        detail: NETWORK_APPROVAL_REFUSAL,
+      });
       expect(refused.body.heldActionId).toBeUndefined();
     }
     expect(approvals.answerScope(act.approvalId)?.state).toBe('pending');
@@ -560,18 +566,21 @@ describe('a network sign-in and capabilities (DOR-2969)', () => {
         summary: 'x',
       });
     const fromTeammate = card();
-    const teammate = fixtureTarget.mount(wifiApp('teammate'));
+    const teammate = fixtureTarget.mount(networkApp('teammate'));
     const typed = await decide(teammate, fromTeammate.approvalId, {
       answer: 'deny',
       reason: 'do the other thing instead',
     });
     expect(typed.status).toBe(403);
-    expect(typed.body).toMatchObject({ code: 'not_from_wifi', detail: WIFI_DENY_REASON_REFUSAL });
+    expect(typed.body).toMatchObject({
+      code: 'not_from_network',
+      detail: NETWORK_DENY_REASON_REFUSAL,
+    });
     const bare = await decide(teammate, fromTeammate.approvalId, { answer: 'deny' });
     expect(bare.status).toBe(200);
     // The owner's own reason is their words (DOR-3242).
     const fromOwner = card();
-    const owner = await request(fixtureTarget.mount(wifiApp()))
+    const owner = await request(fixtureTarget.mount(networkApp()))
       .post(`/api/approvals/${fromOwner.approvalId}/decision`)
       .send({ answer: 'deny', reason: 'do the other thing instead' });
     expect(owner.status).toBe(200);
@@ -584,10 +593,10 @@ describe('a network sign-in and capabilities (DOR-2969)', () => {
       summary: 'Change a permission',
       raisesPermissions: true,
     });
-    const server = fixtureTarget.mount(wifiApp());
+    const server = fixtureTarget.mount(networkApp());
     const once = await decide(server, raising.approvalId, { answer: 'once' });
     expect(once.status).toBe(403);
-    expect(once.body).toMatchObject({ code: 'not_from_wifi', detail: WIFI_APPROVAL_REFUSAL });
+    expect(once.body).toMatchObject({ code: 'not_from_network', detail: NETWORK_APPROVAL_REFUSAL });
     expect(approvals.answerScope(raising.approvalId)?.state).toBe('pending');
     const denied = await decide(server, raising.approvalId, { answer: 'deny' });
     expect(denied.status).toBe(200);

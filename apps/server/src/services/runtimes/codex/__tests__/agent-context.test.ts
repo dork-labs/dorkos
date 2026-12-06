@@ -177,6 +177,50 @@ describe('what a Codex turn carries', () => {
     return runtime;
   }
 
+  it('uses one offered tool list for Relay and schedule guidance in the SDK prompt', async () => {
+    const runtime = makeRuntime();
+    const offered = [
+      'relay_get_metrics',
+      'relay_notify_user',
+      'relay_list_adapters',
+      'binding_list',
+      'tasks_list',
+    ];
+    const readOfferedAgentTools = vi.fn(async () => new Set(offered));
+    runtime.setConnectorRuntimeTools({
+      listenerUrl: 'http://127.0.0.1:1/mcp',
+      agentToolsUrl: 'http://127.0.0.1:1/agent-mcp',
+      principals: {
+        openTurn: async () => ({
+          bindingId: 'fixture-binding',
+          bearer: 'fixture-bearer',
+          expiresAt: new Date(Date.now() + 60_000).toISOString(),
+          renewalPermit: {} as never,
+        }),
+        resolve: vi.fn(),
+        resolveToolTurn: vi.fn(),
+        renew: vi.fn(),
+        revoke: async () => {},
+      },
+      isConnectorCapabilityId: () => false,
+      readOfferedAgentTools,
+    });
+    await drain(runtime.sendMessage('s1', 'Check fixture delivery.', { cwd: agentDir }));
+
+    expect(readOfferedAgentTools).toHaveBeenCalledExactlyOnceWith({
+      bindingId: 'fixture-binding',
+      bearer: 'fixture-bearer',
+      expectedRuntime: 'codex',
+      expectedCanonicalCwd: agentDir,
+      signal: expect.any(AbortSignal),
+    });
+    for (const name of offered) expect(sdkMocks.prompts.at(-1)).toContain(`mcp__dorkos__${name}`);
+    expect(sdkMocks.prompts.at(-1)).not.toContain('mcp__dorkos__relay_get_trace');
+    expect(sdkMocks.prompts.at(-1)).not.toContain('mcp__dorkos__relay_list_endpoints');
+    expect(sdkMocks.prompts.at(-1)).not.toContain('mcp__dorkos__relay_enable_adapter');
+    expect(sdkMocks.prompts.at(-1)).not.toContain('mcp__dorkos__tasks_delete');
+  });
+
   it('injects the runtime-neutral DorkOS context into the prompt', async () => {
     const runtime = makeRuntime();
     await drain(runtime.sendMessage('s1', 'hello', { cwd: agentDir }));

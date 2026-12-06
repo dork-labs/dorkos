@@ -3,7 +3,6 @@ import { randomUUID } from 'node:crypto';
 import { logger } from '../../../lib/logger.js';
 import { carrySessionMarks } from '../../core/turn-power/seat-marks.js';
 import type { RecoveryBirthContext } from '../../core/runtime-seam/recovery-birth-source.js';
-import { reseatSettings } from '../../session/fleet/carry-over-power.js';
 import type { NamedAccount } from '@dorkos/shared/turn-account';
 import type { ReseatNoticeReason } from '../notices/notice-copy.js';
 import type {
@@ -14,8 +13,19 @@ import type {
   ReseatTrigger,
   PendingLaunch,
 } from './seat-mover.js';
-import type { FailedSeatCandidate } from './failed-seat-candidate.js';
-import type { RecoveryLaunchInput } from './required-launch-store.js';
+import type { RecoveryAuthority, RecoveryLaunchInput } from './required-launch-store.js';
+
+/**
+ * A positive historical witness, with current guard revalidation owned by its runtime. The
+ * production one is built at startup (`startup/accounts/room-failed-seat-candidate.ts`).
+ */
+export interface FailedSeatCandidate {
+  startSeq: number;
+  endSeq: number;
+  sourceDispatchId: string;
+  authority: RecoveryAuthority;
+  currentAllowed(): boolean;
+}
 /** One immutable replacement plan; recovery retains current admission through publication. */
 export interface SeatReplacementPlan {
   trigger: ReseatTrigger;
@@ -72,7 +82,11 @@ export async function replaceRoomSeat(
     ? undefined
     : await deps.effectiveModeOf(seat, plan.runtime);
   if (recovery && !recovery.currentAllowed()) throw new Error('Recovery admission changed.');
-  const replacementSettings = reseatSettings(settings, deps.declaredModes(plan.runtime), ranAt);
+  const replacementSettings = deps.reseatSettings(
+    settings,
+    deps.declaredModes(plan.runtime),
+    ranAt
+  );
   let seedContext: string | undefined;
   if (recovery) {
     if (old === null || !deps.requiredLaunches || !prepared || !recovery.currentAllowed())

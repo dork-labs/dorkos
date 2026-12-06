@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import os from 'node:os';
 import { describe, it, expect, vi } from 'vitest';
 import {
   DEVICE_GRANT_TYPE,
@@ -11,14 +12,19 @@ import {
   sendHeartbeat,
   type FetchLike,
   type InstanceDescriptor,
+  type InstanceReport,
 } from '../cloud-link-client.js';
 import { BASE } from './cloud-link-client/cloud-link-client.fixtures.js';
 
 const DESCRIPTOR: InstanceDescriptor = {
-  name: 'kai-mbp',
+  name: 'Studio Mac',
   platform: 'darwin',
   dorkosVersion: '0.4.2',
 };
+const REPORT: InstanceReport = { platform: 'darwin', dorkosVersion: '0.4.2' };
+
+/** The default name for a computer of any kind, as `defaultDeviceName` makes it. */
+const DEFAULT_NAME = /^(Mac|Windows PC|Linux|Computer) [0-9A-F]{3}$/;
 
 /** A deterministic clock: `sleep(ms)` advances `now()` by `ms` and records the delay. */
 function makeClock() {
@@ -89,7 +95,7 @@ describe('requestDeviceCode', () => {
     expect(JSON.parse(init.body as string).client_id).toBe(INSTANCE_CLIENT_ID);
     // No telemetry id or relink proof: the exact bytes a first link has always sent.
     expect(rawScope(fetchImpl)).toBe(
-      '{"name":"kai-mbp","platform":"darwin","dorkosVersion":"0.4.2"}'
+      '{"name":"Studio Mac","platform":"darwin","dorkosVersion":"0.4.2"}'
     );
   });
 
@@ -104,6 +110,20 @@ describe('requestDeviceCode', () => {
       telemetryInstanceId: 'inst-uuid-1',
       previousLinkProof: 'p',
     });
+  });
+
+  it.each([
+    ['the name the person chose, tidied', { name: '  Front   desk  ' }, 'Front desk'],
+    ['the default for its kind when none was chosen', {}, DEFAULT_NAME],
+    ['the default for its kind when the chosen name is blank', { name: '   ' }, DEFAULT_NAME],
+  ])('names this computer by %s, never by its host name', async (_case, opts, expected) => {
+    const fetchImpl = vi.fn(okResponse);
+    const descriptor = buildInstanceDescriptor(opts);
+    await requestDeviceCode({ baseUrl: BASE, descriptor, fetchImpl });
+    const { name } = JSON.parse(rawScope(fetchImpl)) as { name: string };
+    if (typeof expected === 'string') expect(name).toBe(expected);
+    else expect(name).toMatch(expected);
+    expect(rawScope(fetchImpl)).not.toContain(os.hostname());
   });
 
   it('throws on a non-2xx device-code response', async () => {
@@ -130,7 +150,9 @@ describe('linkProofForKey', () => {
 describe('buildInstanceDescriptor', () => {
   it('includes telemetryInstanceId only when one is passed (the opt-in path)', () => {
     expect('telemetryInstanceId' in buildInstanceDescriptor()).toBe(false);
-    expect(buildInstanceDescriptor('inst-uuid-2').telemetryInstanceId).toBe('inst-uuid-2');
+    expect(
+      buildInstanceDescriptor({ telemetryInstanceId: 'inst-uuid-2' }).telemetryInstanceId
+    ).toBe('inst-uuid-2');
   });
 });
 
@@ -193,9 +215,26 @@ describe('sendHeartbeat', () => {
     sendHeartbeat({
       baseUrl: BASE,
       accessToken: 'dork_inst_abc',
-      descriptor: DESCRIPTOR,
+      report: REPORT,
       fetchImpl,
     });
+
+  it('sends what this computer runs and no name, so the account keeps the name it has', async () => {
+    const fetchImpl = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ instanceId: 'inst-1', lastSeenAt: '2026-07-03T00:00:00Z' }))
+    );
+    // Handed a whole link descriptor, it still sends only the report's fields.
+    await sendHeartbeat({
+      baseUrl: BASE,
+      accessToken: 'dork_inst_abc',
+      report: { ...DESCRIPTOR, name: os.hostname() } as InstanceReport,
+      fetchImpl,
+    });
+    const raw = (fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1].body as string;
+    expect(JSON.parse(raw)).toEqual({ platform: 'darwin', dorkosVersion: '0.4.2' });
+    expect(raw).not.toContain(os.hostname());
+  });
 
   it('returns ok with instanceId, lastSeenAt and accountLabel on 200', async () => {
     const fetchImpl = vi.fn(

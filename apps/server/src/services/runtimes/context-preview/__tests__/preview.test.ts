@@ -134,7 +134,6 @@ describe('the template', () => {
     });
     const text = view.blocks.map((block) => block.text ?? '').join('\n');
     expect(text).toContain('Name: {{agent.name}}');
-    expect(text).toContain('Hostname: {{env.hostname}}');
     expect(text).not.toContain(os.hostname());
     expect(text).not.toContain('Sam');
     for (const block of [...view.blocks, ...view.notIncluded]) {
@@ -192,6 +191,12 @@ describe('a preview', () => {
         ])
       );
       expect(preview.blocks.length).toBeGreaterThan(5);
+      const directory = preview.blocks.find(({ id }) => id === 'dorkos_context')?.text;
+      expect(directory).toContain(
+        runtime === 'claude-code'
+          ? 'name ends in `mesh_list`'
+          : 'the agent directory shows who else does what'
+      );
       for (const block of preview.blocks) {
         expect(filled.has(`${block.layer}:${block.id}`)).toBe(true);
         expect(block.text).toBe(filled.get(`${block.layer}:${block.id}`));

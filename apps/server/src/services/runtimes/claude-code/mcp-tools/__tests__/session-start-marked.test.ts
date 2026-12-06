@@ -4,6 +4,7 @@
  * (the agent's, for a chat running at it); from a marked turn, the stricter of the caller's
  * level and the runtime default, never looser than the caller.
  */
+import { startServices } from '../../../../../startup/agent-tool-reach/session-start.js';
 import { describe, expect, it, vi } from 'vitest';
 import type { AgentRuntime, TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
@@ -11,7 +12,7 @@ import { ceilingHoldsForOutsider } from '@dorkos/shared/permission-semantics';
 import { CLAUDE_CODE_CAPABILITIES } from '../../runtime-constants.js';
 import { recordTurnLevels } from '../../../../core/turn-power/turn-levels.js';
 import { marksOfCeiling } from '../../../../core/turn-power/turn-marks.js';
-import { outsiderStartCeiling } from '../session-start-facts.js';
+import { outsiderStartCeiling } from '../../../../conversations/chat-messages/spin-off/facts.js';
 
 vi.mock('../../../../core/runtime-registry.js', () => ({
   runtimeRegistry: {
@@ -22,7 +23,10 @@ vi.mock('../../../../core/runtime-registry.js', () => ({
   },
 }));
 
-const { resolveStartPermission } = await import('../session-start-permission.js');
+const { resolveStartPermission: resolvePermission } =
+  await import('../../../../conversations/chat-messages/spin-off/session-start-permission.js');
+const { runtimeRegistry: startRegistry } = await import('../../../../core/runtime-registry.js');
+const resolveStartPermission = resolvePermission.bind(null, startRegistry);
 
 const FULL = 'bypassPermissions';
 const DEFAULT = CLAUDE_CODE_CAPABILITIES.permissionModes.default!;
@@ -122,20 +126,23 @@ describe('the bound a marked start carries (DOR-3394)', () => {
     await chatAt('full-caller', 'runtime-default');
     await chatAt('held-caller', 'runtime-default');
     expect(
-      outsiderStartCeiling({
+      outsiderStartCeiling(startServices, {
         agentPath: '/agents/ana',
         chat: { sessionId: 'full-caller', chosenFull: true },
       })
     ).toEqual({ carriedMarks: { outsider: true } });
     expect(
-      outsiderStartCeiling({ agentPath: '/agents/ana', chat: { sessionId: 'held-caller' } })
+      outsiderStartCeiling(startServices, {
+        agentPath: '/agents/ana',
+        chat: { sessionId: 'held-caller' },
+      })
     ).toEqual({ carriedMarks: { outsider: true } });
   });
 
   it('keeps every teammate origin for the space’s limit, and holds nothing', async () => {
     const teammate = [{ roomId: 'r', authorId: 'pat' }];
     await chatAt('teammate-caller', { asks: 'never', reach: 'everything', teammate });
-    const { permissionCeiling } = outsiderStartCeiling({
+    const { permissionCeiling } = outsiderStartCeiling(startServices, {
       agentPath: '/agents/ana',
       chat: { sessionId: 'teammate-caller' },
     });

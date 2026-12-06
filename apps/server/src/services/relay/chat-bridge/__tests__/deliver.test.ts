@@ -8,8 +8,8 @@ import { describe, it, expect, vi } from 'vitest';
 import type { PublishOptions } from '@dorkos/relay';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
 import type { RoomEntry } from '@dorkos/shared/room-schemas';
-import { ChatMessageStore } from '../../../session/chat-messages/chat-message-store.js';
-import { ChatMessageService } from '../../../session/chat-messages/chat-message-service.js';
+import { ChatMessageStore } from '../../../conversations/chat-messages/chat-message-store.js';
+import { ChatMessageService } from '../../../conversations/chat-messages/chat-message-service.js';
 import { runtimeRegistry } from '../../../core/runtime-registry.js';
 import { describeSessionFor } from '../../../extensions/agent-send/agent-send-defaults.js';
 import { roomSessionPlace } from '../../../rooms/repo/room-turn-place.js';
@@ -30,7 +30,7 @@ import {
   subjectFor,
   useDeliveryFixture,
 } from './deliver.fixtures.js';
-import { turnsOver } from '../../../session/chat-messages/__tests__/chat-turns.fixture.js';
+import { turnsOver } from '../../../conversations/chat-messages/__tests__/chat-turns.fixture.js';
 
 describe('ChatBridgeDelivery routing (chats-as-channels §6)', () => {
   const t = useDeliveryFixture();

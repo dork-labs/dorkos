@@ -51,25 +51,29 @@ import {
 import type { SessionAttachmentStore } from '../../../session/attachments/session-attachment-store.js';
 import type { OpenCodeSidecarPlan } from '../credits-sidecar.js';
 import type { OpenCodeInstalledCommandBindings } from '../messaging/installed-command-bindings.js';
+import type { OpenCodeCommandInputReceipts } from '../messaging/command-input-receipts.js';
+import { OpenCodeColdSessionLists } from './cold-session-list.js';
 import { SESSION_LIST_LIMIT, SESSION_REBUILD_LIMIT } from '../runtime-constants.js';
 
 /**
- * Narrow seam to the durable sessionId <-> OpenCode-session-id store
- * (`OpenCodeSessionMap` over `opencode_sessions` in production, an in-memory
- * fake in tests). The mapper hydrates its in-memory maps from it at
- * construction and writes every binding through — which is what keeps the
- * DorkOS-facing session id stable across server restarts (DOR-251).
+ * DorkOS SQLite bindings keep the chat id stable across OpenCode restarts (DOR-251).
  *
- * CONTRACT: neither method may throw. The mapper's import graph is
+ * CONTRACT: bind/listAll never throw; the project-admission read is strict. The mapper's import graph is
  * filesystem-free by test guard (ADR-0308), so it cannot log — implementations
  * own their resilience (warn-and-degrade), and a persistence failure must
  * degrade to in-memory-only bindings, never break a live session or boot.
  */
 export interface OpenCodeSessionMapStore {
+  /** Original input for explicitly picked commands, when wired. */
+  readonly commandInputs?: OpenCodeCommandInputReceipts;
   /** Persist a binding, replacing any existing row on either key (strictly 1:1). */
   bind(sessionId: string, ocSessionId: string): void;
   /** Strict prepared-birth lookup. null proves absence; unavailable reads must throw. */
   readBinding?(sessionId: string): { ocSessionId: string } | null;
+  /** Optional completed-turn native folder receipt; failure must not end a live turn. */
+  rememberNativeDirectory?(sessionId: string, ocSessionId: string, cwd: string): void;
+  /** Strict cold-read admission from verified project or legacy unknown-location ownership. */
+  mayHaveSessionsInDirectory?(projectDir: string): boolean;
   /** All persisted bindings, for hydration at construction. */
   listAll(): { sessionId: string; ocSessionId: string }[];
 }
@@ -90,8 +94,7 @@ export interface OpenCodeClientProvider {
 
   /**
    * The running sidecar's client, or `null` when no sidecar is up. Never
-   * boots. Used by {@link OpenCodeSessionMapper.listSessions} so a cold
-   * sidecar can never stall the aggregated session list.
+   * boots. Listing checks this before admitting a verified-project cold read.
    */
   peekClient(): OpencodeClient | null;
 
@@ -487,6 +490,7 @@ export class OpenCodeSessionMapper {
    * runtime and a sidecar upgrade in place is not a path DorkOS drives.
    */
   private limitProven = false;
+  private readonly coldLists = new OpenCodeColdSessionLists();
 
   /**
    * Build a mapper over one sidecar client source, optionally durable.
@@ -505,7 +509,8 @@ export class OpenCodeSessionMapper {
      * already on disk costs a `stat`, and one that is not gets written once,
      * under the same deterministic id the live turn used.
      */
-    private readonly attachments: SessionAttachmentStore | null = null
+    private readonly attachments: SessionAttachmentStore | null = null,
+    private readonly onColdList?: (sessions: Session[]) => void
   ) {
     if (!store) return;
     for (const { sessionId, ocSessionId } of store.listAll()) {
@@ -567,14 +572,8 @@ export class OpenCodeSessionMapper {
   }
 
   /**
-   * Targeted single-session read for a KNOWN binding, booting the sidecar
-   * when needed (same reasoning as `getMessageHistory`: the caller asked for
-   * a specific session, so the boot cost is justified — unlike `listSessions`
-   * which must return fast on a cold sidecar). Without this, a bookmarked
-   * session id would 404 after a server restart until something else booted
-   * the sidecar (DOR-251). Returns null for an unknown binding (no boot), a
-   * session deleted upstream, or an unreachable sidecar — the AgentRuntime
-   * `getSession` contract is "Session or null, never a throw".
+   * Targeted read for a known binding, booting when needed so a bookmarked
+   * chat resolves after restart. Unknown drafts do not boot a sidecar.
    *
    * @param projectDir - Working directory of the requesting session
    * @param dorkosSessionId - DorkOS session identifier
@@ -657,10 +656,10 @@ export class OpenCodeSessionMapper {
    * really running.
    *
    * Child (subtask) sessions are excluded — they are agent-internal, not user
-   * sessions. A cold sidecar returns `[]` immediately: `peekClient()` never
-   * boots, because session-list aggregation runs on a 2s per-runtime budget
-   * (spec §Performance / `aggregate-session-list.ts`) and no sidecar means
-   * there are no OpenCode sessions to show anyway.
+   * sessions. Cold reads require persisted OpenCode ownership in this project,
+   * or legacy owned bindings whose location is unknown. Known unrelated folders
+   * remain idle. The normal aggregate budget still warns on slow startup; native
+   * completion publishes through the existing runtime session event stream.
    *
    * Reads up to {@link SESSION_LIST_LIMIT} root sessions. Genuine overflow
    * REJECTS instead of returning the page, because the sidecar reports no
@@ -678,19 +677,42 @@ export class OpenCodeSessionMapper {
    *   and read as "this project has no OpenCode sessions". Aggregation turns
    *   this into a per-runtime warning (ADR-0310), which says so out loud.
    */
-  async listSessions(projectDir: string): Promise<Session[]> {
+  async listSessions(projectDir: string, allowColdStart = true): Promise<Session[]> {
     if (!path.isAbsolute(projectDir)) {
       throw new Error(
         `OpenCode session listing needs a full folder path, but got "${projectDir}".`
       );
     }
+    const pending = allowColdStart && this.coldLists.current(projectDir);
+    if (pending) return pending;
     const client = this.provider.peekClient();
-    if (!client) return [];
+    if (client) return this.listNativeSessions(client, projectDir);
+    if (!allowColdStart || !this.store?.mayHaveSessionsInDirectory?.(projectDir)) return [];
+    return this.coldLists.read(
+      projectDir,
+      async (signal) => {
+        const ready = await this.provider.getClient(projectDir);
+        signal.throwIfAborted();
+        const rows = await this.listNativeSessions(ready, projectDir, signal);
+        if (this.provider.peekClient() !== ready)
+          throw new Error('OpenCode restarted before chat discovery finished.');
+        return rows;
+      },
+      this.onColdList
+    );
+  }
 
+  /** Read the owning native store with the existing completeness and project filters. */
+  private async listNativeSessions(
+    client: OpencodeClient,
+    projectDir: string,
+    signal?: AbortSignal
+  ): Promise<Session[]> {
     const { rows, saturated } = await this.listWithBudget(client, {
       directory: projectDir,
       budget: SESSION_LIST_LIMIT,
       roots: true,
+      signal,
     });
     if (saturated) {
       throw new Error(
@@ -739,7 +761,7 @@ export class OpenCodeSessionMapper {
    */
   private async listWithBudget(
     client: OpencodeClient,
-    opts: { directory: string; budget: number; roots?: true }
+    opts: { directory: string; budget: number; roots?: true; signal?: AbortSignal }
   ): Promise<{ rows: OpenCodeSession[]; saturated: boolean }> {
     const query: SessionListQuery = {
       directory: opts.directory,
@@ -747,12 +769,15 @@ export class OpenCodeSessionMapper {
       scope: 'project',
       ...(opts.roots === undefined ? {} : { roots: opts.roots }),
     };
-    const rows = unwrap(await client.session.list({ query }), 'session.list');
+    const rows = unwrap(
+      await client.session.list({ query, ...(opts.signal && { signal: opts.signal }) }),
+      'session.list'
+    );
     // `>= 2` keeps empty and single-session projects out of it: a one-row
     // answer is what an honouring sidecar gives the probe anyway, so such a
     // page can never discriminate and probing it would only add a request.
     if (!this.limitProven && rows.length >= 2 && rows.length <= opts.budget) {
-      await this.assertLimitHonoured(client, opts.directory);
+      await this.assertLimitHonoured(client, opts.directory, opts.signal);
       this.limitProven = true;
     }
     return { rows, saturated: rows.length > opts.budget };
@@ -781,12 +806,19 @@ export class OpenCodeSessionMapper {
    * @param client - Sidecar client to probe
    * @param directory - Working directory, passed as `?directory=`
    */
-  private async assertLimitHonoured(client: OpencodeClient, directory: string): Promise<void> {
+  private async assertLimitHonoured(
+    client: OpencodeClient,
+    directory: string,
+    signal?: AbortSignal
+  ): Promise<void> {
     // Same `scope` as the read it vouches for: a build that honoured `limit`
     // for an exact-directory read but dropped it for the widened one would
     // otherwise pass a probe that never exercises the query actually used.
     const query: SessionListQuery = { directory, limit: 1, scope: 'project' };
-    const probe = unwrap(await client.session.list({ query }), 'session.list');
+    const probe = unwrap(
+      await client.session.list({ query, ...(signal && { signal }) }),
+      'session.list'
+    );
     if (probe.length > 1) {
       throw new Error(
         'This version of OpenCode ignored the chat limit DorkOS asked for, so DorkOS cannot tell whether this list is complete.'

@@ -30,7 +30,7 @@
 import path from 'node:path';
 import type { OpenCodeClientProvider } from '../sessions/session-mapper.js';
 import type { StreamEvent } from '@dorkos/shared/types';
-import type { ActivityService } from '../../../activity/activity-service.js';
+import type { ActivityService } from '../../../record/activity/activity-service.js';
 import { logger, logError } from '../../../../lib/logger.js';
 import {
   assertNoProjectPlugins,
@@ -121,9 +121,10 @@ export interface PluginTurnPass {
    * {@link PLUGIN_RESTART_MESSAGE}.
    *
    * @param request - The trigger's promise.
+   * @returns The accepted trigger's result, or nothing on a restart failure.
    * @throws The request's own failure when no in-turn restart caused it.
    */
-  sent(request: Promise<void>): Promise<void>;
+  sent<T>(request: Promise<T>): Promise<T | undefined>;
   /**
    * Call on each of the turn's events. The first one after arming checks the
    * turn's folders.
@@ -220,8 +221,9 @@ export class ProjectPluginRecheck {
         };
       },
       sent: async (request) => {
+        let result;
         try {
-          await request;
+          result = await request;
         } catch (err) {
           // An in-turn restart can cut the request off; the turn already ends
           // with the restart message, so that failure is the restart's.
@@ -229,6 +231,7 @@ export class ProjectPluginRecheck {
           throw err;
         }
         if (armed) check();
+        return result;
       },
       atEvent: (directory) => {
         if (!armed || checked) return false;

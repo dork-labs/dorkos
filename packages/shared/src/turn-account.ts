@@ -54,6 +54,11 @@ export interface AccountFact {
   room: AccountRoom;
   /** When an `out` or `nearly-out` account is usable again (ISO time), or `null` when unknown. */
   usableAgainAt: string | null;
+  /**
+   * An `out` account whose full window stops one model only (see
+   * {@link stopsOneModel}): its other models still have room. Absent otherwise.
+   */
+  outOnOneModel?: true;
   /** How many turns are running on it on this computer now. */
   liveRuns: number;
   /**
@@ -63,6 +68,19 @@ export interface AccountFact {
    * proved. Nothing picks such an account on its own (DOR-3248).
    */
   subscription: boolean;
+}
+
+/**
+ * Whether a usage window stops one model rather than the whole account: a
+ * per-model window (`seven_day_opus`, `seven_day_sonnet`, or a `model:*`
+ * bucket). Every other window, and a spend limit, stops the account.
+ *
+ * @param window - The ledger window key.
+ */
+export function stopsOneModel(window: string): boolean {
+  return (
+    window === 'seven_day_opus' || window === 'seven_day_sonnet' || window.startsWith('model:')
+  );
 }
 
 /** What the computer reports for one run. */
@@ -131,6 +149,62 @@ export interface ContinueChatRequest {
 
 /** The computer's answer: the new chat, or why none was made (a code). */
 export type ContinueChatAnswer = { sessionId: string } | { refused: string };
+
+/**
+ * The refusal code for a chat whose work already went on in a new chat, often
+ * because another run moved it on while this one asked: the run follows that
+ * move (`FollowChatRequest`) rather than wait for the account (DOR-5190).
+ */
+export const CHAT_ALREADY_MOVED = 'ALREADY_MOVED';
+
+/**
+ * A person's own chat whose account is out (DOR-5190): admission refused the
+ * person's turn, and the computer writes the chat's usage limit so the composer
+ * offers the continue choices.
+ */
+export interface ChatAccountOutRequest {
+  /** The person's chat. */
+  sessionId: string;
+  /** The chat's account, by its registry id. */
+  accountId: string;
+  /** When that account is usable again (ISO time), or `null` when unknown. */
+  resetsAt: string | null;
+}
+
+/**
+ * What a person hears when their own chat's account is out (DOR-5190): the turn
+ * was not sent, and the composer offers the continue choices.
+ *
+ * @param account - The account's name.
+ */
+export function accountOutLine(account: string): string {
+  return `${account} is out of usage. Continue on another account, or wait.`;
+}
+
+/**
+ * How many automatic moves a run follows from the chat it was sent to: a chat
+ * whose account ran out more often than this in a row is refused rather than
+ * followed further (DOR-5190).
+ */
+export const MOVED_CHAT_MAX_HOPS = 5;
+
+/** The computer is asked where an agent's run sent to a chat should run (DOR-5190). */
+export interface FollowChatRequest {
+  /** The chat the run was sent to. */
+  sessionId: string;
+  /** What started the run: the landing chat must be one it may write into. */
+  originKind: string;
+}
+
+/**
+ * Where the run goes: the chat its sent-to chat's automatic moves lead to
+ * (`hops` 0 when it never moved), or why it goes nowhere: the moves lead in a
+ * circle, run past {@link MOVED_CHAT_MAX_HOPS}, or end in a chat the run may
+ * not write into.
+ */
+export type FollowChatAnswer =
+  | { sessionId: string; hops: number }
+  | { refused: 'link_loop' | 'too_many_hops' | 'not_addressable' };
 
 /** Why a run waiting for an account ended: no account had room in time (DOR-5190). */
 export const ACCOUNT_WAIT_ENDED = 'account_out_expired';

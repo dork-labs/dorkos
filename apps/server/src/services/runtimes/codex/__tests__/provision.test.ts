@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { EventEmitter } from 'node:events';
 import { spawn } from 'node:child_process';
@@ -9,10 +10,11 @@ import { provisionCodex, resolveProvisionedCodexPath } from '../provision.js';
 // MOCK the spawned installer — never run a real npm install in CI.
 vi.mock('node:child_process', () => ({ spawn: vi.fn() }));
 vi.mock('node:fs', () => ({ existsSync: vi.fn() }));
-vi.mock('node:fs/promises', () => ({
-  mkdir: vi.fn(async () => undefined),
-  rm: vi.fn(async () => undefined),
-}));
+vi.mock('node:fs/promises', async () => {
+  const { provisionFiles } =
+    await import('../../shared/program/__tests__/provision-files.fixture.js');
+  return provisionFiles();
+});
 vi.mock('../../../../lib/dork-home.js', () => ({ resolveDorkHome: () => '/dork-home-test' }));
 vi.mock('../../../../lib/logger.js', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
@@ -79,7 +81,11 @@ describe('provisionCodex', () => {
     expect(result.binaryPath).toBe(resolveProvisionedCodexPath());
     // Installed into a dork-home-scoped location, never os.homedir().
     expect(vi.mocked(spawn).mock.calls[0][1]).toEqual(
-      expect.arrayContaining(['install', '--prefix', '/dork-home-test/runtimes/codex'])
+      expect.arrayContaining([
+        'install',
+        '--prefix',
+        path.join('/dork-home-test', 'runtimes', 'codex'),
+      ])
     );
     // The install spec targets the Codex CLI package.
     expect(vi.mocked(spawn).mock.calls[0][1]).toEqual(

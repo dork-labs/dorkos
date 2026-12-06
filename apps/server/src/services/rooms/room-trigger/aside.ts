@@ -16,7 +16,7 @@ import { logger } from '../../../lib/logger.js';
 import { marksOf } from '../../core/turn-power/turn-levels.js';
 import { marksHold } from '../../core/turn-power/turn-marks.js';
 import { runInDispatch } from '../../../lib/dispatch-context.js';
-import { recordDispatchStart } from '../../observability/dispatch-buffers.js';
+import { recordDispatchStart } from '../../telemetry/dispatch-buffers.js';
 import { agentKey, type ClaimOutcome } from '../room-claims.js';
 import { isLiveAuthor } from '../handles/author-handles.js';
 import { buildRoomContext } from '../room-context.js';
@@ -169,11 +169,13 @@ export async function askAside(
   try {
     // The room's own session for this agent, exactly as a trigger binds it —
     // an offer is part of the same conversation, not a thread of its own.
+    const existing = self.deps.store.getRoomSession(room.id, authorId);
     sessionId = self.deps.store.bindRoomSession(
       room.id,
       authorId,
-      self.deps.store.getRoomSession(room.id, authorId) ?? randomUUID(),
-      new Date().toISOString()
+      existing ?? randomUUID(),
+      new Date().toISOString(),
+      existing === null ? 'minted' : undefined
     );
   } catch (err) {
     logger.warn('[rooms] could not bind a session for a welcome-back offer', {

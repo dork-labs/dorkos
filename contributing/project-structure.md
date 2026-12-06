@@ -411,7 +411,7 @@ apps/server/src/
 │   │   └── session-bindings/     # Session ↔ room binding
 │   ├── communities/               # CommunityAdapter backends: local/ (this machine's SQLite rooms,
 │   │   │                          #   registered LOCAL_COMMUNITY) + remote-community aggregation
-│   ├── space-computers/           # The computer record and placement (space side; machine store until item 16)
+│   ├── space-computers/           # The computer record and placement (space side; machine store)
 │   ├── spaces/                    # Space server: the one space model (apps/space = image, migrations, tests)
 │   ├── connectors/                # Connections: connector accounts, agent-access requests/cleanup
 │   ├── marketplace/               # Package install/uninstall/update pipeline
@@ -438,9 +438,14 @@ apps/server/src/
 │   ├── session/                  # Session aggregation, activity, asks, attachments, browser-seat
 │   ├── identity/                 # Avatars, display names, operator profile, team aggregation
 │   ├── notifications/            # Notification center (channels/, emitters/, escalation-service)
-│   ├── audit/, browser/, computers/, decisions/, docs/, health/, heartbeats/, projects/,
+│   ├── record/                   # What happened: audit/ (the hash-chained audit trail) and
+│   │                             #   activity/ (the person-facing activity feed)
+│   ├── telemetry/                # OTel spans, signals and deep health at the root; reporters/ holds
+│   │                             #   every outbound sender (usage, heartbeat, AI metadata, errors,
+│   │                             #   feedback) and the first-run notice
+│   ├── browser/, computers/, decisions/, docs/, health/, heartbeats/, projects/,
 │   │   todos/, work-queue/        # Other server domains; see each module for its contract
-│   ├── activity/, canvas/, diff/, extensions/, harness/, mcp-apps/, observability/, shapes/,
+│   ├── canvas/, diff/, extensions/, harness/, mcp-apps/, shapes/,
 │   │   terminal/, workbench-serve/, workspace/  # One folder each; browse for per-domain detail
 │   └── core-extensions/          # Toggleable first-party extensions staged at server startup
 │       └── ensure-core-extensions.ts # Stages every core extension on startup

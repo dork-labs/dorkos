@@ -138,6 +138,8 @@ describe('session adoption against real sessions.json + TranscriptReader (§7.3)
       chatNotice: async () => true,
       ownerViewer: { orRefuse: () => harness.viewer, orWait: () => harness.viewer },
       adopter,
+      withChatSessionHandoff: (bindingId, chatId, work) =>
+        router.withChatSessionHandoff(bindingId, chatId, work),
     });
     return { lifecycle };
   }

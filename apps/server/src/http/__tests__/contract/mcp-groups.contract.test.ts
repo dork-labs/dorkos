@@ -7,12 +7,9 @@
  * fail-closed credential check (`middleware/mcp-auth.ts`), then the rate
  * limiter. Every one of its acceptors and refusals is a case here.
  *
- * Every server is a `DORKOS_TEST_RUNTIME` one, which registers no Claude Code
- * runtime, so a request that clears every gate is answered by the endpoint's
- * own JSON-RPC `500` ("Internal error"): the tool server cannot be built. That
- * answer is what "let in" looks like below, and it is distinct from every
- * refusal (`401`, `403`, `429`, `503`). The MCP exchange itself, through the
- * SDK's transport, is pinned by the route's own tests.
+ * The scripted runtime builds the real tool server. An admitted request reaches
+ * the MCP SDK, with its streamed RPC reply, notification acknowledgement, or
+ * media-type refusal. The refusal cases below still pin the outer gates.
  *
  * Three servers:
  *
@@ -43,21 +40,13 @@ import {
   confirmSetupAt,
 } from './harness.js';
 import { problemBody } from '@dorkos/http-kit';
+import { ADMITTED, JSON_TYPE, STREAM, rpcError } from './fixtures/mcp-responses.js';
 
 /** Stands for this server's local MCP token, which is only known once it boots. */
 const LOCAL_TOKEN = '{{local-token}}';
 
-const JSON_TYPE = { 'content-type': /^application\/json\b/ };
 const PROBLEM_TYPE = { 'content-type': /^application\/problem\+json$/ };
 const NOSNIFF = { 'x-content-type-options': 'nosniff' };
-/** A JSON-RPC error envelope, as every `/mcp` refusal is written. */
-const rpcError = (code: number, message: string) => ({
-  jsonrpc: '2.0',
-  error: { code, message },
-  id: null,
-});
-/** Cleared every gate; the test runtime has no tool server to build. */
-const LET_IN = rpcError(-32603, 'Internal error');
 const STATELESS = rpcError(-32000, 'Method not allowed. This server operates in stateless mode.');
 const DISABLED = rpcError(-32000, 'External MCP access is disabled.');
 const RATE_LIMITED = rpcError(-32029, 'Rate limit exceeded. Try again shortly.');
@@ -249,7 +238,10 @@ const LOGIN_OFF_CASES: readonly ContractCase[] = [
     path: '/mcp',
     headers: MCP_CLIENT,
     body,
-    expect: { status: 500, headers: { ...JSON_TYPE, ...NOSNIFF, ...COUNTED }, body: LET_IN },
+    expect:
+      what === 'notifications/initialized'
+        ? { status: 202, headers: { ...NOSNIFF, ...COUNTED }, body: '' }
+        : { ...ADMITTED, headers: { ...STREAM, ...NOSNIFF, ...COUNTED } },
   })),
 
   // Everything else needs the token, and fails closed.
@@ -308,7 +300,7 @@ const LOGIN_OFF_CASES: readonly ContractCase[] = [
     path: '/mcp',
     headers: WITH_TOKEN,
     body: MUTATING_CALL,
-    expect: { status: 500, headers: { ...JSON_TYPE, ...COUNTED }, body: LET_IN },
+    expect: { ...ADMITTED, headers: { ...STREAM, ...COUNTED } },
   },
   {
     name: 'POST /mcp lets a body that is not JSON through with the local token',
@@ -316,7 +308,10 @@ const LOGIN_OFF_CASES: readonly ContractCase[] = [
     path: '/mcp',
     headers: { ...WITH_TOKEN, 'content-type': 'text/plain' },
     body: 'not json',
-    expect: { status: 500, body: LET_IN },
+    expect: {
+      status: 415,
+      body: rpcError(-32000, 'Unsupported Media Type: Content-Type must be application/json'),
+    },
   },
   {
     name: 'POST /mcp lets an agent’s call in on the local token, its own token unverified',
@@ -324,7 +319,7 @@ const LOGIN_OFF_CASES: readonly ContractCase[] = [
     path: '/mcp',
     headers: { ...WITH_TOKEN, 'X-DorkOS-Agent': 'not-a-real-agent-token' },
     body: MUTATING_CALL,
-    expect: { status: 500, body: LET_IN },
+    expect: ADMITTED,
   },
 
   // Bodies the chain refuses before any gate of `/mcp`'s own.
@@ -341,7 +336,7 @@ const LOGIN_OFF_CASES: readonly ContractCase[] = [
     },
   },
   {
-    name: 'POST /mcp answers a top-level JSON string with the error handler’s 500',
+    name: 'POST /mcp answers a top-level JSON string with the error handler’s 400',
     method: 'POST',
     path: '/mcp',
     headers: { 'content-type': 'application/json' },
@@ -373,12 +368,12 @@ const LOGIN_OFF_CASES: readonly ContractCase[] = [
     headers: { ...MCP_CLIENT, origin: SERVER_ORIGIN },
     body: rpc('ping'),
     expect: {
-      status: 500,
+      ...ADMITTED,
       headers: {
+        ...STREAM,
         'access-control-allow-origin': SERVER_ORIGIN,
         'access-control-allow-credentials': 'true',
       },
-      body: LET_IN,
     },
   },
   {
@@ -387,7 +382,7 @@ const LOGIN_OFF_CASES: readonly ContractCase[] = [
     path: '/mcp',
     headers: { ...MCP_CLIENT, origin: SERVER_ORIGIN.replace('127.0.0.1', 'localhost') },
     body: rpc('ping'),
-    expect: { status: 500, body: LET_IN },
+    expect: ADMITTED,
   },
   {
     name: 'OPTIONS /mcp answers a preflight from this server’s own page',
@@ -506,7 +501,7 @@ describe('contract: the /mcp endpoint, login off', () => {
         path: '/mcp',
         headers: WITH_TOKEN,
         body: MUTATING_CALL,
-        expect: { status: 500, body: LET_IN },
+        expect: ADMITTED,
       },
       token
     );
@@ -551,7 +546,7 @@ describe('contract: the /mcp endpoint with a person’s credentials, login off t
         path: '/mcp',
         headers: { ...MCP_CLIENT, ...credential },
         body: MUTATING_CALL,
-        expect: { status: 500, headers: COUNTED, body: LET_IN },
+        expect: { ...ADMITTED, headers: { ...STREAM, ...COUNTED } },
       });
     }
     await check(server, {
@@ -603,7 +598,7 @@ describe('contract: the /mcp endpoint with a person’s credentials, login off t
         path: '/mcp',
         headers: { ...MCP_CLIENT, ...credential },
         body: MUTATING_CALL,
-        expect: { status: 500, headers: COUNTED, body: LET_IN },
+        expect: { ...ADMITTED, headers: { ...STREAM, ...COUNTED } },
       });
       await check(server, {
         path: '/mcp',
@@ -673,9 +668,8 @@ describe('contract: the /mcp endpoint with MCP_API_KEY, a legacy key and a tight
       headers: { ...MCP_CLIENT, authorization: `Bearer ${ENV_KEY}` },
       body: MUTATING_CALL,
       expect: {
-        status: 500,
-        headers: { ...TIGHT, 'ratelimit-remaining': '2', 'retry-after': null },
-        body: LET_IN,
+        ...ADMITTED,
+        headers: { ...STREAM, ...TIGHT, 'ratelimit-remaining': '2', 'retry-after': null },
       },
     });
     // Refused before the limiter: no local token applies, so the 401 points at
@@ -700,7 +694,7 @@ describe('contract: the /mcp endpoint with MCP_API_KEY, a legacy key and a tight
       path: '/mcp',
       headers: { ...MCP_CLIENT, authorization: `Bearer ${LEGACY_KEY}` },
       body: MUTATING_CALL,
-      expect: { status: 500, headers: { ...TIGHT, 'ratelimit-remaining': '1' }, body: LET_IN },
+      expect: { ...ADMITTED, headers: { ...STREAM, ...TIGHT, 'ratelimit-remaining': '1' } },
     });
     // (3) A tokenless discovery call is counted too.
     await check(server, {
@@ -708,7 +702,7 @@ describe('contract: the /mcp endpoint with MCP_API_KEY, a legacy key and a tight
       path: '/mcp',
       headers: MCP_CLIENT,
       body: rpc('tools/list'),
-      expect: { status: 500, headers: { ...TIGHT, 'ratelimit-remaining': '0' }, body: LET_IN },
+      expect: { ...ADMITTED, headers: { ...STREAM, ...TIGHT, 'ratelimit-remaining': '0' } },
     });
     // (4) Over the limit, whatever the credential.
     await check(server, {

@@ -53,7 +53,7 @@
       "guide": "audit-trail.md",
       "description": "The audit log: append-only triggers, hash chain contract, stable actor ids, the Activity tee, adding a choke point",
       "patterns": [
-        "services/audit/",
+        "services/record/audit/",
         "schema/audit/",
         "audit-schemas",
         "services/mesh/pause/",
@@ -74,7 +74,7 @@
         "apps/server/src/services/spaces/",
         "apps/server/src/services/heartbeats/",
         "apps/server/src/services/decisions/",
-        "apps/server/src/services/audit/",
+        "apps/server/src/services/record/audit/",
         "apps/server/src/services/computers/",
         "apps/server/src/services/core/hub/",
         "apps/server/src/services/core/hub-relay/",
@@ -169,6 +169,14 @@
       "patterns": [
         "interactive-handlers",
         "apps/client/src/layers/features/chat/"
+      ]
+    },
+    {
+      "guide": "turn-context-blocks.md",
+      "description": "The fixed order of the context blocks ahead of a turn's words, the no-repo rule for `<git_status>`, and the change log outside readers watch",
+      "patterns": [
+        "services/session/context-assembler",
+        "runtimes/claude-code/enrich-content"
       ]
     },
     {
@@ -337,6 +345,17 @@
       ]
     },
     {
+      "guide": "telemetry-events.md",
+      "description": "The telemetry registry: every event DorkOS can send, the content-key guard, bucketing, and how to add an event",
+      "patterns": [
+        "packages/shared/src/telemetry-registry",
+        "telemetry-events",
+        "heartbeat-telemetry",
+        "telemetry-buckets",
+        "apps/site/src/app/api/telemetry/"
+      ]
+    },
+    {
       "guide": "external-agent-marketplace-access.md",
       "description": "Marketplace MCP server: external-agent tools, confirmation flow, endpoints",
       "patterns": [
@@ -373,7 +392,7 @@
       "patterns": [
         "lib/logger",
         "lib/dispatch-context",
-        "services/observability/",
+        "services/telemetry/",
         "routes/debug",
         "doctor-checks",
         "dispatch-id"
@@ -554,10 +573,10 @@
       "guide": "program-claims.md",
       "description": "Claims held by a program (a per-user API key) from a session outside DorkOS: getting a key, the three doors, the `program` caller bar, claim spaces, lapse and history",
       "patterns": [
-        "services/session/claims/program-claim",
+        "services/conversations/claims/program-claim",
         "context/program-bar",
         "schema/session/work-program-claims",
-        "services/session/claims/claim-others"
+        "services/conversations/claims/claim-others"
       ]
     },
     {
@@ -861,7 +880,7 @@
       "doc": "docs/self-hosting/telemetry.mdx",
       "description": "Opt-in heartbeat + error-reporting, consent, and the private-by-default promise",
       "patterns": [
-        "apps/server/src/services/core/heartbeat-reporter",
+        "apps/server/src/services/telemetry/reporters/heartbeat-reporter",
         "error-reporter",
         "packages/shared/src/error-report",
         "config-schema"
@@ -871,7 +890,7 @@
       "doc": "docs/self-hosting/observability.mdx",
       "description": "Bring-your-own tracing: OTLP `OTEL_*` exporter, `--debug-trace` file, SSE streams",
       "patterns": [
-        "apps/server/src/services/observability/",
+        "apps/server/src/services/telemetry/",
         "apps/server/src/env.ts"
       ]
     },
@@ -988,9 +1007,9 @@
       "doc": "docs/guides/audit-trail.mdx",
       "description": "The record: what is in it, Activity retention, checking nobody edited it, what the check can't prove",
       "patterns": [
-        "services/audit/",
+        "services/record/audit/",
         "schema/audit/",
-        "services/activity/",
+        "services/record/activity/",
         "services/mesh/pause/"
       ]
     },
@@ -1070,7 +1089,7 @@
       "doc": "docs/guides/spin-off-chats.mdx",
       "description": "Spin-off chats: starting one, who sent a message, report-back, stopping one, helpers vs spin-offs",
       "patterns": [
-        "services/session/chat-messages/",
+        "services/conversations/chat-messages/",
         "packages/operating-skills/"
       ]
     },

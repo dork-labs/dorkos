@@ -26,4 +26,33 @@ export const VERB_PATH_EXCEPTIONS: ReadonlyMap<string, string> = new Map([
     '/api/hub/link',
     'A cloud-api contract path between computers and hubs, which can run different versions.',
   ],
+  // B3 (DOR-4978): a community route, added 2026-12-02.
+  [
+    '/api/communities/{ref}/rules/accept',
+    'Community code is frozen until the Community Space opens (AGENTS.md architecture rule 4). ' +
+      'Kept until then, when DOR-5518 moves this route and renames it.',
+  ],
+  // B2 (DOR-4978): a community route, added 2026-12-02.
+  [
+    '/api/communities/{ref}/rooms/{roomId}/deliveries/{idempotencyKey}/retry',
+    'Community code is frozen until the Community Space opens (AGENTS.md architecture rule 4). ' +
+      'Kept until then, when DOR-5518 moves this route and renames it.',
+  ],
+  // B4 (DOR-4978): two community routes, added 2026-12-02.
+  [
+    '/api/community-connections/{ref}/cancel',
+    'Community code is frozen until the Community Space opens (AGENTS.md architecture rule 4). ' +
+      'Kept until then, when DOR-5518 moves this route and renames it.',
+  ],
+  [
+    '/api/community-connections/navigation/move',
+    'Community code is frozen until the Community Space opens (AGENTS.md architecture rule 4). ' +
+      'Kept until then, when DOR-5518 moves this route and renames it.',
+  ],
+  // B8 (DOR-4978): the hosted-space move cancel, added 2026-12-02.
+  [
+    '/api/cloud/communities/moves/{moveId}/cancel',
+    'Community code is frozen until the Community Space opens (AGENTS.md architecture rule 4). ' +
+      'Kept until then, when DOR-5518 moves this route and renames it.',
+  ],
 ]);

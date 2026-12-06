@@ -65,7 +65,7 @@ import {
 } from '../app-server/thread-loader.js';
 import { ThreadChannel, turnIdOf, type TurnSink } from '../app-server/thread-channel.js';
 import { AppServerTurnMapper } from '../app-server/notification-mapper.js';
-import { mergeRateLimits, rateLimitsToRolloutShape } from '../app-server/rate-limits.js';
+import { ProcessRateLimits } from '../app-server/rate-limits.js';
 import { codexTurnParams, EventQueue } from '../app-server/turn-parts.js';
 import { CODEX_APP_SERVER_CAPABILITIES } from '../runtime-constants.js';
 import {
@@ -82,6 +82,7 @@ import {
   CodexServerRequestBroker,
   logRefusedServerRequest,
   mapServerRequest,
+  requestTurnView,
   type ServerRequestTurnView,
 } from '../app-server/server-requests.js';
 import { CodexHeavyAsks, requestTurn, type HeavyAskDeps } from '../app-server/load-gate-hold.js';
@@ -92,7 +93,7 @@ import type {
   CodexTurnTools,
 } from './codex-transport.js';
 import { prepareCodexFilePolicy } from './prepare-file-policy.js';
-import { acquireCodexProcess } from './acquire-codex-process.js';
+import { acquireCodexProcess, personalProcessCurrent } from './acquire-codex-process.js';
 import { failedCompaction, failedSetup, failedStart } from './app-server-turn-failures.js';
 import { threadKeyTurn } from './thread-key-turn.js';
 import { RUNTIME_STOP_ACK_TIMEOUT_MS } from '../../shared/timing/stop-ack.js';
@@ -251,11 +252,13 @@ export class AppServerCodexTransport implements CodexTransport {
     { readonly process: CodexAppServerProcess; readonly until: number; waited: boolean }
   >();
   /** Last full rate-limit reading per person-home process. */
-  private readonly rateLimits = new Map<string, unknown>();
+  private readonly rateLimits = new WeakMap<CodexAppServerProcess, ProcessRateLimits>();
   /** Relay keys per credits process, revoked when it stops. */
   private readonly relayKeys = new Map<string, { baseUrl: string; key: string }>();
   /** Personal model selection and reporting, independent of turn routing. */
-  private readonly launchModels = new CodexLaunchModels();
+  private readonly launchModels = new CodexLaunchModels((p) =>
+    personalProcessCurrent(p, this.options)
+  );
   /** Config warnings to say once, per process, in its next turn. */
   private readonly pendingWarnings = new Map<string, string[]>();
   private readonly watched = new WeakSet<CodexAppServerProcess>();
@@ -371,9 +374,9 @@ export class AppServerCodexTransport implements CodexTransport {
     try {
       const filePolicy = await prepareCodexFilePolicy(request, this.options.mountTargets);
       process = this.watch(
-        await acquireCodexProcess(request.binary, onCredits, this.pool, this.options)
+        await acquireCodexProcess(request, filePolicy.roots.accounts, this.pool, this.options)
       );
-      if (!onCredits && !this.rateLimits.has(process.key)) this.readRateLimits(process);
+      if (!onCredits && !this.rateLimits.has(process)) this.readRateLimits(process);
       release = process.hold();
       modelChoice = await this.launchModels.prepare(process, request, mode);
       request = modelChoice.request;
@@ -475,11 +478,11 @@ export class AppServerCodexTransport implements CodexTransport {
       this.loader.markToolsLost(process, loaded.threadId)
     );
     const queue = new EventQueue(() => request.onToolEvents?.(undefined));
-    const priorContextTokens = this.contextTokens.get(loaded.threadId);
     const mapper = new AppServerTurnMapper(request.events, {
-      rateLimits: () => (onCredits ? [] : this.rolloutRateLimits(process)),
+      rateLimits: () => (onCredits ? [] : (this.rateLimits.get(process)?.current() ?? [])),
       ...(mode === 'compact' ? { compaction: true } : {}),
-      ...(priorContextTokens !== undefined ? { priorContextTokens } : {}),
+      priorContextTokens: this.contextTokens.get(loaded.threadId),
+      accountHome: onCredits ? undefined : process.spec.codexHome,
     });
     const channel = this.channelFor(process, loaded.threadId);
     // A compaction's turn is named only by its `turn/started` (see `TurnSink.adopt`).
@@ -513,6 +516,8 @@ export class AppServerCodexTransport implements CodexTransport {
           this.requests.cancelSession(sessionId);
           this.trackLeftovers(request, process, loaded.threadId, mapper, notification);
         }
+        if (bound && !turn.abandoned)
+          modelChoice.observe(notification, loaded.threadId, sink.turnId);
         queue.push(mapper.map(notification));
         if (mapper.isFinished) queue.end();
       },
@@ -533,10 +538,7 @@ export class AppServerCodexTransport implements CodexTransport {
         : {}),
     };
     turn.deliver = queue.deliveryBefore(sink, early);
-    turn.view = {
-      inputOf: (itemId) => mapper.inputOf(itemId),
-      runningMcpCalls: (server) => mapper.runningMcpCalls(server),
-    };
+    turn.view = requestTurnView(mapper, loadInput.tools.filePolicy?.roots);
     turn.helpers = () => mapper.runningAgentCount;
     (turn as { abandon: () => void }).abandon = () => {
       turn.abandoned = true;
@@ -557,10 +559,7 @@ export class AppServerCodexTransport implements CodexTransport {
 
     try {
       const modelError = yield* modelChoice.report();
-      if (modelError) {
-        yield* finish(mapper.closeQuietly(modelError));
-        return;
-      }
+      if (modelError) return yield* finish(mapper.closeQuietly(modelError));
       if (loaded.notice) yield loaded.notice;
       for (const message of this.takeWarnings(process)) {
         yield { type: 'system_status', data: { message } };
@@ -568,10 +567,7 @@ export class AppServerCodexTransport implements CodexTransport {
       keyTurn.attach();
       // Its commands count in the machine's line while they run (DOR-4743).
       channel.open(this.heavyAsks.running.watch(sink, turn));
-      if (request.signal.aborted) {
-        yield* finish(mapper.closeQuietly());
-        return;
-      }
+      if (request.signal.aborted) return yield* finish(mapper.closeQuietly());
       if (mode === 'compact') {
         yield* this.startCompaction(process, loaded.threadId, turn, mapper, queue, adoption, early);
         return;
@@ -579,11 +575,10 @@ export class AppServerCodexTransport implements CodexTransport {
       request.onToolEvents?.(turn.deliver);
       let turnId: string;
       try {
-        const result = await process.client.request(
-          'turn/start',
-          codexTurnParams(request, loaded.threadId, loaded.modelNote)
-        );
-        turnId = result.turn.id;
+        const params = codexTurnParams(request, loaded.threadId, loaded.modelNote);
+        const refusal = modelChoice.begin();
+        if (refusal) return yield* finish(mapper.closeQuietly(refusal));
+        turnId = (await process.client.request('turn/start', params)).turn.id;
       } catch (err) {
         yield* finish(failedStart(mapper, err));
         return;
@@ -1192,7 +1187,7 @@ export class AppServerCodexTransport implements CodexTransport {
       const relay = this.relayKeys.get(process.key);
       if (relay) this.options.creditsRelay?.()?.revoke(relay.key);
       this.relayKeys.delete(process.key);
-      this.rateLimits.delete(process.key);
+      this.rateLimits.delete(process);
       this.pendingWarnings.delete(process.key);
       for (const [key, channel] of this.channels) {
         if (channel.process === process) {
@@ -1247,24 +1242,14 @@ export class AppServerCodexTransport implements CodexTransport {
   }
 
   private readRateLimits(process: CodexAppServerProcess): void {
-    this.rateLimits.set(process.key, null);
+    this.rateLimits.set(process, new ProcessRateLimits(process.spec.codexHome));
+    const requestedAt = new Date();
     void process.client
       .request('account/rateLimits/read', null)
-      .then((result) => {
-        const snapshot = (result as { rateLimits?: unknown } | null)?.rateLimits;
-        this.rateLimits.set(
-          process.key,
-          mergeRateLimits(this.rateLimits.get(process.key), snapshot)
-        );
-      })
+      .then((result) => this.rateLimits.get(process)?.seed(result, requestedAt))
       .catch((err: unknown) =>
         logger.debug('[CodexAppServer] rate limits unavailable', { err: String(err) })
       );
-  }
-
-  private rolloutRateLimits(process: CodexAppServerProcess): unknown[] {
-    const shaped = rateLimitsToRolloutShape(this.rateLimits.get(process.key));
-    return shaped ? [shaped] : [];
   }
 
   private onProcessNotification(
@@ -1273,13 +1258,10 @@ export class AppServerCodexTransport implements CodexTransport {
   ): void {
     const params = notification.params as Record<string, unknown> | undefined;
     switch (notification.method) {
+      case 'account/updated':
+        return this.launchModels.accountChanged(process);
       case 'account/rateLimits/updated':
-        if (this.rateLimits.has(process.key)) {
-          this.rateLimits.set(
-            process.key,
-            mergeRateLimits(this.rateLimits.get(process.key), params?.rateLimits)
-          );
-        }
+        this.rateLimits.get(process)?.observe(params?.rateLimits);
         return;
       case 'configWarning': {
         const summary = String(params?.summary ?? '');

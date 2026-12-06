@@ -16,8 +16,8 @@
  */
 import type { MeshCore } from '@dorkos/mesh';
 import type { AuditActor } from '@dorkos/shared/audit-schemas';
-import { currentAuditActor } from '../audit/audit-context.js';
-import { auditTrail, recordAudit } from '../audit/audit-trail.js';
+import { currentAuditActor } from '../record/audit/audit-context.js';
+import { auditTrail, recordAudit } from '../record/audit/audit-trail.js';
 
 /** The fields of an agent the chain is walked through. */
 export interface ReportsToAgent {

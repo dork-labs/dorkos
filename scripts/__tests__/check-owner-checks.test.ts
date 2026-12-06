@@ -4,6 +4,7 @@
  * whatever it is spelled as; the two exempt places count nothing; and the
  * baseline's entries may only fall, in either section.
  */
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -17,6 +18,7 @@ import {
   lowered,
   raisedAgainst,
   readBaseline,
+  renamesSince,
   type Baseline,
   type Entry,
 } from '../owner-checks/owner-checks-baseline.ts';
@@ -243,6 +245,63 @@ describe('the baseline only falls', () => {
     expect(raised({ 'services/plain.ts': { ownerAccount: [entry('a', 1, 'G11')] } })).toEqual([
       'services/plain.ts ownerAccount counted a 1',
     ]);
+  });
+
+  it('raisedAgainst: a file git renamed keeps its entries; anything more is still raised', () => {
+    // Purpose: fails if a rename lets a hand edit add or raise an entry, or if an unrenamed
+    // key could take over another file's entries (architecture, DOR-5598).
+    const renames: Record<string, string> = { 'routes/config.ts': 'routes/settings.ts' };
+    const moved = (allowed: Baseline['allowed'], with_ = renames) =>
+      raisedAgainst({ ...BASE, allowed }, BASE, with_).map(
+        (f) => `${f.file} ${f.name} ${f.entry} ${f.count}`
+      );
+    const same = { readOwnerAccount: [entry('b', 2), entry('c', 1)] };
+    expect(moved({ 'routes/settings.ts': same })).toEqual([]);
+    expect(moved({ 'routes/settings.ts': { ...same, isOwner: [entry('c', 1)] } })).toEqual([
+      'routes/settings.ts isOwner allowed c 1',
+    ]);
+    expect(
+      moved({ 'routes/settings.ts': { readOwnerAccount: [entry('b', 2), entry('c', 2)] } })
+    ).toEqual(['routes/settings.ts readOwnerAccount allowed c 2']);
+    expect(
+      moved({ 'routes/settings.ts': { readOwnerAccount: [entry('b', 2), entry('e', 1)] } })
+    ).toEqual(['routes/settings.ts readOwnerAccount allowed e 1']);
+    expect(moved({ 'routes/settings.ts': same }, {})).toEqual([
+      'routes/settings.ts readOwnerAccount allowed b 2',
+      'routes/settings.ts readOwnerAccount allowed c 1',
+    ]);
+    // The old file still has its entries: the new one is an addition, not a move.
+    expect(moved({ 'routes/config.ts': same, 'routes/settings.ts': same })).toEqual([
+      'routes/settings.ts readOwnerAccount allowed b 2',
+      'routes/settings.ts readOwnerAccount allowed c 1',
+    ]);
+  });
+
+  it('renamesSince: reads the server files git records as renamed since the base', () => {
+    // Purpose: fails if a copy, an add or a file outside the server counts as a rename.
+    const repo = mkdtempSync(join(tmpdir(), 'owner-checks-renames-'));
+    const git = (...args: string[]) =>
+      execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...args], {
+        cwd: repo,
+        stdio: 'pipe',
+      });
+    try {
+      const body = Array.from({ length: 20 }, (_, i) => `export const line${i} = ${i};`).join('\n');
+      mkdirSync(join(repo, 'apps/server/src/routes'), { recursive: true });
+      writeFileSync(join(repo, 'apps/server/src/routes/old.ts'), body);
+      writeFileSync(join(repo, 'outside.ts'), body);
+      git('init', '-q');
+      git('add', '-A');
+      git('commit', '-q', '-m', 'base');
+      git('mv', 'apps/server/src/routes/old.ts', 'apps/server/src/routes/new.ts');
+      git('mv', 'outside.ts', 'moved.ts');
+      writeFileSync(join(repo, 'apps/server/src/routes/added.ts'), 'export const a = 1;');
+      git('add', '-A');
+      git('commit', '-q', '-m', 'rename');
+      expect(renamesSince(repo, 'HEAD~1')).toEqual({ 'routes/old.ts': 'routes/new.ts' });
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
   });
 
   it('EXEMPT is exactly these places', () => {

@@ -32,8 +32,6 @@ import { CODEX_STOPPED_COPY } from '../notification-mapper.js';
 import { BACKGROUND_WORK_LOST_COPY, type BackgroundWake } from '../background-work.js';
 import { THREAD_STARTS_FRESH_NOTICE } from '../thread-loader.js';
 import { codexPermissionProfile } from '../turn-parts.js';
-import { CodexThreadLoader } from '../thread-loader.js';
-import { CodexRpcError } from '../protocol/errors.js';
 import type { CreditsRelay } from '../../../../core/cloud/credits-relay.js';
 import { env } from '../../../../../env.js';
 
@@ -119,55 +117,6 @@ describe('a turn', () => {
     }
   );
 
-  it.each(
-    (['default', 'acceptEdits', 'bypassPermissions'] as const).flatMap((permissionMode) => [
-      {
-        permissionMode,
-        refusal: 'namespace',
-        detail: 'bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted',
-      },
-      {
-        permissionMode,
-        refusal: 'mask',
-        // The native ubuntu row's real thread/start text (DOR-3950).
-        detail:
-          "error creating thread: failed to load AGENTS.md instructions for environment `local`: fs sandbox helper failed with status exit status: 1: bwrap: Can't create file at /tmp/bwrap-scope-WEAkZm/home/.claude/backups/.claude.json.backup.1794126006599: Read-only file system",
-      },
-    ])
-  )(
-    'explains a Linux $refusal refusal at $permissionMode without starting an unprotected turn',
-    async ({ permissionMode, detail }) => {
-      const load = vi
-        .spyOn(CodexThreadLoader.prototype, 'ensureLoaded')
-        .mockRejectedValueOnce(
-          new CodexRpcError('thread/start', { code: -32600, message: detail })
-        );
-      try {
-        const h = harness();
-        const events = await h.run(
-          h.request({
-            sessionId: 'linux-refusal',
-            settings: { permissionMode },
-          })
-        );
-        expect(events.map((event) => event.type)).toEqual(['error', 'done']);
-        expect(events[0]).toMatchObject({
-          data: {
-            code: 'codex_sandbox_unavailable',
-            message:
-              'This computer blocks Codex’s sandbox. Its owner can check Linux setup: https://developers.openai.com/codex/concepts/sandboxing/#prerequisites',
-            details: expect.stringContaining(detail),
-          },
-        });
-        expect(h.bindings).toEqual([]);
-        expect(h.host.home(PERSON_HOME).processes[0]!.requestsOf('turn/start')).toEqual([]);
-        expect(h.host.spawns).toHaveLength(1);
-      } finally {
-        load.mockRestore();
-      }
-    }
-  );
-
   // DOR-3800: a sandbox that cannot start ends the turn with a plain refusal.
   // Nothing retries it with the sandbox off, a bypass flag or a weaker mode:
   // one spawn with the stock args, one request at the failing step, and every
@@ -206,15 +155,50 @@ describe('a turn', () => {
     },
     { refusal: 'loopback', inDocker: true, detail: LOOPBACK_DETAIL, message: LINUX_COPY },
   ];
-  it.each(
-    (['default', 'acceptEdits', 'bypassPermissions'] as const).flatMap((permissionMode) =>
+  const fileCases = [
+    {
+      refusal: 'protected file setup',
+      detail:
+        "error creating thread: failed to load AGENTS.md instructions for environment `local`: fs sandbox helper failed with status exit status: 1: bwrap: Can't create file at /tmp/fixture/project/backup: Read-only file system",
+      code: 'codex_sandbox_unavailable',
+      message:
+        'Codex couldn’t hide a protected file or folder. Ask this computer’s owner for help.',
+    },
+    {
+      refusal: 'linked folder',
+      detail: 'error creating thread: deny path crosses writable symlink /tmp/fixture/project/link',
+      code: 'codex_unavailable',
+      message: 'Codex couldn’t start because of a folder link. Replace it with a regular folder.',
+    },
+    {
+      refusal: 'unrecognized folder error',
+      detail: 'error creating thread: could not resolve symlink /tmp/fixture/project/link',
+      code: 'codex_unavailable',
+      message: 'Codex could not start this reply. Send your message again to retry.',
+    },
+  ];
+  it.each([
+    ...(['default', 'acceptEdits', 'bypassPermissions'] as const).flatMap((permissionMode) =>
       (['thread/start', 'turn/start'] as const).flatMap((phase) =>
-        refusalCases.map((row) => ({ ...row, permissionMode, phase }))
+        refusalCases.map((row) => ({
+          ...row,
+          permissionMode,
+          phase,
+          code: 'codex_sandbox_unavailable',
+        }))
       )
-    )
-  )(
+    ),
+    ...(['thread/start', 'turn/start'] as const).flatMap((phase) =>
+      fileCases.map((row) => ({
+        ...row,
+        phase,
+        inDocker: phase === 'turn/start',
+        permissionMode: 'default' as const,
+      }))
+    ),
+  ])(
     'ends the turn on a $refusal refusal at $phase ($permissionMode, in Docker: $inDocker) without an unsandboxed retry',
-    async ({ permissionMode, phase, detail, message, inDocker }) => {
+    async ({ permissionMode, phase, detail, message, inDocker, code }) => {
       const before = env.DORKOS_DISTRIBUTION;
       env.DORKOS_DISTRIBUTION = inDocker ? 'docker' : 'npm';
       try {
@@ -226,7 +210,11 @@ describe('a turn', () => {
           h.request({ sessionId: `docker-refusal-${phase}`, settings: { permissionMode } })
         );
         expect(events.map((event) => event.type)).toEqual(['error', 'done']);
-        expect(events[0]).toMatchObject({ data: { code: 'codex_sandbox_unavailable', message } });
+        expect(events[0]).toMatchObject({ data: { code, message } });
+        if (phase === 'thread/start') {
+          expect(events[0]).toMatchObject({ data: { details: expect.stringContaining(detail) } });
+          expect(h.bindings).toEqual([]);
+        }
         expect(h.host.spawns).toHaveLength(1);
         expect(h.host.spawns[0]!.args).toEqual([...APP_SERVER_ARGS]);
         const proc = home.processes[0]!;
@@ -619,8 +607,8 @@ describe('credits', () => {
     expect(dones(events)).toHaveLength(1);
     expect(h.pool.list()[0]!.spec.onCredits).toBe(true);
     const fake = h.host.home(CREDITS_ENV_HOME).processes[0]!;
-    expect(fake.requestsOf('config/read')).toEqual([]);
-    expect(fake.requestsOf('model/list')).toEqual([]);
+    const personalReads = ['config/read', 'model/list', 'account/rateLimits/read'];
+    expect(personalReads.flatMap((method) => fake.requestsOf(method))).toEqual([]);
     const config = fake.requestsOf('thread/start')[0]!.config as Record<string, unknown>;
     expect(config).toMatchObject({
       model_provider: 'dorkos-credits',

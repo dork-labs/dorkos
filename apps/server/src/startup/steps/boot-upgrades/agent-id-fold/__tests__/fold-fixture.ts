@@ -9,18 +9,36 @@ import path from 'node:path';
 import { afterEach, beforeEach } from 'vitest';
 import { agents, type Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
-import { foldAgentId, installAgentIdFold } from '@dorkos/shared/agent-id-fold';
+import {
+  foldAgentId,
+  installAgentIdFold,
+  installRecordedFolds,
+} from '@dorkos/shared/agent-id-fold';
+import { resetAgentIdFoldConflictForTests } from '../../../../../services/notifications/emitters/install-id-missing.js';
 import { configureAgentIdFold } from '../../../../../lib/identity/agent-id-fold.js';
+import {
+  appendAuditRow,
+  type AuditInput,
+} from '../../../../../services/record/audit/audit-append.js';
+import { AGENT_ID_FOLD_ACTOR, AGENT_ID_FOLDED_ACTION } from '../recorded-folds.js';
 import {
   INSTANCE_ID_FILENAME,
   resetInstanceIdCreationForTests,
 } from '../../../../../lib/instance-id.js';
+import type { NarrowingContext } from '../../../../../services/core/permissions/arrival-narrowing.js';
 import type { AgentIdConfigPort, AgentIdDiskContext, FoldedAgentId } from '../types.js';
 
 /** The hand-written id every test folds. */
 export const OLD = 'support-bot';
 /** A made-up install id, written where the server reads it. */
 export const INSTALL_ID = 'install-made-up-for-boot';
+
+/** Careful, Files & commands at Ask first: the defaults a person-set entry may be held to. */
+export const CAREFUL_DEFAULTS: NarrowingContext = {
+  config: { preset: 'careful', defaults: { areas: {}, actions: {} } },
+  actions: new Map(),
+  globalStop: 'ask',
+};
 
 /** The world one test runs in. */
 export interface FoldWorld {
@@ -76,6 +94,8 @@ export function useFoldWorld(): () => FoldWorld {
   });
   afterEach(() => {
     installAgentIdFold(undefined);
+    installRecordedFolds([]);
+    resetAgentIdFoldConflictForTests();
     resetInstanceIdCreationForTests();
     if (world) rmSync(world.home, { recursive: true, force: true });
     world = undefined;
@@ -127,3 +147,33 @@ export function writeJson(file: string, value: unknown): void {
 
 /** Read a JSON file. */
 export const readJson = (file: string): unknown => JSON.parse(readFileSync(file, 'utf-8'));
+
+/**
+ * Write one `agent.id_folded` entry, the boot fold's own unless `over` says
+ * otherwise, naming the agent's folder when `at` is given.
+ */
+export function recordFold(
+  db: Db,
+  oldId: string,
+  newId: string,
+  over: Partial<AuditInput> = {},
+  at?: string
+): void {
+  db.transaction((tx) => {
+    appendAuditRow(tx, {
+      actor: AGENT_ID_FOLD_ACTOR,
+      source: { surface: 'system' },
+      action: AGENT_ID_FOLDED_ACTION,
+      operation: 'modify',
+      target: { type: 'agent', id: newId, name: 'support-bot' },
+      outcome: 'ok',
+      change: [
+        { field: 'id', before: oldId, after: newId },
+        ...(at ? [{ field: 'projectPath', after: at }] : []),
+      ],
+      reason: 'Its agent file named it by an id other computers cannot carry.',
+      summary: 'Gave support-bot a new id.',
+      ...over,
+    });
+  });
+}

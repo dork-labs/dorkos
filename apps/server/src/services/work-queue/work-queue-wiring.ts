@@ -17,21 +17,20 @@ import {
   READ_ONLY_LEVEL,
   resolveStopMode,
 } from '@dorkos/shared/permission-semantics';
-import { chatlessCallerStop } from '../runtimes/claude-code/mcp-tools/session-start-permission.js';
 import { queuedWorkLevel } from './work-queue-authority.js';
 import type { MeshCore } from '@dorkos/mesh';
 import { logError, logger } from '../../lib/logger.js';
-import type { ActivityService } from '../activity/activity-service.js';
+import type { ActivityService } from '../record/activity/activity-service.js';
 import type { CapabilityDeps } from '../core/capabilities/index.js';
 import { resolveCallPermission } from '../core/capabilities/permission-enforcement.js';
 import { runtimeRegistry } from '../core/runtime-registry.js';
 import { projectOfFolder } from '../core/usage/account-eligibility.js';
 import { coreRanking } from '../core/usage/account-ranking.js';
-import {
-  createSessionStartHandler,
-  type SessionStartResult,
-} from '../runtimes/claude-code/mcp-tools/session-tools.js';
-import { reasonOf } from '../session/chat-messages/chat-report-back.js';
+import type {
+  bindSessionStart,
+  SessionStartResult,
+} from '../conversations/chat-messages/spin-off/session-tools.js';
+import { reasonOf } from '../conversations/chat-messages/chat-report-back.js';
 import {
   isAgentLaunchCapFull,
   resolveRuntimeTypeForNewSession,
@@ -66,6 +65,8 @@ const START_CHAT_ACTION = { id: 'session_start', tier: 'act', area: 'agents' } a
 
 /** What the wiring needs from boot. */
 export interface WorkQueueWiringDeps {
+  /** The same start and caller-level check as the registry's spin-off tool. */
+  sessionStart: ReturnType<typeof bindSessionStart>;
   /** The DorkOS database. */
   db: Db;
   /** The data directory: the disk measured, and where the leader lock lives. */
@@ -158,7 +159,7 @@ export function wireWorkQueue(deps: WorkQueueWiringDeps): WorkQueueWiring {
     const modes = runtime.getCapabilities().permissionModes;
     if (!modes?.supported)
       return { kind: 'refused', message: 'This agent cannot keep queued work within its level.' };
-    const stop = await chatlessCallerStop(null, runtime, agent.agentPath);
+    const stop = await deps.sessionStart.chatlessCallerStop(null, runtime, agent.agentPath);
     const targetMode = resolveStopMode(stop, modes.values) ?? modes.default;
     if (!targetMode)
       return { kind: 'refused', message: 'This agent has no level for queued work.' };
@@ -177,7 +178,7 @@ export function wireWorkQueue(deps: WorkQueueWiringDeps): WorkQueueWiring {
         accountId = account.id;
       }
     }
-    const handler = createSessionStartHandler(
+    const handler = deps.sessionStart.createSessionStartHandler(
       { meshCore: deps.meshCore(), activityService: deps.activityService },
       queuedChatCaller(agent.agentPath, ceiling),
       async () => ({ allowed: true })

@@ -126,9 +126,9 @@ describe('notification confirmation', () => {
   });
 
   it('keeps both refused from the network', async () => {
-    const created = await owner.call('post', `${PREFIX}/subscriptions`, 'wifi').send(CREATE);
+    const created = await owner.call('post', `${PREFIX}/subscriptions`, 'lan').send(CREATE);
     const saved = await owner
-      .call('put', `${PREFIX}/source`, 'wifi')
+      .call('put', `${PREFIX}/source`, 'lan')
       .send({ publicOrigin: 'https://northwind.example.test', webhookSecret: SIGNING_SECRET });
     for (const res of [created, saved]) {
       expect(res.status).toBe(403);

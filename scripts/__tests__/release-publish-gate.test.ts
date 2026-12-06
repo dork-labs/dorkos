@@ -40,17 +40,17 @@ describe('release-publish.yml gates npm on release-gate.sh', () => {
     expect(gate).not.toMatch(/continue-on-error/);
   });
 
-  it("checks out only main's copy of the script, without credentials", () => {
+  it("checks out only main's copy of the script and Security's sign-off rules, without credentials", () => {
     expect(gate.match(/uses: actions\/checkout@/g)).toHaveLength(1);
     expect(gate).toMatch(
-      / {10}ref: \$\{\{ github\.sha \}\}\n {10}persist-credentials: false\n {10}sparse-checkout: scripts\/release-gate\.sh\n {10}sparse-checkout-cone-mode: false\n/
+      / {10}ref: \$\{\{ github\.sha \}\}\n {10}persist-credentials: false\n {10}sparse-checkout: \|\n {12}scripts\/release-gate\.sh\n {12}ci\/security\/signoff\.sh\n {10}sparse-checkout-cone-mode: false\n/
     );
     expect(gate).not.toMatch(/RELEASE_EXPECTED_SHA \}\}|release\/v/);
   });
 
   it('is read-only, with no secret and no environment', () => {
     expect(gate).toContain(
-      '    permissions:\n      contents: read\n      actions: read\n      checks: read\n      pull-requests: read\n    env:'
+      '    permissions:\n      contents: read\n      actions: read\n      checks: read\n      pull-requests: read\n      statuses: read\n      issues: read\n    env:'
     );
     expect(gate).not.toMatch(/secrets\.|environment:|id-token/);
   });

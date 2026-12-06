@@ -8,7 +8,7 @@ import { stat } from 'node:fs/promises';
 import { claudeCodeFacts } from '../../session/resolution/claude-code-facts.js';
 import type { RecoveryAuthority } from '../reseat/required-launch-store.js';
 import type { SeatMove } from '../reseat/seat-mover.js';
-import { getRoomSeatMover } from '../reseat/create-seat-mover.js';
+import { getRoomSeatMover } from '../reseat/seat-mover-slot.js';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import type { AsideRun } from './aside.js';
 import type { RoomTriggerDispatcher } from '../room-trigger.js';

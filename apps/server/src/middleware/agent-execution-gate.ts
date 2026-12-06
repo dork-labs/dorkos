@@ -19,7 +19,7 @@ import { clearsTheAgentBar } from '../lib/caller-authority.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../http/request-facts.js';
-import { isFromWifi } from '../services/core/auth/sessions/wifi-level.js';
+import { isFromNetwork } from '../services/core/auth/sessions/network-level.js';
 import { namedInstructionFields } from '../services/core/operator/agent-file-inputs.js';
 
 /**
@@ -39,7 +39,7 @@ export const refuseAgentExecutionWrites: MiddlewareHandler<ApiEnv> = async (c, n
 };
 
 /** What a network sign-in reads when it tries to change one (DOR-3037). */
-export const WIFI_AGENT_FILES_REFUSAL = "Change an agent's instructions at this computer.";
+export const NETWORK_AGENT_FILES_REFUSAL = "Change an agent's instructions at this computer.";
 
 /**
  * Refuse a network request that rewrites an agent's instructions (DOR-3037):
@@ -52,10 +52,10 @@ export const WIFI_AGENT_FILES_REFUSAL = "Change an agent's instructions at this 
  * @param c - The Hono context.
  * @param next - The route's handler.
  */
-export const refuseAgentSelfFilesFromWifi: MiddlewareHandler<ApiEnv> = async (c, next) => {
+export const refuseAgentSelfFilesFromNetwork: MiddlewareHandler<ApiEnv> = async (c, next) => {
   const named = namedInstructionFields(readJsonBody(c)).length > 0;
-  if (named && isFromWifi(honoRequestFacts(c))) {
-    return problem(c, 'not_from_wifi', { detail: WIFI_AGENT_FILES_REFUSAL });
+  if (named && isFromNetwork(honoRequestFacts(c))) {
+    return problem(c, 'not_from_network', { detail: NETWORK_AGENT_FILES_REFUSAL });
   }
   await next();
 };

@@ -9,9 +9,9 @@
  * | `GET  /:id/rooms/:roomId/unread?threads=a,b`         | unread count per thread   | no agent   |
  * | `GET  /:id/rooms/:roomId/threads/:entryId/events`    | new replies, live (SSE)   | no agent   |
  * | `POST /:id/rooms/:roomId/threads/:entryId/replies`   | reply as the person       | room write |
- * | `PUT  /:id/rooms/:roomId/threads/:entryId/read`      | mark read                 | room write |
+ * | `PUT  /:id/rooms/:roomId/threads/:entryId/read-cursor` | mark read               | room write |
  * | `GET  /:id/room-access`                              | rooms the person picked   | no agent   |
- * | `PUT  /:id/room-access`                              | pick the rooms            | person bar; the network refuses (`wifi-level.ts`) |
+ * | `PUT  /:id/room-access`                              | pick the rooms            | person bar; the network refuses (`network-level.ts`) |
  *
  * **`:id` is the calling mini app**, filled by the client host. Every `rooms`
  * route also needs the mini app turned on, asking for rooms in its manifest
@@ -37,7 +37,7 @@ import type { ExtensionStatus } from '@dorkos/extension-api';
 import { getRoomService, type AuthorRecord } from '../services/rooms/index.js';
 import { getReadCursorService } from '../services/core/read-cursor-service.js';
 import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
-import { recordAudit } from '../services/audit/audit-trail.js';
+import { recordAudit } from '../services/record/audit/audit-trail.js';
 import type { ExtensionManager } from '../services/extensions/extension-manager.js';
 import {
   ExtensionRoomError,
@@ -53,7 +53,7 @@ import {
 import { SseStreamSink } from '../services/core/streams/durable-stream-sink.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts } from '../http/request-facts.js';
-import { wifiTurnBound } from '../services/core/auth/sessions/wifi-turn-ceiling.js';
+import { networkTurnBound } from '../services/core/auth/sessions/network-turn-ceiling.js';
 import { readJsonBody } from '@dorkos/http-kit';
 import { readQuery } from '../http/request-query.js';
 import { streamToNodeResponse } from '../http/raw-node-stream.js';
@@ -242,7 +242,7 @@ export function registerExtensionRoomRoutes(
         roomId,
         entryId,
         body.data.text,
-        wifiTurnBound(honoRequestFacts(c)) !== undefined
+        networkTurnBound(honoRequestFacts(c)) !== undefined
       );
       auditReply(caller, roomId, reply.id, 'ok');
       return c.json(reply, 201);
@@ -257,7 +257,7 @@ export function registerExtensionRoomRoutes(
     }
   });
 
-  router.put('/:id/rooms/:roomId/threads/:entryId/read', (c) => {
+  router.put('/:id/rooms/:roomId/threads/:entryId/read-cursor', (c) => {
     const caller = callerFor(c);
     if (caller instanceof Response) return caller;
     const refusal = refuseRoomWrite(honoRequestFacts(c));

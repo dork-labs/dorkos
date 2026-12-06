@@ -25,6 +25,7 @@
  * at the repository root, which the account rules name as a project.
  */
 import { execFileSync } from 'node:child_process';
+import { EMPTY_DOE_SETUP } from './fixtures/doe-setup.js';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, realpathSync, rmSync } from 'node:fs';
 import path from 'node:path';
@@ -448,9 +449,9 @@ contractSuite(
       expect: { status: 400, schema: INVALID('An API key is required.') },
     },
     {
-      name: 'POST /api/runtimes/:type/credential/check refuses a key that is not a string',
+      name: 'POST /api/runtimes/:type/credential/checks refuses a key that is not a string',
       method: 'POST',
-      path: '/api/runtimes/claude-code/credential/check',
+      path: '/api/runtimes/claude-code/credential/checks',
       body: { secret: 42 },
       expect: { status: 400, schema: INVALID('An API key must be a string.') },
     },
@@ -462,9 +463,9 @@ contractSuite(
       expect: { status: 400, schema: INVALID('Send the service name and its API key.') },
     },
     {
-      name: 'POST /api/runtimes/opencode/provider/credential/check refuses a missing provider',
+      name: 'POST /api/runtimes/opencode/provider/credential/checks refuses a missing provider',
       method: 'POST',
-      path: '/api/runtimes/opencode/provider/credential/check',
+      path: '/api/runtimes/opencode/provider/credential/checks',
       expect: { status: 400, schema: INVALID('Name the service the key is for.') },
     },
     {
@@ -673,7 +674,7 @@ contractSuite(
       expect: {
         status: 200,
         headers: JSON_TYPE,
-        body: { inference: null, hasKey: false, autoProtocol: null },
+        body: EMPTY_DOE_SETUP.expect.body,
       },
     },
     {
@@ -984,7 +985,7 @@ describe('contract: tasks, account rules and model setup, driven by hand (login 
       path: '/api/runtimes/doe/inference',
       expect: {
         status: 200,
-        body: { inference: LOCAL_INFERENCE, hasKey: false, autoProtocol: null },
+        body: { inference: LOCAL_INFERENCE, hasKey: false, autoProtocol: null, profileIds: [] },
       },
     });
   });
@@ -1064,11 +1065,11 @@ describe('contract: the loopback-only routes, reached by a name that is not this
     for (const [method, url, expected] of [
       ['GET', '/api/runtimes/claude-code/credential', CONNECT_LOCAL_ONLY],
       ['POST', '/api/runtimes/claude-code/credential', CONNECT_LOCAL_ONLY],
-      ['POST', '/api/runtimes/claude-code/credential/check', CONNECT_LOCAL_ONLY],
+      ['POST', '/api/runtimes/claude-code/credential/checks', CONNECT_LOCAL_ONLY],
       ['POST', '/api/runtimes/codex/login', CONNECT_LOCAL_ONLY],
       ['GET', '/api/runtimes/opencode/provider', CONNECT_LOCAL_ONLY],
       ['POST', '/api/runtimes/opencode/provider/credential', CONNECT_LOCAL_ONLY],
-      ['POST', '/api/runtimes/opencode/provider/credential/check', CONNECT_LOCAL_ONLY],
+      ['POST', '/api/runtimes/opencode/provider/credential/checks', CONNECT_LOCAL_ONLY],
       ['POST', '/api/runtimes/opencode/openrouter/key', CONNECT_LOCAL_ONLY],
       ['POST', '/api/runtimes/opencode/openrouter/oauth-flows', CONNECT_LOCAL_ONLY],
       ['GET', '/api/runtimes/opencode/openrouter/oauth/status', CONNECT_LOCAL_ONLY],
@@ -1285,9 +1286,8 @@ describe('contract: the same groups with login on', () => {
       expect: { status: 403, schema: PERSON_ONLY_HERE },
     });
     await check(server, {
-      path: '/api/runtimes/doe/inference',
+      ...EMPTY_DOE_SETUP,
       headers: cookie,
-      expect: { status: 200, body: { inference: null, hasKey: false, autoProtocol: null } },
     });
     await check(server, {
       method: 'PUT',

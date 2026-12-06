@@ -1,5 +1,5 @@
 {
-  "$comment": "The side map (spec computer-side-starts-alone §1.1, §4 and §6, DOR-5158). Every folder and root file under apps/server/src/services/ is on exactly one side: computer (runs turns), space (an agent's identity, rules, conversations and schedules), kernel (both sides use it; no space data, no turn) or frontDoor (sign-in, remote access, cloud link, usage, hub serving, reporters). The longest path that matches wins, so session/chat-messages is space inside a computer-side session. A new folder picks its side here in the pull request that adds it; computer-wall.js fails a file this map does not place. Every table @dorkos/db exports is on exactly one of the two table lists, by its Drizzle export name (the SQL name in camel case); computer-wall-lint.test.ts fails a name that does not resolve. The turn-port rule keeps its own side list.",
+  "$comment": "The side map (spec computer-side-starts-alone §1.1, §4 and §6, DOR-5158). Every folder and root file under apps/server/src/services/ is on exactly one side: computer (runs turns), space (an agent's identity, rules, conversations and schedules), kernel (both sides use it; no space data, no turn) or frontDoor (sign-in, remote access, cloud link, usage, hub serving, reporters). The longest path that matches wins, so session/reads is space inside a computer-side session. A new folder picks its side here in the pull request that adds it; computer-wall.js fails a file this map does not place. Every table @dorkos/db exports is on exactly one of the two table lists, by its Drizzle export name (the SQL name in camel case); computer-wall-lint.test.ts fails a name that does not resolve. The turn-port rule keeps its own side list.",
   "sides": {
     "computer": [
       "browser",
@@ -30,11 +30,10 @@
       "core/upload-handler.ts"
     ],
     "space": [
-      "activity",
-      "audit",
       "canvas",
       "communities",
       "connectors",
+      "conversations",
       "core-extensions",
       "decisions",
       "extensions",
@@ -48,6 +47,7 @@
       "mesh",
       "notifications",
       "projects",
+      "record",
       "relay",
       "rooms",
       "runs",
@@ -60,9 +60,6 @@
       "tools-port",
       "work-graph",
       "work-queue",
-      "session/chat-messages",
-      "session/claims",
-      "session/private-messages",
       "session/reads",
       "core/agent-created-hook.ts",
       "core/agent-creator.ts",
@@ -92,7 +89,7 @@
     ],
     "kernel": [
       "health",
-      "observability",
+      "telemetry",
       "core/agent-tool-kit",
       "core/child-bundle",
       "core/codex-rollouts",
@@ -101,7 +98,6 @@
       "core/config-manager.ts",
       "core/config-migrations",
       "core/doc-frame-shim",
-      "core/error-reporter.ts",
       "core/event-fan-out.ts",
       "core/lifecycle",
       "core/openapi",
@@ -113,17 +109,16 @@
       "core/room-worktree-name",
       "core/server-role",
       "core/skills-ledger",
-      "core/telemetry",
-      "core/telemetry-first-run.ts",
       "core/tool-names",
       "core/untrusted-text"
     ],
     "frontDoor": [
-      "core/ai-metadata-reporter.ts",
+      "telemetry/reporters/ai-metadata-reporter.ts",
+      "telemetry/reporters/feedback-reporter.ts",
+      "telemetry/reporters/heartbeat-reporter.ts",
+      "telemetry/reporters/usage-reporter.ts",
       "core/auth",
       "core/cloud",
-      "core/feedback-reporter.ts",
-      "core/heartbeat-reporter.ts",
       "core/hub",
       "core/hub-relay",
       "core/lan-access",
@@ -135,8 +130,7 @@
       "core/sign-in-landing",
       "core/tunnel-manager.ts",
       "core/update-checker.ts",
-      "core/usage",
-      "core/usage-reporter.ts"
+      "core/usage"
     ]
   },
   "tables": {
@@ -148,7 +142,10 @@
       "browserProfiles",
       "chatLinks",
       "codexThreads",
+      "extensionStartReceipts",
+      "opencodeCommandInputs",
       "opencodeSessions",
+      "preparedChatStarts",
       "sessionBirthAllocations",
       "sessionContext",
       "sessionEvents",
@@ -199,6 +196,7 @@
       "communityOutbox",
       "communityRoomMirrors",
       "connectionAccessLevels",
+      "connectionAgentAllowances",
       "connectionGrantChanges",
       "connectionGrantExclusions",
       "connectionLevelFollows",
@@ -235,6 +233,7 @@
       "extensionConnectionApprovals",
       "extensionDecisions",
       "extensionPersonRecords",
+      "extensionStartIntents",
       "handleTombstones",
       "heartbeatBeats",
       "heartbeatOutbox",
@@ -253,6 +252,7 @@
       "pulseSchedules",
       "pushSubscriptions",
       "readCursors",
+      "relayBindingSessionMap",
       "relayDeliveryReceipts",
       "relayIndex",
       "relayReceiptObserverOwner",

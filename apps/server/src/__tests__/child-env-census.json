@@ -98,6 +98,16 @@
         "spawn env: env | env = buildSidecarSpawnEnv( plan, password, providerEnv, grant, this.sessionEnvironment.plugin() )"
       ]
     },
+    "apps/server/src/services/runtimes/opencode/sidecar-owner/anchor-entry.ts": {
+      "kind": "forwarded",
+      "reason": "The POSIX owner reads its own group with a fixed locale and forwards the OpenCode manager's projected environment only to the native sidecar.",
+      "starts": ["promisify(execFile) env: { LC_ALL: 'C' }", "spawn env: value.env"]
+    },
+    "apps/server/src/services/runtimes/opencode/sidecar-owner/posix-sidecar.ts": {
+      "kind": "owned",
+      "reason": "The POSIX owner inherits no environment. The packaged Electron helper gets only the marker to run as Node.",
+      "starts": ["fork env: process.versions.electron ? { ELECTRON_RUN_AS_NODE: '1' } : {}"]
+    },
     "apps/server/src/services/terminal/terminal-manager.ts": {
       "kind": "forwarded",
       "reason": "node-pty's spawn, given buildTerminalEnv(): childEnvironment('project-work').",

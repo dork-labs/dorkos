@@ -20,6 +20,8 @@ guard=${GUARD:-$repo_root/.claude/hooks/pr-create-guard.mjs}
 
 payload_dir=$(mktemp -d -t pr-create-guard-payload.XXXXXX)
 export PR_CREATE_GUARD_FIXTURE_PAYLOAD=$payload_dir/payload.json
+# The payload's cwd, so a written path and a run path resolve against a known folder.
+export PR_CREATE_GUARD_FIXTURE_CWD=/work/repo
 trap 'rm -rf "$payload_dir"' EXIT
 
 pass=0
@@ -44,6 +46,7 @@ verdict() {
         process.env.PR_CREATE_GUARD_FIXTURE_PAYLOAD,
         JSON.stringify({
           tool_name: "Bash",
+          cwd: process.env.PR_CREATE_GUARD_FIXTURE_CWD,
           tool_input: { command: process.env.PR_CREATE_GUARD_FIXTURE_COMMAND },
         })
       );
@@ -177,6 +180,26 @@ case_check 'a script written by a heredoc and run on the same line' block \
   $'cat > /tmp/p.sh <<\'EOF\'\ngh pr create --title x\nEOF\nbash /tmp/p.sh'
 case_check 'a script written by echo and run on the same line' block \
   "echo 'gh pr create --title x' >/tmp/p.sh; sh /tmp/p.sh"
+# Paths are compared after resolving each against the tracked folder (payload cwd plus
+# every `cd` before it), so a different spelling of the same file is still caught.
+case_check 'a heredoc script run after cd into its folder' block \
+  $'cat > /tmp/p.sh <<\'EOF\'\ngh pr create --title x\nEOF\ncd /tmp && bash p.sh'
+case_check 'a script written by echo, then cd and run by name' block \
+  "echo 'gh pr create --title x' > /tmp/p.sh && cd /tmp && bash p.sh"
+case_check 'a script written by name after cd, then run by absolute path' block \
+  "cd /tmp && echo 'gh pr create --title x' > p.sh && bash /tmp/p.sh"
+case_check 'a script written under the payload cwd, then run by name' block \
+  "echo 'gh pr create --title x' > /work/repo/p.sh && bash p.sh"
+case_check 'a script written by tee, then cd and sh by name' block \
+  "echo 'gh pr create --title x' | tee /tmp/p.sh && cd /tmp && sh p.sh"
+case_check 'a script written, then run after a cd the guard cannot resolve' block \
+  "echo 'gh pr create --title x' > /tmp/p.sh && cd \$D && bash p.sh"
+case_check 'a script written, then run through ../ from another folder' block \
+  "echo 'gh pr create --title x' > /tmp/p.sh && cd /tmp/sub && bash ../p.sh"
+case_check 'a heredoc written to a notes file, another script run after cd stays allowed' allow \
+  $'cat > /tmp/p.md <<\'EOF\'\ngh pr create --title x\nEOF\ncd /other && bash p.sh'
+case_check 'a script written in one folder, the same name run in another stays allowed' allow \
+  $'cat > /tmp/p.sh <<\'EOF\'\ngh pr create --title x\nEOF\ncd /other && bash p.sh'
 case_check 'sh -lc runs its argument' block "sh -lc 'gh pr create --title x'"
 case_check 'eval runs its argument' block "eval 'gh pr create --title x'"
 # shellcheck disable=SC2016 # the $( ) is text for the guard to read

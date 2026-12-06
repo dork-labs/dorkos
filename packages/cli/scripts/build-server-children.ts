@@ -1,0 +1,46 @@
+import path from 'node:path';
+import { build, type Message, type Plugin } from 'esbuild';
+import { copyGuestPluginArchive } from '../../../apps/server/src/services/computers/backend/guest-plugin-archive.js';
+
+/**
+ * Bundle the small forked children alongside the CLI server.
+ *
+ * @param root - The repo's root.
+ * @param out - The CLI build's output folder.
+ * @param plugin - Resolves DorkOS packages to source.
+ * @param assertNoWarnings - Fails the build on a warning it doesn't expect.
+ */
+export async function buildServerChildren(
+  root: string,
+  out: string,
+  plugin: Plugin,
+  assertNoWarnings: (label: string, warnings: Message[]) => Promise<void>
+): Promise<void> {
+  const guardChildBundle = await build({
+    entryPoints: [
+      path.join(root, 'apps/server/src/services/runtimes/claude-code/shell-guard/guard-child.ts'),
+    ],
+    bundle: true,
+    platform: 'node',
+    target: 'node22.22',
+    format: 'cjs',
+    outfile: path.join(out, 'server/shell-guard-child.cjs'),
+    plugins: [plugin],
+  });
+  await assertNoWarnings('shell guard child', guardChildBundle.warnings);
+
+  const owner = await build({
+    entryPoints: [
+      path.join(root, 'apps/server/src/services/runtimes/opencode/sidecar-owner/anchor-entry.ts'),
+    ],
+    bundle: true,
+    platform: 'node',
+    target: 'node22.22',
+    format: 'cjs',
+    outfile: path.join(out, 'server/opencode-sidecar-owner.cjs'),
+  });
+  await assertNoWarnings('OpenCode sidecar owner', owner.warnings);
+
+  // The npm package built on Linux must also work on an Apple Silicon Mac.
+  await copyGuestPluginArchive(root, path.join(out, 'server'));
+}

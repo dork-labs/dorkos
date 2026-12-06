@@ -6,10 +6,14 @@ import { shutdownSessionPumps } from '../services/runtimes/claude-code/sessions/
 import { logger } from '../lib/logger.js';
 import { shutdownComputers } from './computers.js';
 
+/** Why the app is draining a runtime's owned work. */
+export type ShutdownReason = 'authority' | 'shutdown';
+
 /** Preserve host shutdown order, while also retaining and stopping the computer disk. */
 export async function shutdownRuntimes(
   creditsRelay: CreditsRelay | null,
-  reason: 'authority' | 'shutdown' = 'shutdown'
+  reason: ShutdownReason = 'shutdown',
+  onOpenCodeStopped?: () => void
 ): Promise<void> {
   try {
     await shutdownComputers();
@@ -17,7 +21,12 @@ export async function shutdownRuntimes(
     // Later index.ts cleanup still owns remote commands, observers and server authority.
     logger.warn('[Computer] shutdown stop unconfirmed', { reason: 'shutdown', code: 'stop-threw' });
   }
-  await openCodeServerManager.shutdown();
+  try {
+    await openCodeServerManager.shutdown();
+    onOpenCodeStopped?.();
+  } catch {
+    logger.warn('[OpenCode] sidecar shutdown could not be confirmed');
+  }
   await codexAppServerPool.shutdown(reason);
   await creditsRelay?.close();
   await shutdownSessionPumps();

@@ -88,11 +88,15 @@ const ALLOWED: Record<string, { count: number; why: string }> = {
     count: 1,
     why: 'an unbound seat draft must have no recorded agent even inside a registered agent folder',
   },
+  'services/core/runtime-seam/session-metadata-columns.ts': {
+    count: 2,
+    why: 'the model update atomically matches the same row’s recorded agent binding, including NULL, against its earlier snapshot',
+  },
   'services/rooms/handoff/outbox/report-outbox-store.ts': {
     count: 1,
     why: 'a presence test: a report with no runtime and no agent is skipped',
   },
-  'services/rooms/reseat/failed-seat-candidate.ts': {
+  'startup/accounts/room-failed-seat-candidate.ts': {
     count: 1,
     why: 'only skips automatic reseat recovery for a NULL chat; never widens',
   },
@@ -224,7 +228,7 @@ describe('the chat agent census', () => {
   it('chat_read names the chat’s agent through session-agent', () => {
     const code = codeOnly(
       fs.readFileSync(
-        path.join(SRC, 'services/session/chat-messages/chat-message-wiring.ts'),
+        path.join(SRC, 'services/conversations/chat-messages/chat-message-wiring.ts'),
         'utf8'
       )
     );

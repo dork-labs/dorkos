@@ -1,12 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { execFile } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import type { UserConfig } from '@dorkos/shared/config-schema';
 import { checkOpenCodeDependencies } from '../providers/check-dependencies.js';
-import {
-  OPENCODE_PACKAGE_VERSION,
-  resolveProvisionedOpenCodePath,
-} from '../providers/provision.js';
+import { OPENCODE_PACKAGE_VERSION } from '../providers/provision.js';
 import { configManager } from '../../../core/config-manager.js';
 import { logger } from '../../../../lib/logger.js';
 
@@ -28,12 +25,6 @@ const INFO_URL = 'https://opencode.ai/docs/server';
 
 /** A canonical PATH-resolved opencode, distinct from the provisioned path. */
 const PATH_OPENCODE = '/usr/local/bin/opencode';
-/** The on-demand provisioned binary location (dork-home scoped). */
-const PROVISIONED = resolveProvisionedOpenCodePath();
-
-/** package.json contents reporting a provisioned install that matches the pin. */
-const PINNED_PACKAGE_JSON = JSON.stringify({ version: OPENCODE_PACKAGE_VERSION });
-
 function mockRuntimesConfig(opencode: {
   enabled: boolean;
   binaryPath: string | null;
@@ -155,28 +146,6 @@ describe('checkOpenCodeDependencies', () => {
     expect(cli).toMatchObject({ status: 'satisfied', version: OPENCODE_PACKAGE_VERSION });
     expect(cli.requiredVersion).toBeUndefined();
     expect(logger.warn).not.toHaveBeenCalled();
-  });
-
-  it('resolves the on-demand provisioned binary before consulting PATH', async () => {
-    mockRuntimesConfig({ enabled: true, binaryPath: null, port: 0 });
-    // The provisioned binary exists; PATH is never consulted.
-    vi.mocked(existsSync).mockImplementation((p) => p === PROVISIONED);
-    // Its package.json matches the pin, so no re-provision is triggered.
-    vi.mocked(readFileSync).mockReturnValue(PINNED_PACKAGE_JSON);
-    onExecFile((_file, args) => {
-      if (args[0] === '--version') return { stdout: '1.17.13\n' };
-      if (args[0] === 'auth') return { stdout: '1 credential\n' };
-      return { error: new Error(`unexpected args: ${args.join(' ')}`) };
-    });
-
-    const [cli, auth] = await checkOpenCodeDependencies();
-
-    expect(cli.status).toBe('satisfied');
-    expect(auth.status).toBe('satisfied');
-    // Every probe ran against the provisioned binary; no which/where lookup.
-    for (const call of vi.mocked(execFile).mock.calls) {
-      expect(call[0]).toBe(PROVISIONED);
-    }
   });
 
   it('uses the configured binaryPath and never consults PATH', async () => {

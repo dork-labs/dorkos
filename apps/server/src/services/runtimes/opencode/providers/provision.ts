@@ -22,6 +22,10 @@ import {
   createNpmProvisioner,
   readInstalledPackageVersion,
 } from '../../shared/program/provision-npm.js';
+import {
+  resolveWindowsManagedOpenCode,
+  windowsManagedOpenCodePath,
+} from './windows-managed-executable.js';
 
 /**
  * `opencode-ai` version to install — pinned to match the `@opencode-ai/sdk`
@@ -37,13 +41,14 @@ export function resolveOpenCodeProvisionDir(): string {
 }
 
 /**
- * Absolute path to the provisioned `opencode` binary (the npm-created bin shim
- * under the scoped install), existence-agnostic — the shared resolver verifies
- * it exists.
+ * The expected executable path of the managed install. Windows launches
+ * the package's native executable. Other hosts use npm's bin shim.
  */
 export function resolveProvisionedOpenCodePath(): string {
-  const bin = process.platform === 'win32' ? 'opencode.cmd' : 'opencode';
-  return path.join(resolveOpenCodeProvisionDir(), 'node_modules', '.bin', bin);
+  const dir = resolveOpenCodeProvisionDir();
+  return process.platform === 'win32'
+    ? windowsManagedOpenCodePath(dir)
+    : path.join(dir, 'node_modules', '.bin', 'opencode');
 }
 
 /**
@@ -68,11 +73,18 @@ export function resolveProvisionedOpenCodePackageJsonPath(): string {
  * next candidate (`PATH`) exactly as a missing binary always has. Never throws.
  */
 export async function ensureProvisionedOpenCodeVersion(): Promise<string | null> {
-  const binaryPath = resolveProvisionedOpenCodePath();
-  if (!existsSync(binaryPath)) return null;
+  // Keep the existing install marker for drift repair even when the Windows
+  // package's native executable is yet to be checked.
+  const marker =
+    process.platform === 'win32'
+      ? path.join(resolveOpenCodeProvisionDir(), 'node_modules', '.bin', 'opencode.cmd')
+      : resolveProvisionedOpenCodePath();
+  if (!existsSync(marker)) return null;
 
   const installed = readInstalledPackageVersion(resolveProvisionedOpenCodePackageJsonPath());
-  if (installed === OPENCODE_PACKAGE_VERSION) return binaryPath;
+  if (installed === OPENCODE_PACKAGE_VERSION) {
+    return process.platform === 'win32' ? installedOpenCodeBinary() : marker;
+  }
 
   logger.info(
     installed
@@ -81,6 +93,18 @@ export async function ensureProvisionedOpenCodeVersion(): Promise<string | null>
   );
   const result = await provisionOpenCode();
   return result.ok ? (result.binaryPath ?? null) : null;
+}
+
+function installedOpenCodeBinary(): string | null {
+  if (process.platform === 'win32') {
+    return resolveWindowsManagedOpenCode(
+      resolveOpenCodeProvisionDir(),
+      OPENCODE_PACKAGE_VERSION,
+      process.arch
+    );
+  }
+  const binary = resolveProvisionedOpenCodePath();
+  return existsSync(binary) ? binary : null;
 }
 
 /**
@@ -95,8 +119,5 @@ export const provisionOpenCode = createNpmProvisioner({
   logTag: '[OpenCode]',
   dir: resolveOpenCodeProvisionDir,
   spec: () => `opencode-ai@${OPENCODE_PACKAGE_VERSION}`,
-  installedBinary: () => {
-    const binaryPath = resolveProvisionedOpenCodePath();
-    return existsSync(binaryPath) ? binaryPath : null;
-  },
+  installedBinary: installedOpenCodeBinary,
 });

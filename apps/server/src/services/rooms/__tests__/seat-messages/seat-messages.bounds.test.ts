@@ -29,7 +29,7 @@ import { expect, it, vi } from 'vitest';
 import {
   ChatMessageStore,
   type NewChatMessage,
-} from '../../../session/chat-messages/chat-message-store.js';
+} from '../../../conversations/chat-messages/chat-message-store.js';
 import { agentKey } from '../../room-claims.js';
 import type { SeatMessageLimits } from '../../handoff/seat-message-types.js';
 import { SEAT_MESSAGE_GLOBAL_MAX, SEAT_MESSAGE_PENDING_MAX } from '../../handoff/seat-messages.js';
@@ -146,7 +146,7 @@ it('M9: the inbox boot wires through setRoomSeatRoutes runs at the real bounds',
   expect(SEAT_MESSAGE_GLOBAL_MAX).toBe(1_000);
   // Production factories pass no limits; the shrunken tests must not leak into them.
   const { setRoomSeatRoutes, setRoomSeatReports, wireRoomSeatMessageLifetime } =
-    await import('../../../session/chat-messages/chat-message-current.js');
+    await import('../../../conversations/chat-messages/chat-message-current.js');
   setRoomSeatRoutes(harness.service);
   const lifetime = wireRoomSeatMessageLifetime(receipts, () => undefined);
   try {
@@ -181,9 +181,9 @@ it('M9: no production source can hand an inbox smaller bounds', () => {
   // The one forwarding factory, and the two production calls that pass it no limits. The boot
   // wrapper in chat-message-current also drops any third argument, so nothing can thread one.
   expect(callers).toEqual([
+    'services/conversations/chat-messages/chat-message-current.ts: createSeatMessages(store, emit)',
+    'services/conversations/chat-messages/chat-message-current.ts: seatMessageFactory?.(store, emit)',
     'services/rooms/room-service.ts: new RoomSeatMessages(this.parts.core, this.parts.publisher, store, emit, limits)',
-    'services/session/chat-messages/chat-message-current.ts: createSeatMessages(store, emit)',
-    'services/session/chat-messages/chat-message-current.ts: seatMessageFactory?.(store, emit)',
   ]);
   // Only the inbox and its types name the bounds: no config schema, route, env or tool does.
   expect(
@@ -275,7 +275,7 @@ it('M4: the actual Full turn record retains level while raise and destructive ga
         }),
         turnLevel: lastTurnLevelOf,
         strangerTurn: (session, agentPath) => marksOf(session, agentPath).outsider === true,
-        plainWifiOpen: () => false,
+        plainNetworkOpen: () => false,
         chosenFull: () => true,
       }
     );
@@ -378,7 +378,7 @@ it.each(['rooms-first', 'receipts-first'] as const)(
   'M9: %s startup settles interrupted private rows before any new send',
   async (order) => {
     const { wireRoomSeatMessageLifetime, setRoomSeatMessageFactory } =
-      await import('../../../session/chat-messages/chat-message-current.js');
+      await import('../../../conversations/chat-messages/chat-message-current.js');
     setRoomSeatMessageFactory(undefined);
     receipts.insert({
       id: 'boot-pending',
@@ -426,7 +426,7 @@ it('M9: production messaging cleanup settles live receipts while the database is
   vi.useFakeTimers();
   const { stopAgentMessageServices } = await import('../../../../startup/stop-agent-messages.js');
   const { setChatMessageService } =
-    await import('../../../session/chat-messages/chat-message-current.js');
+    await import('../../../conversations/chat-messages/chat-message-current.js');
   const triggers = (harness.service as unknown as { triggers: { claimed: Map<string, unknown> } })
     .triggers;
   seatClaims(triggers).set(agentKey(roomId, bo), {

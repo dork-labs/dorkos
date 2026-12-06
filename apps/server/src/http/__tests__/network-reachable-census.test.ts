@@ -5,8 +5,8 @@
  *
  * The set is pinned: adding one is Security's call. And one of them,
  * `PATCH /api/agents/:agentId/permissions`, is network-reachable only to LOWER an
- * agent's power: from the network any raise is refused with `not_from_wifi`
- * (`wifi-raise-guard.ts`, DOR-3037). These rows fail if that guard is ever
+ * agent's power: from the network any raise is refused with `not_from_network`
+ * (`network-raise-guard.ts`, DOR-3037). These rows fail if that guard is ever
  * dropped from the route, in its code or in what it answers.
  *
  * @vitest-environment node
@@ -23,7 +23,7 @@ import { HAND_ROUTE_ALLOWLIST } from '../hand-routes/allowlist.js';
 import { createPermissionsRoutes } from '../../routes/permissions.js';
 import { honoGroupListener } from './hono-group-listener.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
-import { WIFI_RAISE_REFUSAL } from '../../services/core/auth/sessions/wifi-raise-guard.js';
+import { NETWORK_RAISE_REFUSAL } from '../../services/core/auth/sessions/network-raise-guard.js';
 import {
   TWO_AGENTS,
   createPermissionWorld,
@@ -53,7 +53,7 @@ const PERMISSIONS_ROUTES = path.join(HERE, '..', '..', 'routes', 'permissions.ts
 const target = swappableServer();
 
 /** The real permission routes on Full power, reached from the network on `x-test-via`. */
-function wifiApp() {
+function networkApp() {
   const world = createPermissionWorld({ preset: 'full', agents: TWO_AGENTS });
   const built = honoGroupListener(
     {
@@ -65,7 +65,7 @@ function wifiApp() {
     },
     {
       before: async (c, next) => {
-        markIngress(c.env.incoming, 'wifi');
+        markIngress(c.env.incoming, 'lan');
         c.set('user', { userId: 'owner', credential: 'cookie' });
         await next();
       },
@@ -84,7 +84,7 @@ describe('network-reachable hand routes', () => {
         // The four agent routes (this census's own ruling).
         'PATCH /api/agents/:agentId/permissions',
         'PATCH /api/agents/current',
-        'POST /api/agents/resolve',
+        'POST /api/agents/lookups',
         'POST /api/mesh/agents/:id/heartbeat',
         // The seven scheduled-task writes (the same ruling, #4450).
         'DELETE /api/tasks/:id',
@@ -109,18 +109,20 @@ describe('network-reachable hand routes', () => {
     expect(start, 'the route is still a hand route in routes/permissions.ts').toBeGreaterThan(-1);
     const handler = source.slice(start, source.indexOf('router.', start + 10));
     expect(handler).toContain('agentPatchRaises(');
-    expect(handler).toContain('fromWifi(c) && raises');
-    expect(handler).toContain("problem(c, 'not_from_wifi', { detail: wifiRaiseRefusal().error })");
+    expect(handler).toContain('fromNetwork(c) && raises');
+    expect(handler).toContain(
+      "problem(c, 'not_from_network', { detail: networkRaiseRefusal().error })"
+    );
   });
 
-  it('refuse a raise from the network with not_from_wifi, and take a lowering', async () => {
-    const app = wifiApp();
+  it('refuse a raise from the network with not_from_network, and take a lowering', async () => {
+    const app = networkApp();
     const path = '/api/agents/agent-test/permissions';
     const raise = await request(app)
       .patch(path)
       .send({ filesAndCommands: 'autonomy', surface: 'agent-page' });
     expect(raise.status).toBe(403);
-    expect(raise.body).toMatchObject({ code: 'not_from_wifi', detail: WIFI_RAISE_REFUSAL });
+    expect(raise.body).toMatchObject({ code: 'not_from_network', detail: NETWORK_RAISE_REFUSAL });
 
     const lower = await request(app)
       .patch(path)
@@ -144,11 +146,11 @@ describe('a held device on a network-reachable document review route', () => {
           id,
           token: `token-${id}`,
           userId: 'user_owner',
-          route: 'wifi',
+          route: 'lan',
           expiresAt: new Date(now.getTime() + 60 * 60 * 1000),
           updatedAt: now,
           lastActiveAt: now,
-          wifiAgentTurnsAt: id === 'phone' ? now : null,
+          networkAgentTurnsAt: id === 'phone' ? now : null,
         })
         .run();
     }
@@ -162,12 +164,12 @@ describe('a held device on a network-reachable document review route', () => {
         { path: '/api/canvas/docs', routes: createCanvasDocWorkReviewRoutes(source) },
         {
           before: async (c, next) => {
-            markIngress(c.env.incoming, 'wifi');
+            markIngress(c.env.incoming, 'lan');
             c.set('user', {
               userId: 'user_owner',
               credential: 'cookie',
               sessionId: device,
-              route: 'wifi',
+              route: 'lan',
             });
             await next();
           },

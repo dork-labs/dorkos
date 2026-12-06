@@ -384,8 +384,12 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
   ...(
     [
       ['POST', '/api/desktop/sign-in', "The desktop app's sign-in, which sets the cookie."],
-      ['POST', '/api/wifi-sign-in/start', 'Signing in from your network, before the session gate.'],
-      ['POST', '/api/wifi-sign-in/finish', 'Sets the cookie of a sign-in from your network.'],
+      [
+        'POST',
+        '/api/network-sign-in/start',
+        'Signing in from your network, before the session gate.',
+      ],
+      ['POST', '/api/network-sign-in/finish', 'Sets the cookie of a sign-in from your network.'],
       [
         'POST',
         '/api/owner-sign-in/passkey/options',
@@ -560,7 +564,7 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     method: 'PATCH',
     path: '/api/agents/:agentId/permissions',
     category: 'network-reachable',
-    reason: 'network-reachable to lower only, wifi-raise-guard; waits for A5, DOR-5267',
+    reason: 'network-reachable to lower only, network-raise-guard; waits for A5, DOR-5267',
   },
   {
     method: 'POST',
@@ -570,7 +574,7 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
   },
   {
     method: 'POST',
-    path: '/api/agents/resolve',
+    path: '/api/agents/lookups',
     category: 'network-reachable',
     reason: 'network-reachable by design, waits for A5 (API-key audience), DOR-5267',
   },

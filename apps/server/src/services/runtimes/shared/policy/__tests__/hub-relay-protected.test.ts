@@ -117,8 +117,14 @@ describe('hub-relay/ is person-only, like session-relay/', () => {
   });
 
   // Claude Code's own shell hook, as a launch sets it up: its guard checks the whole protected
-  // list now, as OpenCode's and Doe's do (DOR-5469, Security M9; DOR-3819).
-  it.each(LEVELS)('is refused to Claude Code’s shell at %s', async (permissionMode) => {
+  // list now, as OpenCode's and Doe's do (DOR-5469, Security M9; DOR-3819). `session-relay/`,
+  // the folder this one is modelled on, gets the same row.
+  it.each(
+    LEVELS.flatMap((mode) => [
+      [mode, 'hub-relay/computers.json'] as const,
+      [mode, 'session-relay/pin.json'] as const,
+    ])
+  )('is refused to Claude Code’s shell at %s, for %s', async (permissionMode, file) => {
     vi.stubEnv('DORK_HOME', data);
     vi.stubEnv('HOME', path.join(root, 'home'));
     vi.stubEnv('CLAUDE_CONFIG_DIR', path.join(root, 'account'));
@@ -132,7 +138,7 @@ describe('hub-relay/ is person-only, like session-relay/', () => {
     const input = {
       hook_event_name: 'PreToolUse',
       tool_name: 'Bash',
-      tool_input: { command: `echo x > ${data}/hub-relay/computers.json` },
+      tool_input: { command: `echo x > ${data}/${file}` },
       tool_use_id: 'toolu_hub_relay',
       cwd: desk,
     } as unknown as HookInput;
@@ -140,8 +146,12 @@ describe('hub-relay/ is person-only, like session-relay/', () => {
     expect(answer).toMatchObject({ hookSpecificOutput: { permissionDecision: 'deny' } });
   });
 
-  it.each(LEVELS)('is read-only in Codex’s profile at %s', (permissionMode) => {
-    const config = codexProtectedConfig(desk, { roots: roots(), writable: [] }, { permissionMode });
+  it.each(LEVELS)('is read-only in Codex’s profile at %s', async (permissionMode) => {
+    const config = await codexProtectedConfig(
+      desk,
+      { roots: roots(), writable: [] },
+      { permissionMode }
+    );
     const profiles = config.permissions as Record<string, { filesystem: Record<string, string> }>;
     const files = profiles[codexPermissionProfile({ permissionMode })]!.filesystem;
     expect(files[path.join(data, 'hub-relay')]).toBe('read');

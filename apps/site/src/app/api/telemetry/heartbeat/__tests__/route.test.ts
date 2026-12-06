@@ -95,6 +95,21 @@ describe('POST /api/telemetry/heartbeat', () => {
       const res = await POST(makeRequest({ ...VALID_HEARTBEAT, instanceId: 'nope' }));
       expect(res.status).toBe(400);
     });
+
+    it('rejects an unknown key with 400, rather than dropping it and storing the rest', async () => {
+      const res = await POST(makeRequest({ ...VALID_HEARTBEAT, plan: 'team' }));
+      expect(res.status).toBe(400);
+      expect(db.insert).not.toHaveBeenCalled();
+    });
+
+    it('rejects a content key, even one nested in counts, with 400', async () => {
+      const topLevel = await POST(makeRequest({ ...VALID_HEARTBEAT, cwd: '/Users/sam/acme' }));
+      const nested = await POST(
+        makeRequest({ ...VALID_HEARTBEAT, counts: { ...VALID_HEARTBEAT.counts, agentName: 'ops' } })
+      );
+      expect([topLevel.status, nested.status]).toEqual([400, 400]);
+      expect(db.insert).not.toHaveBeenCalled();
+    });
   });
 
   describe('upsert persistence (bounded, last-seen)', () => {

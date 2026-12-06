@@ -15,6 +15,7 @@ import type { SDKMessage, Options } from '@anthropic-ai/claude-agent-sdk';
 vi.mock('@anthropic-ai/claude-agent-sdk', () => ({ query: vi.fn() }));
 import type { ClaudeCodeRuntime } from '../claude-code-runtime.js';
 import type { Db } from '@dorkos/db';
+import { reseatSettings } from '../../../session/fleet/carry-over-power.js';
 
 interface Paths {
   scratch: string;
@@ -87,19 +88,20 @@ async function boot(p: Paths, ids: Ids, options: BootOptions = {}) {
   const { setRoomService } = await import('../../../rooms/index.js');
   const { roomsDomain } = await import('../../../rooms/room-capabilities.js');
   const { RoomSeatMover } = await import('../../../rooms/reseat/seat-mover.js');
-  const { failedSeatCandidate } = await import('../../../rooms/reseat/failed-seat-candidate.js');
+  const { failedSeatCandidate } =
+    await import('../../../../startup/accounts/room-failed-seat-candidate.js');
   const { SessionEventStore } = await import('../../../session/session-event-store.js');
   const { setSessionEventStore, disposeProjector } =
     await import('../../../session/session-state-projector.js');
   const { setRoomSeatReports, disposeRoomSeatMessages } =
-    await import('../../../session/chat-messages/chat-message-current.js');
+    await import('../../../conversations/chat-messages/chat-message-current.js');
   const { claudeTranscriptPath } = await import('../sessions/project-slug.js');
   const { HandoffTerminalSource } =
     await import('../../../rooms/handoff/handoff-terminal-source.js');
   const { HandoffTerminalNotices } =
     await import('../../../rooms/handoff/handoff-terminal-notices.js');
   const { PrivateSessionMessageAcceptanceService } =
-    await import('../../../session/private-messages/acceptance.js');
+    await import('../../../conversations/private-messages/acceptance.js');
   const { MessageQueueStore } = await import('../../../session/message-queue-store.js');
   const { initPermissionGate, resetPermissionGate } =
     await import('../../../core/capabilities/permission-enforcement.js');
@@ -154,10 +156,7 @@ async function boot(p: Paths, ids: Ids, options: BootOptions = {}) {
   runtimeRegistry.register(runtime);
   runtime.setSessionSettings(runtimeRegistry);
   // The production runner, starting its turns through the turn port's room launch (T10a).
-  const productionRunner = directRoomRunner({
-    waitMs: () => 10000,
-    ceilingMs: () => 15000,
-  });
+  const productionRunner = directRoomRunner({ waitMs: () => 10000, ceilingMs: () => 15000 });
   const runner = Object.assign(productionRunner, { turns: [], interrupted: [] }, roomVoice());
   const h = createRoomHarness({
     db: database,
@@ -189,6 +188,7 @@ async function boot(p: Paths, ids: Ids, options: BootOptions = {}) {
   const notices = new HandoffTerminalNotices(h.store.handoffOutbox, terminalSource, acceptance);
   h.service.handoffs.initializeDurable(() => notices.flush());
   const mover: InstanceType<typeof RoomSeatMover> = new RoomSeatMover({
+    reseatSettings,
     recoveryCandidate: async (seat) => {
       options.onCandidate?.();
       if (options.candidateThrows) throw new Error('fixture fault between claim and move');

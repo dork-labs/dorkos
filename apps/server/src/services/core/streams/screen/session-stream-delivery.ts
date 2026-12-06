@@ -22,9 +22,12 @@ import {
   UNOWNED_STREAM_GENERATION,
 } from '@dorkos/shared/session-stream';
 import type { SessionEvent } from '@dorkos/shared/session-stream';
-import { newestHistoryWindow } from '../../../session/chat-messages/screen/history-window.js';
+import { newestHistoryWindow } from '../../../conversations/chat-messages/screen/history-window.js';
 import { filterKickoffHistory } from '@dorkos/shared/kickoff';
-import { stampEvent, stampHistory } from '../../../session/chat-messages/chat-message-stamps.js';
+import {
+  stampEvent,
+  stampHistory,
+} from '../../../conversations/chat-messages/chat-message-stamps.js';
 import type { DurableStreamSink } from '../durable-stream-sink.js';
 import type { DocScopeNotifications } from '../../../canvas/doc-channel/streams/registry.js';
 import { attachDocumentStream, serializedStreamSink } from './document-stream-delivery.js';

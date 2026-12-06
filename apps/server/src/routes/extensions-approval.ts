@@ -40,10 +40,10 @@ import {
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../http/request-facts.js';
-import type { ActivityService } from '../services/activity/activity-service.js';
+import type { ActivityService } from '../services/record/activity/activity-service.js';
 import { logger } from '../lib/logger.js';
 import { configManager } from '../services/core/config-manager.js';
-import { readActivityActor } from '../services/activity/activity-actor.js';
+import { readActivityActor } from '../services/record/activity/activity-actor.js';
 import { broadcastExtensionReloaded } from './extensions.js';
 import { refusedNotAPerson } from './extensions-person-bar.js';
 import { APPROVAL_BAR } from '../services/extensions/http-capabilities/extension-door-words.js';

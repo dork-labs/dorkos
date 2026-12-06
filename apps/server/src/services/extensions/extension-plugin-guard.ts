@@ -27,6 +27,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import type { Plugin } from 'esbuild';
 import type { ExtensionRecord } from '@dorkos/extension-api';
+import { readPackageFileWithin } from '@dorkos/shared/bounded-read';
 import { installFolderDigest } from '../marketplace/lib/install-digest.js';
 import { logger } from '../../lib/logger.js';
 import type { CompilationError } from './extension-build-cache.js';
@@ -85,10 +86,12 @@ function isInside(target: string, root: string): boolean {
 }
 
 /**
- * An esbuild plugin that refuses every import resolving outside `root`.
+ * An esbuild plugin that refuses every file resolving outside `root`: the
+ * entry point and each import.
  *
- * It asks esbuild to resolve each import as it normally would, then checks
- * where the answer is on disk, links followed. Host externals and anything
+ * It asks esbuild to resolve each one as it normally would, then checks
+ * where the answer is on disk, links followed. The entry point is held to the
+ * same rule as its imports (DOR-5638). Host externals and anything
  * esbuild itself marks external (Node built-ins on the server) pass through.
  *
  * @param root - The folder imports must stay inside ({@link containmentRootOf}).
@@ -115,7 +118,6 @@ export function containmentPlugin(
         if ((args.pluginData as { dorkosContained?: boolean } | undefined)?.dorkosContained) {
           return undefined;
         }
-        if (args.kind === 'entry-point') return undefined;
         if (externals.some((name) => args.path === name || args.path.startsWith(`${name}/`))) {
           return undefined;
         }
@@ -138,6 +140,9 @@ export function containmentPlugin(
             ],
           };
         }
+        // An entry point inside goes back to esbuild as it was, so the build
+        // still finds the tsconfig.json above it.
+        if (args.kind === 'entry-point') return undefined;
         return {
           path: resolved.path,
           namespace: resolved.namespace,
@@ -200,4 +205,32 @@ export function refusePluginChanged(
     },
     sourceHash: '',
   };
+}
+
+/** The largest prebuilt `index.js` read: far past any real bundle, short of filling memory. */
+const PREBUILT_ENTRY_MAX_BYTES = 64 * 1024 * 1024;
+
+/**
+ * Read a copy's prebuilt client entry (`index.js`) from `runDir`, the folder
+ * it runs from. The build contains a bundled entry ({@link containmentPlugin});
+ * a prebuilt one is read as it is, so it is read with no link followed, the
+ * file or any folder below `runDir`: what the page loads is a file the copy
+ * ships, and nothing a link swapped in after a check could lead to
+ * (DOR-5642). A dev link is the person's own folder and keeps reading as it
+ * did, links and all.
+ *
+ * @param record - The copy being built.
+ * @param runDir - The folder it runs from.
+ * @param entryPath - The entry file, inside `runDir`.
+ * @returns The file's text.
+ * @throws {UnsafeFileError} For a link, or anything but a regular file.
+ */
+export async function readPrebuiltEntry(
+  record: Pick<ExtensionRecord, 'path' | 'sourcePlugin' | 'runPath' | 'realPath' | 'devLink'>,
+  runDir: string,
+  entryPath: string
+): Promise<string> {
+  if (containmentRootOf(record) === null) return fs.readFile(entryPath, 'utf-8');
+  const rel = path.relative(runDir, entryPath).split(path.sep).join('/');
+  return readPackageFileWithin(runDir, rel, PREBUILT_ENTRY_MAX_BYTES, "The app's index.js");
 }

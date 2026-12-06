@@ -7,8 +7,12 @@
  * @module services/runtimes/claude-code/mcp-tools/session-turn-facts
  */
 import type { McpToolSession } from './types.js';
-import { runningPermissionMode } from './session-start-permission.js';
-import { chosenFullAutonomy, heldToACeiling, isPersonOnlyMode } from '../turn-permission.js';
+import {
+  runningPermissionMode,
+  chosenFullAutonomy,
+  heldToACeiling,
+  isPersonOnlyMode,
+} from '../turn-permission.js';
 
 /** The runtime this server's chats run on. */
 const THIS_RUNTIME = 'claude-code';

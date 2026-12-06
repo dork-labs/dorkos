@@ -7,6 +7,7 @@
  *
  * @module startup/server-refs
  */
+import type { PreparedStartOwner } from '../services/conversations/chat-messages/spin-off/prepared-start-owner.js';
 import type { ClaudeCodeRuntime } from '../services/runtimes/claude-code/claude-code-runtime.js';
 import type { DoeRuntime } from '../services/runtimes/doe/index.js';
 import type { CreditsRelay } from '../services/core/cloud/credits-relay.js';
@@ -38,8 +39,8 @@ import type { DevLinkWatcher } from '../services/marketplace/dev-links/index.js'
 import type { SearchIndexer } from '../services/search/index.js';
 import type { TodoWiring } from '../services/todos/todo-wiring.js';
 import type { WorkQueueWiring } from '../services/work-queue/work-queue-wiring.js';
-import type { WorkClaimWiring } from '../services/session/claims/work-claim-wiring.js';
-import type { ProgramClaimWiring } from '../services/session/claims/program-claim-wiring.js';
+import type { WorkClaimWiring } from '../services/conversations/claims/work-claim-wiring.js';
+import type { ProgramClaimWiring } from '../services/conversations/claims/program-claim-wiring.js';
 import type { JitteredSchedule } from '../lib/jittered-schedule.js';
 import type { TerminalManager } from '../services/terminal/index.js';
 import type { CapabilityRegistry } from '../services/core/capabilities/index.js';
@@ -48,7 +49,7 @@ import type { WorkspaceStore } from '../services/workspace/index.js';
 import type { RoomBindingTranscriptDeps } from '../services/rooms/session-bindings/room-binding-transcripts.js';
 import type { TaskStore } from '../services/tasks/task-store.js';
 import type { ConnectorEventDeliveryService } from '../services/connectors/events/delivery-service.js';
-import type { createExternalMcpServer } from '../services/core/mcp-server.js';
+import type { AgentToolDeps } from '../services/core/agent-tool-kit/agent-tool-kit.js';
 import type { MarketplaceMcpDeps } from '../services/marketplace-mcp/marketplace-mcp-tools.js';
 import type { ConnectorAgentRequestService } from '../services/connectors/agent-request-service.js';
 
@@ -177,6 +178,7 @@ export interface ServerRefs {
   // (they run per request, after boot has assigned it) — assigned once, but after
   // those closures are defined, so it cannot be a `const` initialized in place.
   capabilityRegistry: CapabilityRegistry | undefined;
+  preparedStarts?: PreparedStartOwner;
   /** Set during `start()` and read by more than one startup step. */
   relayChannelDeps: RelayChannelDeps | undefined;
   // The managed checkouts' owners, read by the home resolver (§3.1 source 3).
@@ -192,8 +194,8 @@ export interface ServerRefs {
   taskStore: TaskStore | undefined;
   /** Set during `start()` and read by more than one startup step. */
   connectorEventDelivery: ConnectorEventDeliveryService | undefined;
-  // Build mcpToolDeps and register factory only when ClaudeCodeRuntime is available.
-  mcpToolDeps: Parameters<typeof createExternalMcpServer>[0] | undefined;
+  /** Operator and MCP dependencies, populated by the MCP startup step. */
+  mcpToolDeps: AgentToolDeps | undefined;
   // Marketplace MCP deps are populated later in the marketplace wiring block
   // (only when extensionManager + adapterManager are available). The factory
   // closure below reads the captured `let` binding lazily on each request, so

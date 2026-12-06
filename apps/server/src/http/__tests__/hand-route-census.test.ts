@@ -40,7 +40,8 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
  * change that shrinks the pending list. A route added to the pending list fails
  * here, and a PR that raises this number needs the API lead's OK first.
  */
-const PENDING_CEILING = 411;
+// +10: existing /api/computers routes the census could not see before (conditional mount); not new routes.
+const PENDING_CEILING = 421;
 
 /**
  * The census's `ALL` entries that are neither allowlisted nor capabilities, each
@@ -58,6 +59,7 @@ const KNOWN_ALL: Readonly<Record<string, string>> = {
   'ALL /api/cloud/communities/*': 'middleware (`use`) in front of the group',
   'ALL /api/communities/*': "middleware: the remote spaces' experiment gate",
   'ALL /api/community-connections/*': "middleware: the space connections' experiment gate",
+  'ALL /api/computers/*': 'middleware (`use`) in front of the group',
   'ALL /api/connectors/*': 'middleware (`use`) in front of the group',
   'ALL /api/connectors/connections/:connectionId/events':
     'middleware (`use`) in front of the group',
@@ -72,6 +74,7 @@ const KNOWN_ALL: Readonly<Record<string, string>> = {
   'ALL /api/local-browser/*': 'middleware (`use`) in front of the group',
   'ALL /api/owner-factors/*': 'middleware (`use`) in front of the group',
   'ALL /api/person-session/*': 'middleware (`use`) in front of the group',
+  'ALL /api/runtime-control/starts/*': 'middleware: the lease id must come from the path',
   'ALL /api/runtimes/claude-code/signins/*': 'middleware (`use`) in front of the group',
   'ALL /api/session-locations/*': 'middleware (`use`) in front of the group',
   'ALL /api/sessions/:id/*': 'middleware (`use`) in front of the group',

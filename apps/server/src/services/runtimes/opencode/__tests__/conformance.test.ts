@@ -192,6 +192,7 @@ import {
   CONFORMANCE_PROMPT,
   makeConformanceClient,
   opencodeCompactingTurn,
+  openCodeStreamEventConformance,
   type StoredMessages,
 } from './conformance-client.js';
 
@@ -493,6 +494,7 @@ runtimeConformance(
     // completed turn MUST surface real history: scripted session.messages in
     // mocked mode, the sidecar's actual store in live mode.
     expectHistory: true,
+    catalogFixture: () => new OpenCodeRuntime({ provider: makeMockedProvider() }),
     // DOR-189: the EventLog fallback is now persisted, so a completed turn is
     // reconstructable from the durable store after a restart too.
     durableHistory: (runtime, sessionId, content) =>
@@ -512,9 +514,7 @@ runtimeConformance(
     // hide a second write the way it would for a file.
     roomCanvasTurn: () =>
       driveRoomCanvasTurn(
-        new OpenCodeRuntime({
-          provider: LIVE ? liveManager! : makeMockedProvider(),
-        }),
+        new OpenCodeRuntime({ provider: LIVE ? liveManager! : makeMockedProvider() }),
         {
           agentPath: '/agents/ana',
           otherAgentPath: '/agents/ben',
@@ -827,12 +827,9 @@ runtimeConformance(
             hydratedHistory: (runtime, sessionId, content) =>
               driveReloadedHistory(runtime, sessionId, content, PROJECT_DIR),
           },
-          // A scripted compaction can't be forced against a live sidecar, so the
-          // operation_progress gate runs only in mocked mode (DOR-110).
-          makeCompactingRuntime: () =>
-            new OpenCodeRuntime({
-              provider: makeMockedProvider(opencodeCompactingTurn(OC_SESSION_A)),
-            }),
+          ...openCodeStreamEventConformance(
+            (events) => new OpenCodeRuntime({ provider: makeMockedProvider(events) })
+          ),
           // DOR-2732, RT-CMP-03: the reply's usage names no window; the
           // sidecar's catalog does, and the runtime reads it from there.
           contextReadingTurn: () => {

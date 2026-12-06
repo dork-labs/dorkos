@@ -6,7 +6,7 @@ import { expect, it, onTestFinished } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { loadCeilingMs, loadScaledMs } from '@dorkos/shared/test-budget';
 import { watchWithPolling } from '../../../__tests__/watch-with-polling.js';
-import { currentAuditActor, runWithAuditActor } from '../../audit/audit-context.js';
+import { currentAuditActor, runWithAuditActor } from '../../record/audit/audit-context.js';
 import { TaskFileWatcher } from '../task-file-watcher.js';
 import { ScheduleIdentityRegistry } from '../schedule-identity.js';
 import { TaskRegistrar } from '../task-registrar.js';

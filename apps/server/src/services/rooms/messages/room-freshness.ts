@@ -25,7 +25,7 @@
  * agent's own messages are not news to it.
  *
  * `chat_send` needs no twin of this: it already refuses a chat that belongs to
- * a room (`session/chat-messages/chat-target.ts`), so it never posts into one.
+ * a room (`conversations/chat-messages/chat-target.ts`), so it never posts into one.
  *
  * @module server/services/rooms/messages/room-freshness
  */

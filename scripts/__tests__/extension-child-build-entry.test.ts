@@ -27,6 +27,9 @@ const BOOTSTRAP = 'apps/server/src/services/extensions/isolation/child/bootstrap
 const OUTFILE = 'server/extension-child.cjs';
 const GUARD_ENTRY = 'apps/server/src/services/runtimes/claude-code/shell-guard/guard-child.ts';
 const GUARD_OUTFILE = 'server/shell-guard-child.cjs';
+const OPENCODE_OWNER_ENTRY =
+  'apps/server/src/services/runtimes/opencode/sidecar-owner/anchor-entry.ts';
+const OPENCODE_OWNER_FILE = 'server/opencode-sidecar-owner.cjs';
 
 /** Read a repo file. */
 function read(relative: string): string {
@@ -80,27 +83,35 @@ describe('extension child build entry', () => {
     expect(config).toMatch(/asarUnpack:[\s\S]*- 'dist\/server\/extension-child\.cjs'/);
   });
 
-  // Purpose: the shell guard's child ships the same way. A build without it stops the shell at
-  // Full on the first command, with nothing to fall back on.
-  it.each([['packages/cli/scripts/build.ts'], ['apps/desktop/scripts/build-guard-child.ts']])(
-    '%s bundles the shell guard child',
-    (script) => {
-      const source = read(script);
-      const call = childBuildCall(source, GUARD_ENTRY);
-      expect(call, `${script} has no build() for ${GUARD_ENTRY}`).not.toBeNull();
-      const region = source.slice(
-        Math.max(0, source.indexOf(call!) - 400),
-        source.indexOf(call!) + call!.length
-      );
-      expect(region).toContain(GUARD_OUTFILE);
-      expect(call).toMatch(/format:\s*'cjs'/);
-      expect(call).toMatch(/bundle:\s*true/);
-      expect(call).toMatch(/platform:\s*'node'/);
-    }
-  );
+  const runtimeChildBuildScripts = [
+    'packages/cli/scripts/build-server-children.ts',
+    'apps/desktop/scripts/build-guard-child.ts',
+  ];
+  const runtimeChildren = [
+    [GUARD_ENTRY, GUARD_OUTFILE],
+    [OPENCODE_OWNER_ENTRY, OPENCODE_OWNER_FILE],
+  ] as const;
+
+  it.each(
+    runtimeChildBuildScripts.flatMap((script) =>
+      runtimeChildren.map(([entry, outfile]) => ({ script, entry, outfile }))
+    )
+  )('$script bundles $outfile', ({ script, entry, outfile }) => {
+    const source = read(script);
+    const call = childBuildCall(source, entry);
+    expect(call, `${script} has no build() for ${entry}`).not.toBeNull();
+    const region = source.slice(
+      Math.max(0, source.indexOf(call!) - 400),
+      source.indexOf(call!) + call!.length
+    );
+    expect(region).toContain(outfile);
+    expect(call).toMatch(/format:\s*'cjs'/);
+    expect(call).toMatch(/bundle:\s*true/);
+    expect(call).toMatch(/platform:\s*'node'/);
+  });
 
   it('names the shell guard child as the server resolves it, and unpacks it', () => {
-    expect(read('apps/desktop/scripts/build-server.ts')).toMatch(/await buildGuardChild\(/);
+    expect(read('apps/desktop/scripts/build-server.ts')).toMatch(/await buildRuntimeChildren\(/);
     const source = read(
       'apps/server/src/services/runtimes/claude-code/shell-guard/guard-child-file.ts'
     );
@@ -109,6 +120,20 @@ describe('extension child build entry', () => {
     );
     expect(read('apps/desktop/electron-builder.yml')).toMatch(
       /asarUnpack:[\s\S]*- 'dist\/server\/shell-guard-child\.cjs'/
+    );
+  });
+
+  it('installs the OpenCode sidecar owner beside the server bundle', () => {
+    expect(read('packages/cli/scripts/build.ts')).toMatch(/await buildServerChildren\(/);
+    expect(read('apps/desktop/scripts/build-server.ts')).toMatch(/await buildRuntimeChildren\(/);
+    const source = read(
+      'apps/server/src/services/runtimes/opencode/sidecar-owner/posix-sidecar.ts'
+    );
+    expect(source.match(/export const POSIX_SIDECAR_CHILD = '([^']+)'/)?.[1]).toBe(
+      path.basename(OPENCODE_OWNER_FILE)
+    );
+    expect(read('apps/desktop/electron-builder.yml')).toMatch(
+      /asarUnpack:[\s\S]*- 'dist\/server\/opencode-sidecar-owner\.cjs'/
     );
   });
 

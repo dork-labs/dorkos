@@ -177,7 +177,8 @@ chown -R desktop:desktop /home/desktop
 find /var/lib/cloud -type f -exec chmod go-rwx {} +
 chmod 600 /var/log/cloud-init*.log
 systemctl daemon-reload
-systemctl enable --now dorkos-display dorkos-desktop dorkos-chromium dorkos-opencode dorkos-computer-helper
+systemctl enable --now dorkos-display dorkos-desktop dorkos-chromium dorkos-computer-helper
+systemctl enable dorkos-opencode
 touch /etc/dorkos-computer/provisioned
 `;
 }

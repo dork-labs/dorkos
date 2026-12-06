@@ -9,6 +9,7 @@ import type { SendMessageRequest, StreamEvent } from '@dorkos/shared/types';
 import { installedCommandNotStarted, PACKAGE_COMMAND_MESSAGE } from '../launch/turn-not-started.js';
 import type { PackageCommandChoice, QueuedPackageCommand } from './queue-package-command.js';
 import { knownSessionCwd } from '../resolution/resolve-read-cwd.js';
+import { verifyPackageCommandAttachments } from '../../../lib/uploads/package-command-attachments.js';
 
 export const PACKAGE_COMMAND_UNAVAILABLE = 'PACKAGE_COMMAND_UNAVAILABLE';
 
@@ -34,8 +35,19 @@ async function preparePackageCommand(
 ): Promise<PackageCommandChoice | 'unavailable' | undefined> {
   const words = commandWords(content);
   const reference = words ? await runtime.resolvePackageCommand?.(cwd, words.name) : undefined;
-  if (words && reference && (request.kind === 'typed' || request.reference === reference))
-    return { reference, name: words.name };
+  if (words && reference && (request.kind === 'typed' || request.reference === reference)) {
+    const uploads = request.kind === 'selected' ? request.attachments : undefined;
+    const verified = uploads?.length
+      ? await verifyPackageCommandAttachments(cwd, uploads)
+      : undefined;
+    if (uploads?.length && !verified) return 'unavailable';
+    return {
+      reference,
+      name: words.name,
+      ...(request.kind === 'selected' && { explicitlySelected: true }),
+      ...(verified && { attachments: verified.attachments }),
+    };
+  }
   return request.kind === 'selected' ? 'unavailable' : undefined;
 }
 
@@ -103,7 +115,13 @@ export async function prepareQueuedPackageCommand(
     content
   );
   if (!choice || choice === 'unavailable' || (await currentCwd()) !== cwd) return;
-  return { ...choice, arguments: words.arguments };
+  return {
+    reference: choice.reference,
+    name: choice.name,
+    arguments: words.arguments,
+    ...(selected.explicitlySelected && { selectedInput: content }),
+    ...(selected.attachments && { attachments: selected.attachments }),
+  };
 }
 
 /** Re-check a queued choice at hand-over (`TriggerTurnDeps.preparePackageCommand`). */

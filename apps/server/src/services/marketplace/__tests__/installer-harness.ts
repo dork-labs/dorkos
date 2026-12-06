@@ -41,6 +41,7 @@ import type { GitTreeSource } from '../lib/git/git-tree.js';
 import { AdapterInstallFlow } from '../flows/install-adapter.js';
 import { AgentInstallFlow } from '../flows/install-agent.js';
 import { PluginInstallFlow } from '../flows/install-plugin.js';
+import type { UpdateApprovalsPort } from '../flows/approval-carry.js';
 import { ShapeInstallFlow } from '../flows/install-shape.js';
 import { SkillPackInstallFlow } from '../flows/install-skill-pack.js';
 import { UninstallFlow } from '../flows/uninstall/uninstall.js';
@@ -72,6 +73,7 @@ export interface InstallerTestSpies {
 /** Everything {@link buildInstallerForTests} hands back. */
 export interface InstallerTestHarness {
   installer: MarketplaceInstaller;
+  uninstallFlow: UninstallFlow;
   dorkHome: string;
   spies: InstallerTestSpies;
   logger: Logger;
@@ -79,6 +81,10 @@ export interface InstallerTestHarness {
   fetcher: PackageFetcher;
   /** Exposed so tests can stub `resolve` to return a git-kind descriptor. */
   resolver: PackageResolver;
+  /** The same store the installer uses to resolve sources. */
+  sourceManager: MarketplaceSourceManager;
+  /** The same package cache the installer uses to stage publisher files. */
+  cache: MarketplaceCache;
 }
 
 /**
@@ -98,6 +104,8 @@ export interface InstallerTestOptions {
    * and `extensionDisable` spies are then not wired to anything.
    */
   extensionManager?: HarnessExtensionManager;
+  /** The extension side of an approved update's carry (DOR-4987); none by default. */
+  updateApprovals?: UpdateApprovalsPort;
 }
 
 /**
@@ -184,6 +192,7 @@ export function buildInstallerForTests(
     extensionCompiler,
     extensionManager,
     logger,
+    ...(options.updateApprovals && { updateApprovals: options.updateApprovals }),
   });
   // The agent registry the agent flow unregisters an earlier, different
   // package's agent through (DOR-2245 review 5). Nothing is registered here.
@@ -222,10 +231,13 @@ export function buildInstallerForTests(
 
   return {
     installer,
+    uninstallFlow,
     dorkHome,
     logger,
     fetcher,
     resolver,
+    sourceManager,
+    cache,
     spies: {
       extensionCompile,
       extensionEnable,

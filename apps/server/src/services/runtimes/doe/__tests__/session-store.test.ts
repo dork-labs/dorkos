@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:
 import os from 'node:os';
 import path from 'node:path';
 import { expect, it } from 'vitest';
-import { renderChatMessage } from '../../../session/chat-messages/chat-message-fence.js';
+import { renderChatMessage } from '../../../conversations/chat-messages/chat-message-fence.js';
 import { deriveSessionTitle } from '../../shared/session/derive-title.js';
 import { DoeSessionRuntime } from '../session-runtime.js';
 import { DoeSessionStore } from '../session-store.js';

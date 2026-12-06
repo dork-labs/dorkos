@@ -16,7 +16,11 @@ import path from 'node:path';
 import type { ExtensionManifest, ExtensionRecord } from '@dorkos/extension-api';
 import type { UserConfig } from '@dorkos/shared/config-schema';
 import { configManager, initConfigManager } from '../../../core/config-manager.js';
-import { initAuditTrail, resetAuditTrail, type AuditTrail } from '../../../audit/audit-trail.js';
+import {
+  initAuditTrail,
+  resetAuditTrail,
+  type AuditTrail,
+} from '../../../record/audit/audit-trail.js';
 import {
   PLACES_SHOWN_BEFORE_DOR_4282,
   SLOTS_BACKFILLED_SUMMARY,

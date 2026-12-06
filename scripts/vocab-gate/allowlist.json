@@ -145,6 +145,16 @@
       "reason": "\"Your saved {provider} connection didn't work\" reports a stale/invalid stored credential for a model provider — Connections-domain (an attached provider account), not a network-reachability reading."
     },
     {
+      "path": "apps/server/src/services/core/openapi/communities/",
+      "terms": ["connection"],
+      "reason": "DOR-4978. OpenAPI descriptions of /api/community-connections and /api/communities, for the developer API reference: the connection is the owner's link to a space, the resource the route names, never network health."
+    },
+    {
+      "path": "apps/server/src/services/core/openapi/relay/",
+      "terms": ["connection"],
+      "reason": "DOR-4978. OpenAPI descriptions of the chat connection routes under /api/relay, for the developer API reference: a Telegram or Slack connection in the Connections-domain sense, never network health."
+    },
+    {
       "path": "apps/server/src/services/core/openapi-registry.ts",
       "terms": ["connection"],
       "reason": "OpenAPI `description` fields for the /api/docs developer reference, describing the MCP client's connection config and an attached account's connection details (spec security language) — Connections-domain API documentation, not cockpit network-status copy."

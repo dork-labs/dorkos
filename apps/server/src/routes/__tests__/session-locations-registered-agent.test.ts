@@ -16,6 +16,7 @@ import {
   sessionNativeBindings,
 } from '@dorkos/db';
 import { MeshCore } from '@dorkos/mesh';
+import type { UpdateSessionRequest } from '@dorkos/shared/schemas';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
 import { ulid } from 'ulidx';
@@ -178,7 +179,7 @@ function read(id: string) {
   };
 }
 
-function patch(id: string, settings = { fastMode: false }, cwd = agentHome) {
+function patch(id: string, settings: UpdateSessionRequest = { fastMode: false }, cwd = agentHome) {
   return harness.call('patch', `/api/sessions/${id}?cwd=${encodeURIComponent(cwd)}`).send(settings);
 }
 
@@ -304,6 +305,37 @@ it('rolls back a reached first settings write when the observed registration is 
   } finally {
     setRegistration(agent.id, agent.registeredAt);
   }
+});
+
+it('judges Plan by the named runtime until the first turn, then by the bound runtime', async () => {
+  const agent = await register();
+  const id = await allocate(agent.id);
+  const allocated = read(id);
+  const plan = { permissionMode: 'plan', runtime: 'opencode' };
+  expect((await patch(id, plan)).status).toBe(400);
+  expect(read(id)).toEqual(allocated);
+
+  expect((await patch(id, { ...plan, runtime: 'test-mode' })).status).toBe(200);
+  expect(read(id)).toMatchObject({
+    allocation: undefined,
+    draft: { registeredAgentId: agent.id },
+    metadata: { runtime: null, permissionMode: 'plan', modelLaunchState: 'pending-v1' },
+  });
+  const turns = scripted.sendMessage.mock.calls.length;
+  await sendAndSettle(id, { agentPath: undefined });
+  const bound = read(id);
+  expect(bound.draft).toBeUndefined();
+  expect(bound.metadata).toMatchObject({
+    agentPath: agentHome,
+    runtime: 'test-mode',
+    permissionMode: 'plan',
+    launchOrigin: 'interactive',
+    modelLaunchState: 'pending-v1',
+  });
+  expect((await patch(id, plan)).status).toBe(200);
+  expect(read(id).metadata).toEqual(bound.metadata);
+  expect(scripted.sendMessage).toHaveBeenCalledTimes(turns + 1);
+  expect(sidecar).not.toHaveBeenCalled();
 });
 
 it('refuses a stale draft, then claims the same id in its ordinary managed workspace', async () => {

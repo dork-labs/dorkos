@@ -20,7 +20,7 @@ import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import { ApprovalService, hashApprovalInput } from '../../services/core/approvals/index.js';
 import { AGENT_IDENTITY_HEADER } from '../../lib/http/agent-identity-header.js';
 import { eventFanOut } from '../../services/core/event-fan-out.js';
-import type { ActivityService } from '../../services/activity/activity-service.js';
+import type { ActivityService } from '../../services/record/activity/activity-service.js';
 import { createApprovalsRoutes } from '../approvals.js';
 import { createStepUpRoutes } from '../step-up.js';
 import { resetHeldStepUpsForTests } from '../../services/core/auth/step-up/step-up-holds.js';
@@ -40,7 +40,7 @@ afterAll(() => {
 
 describe('a paid-run card', () => {
   const target = swappableServer();
-  const wifi = { on: false };
+  const network = { on: false };
   let approvals: ApprovalService;
   let tapRefusal: string | null;
   let app: Server;
@@ -48,7 +48,7 @@ describe('a paid-run card', () => {
   let loginOn: boolean;
 
   beforeEach(() => {
-    wifi.on = false;
+    network.on = false;
     tapRefusal = null;
     const db = createTestDb();
     initAuth(db, home);
@@ -81,7 +81,7 @@ describe('a paid-run card', () => {
         {
           before: async (c, next) => {
             // Marked as the network listener marks a request it accepted.
-            if (wifi.on) markIngress(c.env.incoming, 'wifi');
+            if (network.on) markIngress(c.env.incoming, 'lan');
             await next();
           },
         }
@@ -125,7 +125,7 @@ describe('a paid-run card', () => {
 
   it('is never answered from a network sign-in', async () => {
     const card = spendCard();
-    wifi.on = true;
+    network.on = true;
     const res = await grant(card.approvalId);
     expect(res.status).toBe(403);
     expect(approvals.answerScope(card.approvalId)).toBeDefined();

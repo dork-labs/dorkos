@@ -21,7 +21,6 @@ import {
   resolveTrustStops,
 } from '@dorkos/shared/permission-semantics';
 import type { StreamEvent } from '@dorkos/shared/types';
-import { runningPermissionMode } from '../mcp-tools/session-start-permission.js';
 import { createCanUseTool } from '../messaging/interactive-handlers.js';
 import type { InteractiveSession, PendingInteraction } from '../messaging/interaction-wait.js';
 import { CLAUDE_CODE_CAPABILITIES, NEVER_ASK_MODE_ID } from '../runtime-constants.js';
@@ -32,6 +31,7 @@ import {
   neverAsks,
   resolveModeDecision,
   turnPermissionMode,
+  runningPermissionMode,
 } from '../turn-permission.js';
 import { CODEX_CAPABILITIES } from '../../codex/runtime-constants.js';
 import { OPENCODE_CAPABILITIES } from '../../opencode/runtime-constants.js';

@@ -42,9 +42,9 @@ describe('device confirmation through the auth endpoints', () => {
       }
     );
     it('keeps other-device sign-out from the network refused', async () => {
-      await owner.renew('wifi');
+      await owner.renew('lan');
       const res = await owner
-        .call('post', `/api/auth/${action}`, 'wifi')
+        .call('post', `/api/auth/${action}`, 'lan')
         .send({ token: 'made-up-other-session' });
       expect(res.status).toBe(403);
     });

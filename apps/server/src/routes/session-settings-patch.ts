@@ -10,6 +10,8 @@ import { DEFAULT_CWD } from '../lib/resolve-root.js';
 import { boundaryRefusal, parseSessionId } from '../lib/route-utils.js';
 import { sessionRunsOnCredits } from '../services/core/cloud/credits-model-gate.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
+import { getChatLinkStore } from '../services/session/fleet/chat-link-store.js';
+import { runPersonModeUpdate } from '../services/core/runtime-seam/save-session-settings.js';
 import {
   runPreparedDraftSettingsMutation,
   runPreparedSettingsMutation,
@@ -32,7 +34,7 @@ import {
   invalidSessionId,
   notePersonMode,
   sessionNotFound,
-  wifiModeRaiseReply,
+  networkModeRaiseReply,
 } from './session-route-replies.js';
 import type { SessionLocationStore } from '../services/core/runtime-seam/session-location-store.js';
 import type { SessionRouteDeps } from './sessions.js';
@@ -138,7 +140,7 @@ export function mountSessionSettingsPatch(
     const modeError = requestedMode && rejectUndeclaredPermissionMode(modeRuntime, requestedMode);
     if (modeError) return problem(c, 'invalid_request', { detail: modeError });
     // From the network a chat's mode may go down, never up (DOR-3037), judged by the same runtime.
-    const raise = await wifiModeRaiseReply(c, modeRuntime, sessionId, requestedMode);
+    const raise = await networkModeRaiseReply(c, modeRuntime, sessionId, requestedMode);
     if (raise) return raise;
     // Same authority argument as the mode gate directly above, applied to the
     // model: only the runtime can say whether the id it was handed is real, and it
@@ -191,7 +193,16 @@ export function mountSessionSettingsPatch(
       model !== undefined ||
       fastMode !== undefined ||
       (runtime.type !== 'opencode' && effort !== undefined);
-    if (settingsSource && hasSettings && !PREPARED_SETTINGS_RUNTIMES.has(runtime.type))
+    const continuation =
+      !settingsSource && hasSettings && !bound && internalSessionId === sessionId
+        ? getChatLinkStore()?.pendingBirth(sessionId)
+        : undefined;
+    if (continuation) {
+      const outside = await boundaryRefusal(cwd, { allowDorkHome: true });
+      if (outside) return sendProblem(c, outside);
+    }
+    const firstWriteSource = settingsSource ?? (continuation ? { birth: continuation } : undefined);
+    if (firstWriteSource && hasSettings && !PREPARED_SETTINGS_RUNTIMES.has(runtime.type))
       return sendProblem(c, personChatMissing.body);
     const update = () =>
       runtime.updateSession(internalSessionId, {
@@ -201,11 +212,15 @@ export function mountSessionSettingsPatch(
         fastMode,
       });
     const updated = await (async () => {
-      if (!settingsSource || !hasSettings) return update();
+      if (!firstWriteSource && requestedMode !== undefined)
+        return runPersonModeUpdate(internalSessionId, requestedMode, update, () =>
+          notePersonMode(sessionId, requestedMode)
+        );
+      if (!firstWriteSource || !hasSettings) return update();
       try {
-        return 'birth' in settingsSource
-          ? await runPreparedSettingsMutation(sessionId, settingsSource.birth, update)
-          : await runPreparedDraftSettingsMutation(sessionId, settingsSource.draft, update);
+        return 'birth' in firstWriteSource
+          ? await runPreparedSettingsMutation(sessionId, firstWriteSource.birth, update)
+          : await runPreparedDraftSettingsMutation(sessionId, firstWriteSource.draft, update);
       } catch (error) {
         if (isPersonChatWriteRefusal(error))
           return { updated: false, permissionModePendingUntilNextTurn: false };
@@ -213,9 +228,7 @@ export function mountSessionSettingsPatch(
       }
     })();
     if (!updated.updated) return sessionNotFound(c);
-    if (!roomSeat) notePersonMode(sessionId, requestedMode);
-
-    if (!settingsSource) {
+    if (!firstWriteSource) {
       const outside = await boundaryRefusal(cwd, { allowDorkHome: true });
       if (outside) return sendProblem(c, outside);
     }

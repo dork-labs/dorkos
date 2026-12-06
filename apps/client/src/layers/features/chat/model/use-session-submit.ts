@@ -26,7 +26,12 @@ import { useCallback, useEffect, useRef } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import type { Session } from '@dorkos/shared/types';
 import type { Transport } from '@dorkos/shared/transport';
-import type { InterruptReceipt, MessageDisposition, QueuedMessage } from '@dorkos/shared/schemas';
+import type {
+  InterruptSessionResponse,
+  MessageDisposition,
+  PackageCommandRetryInput,
+  QueuedMessage,
+} from '@dorkos/shared/schemas';
 import type { ClientContext } from '@dorkos/shared/additional-context';
 import { useTransport, useAppStore, useAgentBirthStore } from '@/layers/shared/model';
 import { TIMING, buildUiStateSnapshot, prepareUiStateForSend } from '@/layers/shared/lib';
@@ -45,7 +50,10 @@ import { useRuntimeCapabilities } from '@/layers/entities/runtime';
 import { useInteractionStore } from '@/layers/entities/interactions';
 import { carryInteractionForward } from '../lib/carry-interaction-forward';
 import { clearComposerOnConfirmed } from '../lib/clear-composer-on-confirmed';
-import { prepareInstalledCommandSend } from '../lib/installed-command-send';
+import {
+  prepareInstalledCommandRetry,
+  prepareInstalledCommandSend,
+} from '../lib/installed-command-send';
 import { sequenceEnqueue } from '../lib/enqueue-sequencer';
 import { usePrepareSessionSend } from './messaging/use-prepare-session-send';
 import type { SessionStoreActions } from './use-session-store-actions';
@@ -58,6 +66,11 @@ import type { ChatSessionOptions, ChatStatus, TransportErrorInfo } from './chat-
 
 /** Options for the trigger POST — the `Transport.postMessage` options parameter. */
 type PostMessageOptions = NonNullable<Parameters<Transport['postMessage']>[3]>;
+type SubmitOptions = {
+  cwd?: string;
+  clearInput?: boolean;
+  packageCommand?: PackageCommandRetryInput;
+};
 
 /**
  * Sessions whose creating send has not been accepted yet (DOR-2712).
@@ -79,9 +92,7 @@ const unacceptedCreates = new Set<string>();
  * cannot tell apart from here". It can now: see `stop-copy.ts` for what each of
  * the five endings says and whether the button comes back.
  */
-export interface StopOutcome {
-  /** Which of the five endings the stop reached, and on which runtime. */
-  receipt: InterruptReceipt;
+export interface StopOutcome extends Omit<InterruptSessionResponse, 'cancelledQueued'> {
   /** Queued messages the server removed, head first — restore these to the composer. */
   cancelled: QueuedMessage[];
 }
@@ -271,7 +282,7 @@ export function useSessionSubmit({
     async (
       content: string,
       clearInput: boolean,
-      opts: { kickoff?: boolean; cwd?: string } = {}
+      opts: SubmitOptions & { kickoff?: boolean } = {}
     ) => {
       // Native (client-side) command: runs locally and must NEVER reach the
       // runtime/model. This is the funnel safety net for the non-streaming paths
@@ -283,7 +294,7 @@ export function useSessionSubmit({
       // input when the command actually ran — a rejected command (e.g. a no-arg
       // `/rename`) keeps the composer text so the operator can correct it. The
       // kickoff is a fenced synthetic instruction, never a command — skip the funnel.
-      if (!opts.kickoff) {
+      if (!opts.kickoff && !opts.packageCommand) {
         const native = tryNativeCommand(content);
         if (native.handled) {
           // The composer's clear settles on `confirmed`, never on `ran`:
@@ -306,8 +317,9 @@ export function useSessionSubmit({
       // ambient selected directory, which the auto-fire can read before the URL's
       // `?dir=` has settled onto the new agent.
       const cwd = opts.cwd ?? selectedCwdRef.current;
-      const selected =
-        !opts.kickoff && clearInput
+      const selected = opts.packageCommand
+        ? prepareInstalledCommandRetry(opts.packageCommand)
+        : !opts.kickoff && clearInput
           ? prepareInstalledCommandSend(targetSessionId, content, transformContentRef.current)
           : undefined;
       setError(null);
@@ -377,7 +389,9 @@ export function useSessionSubmit({
         draft: routeContext?.draft,
         kickoff: opts.kickoff,
         clearInput,
-        transform: selected?.transform ?? transformContentRef.current,
+        transform: opts.packageCommand
+          ? undefined
+          : (selected?.transform ?? transformContentRef.current),
       });
       const ready = preparation instanceof Promise ? await preparation : preparation;
       if (!ready) return;
@@ -487,9 +501,8 @@ export function useSessionSubmit({
         // the provider's, so there is nothing here to get out of step. It is not
         // folded into `context`: `seedContext` is prose written FOR the model,
         // and the neutral client-signal bag is not (ADR-0273).
-        const seedContext = takeSeedContextRef.current?.();
-        const background = selected?.context(seedContext) ?? seedContext;
-        if (background) postOptions.seedContext = background;
+        const seedContext = opts.packageCommand ? undefined : takeSeedContextRef.current?.();
+        if (seedContext) postOptions.seedContext = seedContext;
 
         const { sessionId: canonicalId } = await transport.postMessage(
           targetSessionId,
@@ -591,22 +604,37 @@ export function useSessionSubmit({
         // composer stays fully usable — a rejected trigger started no turn.
         if (opts.kickoff) throw err;
 
+        const refusal = refusalOf(err);
+        const missingDraft =
+          selected?.choice.restoredMessageId && refusal.code === 'queued_message_not_found';
+        if (missingDraft) selected?.dropMissingDraft?.();
+
         // A refused send started nothing, so the words go back in the box
         // (a message over the size limit, a paused agent): never cost a person
         // what they typed. Only into an empty box, so nothing typed since the
         // send is overwritten.
         if (
+          !missingDraft &&
           ready.clearInput &&
           sessionId &&
           useSessionChatStore.getState().getSession(sessionId).input === ''
         ) {
           setInput(content);
         }
+        if (selected && refusal.code === 'package_command_unavailable')
+          void queryClient.invalidateQueries({ queryKey: ['commands'] });
+        if (opts.packageCommand && cwd && refusal.code === 'package_command_unavailable')
+          useSessionChatStore.getState().updateSession(targetSessionId, {
+            packageCommandRecovery: { input: opts.packageCommand, cwd },
+          });
         setError({
           heading: 'Couldn’t send message',
-          message: (err as Error).message || 'Couldn’t reach DorkOS. Try again.',
+          message:
+            selected && refusal.code === 'package_command_unavailable'
+              ? 'Choose the command again or replace missing files.'
+              : (err as Error).message || 'Couldn’t reach DorkOS. Try again.',
           retryable: !selected,
-          ...refusalOf(err),
+          ...refusal,
         });
       }
     },
@@ -640,11 +668,13 @@ export function useSessionSubmit({
    *   its words are already in the transcript, not in the box.
    */
   const submitContent = useCallback(
-    async (content: string, opts?: { cwd?: string; clearInput?: boolean }) => {
+    async (content: string, opts?: SubmitOptions) => {
       if (!content.trim() || status === 'streaming') return;
-      await executeSubmission(content.trim(), opts?.clearInput === true, {
-        ...(opts?.cwd ? { cwd: opts.cwd } : {}),
-      });
+      await executeSubmission(
+        opts?.packageCommand ? content : content.trim(),
+        opts?.clearInput === true,
+        opts
+      );
     },
     [status, executeSubmission]
   );
@@ -766,7 +796,7 @@ export function useSessionSubmit({
             {
               context,
               disposition,
-              ...(selected && { packageCommand: selected.choice, seedContext: selected.context() }),
+              ...(selected && { packageCommand: selected.choice }),
               ...(creates
                 ? {
                     create: true,
@@ -783,6 +813,10 @@ export function useSessionSubmit({
           commitUiState(canonicalId);
           return true;
         } catch (err) {
+          const refusal = refusalOf(err);
+          if (refusal.code === 'queued_message_not_found') selected?.dropMissingDraft?.();
+          if (selected && refusal.code === 'package_command_unavailable')
+            void queryClient.invalidateQueries({ queryKey: ['commands'] });
           setError({
             heading: errorHeading,
             message: (err as Error).message || 'Couldn’t reach DorkOS. Try again.',
@@ -790,7 +824,7 @@ export function useSessionSubmit({
             // away. A Retry button here would re-send the PREVIOUS user message,
             // which is not what anyone asked for.
             retryable: false,
-            ...refusalOf(err),
+            ...refusal,
           });
           return false;
         }
@@ -846,8 +880,8 @@ export function useSessionSubmit({
       };
     }
     try {
-      const { receipt, cancelledQueued } = await transport.interruptSession(sessionId);
-      return { receipt, cancelled: cancelledQueued ?? [] };
+      const { cancelledQueued, ...result } = await transport.interruptSession(sessionId);
+      return { ...result, cancelled: cancelledQueued ?? [] };
     } catch {
       return {
         receipt: { outcome: 'failed', reason: 'delivery-failed', runtime: 'unknown' },

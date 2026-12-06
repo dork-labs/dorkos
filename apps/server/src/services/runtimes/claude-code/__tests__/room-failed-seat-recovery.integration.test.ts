@@ -51,7 +51,7 @@ import {
   settleTurnFailure,
   type TurnFailure,
 } from '../../../rooms/turn-guards/turn-waits.js';
-import { failedSeatCandidate } from '../../../rooms/reseat/failed-seat-candidate.js';
+import { failedSeatCandidate } from '../../../../startup/accounts/room-failed-seat-candidate.js';
 import { RoomSeatMover } from '../../../rooms/reseat/seat-mover.js';
 import { claudeTranscriptPath } from '../sessions/project-slug.js';
 import { SessionEventStore } from '../../../session/session-event-store.js';
@@ -77,6 +77,7 @@ import {
 } from '../messaging/launch/required-launch.js';
 import type { AgentSession } from '../agent-types.js';
 import { registerClaudeCodeFacts } from '../../../../startup/register-claude-code-facts.js';
+import { reseatSettings } from '../../../session/fleet/carry-over-power.js';
 
 // What the server's startup registers (DOR-4928): unregistered, the protected-path policy
 // refuses every path and turn code knows no Claude transcript.
@@ -513,6 +514,7 @@ async function fixture(variant: Variant = 'positive', projectPolicy?: 'eligible'
   });
   let nextDestination = freshId;
   const mover = new RoomSeatMover({
+    reseatSettings,
     recoveryCandidate: failedSeatCandidate,
     requiredLaunches: runtimeRegistry.requiredLaunches(),
     runtimeOf: async () => 'claude-code',
@@ -535,9 +537,7 @@ async function fixture(variant: Variant = 'positive', projectPolicy?: 'eligible'
         return 'unknown';
       }
     },
-    summaryOf: async () => {
-      throw new Error('prior work must not become a recovery prompt');
-    },
+    summaryOf: () => Promise.reject(new Error('prior work must not become a recovery prompt')),
     recordActivity: vi.fn(),
     recordSeatMove: (id, r, a) => store.sessionLedger.recordSeatMove(id, r, a),
     newSessionId: () => {

@@ -4,9 +4,16 @@ import { expect, vi, onTestFinished } from 'vitest';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { controlUi } from '../../../session/browser-seat/ui-control.js';
-import { runtimeConformance, runtimeGuardConformance, type HandedGrants } from '@dorkos/test-utils';
+import {
+  runtimeConformance,
+  runtimeGuardConformance,
+  runtimeTurnPermissionConformance,
+  type HandedGrants,
+} from '@dorkos/test-utils';
+import { createTestDb } from '@dorkos/test-utils/db';
 import type { StreamEvent, Session } from '@dorkos/shared/types';
 import { CreditsUnavailableError } from '../../../core/cloud/credits-protocols.js';
+import { RuntimeRegistry } from '../../../core/runtime-registry.js';
 import {
   driveDurableTurn,
   driveReloadedHistory,
@@ -42,6 +49,72 @@ const failed = (message: string) =>
 const success = engine().run;
 // Doe declares no safety guard yet (its shell is unchecked; DOR-3598), so it proves none.
 runtimeGuardConformance(() => makeRuntime());
+
+runtimeTurnPermissionConformance('Doe', async () => {
+  const decisions: unknown[] = [];
+  const runtime = makeRuntime({
+    engineFactory: () =>
+      engine(async (request) => {
+        const write = request.tools.find((tool) => tool.name === 'write');
+        if (!write || !request.approve) throw new Error('the engine did not receive its file gate');
+        decisions.push(
+          await request.approve(
+            write,
+            { path: path.join(projectDir, 'turn-mode-fixture.txt'), content: 'Fixture text' },
+            { ...request.context, callId: 'fixture-write' }
+          )
+        );
+        return success(request);
+      }),
+  });
+  const settings = new RuntimeRegistry();
+  const db = createTestDb();
+  settings.setDb(db);
+  onTestFinished(() => {
+    db.$client.close();
+  });
+  runtime.setSessionSettings(settings);
+  const sessionId = randomUUID();
+  runtime.ensureSession(sessionId, { cwd: projectDir, permissionMode: 'default' });
+  await runtime.updateSession(sessionId, { permissionMode: 'acceptEdits' });
+
+  return {
+    sessionId,
+    savedMode: 'acceptEdits',
+    ordinary: { decision: 'allow', approvals: 0 },
+    held: { decision: 'deny', approvals: 1 },
+    readSavedMode: (id) => settings.storedPermissionModeOf(id),
+    sendTurn: async (id, options) => {
+      const previousCount = decisions.length;
+      const events: StreamEvent[] = [];
+      for await (const event of runtime.sendMessage(id, 'Check the fixture edit', {
+        cwd: projectDir,
+        ...options,
+      })) {
+        events.push(event);
+        if (event.type === 'approval_required') {
+          expect(event.data).toMatchObject({ toolName: 'write', toolCallId: 'fixture-write' });
+          expect(runtime.approveTool(id, 'fixture-write', false)).toBe(true);
+        }
+      }
+      expect(decisions).toHaveLength(previousCount + 1);
+      expect(events).toContainEqual(
+        expect.objectContaining({
+          type: 'session_status',
+          data: expect.objectContaining({ sessionId: id, terminalReason: 'completed' }),
+        })
+      );
+      expect((await runtime.getSession(projectDir, id))?.permissionMode).toBe('acceptEdits');
+      return {
+        events,
+        boundary: {
+          decision: decisions.at(-1),
+          approvals: events.filter((event) => event.type === 'approval_required').length,
+        },
+      };
+    },
+  };
+});
 
 runtimeConformance(() => makeRuntime(), {
   name: 'DoeRuntime — AgentRuntime conformance',
@@ -83,6 +156,7 @@ runtimeConformance(() => makeRuntime(), {
   },
   projectDir,
   expectHistory: false,
+  catalogFixture: () => makeRuntime(),
   makeFailingRuntime: () => failed('The model request failed.'),
   makeCompactingRuntime: () => {
     const runtime = makeRuntime({ resolveModel: async () => ({ ...model, contextWindow: 8192 }) });

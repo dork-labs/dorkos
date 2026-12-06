@@ -10,7 +10,7 @@
  * @module services/heartbeats/reports-to-writes
  */
 import type { AgentManifest } from '@dorkos/shared/mesh-schemas';
-import { recordAudit } from '../audit/audit-trail.js';
+import { recordAudit } from '../record/audit/audit-trail.js';
 import { wakeAgent } from './event-wakes.js';
 import { createReportsToChain, type ReportsToMesh } from './reports-to.js';
 

@@ -23,6 +23,7 @@ export const CONFIRM_FIRST_ROUTES = [
   'post /api/mcp-servers',
   'post /api/programs',
   'post /api/relay/bindings/widenings',
+  'put /api/connectors/connections/{connectionId}/agent-allowances/{agentId}',
   'put /api/heartbeats/triage-credits',
   'put /api/mcp-servers/{name}',
 ];

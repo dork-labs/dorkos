@@ -40,6 +40,10 @@
  * stream: a computer names the reads only while it
  * serves that stream, so the two always come together.
  *
+ * An agent's facts (`agents.sync`, step W11) go to the computer's copies
+ * (`agent-sync/agent-sync-server.ts`): a remove once `agents.sync` is agreed, a put only
+ * with `agents.sync.facts` agreed too. A put without facts is never served.
+ *
  * @module services/core/session-relay/wire-clients/hub-features
  */
 import { monotonicFactory } from 'ulidx';
@@ -69,6 +73,11 @@ import {
 import type { ComputerRole } from '@dorkos/shared/wire/link';
 import { COMPUTER_STATUS_REFUSED, type ComputerStatusCall } from '@dorkos/shared/wire/status';
 import { HomeToAgentComputerFrameSchema, READ_FEATURES, isReadOp } from '@dorkos/shared/wire/reads';
+import {
+  AgentsSyncRequestFrameSchema,
+  isAgentsSyncRemove,
+  type AgentsSyncRequestFrame,
+} from '@dorkos/shared/wire/agents';
 import type { AgentComputerReadFrame } from '../agent-computer-server.js';
 import { AGENT_COMPUTER_CAPPED_CALLS } from '@dorkos/shared/wire/limits';
 import { CallLanes } from './call-lanes.js';
@@ -138,16 +147,19 @@ export const COMPUTER_REPORT_FEATURES = [
  * @param served - What its server serves.
  * @param role - What its pin says it was linked as.
  * @param report - What it reports: read now; none, or one that gives none, reports nothing.
+ * @param reads - The reads its read server serves (W8).
+ * @param agents - What its copies of its agents serve (W11).
  */
 export function helloFeatures(
   served: readonly string[],
   role: ComputerRole,
   report: (() => ComputerReportSource | null) | undefined,
-  reads: readonly string[] = []
+  reads: readonly string[] = [],
+  agents: readonly string[] = []
 ): string[] {
   if (role !== 'agent-computer') return [...served];
   const reports = (report?.() ?? null) !== null ? COMPUTER_REPORT_FEATURES : [];
-  return [...new Set([...served, ...reports, ...reads])];
+  return [...new Set([...served, ...reports, ...reads, ...agents])];
 }
 
 /** A call's outcome: the checked answer body, or why there is none. */
@@ -161,6 +173,8 @@ export type HubFrameRead =
   | { kind: 'reply'; frame: RelayComputerFrame }
   /** A read, or a raw stream, for the computer's read server. */
   | { kind: 'read'; frame: AgentComputerReadFrame }
+  /** An agent's facts, or their removal, for the computer's copies (W11). */
+  | { kind: 'agents'; frame: AgentsSyncRequestFrame }
   /** Taken care of here. */
   | { kind: 'handled' }
   /** Close the connection. */
@@ -268,6 +282,7 @@ export class HubFeatureLink {
             ? { kind: 'read', frame: frame as AgentComputerReadFrame }
             : this.replyError(frame.id, wireFeatureRefusal('session.snapshot'));
         }
+        if (op === 'agents.sync') return this.agentsSync(frame);
         if (!(AGENT_COMPUTER_RELAY_FEATURES as readonly string[]).includes(op)) {
           return { kind: 'web', frame: frame as RelayWebFrame };
         }
@@ -389,6 +404,23 @@ export class HubFeatureLink {
       this.options.onAccepted?.();
     }
     return outcome.ok;
+  }
+
+  /**
+   * An agent's facts or their removal: a remove under `agents.sync`, a put
+   * only with `agents.sync.facts` too. A put without facts is refused: the
+   * computer keeps only what the allow list names. The connection stays.
+   */
+  private agentsSync(frame: { id: string }): HubFrameRead {
+    if (!this.agreedSet.includes('agents.sync')) {
+      return this.replyError(frame.id, wireFeatureRefusal('agents.sync'));
+    }
+    const sync = AgentsSyncRequestFrameSchema.safeParse(frame);
+    if (!sync.success) return this.replyError(frame.id, wireFeatureRefusal('agents.sync.facts'));
+    if (!isAgentsSyncRemove(sync.data.request) && !this.agreedSet.includes('agents.sync.facts')) {
+      return this.replyError(frame.id, wireFeatureRefusal('agents.sync.facts'));
+    }
+    return { kind: 'agents', frame: sync.data };
   }
 
   private replyError(id: string, error: RelayError): HubFrameRead {

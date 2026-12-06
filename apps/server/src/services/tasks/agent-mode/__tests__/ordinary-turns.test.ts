@@ -17,7 +17,7 @@ const sessions: { id: string; updatedAt: string }[] = [];
 import {
   noteChatTurnStarted,
   resetChatStartedTurns,
-} from '../../../session/chat-messages/chat-started-turns.js';
+} from '../../../conversations/chat-messages/chat-started-turns.js';
 
 const NOW = Date.parse('2026-11-03T12:00:00.000Z');
 const recent = new Date(NOW - 60_000).toISOString();

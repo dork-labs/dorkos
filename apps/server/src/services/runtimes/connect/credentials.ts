@@ -284,7 +284,7 @@ export async function storeProviderCredential(
 /**
  * Try an OpenCode Direct-provider key without saving anything — the Test button,
  * and the same check every save runs. Backs
- * `POST /api/runtimes/opencode/provider/credential/check`.
+ * `POST /api/runtimes/opencode/provider/credential/checks`.
  *
  * A `null` secret tries the key ALREADY saved for that service, which is what
  * "Test" means on a reopened form where the key field is deliberately empty.
@@ -319,7 +319,7 @@ export async function checkProviderCredential(
 
 /**
  * Try a runtime's own key without saving anything. Backs
- * `POST /api/runtimes/:type/credential/check`.
+ * `POST /api/runtimes/:type/credential/checks`.
  *
  * A `null` secret tries the key already saved — which only Claude Code can do,
  * because Codex's key lives in Codex's own login store and DorkOS holds no copy

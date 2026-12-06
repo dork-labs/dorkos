@@ -409,6 +409,9 @@ export const CONFIG_DISCLOSURE = {
   'telemetry.usage': 'expose',
   'telemetry.linkAnalyticsToAccount': 'expose',
   'telemetry.aiMetadata': 'expose',
+  'telemetry.channelNotice.version': 'expose',
+  'telemetry.channelNotice.informed': 'expose',
+  'telemetry.channelNotice.cardShown': 'expose',
 
   'workspace.enabled': 'expose',
   'workspace.rootPath': 'expose',
@@ -533,8 +536,7 @@ export const CONFIG_DISCLOSURE = {
   // work runs on this machine, names no credential and no person, and an agent
   // that can see it can say why a session behaves the way it does.
   'runtimes.claudeCode.persistentSession': 'expose',
-  // How many agents may run at once here (DOR-3012). A number about this
-  // machine, naming no credential and no person.
+  // Machine capacity only (DOR-3012). This names no person or credential.
   'runtimes.claudeCode.maxWarmProcesses': 'expose',
   'runtimes.opencode.defaultModel': 'expose',
   'runtimes.codex.defaultModel': 'expose',
@@ -547,6 +549,7 @@ export const CONFIG_DISCLOSURE = {
   'runtimes.doe.enabled': 'expose',
   'runtimes.doe.defaultTrustStop': 'expose',
   'runtimes.doe.defaultModel': 'expose',
+  'runtimes.doe.profiles': 'withhold',
   'runtimes.doe.inference.source': 'expose',
   'runtimes.doe.inference.provider': 'expose',
   'runtimes.doe.inference.protocol': 'expose',
@@ -594,6 +597,7 @@ export const CONFIG_DISCLOSURE = {
 
   'cloud.instanceToken': 'withhold',
   'cloud.instanceName': 'expose',
+  'cloud.instanceNameChosen': 'expose',
   // Names the DorkOS account this install is linked to, often an email address.
   'cloud.linkedAccountLabel': 'withhold',
   // The relink proof of the last dropped instance key: with the same account's

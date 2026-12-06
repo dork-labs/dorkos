@@ -29,8 +29,8 @@ import type { NarrowingContext } from '../../../../../services/core/permissions/
 import { narrowingReader } from '../../../../../services/core/permissions/index.js';
 import { PersonSetPermissions } from '../../../../../services/core/permissions/person-set-permissions.js';
 import { installIdMissingNotice } from '../../../../../services/notifications/emitters/install-id-missing.js';
-import { ActivityService } from '../../../../../services/activity/activity-service.js';
-import { AuditLog } from '../../../../../services/audit/audit-log.js';
+import { ActivityService } from '../../../../../services/record/activity/activity-service.js';
+import { AuditLog } from '../../../../../services/record/audit/audit-log.js';
 import { CommunityAgentEnrollmentStore } from '../../../../../services/communities/remote/agent-enrollment-store.js';
 import { createReportsToChain } from '../../../../../services/heartbeats/reports-to.js';
 import { RunStore } from '../../../../../services/runs/run-store.js';
@@ -48,6 +48,7 @@ import {
   useFoldWorld,
   writeAgentFile,
   writeJson,
+  CAREFUL_DEFAULTS,
 } from './fold-fixture.js';
 
 const quiet = { warn: () => {} };
@@ -211,7 +212,8 @@ describe('the database half', () => {
 describe('the install id', () => {
   it('never makes a new one once an agent was folded with it, so the salt cannot change (S-c)', async () => {
     const { db, home } = world();
-    insertAgent(db, world().fold.newId, path.join(home, 'support'));
+    insertAgent(db, OLD, path.join(home, 'support'));
+    fold();
     installAgentIdFold(undefined);
     rmSync(path.join(home, INSTANCE_ID_FILENAME));
 
@@ -272,7 +274,8 @@ describe('the install id', () => {
 
   it('never writes over an empty id once an agent was folded from it, and says so (S-b)', async () => {
     const { db, home } = world();
-    insertAgent(db, world().fold.newId, path.join(home, 'support'));
+    insertAgent(db, OLD, path.join(home, 'support'));
+    fold();
     installAgentIdFold(undefined);
     writeFileSync(path.join(home, INSTANCE_ID_FILENAME), '');
 
@@ -423,7 +426,11 @@ describe('the disk half', () => {
       const id = world().fold.newId;
       expect(held).toEqual([id]);
       const file = path.join(dir, 'person-set-agent-permissions.json');
-      const personSet = new PersonSetPermissions({ file, logger: quiet });
+      const personSet = new PersonSetPermissions({
+        file,
+        logger: quiet,
+        defaults: () => CAREFUL_DEFAULTS,
+      });
       const floor = { areas: { connections: 'blocked' }, filesAndCommands: 'ask' };
       expect(personSet.get(id)).toEqual(floor);
       const arrivals = new ArrivalRecord({

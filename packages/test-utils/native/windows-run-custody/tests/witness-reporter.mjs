@@ -65,6 +65,45 @@ export function readWitnessArchitecture(arch, nodeVersion, nativeOutput) {
   throw new Error('Windows fixture architecture does not support the requested witness coverage');
 }
 
+function provesHeldSubject(row, code, concurrent = []) {
+  const observer = row?.observer;
+  const participants = [row?.ownerPid, row?.target?.pid, observer?.pid, ...concurrent];
+  return (
+    participants.every((pid) => Number.isSafeInteger(pid) && pid > 0) &&
+    new Set(participants).size === participants.length &&
+    row.confirmed?.length === 2 &&
+    row.confirmed[0] === 'main' &&
+    row.confirmed[1] === 'scope' &&
+    observer.heldPid === row.target.pid &&
+    observer.echoAfterHold === true &&
+    observer.code === code &&
+    observer.exit?.[0] === 0 &&
+    observer.exit[1] === null
+  );
+}
+
+function provesSingleProcess(row) {
+  const terminal = row?.terminal;
+  const forced = row?.forcedParent;
+  return (
+    provesHeldSubject(row, 37) &&
+    provesHeldSubject(forced, 1223, [row.ownerPid, row.target.pid]) &&
+    forced.ownerExit?.[0] === 42 &&
+    forced.ownerExit[1] === null &&
+    row.channelsClosed === true &&
+    row.stdoutClosed === true &&
+    row.ordinary === 'finished' &&
+    terminal?.kind === 'terminal' &&
+    terminal.outcome === 'completed' &&
+    terminal.acquired === true &&
+    terminal.resumed === true &&
+    terminal.joined === true &&
+    terminal.error === 0 &&
+    terminal.cleanupError === 0 &&
+    terminal.code === 37
+  );
+}
+
 function provesObservation(name, observation) {
   if (!observation) return false;
   const [suite, scenario] = name.split(': ');
@@ -91,7 +130,9 @@ function provesObservation(name, observation) {
       terminal.cleanupError === 0 &&
       ownersJoined &&
       (scenario === 'normal-stdio-exit'
-        ? terminal.outcome === 'completed' && terminal.code === 37
+        ? terminal.outcome === 'completed' &&
+          terminal.code === 37 &&
+          provesSingleProcess(observation.singleProcess)
         : terminal.outcome === 'stopped' &&
           terminal.code === 1223 &&
           observation.ordinary === 'finished')

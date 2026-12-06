@@ -101,9 +101,10 @@ describe('buildAuthRateLimiter', () => {
   it('records a refused attempt in the audit log, naming nobody', async () => {
     const { createTestDb } = await import('@dorkos/test-utils/db');
     const { auditEvents } = await import('@dorkos/db');
-    const { AuditLog } = await import('../../services/audit/audit-log.js');
-    const { AccountIds } = await import('../../services/audit/account-ids.js');
-    const { initAuditTrail, resetAuditTrail } = await import('../../services/audit/audit-trail.js');
+    const { AuditLog } = await import('../../services/record/audit/audit-log.js');
+    const { AccountIds } = await import('../../services/record/audit/account-ids.js');
+    const { initAuditTrail, resetAuditTrail } =
+      await import('../../services/record/audit/audit-trail.js');
     const db = createTestDb();
     initAuditTrail({
       log: new AuditLog(db),
@@ -320,7 +321,7 @@ describe('buildAuthRateLimiter', () => {
     it('keeps the network keyed by the socket peer, whatever X-Forwarded-For says', async () => {
       const limiter = buildAuthRateLimiter();
       currentLimiter = (c, next) => {
-        markIngress(c.env.incoming, 'wifi');
+        markIngress(c.env.incoming, 'lan');
         return limiter(c, next);
       };
       for (let i = 0; i < MAX_ATTEMPTS; i++) {

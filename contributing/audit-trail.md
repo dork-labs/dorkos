@@ -9,19 +9,19 @@ The audit log is one append-only, hash-chained table, `audit_events`, that recor
 | Table, CHECK constraints         | `packages/db/src/schema/audit/audit-events.ts`                                                                                                          |
 | Migration + the three triggers   | `packages/db/drizzle/20261006231015_audit_events.sql`; rebuilt by `20261129095931_dor5313_audit_program_actor.sql`, triggers in `AUDIT_EVENTS_TRIGGERS` |
 | Wire shapes                      | `packages/shared/src/audit-schemas.ts` (`@dorkos/shared/audit-schemas`)                                                                                 |
-| The one writer                   | `apps/server/src/services/audit/audit-log.ts` (`AuditLog`)                                                                                              |
-| Canonical JSON for the hash      | `apps/server/src/services/audit/canonical-json.ts`                                                                                                      |
-| Stable actor ids                 | `apps/server/src/services/audit/account-ids.ts` (`AccountIds`)                                                                                          |
-| Activity → audit copy            | `apps/server/src/services/audit/activity-tee.ts`                                                                                                        |
-| The `audit.*` capabilities       | `apps/server/src/services/audit/audit-capabilities.ts`                                                                                                  |
+| The one writer                   | `apps/server/src/services/record/audit/audit-log.ts` (`AuditLog`)                                                                                       |
+| Canonical JSON for the hash      | `apps/server/src/services/record/audit/canonical-json.ts`                                                                                               |
+| Stable actor ids                 | `apps/server/src/services/record/audit/account-ids.ts` (`AccountIds`)                                                                                   |
+| Activity → audit copy            | `apps/server/src/services/record/audit/activity-tee.ts`                                                                                                 |
+| The `audit.*` capabilities       | `apps/server/src/services/record/audit/audit-capabilities.ts`                                                                                           |
 | `/api/audit` routes              | the capability mount, `apps/server/src/routes/capability-http.ts`                                                                                       |
-| The one reader rule              | `apps/server/src/services/audit/visibility.ts` (`canRead`)                                                                                              |
-| Who may read a session           | `apps/server/src/services/audit/session-visibility.ts`                                                                                                  |
+| The one reader rule              | `apps/server/src/services/record/audit/visibility.ts` (`canRead`)                                                                                       |
+| Who may read a session           | `apps/server/src/services/record/audit/session-visibility.ts`                                                                                           |
 | The reader of an HTTP request    | `apps/server/src/routes/audit-reader.ts`                                                                                                                |
 | The `/api/sessions/:id` guard    | `apps/server/src/routes/session-read-guard.ts`                                                                                                          |
 | Who may read a room turn         | `apps/server/src/services/rooms/session-bindings/room-session-visibility.ts`                                                                            |
-| Audit rows as a reader sees them | `apps/server/src/services/audit/audit-session-scrub.ts`                                                                                                 |
-| Secret sweep before hashing      | `apps/server/src/services/audit/audit-redaction.ts`                                                                                                     |
+| Audit rows as a reader sees them | `apps/server/src/services/record/audit/audit-session-scrub.ts`                                                                                          |
+| Secret sweep before hashing      | `apps/server/src/services/record/audit/audit-redaction.ts`                                                                                              |
 
 ## The invariants
 
@@ -34,7 +34,7 @@ The audit log is one append-only, hash-chained table, `audit_events`, that recor
 
 ## Who acted: the audit scope
 
-`services/audit/audit-context.ts` carries the actor across one async chain (an `AsyncLocalStorage`, like `lib/dispatch-context.ts`). Deep writers call `recordAudit(...)` from `services/audit/audit-trail.ts`, which takes the actor, surface, session and credential from the scope and falls back to DorkOS itself. Three edges enter a scope:
+`services/record/audit/audit-context.ts` carries the actor across one async chain (an `AsyncLocalStorage`, like `lib/dispatch-context.ts`). Deep writers call `recordAudit(...)` from `services/record/audit/audit-trail.ts`, which takes the actor, surface, session and credential from the scope and falls back to DorkOS itself. Three edges enter a scope:
 
 - `middleware/audit-actor.ts`, per request, after `sessionGate` and `resolveAgentIdentity`: the agent a token names (or `unidentified`), the program an API key is (kind `program`: the owner's account, the key's id as `programId`, the key's name), the account a cookie proves, a peer credential by its own name (kind `external`: "MCP override key", "Local MCP token", "Legacy MCP key"), or the owner with login off. A key is never recorded as its owner (spec `send-to-an-agent` §8.4).
 - `core/capabilities/registry.ts`, per invocation with an identity (`runAsAgent`).
@@ -43,7 +43,7 @@ A turn runs detached from the request that started it, so anything a tool does w
 
 The request scope is lazy: the actor and credential are read the first time something asks, and remembered, so a read that records nothing costs nothing, and a gate that runs after the middleware (the `/mcp` authorizer) is still seen. Credential kinds: `agent-token` (hash of the presented token, matching its `agent_token.minted` row), `api-key`, `cookie`, `mcp-local`.
 
-**Timers and loops inherit the scope they were created in.** A cron registered inside a person's request would name that person for every firing. Start long-lived work with `outsideAuditScope(callback)` / `runOutsideAuditScope(fn)` from `services/audit/audit-context.ts`; the scheduler's cron, the reconcilers, the sweeps and the lazily started loops already do (`services/tasks/__tests__/scheduler-audit-scope.test.ts` proves it with a real firing). A new `setInterval`/`Cron` that can be started from a request needs the same wrap.
+**Timers and loops inherit the scope they were created in.** A cron registered inside a person's request would name that person for every firing. Start long-lived work with `outsideAuditScope(callback)` / `runOutsideAuditScope(fn)` from `services/record/audit/audit-context.ts`; the scheduler's cron, the reconcilers, the sweeps and the lazily started loops already do (`services/tasks/__tests__/scheduler-audit-scope.test.ts` proves it with a real firing). A new `setInterval`/`Cron` that can be started from a request needs the same wrap.
 
 ## The request fallback
 
@@ -67,12 +67,12 @@ The request scope is lazy: the actor and credential are read the first time some
 
 ## Runtime tool calls (PR3)
 
-`services/audit/record-tool-use.ts` wraps every runtime at the registration seam (`core/runtime-seam/decorate-runtime.ts`) and writes one `runtime.tool_used` row per tool call when it settles (`status` `complete` or `error`). It reads only the runtime-neutral `StreamEvent`s, so a new runtime is covered as long as its mapper emits `toolCallId`, `toolName`, `input` and a terminal `status`. Rules a change here must keep:
+`services/record/audit/record-tool-use.ts` wraps every runtime at the registration seam (`core/runtime-seam/decorate-runtime.ts`) and writes one `runtime.tool_used` row per tool call when it settles (`status` `complete` or `error`). It reads only the runtime-neutral `StreamEvent`s, so a new runtime is covered as long as its mapper emits `toolCallId`, `toolName`, `input` and a terminal `status`. Rules a change here must keep:
 
 - Claude's `tool_call_end` is not terminal (DOR-2011); only a terminal status settles a call, and a call settles once.
 - DorkOS's own tools are skipped, as each runtime spells them (`mcp__dorkos__*` for Claude Code and Codex, `dorkos_*` for OpenCode, the bare MCP tool name a capability lists, for Doe); the gate records them. Only the running runtime's spelling counts.
 - A call still open when the turn ends is recorded once as `runtime.tool_started` and remembered for its session; its result, in a later turn or by another route, records `runtime.tool_used` once (`recordRuntimeToolCall` settles by session and call id). Never record a guessed `failed`.
-- Helper agents: Claude Code's helper calls never reach the stream, so `runtimes/claude-code/audit-tool-hooks.ts` records them from the SDK `PostToolUse`/`PostToolUseFailure` hooks (only inputs with an `agent_id`); Doe's arrive through `DoeTurnEvents.onHelperTool`. Codex and OpenCode report only a helper's start (`runtime.helper_started`), and the guide says so.
+- Helper agents: Claude Code's helper calls never reach the stream, so `runtimes/claude-code/audit-tool-hooks.ts` records them from the SDK `PostToolUse`/`PostToolUseFailure` hooks (only inputs with an `agent_id`); Doe's arrive through `DoeTurnEvents.onHelperTool`. Host OpenCode's live mapper reports completed and failed calls from an active helper through the injected `openCodeHelperTools` observer. The report contains the call's input and outcome, with the parent turn supplying its actor. Codex reports the helper's start (`runtime.helper_started`).
 - The actor is the agent whose home the turn stands in, resolved by `resolveAgentHome` like every other turn-path identity check (`toolActorOf`), named by its mesh id and display name.
 - The actor is named explicitly on each row: an async generator's body runs in its consumer's ALS context, so the scope is not reliable there.
 - Target extraction is `toolTarget`; add a tool shape there with a row in its test table. Never record a full input or output: the transcript already has it. A target is swept for secrets before it is cut short, and the writer sweeps `target.id` as well as `target.name`.
@@ -120,7 +120,7 @@ Long hex is redacted as a possible secret, so record a commit or digest by its 1
 
 ## Who can read what (PR4)
 
-`canRead(reader, row)` in `services/audit/visibility.ts` is the ONLY reader rule. Every read path goes through it: the four read capabilities (`audit.query`, `audit.get`, `audit.account_timeline`, `audit.transcript_read`), the `/api/audit` routes, the session routes and stream, and search. Never write a second check.
+`canRead(reader, row)` in `services/record/audit/visibility.ts` is the ONLY reader rule. Every read path goes through it: the four read capabilities (`audit.query`, `audit.get`, `audit.account_timeline`, `audit.transcript_read`), the `/api/audit` routes, the session routes and stream, and search. Never write a second check.
 
 - `space` rows: everyone. `participants` rows: the accounts listed. `admins` rows: the owner, never an agent.
 - The owner of this one-person install reads everything. Any caller that presented an agent token, resolved or not, reads as that agent (or as `unidentified`).
@@ -136,7 +136,7 @@ A **room turn** is the one origin that does not decide by itself: its room does 
 
 Over HTTP, `routes/audit-reader.ts` names the reader (`readerOfRequest`) and answers a private session with **404 `SESSION_NOT_FOUND`, never 403**, so an agent cannot confirm a person's chat exists. `transcript_read` answers `TRANSCRIPT_PRIVATE` for the same case and for an unknown id alike. Every `/api/sessions/:id/*` route runs `guardSessionParam` (`routes/session-read-guard.ts`) first, so a new route there must name it the way its neighbours do; a transcript read anywhere else calls `canReadSession` (one id) or `readableSessions` (a list) before it reads anything. `GET /api/events` admits only a person (the person bar), so its session frames need no agent filter. A list that names sessions (the debug lists, `binding_list_sessions`) drops, or strips the id from, rows about a session the caller may not read. An agent that starts a chat over HTTP binds it `agent-launch` (`httpTurnOrigin`), so it can read its own chat.
 
-**Audit rows** that point into a session the reader may not read lose `sessionId`, `turnId` and `toolCallId`, and a `sessionId` filter on one answers an empty page. A `targetId` filter that hid every row on a page drops the cursor too, so the page reads as the last one. Both lists page newest first by `seq` with an opaque `cursor` sealed to the reader (`services/audit/audit-page.ts`): another reader's cursor, or one from before a restart, is refused `INVALID_CURSOR`. Read the log through `readAuditQuery`, `readAuditTimeline` and `readAuditEvent` (`services/audit/audit-session-scrub.ts`), never `log.query` directly, from anything a caller reaches.
+**Audit rows** that point into a session the reader may not read lose `sessionId`, `turnId` and `toolCallId`, and a `sessionId` filter on one answers an empty page. A `targetId` filter that hid every row on a page drops the cursor too, so the page reads as the last one. Both lists page newest first by `seq` with an opaque `cursor` sealed to the reader (`services/record/audit/audit-page.ts`): another reader's cursor, or one from before a restart, is refused `INVALID_CURSOR`. Read the log through `readAuditQuery`, `readAuditTimeline` and `readAuditEvent` (`services/record/audit/audit-session-scrub.ts`), never `log.query` directly, from anything a caller reaches.
 
 **The limit, stated plainly.** A caller is an agent only when it says so (`X-DorkOS-Agent`, or DorkOS's in-session tools). A bare request reads as the owner, and transcript files on disk are open to any program on the computer. Never describe this as keeping chats from agents without that qualifier.
 

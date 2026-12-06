@@ -37,6 +37,8 @@ export const HELD_WRITES = new Set([
   'put /api/heartbeats/triage-credits',
   'post /api/mcp-servers',
   'put /api/mcp-servers/{name}',
+  // Letting more agents run one of them holds mid-write (`routes/mcp-servers.ts`).
+  'patch /api/mcp-servers/{name}',
   // Making a program, and giving one more (DOR-5313).
   'post /api/programs',
   'patch /api/programs/{programId}',
@@ -91,6 +93,8 @@ export const HELD_WRITES = new Set([
   'post /api/connectors/access-changes/{changeId}/reversal',
   // DOR-4794: turning writes back on; turning it off answers at once.
   'put /api/connectors/connections/{connectionId}/writes-back',
+  // DOR-5645: letting one agent change an app without asking; taking it back answers at once.
+  'put /api/connectors/connections/{connectionId}/agent-allowances/{agentId}',
   'post /api/marketplace/packages/{name}/install',
   'post /api/marketplace/packages/{name}/keep-files',
   'post /api/marketplace/updates',

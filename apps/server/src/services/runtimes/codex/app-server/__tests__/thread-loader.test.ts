@@ -310,8 +310,8 @@ describe('load config (§9)', () => {
     expect(trustLevelFor('person', 'read-only', 'trusted')).toBe('trusted');
   });
 
-  it('points a credits thread at the relay with its key, and turns web search off', () => {
-    const overrides = buildLoadOverrides(
+  it('points a credits thread at the relay with its key, and turns web search off', async () => {
+    const overrides = await buildLoadOverrides(
       {
         sessionId: 'credits-chat',
         cwd: '/p',

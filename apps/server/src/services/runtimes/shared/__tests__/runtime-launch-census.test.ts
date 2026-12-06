@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
+const openCodeAnchorEntry = 'opencode/sidecar-owner/anchor-entry.ts';
 const expected: Record<string, number> = {
   'claude-code/claude-code-runtime.ts': 1,
   'claude-code/messaging/message-sender.ts': 1,
@@ -18,7 +19,7 @@ const expected: Record<string, number> = {
   'codex/app-server/process-pool.ts': 1,
   'codex/app-server/protocol/snapshot.ts': 2,
   'codex/policy/mount-target-guard.ts': 1,
-  // hasPathCopy only: Codex's vendored rg via execFileSync, no shell, fixed
+  // hasPathCopy only: Codex's vendored rg via execFileAsync, no shell, fixed
   // `--files --hidden --no-ignore --glob` flags; DorkOS sets the root and glob.
   'codex/policy/hidden-folder-scans.ts': 1,
   // DOR-4358: the same vendored rg, once on the turn's path (a working folder)
@@ -27,6 +28,7 @@ const expected: Record<string, number> = {
   'codex/policy/deep-glob-rg.ts': 2,
   'connect/delegated-login.ts': 2,
   'opencode/server-manager.ts': 1,
+  [openCodeAnchorEntry]: 1,
   'opencode/providers/ollama-provision.ts': 2,
   'opencode/providers/ollama-catalog.ts': 1,
   // An installed package's own shell guards, for OpenCode and Doe (DOR-4379):
@@ -169,6 +171,13 @@ function census(text: string, name: string): { count: number; unprojected: strin
         (name === 'claude-code/sessions/pump-launch.ts' && call.includes('...plan.sdkOptions')) ||
         (name === 'claude-code/sessions/tracked-spawn.ts' && /\benv,/.test(call)) ||
         (name === 'codex/model-catalog.ts' && call === "{ stdio: 'pipe', env: environment }") ||
+        // The POSIX anchor launches the target with the manager's plan from its private channel.
+        (name === openCodeAnchorEntry &&
+          kind === 'spawn' &&
+          node.arguments[0]?.getText(source) === 'value.executable' &&
+          node.arguments[1]?.getText(source) === 'value.argv' &&
+          call.replace(/\s+/g, ' ') ===
+            "{ cwd: value.cwd, env: value.env, stdio: ['ignore', 'inherit', 'inherit'], }") ||
         // The app-server pool forwards the spec's complete environment, built
         // by the transport through `childEnvironment` (or the credits
         // projection over it) and fingerprinted into the process key.
@@ -237,6 +246,18 @@ describe('runtime launch adoption census', () => {
     }
     expect(found).toEqual(expected);
   });
+  it('requires the OpenCode anchor to forward the manager’s environment', () => {
+    const source = readFileSync(path.join(root, openCodeAnchorEntry), 'utf8');
+    const environment = 'env: value.env,';
+    expect(source).toContain(environment);
+    for (const replacement of ['', 'env: process.env,']) {
+      expect(census(source.replace(environment, replacement), openCodeAnchorEntry)).toEqual({
+        count: 1,
+        unprojected: ['spawn'],
+      });
+    }
+  });
+
   it('detects missing env in every Ollama direct call independently', () => {
     for (const name of [
       'opencode/providers/ollama-provision.ts',
@@ -269,7 +290,7 @@ describe('runtime launch adoption census', () => {
     const source = readFileSync(path.join(root, name), 'utf8');
     const projection = "env: childEnvironment('codex', 'process-inspection'),";
     expect(source).toContain(projection);
-    expect(census(source.replace(projection, ''), name).unprojected).toEqual(['execFileSync']);
+    expect(census(source.replace(projection, ''), name).unprojected).toEqual(['execFileAsync']);
   });
 
   it('rejects a Codex model probe that drops projection or restores ambient inheritance', () => {

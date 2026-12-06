@@ -63,6 +63,8 @@ const PERSON_ONLY_GRANTS: readonly string[] = [
   'POST /api/connectors/access-changes/:changeId/reversal',
   // Letting agents that only read an app write back to it without asking (DOR-4794).
   'PUT /api/connectors/connections/:connectionId/writes-back',
+  'DELETE /api/connectors/connections/:connectionId/agent-allowances/:agentId',
+  'PUT /api/connectors/connections/:connectionId/agent-allowances/:agentId',
 ];
 
 /** Every write an agent computer refuses to agents, by why. */
@@ -86,8 +88,8 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
     'setup is the hub’s',
     [
       'ALL /api/admin/*',
-      'POST /api/admin/reset',
-      'POST /api/admin/reset/prepare',
+      'POST /api/admin/resets',
+      'POST /api/admin/reset-tokens',
       'POST /api/admin/restart',
     ],
   ],
@@ -137,7 +139,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'POST /api/cloud/account-link/checks',
       'POST /api/cloud/link-flows',
       'POST /api/cloud/seats/:seatId/assign',
-      'POST /api/cloud/seats/:seatId/release',
+      'DELETE /api/cloud/seats/:seatId/assignment',
       'DELETE /api/cloud/account-link',
       'PUT /api/cloud/credits/default',
     ],
@@ -185,7 +187,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       // and the choice of who may receive it (DOR-3325): signed-in person only.
       'POST /api/extensions/:id/forward',
       'POST /api/extensions/:id/forward/pending/:pendingId/allow',
-      'POST /api/extensions/:id/forward/pending/:pendingId/decline',
+      'DELETE /api/extensions/:id/forward/pending/:pendingId',
       'PUT /api/extensions/:id/forward-agents',
     ],
   ],
@@ -229,7 +231,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'PUT /api/extensions/:id/settings/:key',
       'POST /api/extensions/:id/rooms/:roomId/threads/:entryId/replies',
       'PUT /api/extensions/:id/room-access',
-      'PUT /api/extensions/:id/rooms/:roomId/threads/:entryId/read',
+      'PUT /api/extensions/:id/rooms/:roomId/threads/:entryId/read-cursor',
     ],
   ],
   [
@@ -274,7 +276,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'DELETE /api/step-up/:heldActionId',
       'POST /api/step-up/:heldActionId/change-password',
       'POST /api/step-up/:heldActionId/password',
-      'POST /api/remote-access/close',
+      'POST /api/remote-access/closures',
       'POST /api/remote-access/enrolment',
       'POST /api/remote-access/mode',
       'POST /api/remote-access/withdraw',
@@ -282,7 +284,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'POST /api/session-relay/pause',
       'POST /api/session-relay/presence/end',
       'POST /api/session-relay/resume',
-      'POST /api/sign-in-landings/:id/retry',
+      'POST /api/sign-in-landings/:id/retries',
       'PUT /api/tunnel',
       'DELETE /api/tunnel',
       'ALL /api/devices/*',
@@ -299,8 +301,8 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'POST /api/owner-factors/passkeys/options',
       'POST /api/owner-sign-in/passkey/finish',
       'POST /api/owner-sign-in/passkey/options',
-      'POST /api/wifi-sign-in/finish',
-      'POST /api/wifi-sign-in/start',
+      'POST /api/network-sign-in/finish',
+      'POST /api/network-sign-in/start',
       'DELETE /api/session-relay/passkeys',
       'DELETE /api/session-relay/passkeys/:credentialId',
       'POST /api/session-relay/passkeys/registrations',
@@ -523,7 +525,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
     'runtime sign-ins are the hub’s',
     [
       'POST /api/runtimes/:type/credential',
-      'POST /api/runtimes/:type/credential/check',
+      'POST /api/runtimes/:type/credential/checks',
       'POST /api/runtimes/:type/login',
       'POST /api/runtimes/claude-code/accounts/:id/usage-checks',
       'POST /api/runtimes/claude-code/accounts/found/dismiss',
@@ -536,7 +538,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'POST /api/runtimes/opencode/openrouter/key',
       'POST /api/runtimes/opencode/openrouter/oauth-flows',
       'POST /api/runtimes/opencode/provider/credential',
-      'POST /api/runtimes/opencode/provider/credential/check',
+      'POST /api/runtimes/opencode/provider/credential/checks',
       'POST /api/runtimes/opencode/provision',
       'PUT /api/runtimes/claude-code/accounts/:id/only-projects',
       'PUT /api/runtimes/claude-code/project-accounts',
@@ -552,19 +554,18 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
     ],
   ],
   [
-    'person-only grant policy (DOR-3961); an agent must never set or lift an exclusion',
+    'person-only grant policy: an agent must never set or lift an exclusion (DOR-3961), turn writing back on (DOR-4794) or set an allowance (DOR-5645)',
     [
       'DELETE /api/connectors/connections/:connectionId/exclusions/:agentId',
       'PUT /api/connectors/connections/:connectionId/exclusions/:agentId',
+      'PUT /api/connectors/connections/:connectionId/writes-back',
+      'DELETE /api/connectors/connections/:connectionId/agent-allowances/:agentId',
+      'PUT /api/connectors/connections/:connectionId/agent-allowances/:agentId',
     ],
   ],
   [
     'person-only Undo of an agent’s access change (spec agent-grant-autonomy); it can re-widen access',
     ['POST /api/connectors/access-changes/:changeId/reversal'],
-  ],
-  [
-    'person-only: writing back without asking widens every reading agent’s power (DOR-4794)',
-    ['PUT /api/connectors/connections/:connectionId/writes-back'],
   ],
 ];
 

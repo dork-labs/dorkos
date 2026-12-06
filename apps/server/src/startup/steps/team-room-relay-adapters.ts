@@ -35,7 +35,7 @@ import { createMomentDetectors } from '../../services/rooms/moments/index.js';
 import { startRelayAdapters } from '../relay-adapters.js';
 import type { NotifyDmDeps } from '../../services/relay/notify-dm.js';
 import { createRunTerminalListener } from '../../services/tasks/run-terminal-broadcaster.js';
-import { runtimeRegistry } from '../../services/core/runtime-registry.js';
+import { turnPort } from '../../services/runs/index.js';
 import {
   type StandingCondition,
   getEscalationService,
@@ -307,7 +307,7 @@ export async function wireTeamRoomAndRelayAdapters(
         activityService,
         {
           store: taskStore,
-          runtimeFor: (type) => (runtimeRegistry.has(type) ? runtimeRegistry.get(type) : undefined),
+          turns: turnPort,
         },
         // One notice per failing streak (DOR-3123).
         (scheduleId) => taskStore.runHistory()(scheduleId).health.streak
@@ -325,7 +325,7 @@ export async function wireTeamRoomAndRelayAdapters(
   // is process-local, and its stored rows say only that a credential failed at
   // some point, never that it is still failing — so re-arming from them would
   // buzz a phone about a sign-in the operator may well have fixed while the
-  // server was down (see `services/observability/runtime-signin-watch.ts`). The
+  // server was down (see `services/telemetry/runtime-signin-watch.ts`). The
   // ledger makes this idempotent, and the service's own catch-up window keeps a
   // schedule that has been parked for a week from buzzing a phone on every
   // restart.

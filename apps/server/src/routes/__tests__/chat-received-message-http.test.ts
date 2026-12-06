@@ -33,9 +33,9 @@ import {
 } from '../../services/core/agent-identity/agent-identity-service.js';
 import { resolveAgentIdentityFromHeaders } from '../../middleware/agent-identity.js';
 import { RunStore } from '../../services/runs/run-store.js';
-import { chatDomain } from '../../services/session/chat-messages/chat-capabilities.js';
-import { ChatMessageStore } from '../../services/session/chat-messages/chat-message-store.js';
-import type { ChatReadDeps } from '../../services/session/chat-messages/chat-read.js';
+import { chatDomain } from '../../services/conversations/chat-messages/chat-capabilities.js';
+import { ChatMessageStore } from '../../services/conversations/chat-messages/chat-message-store.js';
+import type { ChatReadDeps } from '../../services/conversations/chat-messages/chat-read.js';
 import { createCapabilityHttpRoutes } from '../capability-http.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
 import type { ApiEnv } from '../../http/api-chain.js';

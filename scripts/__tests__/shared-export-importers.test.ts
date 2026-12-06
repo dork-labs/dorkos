@@ -52,12 +52,12 @@ const SERVER_ONLY_KEYS: Record<string, string> = {
     "A contract, so it stays in shared for good: the link messages and the bytes both ends sign, which name a linked computer's role, pipe and dial path (spec space-computer-contract §4.2 and §4.7, DOR-5286). The home and the computer both live in the server today; the contract is what lets them run on two machines.",
   'space-computers':
     "The computer record's public shapes (spec space-computer-contract §8, DOR-5168): the views `/api/space-computers` answers with, which the app's sidebar grouped by computer reads (item 13), and the closed list of what a link code makes a computer. Only the server reads them until item 13 lands.",
+  'connector-agent-allowance-schemas':
+    "Which agents change an app without asking (DOR-5645): the Connections page's per-agent row reads these shapes. Only the server reads them until that row lands.",
   'room-session-copy':
     "A shared home between the space side and the computer side of the computer wall (T10a, DOR-5221): the room's place rule (rooms/repo) and a room turn's launch (session/turn-port) ask the same question of a chat's folder. Both sides live in the server today.",
   'session-activity':
     "A shared home between the space side and the computer side of the computer wall (T10a, DOR-5221): the computer side's projector derives a chat's activity, and a room turn's reply reads it the same way. Both sides live in the server today.",
-  'turn-account':
-    "A contract, so it stays in shared for good: the account facts the computer side reports, and the one rule the space side decides a turn's account with (DOR-5190). Both live in the server today; the contract is what lets them part.",
   'turn-hand-over':
     "A contract, so it stays in shared for good: the turn port's hand-over answer (a receipt, a wait or a refusal) between the space side and the computer side (DOR-5214). Both live in the server today; the contract is what lets them part.",
   'turn-chat-box':

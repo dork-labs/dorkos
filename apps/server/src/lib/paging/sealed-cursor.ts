@@ -30,7 +30,7 @@ export const PAGE_CURSOR_BYTES = 512;
 
 /**
  * The key a reader's cursors are bound to: the owner, or an agent's account
- * id (an `AuditReader`, `services/audit/visibility.ts`).
+ * id (an `AuditReader`, `services/record/audit/visibility.ts`).
  *
  * @param reader - Who is reading.
  */

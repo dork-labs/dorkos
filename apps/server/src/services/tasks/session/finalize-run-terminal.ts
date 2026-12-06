@@ -8,10 +8,11 @@ import {
 import { withSleepBlame } from '@dorkos/shared/schedule-notice-copy';
 import type { TaskStore } from '../task-store.js';
 import type { RunAccounting } from '../run-accounting.js';
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 import { emitRunActivity } from '../run-activity.js';
 import { TaskRunSkippedError } from '../execution/task-run-endings.js';
 import type { RunDeadline } from '../timing/wake-settle.js';
+import { TaskRunSessionReservationError } from './record-run-session.js';
 
 type Terminal = Parameters<TaskStore['updateRun']>[1];
 type Refusals = ReturnType<typeof createRefusedAskLog>;
@@ -34,10 +35,12 @@ export function failedRunTerminal(input: FailureInput): Terminal {
     outputSummary: withRefusedAsks(input.refusals.summaryLine(), input.outputSummary.slice(0, 500)),
     error: errorMsg,
     refusedTools: refusedToolNames(input.refusals.all()),
-    sessionId: input.sessionId,
+    ...(input.error instanceof TaskRunSessionReservationError
+      ? {}
+      : { sessionId: input.sessionId }),
   };
 }
-interface FinalizeInput extends Pick<FailureInput, 'sessionId' | 'startTime'> {
+interface FinalizeInput extends Pick<FailureInput, 'startTime'> {
   task: Task;
   run: TaskRun;
   terminal: Terminal | undefined;
@@ -64,8 +67,9 @@ export async function finalizeRunTerminal(input: FinalizeInput): Promise<void> {
     // down to the sleep, worded as the relay path words it, and a scheduled one
     // is tried again (DOR-3286).
     terminal = withSleepBlame(terminal, input.stop.justWoke());
-    terminal.sessionId =
-      input.agentManager.getInternalSessionId(input.sessionId) ?? input.sessionId;
+    if (terminal.sessionId)
+      terminal.sessionId =
+        input.agentManager.getInternalSessionId(terminal.sessionId) ?? terminal.sessionId;
     input.store.updateRun(input.run.id, terminal);
     if (input.emitCancellation && terminal.status === 'cancelled') {
       emitRunActivity(

@@ -25,6 +25,7 @@ import { mapPlan } from './plan-events.js';
 import { runningToolProgress } from '../tool-turn/outside-text-reads.js';
 import { timeRuntimeEvents } from '../../shared/timing/runtime-timing.js';
 import { codexRequestUsage, codexNotificationTime } from './request-timing.js';
+import type { LedgerObservation } from '@dorkos/shared/account-usage';
 import type { StreamEvent } from '@dorkos/shared/types';
 import {
   PATCH_TOOL_NAME,
@@ -34,7 +35,7 @@ import {
   type CodexEventContext,
 } from '../event-mapper.js';
 import { recordCodexMedia } from '../media-capture.js';
-import { isCodexUsageLimitMessage, noteCodexTurnUsage } from '../account-usage.js';
+import { isCodexUsageLimitMessage, noteCodexSessionLimit } from '../account-usage.js';
 import type { ServerNotification, ThreadItemType } from './protocol/methods.js';
 
 /** The copy a turn ends with when the process went away under it (§5). */
@@ -52,8 +53,10 @@ type Phase = 'started' | 'completed';
 
 /** Seams for one turn's mapper. */
 export interface TurnMapperOptions {
-  /** The turn's rate-limit readings in rollout shape (`[]` on credits). */
-  readonly rateLimits?: () => readonly unknown[];
+  /** Personal home of the process that supplied this turn's readings. */
+  readonly accountHome?: string;
+  /** The process's latest rate-limit observations (`[]` on credits). */
+  readonly rateLimits?: () => readonly LedgerObservation[];
   /**
    * This turn IS a requested compaction (`thread/compact/start`: a person's
    * `/compact` or the agent's own request), so its boundary is `manual`. A
@@ -84,9 +87,8 @@ interface OpenCompaction {
 
 /** Maps one turn's notifications. */
 export class AppServerTurnMapper {
-  private readonly startedTools = new Set<string>();
-  /** The input each tool start carried, for an approval card about it. */
-  private readonly toolInputs = new Map<string, string>();
+  /** Current approval input by tool. A completed patch keeps its id only. */
+  private readonly toolInputs = new Map<string, { toolName: string; input?: string }>();
   /** MCP tool calls still running, by item id. */
   private readonly runningMcp = new Map<
     string,
@@ -159,6 +161,12 @@ export class AppServerTurnMapper {
       case 'item/commandExecution/terminalInteraction':
       case 'item/mcpToolCall/progress':
         return runningToolProgress(this.ctx.sessionId, notification.method, params);
+      case 'item/fileChange/patchUpdated': {
+        const item = this.toolInputs.get(String(params.itemId));
+        if (item?.toolName === PATCH_TOOL_NAME && item.input !== undefined)
+          item.input = JSON.stringify({ changes: params.changes });
+        return [];
+      }
       case 'item/started':
         return this.mapItem(params.item as Item, 'started', params);
       case 'item/completed':
@@ -451,12 +459,9 @@ export class AppServerTurnMapper {
   }
 
   private noteUsage(failedOnLimit: boolean): StreamEvent | null {
-    return noteCodexTurnUsage(
-      this.ctx,
-      this.options.rateLimits?.() ?? [],
-      failedOnLimit,
-      new Date(this.ctx.now())
-    );
+    const { accountHome, rateLimits } = this.options;
+    const now = new Date(this.ctx.now());
+    return noteCodexSessionLimit(this.ctx, rateLimits?.() ?? [], failedOnLimit, now, accountHome);
   }
 
   private mapError(params: Record<string, unknown>): StreamEvent[] {
@@ -528,20 +533,15 @@ export class AppServerTurnMapper {
       (item.changes as Array<{ path: string; kind?: { type?: string } }> | undefined) ?? [];
     const events = this.toolStart(id, PATCH_TOOL_NAME, JSON.stringify({ changes }));
     if (phase === 'started') return events;
+    this.toolInputs.set(id, { toolName: PATCH_TOOL_NAME });
     const status = item.status === 'completed' ? 'complete' : 'error';
+    const data = { toolCallId: id, toolName: PATCH_TOOL_NAME, status } as const;
+    const result = changes
+      .map((change) => `${change.kind?.type ?? 'update'} ${change.path}`)
+      .join('\n');
     events.push(
-      { type: 'tool_call_end', data: { toolCallId: id, toolName: PATCH_TOOL_NAME, status } },
-      {
-        type: 'tool_result',
-        data: {
-          toolCallId: id,
-          toolName: PATCH_TOOL_NAME,
-          result: changes
-            .map((change) => `${change.kind?.type ?? 'update'} ${change.path}`)
-            .join('\n'),
-          status,
-        },
-      }
+      { type: 'tool_call_end', data },
+      { type: 'tool_result', data: { ...data, result } }
     );
     return events;
   }
@@ -623,12 +623,14 @@ export class AppServerTurnMapper {
   }
 
   /**
-   * The input a tool start in this turn carried, for a card about that tool.
+   * The current input of the item, including any streamed patch update.
    *
    * @param toolCallId - The item id.
+   * @param toolName - When supplied, require this tool's own item.
    */
-  inputOf(toolCallId: string): string | undefined {
-    return this.toolInputs.get(toolCallId);
+  inputOf(toolCallId: string, toolName?: string): string | undefined {
+    const item = this.toolInputs.get(toolCallId);
+    return toolName === undefined || item?.toolName === toolName ? item?.input : undefined;
   }
 
   /**
@@ -643,9 +645,8 @@ export class AppServerTurnMapper {
   }
 
   private toolStart(toolCallId: string, toolName: string, input: string): StreamEvent[] {
-    if (this.startedTools.has(toolCallId)) return [];
-    this.startedTools.add(toolCallId);
-    this.toolInputs.set(toolCallId, input);
+    if (this.toolInputs.has(toolCallId)) return [];
+    this.toolInputs.set(toolCallId, { toolName, input });
     return [{ type: 'tool_call_start', data: { toolCallId, toolName, input, status: 'running' } }];
   }
 }

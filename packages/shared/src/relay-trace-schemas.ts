@@ -8,6 +8,9 @@ import { extendZodWithOpenApiOnce } from './zod-openapi.js';
 
 extendZodWithOpenApiOnce();
 
+/** The registered MCP names for Relay delivery diagnostics. */
+export const RELAY_TRACE_TOOL_NAMES = ['relay_get_trace', 'relay_get_metrics'] as const;
+
 // === Reliability Configuration ===
 
 export const RateLimitConfigSchema = z
@@ -78,7 +81,7 @@ export const TraceMetadataSchema = z
      *
      * **Security:** This flag must NEVER be accepted from inbound adapter
      * messages. It is only set by the server-side test route
-     * (`POST /api/relay/bindings/:id/test`). Adapters must sanitize
+     * (`POST /api/relay/bindings/:id/tests`). Adapters must sanitize
      * (strip) this field from any externally received payload.
      */
     isSyntheticTest: z.boolean().optional(),

@@ -1,0 +1,23 @@
+{
+  "runtime": "opencode",
+  "runtimeVersion": "1.19.3",
+  "revision": "344c0fd6f2895bd1686d67e401cc688283a19ab8",
+  "source": "live-conformance",
+  "mode": "live",
+  "model": {
+    "name": "qwen2.5-coder:7b",
+    "runner": "Ollama",
+    "runnerVersion": "0.40.19",
+    "digest": "sha256:dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364"
+  },
+  "cases": [
+    {
+      "id": "RT-STR-03",
+      "status": "passed"
+    },
+    {
+      "id": "RT-STR-04",
+      "status": "passed"
+    }
+  ]
+}

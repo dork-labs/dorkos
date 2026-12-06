@@ -12,7 +12,10 @@ import {
 } from '@dorkos/db';
 import { currentDispatchId } from '../../../lib/dispatch-context.js';
 import { SessionEventStore } from '../../session/session-event-store.js';
-import { latestClaudeRoomServerFailure } from '../../session/history/latest-room-failure.js';
+import {
+  latestClaudeRoomServerFailure,
+  type PriorRoomServerFailure,
+} from '../../session/history/latest-room-failure.js';
 
 /** Prepared by the actual replacement mint while its old seat and handoff still exist. */
 export interface RecoveryBirthContext {
@@ -30,6 +33,26 @@ export interface RecoveryBirthContext {
   seatCreatedAt: string;
   handoffDispatchId: string;
   root: string;
+}
+
+/**
+ * The source chat's last turn, read inside the caller's transaction, when it is a room turn
+ * that failed on a server error in that room. The room seat's publication reads it here, so the
+ * rooms domain reads no chat events itself (DOR-5628).
+ *
+ * @param tx - The transaction that also moves the seat.
+ * @param sessionId - The failed seat's chat.
+ * @param roomId - The room the failed turn must belong to.
+ */
+export function latestRecoverySourceFailure(
+  tx: DbTransaction,
+  sessionId: string,
+  roomId: string
+): PriorRoomServerFailure | null {
+  return latestClaudeRoomServerFailure(
+    new SessionEventStore(tx as unknown as Db).readLatestTurnStrict(sessionId),
+    roomId
+  );
 }
 
 /** Re-read the actual old generation and failed dispatch inside the owning transaction. */
@@ -57,10 +80,7 @@ export function currentRecoveryBirthSource(
     .from(sessionNativeBindings)
     .where(eq(sessionNativeBindings.sessionId, context.sourceSessionId))
     .get();
-  const failure = latestClaudeRoomServerFailure(
-    new SessionEventStore(tx as unknown as Db).readLatestTurnStrict(context.sourceSessionId),
-    context.roomId
-  );
+  const failure = latestRecoverySourceFailure(tx, context.sourceSessionId, context.roomId);
   return (
     seat?.sessionId === context.sourceSessionId &&
     seat.createdAt === context.seatCreatedAt &&
@@ -74,6 +94,25 @@ export function currentRecoveryBirthSource(
     failure.startSeq === context.startSeq &&
     failure.endSeq === context.endSeq
   );
+}
+
+/** Keep a person's cap with the mode carried from the verified seat, even after an awaited read. */
+export function recoveryModeMark(
+  tx: DbTransaction,
+  birth: RecoveryBirthContext,
+  carriedMode: string | null | undefined
+): { permissionModeByPerson?: true } {
+  const source = tx
+    .select({
+      mode: sessionMetadata.permissionMode,
+      byPerson: sessionMetadata.permissionModeByPerson,
+    })
+    .from(sessionMetadata)
+    .where(eq(sessionMetadata.sessionId, birth.sourceSessionId))
+    .get();
+  if (!source?.byPerson || source.mode === null) return {};
+  if (source.mode !== carriedMode) throw new Error('Recovery birth source changed.');
+  return { permissionModeByPerson: true };
 }
 
 /** The prepared mint and published immutable requirement must describe the same replacement. */

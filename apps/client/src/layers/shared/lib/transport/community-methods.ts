@@ -19,17 +19,24 @@ import {
   CommunityNavigationStateSchema,
 } from '@dorkos/shared/community-navigation';
 import { createTransportApiClient } from './api-client';
-import { fetchJSON, fetchNoContent } from './http-client';
+import { fetchJSON } from './http-client';
+
+/** The operation behind each space read, fixed names only. */
+const SPACE_READS = {
+  settings: 'communityConnections.getSpaceSettings',
+  me: 'communityConnections.getSpaceMe',
+  members: 'communityConnections.getSpaceMembers',
+  rules: 'communityConnections.getSpaceRules',
+} as const satisfies Record<keyof typeof COMMUNITY_SPACE_READ_SCHEMAS, string>;
 
 /** Create owner-scoped community methods bound to the local API base URL. */
 export function createCommunityMethods(baseUrl: string): CommunityConnectionTransport {
   const api = createTransportApiClient(baseUrl);
   const path = (ref: string) => `/community-connections/${encodeURIComponent(ref)}`;
   return {
-    // Stays hand-written: `GET /api/community-connections` has no operationId (DOR-5473).
     async listCommunityConnections() {
       return CommunityConnectionListResponseSchema.parse(
-        await fetchJSON(baseUrl, '/community-connections')
+        await api.call('communityConnections.list', {})
       ).connections;
     },
     // Stays hand-written: the API document leaves out its body (DOR-5473).
@@ -51,37 +58,32 @@ export function createCommunityMethods(baseUrl: string): CommunityConnectionTran
       }
       return result;
     },
-    // Stays hand-written: `GET /api/community-connections/{ref}` has no operationId (DOR-5473).
     async getCommunityConnection(ref) {
-      return CommunityConnectionStatusResponseSchema.parse(await fetchJSON(baseUrl, path(ref)))
-        .connection;
+      return CommunityConnectionStatusResponseSchema.parse(
+        await api.call('communityConnections.get', { path: { ref } })
+      ).connection;
     },
-    // Stays hand-written: `POST /api/community-connections/{ref}/poll` has no operationId (DOR-5473).
     async pollCommunityConnection(ref) {
       return CommunityConnectionPollResponseSchema.parse(
-        await fetchJSON(baseUrl, `${path(ref)}/poll`, { method: 'POST' })
+        await api.call('communityConnections.poll', { path: { ref } })
       );
     },
-    // Stays hand-written: `POST /api/community-connections/{ref}/cancel` has no operationId (DOR-5473).
-    cancelCommunityConnection(ref) {
-      return fetchNoContent(baseUrl, `${path(ref)}/cancel`, { method: 'POST' });
+    async cancelCommunityConnection(ref) {
+      await api.call('communityConnections.cancel', { path: { ref } });
     },
-    // Stays hand-written: `DELETE /api/community-connections/{ref}` has no operationId (DOR-5473).
     async disconnectCommunity(ref) {
       return CommunityDisconnectResponseSchema.parse(
-        await fetchJSON(baseUrl, path(ref), { method: 'DELETE' })
+        await api.call('communityConnections.delete', { path: { ref } })
       );
     },
-    // Stays hand-written: `GET /api/community-connections/{ref}/disconnect-impact` has no operationId (DOR-5473).
     async getCommunityDisconnectImpact(ref) {
       return CommunityDisconnectImpactSchema.parse(
-        await fetchJSON(baseUrl, `${path(ref)}/disconnect-impact`)
+        await api.call('communityConnections.getDisconnectImpact', { path: { ref } })
       );
     },
-    // Stays hand-written: `GET /api/community-connections/{ref}/wake-agents-from` has no operationId (DOR-5473).
     async getCommunityWakeAgentsFrom(ref) {
       return CommunityWakeAgentsFromSchema.parse(
-        await fetchJSON(baseUrl, `${path(ref)}/wake-agents-from`)
+        await api.call('communityConnections.getWakeAgentsFrom', { path: { ref } })
       );
     },
     // Stays hand-written: the API document leaves out its body (DOR-5473).
@@ -93,10 +95,9 @@ export function createCommunityMethods(baseUrl: string): CommunityConnectionTran
         })
       );
     },
-    // Stays hand-written: `GET /api/community-connections/{ref}/teammate-spend` has no operationId (DOR-5473).
     async getCommunityTeammateSpend(ref) {
       return CommunityTeammateSpendSchema.parse(
-        await fetchJSON(baseUrl, `${path(ref)}/teammate-spend`)
+        await api.call('communityConnections.getTeammateSpend', { path: { ref } })
       );
     },
     async setCommunityTeammateSpendLimit(ref, monthlyLimitUsd) {
@@ -107,53 +108,38 @@ export function createCommunityMethods(baseUrl: string): CommunityConnectionTran
         })
       );
     },
-    // Stays hand-written: `GET /api/community-connections/{ref}/space/{read}` has no operationId (DOR-5473).
     async readCommunitySpace(ref, read) {
       // A fixed read name, never a path: the server asks the space for one fixed path per read.
+      const operation: (typeof SPACE_READS)[keyof typeof SPACE_READS] = SPACE_READS[read];
       return COMMUNITY_SPACE_READ_SCHEMAS[read].parse(
-        await fetchJSON(baseUrl, `${path(ref)}/space/${read}`)
+        await api.call(operation, { path: { ref } })
       ) as never;
     },
-    // Stays hand-written: `GET /api/community-connections/navigation` has no operationId (DOR-5473).
     async getCommunityNavigation() {
       return CommunityNavigationStateSchema.parse(
-        await fetchJSON(baseUrl, '/community-connections/navigation')
+        await api.call('communityConnections.getNavigation', {})
       );
     },
-    // Stays hand-written: `POST /api/community-connections/navigation/move` has no operationId (DOR-5473).
     async moveCommunityNavigation(input) {
       return CommunityNavigationStateSchema.parse(
-        await fetchJSON(baseUrl, '/community-connections/navigation/move', {
-          method: 'POST',
-          body: JSON.stringify(input),
-        })
+        await api.call('communityConnections.moveNavigation', { body: input })
       );
     },
-    // Stays hand-written: `PUT /api/community-connections/navigation/destination` has no operationId (DOR-5473).
     async rememberCommunityNavigation(destination) {
       return CommunityNavigationStateSchema.parse(
-        await fetchJSON(baseUrl, '/community-connections/navigation/destination', {
-          method: 'PUT',
-          body: JSON.stringify(destination),
-        })
+        await api.call('communityConnections.updateNavigationDestination', { body: destination })
       );
     },
-    // Stays hand-written: `PUT /api/community-connections/navigation/installation` has no operationId (DOR-5473).
     async rememberCommunityInstallationDestination(destination) {
       return CommunityNavigationStateSchema.parse(
-        await fetchJSON(baseUrl, '/community-connections/navigation/installation', {
-          method: 'PUT',
-          body: JSON.stringify({ destination }),
+        await api.call('communityConnections.updateNavigationInstallation', {
+          body: { destination },
         })
       );
     },
-    // Stays hand-written: `GET /api/community-connections/navigation/{ref}/destination` has no operationId (DOR-5473).
     async resolveCommunityNavigation(ref) {
       return CommunityNavigationResolveResponseSchema.parse(
-        await fetchJSON(
-          baseUrl,
-          `/community-connections/navigation/${encodeURIComponent(ref)}/destination`
-        )
+        await api.call('communityConnections.getNavigationDestination', { path: { ref } })
       ).destination;
     },
   };

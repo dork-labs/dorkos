@@ -33,7 +33,7 @@ import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody, sendProblem, validationProblem } from '@dorkos/http-kit';
 import { readQuery } from '../http/request-query.js';
 import { honoRequestFacts } from '../http/request-facts.js';
-import { wifiTurnCeiling } from '../services/core/auth/sessions/wifi-turn-ceiling.js';
+import { networkTurnCeiling } from '../services/core/auth/sessions/network-turn-ceiling.js';
 import { boundaryRefusal, parseSessionId } from '../lib/route-utils.js';
 import { logger } from '../lib/logger.js';
 import {
@@ -151,7 +151,7 @@ export function continueSessionHandler(
         clientId: c.req.header('x-client-id') || crypto.randomUUID(),
         checkModel: rejectUnknownModel,
         // From the network, the continuing turn runs at the runtime's default at most (DOR-3037).
-        ...wifiTurnCeiling(honoRequestFacts(c)),
+        ...networkTurnCeiling(honoRequestFacts(c)),
       });
       return c.json(result, 202);
     } catch (err) {

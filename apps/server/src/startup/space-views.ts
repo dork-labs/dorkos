@@ -18,11 +18,12 @@ import { moveRunSessions } from '../services/tasks/session/active-run-sessions.j
 import { moveBeatChats } from '../services/heartbeats/heartbeat-store.js';
 import { setSessionListSpaceView } from '../services/session/catalog/session-list-space-view.js';
 import { setChatRowsPort } from '../services/session/chat-rows/chat-rows-port.js';
-import { computerChatRows } from '../services/session/chat-messages/computer-chat-rows.js';
-import type { ChatMessageStore } from '../services/session/chat-messages/chat-message-store.js';
+import { computerChatRows } from '../services/conversations/chat-messages/computer-chat-rows.js';
+import type { ChatMessageStore } from '../services/conversations/chat-messages/chat-message-store.js';
 import { setScheduledChatMoves } from '../services/session/origin/rekey-moves.js';
 import { deliverSessionStream } from '../services/core/streams/screen/session-stream-delivery.js';
 import {
+  agentSyncServer,
   homeRefusalRun,
   watchSessionRelaySwitch,
   wireSessionRelay,
@@ -93,6 +94,7 @@ export function wireSessionRelayStep(
       refusals: homeRefusalRun(),
       bootId: () => getRunRecord()?.store.epoch,
       runtimeTypes: () => runtimeRegistry.listRuntimes().map((runtime) => runtime.type),
+      facts: () => agentSyncServer().facts(),
     }),
   });
   watchSessionRelaySwitch();

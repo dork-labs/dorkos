@@ -4,6 +4,7 @@ import { CONTEXT_TAG } from '@dorkos/shared/additional-context';
 import type { MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { AgentHome } from '@dorkos/shared/agent-facts';
 import { buildAgentContextAppend } from '../shared/agent-context.js';
+import { renderAgentToolGuidance } from '../shared/tools/agent-tool-guidance.js';
 import type { AgentContextSource } from '../shared/source/agent-context-source.js';
 import { buildRoomToolsBlock } from '../shared/room-tools-context.js';
 import { formatAccountsAccess } from '../shared/accounts-access-context.js';
@@ -73,9 +74,8 @@ function renderDoeContextBody(
  * The sentence naming the chat tools Doe really has loaded, or `''`.
  *
  * Doe reaches DorkOS only through the host MCP server, which carries the
- * capability tools. The chat tools are capabilities, so they arrive when the
- * host connected; `mesh_list` and `mesh_inspect` are hand-registered on Claude
- * Code and never reach Doe, so they are not named. `chat_send` and `chat_read`
+ * capability tools. The directory has its own guidance based on this turn's
+ * discovered tools. The chat tools `chat_send` and `chat_read`
  * load up front only for an agent session (`loadsAgentToAgentTools`), and a
  * tool the agent's permissions hide is not claimed at all.
  *
@@ -107,6 +107,8 @@ export interface DoeContextOptions {
   plainTextRoomReply?: boolean;
   hostConnected: boolean;
   agentToAgent?: boolean;
+  /** The DorkOS tools discovered on this turn’s DorkOS MCP server. */
+  offeredAgentTools?: ReadonlySet<string>;
   /** Where the facts are read from; only the context viewer passes one. */
   source?: AgentContextSource;
 }
@@ -125,7 +127,7 @@ export async function buildDoeContextParts(options: DoeContextOptions): Promise<
     options.agentPath,
     options.cwd,
     options.source,
-    true // Doe loads the home's skills itself (`resources.ts`)
+    { homeSkills: false } // Doe loads the home's skills itself (`resources.ts`)
   );
   // The runtime listener builds Doe's list; this reads the same answer for the facts its
   // calls carry (the agent, as `createAgentRuntimeMcpServer` names it), so the chat tools
@@ -166,6 +168,10 @@ export async function buildDoeContextParts(options: DoeContextOptions): Promise<
         options.agentToAgent ?? false,
         visibility?.hiddenToolNames ?? new Set()
       ),
+    },
+    {
+      block: 'dorkos_tool_schemas',
+      text: options.hostConnected ? renderAgentToolGuidance('doe', options.offeredAgentTools) : '',
     },
     { block: null, text: options.opts?.systemPromptAppend ?? '' },
     ...(options.opts?.additionalContext ?? []).map((entry) => ({

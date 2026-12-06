@@ -18,6 +18,7 @@ import type {
   HookPart,
   SdkSessionState,
 } from '@dorkos/shared/types';
+import type { PackageCommandAttachment, PackageCommandRetryInput } from '@dorkos/shared/schemas';
 import type {
   ChatMessage,
   ChatStatus,
@@ -52,7 +53,17 @@ export interface SessionState {
   // --- Input & status ---
   input: string;
   /** Exact installed row picked for this chat draft; arguments may continue changing. */
-  packageCommand?: { token: string; reference: string; cwd: string };
+  packageCommand?: {
+    token: string;
+    reference: string;
+    cwd: string;
+    attachments?: PackageCommandAttachment[];
+    restoredId?: string;
+  };
+  /** A restored command row whose acceptance or removal was already acknowledged. */
+  finishedCommandDraft?: string;
+  /** A failed exact retry may be recovered without replacing a newer composer draft. */
+  packageCommandRecovery?: { input: PackageCommandRetryInput; cwd: string };
   /** The queue row restored into this window's draft; survives composer remounts. */
   pausedComposerMessageId?: string | null;
   status: ChatStatus;

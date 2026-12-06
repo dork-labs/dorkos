@@ -539,6 +539,11 @@ export const SAFE_DEFAULTS: Readonly<Record<string, unknown>> = {
   'telemetry.errorReporting': false,
   'telemetry.linkAnalyticsToAccount': false,
   'telemetry.aiMetadata': false,
+  // The per-build default's shown marker (ADR 261122-133041) starts `null`:
+  // never shown, so nothing stands in for an answer. Its leaves read undefined.
+  'telemetry.channelNotice.version': undefined,
+  'telemetry.channelNotice.informed': undefined,
+  'telemetry.channelNotice.cardShown': undefined,
   // No Claude account is chosen, so DorkOS points at whatever the environment
   // already pointed at and reaches for no other sign-in. The directory this names
   // is where that account's credential material lives, which puts it on the same
@@ -548,8 +553,8 @@ export const SAFE_DEFAULTS: Readonly<Record<string, unknown>> = {
   'runtimes.opencode.provider': null,
   'runtimes.opencode.baseURL': null,
   'runtimes.codex.credentialRef': null,
-  // The entire inference choice starts null. Every nested slot is absent:
-  // no payer, endpoint, model, token budget or key is silently chosen.
+  // No model, endpoint, budget, payer, key or named account is chosen by default.
+  'runtimes.doe.profiles': undefined,
   'runtimes.doe.inference.source': undefined,
   'runtimes.doe.inference.provider': undefined,
   'runtimes.doe.inference.protocol': undefined,
@@ -571,6 +576,8 @@ export const SAFE_DEFAULTS: Readonly<Record<string, unknown>> = {
   // No account link, so no identity leaves the machine.
   'cloud.instanceToken': null,
   'cloud.instanceName': null,
+  // No name to keep, so the next link never reuses one nobody chose.
+  'cloud.instanceNameChosen': false,
   'cloud.linkedAccountLabel': null,
   // No earlier link to continue, so a first link asks for nothing it did not have.
   'cloud.previousLinkProof': null,

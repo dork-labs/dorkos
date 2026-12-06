@@ -17,7 +17,6 @@ import type {
   GlobalMcpToolsCheck,
 } from '@dorkos/shared/global-mcp-schemas';
 import { createTransportApiClient } from './api-client';
-import { fetchJSON } from './http-client';
 
 /**
  * Create the global MCP server methods bound to a base URL.
@@ -44,12 +43,11 @@ export function createGlobalMcpMethods(baseUrl: string) {
       return answer as GlobalMcpServerView;
     },
 
-    // Stays hand-written: `PATCH /api/mcp-servers/{name}` has no operationId (DOR-5473).
-    patchGlobalMcpServer(name: string, patch: GlobalMcpServerPatch): Promise<GlobalMcpServerView> {
-      return fetchJSON(baseUrl, `/mcp-servers/${encodeURIComponent(name)}`, {
-        method: 'PATCH',
-        body: JSON.stringify(patch),
-      });
+    async patchGlobalMcpServer(
+      name: string,
+      patch: GlobalMcpServerPatch
+    ): Promise<GlobalMcpServerView> {
+      return api.call('mcpServers.update', { path: { name }, body: patch });
     },
 
     async removeGlobalMcpServer(name: string): Promise<void> {

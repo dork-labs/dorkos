@@ -1,3 +1,4 @@
+import { captureClaudeModelAttempt } from './sdk/first-model-response.js';
 import {
   sessionBillingPrediction,
   observedSessionRoot,
@@ -137,7 +138,7 @@ export type PluginReloadActivityPort = (entry: PaidPluginReload) => void;
 import type { SessionStateProjector } from '../../session/index.js';
 import type { ConnectorRuntimeTools } from '../connector-tools.js';
 import type { RevokeConnectorTurnReason } from '../../core/connections-lease/index.js';
-import { claudeConnectorTurn } from './connector-turn-context.js';
+import { claudeConnectorAgentFor, claudeConnectorTurn } from './connector-turn-context.js';
 import { broadcastCommandsChanged } from './tooling/commands-changed-broadcast.js';
 import { overlayClaudeCodeHistory } from './history/claude-code-history-overlays.js';
 import {
@@ -238,6 +239,7 @@ export class ClaudeCodeRuntime implements AgentRuntime {
   private meshCore: AgentRegistryPort | null = null;
   /** Internal connector tool boundary, installed after boot opens its listener. */
   private connectorRuntimeTools: ConnectorRuntimeTools | undefined;
+  private modelSettings: SessionSettingsPort | undefined;
   private readonly accountsAccess = new AccountsAccessContext();
   private mcpAuthEvidence: McpAuthEvidencePort | undefined;
   private pluginReloadActivity: PluginReloadActivityPort | undefined;
@@ -451,6 +453,7 @@ export class ClaudeCodeRuntime implements AgentRuntime {
    * so evicted/restarted sessions hydrate the operator's chosen settings.
    */
   setSessionSettings(port: SessionSettingsPort): void {
+    this.modelSettings = port;
     this.requiredLaunches = requiredLaunchOwnerFromSettings(port);
     this.sessionStore.configureSettings(
       port,
@@ -542,29 +545,8 @@ export class ClaudeCodeRuntime implements AgentRuntime {
   // Messaging
   // ---------------------------------------------------------------------------
 
-  /**
-   * The registered agent a session's connector tools act for, when this
-   * runtime has the connector boundary at all (DOR-2685).
-   *
-   * One answer for the per-turn connector context in {@link sendMessage} and
-   * for whether the in-session server lists the connector tools, so the two
-   * cannot disagree, and a stage that warms a process builds the same list as
-   * the turn after it.
-   *
-   * @param cwdKey - The folder the turn or stage runs in
-   * @param turnAgent - The agent a turn is dispatched as, when it names one
-   * @returns The agent's home and its registry entry, or `undefined`
-   */
-  private connectorAgentFor(
-    cwdKey: string,
-    turnAgent?: string
-  ):
-    | { agentPath: string; meshAgent: NonNullable<ReturnType<AgentRegistryPort['getByPath']>> }
-    | undefined {
-    if (!this.connectorRuntimeTools) return undefined;
-    const agentPath = homeOf(runtimeFacts().home(cwdKey, turnAgent));
-    const meshAgent = agentPath ? this.meshCore?.getByPath(agentPath) : undefined;
-    return agentPath && meshAgent ? { agentPath, meshAgent } : undefined;
+  private connectorAgentFor(cwd: string, agent?: string) {
+    return claudeConnectorAgentFor(this.connectorRuntimeTools, this.meshCore, cwd, agent);
   }
 
   /**
@@ -629,11 +611,9 @@ export class ClaudeCodeRuntime implements AgentRuntime {
           session
         ),
       modelThinkingCapability: modelCapability,
-      modelSupportsAutoMode: modelCapability
-        ? (modelCapability.supportsAutoMode ?? false)
-        : undefined,
+      modelSupportsAutoMode: modelCapability && (modelCapability.supportsAutoMode ?? false),
       lookupModel: (value) => this.cache.resolveModelCapability(value),
-      rememberSessionModel: (model) => this.sessionStore.rememberModel(session, sessionId, model),
+      creditsChoice: () => this.sessionStore.creditsChoice(session, sessionId),
       plugins: this.activatedPlugins,
       // Cold SDK cache → null: built-ins are unknowable before the first query for this cwd,
       // so the sender passes command-shaped content through unverified (DOR-107).
@@ -703,6 +683,13 @@ export class ClaudeCodeRuntime implements AgentRuntime {
     try {
       const senderOpts = this.buildSenderOpts(sessionId, session, cwdKey, turnAgentOf(opts));
       senderOpts.toolTurnOwner = connectorTurn;
+      senderOpts.modelAttempt = captureClaudeModelAttempt(
+        this.modelSettings,
+        sessionId,
+        session,
+        opts?.model,
+        () => this.sessionStore.findSession(sessionId) === session
+      );
       const persistent = this.persistent.shouldDispatch(sessionId);
       // The resume path keeps no process between turns, so a turn there can
       // never end background work by restarting one (DOR-2065).
@@ -1444,11 +1431,6 @@ export class ClaudeCodeRuntime implements AgentRuntime {
   /** @inheritdoc */
   switchWhenReady(sessionId: string): boolean {
     return this.persistent.switchWhenReady(sessionId);
-  }
-
-  /** @inheritdoc */
-  onDispatchedTurn(listener: (sessionId: string) => void): () => void {
-    return this.persistent.onDispatchedTurn(listener);
   }
 
   /** @inheritdoc */

@@ -146,7 +146,9 @@ export async function connectPosixScope({ directory, connection, signal, graceMs
             }
             endpoint.closed({ integrity });
           } else if (kind === 'failed') {
-            throw new Error('POSIX guardian could not start the observed target');
+            const error = new Error('POSIX guardian could not start the observed target');
+            if (fact?.code === 'ENOENT') error.code = 'ENOENT';
+            throw error;
           } else {
             throw new Error('Unexpected POSIX guardian observation');
           }

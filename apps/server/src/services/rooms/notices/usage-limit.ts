@@ -5,7 +5,6 @@
  *
  * @module server/services/rooms/notices/usage-limit
  */
-import { getSessionLimitStore } from '../../session/fleet/session-limit-store.js';
 import { testWorldLimitOf } from '../reseat/test-account-world.js';
 
 /** A usage limit as the session limit store keeps it. */
@@ -35,9 +34,24 @@ export function usageLimitNow(
   return stored.resetsAt === null || Date.parse(stored.resetsAt) > now ? stored : null;
 }
 
+/** Reads a chat's stored usage limit on the computer that ran it; startup registers it. */
+let storedLimitReader: ((sessionId: string) => StoredUsageLimit | null) | undefined;
+
 /**
- * The usage limit a chat's account hit during its last turn, read from the
- * session limit store at the moment of failure, never cached.
+ * Register (or clear) how a chat's stored usage limit is read: the computer
+ * side's limit store, which startup reads (the rooms domain imports no turn code).
+ *
+ * @param reader - The reader, or `undefined`.
+ */
+export function setStoredUsageLimitReader(
+  reader: ((sessionId: string) => StoredUsageLimit | null) | undefined
+): void {
+  storedLimitReader = reader;
+}
+
+/**
+ * The usage limit a chat's account hit during its last turn, read at the
+ * moment of failure, never cached.
  *
  * @param sessionId - The chat.
  * @returns When it resets, or `null` when the chat is under no limit.
@@ -47,7 +61,5 @@ export function storedUsageLimit(sessionId: string): StoredUsageLimit | null {
   // only the test runtime can.
   const forced = testWorldLimitOf(sessionId);
   if (forced !== null) return forced;
-  const stored = getSessionLimitStore()?.get(sessionId);
-  if (!stored || stored.state === 'reset-ready' || stored.state === 'moved') return null;
-  return { resetsAt: stored.limit.resetsAt ?? null };
+  return storedLimitReader?.(sessionId) ?? null;
 }

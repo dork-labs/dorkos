@@ -123,6 +123,15 @@ describe('validatePackage: bundled extensions', () => {
     );
   });
 
+  it('reports a server entry that steps out of the extension folder (DOR-5638)', async () => {
+    const manifest = extension([], {
+      serverCapabilities: { serverEntry: '../../../../outside/server.ts' },
+    });
+    const result = await validatePackage(await pluginWithExtension(manifest));
+    expect(result.ok).toBe(false);
+    expect(result.issues.map((i) => i.code)).toContain('EXTENSION_MANIFEST_INVALID');
+  });
+
   it('refuses an app that names another app by anything but its id, in plain words', async () => {
     // Purpose: DOR-3293. The refusal names the app, never the id it made up.
     const result = await validatePackage(

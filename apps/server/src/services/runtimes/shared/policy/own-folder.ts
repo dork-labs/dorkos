@@ -1,0 +1,272 @@
+/**
+ * Own-folder decisions and bounded setup snapshots. The runtime supplies
+ * its watched names, mode and turn facts. It renders its own write rules
+ * and records changes in Activity.
+ *
+ * @module services/runtimes/shared/policy/own-folder
+ */
+import { createHash } from 'node:crypto';
+import {
+  lstat,
+  opendir,
+  readdir,
+  readFile,
+  readlink,
+  realpath,
+  stat as statFile,
+} from 'node:fs/promises';
+import path from 'node:path';
+import { logger } from '../../../../lib/logger.js';
+
+/** Observe a registered Home through one turn. An expired owner has no mode. */
+export type SetupObserver = (
+  sessionId: string,
+  home: string,
+  mode: () => string | undefined
+) => Promise<(() => Promise<void>) | undefined>;
+
+/** Runtime facts for one launch, read from the same sources as the tool gate. */
+interface OwnFolderDecision {
+  home: string | undefined;
+  turnMode: string;
+  fullMode: string;
+  /** True if a ceiling or a mark prevents opening the setup. */
+  held: (home: string) => boolean;
+  readDefaults: (home: string) => Promise<{ filesAndCommands?: string | undefined }>;
+  /** The mode this runtime selects for an explicit autonomy stop. */
+  agentMode: (stop: 'autonomy') => string | undefined;
+}
+
+/** Open only when the agent itself was set to Full and the turn can act at that level. */
+export async function resolveOwnFolderOpen(turn: OwnFolderDecision): Promise<boolean> {
+  const { home } = turn;
+  if (!home || turn.turnMode !== turn.fullMode || turn.held(home)) return false;
+  try {
+    const { filesAndCommands } = await turn.readDefaults(home);
+    return filesAndCommands === 'autonomy' && turn.agentMode(filesAndCommands) === turn.fullMode;
+  } catch (err) {
+    logger.warn("[OwnFolder] Could not read the agent's level; its folder stays closed", {
+      home,
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return false;
+  }
+}
+
+/** Files past this size are hashed by size and change time. */
+const MAX_HASHED_BYTES = 4 * 1024 * 1024;
+/** The most entries one look hashes. */
+const MAX_FILES = 5_000;
+/** How many home and selection pairs are remembered, oldest dropped first. */
+const MEMORY = 1_000;
+
+/** What one look saw: each watched path, relative to the home, and its digest. */
+type OwnFolderSnapshot = Map<string, string>;
+
+/** The last look at each home and selection, by real path and watched names. */
+const lastSeen = new Map<string, OwnFolderSnapshot>();
+
+/** Hash a file's content, or its size and change time past {@link MAX_HASHED_BYTES}. */
+async function contentDigest(
+  file: string,
+  stat: { size: number; mtimeMs: number }
+): Promise<string> {
+  if (stat.size > MAX_HASHED_BYTES) return `big:${stat.size}:${stat.mtimeMs}`;
+  return createHash('sha256')
+    .update(await readFile(file))
+    .digest('hex');
+}
+
+/**
+ * Hash one entry: a file by content; a link by where it points AND the file
+ * behind it, so a write through the link is seen (Security M1); anything else
+ * by kind.
+ */
+async function digestOf(file: string): Promise<string | undefined> {
+  const stat = await lstat(file);
+  if (stat.isSymbolicLink()) {
+    const target = await readlink(file);
+    try {
+      const behind = await statFile(file);
+      if (behind.isDirectory()) return `link:${target}:dir`;
+      if (!behind.isFile()) return `link:${target}`;
+      return `link:${target}:${await contentDigest(file, behind)}`;
+    } catch {
+      return `link:${target}:missing`;
+    }
+  }
+  if (!stat.isFile()) return undefined;
+  return contentDigest(file, stat);
+}
+
+/** Walk one watched part, adding each file under it to `into`. */
+async function walk(home: string, rel: string, into: OwnFolderSnapshot): Promise<void> {
+  if (into.size >= MAX_FILES) return;
+  const full = path.join(home, rel);
+  let stat;
+  try {
+    stat = await lstat(full);
+  } catch {
+    return; // Not there: nothing to hash.
+  }
+  if (!stat.isDirectory()) {
+    try {
+      const digest = await digestOf(full);
+      if (digest !== undefined) into.set(rel, digest);
+    } catch {
+      into.set(rel, 'unreadable');
+    }
+    return;
+  }
+  let names: string[];
+  try {
+    names = (await readdir(full)).sort();
+  } catch {
+    into.set(rel, 'unreadable');
+    return;
+  }
+  for (const name of names) await walk(home, path.join(rel, name), into);
+}
+
+/**
+ * Hash a home's open folder setup.
+ *
+ * @internal Exported for snapshot tests.
+ * @param home - The agent home.
+ * @param parts - Fixed setup names relative to this home, supplied by the runtime.
+ */
+export async function snapshotOwnFolder(
+  home: string,
+  parts: readonly string[]
+): Promise<OwnFolderSnapshot> {
+  const snapshot: OwnFolderSnapshot = new Map();
+  for (const part of parts) await walk(home, part, snapshot);
+  return snapshot;
+}
+
+/**
+ * Observe only regular-file metadata in a canonical Home. Never hash file
+ * contents or walk links. A touch may register as a change. Reject an
+ * incomplete look rather than reporting files beyond the limit as removed.
+ */
+export async function snapshotSetupMetadata(
+  home: string,
+  setup: { directories: readonly string[]; files: readonly string[] }
+): Promise<OwnFolderSnapshot> {
+  const snapshot: OwnFolderSnapshot = new Map();
+  const files = setup.files.map((part) => path.join(home, part));
+  const pending = [...files, ...setup.directories.map((part) => path.join(home, part))];
+  for (const file of pending) {
+    const rel = path.relative(home, file);
+    if (!rel || rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) continue;
+    try {
+      const parent = path.dirname(file);
+      if (!(await lstat(parent)).isDirectory() || (await realpath(parent)) !== parent) continue;
+      const info = await lstat(file, { bigint: true });
+      if (info.isDirectory() && !files.includes(file)) {
+        for await (const entry of await opendir(file)) {
+          if (pending.length >= MAX_FILES) throw new Error('Too many setup entries');
+          pending.push(path.join(file, entry.name));
+        }
+      } else if (info.isFile()) {
+        snapshot.set(rel, [info.dev, info.ino, info.size, info.mtimeNs, info.ctimeNs].join(':'));
+      }
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
+    }
+  }
+  return snapshot;
+}
+
+/** A link in a home's open setup that points outside the home. */
+interface OutsideLink {
+  /** The link's own path. */
+  link: string;
+  /** Where it leads: its real path, or the resolved target when nothing is there. */
+  target: string;
+  /** Whether it leads to a folder. */
+  folder: boolean;
+}
+
+/**
+ * Every link in the selected parts of an agent home that leads
+ * outside the home, by real path (Security M1 on #3319). A person's shared
+ * safety rule linked into an agent's `.claude/rules/` is one: opening the
+ * folder must not open the file behind it. Links that stay inside the home
+ * (`.claude/skills/<x>` into `.agents/`) are not listed.
+ *
+ * @param home - The agent home.
+ * @param parts - Fixed setup names relative to this home, supplied by the runtime.
+ */
+export async function linksOutsideHome(
+  home: string,
+  parts: readonly string[]
+): Promise<OutsideLink[]> {
+  const realHome = await realpath(home).catch(() => path.resolve(home));
+  const inside = (p: string) => p === realHome || p.startsWith(`${realHome}${path.sep}`);
+  const found: OutsideLink[] = [];
+  let seen = 0;
+  const visit = async (full: string): Promise<void> => {
+    if ((seen += 1) > MAX_FILES) return;
+    let entry;
+    try {
+      entry = await lstat(full);
+    } catch {
+      return;
+    }
+    if (entry.isSymbolicLink()) {
+      const real = await realpath(full).catch(async () =>
+        path.resolve(path.dirname(full), await readlink(full))
+      );
+      if (inside(real)) return;
+      const folder = await statFile(full)
+        .then((behind) => behind.isDirectory())
+        .catch(() => false);
+      found.push({ link: full, target: real, folder });
+      return;
+    }
+    if (!entry.isDirectory()) return;
+    const names = await readdir(full).catch(() => [] as string[]);
+    for (const name of names) await visit(path.join(full, name));
+  };
+  for (const part of parts) await visit(path.join(path.resolve(home), part));
+  return found;
+}
+
+/**
+ * The paths that differ between two looks: added, removed or changed, sorted.
+ *
+ * @internal Exported for snapshot tests.
+ * @param before - The earlier look.
+ * @param after - The later look.
+ */
+export function changedPaths(before: OwnFolderSnapshot, after: OwnFolderSnapshot): string[] {
+  const changed = new Set<string>();
+  for (const [file, digest] of after) if (before.get(file) !== digest) changed.add(file);
+  for (const file of before.keys()) if (!after.has(file)) changed.add(file);
+  return [...changed].sort();
+}
+
+/**
+ * Compare the setup with the last observation of these same names. Switching
+ * runtimes must not count files outside the new selection as removed.
+ */
+export async function observeOwnFolder(home: string, parts: readonly string[]): Promise<string[]> {
+  const resolved = await realpath(home).catch(() => path.resolve(home));
+  const key = JSON.stringify([resolved, parts]);
+  const now = await snapshotOwnFolder(resolved, parts);
+  const before = lastSeen.get(key);
+  lastSeen.delete(key);
+  lastSeen.set(key, now);
+  if (lastSeen.size > MEMORY) lastSeen.delete(lastSeen.keys().next().value!);
+  return before ? changedPaths(before, now) : [];
+}
+
+/**
+ * Forget every home's last look. For tests.
+ *
+ * @internal
+ */
+export function resetOwnFolderWatch(): void {
+  lastSeen.clear();
+}

@@ -17,7 +17,6 @@
  * @module services/core/agent-tool-kit/agent-tool-kit
  */
 import type { AgentAccountReach } from '../operator/agent-execution/agent-account-reach.js';
-import type { TranscriptReader } from '../../runtimes/claude-code/sessions/transcript-reader.js';
 import type { TaskStore } from '../../tasks/task-store.js';
 import type { TaskRegistrar } from '../../tasks/task-registrar.js';
 import type { TaskToolReach } from '../../tasks/agent-tools/task-tool-reach.js';
@@ -35,7 +34,7 @@ import type { NotifyDmDeps } from '../../relay/notify-dm.js';
 import type { MeshCore } from '@dorkos/mesh';
 import type { ExtensionManager } from '../../extensions/extension-manager.js';
 import type { RuntimeRegistry } from '../runtime-registry.js';
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 import type { ApprovalService } from '../approvals/index.js';
 import type { CapabilityHandlerContext } from '../capabilities/registry.js';
 
@@ -77,7 +76,12 @@ export type AnnounceExtensionsReloaded = (extensionIds: string[]) => void;
  * All service dependencies are typed here and injected at server startup.
  */
 export interface AgentToolDeps {
-  transcriptReader: TranscriptReader;
+  /** The folder-scoped session inventory, summarized by its registered owners. */
+  transcriptReader: {
+    listSessions(
+      projectDir: string
+    ): Promise<{ runtime: string; count: number; complete: boolean }[]>;
+  };
   /** The default working directory for the server */
   defaultCwd: string;
   /**

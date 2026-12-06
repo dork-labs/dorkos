@@ -7,16 +7,19 @@
  *
  * @module startup/steps/capabilities
  */
-import { LOOPBACK_HIDDEN_TOOL_NAMES } from '../agent-tool-reach/loopback-hidden-tools.js';
+import { runtimeHiddenToolNames } from '../agent-tool-reach/loopback-hidden-tools.js';
 import { agentToolsServer } from '../agent-tool-reach/agent-tools-port.js';
 import { loopbackHold } from '../agent-tool-reach/loopback-hold.js';
+import { offeredAgentToolsReader } from '../agent-tool-reach/offered-agent-tools-reader.js';
+import type { ServerPrincipalProof } from '../../services/core/connections-lease/index.js';
 import { initAgentRaiseCards } from '../../services/core/approvals/agent-raise/agent-raise-cards.js';
+import { wirePreparedStarts } from './capability-wiring/prepared-starts.js';
 import { mcpCapabilityDepsOf } from './capability-wiring/mcp-capability-deps.js';
 import { routeDoorDeps } from './capability-wiring/route-door-deps.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { composeDorkOsCapabilityRegistry } from '../../services/core/self-description/dorkos-registry.js';
 import { logger } from '../../lib/logger.js';
-import { auditCapabilityDeps } from '../../services/audit/index.js';
+import { auditCapabilityDeps } from '../../services/record/audit/index.js';
 import { createDorkLinkLookups } from '../../services/core/links/link-lookups.js';
 import { callerViewer } from '../../services/rooms/service/room-caller-author.js';
 import { sessionExists } from '../../services/session/launch/session-exists.js';
@@ -31,7 +34,7 @@ import { eventFanOut } from '../../services/core/event-fan-out.js';
 import { bindReadOnlyMcpToolRegistry } from '../../services/core/external-mcp/tool-security.js';
 import { movedToolTierOf } from '../../services/core/capabilities/declarations/gate-action.js';
 import { bindMovedToolTiers } from '../../services/runtimes/claude-code/messaging/classifier-context.js';
-import { bindDorkosToolNames } from '../../services/audit/record-tool-use.js';
+import { bindDorkosToolNames } from '../../services/record/audit/record-tool-use.js';
 import { initApprovalSubjectResolvers } from '../../services/core/approvals/index.js';
 import { initCapabilityTierGate } from '../../services/core/capabilities/index.js';
 import { onTrustStopChange } from '../../services/core/operator/config-write.js';
@@ -45,9 +48,9 @@ import {
   agentRuntimeCallerFacts,
 } from '../../services/runtimes/connector-mcp/index.js';
 import { agentScopedPrincipals } from '../agent-tool-reach/agent-scoped-principals.js';
+import { nativeToolTurns } from '../agent-tool-reach/native-tool-turns.js';
 import { createConnectorRuntimeMcpServer } from '../../services/connectors/execution/runtime-mcp-server.js';
 import { resolveToolVisibilityFor } from '../../services/runtimes/shared/permission-tool-filter.js';
-import { compactionToolsHiddenFor } from '../../services/session/agent-compaction/compaction-capabilities.js';
 import {
   connectorRuntimeConsumer,
   connectorRuntimeHeaders,
@@ -84,7 +87,7 @@ import {
 } from '../../services/connectors/resources/owner-capabilities.js';
 import { enrichTopology } from '../../routes/mesh-topology.js';
 import { sessionRelayDoorDeps } from '../../routes/session-relay.js';
-import { captureClientError } from '../../services/core/error-reporter.js';
+import { captureClientError } from '../../services/telemetry/reporters/error-reporter.js';
 import { probeLoopbackPort } from '../../services/workbench-serve/index.js';
 import { isPersonalComputer } from '../../services/core/server-role/role-checks.js';
 import { readStateDoorDeps } from '../../routes/read-cursors.js';
@@ -227,6 +230,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       // The default agent's writer, on `/api/config/agents/defaultAgent` on every server (DOR-4978).
       defaultAgentDeps: { write: writeDefaultAgent },
       ...(refs.mcpToolDeps && { operatorDeps: refs.mcpToolDeps }),
+      preparedStarts: wirePreparedStarts(refs, db),
+      ...(connectorRuntimePrincipals && nativeToolTurns(connectorRuntimePrincipals, refs)),
       ...(refs.marketplaceMcpDeps && { marketplaceDeps: refs.marketplaceMcpDeps }),
       // Ordinary MCP surfaces expose only provider-neutral discovery. Private
       // account management stays in owner routes, while exact operation calls
@@ -263,7 +268,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       ...globalMcpPersonDepsFor(deps, () => refs.meshCore),
       // The owner's programs (DOR-5313); building them sweeps and says the carried-over notice.
       // A revoke ends the program's claims at once (DOR-5463). The same hook, through the real
-      // `program.revoke` and `wirePrograms`: `session/claims/__tests__/program-claim-doors.test.ts`.
+      // `program.revoke` and `wirePrograms`: `conversations/claims/__tests__/program-claim-doors.test.ts`.
       ...wirePrograms(db, { onRevoked: (keyId) => programClaims.service.endForKey(keyId) }),
       // The owner's connection doors, behind the account-decision bar (DOR-4978): the
       // same services the hand routes hold.
@@ -393,14 +398,13 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
   // tier gate REFUSES; unwired resolvers just leave the raw ids on the card, the
   // way they read before this existed. Nothing here may ever be able to block a
   // call — a card that cannot look up a name must still be a card.
+  // Both names come from the agent's own `agent.json`. The card also shows the id.
+  const agentName = (id: string) => {
+    const agent = refs.meshCore?.get(id);
+    return agent?.displayName ?? agent?.name;
+  };
   initApprovalSubjectResolvers({
-    // `displayName` falls back to the slug, exactly as every other agent surface
-    // resolves a name. Both come from the agent's own `agent.json`, so both are
-    // agent-editable — which is why the card shows the id beside the name.
-    agent: (id) => {
-      const agent = refs.meshCore?.get(id);
-      return agent ? (agent.displayName ?? agent.name) : undefined;
-    },
+    agent: agentName,
     task: (id) => {
       const task = refs.taskStore?.getTask(id);
       return task ? (task.displayName ?? task.name) : undefined;
@@ -413,10 +417,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       return room.kind === 'channel' && room.slug ? `#${room.slug}` : room.title;
     },
     // The agent that asked and the app, for one agent approving another's request.
-    agent_request: agentRequestSubjectName(db, (agentId) => {
-      const agent = refs.meshCore?.get(agentId);
-      return agent ? (agent.displayName ?? agent.name) : undefined;
-    }),
+    agent_request: agentRequestSubjectName(db, agentName),
   });
   initCapabilityTierGate({
     approvals: approvalService,
@@ -452,53 +453,50 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
   });
   configureDocFrameSdkProbe(undefined);
   if (connectorRuntimePrincipals) {
-    const agentScopedRuntimePrincipals = agentScopedPrincipals(connectorRuntimePrincipals);
-    const loopbackToolHold = loopbackHold(agentScopedRuntimePrincipals, approvalService);
+    const scopedPrincipals = agentScopedPrincipals(connectorRuntimePrincipals);
+    const loopbackToolHold = loopbackHold(scopedPrincipals, approvalService, (p) =>
+      connectorRuntimePrincipals.isPrincipalCurrent(p)
+    );
+    const agentServerFactory = async (principal: ServerPrincipalProof) => {
+      const identity = await scopedPrincipals.identityFor(principal);
+      if (!identity) return null;
+      // What a Blocked permission hides from this agent (spec
+      // `agent-permissions` D15), read fresh for this turn.
+      // And what its level refuses (member-checks §7.4), for the facts its calls carry.
+      const visibility = await resolveToolVisibilityFor(
+        identity.agentPath,
+        { inactive: Boolean(identity.inactive) },
+        agentRuntimeCallerFacts(principal, identity)
+      );
+      // Converted tools stay off this listener until their C12 step (C9a, C9b),
+      // and a runtime that cannot summarize on request is not offered the tool
+      // that asks it to (DOR-2732).
+      const runtimeHidden = runtimeHiddenToolNames(
+        principal.claims,
+        runtimeRegistry.listRuntimes()
+      );
+      const hidden = new Set([...visibility.hiddenToolNames, ...runtimeHidden]);
+      const wiring = { db, registry: refs.capabilityRegistry!, hold: loopbackToolHold };
+      return agentToolsServer(wiring, principal, identity, hidden, runtimeHidden);
+    };
     refs.connectorRuntimeMcpListener = await startConnectorRuntimeMcpListener({
-      principals: agentScopedRuntimePrincipals,
+      principals: scopedPrincipals,
       // Only the test runtime's server-run probes speak as Claude Code here.
       acceptInProcessRuntime: Boolean(env.DORKOS_TEST_RUNTIME),
       // A thread key's thread fetched its DorkOS tools (DOR-4384).
       onAgentToolsListed: (bearer) => connectorThreadKeys.noteToolsListed(bearer),
       serverFactory: (principal) =>
         createConnectorRuntimeMcpServer(refs.capabilityRegistry!, principal),
-      agentServerFactory: async (principal) => {
-        const identity = await agentScopedRuntimePrincipals.identityFor(principal);
-        if (!identity) return null;
-        // What a Blocked permission hides from this agent (spec
-        // `agent-permissions` D15), read fresh for this turn.
-        // And what its level refuses (member-checks §7.4), for the facts its calls carry.
-        const visibility = await resolveToolVisibilityFor(
-          identity.agentPath,
-          { inactive: Boolean(identity.inactive) },
-          agentRuntimeCallerFacts(principal, identity)
-        );
-        // A runtime that cannot summarize on request is not offered the tool
-        // that asks it to (DOR-2732).
-        const claims = principal.claims;
-        const runtimeCaps =
-          claims.kind === 'runtime'
-            ? runtimeRegistry
-                .listRuntimes()
-                .find((runtime) => runtime.type === claims.runtime)
-                ?.getCapabilities()
-            : undefined;
-        // Converted tools stay off this listener until their C12 step (C9a, C9b).
-        const runtimeHidden = new Set([
-          ...LOOPBACK_HIDDEN_TOOL_NAMES,
-          ...(runtimeCaps ? compactionToolsHiddenFor(runtimeCaps) : []),
-        ]);
-        const hidden = new Set([...visibility.hiddenToolNames, ...runtimeHidden]);
-        const wiring = { db, registry: refs.capabilityRegistry!, hold: loopbackToolHold };
-        return agentToolsServer(wiring, principal, identity, hidden, runtimeHidden);
-      },
+      agentServerFactory,
     });
+    const readOfferedAgentTools = offeredAgentToolsReader(scopedPrincipals, agentServerFactory);
     for (const runtime of runtimeRegistry.listRuntimes()) {
       connectorRuntimeConsumer(runtime)?.setConnectorRuntimeTools({
-        principals: agentScopedRuntimePrincipals,
+        principals: scopedPrincipals,
         threadKeys: connectorThreadKeys,
         listenerUrl: refs.connectorRuntimeMcpListener.url,
         agentToolsUrl: refs.connectorRuntimeMcpListener.agentUrl,
+        readOfferedAgentTools,
         isConnectorCapabilityId: isConnectorRuntimeCapabilityId,
         accessSnapshot: (agentId, sessionId) =>
           connectorAccess.accessSnapshot(connectorOwner, agentId, sessionId),
@@ -511,7 +509,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
         createDocFrameSdkProbe({
           enabled: true,
           tools: {
-            principals: agentScopedRuntimePrincipals,
+            principals: scopedPrincipals,
             listenerUrl: refs.connectorRuntimeMcpListener.url,
             agentToolsUrl: refs.connectorRuntimeMcpListener.agentUrl,
             isConnectorCapabilityId: isConnectorRuntimeCapabilityId,
@@ -640,8 +638,6 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
   // Registry-wide rather than default-only: a relay-aware runtime needs the
   // relay whether or not it happens to be `runtimes.default`.
   if (refs.relayCore) {
-    for (const runtime of runtimeRegistry.listRuntimes()) {
-      runtime.setRelay?.(refs.relayCore);
-    }
+    for (const runtime of runtimeRegistry.listRuntimes()) runtime.setRelay?.(refs.relayCore);
   }
 }

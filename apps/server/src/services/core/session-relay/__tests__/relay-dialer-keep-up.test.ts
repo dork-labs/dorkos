@@ -332,7 +332,8 @@ describe('a refusal after the secret was sent', () => {
   });
 
   it('a proved connection ends a run of refusals, even one past 24 hours', () => {
-    const r = rig();
+    // The first stretched wait starts just past 24 hours. Midpoint jitter lets it finish by 25.
+    const r = rig({ random: () => 0.5 });
     r.home = 401;
     r.dialer.keepUp();
     r.wait(RELAY_REFUSED_STRETCH_AFTER_MS + HOUR);

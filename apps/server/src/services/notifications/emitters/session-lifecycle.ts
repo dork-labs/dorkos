@@ -34,7 +34,7 @@
  *
  * @module services/notifications/emitters/session-lifecycle
  */
-import { isChatStartedTurn } from '../../session/chat-messages/chat-started-turns.js';
+import { isChatStartedTurn } from '../../conversations/chat-messages/chat-started-turns.js';
 import { isBeatTurn } from '../../heartbeats/beat-turns.js';
 import { wakeAgent } from '../../heartbeats/event-wakes.js';
 import { hasMarks } from '../../core/turn-power/turn-marks.js';
@@ -48,7 +48,6 @@ import { sessionLabelFor } from '../notification-copy.js';
 import { claimTurnFinished, scheduledRunHolds } from '../../runs/index.js';
 import { armEscalation, cancelEscalationByKey } from '../escalation-service.js';
 import { notificationEntry, type NotificationPayload } from '../notification-registry.js';
-import { withSessionLimitStore } from '../../session/fleet/session-limit-store.js';
 import { getAccountUsageStore } from '../../core/usage/current-usage-store.js';
 import { canonicalAccountPath } from '../../core/usage/runtime-accounts.js';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
@@ -136,8 +135,7 @@ function accountLimitedPayload(
   limit: SessionLimit
 ): NotificationPayload<'account.limited'> {
   const agentId = resolveAgentIdForPath(cwd);
-  const accountPath =
-    withSessionLimitStore('get', (store) => store.get(sessionId))?.accountPath ?? undefined;
+  const accountPath = limitAccountPathOf?.(sessionId) ?? undefined;
   const runtime = ledgerRuntimeOf(sessionId);
   const usageStore = getAccountUsageStore();
   const usage = limit.accountId
@@ -235,11 +233,23 @@ export function notifyAccountReset(
 }
 
 /**
+ * Reads the account folder a chat's stored usage limit names, when one is
+ * stored; the computer side hands it in (`watchSessionLifecycle`).
+ */
+let limitAccountPathOf: ((sessionId: string) => string | null) | undefined;
+
+/**
  * Watch every session's lifecycle and raise what it implies.
  *
+ * @param opts.limitAccountPath - The account folder a chat's stored usage
+ *   limit names, for the out-of-usage notice; startup reads it from the
+ *   computer side's limit store.
  * @returns An unsubscribe function.
  */
-export function watchSessionLifecycle(): () => void {
+export function watchSessionLifecycle(
+  opts: { limitAccountPath?: (sessionId: string) => string | null } = {}
+): () => void {
+  limitAccountPathOf = opts.limitAccountPath;
   const previous = new Map<string, SessionLifecycle>();
   /** When each session's CURRENT error episode started. Absent when it is fine. */
   const errorSince = new Map<string, string>();

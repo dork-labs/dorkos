@@ -36,12 +36,12 @@ import { updateAgentManifest, AgentUpdateError } from '../services/core/operator
 import { creditsAgentModelRefusal } from '../services/core/cloud/credits-model-gate.js';
 import {
   refuseAgentExecutionWrites,
-  refuseAgentSelfFilesFromWifi,
+  refuseAgentSelfFilesFromNetwork,
 } from '../middleware/agent-execution-gate.js';
 import { logger } from '../lib/logger.js';
 import { homeOf, resolveAgentHome } from '../services/core/agent-identity/index.js';
-import type { ActivityService } from '../services/activity/activity-service.js';
-import { readActivityActor } from '../services/activity/activity-actor.js';
+import type { ActivityService } from '../services/record/activity/activity-service.js';
+import { readActivityActor } from '../services/record/activity/activity-actor.js';
 import type { SyncFromDiskResult } from '@dorkos/mesh';
 import { trustedCaller } from '../services/core/capabilities/index.js';
 import { clearsTheAgentBar, readCallerAuthority } from '../lib/caller-authority.js';
@@ -195,9 +195,9 @@ export function createAgentsRoutes(deps: AgentsRouterDeps = {}): Hono<ApiEnv> {
   // `GET /api/agents/current` is the mount's `agent.current`
   // (`services/mesh/doors/agent-current-capability.ts`, DOR-4978).
 
-  // POST /api/agents/resolve
+  // POST /api/agents/lookups
   // Batch resolve agents for multiple paths (avoids N+1 in DirectoryPicker)
-  router.post('/resolve', async (c) => {
+  router.post('/lookups', async (c) => {
     try {
       const result = ResolveAgentsRequestSchema.safeParse(readJsonBody(c));
       if (!result.success) {
@@ -216,7 +216,7 @@ export function createAgentsRoutes(deps: AgentsRouterDeps = {}): Hono<ApiEnv> {
       );
       return c.json({ agents });
     } catch (err) {
-      logger.error('[agents] POST /resolve failed', { err });
+      logger.error('[agents] POST /lookups failed', { err });
       return problem(c, 'internal_error');
     }
   });
@@ -414,31 +414,36 @@ export function createAgentsRoutes(deps: AgentsRouterDeps = {}): Hono<ApiEnv> {
   // Update agent fields by path
   // An agent's runtime, model and effort move every schedule that follows it,
   // so an agent changing them is sent to the tool that asks a person (DOR-2328).
-  router.patch('/current', refuseAgentExecutionWrites, refuseAgentSelfFilesFromWifi, async (c) => {
-    try {
-      const rawPath = rawPathOf(c);
-      if (!rawPath) return missingPath(c);
-      // Written to the home the path resolves to — the same one GET answered
-      // from — so an editor opened on a worktree or checkout changes the agent,
-      // never the branch's committed copy (spec `agent-home-desk` §3.2 row 9).
-      const agentPath = homeOf(resolveAgentHome(await validateBoundaryOrDorkHome(rawPath)));
-      if (!agentPath) return noAgentHere(c);
+  router.patch(
+    '/current',
+    refuseAgentExecutionWrites,
+    refuseAgentSelfFilesFromNetwork,
+    async (c) => {
+      try {
+        const rawPath = rawPathOf(c);
+        if (!rawPath) return missingPath(c);
+        // Written to the home the path resolves to — the same one GET answered
+        // from — so an editor opened on a worktree or checkout changes the agent,
+        // never the branch's committed copy (spec `agent-home-desk` §3.2 row 9).
+        const agentPath = homeOf(resolveAgentHome(await validateBoundaryOrDorkHome(rawPath)));
+        if (!agentPath) return noAgentHere(c);
 
-      // Manifest guards + write live in the shared agent-updater service so the
-      // `update_agent` MCP tool enforces the exact same rules (ADR-0043 sync
-      // included) without re-implementing them. Only a person turns off reading
-      // outside text (DOR-3969).
-      const body = readJsonBody(c);
-      const byPerson = clearsTheAgentBar(honoRequestFacts(c));
-      const updated = await updateAgentManifest({ agentPath, body, meshCore, byPerson });
-      return c.json(updated);
-    } catch (err) {
-      if (err instanceof BoundaryError) return boundaryProblem(c, err);
-      if (err instanceof AgentUpdateError) return updateProblem(c, err);
-      logger.error('[agents] PATCH /current failed', { err });
-      return problem(c, 'internal_error');
+        // Manifest guards + write live in the shared agent-updater service so the
+        // `update_agent` MCP tool enforces the exact same rules (ADR-0043 sync
+        // included) without re-implementing them. Only a person turns off reading
+        // outside text (DOR-3969).
+        const body = readJsonBody(c);
+        const byPerson = clearsTheAgentBar(honoRequestFacts(c));
+        const updated = await updateAgentManifest({ agentPath, body, meshCore, byPerson });
+        return c.json(updated);
+      } catch (err) {
+        if (err instanceof BoundaryError) return boundaryProblem(c, err);
+        if (err instanceof AgentUpdateError) return updateProblem(c, err);
+        logger.error('[agents] PATCH /current failed', { err });
+        return problem(c, 'internal_error');
+      }
     }
-  });
+  );
 
   return router;
 }

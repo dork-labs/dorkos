@@ -129,11 +129,11 @@ describe('isAtThisComputer', () => {
     );
   });
 
-  it('admits a direct network request under DORKOS_ALLOW_INSECURE_BIND: the container is the computer', async () => {
+  it('never admits a container port without the owner’s browser session', async () => {
     // Under that flag the container's published port is how its owner reaches
-    // it; the gate has already asked for a password whenever an owner exists.
+    // it, but only their sign-in says it is them (ADR 261015-125850 rule 11).
     mockEnv.DORKOS_ALLOW_INSECURE_BIND = true;
-    expect(await probe('dorkos.example.com', '172.17.0.1')).toBe(true);
+    expect(await probe('dorkos.example.com', '172.17.0.1')).toBe(false);
   });
 
   it('refuses a request the managed ingress admitted, under any Host and any flag', async () => {
@@ -145,7 +145,7 @@ describe('isAtThisComputer', () => {
     expect(await probe('localhost:4242')).toBe(false);
   });
 
-  it.each<IngressKind>(['own-tunnel', 'wifi', 'relay'])(
+  it.each<IngressKind>(['own-tunnel', 'lan', 'relay'])(
     'refuses the %s listener under any Host and any flag, where isLocalCaller admitted it',
     async (kind) => {
       // F1 changed this: the own tunnel and the network are other devices, so a
@@ -190,7 +190,7 @@ describe('isOnEncryptedConnection', () => {
   });
 
   it('never counts plain-http network, the relay or this computer itself', async () => {
-    for (const ingress of ['wifi', 'relay'] as const) {
+    for (const ingress of ['lan', 'relay'] as const) {
       viaIngress = ingress;
       expect(await encrypted({ 'x-forwarded-proto': 'https' })).toBe(false);
     }
@@ -218,7 +218,7 @@ describe('isOnEncryptedConnection', () => {
     expect(isOnEncryptedConnection(facts('192.168.86.200', true))).toBe(true);
     expect(isOnEncryptedConnection(facts('192.168.86.200', false))).toBe(false);
     // A TLS socket marked as the network is still the network.
-    expect(isOnEncryptedConnection({ ...facts('192.168.86.200', true), ingress: 'wifi' })).toBe(
+    expect(isOnEncryptedConnection({ ...facts('192.168.86.200', true), ingress: 'lan' })).toBe(
       false
     );
   });

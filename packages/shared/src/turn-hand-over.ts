@@ -22,6 +22,12 @@ import type { RefusalReason, WaitReason } from './turn-port.js';
  */
 export const WEB_NEW_CHATS_MAX = 4;
 
+/** The chat's queue could not accept a replacement now. */
+export const RESTORED_COMMAND_WAITING = {
+  refused: 'RESTORED_COMMAND_WAITING',
+  message: 'Couldn’t send the command draft yet. Try again.',
+} as const;
+
 /** What this computer's launch path said when it took a run whose caller waits on it. */
 export interface HandOverReceipt {
   /** The chat's canonical id, best effort (a new chat's may differ from the one asked for). */
@@ -82,6 +88,11 @@ export type HandOverNowAnswer =
         to: { id: string; label: string | null };
         why: 'out' | 'nearly-out' | 'signed-out';
       };
+      /**
+       * The chat the run runs in, when it was sent to a chat whose work had
+       * already gone on in a new chat and followed it there (DOR-5190).
+       */
+      sessionId?: string;
     }
   | {
       kind: 'waiting';
@@ -90,5 +101,7 @@ export type HandOverNowAnswer =
       waitReason?: WaitReason;
       /** Its 1-based place among its chat's waiting runs. */
       queuePosition: number;
+      /** The chat it waits in, when it followed its chat's move there (DOR-5190). */
+      sessionId?: string;
     }
   | { kind: 'refused'; runId: string; reason: RefusalReason; refusal?: HandOverRefusal };

@@ -31,17 +31,17 @@ import {
   dispatchSessionMessage,
   type DispatchSessionMessageOpts,
 } from '../../session/launch/launch-session.js';
-import { agentLaunchMaxLive, claimCappedLaunch } from '../../session/launch/launch-cap.js';
+import { agentLaunchMaxLive, reserveCappedLaunch } from '../../session/launch/launch-cap.js';
 import { createComputerTurnPort } from '../../session/turn-port/computer-turn-port.js';
 import { isAgentLaunchCapFull } from '../../session/turn-port/index.js';
 import { getRunRecord, installRunRecord, uninstallRunRecord, type RunRecord } from '../index.js';
 import { registerClaudeCodeFacts } from '../../../startup/register-claude-code-facts.js';
-import { ChatMessageStore } from '../../session/chat-messages/chat-message-store.js';
+import { ChatMessageStore } from '../../conversations/chat-messages/chat-message-store.js';
 import {
   ChatMessageService,
   type ChatCaller,
   type ChatMessageServiceDeps,
-} from '../../session/chat-messages/chat-message-service.js';
+} from '../../conversations/chat-messages/chat-message-service.js';
 
 // What startup registers (DOR-4928): unregistered, the place rule refuses every folder.
 registerClaudeCodeFacts();
@@ -141,11 +141,11 @@ export function spinOff(sessionId: string, content: string, extra: Partial<Start
 }
 
 /** Install the run record over this case's store: again, for a restart. */
-export function installRecord(): void {
+export function installRecord(computerReady = true): void {
   installRunRecord(db, {
     epoch: EPOCH,
     now: () => clock,
-    computer: () => computer,
+    computer: () => (computerReady ? computer : undefined),
     agentHome: () => (id) => (id === AGENT.id ? AGENT.home : undefined),
     admission: { admission: { pausedAgent: () => undefined, machineFull: isAgentLaunchCapFull } },
   });
@@ -191,7 +191,11 @@ export function chatMessaging(overrides: Partial<ChatMessageServiceDeps> = {}): 
 
 /** Every launch slot taken, by hand. */
 export function fillMachine(): void {
-  slots = Array.from({ length: agentLaunchMaxLive() }, () => claimCappedLaunch());
+  for (let i = 0; i < agentLaunchMaxLive(); i++) {
+    const slot = reserveCappedLaunch({ sessionId: `fixture-slot-${i}` });
+    if (!slot) throw new Error('Expected another launch slot');
+    slots.push(slot.cancel);
+  }
 }
 
 /** Let every slot go and give the worker one pass. */
@@ -202,7 +206,7 @@ export async function freeMachine(): Promise<void> {
 }
 
 /** Set up and take down a case: the stores, the runtime double, the face and the run record. */
-export function useHandOverNow(): void {
+export function useHandOverNow(runtimeType = 'handover-demo'): void {
   beforeEach(async () => {
     await initBoundary(ROOT);
     db = createTestDb();
@@ -225,9 +229,7 @@ export function useHandOverNow(): void {
       .run();
     registerTestHomes([AGENT.home]);
     setMessageQueueStore(new MessageQueueStore(db));
-    inner = new FakeAgentRuntime('handover-demo').withScenarios(
-      Array.from({ length: 8 }, () => held)
-    );
+    inner = new FakeAgentRuntime(runtimeType).withScenarios(Array.from({ length: 8 }, () => held));
     inner.getInternalSessionId.mockReturnValue(undefined);
     runtimeRegistry.setDb(db);
     runtimeRegistry.register(inner);

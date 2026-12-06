@@ -1,0 +1,133 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js';
+import { noopLogger } from '@dorkos/shared/logger';
+import { createMockSessionWithReading, FakeAgentRuntime } from '@dorkos/test-utils';
+import { expect, it } from 'vitest';
+import { ActivityService } from '../../../services/record/activity/activity-service.js';
+import { ApprovalService } from '../../../services/core/approvals/index.js';
+import { initConfigManager } from '../../../services/core/config-manager.js';
+import { RuntimeRegistry } from '../../../services/core/runtime-registry.js';
+import { composeDorkOsCapabilityRegistry } from '../../../services/core/self-description/dorkos-registry.js';
+import {
+  agentLookupFor,
+  createRoomHarness,
+} from '../../../services/rooms/__tests__/room-test-harness.js';
+import { TestModeRuntime } from '../../../services/runtimes/test-mode/test-mode-runtime.js';
+import { createServerRefs } from '../../server-refs.js';
+import { wireMcpToolSurfaces } from '../mcp-tool-surfaces.js';
+
+function readToolResult(result: unknown): unknown {
+  const { content, isError } = CallToolResultSchema.parse(result);
+  expect(isError).not.toBe(true);
+  const [item] = content;
+  if (content.length !== 1 || item?.type !== 'text') {
+    throw new Error('Expected one text item from the tool');
+  }
+  return JSON.parse(item.text);
+}
+
+it('serves operator tools through the boot MCP factory without a Claude Code runtime', async () => {
+  const dorkHome = await mkdtemp(join(tmpdir(), 'dorkos-mcp-tools-'));
+  try {
+    initConfigManager(dorkHome);
+    const cwd = join(dorkHome, 'project');
+    const runtimes = new RuntimeRegistry();
+    const runtime = new TestModeRuntime();
+    runtime.ensureSession('fixture-chat', { cwd, permissionMode: 'always-allow' });
+    runtime.ensureSession('other-chat', {
+      cwd: join(dorkHome, 'other-project'),
+      permissionMode: 'always-allow',
+    });
+    runtimes.register(runtime);
+    runtimes.setDefault(runtime.type);
+
+    const { db, bridges, service } = createRoomHarness({ agents: agentLookupFor({}) });
+    const refs = createServerRefs();
+    expect(refs.claudeRuntime).toBeNull();
+    expect(runtimes.listRuntimes().map(({ type }) => type)).toEqual(['test-mode']);
+    const factory = wireMcpToolSurfaces(
+      refs,
+      {
+        dorkHome,
+        activityService: new ActivityService(db),
+        approvalService: new ApprovalService(db),
+        roomBridges: bridges,
+        notifyDm: undefined,
+        roomService: service,
+      },
+      runtimes
+    );
+    if (!refs.mcpToolDeps) throw new Error('Boot did not compose the operator tools');
+    refs.capabilityRegistry = composeDorkOsCapabilityRegistry({
+      logger: noopLogger,
+      operatorDeps: refs.mcpToolDeps,
+    });
+
+    const server = await factory({});
+    const client = new Client({ name: 'boot-tools-test', version: '1.0.0' });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    try {
+      await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+      const { tools } = await client.listTools();
+      expect(tools.map(({ name }) => name)).toEqual(
+        expect.arrayContaining(['ping', 'get_session_count', 'session_start'])
+      );
+      const ping = await client.callTool({ name: 'ping', arguments: {} });
+      expect(readToolResult(ping)).toMatchObject({ status: 'pong', server: 'dorkos' });
+      const count = async () =>
+        readToolResult(await client.callTool({ name: 'get_session_count', arguments: { cwd } }));
+      const healthy = { runtime: runtime.type, count: 1, complete: true };
+      expect(await count()).toEqual({
+        count: 1,
+        backgroundWork: 0,
+        cwd,
+        complete: true,
+        runtimes: [healthy],
+        warnings: [],
+      });
+
+      // A runtime registered after boot can lose some accounts but still report real chats.
+      const partial = new FakeAgentRuntime('partial');
+      partial.listSessionsWithWarnings.mockResolvedValue({
+        sessions: ['retired', 'current'].map((id) =>
+          createMockSessionWithReading({ id, runtime: partial.type })
+        ),
+        warnings: ['fixture-a', 'fixture-b'].map((account) => ({
+          runtime: partial.type,
+          message: 'Fixture listing details',
+          account,
+        })),
+      });
+      partial.getInternalSessionId.mockReturnValue('current');
+      runtimes.register(partial);
+      const unavailable = new FakeAgentRuntime('unavailable');
+      unavailable.listSessions.mockRejectedValue(new Error('Fixture listing failure'));
+      runtimes.register(unavailable);
+      expect(await count()).toEqual({
+        count: 2,
+        backgroundWork: 0,
+        cwd,
+        complete: false,
+        runtimes: [
+          healthy,
+          { runtime: partial.type, count: 1, complete: false },
+          { runtime: unavailable.type, count: 0, complete: false },
+        ],
+        warnings: [
+          { runtime: partial.type, message: 'Some chats could not be counted.' },
+          { runtime: unavailable.type, message: 'Some chats could not be counted.' },
+        ],
+      });
+      expect(partial.listSessionsWithWarnings).toHaveBeenCalledWith(cwd);
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  } finally {
+    await rm(dorkHome, { recursive: true, force: true });
+  }
+});

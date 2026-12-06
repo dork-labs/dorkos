@@ -5,6 +5,7 @@ import {
   searchTouchesProtectedPath,
   type ProtectedPathRoots,
 } from '../../../core/protected-paths/protected-path-check.js';
+import { nativeReadDenied } from './session-rules.js';
 
 /** A read or edit permission's concrete paths; malformed file asks fail closed. */
 export function protectedFileVerdict(
@@ -27,7 +28,7 @@ export function protectedFileVerdict(
     // a concrete root, never assume the pattern means the working directory.
     const root = details.dorkosSearchRoot;
     if (typeof root !== 'string') return 'deny';
-    return searchTouchesProtectedPath(root, roots) ? 'deny' : 'allow';
+    return searchTouchesProtectedPath(root, roots, nativeReadDenied) ? 'deny' : 'allow';
   }
 
   const paths: string[] = [];

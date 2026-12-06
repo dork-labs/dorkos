@@ -11,8 +11,9 @@
  * when a slot frees, where it used to be skipped; a cancel stops the turn; and
  * a "Run now" ask reaches the person, since the dispatcher projects the turn.
  */
+import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Db } from '@dorkos/db';
+import { eq, sessionBirthAllocations, sessionMetadata, type Db } from '@dorkos/db';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { StreamEvent, TaskRun } from '@dorkos/shared/types';
@@ -147,9 +148,71 @@ afterEach(async () => {
 });
 
 describe('a scheduled task’s turn goes through the turn port', () => {
+  it('ends a scheduled run before starting its turn when the first chat bind fails', async () => {
+    db.$client.exec(`
+      CREATE TRIGGER refuse_task_first_bind BEFORE INSERT ON session_metadata
+      BEGIN SELECT RAISE(ABORT, 'scheduled chat write failed'); END;
+    `);
+    runtime.withScenarios([quick]);
+    const task = store.createTask(taskInput({ name: 'Daily brief', cron: '0 * * * *' }));
+
+    await fire(task, FIRST_HOUR);
+
+    const [run] = runsOf(task.id);
+    expect(run).toMatchObject({
+      status: 'failed',
+      error: 'scheduled chat write failed',
+      sessionId: expect.any(String),
+    });
+    expect(runtime.sendMessage).not.toHaveBeenCalled();
+    expect(turnRunOf(run!)).toBeUndefined();
+    expect(db.select().from(sessionMetadata).all()).toEqual([]);
+    expect(db.select().from(sessionBirthAllocations).all()).toMatchObject([
+      {
+        sessionId: run!.sessionId,
+        internalSource: { kind: 'task-run', runId: run!.id },
+      },
+    ]);
+  });
+
+  it('keeps a sticky task on its recorded chat without certifying it as fresh', async () => {
+    const task = store.createTask(
+      taskInput({ name: 'Recurring notes', cron: '0 * * * *', sticky: true })
+    );
+    const prior = store.createRun(task.id, 'scheduled');
+    const sessionId = randomUUID();
+    store.recordRunExecution(prior.id, { runtime: runtime.type });
+    store.updateRun(prior.id, { status: 'completed', sessionId });
+    await runtimeRegistry.persistSessionRuntime(sessionId, runtime.type, { kind: 'schedule' });
+    runtime.withScenarios([quick]);
+
+    await fire(task, NEXT_HOUR);
+
+    expect(runtime.sendMessage.mock.calls.map(([id]) => id)).toEqual([sessionId]);
+    expect(runsOf(task.id).map((run) => run.sessionId)).toEqual([sessionId, sessionId]);
+    expect(db.select().from(sessionBirthAllocations).all()).toEqual([]);
+    expect(db.select().from(sessionMetadata).all()).toMatchObject([
+      { sessionId, modelLaunchState: null },
+    ]);
+  });
+
   it('starts a timer’s fire through the port and writes its row from the run’s turn', async () => {
     // Purpose: fails if the scheduler drove the runtime itself, or the row did not follow the turn.
-    runtime.withScenarios([quick]);
+    runtime.withScenarios([
+      async function* (content) {
+        const [firing] = store.listRuns();
+        expect(firing?.sessionId).toBeDefined();
+        expect(
+          db
+            .select()
+            .from(sessionMetadata)
+            .where(eq(sessionMetadata.sessionId, firing!.sessionId!))
+            .get()
+        ).toMatchObject({ modelLaunchState: 'pending-v1', runtime: runtime.type });
+        expect(db.select().from(sessionBirthAllocations).all()).toEqual([]);
+        yield* quick(content);
+      },
+    ]);
     const task = store.createTask(
       taskInput({ name: 'Morning brief', cron: '0 * * * *', prompt: 'Sum up the inbox' })
     );
@@ -272,11 +335,23 @@ describe('a scheduled task’s turn goes through the turn port', () => {
 
     const [pending] = listPendingInteractionsAcrossSessions();
     expect(pending!.sessionId).toBe(store.getRun(run!.id)!.sessionId);
+    const bound = db
+      .select()
+      .from(sessionMetadata)
+      .where(eq(sessionMetadata.sessionId, pending!.sessionId))
+      .get();
+    const reservations = db.select().from(sessionBirthAllocations).all();
     // Somebody is watching: the turn holds for the card rather than refusing it.
     expect(runtime.sendMessage.mock.calls[0]![2]).not.toHaveProperty('unattendedApprovals');
     getOrCreateProjector(pending!.sessionId).resolveInteraction('tool-1', 'approved');
     answer();
     await vi.waitFor(() => expect(store.getRun(run!.id)!.status).toBe('completed'));
     disposeProjector(pending!.sessionId);
+    expect(bound).toMatchObject({
+      runtime: runtime.type,
+      launchOrigin: 'schedule',
+      modelLaunchState: 'pending-v1',
+    });
+    expect(reservations).toEqual([]);
   });
 });
