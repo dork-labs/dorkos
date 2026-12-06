@@ -33,7 +33,6 @@ import { startFixtureModel, type TextMessage } from './text-model.js';
 const SEED = 'Please remember the cedar box.';
 const FOLLOW_UP = 'Please record this new line.';
 const MODEL = 'fake/x';
-const GIT_STATUS = '<git_status>\nIs git repo: false\n</git_status>';
 const TURN_MS = 150_000;
 const CLIENT = randomUUID();
 const HELPERS_OFF = { role: 'assistant', content: '', part: 'opencode_helpers_off' } as const;
@@ -267,8 +266,9 @@ async function run() {
     const seedAnswer: TextMessage = { role: 'assistant', content: seedReply };
     // The plain fixture folder contributes this exact separate synthetic part
     // on every send. OpenCode retains it with the original user turn on resume.
-    const seedInput: TextMessage = { role: 'user', content: GIT_STATUS + SEED };
-    const followUpInput: TextMessage = { role: 'user', content: GIT_STATUS + FOLLOW_UP };
+    // The fixture folder is not a git repo, so no <git_status> leads the words (DOR-5656).
+    const seedInput: TextMessage = { role: 'user', content: SEED };
+    const followUpInput: TextMessage = { role: 'user', content: FOLLOW_UP };
     const initialHistory = [seed, HELPERS_OFF, seedAnswer];
     const ports = await fixturePorts();
     configure(dorkHome, binary, ports[1]);
