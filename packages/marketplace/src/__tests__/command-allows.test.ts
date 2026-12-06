@@ -113,12 +113,16 @@ describe('isBroadCommandAllow: review round 3 probes (DOR-3059)', () => {
     expect(isBroadCommandAllow(tool)).toBe(true);
   });
 
-  it.each(['Bash(npm run test:*)', 'Bash(npm test)', 'Bash(git log:*)', 'Bash(CI=1 make:*)'])(
-    'leaves %j alone',
-    (tool) => {
-      expect(isBroadCommandAllow(tool)).toBe(false);
-    }
-  );
+  it.each([
+    'Bash(npm run test:*)',
+    'Bash(npm test)',
+    'Bash(git log:*)',
+    'Bash(CI=1 make:*)',
+    'Bash(./script *)',
+    'Bash(scripts/start *)',
+  ])('leaves %j alone', (tool) => {
+    expect(isBroadCommandAllow(tool)).toBe(false);
+  });
 });
 
 describe('parseAllowedTools: hostile input', () => {
@@ -132,6 +136,8 @@ describe('parseAllowedTools: hostile input', () => {
 
   it('parses a long value in linear time', () => {
     const started = performance.now();
+    const distinct = Array.from({ length: 100_000 }, (_, i) => `w${i}`).join(' ');
+    expect(parseAllowedTools(`( ${distinct}`).length).toBeGreaterThan(100_000);
     expect(parseAllowedTools('a '.repeat(200_000))).toHaveLength(200_000);
     expect(parseAllowedTools('a,'.repeat(200_000))).toHaveLength(200_000);
     expect(performance.now() - started).toBeLessThan(2_000);
@@ -226,6 +232,14 @@ describe('isBroadCommandAllow: programs that run anything (DOR-3059)', () => {
 });
 
 describe('readAllowReason', () => {
+  it('pins its exact output, which approvals bind', () => {
+    expect(
+      readAllowReason({
+        metadata: { 'allowed-tools-reason': ' \u201cRuns\u201d  the\tbuild.\n' + 'x'.repeat(300) },
+      })
+    ).toEqual({ text: `"Runs" the build. ${'x'.repeat(181)}…`, cut: true });
+  });
+
   it('reads metadata.allowed-tools-reason on one line', () => {
     expect(
       readAllowReason({ metadata: { 'allowed-tools-reason': '  Runs the\n build  script. ' } })

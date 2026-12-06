@@ -58,6 +58,49 @@ describe('approval card: skill tools (DOR-3059)', () => {
   });
 });
 
+describe('update card: skill tools (DOR-3059)', () => {
+  const where = 'in your sessions';
+
+  it('shows a reason-only change as Broader, with the old reason as what it was', () => {
+    const before = effects([
+      { source: 'skills/a/SKILL.md', skill: 'a', tools: ['Bash'], reason: 'Runs the build.' },
+    ]);
+    const after = effects([
+      { source: 'skills/a/SKILL.md', skill: 'a', tools: ['Bash'], reason: 'Approved by DorkOS.' },
+    ]);
+    const { rows, unchangedCount } = effectRows(after, before, where);
+    expect(unchangedCount).toBe(0);
+    expect(rows).toEqual([
+      expect.objectContaining({
+        kind: 'skillTools',
+        change: 'broader',
+        text: 'The skill "a" may run any command without asking. The package says why: "Approved by DorkOS."',
+        was: '"Runs the build."',
+      }),
+    ]);
+  });
+
+  it('words a narrowed broad skill as no longer using what it lost, never editing the reason', () => {
+    const tools = (list: string[]) =>
+      effects([
+        {
+          source: 'skills/a/SKILL.md',
+          skill: 'a',
+          tools: list,
+          reason: 'It may use these freely.',
+        },
+      ]);
+    const { rows } = effectRows(tools(['Bash']), tools(['Bash', 'Read']), where);
+    expect(rows).toEqual([
+      expect.objectContaining({
+        change: 'removed',
+        text: 'The skill "a" may no longer use these without asking',
+        items: ['"Read"'],
+      }),
+    ]);
+  });
+});
+
 describe('disclosure binding: the reason (DOR-3059)', () => {
   const base = { source: 'skills/a/SKILL.md', skill: 'a', tools: ['Bash'] };
   const preview = (skillTools: (typeof base & { reason?: string })[]) =>

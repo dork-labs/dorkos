@@ -104,6 +104,10 @@ interface Item {
   was: string;
   /** Tools, for a skill, so a narrower change can be proven. */
   tools?: readonly string[];
+  /** A skill's own reason for its tools, quoted, or `undefined` (DOR-3059). */
+  reason?: string;
+  /** A skill's row text once tools are taken away, built whole, never edited. */
+  removedText?: string;
   /** The event a hook runs on, so a removed guard can be told apart. */
   event?: string;
 }
@@ -201,6 +205,8 @@ function itemsOf(effects: DisclosedEffects | null, where: string): Item[] {
       },
       was: entry.tools.map(whole).join(', '),
       tools: entry.tools,
+      ...(entry.reason !== undefined ? { reason: whole(entry.reason) } : {}),
+      removedText: `The ${skillCommandKind(entry.source)} ${whole(entry.skill)} may no longer use these without asking`,
     })),
   ];
 }
@@ -231,16 +237,21 @@ function changedRows(next: Item, prev: Item): MarketplaceRisk[] {
     if (!widened) {
       const after = new Set(next.tools);
       const lost = prev.tools.filter((tool) => !after.has(tool)).map(whole);
-      return lost.length > 0
-        ? [
-            {
-              ...next.row,
-              change: 'removed',
-              text: next.row.text.replace(' may use these', ' may no longer use these'),
-              items: lost,
-            },
-          ]
-        : [];
+      const rows: MarketplaceRisk[] = [];
+      if (lost.length > 0) {
+        rows.push({
+          ...next.row,
+          change: 'removed',
+          text: next.removedText ?? next.row.text,
+          items: lost,
+        });
+      }
+      // A new reason is new words the person agrees to, so it is shown
+      // (DOR-3059), with the old one as what it was.
+      if (next.reason !== prev.reason) {
+        rows.push({ ...next.row, change: 'broader', was: prev.reason ?? 'no reason given' });
+      }
+      return rows;
     }
   }
   return [{ ...next.row, change: 'broader', was: prev.was }];

@@ -41,8 +41,12 @@ export function parseAllowedTools(value: unknown): string[] {
   // An unclosed `(` would swallow the rest of the line; read it the plain way
   // too, so nothing hides inside it.
   if (depth > 0) {
+    const seen = new Set(entries);
     for (const entry of value.split(/[,\s]+/)) {
-      if (entry !== '' && !entries.includes(entry)) entries.push(entry);
+      if (entry !== '' && !seen.has(entry)) {
+        seen.add(entry);
+        entries.push(entry);
+      }
     }
   }
   return entries;
@@ -142,8 +146,12 @@ function wildcardRunsAnything(specifier: string): boolean {
   if (word === undefined) return true;
   if (word.includes('*')) return true;
   const raw = unquoted(word).replace(/^\\/, '');
-  const program = raw
-    .slice(Math.max(raw.lastIndexOf('/'), raw.lastIndexOf('\\')) + 1)
+  // Read past an absolute directory (`/usr/bin/env`, `C:\Windows\cmd.exe`); a
+  // relative path (`./script`, `scripts/start`) is the package's own program.
+  const absolute = raw.startsWith('/') || /^[A-Za-z]:\\/.test(raw);
+  const program = (
+    absolute ? raw.slice(Math.max(raw.lastIndexOf('/'), raw.lastIndexOf('\\')) + 1) : raw
+  )
     .toLowerCase()
     .replace(/\.exe$/, '');
   const rest = all.slice(i + 1);
@@ -230,7 +238,12 @@ export interface AllowReason {
 }
 
 /**
- * The reason a skill or command gives for its `allowed-tools`, from its
+ * The reason a skill or command gives for its `allowed-tools`. Its output is
+ * bound into approvals and global-plugin digests (DOR-3059), so any change to
+ * how it cleans a reason up asks again for every package that gives one; the
+ * exact output is pinned by a test.
+ *
+ * Read, from its
  * frontmatter `metadata.allowed-tools-reason` (DOR-3059). It sits under
  * `metadata`, where the Agent Skills format keeps a client's own fields, so
  * other tools that read the skill are not thrown by it.

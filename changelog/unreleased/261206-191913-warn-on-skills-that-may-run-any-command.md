@@ -4,6 +4,7 @@ covers:
   - 'feat(marketplace): count shells and wrappers as broad, and let a skill say why (DOR-3059)'
   - 'fix(marketplace): read broad command allows conservatively, and parse allowed-tools in one pass (DOR-3059)'
   - 'fix(marketplace): approval card shows broad allows and the reason; close review round 3 gaps (DOR-3059)'
+  - 'fix(marketplace): show a reason-only change on the update card, word a narrowed skill whole (DOR-3059)'
 ---
 
 ### Added
