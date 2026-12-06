@@ -14,8 +14,14 @@ import type { InstallerLike, UpdateFlowDeps } from '../update-types.js';
 import { scanInstallationRecords } from '../../installed-scanner.js';
 import type { InstallRequest, PermissionPreview } from '../../types.js';
 
+// The installed copy's integrity decides whether its package.json is trusted.
+const verifyInstall = vi.hoisted(() => vi.fn());
+vi.mock('../../lib/integrity/verify-install.js', () => ({ verifyInstall }));
+
 const dirs: string[] = [];
+const CLEAN = { status: 'clean', customized: [] };
 afterEach(async () => {
+  verifyInstall.mockReset();
   await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
 });
 
@@ -108,6 +114,7 @@ async function setup(preview: PermissionPreview, installedPackageJson?: unknown)
 
 describe('update check: npm libraries (DOR-2393)', () => {
   it('names the libraries the new version downloads and the ones installed now', async () => {
+    verifyInstall.mockResolvedValue(CLEAN);
     const check = await setup(
       emptyPreview({
         npmDependencies: [
@@ -129,9 +136,32 @@ describe('update check: npm libraries (DOR-2393)', () => {
   });
 
   it('reads an installed copy with no package.json as having no libraries', async () => {
+    verifyInstall.mockResolvedValue(CLEAN);
     const check = await setup(emptyPreview({ npmDependencies: [{ name: 'zod', range: '^4' }] }));
 
     expect(check.npmDependencies).toEqual([{ name: 'zod', range: '^4' }]);
     expect(check.installedNpmDependencies).toEqual([]);
   });
+
+  it.each([
+    ['the files changed', { status: 'modified', changed: ['package.json'], missing: [] }],
+    ['there is no install record', { status: 'unknown', reason: 'no-record' }],
+    ['package.json is customized', { status: 'clean', customized: ['package.json'] }],
+    [
+      'an update kept package.json without proof',
+      { status: 'clean', customized: [], unproven: { files: ['package.json'], running: [] } },
+    ],
+    ['the check was cut short', { status: 'clean', customized: [], truncated: true }],
+  ])(
+    'never offers the installed list when %s, so no client can trust it',
+    async (_why, integrity) => {
+      verifyInstall.mockResolvedValue(integrity);
+      const check = await setup(emptyPreview({ npmDependencies: [{ name: 'zod', range: '^4' }] }), {
+        dependencies: { zod: '^4' },
+      });
+
+      expect(check.npmDependencies).toEqual([{ name: 'zod', range: '^4' }]);
+      expect(check).not.toHaveProperty('installedNpmDependencies');
+    }
+  );
 });

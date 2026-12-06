@@ -47,12 +47,14 @@
  *
  * @module services/marketplace/flows/update
  */
-import { isRealCommitSha } from '@dorkos/marketplace';
+import { EFFECT_BEARING_PATHS, isRealCommitSha } from '@dorkos/marketplace';
 import type { InstallRequest, InstallResult, PreviewExtension } from '../types.js';
 import { disclosedEffectsOf, type DisclosedEffects } from '../preview/disclosed-effects.js';
 import { packageContentHash } from '../lib/content-hash.js';
 import { readRunnableDeclarations } from '../preview/permission-preview.js';
 import { readNpmDependencies, type NpmDependency } from '../lib/npm-dependencies.js';
+import { verifyInstall } from '../lib/integrity/verify-install.js';
+import { vouchesForFile } from '@dorkos/shared/marketplace-schemas';
 import type { OwnerConfirmedInstallContent } from '../installer/metadata.js';
 import type { InstallationRecord } from '../installed-scanner.js';
 import { Slots } from '../../../lib/concurrency/slots.js';
@@ -380,7 +382,10 @@ export class UpdateFlow {
       // now, so a confirm step can say what is new (DOR-2306).
       // And the npm libraries each side declares, so a confirm step can say
       // which one is new (DOR-2393). Shown, never bound: the content hash
-      // already covers the new version's package.json.
+      // already covers the new version's package.json. The installed side is
+      // read from the live folder, so it is offered only when the install's
+      // integrity vouches for its package.json: no surface can then trust a
+      // list an agent rewrote.
       const [contentHash, installedDisclosed, installedNpmDependencies] = await Promise.all([
         packageContentHash(packagePath),
         readRunnableDeclarations(record.package.installPath, {
@@ -392,7 +397,7 @@ export class UpdateFlow {
               : { ...declared, schedules: [] }
           )
         ),
-        readNpmDependencies(record.package.installPath),
+        installedLibraries(record.package.installPath),
       ]);
       return {
         ...planned,
@@ -401,7 +406,7 @@ export class UpdateFlow {
         installedDisclosed,
         extensions: preview.extensions,
         npmDependencies: preview.npmDependencies,
-        installedNpmDependencies,
+        ...(installedNpmDependencies !== undefined && { installedNpmDependencies }),
         request: { ...planned.request, approvedContentHash: contentHash },
       };
     } catch (err) {
@@ -481,4 +486,18 @@ export class UpdateFlow {
       isRealCommitSha
     );
   }
+}
+
+/**
+ * The npm libraries an installed copy declares, only when its integrity check
+ * vouches for its `package.json` (DOR-2393); otherwise `undefined`, which
+ * makes every library of the new version New.
+ *
+ * @param installPath - The installation's root.
+ */
+async function installedLibraries(installPath: string): Promise<NpmDependency[] | undefined> {
+  const integrity = await verifyInstall(installPath).catch(() => undefined);
+  return vouchesForFile(integrity, EFFECT_BEARING_PATHS.npmManifest)
+    ? readNpmDependencies(installPath)
+    : undefined;
 }

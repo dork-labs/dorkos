@@ -81,9 +81,28 @@ describe('addsNewLibrary', () => {
     const check = stale([ZOD_NEW], [ZOD_NEW]).check;
     expect(addsNewLibrary(check, undefined)).toBe(true);
     expect(
-      addsNewLibrary(check, { status: 'modified', changed: ['package.json'], missing: [] })
+      addsNewLibrary(check, {
+        status: 'modified',
+        changed: ['package.json'],
+        missing: [],
+        added: [],
+        customized: [],
+      })
     ).toBe(true);
     expect(addsNewLibrary(check, { status: 'clean', customized: ['package.json'] })).toBe(true);
+    expect(
+      addsNewLibrary(check, {
+        status: 'clean',
+        customized: [],
+        unproven: { files: ['package.json'], running: [] } as never,
+      })
+    ).toBe(true);
+    expect(addsNewLibrary(check, { status: 'clean', customized: [], truncated: true })).toBe(true);
+  });
+
+  it('is true when a version range moves to a git or tarball spec (review M2)', () => {
+    const git = { name: 'zod', range: 'git+https://example.com/zod.git' };
+    expect(addsNewLibrary(stale([git], [ZOD_OLD]).check, CLEAN.get(PATH))).toBe(true);
   });
 
   it('is false when the new version downloads no library', () => {
@@ -96,6 +115,11 @@ describe("a row's Update confirms first when the new version adds a library", ()
     expect(
       rowUpdateNeedsConfirm(stale([ZOD_OLD, LEFT_PAD], [ZOD_OLD]).check, CLEAN.get(PATH))
     ).toBe(true);
+  });
+
+  it('confirms when an older server did not say which libraries the new version downloads', () => {
+    const older = { ...stale([], undefined).check, npmDependencies: undefined };
+    expect(rowUpdateNeedsConfirm(older, CLEAN.get(PATH))).toBe(true);
   });
 
   it('updates straight away for a range change alone when nothing else runs', () => {
@@ -135,6 +159,9 @@ describe('ConfirmUpdatesDialog: npm libraries', () => {
     expect(items[0]).toHaveTextContent('New');
     expect(items[1]).toHaveTextContent('zod');
     expect(items[1]).toHaveTextContent('^4.1.0');
+    // Name and range are set apart, so a crafted name can't pass for a range.
+    expect(within(items[1]!).getByText('zod').tagName).toBe('CODE');
+    expect(within(items[1]!).getByText('^4.1.0').tagName).toBe('CODE');
     expect(items[1]).toHaveTextContent('Changed');
     expect(items[1]).toHaveTextContent('^4.0.0');
   });
@@ -152,7 +179,10 @@ describe('ConfirmUpdatesDialog: npm libraries', () => {
 
     const list = screen.getByRole('list', { name: 'npm libraries the new version downloads' });
     const text = list.textContent ?? '';
-    expect(text).toContain('<U+202E>');
+    // A chip naming the code point, never a typed-out `<U+202E>` (DOR-5075).
+    const chip = list.querySelector('[data-slot="hidden-character"]');
+    expect(chip).toHaveTextContent('U+202E');
+    expect(text).not.toContain('<U+202E>');
     expect(text).toContain('…');
     expect(text).not.toContain('x'.repeat(300));
   });

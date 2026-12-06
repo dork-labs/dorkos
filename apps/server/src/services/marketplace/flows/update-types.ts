@@ -171,8 +171,9 @@ export interface InstallationUpdateCheck extends UpdateCheckResult {
   npmDependencies?: NpmDependency[];
   /**
    * The npm libraries the installed copy declares, planned with `disclose`,
-   * so a confirm step can say which library is new. Read from the live
-   * folder, so it proves nothing about a copy whose files changed.
+   * so a confirm step can say which library is new. Set ONLY when the
+   * install's integrity vouches for its `package.json` (clean, not cut short,
+   * not customized, not kept unproven); absent means every library is New.
    */
   installedNpmDependencies?: NpmDependency[];
 }

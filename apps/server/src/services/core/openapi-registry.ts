@@ -334,6 +334,13 @@ const UpdateCheckResultSchema = z.object({
   needsDorkosVersion: z.string().optional(),
 });
 
+/** One npm library a package downloads, as its package.json declares it (DOR-2393). */
+const NpmLibrarySchema = z.object({
+  name: z.string(),
+  range: z.string(),
+  optional: z.boolean().optional(),
+});
+
 /**
  * Simplified documentation mirror of the update flow's `InstallationUpdateCheck`:
  * one installation's check, its identity in the installed list's own field names,
@@ -368,15 +375,17 @@ const LocalInstallationUpdateCheckSchema = UpdateCheckResultSchema.extend({
     .optional()
     .describe('What the installed version runs now; null when it could not be read.'),
   npmDependencies: z
-    .array(z.object({ name: z.string(), range: z.string(), optional: z.boolean().optional() }))
+    .array(NpmLibrarySchema)
     .optional()
     .describe(
       'On every update-available check: the npm libraries the new version downloads. Shown, not sent back: the content hash binds them.'
     ),
   installedNpmDependencies: z
-    .array(z.object({ name: z.string(), range: z.string(), optional: z.boolean().optional() }))
+    .array(NpmLibrarySchema)
     .optional()
-    .describe('The npm libraries the installed copy declares now.'),
+    .describe(
+      "The npm libraries the installed copy declares now. Set only when the install's integrity vouches for its package.json; absent means every library is new."
+    ),
 });
 
 /** Simplified documentation mirror of the update flow's `InstallationUpdatesResult`. */
@@ -519,9 +528,7 @@ const LocalPermissionPreviewSchema = z.object({
       description: z.string().optional(),
     })
   ),
-  npmDependencies: z.array(
-    z.object({ name: z.string(), range: z.string(), optional: z.boolean().optional() })
-  ),
+  npmDependencies: z.array(NpmLibrarySchema),
   externalHosts: z.array(z.string()),
   requires: z.array(
     z.object({

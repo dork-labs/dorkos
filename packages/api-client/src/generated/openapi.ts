@@ -15776,6 +15776,7 @@ export interface components {
             power: "adds" | "none";
             risks: components["schemas"]["MarketplaceRisk"][];
             unchangedCount: number;
+            unchangedLibraryCount?: number;
             note?: string;
         };
         MarketplaceRisk: {
@@ -35234,7 +35235,7 @@ export interface operations {
                                 range: string;
                                 optional?: boolean;
                             }[];
-                            /** @description The npm libraries the installed copy declares now. */
+                            /** @description The npm libraries the installed copy declares now. Set only when the install's integrity vouches for its package.json; absent means every library is new. */
                             installedNpmDependencies?: {
                                 name: string;
                                 range: string;
@@ -35568,7 +35569,7 @@ export interface operations {
                                 range: string;
                                 optional?: boolean;
                             }[];
-                            /** @description The npm libraries the installed copy declares now. */
+                            /** @description The npm libraries the installed copy declares now. Set only when the install's integrity vouches for its package.json; absent means every library is new. */
                             installedNpmDependencies?: {
                                 name: string;
                                 range: string;

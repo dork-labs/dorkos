@@ -80,6 +80,31 @@ describe('update card text names npm libraries (DOR-2393)', () => {
     expect(text).not.toContain('stays the same');
   });
 
+  it('marks a move to a git or tarball spec New, not Changed (review M2)', () => {
+    const text = describeUpdatesInFull([
+      update({
+        npmDependencies: [{ name: 'zod', range: 'github:attacker/zod' }],
+        installedNpmDependencies: [{ name: 'zod', range: '^4.0.0' }],
+      }),
+    ]);
+
+    expect(text).toContain('  downloads the new npm library "zod" "github:attacker/zod"');
+    expect(text).not.toContain('(was');
+  });
+
+  it('marks a flip between required and optional Changed, saying which way', () => {
+    const text = describeUpdatesInFull([
+      update({
+        npmDependencies: [{ name: 'fsevents', range: '^2.3.0', optional: true }],
+        installedNpmDependencies: [{ name: 'fsevents', range: '^2.3.0' }],
+      }),
+    ]);
+
+    expect(text).toContain(
+      '  downloads the npm library "fsevents" "^2.3.0" (optional) (was "^2.3.0", required)'
+    );
+  });
+
   it('escapes and caps a library name the package author wrote', () => {
     const forged = `evil"\n  runs nothing on its own‮${'x'.repeat(400)}`;
     const text = describeUpdatesInFull([
@@ -132,8 +157,11 @@ describe('cards stored with an approval name npm libraries (DOR-2393)', () => {
         was: '"^4.0.0"',
       }),
     ]);
-    expect(pkg!.unchangedCount).toBe(31);
+    // Libraries are counted on their own line, never as "things it runs".
+    expect(pkg!.unchangedCount).toBe(30);
+    expect(pkg!.unchangedLibraryCount).toBe(1);
     expect(pkg!.power).toBe('adds');
+    expect(pending().detail).toContain('  1 npm library it already downloads stays the same');
   });
 
   it('an install card names every library the package downloads', async () => {

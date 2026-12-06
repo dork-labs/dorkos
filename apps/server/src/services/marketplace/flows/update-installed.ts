@@ -230,8 +230,9 @@ export interface ApprovableUpdate {
    */
   npmDependencies?: NpmDependency[];
   /**
-   * The npm libraries the installed copy declares, set only under the same
-   * rule as {@link installedDisclosed}. Absent means every library is New.
+   * The npm libraries the installed copy declares, set only when the check
+   * found its integrity vouches for its `package.json`. Absent means every
+   * library is New.
    */
   installedNpmDependencies?: NpmDependency[];
 }
@@ -284,7 +285,7 @@ export async function applyApprovedUpdates<R>(
     available.map((c) =>
       c.installedDisclosed
         ? verifyInstall(c.installPath).then(
-            (integrity) => integrity.status === 'clean',
+            (integrity) => integrity.status === 'clean' && integrity.truncated !== true,
             () => false
           )
         : false
@@ -306,8 +307,8 @@ export async function applyApprovedUpdates<R>(
       ...(vouched[i] && { installedDisclosed: c.installedDisclosed }),
       ...(c.extensions && { extensions: c.extensions }),
       ...(c.npmDependencies && { npmDependencies: c.npmDependencies }),
-      ...(vouched[i] &&
-        c.installedNpmDependencies && { installedNpmDependencies: c.installedNpmDependencies }),
+      // The check sets it only when the install vouches for its package.json.
+      ...(c.installedNpmDependencies && { installedNpmDependencies: c.installedNpmDependencies }),
     };
   });
   if (updates.length === 0) return { result: { checks: plan.checks } };

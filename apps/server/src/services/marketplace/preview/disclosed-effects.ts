@@ -78,9 +78,9 @@
  *    refused. And every card SHOWS it (DOR-2393): the install card names each
  *    library, and the update card, the summary card and the app's update
  *    confirm name the new version's libraries marked New or Changed against
- *    the installed copy (`marketplace-mcp/npm-library-lines.ts`); a library
- *    the installed copy does not have also stops a row's Update from skipping
- *    the confirm.
+ *    the installed copy (`marketplace-mcp/npm-library-lines.ts`), as does
+ *    `dorkos update --apply`; a library the installed copy does not have
+ *    also stops a row's Update from skipping the confirm.
  *
  * `unreadableHooks` is out for a fourth, narrower reason: a declaration that
  * became readable, or stopped being readable, changes the hook list itself, so the

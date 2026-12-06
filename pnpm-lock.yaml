@@ -2019,6 +2019,9 @@ importers:
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
+      semver:
+        specifier: ^7.8.5
+        version: 7.8.5
       tldts:
         specifier: 7.0.28
         version: 7.0.28
@@ -2041,6 +2044,9 @@ importers:
       '@types/node':
         specifier: ^24
         version: 24.13.5
+      '@types/semver':
+        specifier: ^7.8.0
+        version: 7.8.0
       '@vitest/coverage-v8':
         specifier: ^4.1.11
         version: 4.1.11(vitest@4.1.11)

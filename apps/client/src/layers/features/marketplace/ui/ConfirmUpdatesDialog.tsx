@@ -18,10 +18,11 @@
  *
  * @module features/marketplace/ui/ConfirmUpdatesDialog
  */
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Globe } from 'lucide-react';
 import {
   Badge,
   Button,
+  HiddenCharacterText,
   ResponsiveDialog,
   ResponsiveDialogBody,
   ResponsiveDialogContent,
@@ -30,7 +31,7 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogTitle,
 } from '@/layers/shared/ui';
-import type { InstallIntegrity } from '@dorkos/shared/marketplace-schemas';
+import type { InstallIntegrity, InstallationUpdateCheck } from '@dorkos/shared/marketplace-schemas';
 import { humanizePackageName } from '@/layers/shared/lib';
 import { formatDisclosureChanges, type DisclosureRow } from '../lib/format-permissions';
 import {
@@ -41,7 +42,7 @@ import {
 import { PermissionItem, withBreakPoints } from './PermissionPreviewSection';
 import { updateConsequences } from './InstallationIntegrityNote';
 import { PackageMiniApps } from './review/PackageMiniApps';
-import { addsNewLibrary, libraryRowsOf } from '../lib/update-libraries';
+import { addsNewLibrary, libraryLinesOf, type LibraryLine } from '../lib/update-libraries';
 
 /** Missing metadata from an older server is not proof that no app runs code. */
 function mayRunServer({ check }: StaleInstallation): boolean {
@@ -136,17 +137,97 @@ function ChangeBadge({ change }: { change: DisclosureRow['change'] }) {
   );
 }
 
+/** One author-written value, in its own code block. */
+function Value({ text }: { text: string }) {
+  return (
+    <code className="bg-muted text-foreground rounded px-1 font-mono text-xs [overflow-wrap:anywhere]">
+      <HiddenCharacterText text={text} />
+    </code>
+  );
+}
+
+/** One library: its name and spec, whether it is optional, and what it was. */
+function LibraryItem({ line }: { line: LibraryLine }) {
+  const flipped = line.was !== undefined && line.was.optional !== line.optional;
+  return (
+    <div className="flex items-start gap-2">
+      <Globe className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden />
+      <div className="min-w-0 flex-1 text-sm">
+        <span className="inline-flex flex-wrap items-center gap-1">
+          <Value text={line.name} />
+          <Value text={line.range} />
+          {line.optional && <span className="text-muted-foreground text-xs">optional</span>}
+        </span>
+        {line.was && (
+          <p className="text-muted-foreground mt-0.5 text-xs">
+            Installed now: <Value text={line.was.range} />
+            {flipped && (line.was.optional ? ', optional' : ', required')}
+          </p>
+        )}
+      </div>
+      <ChangeBadge change={line.change} />
+    </div>
+  );
+}
+
+/** Props for {@link UpdateLibraries}. */
+interface UpdateLibrariesProps {
+  /** The installation's update check. */
+  check: InstallationUpdateCheck;
+  /** Its integrity, which decides whether the installed list can be compared with. */
+  integrity?: InstallIntegrity;
+}
+
+/**
+ * The npm libraries one installation's new version downloads (DOR-2393). New
+ * and changed ones lead, marked; unchanged ones fold behind a count. Nothing
+ * is said for a version that downloads none. A name and its spec are the
+ * package author's words, so each is drawn in its own code block, set apart so
+ * a crafted name cannot pass for a range, with every hidden character shown as
+ * a chip (DOR-5075).
+ */
+function UpdateLibraries({ check, integrity }: UpdateLibrariesProps) {
+  const lines = libraryLinesOf(check, integrity);
+  if (lines.length === 0) return null;
+  const lead = lines.filter((line) => line.change !== 'unchanged');
+  const unchanged = lines.filter((line) => line.change === 'unchanged');
+  return (
+    <div className="space-y-1.5">
+      <p className="text-muted-foreground text-xs">
+        {lines.length === 1
+          ? 'It downloads this npm library and what it depends on:'
+          : `It downloads these ${lines.length} npm libraries and what they depend on:`}
+      </p>
+      <div role="list" aria-label="npm libraries the new version downloads" className="space-y-2">
+        {lead.map((line, index) => (
+          <div role="listitem" key={`lead-${index}`}>
+            <LibraryItem line={line} />
+          </div>
+        ))}
+        {unchanged.length > 0 && (
+          <details className="group/libraries" role="listitem">
+            <summary className="text-muted-foreground hover:text-foreground focus-ring inline-flex cursor-pointer list-none items-center gap-1 rounded-sm text-xs select-none [&::-webkit-details-marker]:hidden">
+              <ChevronRight className="size-3 shrink-0 transition-transform duration-200 group-open/libraries:rotate-90" />
+              {unchanged.length} unchanged
+            </summary>
+            <div className="mt-2 space-y-2">
+              {unchanged.map((line, index) => (
+                <LibraryItem key={`same-${index}`} line={line} />
+              ))}
+            </div>
+          </details>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /**
  * A row with its mark beside it. A changed row also shows the command the
  * installed version runs in its place, muted and labelled, so the person
  * compares the two values instead of taking "Changed" on trust.
  */
-function MarkedRow({
-  row,
-  change,
-  previous,
-  previousLabel = 'What the installed version runs instead',
-}: DisclosureRow & { previousLabel?: string }) {
+function MarkedRow({ row, change, previous }: DisclosureRow) {
   return (
     <div className="flex items-start gap-2">
       <div className="min-w-0 flex-1">
@@ -158,7 +239,7 @@ function MarkedRow({
             <p className="text-muted-foreground text-3xs mb-0.5 font-medium tracking-wide uppercase">
               Installed now
             </p>
-            <ul aria-label={previousLabel}>
+            <ul aria-label="What the installed version runs instead">
               {/* Just the old command: its description repeats the new row's. */}
               <PermissionItem item={{ ...previous, description: undefined, details: undefined }} />
             </ul>
@@ -225,49 +306,6 @@ function Disclosure(item: StaleInstallation) {
 }
 
 /**
- * The npm libraries one installation's new version downloads (DOR-2393). New
- * and changed ones lead, marked; unchanged ones fold behind a count. Nothing
- * is said for a version that downloads none.
- */
-function Libraries({ check, integrity }: StaleInstallation & { integrity?: InstallIntegrity }) {
-  const rows = libraryRowsOf(check, integrity);
-  if (rows.length === 0) return null;
-  const lead = rows.filter((r) => r.change !== 'unchanged');
-  const unchanged = rows.filter((r) => r.change === 'unchanged');
-  const marked = (row: DisclosureRow) => (
-    <MarkedRow {...row} previousLabel="The range the installed version uses" />
-  );
-  return (
-    <div className="space-y-1.5">
-      <p className="text-muted-foreground text-xs">
-        It downloads {rows.length === 1 ? 'this npm library' : `these ${rows.length} npm libraries`}{' '}
-        and what they depend on:
-      </p>
-      <div role="list" aria-label="npm libraries the new version downloads" className="space-y-2">
-        {lead.map((row, index) => (
-          <div role="listitem" key={`lead-${index}`}>
-            {marked(row)}
-          </div>
-        ))}
-        {unchanged.length > 0 && (
-          <details className="group/libraries" role="listitem">
-            <summary className="text-muted-foreground hover:text-foreground focus-ring inline-flex cursor-pointer list-none items-center gap-1 rounded-sm text-xs select-none [&::-webkit-details-marker]:hidden">
-              <ChevronRight className="size-3 shrink-0 transition-transform duration-200 group-open/libraries:rotate-90" />
-              {unchanged.length} unchanged
-            </summary>
-            <div className="mt-2 space-y-2">
-              {unchanged.map((row, index) => (
-                <div key={`same-${index}`}>{marked(row)}</div>
-              ))}
-            </div>
-          </details>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/**
  * One installation in the list: its name, place and version change, and under
  * them what its new version runs and the npm libraries it downloads.
  */
@@ -301,7 +339,7 @@ function StaleItem({ integrity, ...item }: StaleInstallation & { integrity?: Ins
           </p>
         ))}
       <Disclosure {...item} />
-      <Libraries {...item} integrity={integrity} />
+      <UpdateLibraries check={check} integrity={integrity} />
     </li>
   );
 }

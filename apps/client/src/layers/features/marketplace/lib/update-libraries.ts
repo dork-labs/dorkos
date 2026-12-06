@@ -3,14 +3,18 @@
  * installed copy's (DOR-2393).
  *
  * A library is code the package may import, so the update confirm names every
- * one, and a library the installed copy does not declare is a reason to show
- * the confirm at all. The installed list is read from the live folder, so it
- * counts only when the install's files still match their record and its
- * `package.json` is not one the person changed: a list nobody can trust must
- * never make a library look old.
+ * one, and a library the installed copy does not have is a reason to show the
+ * confirm at all. The server offers the installed list only when the install's
+ * integrity vouches for its `package.json`; the app checks the same rule again
+ * against the integrity it reads itself ({@link vouchesForFile}), so a list
+ * nobody can trust never makes a library look old.
  *
- * Names and ranges are the package author's words. They are capped and shown
- * with every hidden character revealed; React renders them as plain text.
+ * A move to or from a spec that is not a version range (git, GitHub, a tarball
+ * URL, `file:`, `link:`, an `npm:` alias) is a different library, so it is New
+ * and forces the confirm; only a moved version range is Changed and does not.
+ *
+ * Names and ranges are the package author's words: capped here, and drawn by
+ * the dialog as plain text with each hidden character shown as a chip.
  *
  * @module features/marketplace/lib/update-libraries
  */
@@ -20,19 +24,18 @@ import {
   capLibraryText,
   compareNpmLibraries,
   disclosesAnything,
-  revealHiddenCharacters,
+  vouchesForFile,
   type InstallIntegrity,
   type InstallationUpdateCheck,
   type PreviewNpmDependency,
 } from '@dorkos/shared/marketplace-schemas';
-import type { DisclosureRow, FormattedPermission } from './format-permissions';
 
-/** The installed copy's `package.json`, as the integrity check names it. */
+/** The installed copy's npm manifest, as the integrity check names it. */
 const NPM_MANIFEST = 'package.json';
 
 /**
- * The installed copy's libraries, only when its files are proven to be the
- * ones installed; otherwise `undefined`, which makes every library New.
+ * The installed copy's libraries, only when its `package.json` is proven to
+ * be the one installed; otherwise `undefined`, which makes every library New.
  *
  * @param check - The update check.
  * @param integrity - The installation's integrity, when verification answered.
@@ -41,15 +44,13 @@ export function trustedInstalledLibraries(
   check: InstallationUpdateCheck,
   integrity: InstallIntegrity | undefined
 ): PreviewNpmDependency[] | undefined {
-  if (integrity?.status !== 'clean' || integrity.customized.includes(NPM_MANIFEST)) {
-    return undefined;
-  }
-  return check.installedNpmDependencies;
+  return vouchesForFile(integrity, NPM_MANIFEST) ? check.installedNpmDependencies : undefined;
 }
 
 /**
- * Whether the new version downloads a library whose NAME the installed copy
- * does not declare. A moved range alone is shown, but is not this.
+ * Whether the new version downloads a library the installed copy does not
+ * have: a new name, or a spec that moved to or from a non-range spec. A moved
+ * version range alone is shown, but is not this.
  *
  * @param check - The update check.
  * @param integrity - The installation's integrity, when verification answered.
@@ -67,9 +68,10 @@ export function addsNewLibrary(
 /**
  * Whether a row's Update must open the confirm before anything is reinstalled:
  * when the new version runs anything on its own (DOR-2306), when its mini apps
- * were not described, when it brings any mini app, or when it downloads a
- * library the installed copy does not have (DOR-2393). Only a new version
- * that does none of these updates straight from its row.
+ * or libraries were not described (an older server), when it brings any mini
+ * app, or when it downloads a library the installed copy does not have
+ * (DOR-2393). Only a new version that does none of these updates straight
+ * from its row.
  *
  * @param check - The row's update check.
  * @param integrity - The installation's integrity, when verification answered.
@@ -82,49 +84,54 @@ export function rowUpdateNeedsConfirm(
     disclosesAnything(check.disclosed) ||
     check.extensions === undefined ||
     check.extensions.length > 0 ||
+    check.npmDependencies === undefined ||
     addsNewLibrary(check, integrity)
   );
 }
 
-/** `name@range`, capped and with hidden characters shown. */
-function libraryLabel(name: string, range: string): string {
-  return revealHiddenCharacters(
-    `${capLibraryText(name, NPM_LIBRARY_NAME_SHOWN_MAX)}@${capLibraryText(range, NPM_LIBRARY_RANGE_SHOWN_MAX)}`
-  );
+/** One library on the confirm, its text capped, compared with the installed copy. */
+export interface LibraryLine {
+  /** The name, capped; still the author's words, drawn as plain text. */
+  name: string;
+  /** The spec, capped. */
+  range: string;
+  /** Whether npm may fail to install it without failing the update. */
+  optional: boolean;
+  /** New, Changed (a moved version range or a required/optional flip) or unchanged. */
+  change: 'new' | 'changed' | 'unchanged';
+  /** For a Changed line: the installed spec, capped, and whether it was optional. */
+  was?: { range: string; optional: boolean };
 }
 
-/** One library as a row. */
-function libraryItem(library: PreviewNpmDependency, range = library.range): FormattedPermission {
-  return {
-    icon: 'globe',
-    label: libraryLabel(library.name, range),
-    mono: true,
-    ...(library.optional && { description: 'Optional' }),
-  };
-}
+/** A library's line fields, capped. */
+const capped = (library: PreviewNpmDependency) => ({
+  name: capLibraryText(library.name, NPM_LIBRARY_NAME_SHOWN_MAX),
+  range: capLibraryText(library.range, NPM_LIBRARY_RANGE_SHOWN_MAX),
+  optional: Boolean(library.optional),
+});
 
 /**
- * One row per library the new version downloads: New, Changed (with the
- * installed range beside it) and unchanged, in that order.
+ * One line per library the new version downloads: New, then Changed, then
+ * unchanged.
  *
  * @param check - The update check.
  * @param integrity - The installation's integrity, when verification answered.
  */
-export function libraryRowsOf(
+export function libraryLinesOf(
   check: InstallationUpdateCheck,
   integrity: InstallIntegrity | undefined
-): DisclosureRow[] {
+): LibraryLine[] {
   const { added, changed, unchanged } = compareNpmLibraries(
     check.npmDependencies ?? [],
     trustedInstalledLibraries(check, integrity)
   );
   return [
-    ...added.map((library) => ({ row: libraryItem(library), change: 'new' as const })),
-    ...changed.map(({ library, was }) => ({
-      row: libraryItem(library),
+    ...added.map((library) => ({ ...capped(library), change: 'new' as const })),
+    ...changed.map(({ library, was, wasOptional }) => ({
+      ...capped(library),
       change: 'changed' as const,
-      previous: libraryItem(library, was),
+      was: { range: capLibraryText(was, NPM_LIBRARY_RANGE_SHOWN_MAX), optional: wasOptional },
     })),
-    ...unchanged.map((library) => ({ row: libraryItem(library), change: 'unchanged' as const })),
+    ...unchanged.map((library) => ({ ...capped(library), change: 'unchanged' as const })),
   ];
 }

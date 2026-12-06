@@ -17,6 +17,8 @@ import {
 const verifyInstall = vi.hoisted(() => vi.fn());
 vi.mock('../../lib/integrity/verify-install.js', () => ({ verifyInstall }));
 
+let installedDisclosed: typeof NOTHING | null = null;
+
 const NOTHING = {
   hooks: [],
   schedules: [],
@@ -54,7 +56,7 @@ describe('applyApprovedUpdates: npm libraries (DOR-2393)', () => {
               installedVersion: '1.0.0',
               latestVersion: '2.0.0',
               disclosed: NOTHING,
-              installedDisclosed: NOTHING,
+              installedDisclosed,
               contentHash: 'sha256:a',
               npmDependencies: [{ name: 'zod', range: '^4.1.0' }],
               installedNpmDependencies: [{ name: 'zod', range: '^4.0.0' }],
@@ -84,6 +86,7 @@ describe('applyApprovedUpdates: npm libraries (DOR-2393)', () => {
   }
 
   it('carries both lists when the installed copy is still what was installed', async () => {
+    installedDisclosed = NOTHING;
     verifyInstall.mockResolvedValue({ status: 'clean', customized: [] });
 
     const [update] = await asked();
@@ -94,12 +97,24 @@ describe('applyApprovedUpdates: npm libraries (DOR-2393)', () => {
     });
   });
 
-  it("leaves the installed list out when the copy's files changed", async () => {
-    verifyInstall.mockResolvedValue({ status: 'modified', changed: ['package.json'], missing: [] });
+  it('carries the installed list the check vouched for even when what it runs could not be read', async () => {
+    // The check sets installedNpmDependencies only when package.json is
+    // vouched for, so an unreadable installedDisclosed says nothing about it.
+    installedDisclosed = null;
+    verifyInstall.mockResolvedValue({ status: 'clean', customized: [] });
 
     const [update] = await asked();
 
-    expect(update!.npmDependencies).toEqual([{ name: 'zod', range: '^4.1.0' }]);
-    expect(update).not.toHaveProperty('installedNpmDependencies');
+    expect(update).not.toHaveProperty('installedDisclosed');
+    expect(update!.installedNpmDependencies).toEqual([{ name: 'zod', range: '^4.0.0' }]);
+  });
+
+  it('does not vouch for what the installed copy runs when its integrity check was cut short', async () => {
+    installedDisclosed = NOTHING;
+    verifyInstall.mockResolvedValue({ status: 'clean', customized: [], truncated: true });
+
+    const [update] = await asked();
+
+    expect(update).not.toHaveProperty('installedDisclosed');
   });
 });
