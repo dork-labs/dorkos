@@ -117,6 +117,25 @@ const anyInstalledFromOutside =
     );
   };
 
+/**
+ * Whether any entry under any of `keys` carries a security fix with a
+ * marketplace's summary, its own or under `update` (DOR-3069): those are the
+ * marketplace's words, whichever marketplace the package came from.
+ */
+const anySecuritySummary =
+  (...keys: string[]): ReturnsOutsideText =>
+  (returned) =>
+    keys.some((key) => {
+      const entries = (returned as Record<string, unknown> | null)?.[key];
+      return (
+        Array.isArray(entries) &&
+        entries.some((entry: { securityFixes?: unknown; update?: { securityFixes?: unknown } }) => {
+          const fixes = entry?.securityFixes ?? entry?.update?.securityFixes;
+          return Array.isArray(fixes) && fixes.some((fix) => typeof fix?.summary === 'string');
+        })
+      );
+    });
+
 /** Every DorkOS tool an agent can reach, by capability id or hand-registered tool name. */
 export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // ── Pages and browsers: whatever the page says ─────────────────────────────
@@ -206,10 +225,14 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'todos.confirm_promise': 'self',
   'connectors.execute_read': 'self',
   // ── Marks when a listed entry came from a third-party package ──────────────
-  'marketplace.list_installed': anyInstalledFromOutside('installed'),
+  // ...or carried a marketplace's security-fix summary (DOR-3069).
+  'marketplace.list_installed': (returned) =>
+    anyInstalledFromOutside('installed')(returned) || anySecuritySummary('installed')(returned),
   // The marketplace's reads on `/api/marketplace/*` (DOR-4978) mark the same way.
   'marketplace.list_installations': anyInstalledFromOutside('packages'),
   'marketplace.read_installed': anyInstalledFromOutside('installations'),
+  // A security fix's summary is the marketplace's words (DOR-3069).
+  'marketplace.list_update_notices': anySecuritySummary('security', 'skipped'),
   // A failed fetch's `reason` can carry git's stderr or a remote's `remote:` lines.
   'marketplace.list_sources': anySourceFetchReason,
   'marketplace.list_marketplaces': anySourceFetchReason,
@@ -254,7 +277,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'operator.sidebar_add_to_group': 'local',
   'operator.sidebar_remove_from_group': 'local',
   'marketplace.install': 'local',
-  'marketplace.update': 'local',
+  // Its checks carry a security fix's summary, the marketplace's words (DOR-3069).
+  'marketplace.update': anySecuritySummary('checks'),
   'marketplace.uninstall': 'local',
   'marketplace.create_package': 'local',
   'marketplace.link': 'local',

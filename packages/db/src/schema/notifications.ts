@@ -92,6 +92,8 @@ export const notifications = sqliteTable(
         'todo.changed',
         'step-up.remote-refused',
         'install.id_missing',
+        'marketplace.security_update',
+        'marketplace.updates_available',
       ],
     }).notNull(),
 

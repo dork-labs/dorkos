@@ -534,6 +534,8 @@ export const SAFE_DEFAULTS: Readonly<Record<string, unknown>> = {
   'telemetry.install': false,
   'telemetry.heartbeat': false,
   'telemetry.usage': false,
+  // The person hears about every update, security fixes included (DOR-3069).
+  'marketplace.updateNotices': 'all',
   'telemetry.userHasDecided': false,
   'telemetry.lastPromptedVersion': null,
   'telemetry.errorReporting': false,

@@ -257,6 +257,8 @@ router.get('/', async (c) => {
     // so raising `maxConcurrentRuns` would have left this one answering `1`
     // (spec `full-power-defaults`, D1).
     scheduler: configManager.get('scheduler') ?? USER_CONFIG_DEFAULTS.scheduler,
+    // What the background update check tells the person (DOR-3069, DOR-3829).
+    marketplace: configManager.get('marketplace') ?? USER_CONFIG_DEFAULTS.marketplace,
     logging: configManager.get('logging') ?? {
       level: 'info',
       maxLogSizeKb: 500,

@@ -752,6 +752,18 @@ export const UserConfigSchema = z.object({
       enabled: z.boolean().default(false),
     })
     .default(() => ({ enabled: false })),
+  /**
+   * Marketplace settings. `updateNotices` (DOR-3069, DOR-3829) says what the
+   * background update check tells the person about installed packages: every
+   * new version, only releases a marketplace marks as security fixes, or
+   * nothing. Only a person may lower it: an agent turning it off would hide
+   * security fixes from them.
+   */
+  marketplace: z
+    .object({
+      updateNotices: z.enum(['all', 'security-only', 'off']).default('all'),
+    })
+    .default(() => ({ updateNotices: 'all' as const })),
   scheduler: z
     .object({
       enabled: z.boolean().default(true),
