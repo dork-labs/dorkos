@@ -203,7 +203,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
   //
   // The MCP-server-management domain's deps: `capability-wiring/mcp-capability-deps.ts`.
   const mcpDeps = mcpCapabilityDepsOf(refs);
-  // Both gates ask an agent's allowance through the write tool's own preflight (DOR-5645).
+  // Every gate asks an agent's allowance through the tool's own preflight (DOR-5645).
   const allowanceReads = wireAllowanceGate(connectorAuthorization, connectorBroker, db);
   refs.capabilityRegistry = composeDorkOsCapabilityRegistry(
     {
@@ -257,7 +257,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
         holds: connectorHolds,
         operationsNote: (agentId, connectionId, toolkit) =>
           operationsListNote(db, agentId, connectionId, toolkit),
-        allowance: allowanceReads, // what a write's preflight reads it through (DOR-5645)
+        allowance: allowanceReads, // what a write's or archive's preflight reads it through
       },
       // Agents changing connection access (spec `agent-grant-autonomy` phases 2-3).
       accessChangeDeps: {

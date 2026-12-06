@@ -1,11 +1,12 @@
 /**
- * Claude Code's own card, skipped for one Linear write a person let this agent make unasked
- * (DOR-5645). Claude Code asks before an MCP tool runs, so in a turn DorkOS would not card, its card
+ * Claude Code's own card, skipped for one Linear write or archive a person let this agent make
+ * unasked (DOR-5645). Claude Code asks before an MCP tool runs, so in a turn DorkOS would not card, its card
  * is the only one. It asks the space side through `runtimes/allowance-card.ts`, which runs
- * the write tool's own preflight as the turn's own principal and the DorkOS gate's own rule
- * (`core/prompts/should-ask.ts` `allowanceSkipsCard`): one decision, not a second copy.
+ * the tool's own preflight as the turn's own principal and the DorkOS gate's own rule
+ * (`core/prompts/should-ask.ts` `allowanceAllows`): one decision, not a second copy.
  *
- * Only `connectors.execute_write`, by both names it can reach the gate under, and only where the
+ * Only `connectors.execute_write` and `connectors.execute_destructive`, by both names each can reach
+ * the gate under, and only where the
  * card would show: never in Plan, where a person asked for no changes, nor at Never ask, which
  * refuses what would card (`interactive-handlers.ts`). The execute tools never join the safe lists in
  * `auto-allow.ts`; this is a per-call answer, and any doubt (no connector turn, no principal, a
@@ -13,14 +14,17 @@
  *
  * @module services/runtimes/claude-code/tool-gate/allowance-skips-card
  */
-import { allowanceSkipsRuntimeCard } from '../../allowance-card.js';
+import { allowanceSkipsRuntimeCard, type AllowanceCardTool } from '../../allowance-card.js';
 import { inSessionToolName } from '../../../core/tool-names/tool-names.js';
 import type { ServerPrincipalProof } from '../../../core/connections-lease/index.js';
 import { gatePermissionMode, type CeilingedMode } from '../turn-permission.js';
 
-/** The write tool by both names Claude Code may hand the gate. */
-const WRITE_TOOL_NAMES: ReadonlySet<string> = new Set(
-  ['connectors.execute_write', 'connectors_execute_write'].map(inSessionToolName)
+/** The two tools, by both names Claude Code may hand the gate. */
+const TOOLS: ReadonlyMap<string, AllowanceCardTool> = new Map(
+  (['connectors.execute_write', 'connectors.execute_destructive'] as const).flatMap((tool) => [
+    [inSessionToolName(tool), tool] as const,
+    [inSessionToolName(tool.replace('.', '_')), tool] as const,
+  ])
 );
 
 /**
@@ -30,7 +34,7 @@ const WRITE_TOOL_NAMES: ReadonlySet<string> = new Set(
  * @param toolName - The tool, as Claude Code names it.
  */
 export function isAllowanceTool(toolName: string): boolean {
-  return WRITE_TOOL_NAMES.has(toolName);
+  return TOOLS.has(toolName);
 }
 
 /** The turn's connector context, which mints its principal, when the session holds one. */
@@ -73,12 +77,11 @@ export async function allowanceSkipsClaudeCard(
   resolveIdentity: () => Promise<unknown>
 ): Promise<boolean> {
   const turn = connectorTurnOf(session);
-  if (!WRITE_TOOL_NAMES.has(toolName) || !turn || gatePermissionMode(session) === 'plan') {
-    return false;
-  }
+  const tool = TOOLS.get(toolName);
+  if (!tool || !turn || gatePermissionMode(session) === 'plan') return false;
   try {
     const principal = await turn.resolvePrincipal();
-    return await allowanceSkipsRuntimeCard(principal, input, await agentOf(resolveIdentity));
+    return await allowanceSkipsRuntimeCard(principal, tool, input, await agentOf(resolveIdentity));
   } catch {
     return false;
   }

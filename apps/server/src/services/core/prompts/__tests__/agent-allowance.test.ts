@@ -18,7 +18,7 @@ import {
   clearTestHomes,
   registerTestHomes,
 } from '../../agent-identity/__tests__/agent-home-fixture.js';
-import { setShouldAskActivity, shouldAsk } from '../should-ask.js';
+import { connectorWriteAnswer, setShouldAskActivity, shouldAsk } from '../should-ask.js';
 import {
   resetAllowanceLines,
   setAllowanceChainOrigin,
@@ -199,13 +199,18 @@ describe('shouldAsk: connector.write.agent-allowance', () => {
 
   it('asks for a destructive action', () => {
     expect(shouldAsk(KIND, facts(teamChat(), { classification: 'destructive' })).why).toBe(
-      'not-write-class'
+      'wrong-class'
     );
   });
 
-  it('asks for another action than the write tool', () => {
-    const call = { ...facts(teamChat()), action: { id: 'connectors.execute_destructive' } };
+  it('asks for another action than the write or destructive tool', () => {
+    const call = { ...facts(teamChat()), action: { id: 'connectors.execute_read' } };
     expect(shouldAsk(KIND, call).why).toBe('not-this-kind');
+  });
+
+  it('asks for a covered write sent through the destructive tool', () => {
+    const call = { ...facts(teamChat()), action: { id: 'connectors.execute_destructive' } };
+    expect(shouldAsk(KIND, call).why).toBe('wrong-class');
   });
 
   // Case 7.
@@ -221,6 +226,46 @@ describe('shouldAsk: connector.write.agent-allowance', () => {
       expect.objectContaining({
         summary: 'Wren reached its limit of 30 Linear changes an hour, so it asks',
         metadata: expect.objectContaining({ reason: 'over-cap' }),
+      }),
+    ]);
+  });
+
+  // A2c: an archive, through the destructive tool, under its own cap.
+  const archive = (chat: string, change: Partial<AgentAllowanceGateFacts> = {}) => ({
+    ...facts(chat, { slug: 'LINEAR_ARCHIVE_ISSUE', classification: 'destructive', ...change }),
+    action: { id: 'connectors.execute_destructive' },
+  });
+
+  it('allows a covered archive, with its own line', () => {
+    expect(shouldAsk(KIND, archive(teamChat()))).toEqual({ decision: 'allow', why: 'allowed' });
+    expect(lines).toEqual([
+      expect.objectContaining({
+        summary: 'Wren is archiving a Linear issue without asking, as you allowed',
+      }),
+    ]);
+  });
+
+  it.each<[string, Partial<AgentAllowanceGateFacts>, string]>([
+    ['a hard delete', { slug: 'LINEAR_DELETE_LINEAR_ISSUE' }, 'not-covered'],
+    ['a project archive', { slug: 'LINEAR_ARCHIVE_PROJECT' }, 'not-covered'],
+    ['an archive stored as a write', { classification: 'write' }, 'wrong-class'],
+    ['an archive in another team', { touchedTeams: [OTHER_TEAM] }, 'team-not-allowed'],
+  ])('asks for %s through the destructive tool', (_label, change, why) => {
+    expect(shouldAsk(KIND, archive(teamChat(), change)).why).toBe(why);
+  });
+
+  it('asks for an archive sent through the write tool', () => {
+    const call = { ...archive(teamChat()), action: { id: 'connectors.execute_write' } };
+    expect(shouldAsk(KIND, call).why).toBe('wrong-class');
+  });
+
+  it('allows the 10th archive in the hour and asks for the 11th, saying why', () => {
+    expect(shouldAsk(KIND, archive(teamChat(), { writesLastHour: 9 })).decision).toBe('allow');
+    lines.length = 0;
+    expect(shouldAsk(KIND, archive(teamChat(), { writesLastHour: 10 })).why).toBe('over-cap');
+    expect(lines).toEqual([
+      expect.objectContaining({
+        summary: 'Wren reached its limit of 10 Linear archives an hour, so it asks',
       }),
     ]);
   });
@@ -292,6 +337,20 @@ describe('the DorkOS gate (resolveCallPermission)', () => {
     expect(
       await resolveCallPermission(call(chat, { slug: 'LINEAR_CREATE_WEBHOOK' }))
     ).toMatchObject({ state: 'ask', forOutsideWords: true });
+    expect(lines).toEqual([]);
+  });
+
+  // An archive is decided at its cancel window. On the card path the tier decides (it cards), and
+  // the connector answer never lets an archive through or writes its line.
+  it('never lets an archive past the card path, even one the yes covers', async () => {
+    const chat = await markedTeamChat();
+    const facts = call(chat, { slug: 'LINEAR_ARCHIVE_ISSUE', classification: 'destructive' });
+    const archive = {
+      ...facts,
+      action: { id: 'connectors.execute_destructive', tier: 'destructive' as const, area: null },
+    };
+    expect(await resolveCallPermission(archive)).toBeNull();
+    expect(connectorWriteAnswer(archive)).toBe('ask');
     expect(lines).toEqual([]);
   });
 
