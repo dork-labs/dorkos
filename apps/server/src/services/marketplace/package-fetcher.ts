@@ -38,7 +38,6 @@ import {
 } from '@dorkos/shared/bounded-read';
 import type { Logger } from '@dorkos/shared/logger';
 import {
-  parseDorkosSidecar,
   parseMarketplaceJson,
   parseMarketplaceJsonLenient,
   resolvePluginSource,
@@ -55,6 +54,7 @@ import { gitResolver } from './source-resolvers/git.js';
 import { npmResolver } from './source-resolvers/npm.js';
 import { assertSafeGitRemote } from './sources/source-url-policy.js';
 import { assertLocalSourceAllowed, readLocalDorkosSidecar } from './sources/local-source.js';
+import { parseFetchedSidecar } from './sources/read-sidecar.js';
 import { validateBoundary } from '../../lib/boundary.js';
 import { assertPackageInTree } from './lib/package-paths.js';
 import {
@@ -512,15 +512,7 @@ export class PackageFetcher {
         CATALOG_MAX_BYTES,
         "The marketplace's dorkos.json"
       );
-      const parsed = parseDorkosSidecar(raw);
-      if (!parsed.ok) {
-        this.logger.warn('package-fetcher: dorkos.json parse failed', {
-          marketplaceName: source.name,
-          error: parsed.error,
-        });
-        return null;
-      }
-      return parsed.sidecar;
+      return parseFetchedSidecar(raw, source.name, 'dorkos.json', this.logger);
     } catch (err) {
       // Too large is the marketplace's doing and worth seeing; a network
       // failure is routine for an optional file.

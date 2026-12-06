@@ -18,7 +18,9 @@
  * @module features/settings/ui/tabs/NotificationsTab
  */
 import { useState } from 'react';
-import { useNotificationPrefs } from '@/layers/entities/config';
+import { useQueryClient } from '@tanstack/react-query';
+import { marketplaceKeys } from '@/layers/entities/marketplace';
+import { useConfig, useNotificationPrefs, useUpdateConfig } from '@/layers/entities/config';
 import { ReachMeSection } from '@/layers/features/notifications';
 import { isDesktopShell } from '@/layers/shared/lib';
 import { useBrowserNotificationPermission } from '@/layers/shared/model';
@@ -27,9 +29,69 @@ import {
   CollapsibleFieldCard,
   FieldCard,
   FieldCardContent,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   SettingRow,
   SwitchSettingRow,
 } from '@/layers/shared/ui';
+
+/** What the background update check tells the person, `marketplace.updateNotices` (DOR-3069). */
+type UpdateNoticeMode = 'all' | 'security-only' | 'off';
+
+/** The setting's options, in the designer's words. */
+const UPDATE_NOTICE_OPTIONS: { value: UpdateNoticeMode; label: string }[] = [
+  { value: 'all', label: 'All updates' },
+  { value: 'security-only', label: 'Security fixes only' },
+  { value: 'off', label: 'Off' },
+];
+
+/**
+ * Update notices (DOR-3069, DOR-3829): how much the person hears about their
+ * installed packages. Off hides notices, not facts: the Installed tab still
+ * shows every update.
+ */
+function UpdateNoticesRow() {
+  const { data: config } = useConfig();
+  const update = useUpdateConfig();
+  const queryClient = useQueryClient();
+  const mode: UpdateNoticeMode = config?.marketplace?.updateNotices ?? 'all';
+  return (
+    <SettingRow
+      label="Update notices"
+      description="Security fixes show in your Inbox; other updates in Activity and on Marketplace."
+    >
+      <Select
+        value={mode}
+        onValueChange={(value) =>
+          update.mutate(
+            { marketplace: { updateNotices: value as UpdateNoticeMode } },
+            // The server reads the setting live, so the Inbox card and the
+            // Marketplace count follow at once.
+            {
+              onSuccess: () =>
+                void queryClient.invalidateQueries({ queryKey: marketplaceKeys.updateNotices() }),
+            }
+          )
+        }
+        disabled={update.isPending}
+      >
+        <SelectTrigger className="w-44" aria-label="Update notices">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {UPDATE_NOTICE_OPTIONS.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </SettingRow>
+  );
+}
 
 /** How DorkOS gets your attention. */
 export function NotificationsTab() {
@@ -90,6 +152,12 @@ export function NotificationsTab() {
             onCheckedChange={(on) => setPrefs({ notifyOnTurnCompleteWhileAway: on })}
             disabled={isPending}
           />
+        </FieldCardContent>
+      </FieldCard>
+
+      <FieldCard>
+        <FieldCardContent>
+          <UpdateNoticesRow />
         </FieldCardContent>
       </FieldCard>
 

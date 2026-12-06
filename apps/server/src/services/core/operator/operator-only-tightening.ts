@@ -61,6 +61,8 @@ export const SAFEST_VALUES: ReadonlyMap<string, unknown> = new Map<string, unkno
   ['runtimes.codex.defaultTrustStop', 'ask'],
   ['runtimes.opencode.defaultTrustStop', 'ask'],
   ['runtimes.doe.defaultTrustStop', 'ask'],
+  // Hearing about every update, security fixes included (DOR-3069).
+  ['marketplace.updateNotices', 'all'],
   // What leaves this machine.
   ['telemetry.install', false],
   ['telemetry.heartbeat', false],

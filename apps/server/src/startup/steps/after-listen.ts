@@ -15,6 +15,7 @@ import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { env } from '../../env.js';
 import { DEFAULT_CWD } from '../../lib/resolve-root.js';
 import { logger, logError } from '../../lib/logger.js';
+import { startUpdateNotices } from '../marketplace-notices/start-update-notices.js';
 import { sharedBackgroundWorkLedger } from '../../services/runtimes/claude-code/messaging/background-work-ledger.js';
 import { sweepOrphanedMessageQueues } from '../../services/session/index.js';
 import { resumeStrandedChatQueues } from '../../services/extensions/agent-send/agent-send-defaults.js';
@@ -372,6 +373,10 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
   docDeliveryRunner.start();
 
   if (isReplayIsolated()) return;
+
+  // The background marketplace update check (DOR-3069, DOR-3829): only where
+  // DorkOS's own update check runs, and never while the person turned it off.
+  refs.marketplaceUpdateNotices = startUpdateNotices(refs.marketplaceMcpDeps);
 
   // Cloud link (accounts-and-auth P2): if this instance is device-linked to a
   // DorkOS account, heartbeat now and every 15 minutes. Non-blocking and

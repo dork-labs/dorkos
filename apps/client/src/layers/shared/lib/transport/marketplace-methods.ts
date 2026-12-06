@@ -20,6 +20,7 @@ import type {
   KeepFilesOptions,
   KeepFilesResult,
   HeldBackPackage,
+  UpdateNoticesView,
   DevLinkCreateInput,
   DevLinkListing,
   DevLinkPreviewInput,
@@ -225,6 +226,14 @@ export function createMarketplaceMethods(baseUrl: string) {
         '/marketplace/held-back'
       );
       return rows;
+    },
+
+    async listUpdateNotices(): Promise<UpdateNoticesView> {
+      return (await api.call('marketplace.list_update_notices', {})) as UpdateNoticesView;
+    },
+
+    async skipSecurityUpdate(installPath: string, version: string): Promise<void> {
+      await api.call('marketplace.createUpdateNoticesSkip', { body: { installPath, version } });
     },
 
     async listPackageInstallations(name: string): Promise<InstalledPackage[]> {

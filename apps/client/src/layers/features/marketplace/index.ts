@@ -21,3 +21,5 @@ export { useMarketplaceStore } from './model/marketplace-store';
 export { useMarketplaceParams } from './model/use-marketplace-params';
 export { marketplaceSearchSchema } from './model/marketplace-search';
 export type { MarketplaceTypeFilter, MarketplaceSort } from './model/marketplace-search';
+export { cutOnWord, securityFixSummary, SECURITY_SUMMARY_SHOWN_MAX } from './lib/security-fix-copy';
+export { formatCheckVersion, installationPlace } from './lib/installed-updates';

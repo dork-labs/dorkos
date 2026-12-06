@@ -54,8 +54,19 @@ export type {
 } from './marketplace-json-schema.js';
 
 // dorkos.json sidecar schemas
-export { DorkosSidecarSchema, DorkosEntrySchema, PricingSchema } from './dorkos-sidecar-schema.js';
-export type { DorkosSidecar, DorkosEntry, Pricing } from './dorkos-sidecar-schema.js';
+export {
+  DorkosSidecarSchema,
+  DorkosEntrySchema,
+  PricingSchema,
+  SecurityReleaseSchema,
+  SECURITY_SUMMARY_MAX,
+} from './dorkos-sidecar-schema.js';
+export type {
+  DorkosSidecar,
+  DorkosEntry,
+  Pricing,
+  SecurityRelease,
+} from './dorkos-sidecar-schema.js';
 
 // Merge helper
 export { mergeMarketplace } from './merge-marketplace.js';
@@ -95,6 +106,7 @@ export {
   type ParseMarketplaceResult,
   type ParseMarketplaceJsonLenientResult,
   type ParseDorkosSidecarResult,
+  type ParseDorkosSidecarOptions,
   type ParseMarketplaceWithSidecarResult,
   type SkippedPlugin,
 } from './marketplace-json-parser.js';

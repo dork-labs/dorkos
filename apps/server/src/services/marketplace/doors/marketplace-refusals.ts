@@ -51,6 +51,10 @@ export const MARKETPLACE_TOOL_REFUSALS = {
     code: 'internal_error',
     detail: "Couldn't list held-back packages. Try again.",
   },
+  MARKETPLACE_UPDATE_NOTICES_UNREAD: {
+    code: 'internal_error',
+    detail: "Couldn't read the update notices. Try again.",
+  },
   MARKETPLACE_DEV_LINKS_UNAVAILABLE: {
     code: 'temporarily_unavailable',
     detail: "Dev links aren't available on this server right now.",

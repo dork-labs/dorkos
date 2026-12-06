@@ -24,6 +24,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'marketplace.check_updates',
   'marketplace.list_held_back',
   'marketplace.list_dev_links',
+  'marketplace.list_update_notices',
   'marketplace.clear_cache',
   'marketplace.prune_cache',
   'marketplace.review_held_back',
