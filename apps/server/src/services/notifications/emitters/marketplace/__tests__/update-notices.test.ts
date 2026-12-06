@@ -32,16 +32,16 @@ describe('marketplace update notices (DOR-3069, DOR-3829)', () => {
     );
   });
 
-  it('names three packages in a row, then says how many more', () => {
-    const packages = ['a', 'b', 'c', 'd', 'e'].map((name) => ({
-      name,
-      from: '1.0.0',
-      to: '1.1.0',
-    }));
+  it("reads as the designer's copy for one, two and five packages", () => {
+    const pkg = (name: string) => ({ name, from: '1.4', to: '1.5' });
 
-    expect(behind.title({ packages })).toBe('5 packages have updates');
-    expect(behind.body!({ packages })).toBe(
-      'a 1.0.0 → 1.1.0, b 1.0.0 → 1.1.0, c 1.0.0 → 1.1.0, and 2 more'
+    expect(behind.title({ packages: [pkg('Flow')] })).toBe('Update for Flow: 1.4 → 1.5');
+    expect(behind.title({ packages: [pkg('Flow'), pkg('Notes')] })).toBe(
+      'Updates for 2 packages: Flow 1.4 → 1.5, Notes 1.4 → 1.5'
     );
+    expect(behind.title({ packages: ['Flow', 'Notes', 'c', 'd', 'e'].map(pkg) })).toBe(
+      'Updates for 5 packages: Flow 1.4 → 1.5, Notes 1.4 → 1.5 and 3 more'
+    );
+    expect(behind.body).toBeUndefined();
   });
 });

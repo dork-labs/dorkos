@@ -59,6 +59,12 @@ export interface SecurityUpdateNotice extends NoticedUpdate {
   securityFixes: NonNullable<NoticedUpdate['securityFixes']>;
 }
 
+/** A security fix the person skipped, for the Installed row's "Update anyway". */
+export interface SkippedSecurityNotice extends SecurityUpdateNotice {
+  /** The newest fix they skipped. */
+  skippedFix: string;
+}
+
 /** What the app reads: the cards to stand, and the badge's count. */
 export interface UpdateNoticesView {
   mode: UpdateNoticeMode;
@@ -66,10 +72,12 @@ export interface UpdateNoticesView {
   checkedAt?: string;
   /** Security fixes on offer that the person has not installed or skipped. */
   security: SecurityUpdateNotice[];
+  /** Security fixes on offer that the person chose to skip. */
+  skipped: SkippedSecurityNotice[];
   /**
-   * Installations with an update the person hears about: every one under
-   * `all`, only the security fixes still owed a card under `security-only`,
-   * none under `off`.
+   * Packages (not installations) with an update the person hears about:
+   * every one under `all`, only those with a security fix still owed a card
+   * under `security-only`, none under `off`. The Marketplace badge.
    */
   behindCount: number;
 }
@@ -153,14 +161,10 @@ export async function runUpdateNoticeCheck(
     const security = updates.filter(
       (u) => securityStillOwed(u, skipped) && notifiedSecurity[u.installPath] !== newestFix(u)
     );
-    // Anything else not yet told is an ordinary update, a skipped security
-    // update included; one still owed its card was told as a security fix.
+    // Every version not yet told joins the quiet row, a security fix's too:
+    // the row is the history of what is new, the card is what waits (DOR-3829).
     const behind =
-      mode === 'all'
-        ? updates.filter(
-            (u) => notified[u.installPath] !== u.latestVersion && !securityStillOwed(u, skipped)
-          )
-        : [];
+      mode === 'all' ? updates.filter((u) => notified[u.installPath] !== u.latestVersion) : [];
 
     for (const update of security) {
       deps.raise('marketplace.security_update', {
@@ -208,7 +212,7 @@ export async function readUpdateNotices(
   const notices = await readNotices(deps.dorkHome);
   const view = { mode, ...(notices.checkedAt && { checkedAt: notices.checkedAt }) };
   if (mode === 'off' || notices.updates.length === 0) {
-    return { ...view, security: [], behindCount: 0 };
+    return { ...view, security: [], skipped: [], behindCount: 0 };
   }
   const records = await scanUpdateView(deps, undefined);
   const nowInstalled = new Map(
@@ -220,8 +224,15 @@ export async function readUpdateNotices(
   const security = standing.filter((u): u is SecurityUpdateNotice =>
     securityStillOwed(u, notices.skipped)
   );
-  const behindCount = mode === 'all' ? standing.length : security.length;
-  return { ...view, security, behindCount };
+  const skippedFixes = standing.flatMap((u): SkippedSecurityNotice[] => {
+    const skippedFix = notices.skipped[u.installPath];
+    return u.securityFixes && skippedFix && !securityStillOwed(u, notices.skipped)
+      ? [{ ...u, securityFixes: u.securityFixes, skippedFix }]
+      : [];
+  });
+  const counted = mode === 'all' ? standing : security;
+  const behindCount = new Set(counted.map((u) => u.packageName)).size;
+  return { ...view, security, skipped: skippedFixes, behindCount };
 }
 
 /** Why a skip was refused. */

@@ -8,6 +8,7 @@ import type { InstallationUpdateCheck } from '../../flows/update-types.js';
 import {
   buildPluginManifest,
   stageInstalledPlugin,
+  stageProjectPlugin,
 } from '../../flows/__tests__/update-flow.fixtures.js';
 import {
   readUpdateNotices,
@@ -89,7 +90,8 @@ describe('update notices (DOR-3069, DOR-3829)', () => {
     await runUpdateNoticeCheck(deps);
     await runUpdateNoticeCheck(deps);
 
-    expect(raise).toHaveBeenCalledTimes(1);
+    // The card's arrival, and the quiet history row it is also counted in.
+    expect(raisedKinds()).toEqual(['marketplace.security_update', 'marketplace.updates_available']);
     expect(raise).toHaveBeenCalledWith('marketplace.security_update', {
       name: 'flow',
       from: '1.4.1',
@@ -218,14 +220,23 @@ describe('update notices (DOR-3069, DOR-3829)', () => {
       refused: 'not-offered',
     });
     expect(await skipSecurityUpdate(deps, card!.installPath, '1.4.2')).toEqual({ skipped: true });
-    expect((await readUpdateNotices(deps)).security).toEqual([]);
+    const afterSkip = await readUpdateNotices(deps);
+    expect(afterSkip.security).toEqual([]);
+    // The Installed row can still offer "Update anyway".
+    expect(afterSkip.skipped.map((s) => [s.packageName, s.skippedFix])).toEqual([
+      ['flow', '1.4.2'],
+    ]);
 
     // An ordinary newer version keeps it skipped (no new fix arrived), and is
     // told as an ordinary update.
     offers.flow = { latest: '1.5.0', fixes: [{ version: '1.4.2' }] };
     await runUpdateNoticeCheck(deps);
     expect((await readUpdateNotices(deps)).security).toEqual([]);
-    expect(raisedKinds()).toEqual(['marketplace.security_update', 'marketplace.updates_available']);
+    expect(raisedKinds()).toEqual([
+      'marketplace.security_update',
+      'marketplace.updates_available',
+      'marketplace.updates_available',
+    ]);
 
     // A newer fix brings the card, and the notice, back.
     offers.flow = { latest: '1.6.0', fixes: [{ version: '1.4.2' }, { version: '1.6.0' }] };
@@ -234,8 +245,26 @@ describe('update notices (DOR-3069, DOR-3829)', () => {
     expect(raisedKinds()).toEqual([
       'marketplace.security_update',
       'marketplace.updates_available',
+      'marketplace.updates_available',
       'marketplace.security_update',
+      'marketplace.updates_available',
     ]);
+  });
+
+  it('counts packages, not installations, for the badge', async () => {
+    await install('flow', '1.4.0');
+    const project = await mkdtemp(path.join(tmpdir(), 'update-notices-project-'));
+    await stageProjectPlugin({
+      projectPath: project,
+      manifest: buildPluginManifest({ name: 'flow', version: '1.4.0' }),
+    });
+    deps.listAgentScopes = () => [{ projectPath: project, id: 'agent-1', name: 'Kai' }];
+    offers.flow = { latest: '1.5.0' };
+
+    await runUpdateNoticeCheck(deps);
+
+    expect((await readUpdateNotices(deps)).behindCount).toBe(1);
+    await rm(project, { recursive: true, force: true });
   });
 
   it('drops a card as soon as the installation is updated, without another check', async () => {

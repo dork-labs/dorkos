@@ -90291,7 +90291,7 @@
           "Marketplace"
         ],
         "summary": "List update notices",
-        "description": "**Preview.** This operation may change in any release.\n\nWhat the background update check found: each security fix on offer that the person has not installed or skipped, and how many installed packages have an update they hear about, under the `marketplace.updateNotices` setting. A summary is the marketplace's own words.",
+        "description": "**Preview.** This operation may change in any release.\n\nWhat the background update check found: each security fix on offer that the person has not installed or skipped, the ones they skipped, and how many packages have an update they hear about, under the `marketplace.updateNotices` setting. A summary is the marketplace's own words.",
         "responses": {
           "200": {
             "description": "List update notices result",
@@ -90373,6 +90373,72 @@
                         ]
                       }
                     },
+                    "skipped": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "installPath": {
+                            "type": "string"
+                          },
+                          "packageName": {
+                            "type": "string"
+                          },
+                          "marketplace": {
+                            "type": "string"
+                          },
+                          "installedVersion": {
+                            "type": "string"
+                          },
+                          "latestVersion": {
+                            "type": "string"
+                          },
+                          "scope": {
+                            "type": "string",
+                            "enum": [
+                              "global",
+                              "agent-local",
+                              "override"
+                            ]
+                          },
+                          "agentPath": {
+                            "type": "string"
+                          },
+                          "agentName": {
+                            "type": "string"
+                          },
+                          "securityFixes": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "version": {
+                                  "type": "string"
+                                },
+                                "summary": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "version"
+                              ]
+                            }
+                          },
+                          "skippedFix": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "packageName",
+                          "marketplace",
+                          "installedVersion",
+                          "latestVersion",
+                          "scope",
+                          "securityFixes",
+                          "skippedFix"
+                        ]
+                      }
+                    },
                     "behindCount": {
                       "type": "integer",
                       "minimum": 0
@@ -90381,6 +90447,7 @@
                   "required": [
                     "mode",
                     "security",
+                    "skipped",
                     "behindCount"
                   ]
                 }

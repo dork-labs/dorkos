@@ -415,7 +415,7 @@ export const marketplaceListUpdateNoticesCapability = defineCapability({
   title: 'List update notices',
   description:
     'What the background update check found: each security fix on offer that the person ' +
-    'has not installed or skipped, and how many installed packages have an update they ' +
+    'has not installed or skipped, the ones they skipped, and how many packages have an update they ' +
     'hear about, under the `marketplace.updateNotices` setting. A summary is the ' +
     "marketplace's own words.",
   tier: 'observe',
@@ -426,6 +426,7 @@ export const marketplaceListUpdateNoticesCapability = defineCapability({
     mode: z.enum(['all', 'security-only', 'off']),
     checkedAt: z.string().optional(),
     security: z.array(NoticedUpdateSchema),
+    skipped: z.array(NoticedUpdateSchema.extend({ skippedFix: z.string() })),
     behindCount: z.number().int().nonnegative(),
   }),
   surfaces: { http: { method: 'get', path: '/api/marketplace/update-notices' } },
@@ -442,6 +443,7 @@ export const marketplaceListUpdateNoticesCapability = defineCapability({
             ...view,
             // Folders on this computer stay a person's read, as on the other lists.
             security: view.security.map(({ installPath: _i, agentPath: _a, ...rest }) => rest),
+            skipped: view.skipped.map(({ installPath: _i, agentPath: _a, ...rest }) => rest),
           }
         : view;
     });

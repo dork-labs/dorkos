@@ -4773,7 +4773,7 @@ export interface paths {
          * List update notices
          * @description **Preview.** This operation may change in any release.
          *
-         *     What the background update check found: each security fix on offer that the person has not installed or skipped, and how many installed packages have an update they hear about, under the `marketplace.updateNotices` setting. A summary is the marketplace's own words.
+         *     What the background update check found: each security fix on offer that the person has not installed or skipped, the ones they skipped, and how many packages have an update they hear about, under the `marketplace.updateNotices` setting. A summary is the marketplace's own words.
          */
         get: operations["marketplace.list_update_notices"];
         put?: never;
@@ -47925,6 +47925,22 @@ export interface operations {
                                 version: string;
                                 summary?: string;
                             }[];
+                        }[];
+                        skipped: {
+                            installPath?: string;
+                            packageName: string;
+                            marketplace: string;
+                            installedVersion: string;
+                            latestVersion: string;
+                            /** @enum {string} */
+                            scope: "global" | "agent-local" | "override";
+                            agentPath?: string;
+                            agentName?: string;
+                            securityFixes: {
+                                version: string;
+                                summary?: string;
+                            }[];
+                            skippedFix: string;
                         }[];
                         behindCount: number;
                     };

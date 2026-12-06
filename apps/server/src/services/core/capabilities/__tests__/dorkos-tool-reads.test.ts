@@ -433,6 +433,13 @@ describe('the update notices read (DOR-3069)', () => {
     expect(
       check({ security: [{ securityFixes: [{ version: '1.1.0', summary: 'Fixes a hook.' }] }] })
     ).toBe(true);
+    // A skipped fix's summary is the same words.
+    expect(
+      check({
+        security: [],
+        skipped: [{ securityFixes: [{ version: '1.1.0', summary: 'Fixes a hook.' }] }],
+      })
+    ).toBe(true);
   });
 });
 

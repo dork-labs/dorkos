@@ -251,7 +251,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'marketplace.list_installations': anyInstalledFromOutside('packages'),
   'marketplace.read_installed': anyInstalledFromOutside('installations'),
   // A security fix's summary is the marketplace's words (DOR-3069).
-  'marketplace.list_update_notices': anySecuritySummary('security'),
+  'marketplace.list_update_notices': (returned) =>
+    anySecuritySummary('security')(returned) || anySecuritySummary('skipped')(returned),
   // A failed fetch's `reason` can carry git's stderr or a remote's `remote:` lines.
   'marketplace.list_sources': anySourceFetchReason,
   'marketplace.list_marketplaces': anySourceFetchReason,
