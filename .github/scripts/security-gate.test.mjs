@@ -845,7 +845,7 @@ test('the P0 deep-review list names the identity paths, and only security paths'
     'packages/shared/src/permissions/levels.ts',
     // On the main list only: a security path, but not a deep one.
     'apps/server/src/services/workspace/hooks.ts',
-    'apps/server/src/services/audit/account-ids.ts',
+    'apps/server/src/services/record/audit/account-ids.ts',
     'apps/server/src/lib/git-safety.test-helpers.ts',
     'apps/server/src/services/core/runtime-registry-cache.ts',
     '.github/workflows/security-gate.yml',
@@ -901,7 +901,7 @@ test("Security's 07:13 paths are security paths, and their look-alikes are not",
     'apps/server/src/services/workspace/hooks.ts',
     'apps/server/src/services/workspace/room-session-place.ts',
     'apps/server/src/services/relay/agent-tools/binding-tools.ts',
-    'apps/server/src/services/audit/account-ids.ts',
+    'apps/server/src/services/record/audit/account-ids.ts',
     'apps/server/src/services/heartbeats/beat-chat.ts',
     'apps/server/src/services/session/fleet/auto-handoff.ts',
   ]) {

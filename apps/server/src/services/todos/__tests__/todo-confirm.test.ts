@@ -6,9 +6,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { Db } from '@dorkos/db';
-import { AuditLog } from '../../audit/audit-log.js';
-import { AccountIds } from '../../audit/account-ids.js';
-import { initAuditTrail, resetAuditTrail } from '../../audit/audit-trail.js';
+import { AuditLog } from '../../record/audit/audit-log.js';
+import { AccountIds } from '../../record/audit/account-ids.js';
+import { initAuditTrail, resetAuditTrail } from '../../record/audit/audit-trail.js';
 import { TodoPromiseService, type TodoPromiseDueEvent } from '../todo-promise-service.js';
 import { TodoPromiseStore } from '../todo-promise-store.js';
 import { TodoService } from '../todo-service.js';

@@ -9,6 +9,7 @@ import { MemoryProviderBenchedBanner } from '../ui/MemoryProviderBenchedBanner';
 import { RuntimeSigninBanner } from '../ui/RuntimeSigninBanner';
 import { SHELL_CHECK_STATUS_KEY, ShellCheckBanner } from '../ui/ShellCheckBanner';
 import { BANNER_PRIORITY, type BannerDescriptor } from './banner-descriptor';
+import { useSigninRecoveryToast } from './use-signin-recovery-toast';
 
 /**
  * Memory-provider-benched descriptor — warning severity, eligible whenever the
@@ -75,6 +76,8 @@ const SIGNIN_LENS: NotificationLens = { kinds: ['signin.required'] };
 function useRuntimeSigninDescriptor(): BannerDescriptor | null {
   const { notifications } = useNotifications(SIGNIN_LENS);
   const runtimes = useMemo(() => deadSigninRuntimes(notifications), [notifications]);
+  // The same rows say when an account is back: a toast names who picked up (DOR-3115).
+  useSigninRecoveryToast(runtimes);
   if (runtimes.length === 0) return null;
   return {
     id: 'runtime-signin',

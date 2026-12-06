@@ -106,6 +106,11 @@ export interface CodexTurnRequest {
   onThreadBound(threadId: string, replaces?: string): void;
   /** Remember a verified account-default replacement for subsequent turns. */
   onModelReplacement?(model: string): void | Promise<void>;
+  /** A bound personal choice can advance only on this turn and its live main thread. */
+  firstResponse?: {
+    owns(threadId?: string): boolean;
+    attempt(): (() => void) | undefined;
+  };
   /**
    * Whether the turn's thread fetched its DorkOS tool list, once a turn that
    * was handed them has completed (DOR-4393). Only the server's own record of

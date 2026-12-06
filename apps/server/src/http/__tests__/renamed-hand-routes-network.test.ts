@@ -29,7 +29,7 @@ import { MainRequestAdmission } from '../../services/core/lifecycle/main-request
 import { getAuth, initAuth } from '../../services/core/auth/index.js';
 import { configManager, initConfigManager } from '../../services/core/config-manager.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
-import { wifiSignInCookie } from '../../services/core/auth/__tests__/wifi-test-sign-in.js';
+import { networkSignInCookie } from '../../services/core/auth/__tests__/network-test-sign-in.js';
 import type { ExtensionManager } from '../../services/extensions/extension-manager.js';
 import { setWorkspaceManager, type GatedWorkspaceManager } from '../../services/workspace/index.js';
 import { env } from '../../env.js';
@@ -43,7 +43,7 @@ const VIA = 'x-test-ingress';
 const target = swappableServer();
 
 /** The central network list's refusal. */
-const LIST_REFUSES = '403 not_from_wifi';
+const LIST_REFUSES = '403 not_from_network';
 
 /**
  * What each old path answered the network device at the base commit: status
@@ -73,7 +73,7 @@ async function fromNetwork(line: string): Promise<{ answer: string; body: unknow
   const [method, at] = line.split(' ') as [string, string];
   const res = await request(target.server)
     [method.toLowerCase() as 'get' | 'post' | 'put' | 'delete'](at)
-    .set({ host: LOCAL, origin: ORIGIN, cookie, [VIA]: 'wifi' })
+    .set({ host: LOCAL, origin: ORIGIN, cookie, [VIA]: 'lan' })
     .send(method === 'GET' ? undefined : {});
   const code = (res.body as { code?: unknown } | undefined)?.code;
   return { answer: `${res.status} ${typeof code === 'string' ? code : '-'}`, body: res.body };
@@ -103,7 +103,7 @@ beforeAll(async () => {
     })
   );
   target.mount((req, res) => {
-    if (req.headers[VIA] === 'wifi') markIngress(req, 'wifi');
+    if (req.headers[VIA] === 'lan') markIngress(req, 'lan');
     app(req, res);
   });
   const signUp = await request(target.server)
@@ -111,7 +111,7 @@ beforeAll(async () => {
     .set({ host: LOCAL, origin: ORIGIN })
     .send({ email: 'owner' + '@' + 'dork.test', password: 'a-long-password-1', name: 'Owner' });
   expect(signUp.status).toBe(200);
-  cookie = await wifiSignInCookie(getAuth()!, LOCAL);
+  cookie = await networkSignInCookie(getAuth()!, LOCAL);
 });
 
 afterAll(() => fs.rmSync(home, { recursive: true, force: true }));

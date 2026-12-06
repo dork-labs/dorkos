@@ -4,8 +4,12 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { ExtensionRecord } from '@dorkos/extension-api';
 import { ExtensionManager } from '../extension-manager.js';
-import { initAuditTrail, resetAuditTrail, type AuditTrail } from '../../audit/audit-trail.js';
-import { runWithAuditActor } from '../../audit/audit-context.js';
+import {
+  initAuditTrail,
+  resetAuditTrail,
+  type AuditTrail,
+} from '../../record/audit/audit-trail.js';
+import { runWithAuditActor } from '../../record/audit/audit-context.js';
 import type { CoreExtensionInfo } from '../extension-enable-resolution.js';
 
 // --- Mocks ---

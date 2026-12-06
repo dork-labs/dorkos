@@ -10,7 +10,7 @@
 import type { Task, TaskRun } from '@dorkos/shared/types';
 import { readableToolName, type RefusedAsk } from '@dorkos/shared/run-refusals';
 import type { RefusedAskReporter } from '@dorkos/relay';
-import type { ActivityService } from '../activity/activity-service.js';
+import type { ActivityService } from '../record/activity/activity-service.js';
 import type { TaskStore } from './task-store.js';
 import { formatDuration } from '../../lib/format-duration.js';
 import { logger } from '../../lib/logger.js';

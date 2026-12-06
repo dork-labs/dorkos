@@ -38,7 +38,7 @@ describe('trusted source confirmation', () => {
     expect(
       (
         await owner
-          .call('post', '/api/extensions/trusted-sources', 'wifi')
+          .call('post', '/api/extensions/trusted-sources', 'lan')
           .send({ source: 'northwind/tools' })
       ).status
     ).toBe(403);

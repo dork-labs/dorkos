@@ -74,6 +74,7 @@ const KNOWN_ALL: Readonly<Record<string, string>> = {
   'ALL /api/local-browser/*': 'middleware (`use`) in front of the group',
   'ALL /api/owner-factors/*': 'middleware (`use`) in front of the group',
   'ALL /api/person-session/*': 'middleware (`use`) in front of the group',
+  'ALL /api/runtime-control/starts/*': 'middleware: the lease id must come from the path',
   'ALL /api/runtimes/claude-code/signins/*': 'middleware (`use`) in front of the group',
   'ALL /api/session-locations/*': 'middleware (`use`) in front of the group',
   'ALL /api/sessions/:id/*': 'middleware (`use`) in front of the group',

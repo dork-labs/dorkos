@@ -320,7 +320,7 @@ export function InboxDecisionRow({
   const reducedMotion = useReducedMotion();
   const busy = pending !== null;
   const history = actions === undefined;
-  const wifiGrant = answerContext?.onWifi === true && requestCode !== undefined;
+  const networkGrant = answerContext?.onNetwork === true && requestCode !== undefined;
 
   const titleText = onOpen ? (
     <button
@@ -420,7 +420,7 @@ export function InboxDecisionRow({
           )}
           {actions?.kind === 'yes-no' && actions.words && (
             <InboxAnswerButtons
-              canApprove={!wifiGrant}
+              canApprove={!networkGrant}
               approveLabel={actions.approveLabel}
               rejectLabel={actions.rejectLabel}
               onApprove={actions.onApprove}
@@ -431,7 +431,7 @@ export function InboxDecisionRow({
               {...(answerNotice ? { notice: answerNotice } : {})}
             />
           )}
-          {actions?.kind === 'word' && actions.block && !wifiGrant && (
+          {actions?.kind === 'word' && actions.block && !networkGrant && (
             <InboxWordButton
               block
               reachesInfo={more !== undefined}
@@ -443,7 +443,7 @@ export function InboxDecisionRow({
               working={pending === 'word'}
             />
           )}
-          {actions?.kind === 'choice' && !wifiGrant && (
+          {actions?.kind === 'choice' && !networkGrant && (
             <div className="mt-1.5" data-slot="inbox-decision-choices">
               <div className="flex flex-wrap gap-1.5">
                 {actions.choices.map((choice) => {
@@ -547,7 +547,7 @@ export function InboxDecisionRow({
                     buttonRef={rejectRef}
                     disabled={busy}
                   />
-                  {!wifiGrant && (
+                  {!networkGrant && (
                     <IconAction
                       label={actions.approveLabel}
                       icon={ThumbsUp}
@@ -557,7 +557,7 @@ export function InboxDecisionRow({
                   )}
                 </>
               )}
-              {actions.kind === 'word' && !actions.block && !wifiGrant && (
+              {actions.kind === 'word' && !actions.block && !networkGrant && (
                 <InboxWordButton
                   label={actions.label}
                   description={actions.description}

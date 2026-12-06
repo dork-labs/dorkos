@@ -53,12 +53,12 @@ Turning **Ask for a password on this computer too** back off doesn't delete the 
 
 ### Creating the owner from another device
 
-If you create the owner account from a phone or another computer, DorkOS asks for a **setup code**. The computer DorkOS runs on saves it in a `setup-code` file in the DorkOS data folder, and prints it in its terminal when you started DorkOS from one. Type it into the setup form.
+If you create the owner account from a phone or another computer, DorkOS asks for a **setup code**. The computer DorkOS runs on saves it in a `setup-code` file in the DorkOS data folder, and prints it in its terminal when you started DorkOS from one. A Docker container prints it in its log: run `docker logs dorkos`. Type it into the setup form.
 
 - A code works once and lasts an hour. Ask again for a new one.
 - After too many wrong codes, new tries wait ten minutes. Creating the owner on the computer itself always works.
 - Creating the owner on the computer itself never needs a code.
-- A Docker container with no owner yet doesn't ask, for one more release. It logs a warning instead.
+- A browser that reaches a Docker container through its port counts as another device, so it needs the code too.
 
 ### "This browser can't keep the sign-in over plain http"
 
@@ -101,9 +101,9 @@ Remote visitors reaching an exposed instance get the **sign-in screen**: static 
   **Docker operators, this is you.** The official Docker image bakes in
   `DORKOS_ALLOW_INSECURE_BIND=true`. That is what lets the container accept connections through
   Docker's port forwarding, and it skips the bind gate that would otherwise stop a login-off server
-  from listening beyond localhost. Until an owner account exists, anyone who reaches the port gets
-  in, for one more release. So if you expose the container to anyone else, you are exactly who must
-  [create the owner account first](/docs/self-hosting/docker#with-a-reverse-proxy).
+  from listening beyond localhost. Until an owner account exists, the port shows only the sign-up
+  page, and signing up needs the setup code from `docker logs dorkos`. Still, [create the owner
+  account](/docs/self-hosting/docker#quick-start) before you expose the container to anyone else.
 </Callout>
 
 <Callout type="info">

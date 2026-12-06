@@ -8,6 +8,7 @@
 export { AppBannerSlot } from './ui/AppBannerSlot';
 export { AppOutdatedBar } from './ui/AppOutdatedBar';
 export { useAppBanners } from './model/use-app-banners';
+export { useSigninRecoveryToast } from './model/use-signin-recovery-toast';
 export {
   MemoryProviderBenchedBanner,
   type MemoryProviderBenchedBannerProps,

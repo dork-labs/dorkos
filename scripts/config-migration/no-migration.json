@@ -5,6 +5,11 @@
       "path": "runtimes.environment.pathPrepend",
       "change": "added",
       "reason": "An opt-in list that starts empty, and absence means empty: its one reader, runtimePathPrepend() in apps/server/src/services/runtimes/shared/runtime-environment-config.ts, reads `?.pathPrepend ?? []`, so a stored file without the leaf behaves exactly like the default and nothing needs writing."
+    },
+    {
+      "path": "cloud.instanceNameChosen",
+      "change": "added",
+      "reason": "Absence must read as false, and does: a stored file without the leaf was written before a person could choose the name, so its cloud.instanceName may be the hostname an older version kept and must not be marked chosen. Both readers treat anything but true as false (getKeptName() in apps/server/src/services/core/auth/cloud-link/cloud-link-config.ts reads `cloud?.instanceNameChosen === true`; runCloudLogin in packages/cli/src/commands/cloud-commands.ts reads `getDot('cloud.instanceNameChosen') === true`), so writing false into old files changes nothing."
     }
   ]
 }

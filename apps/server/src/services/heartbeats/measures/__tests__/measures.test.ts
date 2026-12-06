@@ -17,7 +17,7 @@ import {
   rooms,
   type Db,
 } from '@dorkos/db';
-import { AuditLog } from '../../../audit/audit-log.js';
+import { AuditLog } from '../../../record/audit/audit-log.js';
 import { measureAgent } from '../measures.js';
 
 const NOW = Date.parse('2026-10-20T12:00:00Z');

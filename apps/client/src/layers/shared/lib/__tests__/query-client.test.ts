@@ -103,7 +103,7 @@ describe('mutation error toast policy', () => {
   });
 
   // DOR-2969: a refusal because of where this device is, by design, not a fault.
-  it.each(['not_from_wifi', 'operator_only'])(
+  it.each(['not_from_network', 'operator_only'])(
     'says a %s refusal calmly, with no Report action',
     (code) => {
       vi.mocked(toast).mockClear();

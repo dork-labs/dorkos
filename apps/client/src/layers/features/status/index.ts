@@ -7,7 +7,7 @@ export { StatusLine } from './ui/StatusLine';
 export { CwdItem } from './ui/CwdItem';
 export { GitStatusItem } from './ui/GitStatusItem';
 export { PermissionModeItem } from './ui/PermissionModeItem';
-export { WifiTurnCapPill } from './ui/WifiTurnCapPill';
+export { NetworkTurnCapPill } from './ui/NetworkTurnCapPill';
 export { MakeDefaultStopLine } from './ui/MakeDefaultStopLine';
 export { useMakeDefaultStop } from './model/use-make-default-stop';
 export type { MakeDefaultStop } from './model/use-make-default-stop';

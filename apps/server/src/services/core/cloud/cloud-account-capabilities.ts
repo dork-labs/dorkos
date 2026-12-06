@@ -27,9 +27,9 @@
  *   for "Confirm it's you" through `runAccountWrite`, whose front-door half
  *   refuses anyone not at this computer, and which runs both bars again on the
  *   confirm and refuses a confirm after the account link changed.
- * - **Not from the network** (no `wifi` mode): the mount refuses a network sign-in
- *   `not_from_wifi` before the hold, where the hold's front-door half refused it
- *   (`http/hand-routes/wifi-reach.baseline.json`, `refused`).
+ * - **Not from the network** (no `network` mode): the mount refuses a network sign-in
+ *   `not_from_network` before the hold, where the hold's front-door half refused it
+ *   (`http/hand-routes/network-reach.baseline.json`, `refused`).
  *
  * A call the hand route answered without holding still is not held: each
  * hold's `when` holds only a call that would reach the account, so an unlinked
@@ -47,6 +47,7 @@
  * @module services/core/cloud/cloud-account-capabilities
  */
 import { z } from 'zod';
+import { normalizeDeviceName } from '@dorkos/shared/device-name';
 import type {
   CloudAccountDeletionResponse,
   CloudAccountExportResponse,
@@ -187,9 +188,34 @@ function billingRefusal(input: z.infer<typeof BillingInputSchema>): string | und
  * (`self-description/dorkos-registry.ts`), as the account reads take theirs.
  */
 export interface CloudAccountPorts {
-  /** Begin the device flow on the link manager; answers the codes to show. */
-  startLink(): Promise<StartLinkResult>;
+  /**
+   * Begin the device flow on the link manager; answers the codes to show and
+   * the name it links as. `deviceName` is the tidy name the person chose; with
+   * none, the manager keeps the name the computer was last linked under, or
+   * names it by its kind (`Mac 4F2`).
+   */
+  startLink(options: { deviceName?: string }): Promise<StartLinkResult>;
 }
+
+/** The link start's input: the name the account will call this computer, if one was chosen. */
+const StartLinkInputSchema = z.object({
+  deviceName: z
+    .string()
+    .optional()
+    .describe(
+      'What the account calls this computer. Tidied and cut to 64 characters; a blank name ' +
+        'is refused. With none, the name it was last linked under, unless that is its host ' +
+        'name, else a name for its kind of computer (`Mac 4F2`). The host name is never sent.'
+    ),
+});
+
+/**
+ * Whether a link start's chosen name, if any, leaves something once tidied.
+ *
+ * @param input - The parsed input.
+ */
+const deviceNameUsable = (input: z.infer<typeof StartLinkInputSchema>) =>
+  input.deviceName === undefined || normalizeDeviceName(input.deviceName) !== null;
 
 /**
  * `cloud.start_link_flow`: begin the device flow; answers the codes to show.
@@ -202,8 +228,9 @@ const startLinkFlowCapability = (ports: CloudAccountPorts) =>
     title: 'Link this computer to a DorkOS account',
     description:
       'Asks the DorkOS account service for a device code and starts waiting for the owner to ' +
-      'approve it; poll `GET /api/cloud/account-link` for the outcome. Only the owner, in the ' +
-      'DorkOS app at this computer, after confirming it’s them. A hub is linked by DorkOS Cloud.',
+      'approve it; poll `GET /api/cloud/account-link` for the outcome. The account calls this ' +
+      'computer by `deviceName`, never by its host name. Only the owner, in the DorkOS app at ' +
+      'this computer, after confirming it’s them. A hub is linked by DorkOS Cloud.',
     tier: 'act',
     area: null,
     areaNote: AREA_NOTE,
@@ -215,8 +242,10 @@ const startLinkFlowCapability = (ports: CloudAccountPorts) =>
       // Linking mints the account key this computer holds: a front-door change (DOR-2969).
       subject: 'the DorkOS account link',
       accountOwner: ACCOUNT_DOOR_WORDING.linkStart,
+      // A blank name is refused at once, never held for "Confirm it's you" first.
+      when: deviceNameUsable,
     },
-    input: z.object({}),
+    input: StartLinkInputSchema,
     output: StartLinkResultSchema,
     surfaces: {
       http: {
@@ -226,9 +255,11 @@ const startLinkFlowCapability = (ports: CloudAccountPorts) =>
         precheck: 'hub-account-link',
       },
     },
-    invoke: async (): Promise<StartLinkResult> => {
+    invoke: async (_deps, input): Promise<StartLinkResult> => {
+      if (!deviceNameUsable(input)) refuse('CLOUD_DEVICE_NAME_MISSING');
+      const deviceName = normalizeDeviceName(input.deviceName);
       try {
-        return await ports.startLink();
+        return await ports.startLink(deviceName ? { deviceName } : {});
       } catch (err) {
         logger.error('[Cloud] Failed to start device link', logError(err));
         throw new CapabilityToolError({

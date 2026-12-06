@@ -103,6 +103,18 @@ describe('POST /api/telemetry/install', () => {
       expect(installIdIssue).toBeDefined();
       expect(mockInsert).not.toHaveBeenCalled();
     });
+
+    it('returns 400 for an unknown key, rather than dropping it and storing the rest', async () => {
+      const res = await POST(makeRequest({ ...VALID_EVENT, plan: 'team' }));
+      expect(res.status).toBe(400);
+      expect(mockInsert).not.toHaveBeenCalled();
+    });
+
+    it('returns 400 for a content key such as the folder a package came from', async () => {
+      const res = await POST(makeRequest({ ...VALID_EVENT, path: '/Users/sam/private-plugin' }));
+      expect(res.status).toBe(400);
+      expect(mockInsert).not.toHaveBeenCalled();
+    });
   });
 
   describe('persistence', () => {

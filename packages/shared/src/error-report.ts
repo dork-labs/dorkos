@@ -30,7 +30,12 @@
  */
 
 import { siteUrl } from './links.js';
-import type { ExceptionEvent, ExceptionEventProperties } from './telemetry-events.js';
+import {
+  EXCEPTION_TYPE_PATTERN,
+  type ExceptionEvent,
+  type ExceptionEventProperties,
+} from './telemetry-events.js';
+import { checkTelemetryPayload, formatTelemetryDrop } from './telemetry-registry.js';
 
 /** A single scrubbed stack frame — structural location only, never source or locals. */
 export interface ScrubbedFrame {
@@ -386,15 +391,19 @@ function newEventId(): string {
  * `type` and the scrubbed stack (function + repo-relative file + line) and
  * nothing else. That still pinpoints the failing line in first-party source,
  * which is what a bug report needs, while making session-content leakage
- * structurally impossible. The `type` is still path/token-scrubbed in case a
- * caller poisons `error.name`.
+ * structurally impossible. The `type` is path/token-scrubbed and then must be a
+ * plain class name, or it is sent as `Error`, in case a caller poisons
+ * `error.name`.
  *
  * @param input - The error plus release/environment/surface/os/cwd context.
  */
 export function buildErrorEvent(input: BuildErrorEventInput): ErrorEvent {
   const err = input.error;
   const isError = err instanceof Error;
-  const type = isError ? err.name || 'Error' : 'UnknownError';
+  // Scrubbed first, then held to a plain class name: a caller can put anything
+  // in `error.name`, and anything else is sent as `Error` (DOR-5001).
+  const scrubbedType = scrubMessage(isError ? err.name || 'Error' : 'UnknownError');
+  const type = EXCEPTION_TYPE_PATTERN.test(scrubbedType) ? scrubbedType : 'Error';
   const stack = isError ? err.stack : undefined;
 
   return {
@@ -409,7 +418,7 @@ export function buildErrorEvent(input: BuildErrorEventInput): ErrorEvent {
     exception: {
       values: [
         {
-          type: scrubMessage(type),
+          type,
           // Message omitted by design — see buildErrorEvent TSDoc.
           value: '',
           stacktrace: { frames: scrubStack(stack, input.cwd) },
@@ -539,8 +548,19 @@ export async function sendExceptionEvent(
   event: ExceptionEvent,
   options: SendExceptionEventOptions = {}
 ): Promise<void> {
+  // The registry check (DOR-5001): an event that fails it is dropped and
+  // counted; debug mode prints the failing field paths, never values.
+  const printDrop = (paths: string[]): void => {
+    if (typeof process !== 'undefined' && process.stderr) {
+      process.stderr.write(
+        `[Telemetry] DORKOS_TELEMETRY_DEBUG: ${formatTelemetryDrop('$exception', paths)}\n`
+      );
+    }
+  };
+  const checked = checkTelemetryPayload('$exception', event, options.debug ? printDrop : undefined);
+  if (!checked) return;
   const endpoint = options.endpoint ?? TELEMETRY_EVENTS_ENDPOINT;
-  const body = JSON.stringify({ events: [event] });
+  const body = JSON.stringify({ events: [checked] });
 
   if (options.debug) {
     // process may be undefined in a browser, but this sender only runs in the
@@ -548,7 +568,7 @@ export async function sendExceptionEvent(
     if (typeof process !== 'undefined' && process.stderr) {
       process.stderr.write(
         `[Telemetry] DORKOS_TELEMETRY_DEBUG: crash report NOT sent. Would POST to ${endpoint}:\n` +
-          `${JSON.stringify({ events: [event] }, null, 2)}\n`
+          `${JSON.stringify({ events: [checked] }, null, 2)}\n`
       );
     }
     return;

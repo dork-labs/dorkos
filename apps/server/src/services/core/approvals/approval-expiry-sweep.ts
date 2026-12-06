@@ -51,7 +51,7 @@
  *
  * @module services/core/approvals/approval-expiry-sweep
  */
-import { outsideAuditScope } from '../../audit/audit-context.js';
+import { outsideAuditScope } from '../../record/audit/audit-context.js';
 import { logger } from '../../../lib/logger.js';
 import type { ApprovalService } from './approval-service.js';
 

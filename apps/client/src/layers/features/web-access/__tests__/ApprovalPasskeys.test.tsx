@@ -55,7 +55,7 @@ const KEYS = {
 
 function renderSection(
   overrides: Partial<Transport>,
-  options: { wifi?: boolean; local?: boolean } = {}
+  options: { lan?: boolean; local?: boolean } = {}
 ) {
   const config = {
     experiments: [
@@ -69,7 +69,7 @@ function renderSection(
     ],
     serverRole: 'computer',
     isLocalCaller: options.local ?? true,
-    ...(options.wifi ? { callerRoute: 'wifi' } : {}),
+    ...(options.lan ? { callerRoute: 'lan' } : {}),
   };
   const transport = createMockTransport({
     getConfig: vi.fn().mockResolvedValue(config),
@@ -202,7 +202,7 @@ describe('Approvals from the web', () => {
   });
 
   it.each([
-    ['over Wi-Fi', { wifi: true }],
+    ['over the network', { lan: true }],
     ['anywhere but this computer', { local: false }],
   ])('%s: says to manage them at this computer, and reads nothing', async (_, options) => {
     const listSessionRelayPasskeys = vi.fn().mockResolvedValue(KEYS);

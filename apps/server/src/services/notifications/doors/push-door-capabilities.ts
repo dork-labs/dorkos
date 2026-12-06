@@ -28,7 +28,7 @@
  *
  * A network sign-in added and removed its own devices on the hand routes, so
  * each declares `handler-rules` with no rule of its own
- * (`http/hand-routes/wifi-reach.baseline.json`). No MCP surface.
+ * (`http/hand-routes/network-reach.baseline.json`). No MCP surface.
  *
  * @module services/notifications/doors/push-door-capabilities
  */
@@ -171,7 +171,7 @@ export const savePushSubscriptionCapability = defineCapability({
     .catchall(z.unknown()),
   output: RegisterPushSubscriptionResponseSchema,
   surfaces: { http: { method: 'post', path: '/api/push/subscriptions' } },
-  wifi: 'handler-rules',
+  network: 'handler-rules',
   httpErrors: {
     400: { description: '`invalid_request`: the body is not a push subscription.' },
     403: { description: '`operator_only`: only the person decides which devices are reached.' },
@@ -200,7 +200,7 @@ export const removePushSubscriptionCapability = defineCapability({
   input: z.object({ id: z.string().describe('The device’s id, from the device list.') }),
   output: DeletePushSubscriptionResponseSchema,
   surfaces: { http: { method: 'delete', path: '/api/push/subscriptions/{id}' } },
-  wifi: 'handler-rules',
+  network: 'handler-rules',
   httpErrors: {
     403: { description: '`operator_only`: only the person decides which devices are reached.' },
   },

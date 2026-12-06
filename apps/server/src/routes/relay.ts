@@ -28,7 +28,10 @@ import type { TraceStore } from '../services/relay/trace-store.js';
 import { resolveSubjectLabels, type SubjectLabel } from '../services/relay/subject-resolver.js';
 import { isServerOnlyPrincipal } from '../services/relay/initiate-consent.js';
 import { honoRequestFacts } from '../http/request-facts.js';
-import { isFromWifi, WIFI_ACTION_REFUSAL } from '../services/core/auth/sessions/wifi-level.js';
+import {
+  isFromNetwork,
+  NETWORK_ACTION_REFUSAL,
+} from '../services/core/auth/sessions/network-level.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import { readHomeManifest } from '../services/core/agent-identity/index.js';
 import { createAdapterRoutes } from './relay-adapters.js';
@@ -249,8 +252,8 @@ export function createRelayRoutes(deps: RelayRouteDeps): Hono<ApiEnv> {
     // other two shaping senders are reserved above). From the network a turn runs at
     // the runtime's default at most, so it is refused there; any other sender
     // is already held to that default.
-    if (isFromWifi(honoRequestFacts(c)) && result.data.from.startsWith('relay.human.')) {
-      return problem(c, 'not_from_wifi', { detail: WIFI_ACTION_REFUSAL });
+    if (isFromNetwork(honoRequestFacts(c)) && result.data.from.startsWith('relay.human.')) {
+      return problem(c, 'not_from_network', { detail: NETWORK_ACTION_REFUSAL });
     }
 
     // DOR-2432: nothing on this route is a server publisher — the scheduler,

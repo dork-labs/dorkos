@@ -25,9 +25,10 @@ describe('RuntimeRegistry registration', () => {
     // Spec `audit-trail` PR3: the one seam every turn passes through records
     // every tool call, so a runtime registered here cannot run a tool unseen.
     it('wraps a registered runtime so its tool calls reach the audit log', async () => {
-      const { initAuditTrail, resetAuditTrail } = await import('../../../audit/audit-trail.js');
-      const { AuditLog } = await import('../../../audit/audit-log.js');
-      const { AccountIds } = await import('../../../audit/account-ids.js');
+      const { initAuditTrail, resetAuditTrail } =
+        await import('../../../record/audit/audit-trail.js');
+      const { AuditLog } = await import('../../../record/audit/audit-log.js');
+      const { AccountIds } = await import('../../../record/audit/account-ids.js');
       const { auditEvents } = await import('@dorkos/db');
       const db = createTestDb();
       initAuditTrail({

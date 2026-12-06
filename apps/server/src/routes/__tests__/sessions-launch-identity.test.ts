@@ -72,7 +72,7 @@ vi.mock('../../services/core/auth/index.js', () => ({
   hasAnyUser: () => owner.current !== null,
 }));
 vi.mock('@dorkos/shared/manifest', () => ({ readManifest: vi.fn(async () => null) }));
-vi.mock('../../services/core/usage-reporter.js', () => ({ reportUsageEvent: vi.fn() }));
+vi.mock('../../services/telemetry/reporters/usage-reporter.js', () => ({ reportUsageEvent() {} }));
 vi.mock('../../services/session/launch/session-exists.js', () => ({
   sessionExists: vi.fn(async () => true),
 }));
@@ -108,7 +108,7 @@ import type { RequestUser } from '../../services/core/auth/session-gate.js';
 import {
   initSessionVisibility,
   resetSessionVisibility,
-} from '../../services/audit/session-visibility.js';
+} from '../../services/record/audit/session-visibility.js';
 import {
   clearTestHomes,
   registerTestHomes,

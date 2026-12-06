@@ -12,6 +12,7 @@
  * @module routes/runtimes-doe-setup
  */
 import { Hono, type Context } from 'hono';
+import { DoeCredentialRequestSchema } from '@dorkos/shared/runtime-connect-schemas';
 import { z } from 'zod';
 import { DoeInferenceConfigSchema, type DoeInferenceConfig } from '@dorkos/shared/config-schema';
 import type { ApiEnv } from '../http/api-chain.js';
@@ -46,7 +47,7 @@ function refuseNonLoopback(c: Context<ApiEnv>): Response | undefined {
 }
 
 /** Credential and billing choices require the local owner, not merely a loopback socket. */
-function refuseNonOwner(c: Context<ApiEnv>): Response | undefined {
+export function refuseDoeAccountChange(c: Context<ApiEnv>): Response | undefined {
   const notLocal = refuseNonLoopback(c);
   if (notLocal) return notLocal;
   const refusal = refuseUnlessAccountOwner(honoRequestFacts(c));
@@ -102,7 +103,7 @@ export function createDoeSetupRoutes(): Hono<ApiEnv> {
   });
 
   router.put('/inference', (c) => {
-    const refused = refuseNonOwner(c);
+    const refused = refuseDoeAccountChange(c);
     if (refused) return refused;
     const parsed = inferenceMetadataSchema.safeParse(readJsonBody(c));
     if (!parsed.success) {
@@ -129,19 +130,18 @@ export function createDoeSetupRoutes(): Hono<ApiEnv> {
   });
 
   router.post('/credential', async (c) => {
-    const refused = refuseNonOwner(c);
+    const refused = refuseDoeAccountChange(c);
     if (refused) return refused;
-    const parsed = z
-      .object({ inference: DoeInferenceConfigSchema, secret: z.string().min(1) })
-      .strict()
-      .safeParse(readJsonBody(c));
+    const parsed = DoeCredentialRequestSchema.safeParse(readJsonBody(c));
     if (!parsed.success) {
       return validationProblem(c, parsed.error, {
         detail: 'Enter an API key and model settings.',
       });
     }
     try {
-      await storeDoeCredential(parsed.data.inference, parsed.data.secret);
+      const { inference, secret, profileId } = parsed.data;
+      if (profileId === undefined) await storeDoeCredential(inference, secret);
+      else await storeDoeCredential(inference, secret, { profileId });
       return c.json({ ok: true, hasKey: true });
     } catch (error) {
       if (error instanceof ConnectError) return connectErrorProblem(c, error);

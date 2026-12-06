@@ -14,7 +14,7 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import { activityEvents, type Db } from '@dorkos/db';
 import { noopLogger } from '@dorkos/shared/logger';
 
-import { ActivityService } from '../../../../activity/activity-service.js';
+import { ActivityService } from '../../../../record/activity/activity-service.js';
 import {
   composeRegistry,
   defineCapability,

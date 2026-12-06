@@ -8,6 +8,7 @@ import type { PublishResult, RelayCore } from '@dorkos/relay';
 import { createAwakeClock, type AwakeClock } from '@dorkos/shared/awake-clock';
 import { sleptDuringRunError } from '@dorkos/shared/schedule-notice-copy';
 import { createTestDb } from '@dorkos/test-utils/db';
+import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { TaskStore } from '../task-store.js';
 import { RunAccounting } from '../run-accounting.js';
 import { dispatchRunViaRelay } from '../relay-dispatch.js';
@@ -22,7 +23,9 @@ const DELIVERY_TIMEOUT: PublishResult = {
 let store: TaskStore;
 
 beforeEach(() => {
-  store = new TaskStore(createTestDb());
+  const db = createTestDb();
+  runtimeRegistry.setDb(db);
+  store = new TaskStore(db);
 });
 
 /**
@@ -54,6 +57,7 @@ async function dispatchWhile(result: PublishResult, sleptMs: number) {
     filePath: '/tmp/tasks/nightly/SKILL.md',
   });
   const run = store.createRun(task.id, 'scheduled');
+  store.recordRunExecution(run.id, { runtime: 'claude-code' });
   await dispatchRunViaRelay(
     {
       store,

@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { Db } from '@dorkos/db';
-import { AuditLog } from '../../audit/audit-log.js';
+import { AuditLog } from '../../record/audit/audit-log.js';
 import { SessionTouchStore } from '../../session/origin/session-touch-store.js';
 import { ConfigManager } from '../config-manager.js';
 import { CONFIG_WRITE_POLICY } from '../operator/config-write-policy.js';

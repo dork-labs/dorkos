@@ -78,7 +78,7 @@ describe('compose', () => {
       {},
       own,
     ],
-    ['a network mode', { http }, { wifi: 'lowers-power' }, own],
+    ['a network mode', { http }, { network: 'lowers-power' }, own],
     [
       'a confirm-first hold',
       { http },

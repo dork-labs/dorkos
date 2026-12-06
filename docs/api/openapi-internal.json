@@ -8370,7 +8370,7 @@
             }
           },
           "403": {
-            "description": "`outside_boundary` (the folder is outside the ones DorkOS may use), `forbidden` (DorkOS may not read the folder) or `not_from_wifi` (a sign-in on your network)",
+            "description": "`outside_boundary` (the folder is outside the ones DorkOS may use), `forbidden` (DorkOS may not read the folder) or `not_from_network` (a sign-in on your network)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8802,7 +8802,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9781,7 +9781,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10036,7 +10036,7 @@
                             "type": "string",
                             "enum": [
                               "local",
-                              "wifi",
+                              "lan",
                               "tunnel",
                               "managed",
                               "network",
@@ -11245,6 +11245,10 @@
                             "required": [
                               "state"
                             ]
+                          },
+                          "login": {
+                            "type": "string",
+                            "description": "An opaque key for the Claude login the folder holds, the same for two folders on one login and plan. It names no account, organization or email, and changes when the server restarts. Absent when the sign-in cannot be read."
                           }
                         },
                         "required": [
@@ -18789,7 +18793,7 @@
             }
           },
           "403": {
-            "description": "`person_only`: not the signed-in owner in their own window, an agent, or not a JSON body; `not_from_wifi`: sent from another device on the network",
+            "description": "`person_only`: not the signed-in owner in their own window, an agent, or not a JSON body; `not_from_network`: sent from another device on the network",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -18898,7 +18902,7 @@
             }
           },
           "403": {
-            "description": "`person_only`: not the signed-in owner in their own window, an agent, or not a JSON body; `not_from_wifi`: sent from another device on the network",
+            "description": "`person_only`: not the signed-in owner in their own window, an agent, or not a JSON body; `not_from_network`: sent from another device on the network",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -19093,7 +19097,7 @@
             }
           },
           "403": {
-            "description": "`person_only`: not the signed-in owner in their own window, an agent, or not a JSON body; `not_from_wifi`: sent from another device on the network",
+            "description": "`person_only`: not the signed-in owner in their own window, an agent, or not a JSON body; `not_from_network`: sent from another device on the network",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -19522,7 +19526,7 @@
             }
           },
           "403": {
-            "description": "`forbidden`: the `X-DorkOS-Extension` stamp names another mini app; `person_only`: no agent identity and, with Require login on, no session cookie; `not_from_wifi`: sent from another device on the network",
+            "description": "`forbidden`: the `X-DorkOS-Extension` stamp names another mini app; `person_only`: no agent identity and, with Require login on, no session cookie; `not_from_network`: sent from another device on the network",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -19724,7 +19728,7 @@
             }
           },
           "403": {
-            "description": "`forbidden`: the `X-DorkOS-Extension` stamp names another mini app; `person_only`: no agent identity and, with Require login on, no session cookie; `not_from_wifi`: sent from another device on the network",
+            "description": "`forbidden`: the `X-DorkOS-Extension` stamp names another mini app; `person_only`: no agent identity and, with Require login on, no session cookie; `not_from_network`: sent from another device on the network",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -19828,7 +19832,7 @@
             }
           },
           "403": {
-            "description": "`forbidden`: the `X-DorkOS-Extension` stamp names another mini app; `person_only`: no agent identity and, with Require login on, no session cookie; `not_from_wifi`: sent from another device on the network",
+            "description": "`forbidden`: the `X-DorkOS-Extension` stamp names another mini app; `person_only`: no agent identity and, with Require login on, no session cookie; `not_from_network`: sent from another device on the network",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -20303,7 +20307,7 @@
             }
           },
           "403": {
-            "description": "`person_only` (not a person, or not signed in while login is on) or `not_from_wifi` (sent from another device on your network)",
+            "description": "`person_only` (not a person, or not signed in while login is on) or `not_from_network` (sent from another device on your network)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -20469,7 +20473,7 @@
             }
           },
           "403": {
-            "description": "`not_from_wifi` (sent from another device on your network)",
+            "description": "`not_from_network` (sent from another device on your network)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -20562,7 +20566,7 @@
             }
           },
           "403": {
-            "description": "`person_only` (not a person, or not signed in while login is on) or `not_from_wifi` (sent from another device on your network)",
+            "description": "`person_only` (not a person, or not signed in while login is on) or `not_from_network` (sent from another device on your network)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -20775,7 +20779,7 @@
             }
           },
           "403": {
-            "description": "`person_only` (not a person, or not signed in while login is on) or `not_from_wifi` (sent from another device on your network)",
+            "description": "`person_only` (not a person, or not signed in while login is on) or `not_from_network` (sent from another device on your network)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21517,7 +21521,7 @@
             }
           },
           "403": {
-            "description": "`person_only` (an agent, a page from another site, or not signed in while login is on) or `not_from_wifi` (sent from another device on your network)",
+            "description": "`person_only` (an agent, a page from another site, or not signed in while login is on) or `not_from_network` (sent from another device on your network)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21998,7 +22002,7 @@
           "Admin"
         ],
         "summary": "Get a one-time token to reset DorkOS",
-        "description": "Mints the single-use token `POST /api/admin/resets` needs. It changes and deletes nothing. Only the owner, in the app, at this computer. Limited to 10 in 5 minutes, counted apart from resets and restarts. A device on your network is refused (`not_from_wifi`).",
+        "description": "Mints the single-use token `POST /api/admin/resets` needs. It changes and deletes nothing. Only the owner, in the app, at this computer. Limited to 10 in 5 minutes, counted apart from resets and restarts. A device on your network is refused (`not_from_network`).",
         "responses": {
           "200": {
             "description": "The token. Spend it at once: it expires within minutes",
@@ -22020,7 +22024,7 @@
             }
           },
           "403": {
-            "description": "`operator_only` (not the owner in the app at this computer), or `not_from_wifi`",
+            "description": "`operator_only` (not the owner in the app at this computer), or `not_from_network`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22060,7 +22064,7 @@
           "Admin"
         ],
         "summary": "Reset DorkOS: delete all its data and restart",
-        "description": "Ends this server process and starts it again. A device on your network is refused (`not_from_wifi`). When the desktop app runs this server, every route here answers 409 instead, and the app’s own window does it through the desktop shell. Deletes the whole data folder, sign-ins and keys included, after the answer is sent. Only the owner, in the app, at this computer, with a live token from `POST /api/admin/reset-tokens`. Resets and restarts share 3 requests in 5 minutes; a refusal for want of a token is not counted.",
+        "description": "Ends this server process and starts it again. A device on your network is refused (`not_from_network`). When the desktop app runs this server, every route here answers 409 instead, and the app’s own window does it through the desktop shell. Deletes the whole data folder, sign-ins and keys included, after the answer is sent. Only the owner, in the app, at this computer, with a live token from `POST /api/admin/reset-tokens`. Resets and restarts share 3 requests in 5 minutes; a refusal for want of a token is not counted.",
         "requestBody": {
           "required": true,
           "content": {
@@ -22117,7 +22121,7 @@
             }
           },
           "403": {
-            "description": "`operator_only` (not the owner in the app at this computer), `forbidden` (the token is missing, wrong, expired or spent; nothing was deleted), or `not_from_wifi`",
+            "description": "`operator_only` (not the owner in the app at this computer), `forbidden` (the token is missing, wrong, expired or spent; nothing was deleted), or `not_from_network`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22157,7 +22161,7 @@
           "Admin"
         ],
         "summary": "Restart the DorkOS server",
-        "description": "Ends this server process and starts it again. A device on your network is refused (`not_from_wifi`). When the desktop app runs this server, every route here answers 409 instead, and the app’s own window does it through the desktop shell. Shares 3 requests in 5 minutes with resets. Deletes nothing.",
+        "description": "Ends this server process and starts it again. A device on your network is refused (`not_from_network`). When the desktop app runs this server, every route here answers 409 instead, and the app’s own window does it through the desktop shell. Shares 3 requests in 5 minutes with resets. Deletes nothing.",
         "responses": {
           "200": {
             "description": "The restart has begun",
@@ -22178,7 +22182,7 @@
             }
           },
           "403": {
-            "description": "`not_from_wifi`: a device on your network",
+            "description": "`not_from_network`: a device on your network",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22712,6 +22716,11 @@
                   "secret": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "profileId": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
                   }
                 },
                 "required": [
@@ -22763,7 +22772,7 @@
             }
           },
           "403": {
-            "description": "`operator_only`: not at this computer, or a caller the front-door bar turns away (an agent, an API key, a program); `owner_only`: signed in, but not the owner; `person_only`: no person; `not_from_wifi`: a network sign-in, refused before the route",
+            "description": "`operator_only`: not at this computer, or a caller the front-door bar turns away (an agent, an API key, a program); `owner_only`: signed in, but not the owner; `person_only`: no person; `not_from_network`: a network sign-in, refused before the route",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22898,7 +22907,7 @@
             }
           },
           "403": {
-            "description": "`operator_only`: not at this computer, or a caller the front-door bar turns away (an agent, an API key, a program); `owner_only`: signed in, but not the owner; `person_only`: no person; `not_from_wifi`: a network sign-in, refused before the route",
+            "description": "`operator_only`: not at this computer, or a caller the front-door bar turns away (an agent, an API key, a program); `owner_only`: signed in, but not the owner; `person_only`: no person; `not_from_network`: a network sign-in, refused before the route",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22960,7 +22969,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -23250,7 +23259,7 @@
             }
           },
           "403": {
-            "description": "`operator_only`: not at this computer; `not_from_wifi`: a network sign-in, refused before the route",
+            "description": "`operator_only`: not at this computer; `not_from_network`: a network sign-in, refused before the route",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -23323,7 +23332,7 @@
             }
           },
           "403": {
-            "description": "`operator_only`: not at this computer; `not_from_wifi`: a network sign-in, refused before the route",
+            "description": "`operator_only`: not at this computer; `not_from_network`: a network sign-in, refused before the route",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -24411,7 +24420,7 @@
             }
           },
           "403": {
-            "description": "`person_only`: an agent cannot decide, nor can the caller holding the approval token, and with login on only a person signed in to the DorkOS app can. `owner_only`: a paid run, and the caller is not the owner. `not_from_wifi`: a yes from Wi-Fi",
+            "description": "`person_only`: an agent cannot decide, nor can the caller holding the approval token, and with login on only a person signed in to the DorkOS app can. `owner_only`: a paid run, and the caller is not the owner. `not_from_network`: a yes from your network",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -25034,7 +25043,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -25171,7 +25180,7 @@
             }
           },
           "403": {
-            "description": "`person_only`: only a person can change permissions; an agent, the caller holding an approval token, and with login on a per-user API key are refused. `not_from_wifi`: a raise from Wi-Fi",
+            "description": "`person_only`: only a person can change permissions; an agent, the caller holding an approval token, and with login on a per-user API key are refused. `not_from_network`: a raise from your network",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -25280,7 +25289,7 @@
             }
           },
           "403": {
-            "description": "`person_only`: only a person can change permissions; an agent, the caller holding an approval token, and with login on a per-user API key are refused. `not_from_wifi`: a raise from Wi-Fi",
+            "description": "`person_only`: only a person can change permissions; an agent, the caller holding an approval token, and with login on a per-user API key are refused. `not_from_network`: a raise from your network",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -25384,7 +25393,7 @@
             }
           },
           "403": {
-            "description": "`person_only`: only a person can change permissions; an agent, the caller holding an approval token, and with login on a per-user API key are refused. `not_from_wifi`: a raise from Wi-Fi",
+            "description": "`person_only`: only a person can change permissions; an agent, the caller holding an approval token, and with login on a per-user API key are refused. `not_from_network`: a raise from your network",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -27266,6 +27275,1029 @@
         "x-stability": "internal"
       }
     },
+    "/api/runtime-control/capabilities": {
+      "get": {
+        "operationId": "runtime-control.capabilities",
+        "x-stability": "internal",
+        "tags": [
+          "Runtime-control"
+        ],
+        "summary": "Check whether a chat can be prepared",
+        "description": "Check the supported version and time to release a prepared chat.",
+        "responses": {
+          "200": {
+            "description": "Check whether a chat can be prepared result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "v": {
+                      "type": "number",
+                      "enum": [
+                        1
+                      ]
+                    },
+                    "preparedStart": {
+                      "type": "object",
+                      "properties": {
+                        "version": {
+                          "type": "number",
+                          "enum": [
+                            1
+                          ]
+                        },
+                        "sameChatId": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "ttlSeconds": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "version",
+                        "sameChatId",
+                        "ttlSeconds"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "v",
+                    "preparedStart"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runtime-control/starts": {
+      "post": {
+        "operationId": "runtime-control.prepare",
+        "x-stability": "internal",
+        "tags": [
+          "Runtime-control"
+        ],
+        "summary": "Prepare a spin-off chat",
+        "description": "Ask to start a chat and wait before sending its first message.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "prompt": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The first message of the new session."
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "description": "A short, plain title people see in the sidebar and tabs, like \"Rooms: always answer people\" (at most 80 characters). Write one: without it the title comes from `reason`, or is \"Started by <you>\"."
+                  },
+                  "cwd": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Absolute path of the folder the session works in. Must be inside the boundary."
+                  },
+                  "account": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The account to run and bill the session on: a registry id the account usage tool lists, or `default` for this computer's own sign-in. Only for a runtime that has accounts (Claude Code). Naming one needs the account policy (the Flow extension) to allow it. Leave it out to use the usual choice: the agent's own account, else the default."
+                  },
+                  "runtime": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The runtime to start on (e.g. `claude-code`). Absent: the usual choice."
+                  },
+                  "model": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The model the session starts with."
+                  },
+                  "effort": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/EffortLevel"
+                      },
+                      {
+                        "description": "The reasoning effort the session starts with."
+                      }
+                    ]
+                  },
+                  "permissionMode": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/PermissionMode"
+                      },
+                      {
+                        "description": "The permission mode the session starts in. The session runs at your own permission level unless you ask for a lower one; a higher one is refused. Absent: your own level, except Full autonomy (e.g. `bypassPermissions`), which must be named here to be granted."
+                      }
+                    ]
+                  },
+                  "seedContext": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 10000,
+                    "description": "Background the new session reads with its first message and the person never sees."
+                  },
+                  "agentPath": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Your own agent folder. The session always runs as you, so this can be left out; any other agent is refused."
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "Why you are starting it, in plain words (at most 200 characters). The new session shows it as its first line: \"Started from <this chat>: <reason>\"."
+                  },
+                  "reportBack": {
+                    "type": "string",
+                    "enum": [
+                      "auto",
+                      "off"
+                    ],
+                    "description": "`auto` (default): whenever the new chat ends a turn finished, failed, needing the person or paused at an account limit, its last message comes back to this chat as a message (from a room, it wakes your chat there with a turn only you see). `off`: it never reports back on its own."
+                  },
+                  "claim": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "description": "The work the new chat takes on, e.g. a ticket id (DOR-1234), \"PR #42\" or a branch. The new chat claims it, so your other chats see it is taken. Left out, the one ticket or PR the title or reason names (else the prompt) is claimed. When another live chat of yours already holds it, nothing starts: you get that chat back (`status: \"already-running\"`, even if its turn ended; message it instead), or a refusal when you cannot read it. A claim lapses after 2 hours with no sign of work. Set `startAnyway` to start a second chat without the claim."
+                  },
+                  "startAnyway": {
+                    "type": "boolean",
+                    "description": "Start even though another chat of yours holds the claim. That chat keeps the claim."
+                  }
+                },
+                "required": [
+                  "prompt",
+                  "cwd"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Prepare a spin-off chat result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "v": {
+                      "type": "number",
+                      "enum": [
+                        1
+                      ]
+                    },
+                    "sessionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "leaseId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "leaseSecret": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{43}$"
+                    },
+                    "expiresAt": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "v",
+                    "sessionId",
+                    "leaseId",
+                    "leaseSecret",
+                    "expiresAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runtime-control/starts/{leaseId}/releases": {
+      "post": {
+        "operationId": "runtime-control.release",
+        "x-stability": "internal",
+        "tags": [
+          "Runtime-control"
+        ],
+        "summary": "Send the approved first message once",
+        "description": "Send the approved first message once for the agent that prepared it.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "leaseId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "v": {
+                    "type": "number",
+                    "enum": [
+                      1
+                    ]
+                  },
+                  "sessionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "leaseSecret": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{43}$"
+                  }
+                },
+                "required": [
+                  "v",
+                  "sessionId",
+                  "leaseSecret"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Send the approved first message once result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "v": {
+                      "type": "number",
+                      "enum": [
+                        1
+                      ]
+                    },
+                    "sessionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "leaseId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "prepared",
+                        "releasing",
+                        "released",
+                        "refused",
+                        "canceled",
+                        "uncertain",
+                        "expired"
+                      ]
+                    },
+                    "acceptedMessageId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "v",
+                    "sessionId",
+                    "leaseId",
+                    "state"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runtime-control/starts/{leaseId}/cancellations": {
+      "post": {
+        "operationId": "runtime-control.cancel",
+        "x-stability": "internal",
+        "tags": [
+          "Runtime-control"
+        ],
+        "summary": "Cancel a chat that has not started",
+        "description": "Cancel a chat that has not started for the agent that prepared it.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "leaseId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "v": {
+                    "type": "number",
+                    "enum": [
+                      1
+                    ]
+                  },
+                  "sessionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "leaseSecret": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{43}$"
+                  }
+                },
+                "required": [
+                  "v",
+                  "sessionId",
+                  "leaseSecret"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cancel a chat that has not started result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "v": {
+                      "type": "number",
+                      "enum": [
+                        1
+                      ]
+                    },
+                    "sessionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "leaseId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "prepared",
+                        "releasing",
+                        "released",
+                        "refused",
+                        "canceled",
+                        "uncertain",
+                        "expired"
+                      ]
+                    },
+                    "acceptedMessageId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "v",
+                    "sessionId",
+                    "leaseId",
+                    "state"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runtime-control/starts/{leaseId}/status": {
+      "post": {
+        "operationId": "runtime-control.status",
+        "x-stability": "internal",
+        "tags": [
+          "Runtime-control"
+        ],
+        "summary": "Read the outcome of a prepared chat",
+        "description": "Read the outcome of a prepared chat for the agent that prepared it.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "leaseId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "v": {
+                    "type": "number",
+                    "enum": [
+                      1
+                    ]
+                  },
+                  "sessionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "leaseSecret": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{43}$"
+                  }
+                },
+                "required": [
+                  "v",
+                  "sessionId",
+                  "leaseSecret"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Read the outcome of a prepared chat result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "v": {
+                      "type": "number",
+                      "enum": [
+                        1
+                      ]
+                    },
+                    "sessionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "leaseId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "prepared",
+                        "releasing",
+                        "released",
+                        "refused",
+                        "canceled",
+                        "uncertain",
+                        "expired"
+                      ]
+                    },
+                    "acceptedMessageId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "v",
+                    "sessionId",
+                    "leaseId",
+                    "state"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/extensions/{id}/dismiss-approval": {
       "post": {
         "operationId": "extensions.dismiss_approval",
@@ -27352,7 +28384,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -27497,7 +28529,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -27626,7 +28658,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -27783,7 +28815,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -27933,7 +28965,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -28059,7 +29091,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -28228,7 +29260,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -28378,7 +29410,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -28528,7 +29560,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -28688,7 +29720,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -28811,7 +29843,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -28961,7 +29993,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -29809,7 +30841,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -29966,7 +30998,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -30116,7 +31148,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -30298,7 +31330,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -30455,7 +31487,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -30578,7 +31610,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -30749,7 +31781,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -30901,7 +31933,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -31035,7 +32067,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -31169,7 +32201,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -31308,7 +32340,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -31569,7 +32601,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -31739,7 +32771,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -31998,7 +33030,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -32217,7 +33249,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -32363,7 +33395,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -32506,7 +33538,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -32629,7 +33661,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -32771,7 +33803,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -32922,7 +33954,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -33078,7 +34110,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -33228,7 +34260,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -33397,7 +34429,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -33520,7 +34552,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -33710,7 +34742,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -33845,7 +34877,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -33996,7 +35028,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -34186,7 +35218,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -34341,7 +35373,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -34472,7 +35504,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -35327,7 +36359,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -35459,7 +36491,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -35587,7 +36619,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -35757,7 +36789,7 @@
             }
           },
           "403": {
-            "description": "`person_only`: not a person; `not_from_wifi`: a yes sent over Wi-Fi",
+            "description": "`person_only`: not a person; `not_from_network`: a yes sent over your network",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -35891,7 +36923,7 @@
             }
           },
           "403": {
-            "description": "`person_only`: not a person; `not_from_wifi`: a yes sent over Wi-Fi",
+            "description": "`person_only`: not a person; `not_from_network`: a yes sent over your network",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -36068,7 +37100,7 @@
             }
           },
           "403": {
-            "description": "`person_only`: not a person; `not_from_wifi`: a yes sent over Wi-Fi",
+            "description": "`person_only`: not a person; `not_from_network`: a yes sent over your network",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -36477,7 +37509,7 @@
             }
           },
           "403": {
-            "description": "`person_only` (an agent or another site), `not_from_wifi`, or `forbidden` (several at once from another device)",
+            "description": "`person_only` (an agent or another site), `not_from_network`, or `forbidden` (several at once from another device)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -38317,7 +39349,7 @@
           "Access"
         ],
         "summary": "Close managed remote access now",
-        "description": "Closes DorkOS managed remote access at once: new requests are refused, and requests already running get a short time to finish. It changes no choice and no consent, so it may be opened again later. Any caller the login gate lets in may close it, agents included: closing only narrows who can reach this computer. A request over plain `http` from another device on your network is refused (`not_from_wifi`). Answers the full remote access report.",
+        "description": "Closes DorkOS managed remote access at once: new requests are refused, and requests already running get a short time to finish. It changes no choice and no consent, so it may be opened again later. Any caller the login gate lets in may close it, agents included: closing only narrows who can reach this computer. A request over plain `http` from another device on your network is refused (`not_from_network`). Answers the full remote access report.",
         "responses": {
           "200": {
             "description": "The remote access report after closing",
@@ -38345,7 +39377,7 @@
             }
           },
           "403": {
-            "description": "From another device on your network over plain `http` (`not_from_wifi`)",
+            "description": "From another device on your network over plain `http` (`not_from_network`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -38365,7 +39397,7 @@
           "Access"
         ],
         "summary": "Withdraw managed remote access",
-        "description": "Turns managed remote access off here and asks DorkOS Cloud to forget this computer. Only the install’s owner, using the app at this computer or over an encrypted link, may withdraw it: never an agent, an approval token or an API key. It works with login or Cloud down. Answers once the local part is done; Cloud’s answer arrives on `GET /api/events` as `tunnel_status`. A request over plain `http` from another device on your network is refused (`not_from_wifi`). ",
+        "description": "Turns managed remote access off here and asks DorkOS Cloud to forget this computer. Only the install’s owner, using the app at this computer or over an encrypted link, may withdraw it: never an agent, an approval token or an API key. It works with login or Cloud down. Answers once the local part is done; Cloud’s answer arrives on `GET /api/events` as `tunnel_status`. A request over plain `http` from another device on your network is refused (`not_from_network`). ",
         "responses": {
           "200": {
             "description": "The remote access report after withdrawing",
@@ -38393,7 +39425,7 @@
             }
           },
           "403": {
-            "description": "Refused: no signed-in person while login is on, or an agent or approval token (`person_only`); not at this computer and not on an encrypted link, or not the owner using the app (`operator_only`); or from another device on your network over plain `http` (`not_from_wifi`)",
+            "description": "Refused: no signed-in person while login is on, or an agent or approval token (`person_only`); not at this computer and not on an encrypted link, or not the owner using the app (`operator_only`); or from another device on your network over plain `http` (`not_from_network`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -44764,6 +45796,14 @@
                 "type": "null"
               }
             ]
+          },
+          "profileIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            }
           },
           "hasKey": {
             "type": "boolean"

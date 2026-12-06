@@ -282,6 +282,19 @@ export const AGENT_REQUESTS_OFF: ConnectorProblem = {
 /** The tool code {@link AGENT_REQUESTS_OFF} is thrown with. */
 export const AGENT_REQUESTS_OFF_TOOL_CODE = 'CONNECTION_AGENT_REQUESTS_OFF';
 
+/**
+ * A write that only lowers a connection's power, from a network device that
+ * doesn't prove the owner: one they did not let run agents (DOR-4977). The
+ * hand routes say the same sentence (`routes/network-owner-lowers.ts`).
+ */
+export const NOT_FROM_THIS_DEVICE: ConnectorProblem = {
+  code: 'not_from_network',
+  detail: 'Do this at this computer, or on a device you let run agents.',
+};
+
+/** The tool code {@link NOT_FROM_THIS_DEVICE} is thrown with. */
+export const NOT_FROM_THIS_DEVICE_TOOL_CODE = 'CONNECTION_NOT_FROM_THIS_DEVICE';
+
 /** The tool code a lifecycle refusal is thrown with. */
 export function lifecycleToolCode(code: ConnectorLifecycleError['code']): string {
   return `CONNECTION_LIFECYCLE_${code.toUpperCase()}`;
@@ -345,4 +358,5 @@ export const CONNECTION_OWNER_TOOL_REFUSALS: Readonly<Record<string, ConnectorPr
   ]),
   CONNECTION_REQUEST_FAILED,
   [AGENT_REQUESTS_OFF_TOOL_CODE]: AGENT_REQUESTS_OFF,
+  [NOT_FROM_THIS_DEVICE_TOOL_CODE]: NOT_FROM_THIS_DEVICE,
 };

@@ -33,6 +33,7 @@ import {
   requestNamesExecutionField,
 } from './agent-execution.js';
 import { sanitizedConfigSnapshot } from './config-patch.js';
+import { configGetSnapshot } from './config-get/config-get-snapshot.js';
 import { configPatchAuthority } from './operator-only-tightening.js';
 import {
   applyGuardedConfigWrite,
@@ -361,17 +362,16 @@ export function createUpdateAgentBoundariesHandler(deps: AgentToolDeps) {
 }
 
 /**
- * `config_get` — return the allowlisted user config snapshot (via
- * {@link sanitizedConfigSnapshot}). Neither a secret nor a credential reference
- * may reach the tokenless external `/mcp` surface or the model's context; the
- * projection in `config-disclosure.ts` is the authority on what does.
+ * `config_get` — the allowlisted config snapshot, telemetry switches as in force
+ * ({@link configGetSnapshot}). No secret or credential reference may reach the
+ * tokenless `/mcp` surface or the model; `config-disclosure.ts` decides that.
  *
  * @returns The bound handler (no deps; reads the config singleton).
  */
 export function createConfigGetHandler() {
   return async (): Promise<OperatorToolResult> => {
     try {
-      return jsonResult(sanitizedConfigSnapshot());
+      return jsonResult(configGetSnapshot());
     } catch (err) {
       return jsonResult(
         { error: err instanceof Error ? err.message : 'Failed to read config' },

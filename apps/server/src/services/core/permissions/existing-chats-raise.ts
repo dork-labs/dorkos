@@ -59,7 +59,7 @@
  *
  * Each chat is written through the same session-settings write a person's mode
  * change makes (`ChatModePort.setMode`), and the history event lands in the
- * Activity feed, which the audit log copies (`audit/activity-tee.ts`), like any
+ * Activity feed, which the audit log copies (`record/audit/activity-tee.ts`), like any
  * permission change.
  *
  * ## Undo
@@ -89,7 +89,7 @@ import type {
 } from '@dorkos/shared/permissions';
 import type { Logger } from '@dorkos/shared/logger';
 
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 import { marksHold, NO_MARKS, parseStoredMarks, type TurnMarks } from '../turn-power/turn-marks.js';
 import { UPGRADE_WRITER, recordPermissionChange } from './permission-history.js';
 import type { PermissionAgentRef } from './permission-service.js';

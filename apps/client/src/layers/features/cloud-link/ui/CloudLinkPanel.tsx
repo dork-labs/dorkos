@@ -14,6 +14,8 @@ import {
   Checkbox,
   FieldCard,
   FieldCardContent,
+  Input,
+  Label,
   SettingRow,
   Skeleton,
   Spinner,
@@ -28,7 +30,13 @@ import {
 } from '@/layers/entities/connectors';
 import { cn, formatRelativeTime, useRenderSlot } from '@/layers/shared/lib';
 import { SETTINGS_RELINK_SECTION, useSettingsDeepLink } from '@/layers/shared/model';
-import { useCloudLink, useCloudStatus, type CloudLinkView } from '../model/use-cloud-link';
+import { DEVICE_NAME_MAX_LENGTH, normalizeDeviceName } from '@dorkos/shared/device-name';
+import {
+  useCloudLink,
+  useCloudStatus,
+  type CloudLinkView,
+  type StartCloudLinkOptions,
+} from '../model/use-cloud-link';
 import { PendingLinkCode } from './PendingLinkCode';
 
 /** How a relink that did not replace the link ended, as the linked view carries it. */
@@ -133,7 +141,7 @@ function useRelinkRequest(view: CloudLinkView, start: () => Promise<unknown>): v
 
 interface BodyProps {
   view: Exclude<CloudLinkView, { kind: 'loading' } | { kind: 'linked' }>;
-  start: () => Promise<unknown>;
+  start: (options?: StartCloudLinkOptions) => Promise<unknown>;
   cancel: () => Promise<void>;
   starting: boolean;
   startError: string | null;
@@ -145,7 +153,14 @@ interface BodyProps {
 function CloudLinkBody({ view, start, cancel, starting, startError, relinking }: BodyProps) {
   switch (view.kind) {
     case 'idle':
-      return <IdleState start={start} starting={starting} startError={startError} />;
+      return (
+        <IdleState
+          start={start}
+          starting={starting}
+          startError={startError}
+          suggestedName={view.suggestedDeviceName}
+        />
+      );
     case 'pending':
       // Keyed by the code so a fresh code starts a fresh countdown and clears
       // any error left over from the last one.
@@ -196,13 +211,25 @@ function IdleState({
   start,
   starting,
   startError,
+  suggestedName,
 }: {
-  start: () => Promise<unknown>;
+  start: (options?: StartCloudLinkOptions) => Promise<unknown>;
   starting: boolean;
   startError: string | null;
+  /** The name the server would link under; the field starts with it. */
+  suggestedName: string | undefined;
 }) {
   const checkboxId = useId();
+  const nameId = useId();
+  const nameHintId = useId();
   const { data: config } = useConfig();
+  // Prefilled with the server's suggestion: the name this computer was linked
+  // under when a person chose it, else a plain default. Until it arrives the
+  // field is empty and Link waits. Left alone, the link sends no name and the
+  // server uses that same suggestion; only a name typed here is sent.
+  const [typedName, setTypedName] = useState<string | null>(null);
+  const deviceName = typedName ?? suggestedName ?? '';
+  const chosenName = normalizeDeviceName(deviceName);
   const updateConfig = useUpdateConfig();
   const persisted = config?.telemetry?.linkAnalyticsToAccount ?? false;
   // The box follows the persisted flag until the operator touches it, so a
@@ -245,13 +272,28 @@ function IdleState({
       setConsentError('Couldn’t save your choice. Try again.');
       return;
     }
-    await start();
-  }, [updateConfig, linkAnalytics, start]);
+    await start(typedName === null || chosenName === null ? {} : { deviceName: chosenName });
+  }, [updateConfig, linkAnalytics, start, typedName, chosenName]);
 
   const busy = starting || updateConfig.isPending;
 
   return (
     <div className="space-y-4">
+      <div className="space-y-1.5">
+        <Label htmlFor={nameId}>Name for this computer</Label>
+        <Input
+          id={nameId}
+          value={deviceName}
+          onChange={(event) => setTypedName(event.target.value)}
+          maxLength={DEVICE_NAME_MAX_LENGTH}
+          autoComplete="off"
+          disabled={busy}
+          aria-describedby={nameHintId}
+        />
+        <p id={nameHintId} className="text-muted-foreground text-xs">
+          Your account shows this name.
+        </p>
+      </div>
       <div className="flex items-start gap-2.5">
         <Checkbox
           id={checkboxId}
@@ -271,7 +313,7 @@ function IdleState({
         </label>
       </div>
 
-      <Button onClick={() => void handleLink()} disabled={busy}>
+      <Button onClick={() => void handleLink()} disabled={busy || chosenName === null}>
         {busy ? <Spinner className="mr-1.5" /> : <Link2 className="mr-1.5 size-(--size-icon-sm)" />}
         {busy ? 'Starting…' : 'Link this computer'}
       </Button>

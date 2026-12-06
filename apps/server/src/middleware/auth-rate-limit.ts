@@ -71,7 +71,7 @@ function isCredentialAttempt(method: string, path: string): boolean {
 const CREDENTIAL_PATHS: ReadonlySet<string> = new Set([
   '/api/auth/sign-in/email',
   '/api/auth/sign-up/email',
-  '/api/wifi-sign-in/finish',
+  '/api/network-sign-in/finish',
   '/api/owner-sign-in/passkey/finish',
 ]);
 

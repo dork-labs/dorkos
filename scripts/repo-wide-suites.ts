@@ -48,6 +48,7 @@ export const REPO_WIDE_SUITES = [
   '__tests__/check-computer-wall.test.ts',
   '__tests__/check-design-tokens.test.ts',
   '__tests__/check-design-tokens-floors.test.ts',
+  '__tests__/design-tokens-renames.test.ts',
   // Reads apps/server/src/services and the services import boundary's baseline (DOR-4924).
   '__tests__/check-import-boundary.test.ts',
   // Loads the import boundary's rule, which reads apps/server's side map (DOR-4924, folder moves).
@@ -58,6 +59,8 @@ export const REPO_WIDE_SUITES = [
   '__tests__/check-test-ratio.test.ts',
   // Reads apps/server/src/services and the turn port's baseline (DOR-5232).
   '__tests__/check-turn-port-boundary.test.ts',
+  // Scans every app's and package's src, and git greps the kept names (DOR-5598).
+  '__tests__/check-vocab-gate-code-names.test.ts',
   // Imports check-vocab-gate.ts, which reads ci/space-server.env as it loads (DOR-5598).
   '__tests__/check-vocab-gate-code-prose.test.ts',
   '__tests__/check-vocab-gate-voice.test.ts',
@@ -170,6 +173,7 @@ export const HERMETIC_SUITES = [
   '__tests__/harness-smoke-oracles.test.ts',
   '__tests__/harness-smoke-user-tier-oracle.test.ts',
   '__tests__/harness-smoke-user-tier.test.ts',
+  '__tests__/harness-smoke-windows.test.ts',
   '__tests__/harness-smoke.test.ts',
   '__tests__/heavy-turbo-slot.test.ts',
   '__tests__/knip-ratchet.test.ts',
@@ -193,6 +197,7 @@ export const HERMETIC_SUITES = [
   '__tests__/verify-proof.test.ts',
   '__tests__/verify-scripts-build.test.ts',
   '__tests__/vitest-flake-reporter.test.ts',
+  '__tests__/worktree-janitor-pr-lookup.test.ts',
   '__tests__/worktree-janitor-volumes.test.ts',
   'agent-computer/__tests__/runtime-readiness.test.ts',
   'q3-contention/__tests__/canary.test.ts',

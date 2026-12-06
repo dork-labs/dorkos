@@ -5,7 +5,7 @@ import { SERVER_MANAGED_PREFIXES } from '@dorkos/relay';
 import { TASK_CANCEL_SUBJECT_PREFIX } from '@dorkos/shared/relay-schemas';
 import { relayRoutesListener } from '../relay-routes-listener.js';
 import { markIngress } from '../../../services/core/remote/ingress-mark.js';
-import type { ActivityService } from '../../../services/activity/activity-service.js';
+import type { ActivityService } from '../../../services/record/activity/activity-service.js';
 import type { AdapterManager } from '../../../services/relay/adapter-manager.js';
 import {
   createMockRelayCore,
@@ -26,13 +26,13 @@ describe('Relay routes', () => {
   });
 
   /** Mount the routes behind a caller that arrived over the network, signed in. */
-  function mountFromWifi(): void {
+  function mountFromNetwork(): void {
     target.mount(
       relayRoutesListener(
         { relayCore },
         {
           before: async (c, next) => {
-            markIngress(c.env.incoming, 'wifi');
+            markIngress(c.env.incoming, 'lan');
             c.set('user', { userId: 'owner', credential: 'cookie' });
             await next();
           },
@@ -63,18 +63,18 @@ describe('Relay routes', () => {
     it.each(['relay.human.console', 'relay.human.telegram.tg1.chat-42'])(
       'refuses %s from the network, which would run the turn at the agent’s own level (DOR-3037)',
       async (from) => {
-        mountFromWifi();
+        mountFromNetwork();
         const res = await request(server)
           .post('/api/relay/messages')
           .send({ subject: 'relay.agent.ana', payload: { text: 'run the deploy' }, from });
         expect(res.status).toBe(403);
-        expect(res.body.code).toBe('not_from_wifi');
+        expect(res.body.code).toBe('not_from_network');
         expect(vi.mocked(relayCore.publish)).not.toHaveBeenCalled();
       }
     );
 
     it('publishes from the network as any other sender, which the agent already holds to its default', async () => {
-      mountFromWifi();
+      mountFromNetwork();
       const res = await request(server)
         .post('/api/relay/messages')
         .send({ subject: 'relay.agent.ana', payload: { text: 'hi' }, from: 'relay.agent.sender' });

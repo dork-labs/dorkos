@@ -100,7 +100,7 @@ export function registerApprovalsOpenApi(registry: OpenAPIRegistry): void {
       403: problemResponse(
         '`person_only`: an agent cannot decide, nor can the caller holding the approval token, ' +
           'and with login on only a person signed in to the DorkOS app can. `owner_only`: a paid ' +
-          'run, and the caller is not the owner. `not_from_wifi`: a yes from Wi-Fi'
+          'run, and the caller is not the owner. `not_from_network`: a yes from your network'
       ),
       401: problemResponse('`unauthenticated`: login is enabled and the caller is not signed in'),
       404: problemResponse('`not_found`: no such approval'),

@@ -6,10 +6,6 @@
  * @module services/core/auth/setup-code-gate
  */
 import { APIError } from 'better-auth/api';
-import type { RequestClass } from '../../../lib/request-classifier.js';
-import { logger } from '../../../lib/logger.js';
-import { isContainerPortClass } from './gate-policy.js';
-import type { RegistrationCaller } from './registration-policy.js';
 import { checkSetupCode, currentSetupCodeAttempt, type SetupCodeRefusal } from './setup-code.js';
 
 /** Refusal code when an owner-less sign-up from another device needs the setup code. */
@@ -39,23 +35,13 @@ const REFUSALS: Record<SetupCodeRefusal, { code: string; message: string }> = {
 };
 
 /**
- * Throw unless this owner-less sign-up from another device may go ahead: it
- * carries the current setup code, or it is a browser at a container's
- * published port, which keeps its open first sign-up for one more release
- * (ADR 261015-125850 rule 11) with a loud warning.
+ * Throw unless this owner-less sign-up from another device carries the current
+ * setup code. A browser at a container's published port is another device too
+ * (ADR 261015-125850 rule 11): the container prints its code at boot.
  *
- * @param caller - Who is signing up (an other-device request class).
  * @throws APIError FORBIDDEN with one of the `SETUP_CODE_*` codes.
  */
-export function refuseWithoutSetupCode(caller: RegistrationCaller): void {
-  if (typeof caller === 'object' && isContainerPortClass(caller as RequestClass)) {
-    logger.warn(
-      '[Auth] ⚠️ The owner account was created from another device with no setup code, ' +
-        'because this container has DORKOS_ALLOW_INSECURE_BIND set and no owner yet. ' +
-        'A coming release will require the setup code printed in this terminal instead.'
-    );
-    return;
-  }
+export function refuseWithoutSetupCode(): void {
   const refusal = checkSetupCode(currentSetupCodeAttempt());
   if (refusal === null) return;
   throw new APIError('FORBIDDEN', REFUSALS[refusal]);

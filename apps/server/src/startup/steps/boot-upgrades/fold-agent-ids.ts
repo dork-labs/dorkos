@@ -45,8 +45,8 @@ import {
   repairInstanceId,
 } from '../../../lib/instance-id.js';
 import { configureAgentIdFold } from '../../../lib/identity/agent-id-fold.js';
-import { appendAuditRow } from '../../../services/audit/audit-append.js';
-import type { ActivityService } from '../../../services/activity/activity-service.js';
+import { appendAuditRow } from '../../../services/record/audit/audit-append.js';
+import type { ActivityService } from '../../../services/record/activity/activity-service.js';
 import type { ServerRefs } from '../../server-refs.js';
 import { moveBrowserGrants, readBindingKey } from './agent-id-fold/browser-grants.js';
 import { storeMovers } from './agent-id-fold/stores.js';

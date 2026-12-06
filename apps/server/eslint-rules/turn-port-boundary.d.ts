@@ -6,7 +6,7 @@ import type { ESLint } from 'eslint';
 
 /** The baseline file, relative to the server package. */
 export declare const BASELINE_FILE: string;
-/** The fourteen space-side domains the rule holds. */
+/** The space-side domains the rule holds (§3.4; audit and activity share `record`). */
 export declare const SPACE_DOMAINS: readonly string[];
 /** Which side of the port a file is on. */
 export declare function sideOf(file: string): 'space' | 'runs' | 'turn' | 'other';

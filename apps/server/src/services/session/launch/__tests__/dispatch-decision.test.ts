@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { DispatchHoldHandshake } from '@dorkos/shared/agent-runtime';
 import type { QueuedWaitingOn, StreamEvent } from '@dorkos/shared/types';
 import { awaitDispatchDecision } from '../dispatch-decision.js';
@@ -20,6 +20,25 @@ async function drain(stream: AsyncIterable<StreamEvent>): Promise<StreamEvent[]>
 }
 
 describe('awaitDispatchDecision (DOR-2065)', () => {
+  it.each(['silent', 'proceed', 'event', 'throw'])(
+    'does not rearm an attempted send after an ambiguous %s',
+    async (result) => {
+      const release = vi.fn();
+      await awaitDispatchDecision(
+        async function* (hold) {
+          if (result === 'silent') return;
+          hold.hold(waitingOn);
+          if (result === 'proceed') hold.proceed();
+          if (result === 'event') yield done;
+          if (result === 'throw') throw new Error('Interrupted stream');
+        },
+        undefined,
+        release
+      );
+      expect(release).not.toHaveBeenCalled();
+    }
+  );
+
   it('reports a hold the runtime made before yielding', async () => {
     let accepted: boolean | undefined;
     const decision = await awaitDispatchDecision(async function* (hold: DispatchHoldHandshake) {

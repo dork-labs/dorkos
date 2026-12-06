@@ -15,6 +15,7 @@ import { FakeAgentRuntime } from '@dorkos/test-utils';
 import type { Db } from '@dorkos/db';
 import type { MeshCore } from '@dorkos/mesh';
 import type { Task } from '@dorkos/shared/types';
+import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { registerClaudeCodeFacts } from '../../../startup/register-claude-code-facts.js';
 import { onRuntime, type RuntimeDouble } from './support/runtime-task-turns.js';
 
@@ -113,6 +114,7 @@ describe('flow-drain Pulse seat (real chokidar + croner integration)', () => {
     await mkdir(skillsDir, { recursive: true });
 
     db = createTestDb();
+    runtimeRegistry.setDb(db);
     store = new TaskStore(db);
     watcherScheduler = new FakeScheduler();
     watcher = new TaskFileWatcher(

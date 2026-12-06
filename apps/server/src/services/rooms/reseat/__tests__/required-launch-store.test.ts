@@ -270,7 +270,7 @@ describe('required-room lifecycle rekey', () => {
 });
 
 describe('atomic publication of a fresh recovery destination', () => {
-  function owned() {
+  function owned(permissionModeByPerson: true | null = null) {
     const f = fixture();
     f.db
       .insert(authors)
@@ -290,6 +290,7 @@ describe('atomic publication of a fresh recovery destination', () => {
         agentPath: '/agent',
         model: 'chosen',
         permissionMode: 'plan',
+        permissionModeByPerson,
         createdAt: 'now',
       })
       .run();
@@ -306,28 +307,49 @@ describe('atomic publication of a fresh recovery destination', () => {
     return { ...f, prepare, destination, expectUnpublished };
   }
 
-  it('captures the source without writes and publishes carried settings together with the seat', () => {
+  it.each([true, null] as const)(
+    'publishes the seat and its carried settings (person chose mode: %s)',
+    (byPerson) => {
+      const f = owned(byPerson);
+      f.scoped(() => {
+        const birth = f.prepare();
+        f.expectUnpublished();
+
+        const token = f.store.publish(f.input, () => true, {
+          birth,
+          settings: { model: 'chosen', permissionMode: 'plan', fastMode: true },
+        });
+
+        expect(f.destination()).toMatchObject({
+          runtime: null,
+          model: 'chosen',
+          permissionMode: 'plan',
+          permissionModeByPerson: byPerson,
+          fastMode: true,
+          modelLaunchState: 'pending-v1',
+          requiredLaunchId: 'requirement',
+        });
+        expect(f.db.select().from(sessionBirthAllocations).all()).toEqual([]);
+        expect(f.db.select().from(roomSessions).get()?.sessionId).toBe('fresh');
+        expect(f.store.owns('fresh', token)).toBe(true);
+      });
+    }
+  );
+
+  it('leaves the original seat intact if a person changes its mode before publication', () => {
     const f = owned();
     f.scoped(() => {
       const birth = f.prepare();
+      f.db
+        .update(sessionMetadata)
+        .set({ permissionMode: 'default', permissionModeByPerson: true })
+        .where(eq(sessionMetadata.sessionId, f.input.sourceSessionId))
+        .run();
+
+      expect(() =>
+        f.store.publish(f.input, () => true, { birth, settings: { permissionMode: 'plan' } })
+      ).toThrow('Recovery birth source changed.');
       f.expectUnpublished();
-
-      const token = f.store.publish(f.input, () => true, {
-        birth,
-        settings: { model: 'chosen', permissionMode: 'plan', fastMode: true },
-      });
-
-      expect(f.destination()).toMatchObject({
-        runtime: null,
-        model: 'chosen',
-        permissionMode: 'plan',
-        fastMode: true,
-        modelLaunchState: 'pending-v1',
-        requiredLaunchId: 'requirement',
-      });
-      expect(f.db.select().from(sessionBirthAllocations).all()).toEqual([]);
-      expect(f.db.select().from(roomSessions).get()?.sessionId).toBe('fresh');
-      expect(f.store.owns('fresh', token)).toBe(true);
     });
   });
 

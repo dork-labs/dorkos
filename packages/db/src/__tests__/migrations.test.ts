@@ -121,7 +121,7 @@ describe('Database Migrations', () => {
         INSERT INTO "session" (id, token, expires_at, updated_at, user_id, route,
                                last_active_at, wifi_agent_turns_at)
           VALUES ('upgrade-sign-in', 'fixture-session-value', 1800000000000, 1795200000000,
-                  'upgrade-owner', 'wifi', 1795200000100, 1795200000200);
+                  'upgrade-owner', 'lan', 1795200000100, 1795200000200);
         INSERT INTO owner_factors (id, user_id, kind, label, confirmed_at)
           VALUES ('upgrade-factor', 'upgrade-owner', 'totp', 'Fixture factor', 1795200000000);
         INSERT INTO session_locations (id, owner_id, cwd, created_at)
@@ -143,7 +143,7 @@ describe('Database Migrations', () => {
       expect(before).toMatchObject({
         owner: { id: 'upgrade-owner', role: 'owner' },
         signIn: {
-          route: 'wifi',
+          route: 'lan',
           last_active_at: 1795200000100,
           wifi_agent_turns_at: 1795200000200,
         },

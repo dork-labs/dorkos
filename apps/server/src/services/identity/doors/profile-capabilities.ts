@@ -32,7 +32,7 @@
  *
  * A network sign-in changed its own profile on the hand routes, so each declares
  * `handler-rules` with no rule of its own
- * (`http/hand-routes/wifi-reach.baseline.json`). No MCP surface.
+ * (`http/hand-routes/network-reach.baseline.json`). No MCP surface.
  *
  * @module services/identity/doors/profile-capabilities
  */
@@ -202,7 +202,7 @@ export const updateProfileCapability = defineCapability({
   input: z.object({ displayName: DISPLAY_NAME }).catchall(z.unknown()),
   output: ProfileUpdateResponseSchema,
   surfaces: { http: { method: 'patch', path: '/api/profile' } },
-  wifi: 'handler-rules',
+  network: 'handler-rules',
   httpErrors: {
     400: { description: '`invalid_request`: the name is missing, empty or too long.' },
     ...OWNER_REFUSALS,
@@ -230,7 +230,7 @@ export const removeProfilePhotoCapability = defineCapability({
   // Nothing: the route answers 204 with no body.
   output: z.unknown(),
   surfaces: { http: { method: 'delete', path: '/api/profile/avatar', success: 204 } },
-  wifi: 'handler-rules',
+  network: 'handler-rules',
   httpErrors: { 403: { description: '`operator_only`: only a person may.' } },
   invoke: async (deps, _input, context) => {
     const doors = profileDepsOf(deps);
@@ -269,7 +269,7 @@ export const linkProfileIdentityCapability = defineCapability({
   surfaces: {
     http: { method: 'post', path: '/api/profile/identities/{authorId}', success: 204 },
   },
-  wifi: 'handler-rules',
+  network: 'handler-rules',
   httpErrors: {
     400: { description: '`identity_not_external`: only an outside account can be claimed.' },
     ...OWNER_REFUSALS,
@@ -298,7 +298,7 @@ export const unlinkProfileIdentityCapability = defineCapability({
   surfaces: {
     http: { method: 'delete', path: '/api/profile/identities/{authorId}', success: 204 },
   },
-  wifi: 'handler-rules',
+  network: 'handler-rules',
   httpErrors: { ...OWNER_REFUSALS, 404: { description: '`not_found`: no author has that id.' } },
   invoke: async (deps, input, context) => {
     const doors = profileDepsOf(deps);

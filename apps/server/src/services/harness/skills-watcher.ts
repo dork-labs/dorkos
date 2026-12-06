@@ -150,7 +150,7 @@
  *
  * @module services/harness/skills-watcher
  */
-import { outsideAuditScope } from '../audit/audit-context.js';
+import { outsideAuditScope } from '../record/audit/audit-context.js';
 import chokidar, { type FSWatcher } from 'chokidar';
 import { existsSync, lstatSync, readdirSync, realpathSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';

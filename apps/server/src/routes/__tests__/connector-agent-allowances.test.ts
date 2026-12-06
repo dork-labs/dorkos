@@ -152,6 +152,23 @@ describe('letting an agent change an app without asking', () => {
     }
   );
 
+  // DOR-4977: from the network a yes is never held or given, and taking one back needs the
+  // owner's sign-in on a device they let run agents; the harness's network sign-in is not one.
+  it('refuses a yes from the network before anything is held', async () => {
+    const res = await owner.call('put', DOOR, 'lan').send(BODY);
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('not_from_network');
+    expect(res.body.heldActionId).toBeUndefined();
+    expect(allowances.allow).not.toHaveBeenCalled();
+  });
+
+  it('refuses taking a yes back from a network device not let run agents', async () => {
+    const res = await owner.call('delete', DOOR, 'lan');
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('not_from_network');
+    expect(allowances.stop).not.toHaveBeenCalled();
+  });
+
   it('answers an app that can’t take one with its own code and sentence', async () => {
     allowances.stop.mockRejectedValueOnce(
       new ConnectorAgentAllowanceError('app_not_supported', 'no')

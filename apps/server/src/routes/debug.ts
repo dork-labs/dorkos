@@ -60,18 +60,18 @@ import { readOwnerAccount } from '../services/core/auth/index.js';
 import {
   DocChannelMetricsUnavailableError,
   type DocChannelMetrics,
-} from '../services/observability/doc-channel-metrics.js';
+} from '../services/telemetry/doc-channel-metrics.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { problem } from '@dorkos/http-kit';
 import { readerOfRequest } from './audit-reader.js';
-import { readableSessionIds } from '../services/audit/session-visibility.js';
+import { readableSessionIds } from '../services/record/audit/session-visibility.js';
 import {
   recentDispatches,
   recentRefusals,
   DISPATCH_BUFFER_SIZE,
-} from '../services/observability/dispatch-buffers.js';
-import { phantomCancellationStats } from '../services/observability/phantom-cancellations.js';
+} from '../services/telemetry/dispatch-buffers.js';
+import { phantomCancellationStats } from '../services/telemetry/phantom-cancellations.js';
 import { listProjectorDebugCounters } from '../services/session/session-state-projector.js';
 import { getRoomService } from '../services/rooms/index.js';
 import {

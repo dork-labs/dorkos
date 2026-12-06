@@ -59,6 +59,7 @@ function fakeClient(
   return {
     resolveCloudBaseUrl: () => 'https://dorkos.ai',
     buildInstanceDescriptor: () => DESCRIPTOR,
+    buildInstanceReport: () => ({ platform: 'darwin', dorkosVersion: '0.4.2' }),
     linkProofForKey: (instanceKey) => `proof-of-${instanceKey}`,
     // Each mock is typed with the interface member it stands in for. Left to
     // inference, a zero-argument stub declares a zero-argument signature — still
@@ -93,6 +94,8 @@ describe('runCloudLogin', () => {
     expect(code).toBe(0);
     expect(configStore.getDot('cloud.instanceToken')).toBe('dork_inst_live');
     expect(configStore.getDot('cloud.instanceName')).toBe('kai-mbp');
+    // Nobody chose that name, so a later link will not keep it.
+    expect(configStore.getDot('cloud.instanceNameChosen')).toBe(false);
     // The user code and verification URL are always printed (headless-safe).
     expect(io.logs.join('\n')).toContain('ABCD1234');
     expect(io.logs.join('\n')).toContain('https://dorkos.ai/activate');
@@ -103,9 +106,9 @@ describe('runCloudLogin', () => {
   });
 
   it('resolves the analytics opt-in and passes the id to buildInstanceDescriptor', async () => {
-    const buildInstanceDescriptor = vi.fn((telemetryInstanceId?: string) => ({
+    const buildInstanceDescriptor = vi.fn<CloudFlowClient['buildInstanceDescriptor']>((opts) => ({
       ...DESCRIPTOR,
-      ...(telemetryInstanceId ? { telemetryInstanceId } : {}),
+      ...(opts?.telemetryInstanceId ? { telemetryInstanceId: opts.telemetryInstanceId } : {}),
     }));
     const client = fakeClient({ buildInstanceDescriptor });
     const requestDeviceCode = vi.fn<CloudFlowClient['requestDeviceCode']>(async () => CODES);
@@ -119,14 +122,21 @@ describe('runCloudLogin', () => {
       resolveTelemetryInstanceId: async () => 'inst-uuid-cli',
     });
 
-    expect(buildInstanceDescriptor).toHaveBeenCalledWith('inst-uuid-cli');
+    expect(buildInstanceDescriptor).toHaveBeenCalledWith({
+      name: undefined,
+      storedName: null,
+      storedNameChosen: false,
+      telemetryInstanceId: 'inst-uuid-cli',
+    });
     // The id rides into the device-code request via the descriptor.
     const descriptor = requestDeviceCode.mock.calls[0][0].descriptor;
     expect(descriptor.telemetryInstanceId).toBe('inst-uuid-cli');
   });
 
   it('omits the telemetry id when no resolver is provided (default, opt-in off)', async () => {
-    const buildInstanceDescriptor = vi.fn(() => DESCRIPTOR);
+    const buildInstanceDescriptor = vi.fn<CloudFlowClient['buildInstanceDescriptor']>(
+      () => DESCRIPTOR
+    );
     const client = fakeClient({ buildInstanceDescriptor });
 
     await runCloudLogin({
@@ -136,7 +146,75 @@ describe('runCloudLogin', () => {
       isTty: false,
     });
 
-    expect(buildInstanceDescriptor).toHaveBeenCalledWith(undefined);
+    expect(buildInstanceDescriptor).toHaveBeenCalledWith({
+      name: undefined,
+      storedName: null,
+      storedNameChosen: false,
+      telemetryInstanceId: undefined,
+    });
+  });
+
+  it('links under the name given with --name, and the heartbeat carries no name', async () => {
+    const buildInstanceDescriptor = vi.fn<CloudFlowClient['buildInstanceDescriptor']>((opts) => ({
+      ...DESCRIPTOR,
+      name: opts?.name ?? 'Mac 4F2',
+      nameChosen: opts?.name !== undefined,
+    }));
+    const client = fakeClient({ buildInstanceDescriptor });
+    const configStore = memoryConfigStore();
+
+    await runCloudLogin({
+      client,
+      configStore,
+      io: captureIo(),
+      isTty: false,
+      deviceName: 'Front desk',
+    });
+
+    expect(buildInstanceDescriptor).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'Front desk' })
+    );
+    expect(configStore.getDot('cloud.instanceName')).toBe('Front desk');
+    expect(configStore.getDot('cloud.instanceNameChosen')).toBe(true);
+    const beat = vi.mocked(client.sendHeartbeat).mock.calls[0][0];
+    expect(beat.report).toEqual({ platform: 'darwin', dorkosVersion: '0.4.2' });
+    expect(beat).not.toHaveProperty('descriptor');
+  });
+
+  it('hands the name it was last linked under to the descriptor when no --name is given', async () => {
+    const buildInstanceDescriptor = vi.fn<CloudFlowClient['buildInstanceDescriptor']>(
+      () => DESCRIPTOR
+    );
+    await runCloudLogin({
+      client: fakeClient({ buildInstanceDescriptor }),
+      configStore: memoryConfigStore({
+        'cloud.instanceName': 'Studio Mac',
+        'cloud.instanceNameChosen': true,
+      }),
+      io: captureIo(),
+      isTty: false,
+    });
+
+    expect(buildInstanceDescriptor).toHaveBeenCalledWith(
+      expect.objectContaining({ name: undefined, storedName: 'Studio Mac', storedNameChosen: true })
+    );
+  });
+
+  it('refuses a blank --name before asking the cloud for a code', async () => {
+    const client = fakeClient();
+    const io = captureIo();
+
+    const code = await runCloudLogin({
+      client,
+      configStore: memoryConfigStore(),
+      io,
+      isTty: false,
+      deviceName: '   ',
+    });
+
+    expect(code).toBe(1);
+    expect(io.errors).toEqual(['Give this computer a name.']);
+    expect(client.requestDeviceCode).not.toHaveBeenCalled();
   });
 
   it('opens the pre-filled URL when attached to a TTY', async () => {
@@ -215,11 +293,11 @@ describe('runCloudLogin', () => {
 describe('runCloudLogout', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('best-effort revokes then clears the cloud config fields', async () => {
+  it('best-effort revokes then clears the key, keeping the name for the next link', async () => {
     const client = fakeClient();
     const configStore = memoryConfigStore({
       'cloud.instanceToken': 'dork_inst_live',
-      'cloud.instanceName': 'kai-mbp',
+      'cloud.instanceName': 'Studio Mac',
     });
     const io = captureIo();
 
@@ -231,7 +309,7 @@ describe('runCloudLogout', () => {
       accessToken: 'dork_inst_live',
     });
     expect(configStore.getDot('cloud.instanceToken')).toBeNull();
-    expect(configStore.getDot('cloud.instanceName')).toBeNull();
+    expect(configStore.getDot('cloud.instanceName')).toBe('Studio Mac');
   });
 
   it('keeps a proof of the dropped key, never the key itself (DOR-2521)', async () => {

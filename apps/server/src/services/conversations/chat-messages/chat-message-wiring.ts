@@ -32,13 +32,13 @@ import {
 import { setQueuedChatJoiner } from '../../session/message-dispatcher/state.js';
 import { rememberedChatTitle } from '../../session/origin/started-by-origin-overlay.js';
 import { getSessionStartedByStore } from '../../session/origin/session-started-by-store.js';
-import { auditTrail } from '../../audit/audit-trail.js';
+import { auditTrail } from '../../record/audit/audit-trail.js';
 import {
   canReadSession,
   readSessionVisibilities,
   type SessionInvolvement,
-} from '../../audit/session-visibility.js';
-import type { AuditReader } from '../../audit/visibility.js';
+} from '../../record/audit/session-visibility.js';
+import type { AuditReader } from '../../record/audit/visibility.js';
 import { resolveSessionCwdOrNull } from '../../session/resolution/resolve-read-cwd.js';
 import { followChatRekey } from '../../session/turn-identity/follow-chat-rekey.js';
 import {

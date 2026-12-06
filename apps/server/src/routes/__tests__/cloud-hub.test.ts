@@ -23,6 +23,7 @@ vi.mock('../../services/core/auth/session-gate.js', async (importOriginal) => ({
 const manager = vi.hoisted(() => ({
   startLink: vi.fn(async () => ({})),
   getStatus: vi.fn(() => ({ state: 'idle' })),
+  suggestedDeviceName: vi.fn(() => 'Mac 4F2'),
   unlink: vi.fn(async () => undefined),
   cancelLink: vi.fn(async () => ({ state: 'idle' })),
   getSummary: vi.fn(() => ({ linked: false, accountLabel: null, lastHeartbeatAt: null })),

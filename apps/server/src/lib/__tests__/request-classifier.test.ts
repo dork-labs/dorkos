@@ -56,10 +56,10 @@ describe('classifyRequest', () => {
     {
       caller: 'a phone on Wi-Fi, through the Wi-Fi listener',
       facts: local(
-        { peerAddress: '192.168.1.40', ingress: 'wifi' },
+        { peerAddress: '192.168.1.40', ingress: 'lan' },
         { host: 'dorians-mac.local:4242' }
       ),
-      expected: otherDevice('wifi', 'ingress'),
+      expected: otherDevice('lan', 'ingress'),
     },
     {
       caller: 'the own tunnel, through its ingress, with the public Host',

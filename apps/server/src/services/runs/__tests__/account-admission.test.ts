@@ -32,6 +32,7 @@ import { failedRunTerminal } from '../../tasks/session/finalize-run-terminal.js'
 import { createRefusedAskLog } from '@dorkos/shared/run-refusals';
 import { portTaskTurns, type TaskTurns } from '../../tasks/execution/task-turns.js';
 import { getRunRecord, installRunRecord, turnPort, uninstallRunRecord } from '../index.js';
+import { wakeAccountWaits } from '../account-wake.js';
 
 const EPOCH = '01BOOTEPOCHACCOUNT00000000';
 const RESET = '2026-12-01T09:00:00.000Z';
@@ -213,6 +214,24 @@ describe('a scheduled run’s account', () => {
       .effects.listForRun(turnRun.id)
       .find((effect) => effect.kind === 'start_turn')!;
     expect(start.availableAt).toBe(Date.parse(RESET));
+  });
+
+  it('looks again at once when the account it waits on is signed in again (DOR-3115)', async () => {
+    facts = {
+      ledger: true,
+      chatOpen: false,
+      current: account('meadow', { room: 'out', usableAgainAt: RESET }),
+      others: [],
+    };
+    fire();
+    await pass();
+    expect(handed).toEqual([]);
+
+    facts = { ledger: true, chatOpen: false, current: account('meadow'), others: [] };
+    expect(wakeAccountWaits()).toBe(true);
+    await pass();
+    // Handed over on its own account now, not at its reset the next morning.
+    expect(handed.map((request) => request.accountRef)).toEqual(['meadow']);
   });
 
   it('ends a pinned task’s run with the line that names the account and the pin', async () => {

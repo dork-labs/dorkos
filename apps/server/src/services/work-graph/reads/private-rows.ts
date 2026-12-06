@@ -1,7 +1,7 @@
 /**
  * The one scrub for what the work graph's reads show of a chat the reader may
  * not read (Security, DOR-4970 and DOR-4972; the audit scrub rule,
- * `audit/audit-session-scrub.ts`). A private row is its relation and its days,
+ * `record/audit/audit-session-scrub.ts`). A private row is its relation and its days,
  * and nothing more: no chat, no time finer than the day, no source, no end
  * reason. Two private rows that read the same are one row, and nothing says
  * how many there were, so a private row can never count or point back at a chat.

@@ -30,7 +30,7 @@ import { TASK_ON_CREDITS } from './task-credits-wording.js';
 import { Hono } from 'hono';
 import { CancelTaskRunRequestSchema, TriggerTaskRequestSchema } from '@dorkos/shared/schemas';
 import type { Task } from '@dorkos/shared/schemas';
-import { wifiRunNowRefusal } from './task-wifi-guard.js';
+import { networkRunNowRefusal } from './task-network-guard.js';
 import {
   trialRunMode,
   TRIAL_TOO_LOOSE_REFUSAL,
@@ -40,7 +40,7 @@ import {
   deleteOrDeclineTask,
   PROJECT_COPY_DELETE_REFUSAL,
 } from '../services/tasks/lifecycle/delete-task.js';
-import { readActivityActor } from '../services/activity/activity-actor.js';
+import { readActivityActor } from '../services/record/activity/activity-actor.js';
 import { broadcastTasksChanged } from '../services/tasks/task-sse-events.js';
 import { clearsTheAgentBar, requireOperatorCookieUnderLogin } from '../lib/caller-authority.js';
 import { CREDITS_ACCOUNT_ID } from '@dorkos/shared/account-usage';
@@ -195,8 +195,8 @@ export function createTasksRoutes(deps: TasksRouterDeps): Hono<ApiEnv> {
       );
     }
 
-    const wifiRefusal = wifiRunNowRefusal(caller, store.getTask(id) ?? undefined);
-    if (wifiRefusal) return taskProblem(c, wifiRefusal, 403);
+    const networkRefusal = networkRunNowRefusal(caller, store.getTask(id) ?? undefined);
+    if (networkRefusal) return taskProblem(c, networkRefusal, 403);
     const creditsRefusal =
       store.getTask(id)?.account === CREDITS_ACCOUNT_ID
         ? errorRefusalUnlessOwner(caller, TASK_ON_CREDITS)

@@ -46,7 +46,7 @@ export function registerTerminalOpenApi(registry: OpenAPIRegistry): void {
       ),
       403: problemResponse(
         '`outside_boundary` (the folder is outside the ones DorkOS may use), `forbidden` ' +
-          '(DorkOS may not read the folder) or `not_from_wifi` (a sign-in on your network)'
+          '(DorkOS may not read the folder) or `not_from_network` (a sign-in on your network)'
       ),
       429: problemResponse('`terminal_limit`: too many terminals are open; close one first'),
       500: problemResponse('`internal_error`: the shell could not start'),

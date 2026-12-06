@@ -25,9 +25,12 @@ import {
 import { configManager } from '../services/core/config-manager.js';
 import { logConfigWrite } from '../services/core/operator/config-write.js';
 import { keepNewAccountOutOfAutoMoves } from '../services/core/usage/account-eligibility-writes.js';
-import { readAccountLoginMetadata } from '../services/runtimes/claude-code/accounts/account-login-metadata.js';
+import {
+  loginKeyOf,
+  readAccountLoginMetadata,
+} from '../services/runtimes/claude-code/accounts/account-login-metadata.js';
 import { signinAccounts } from '../services/runtimes/connect/signin-accounts.js';
-import { noteSigninRepaired } from '../services/observability/index.js';
+import { noteSigninRepaired } from '../services/telemetry/index.js';
 import { logger } from '../lib/logger.js';
 
 const EmptySchema = z.object({}).strict();
@@ -92,12 +95,15 @@ export function createAccountSigninRoutes(deps: SigninRouteDeps = {}): Hono<ApiE
     const policy = readPolicy()!;
     return c.json({
       ...policy.snapshot(),
-      accounts: accounts().map((account) => ({
-        ...account,
-        identity: policy.neverUses(account.path)
-          ? policy.assess(account.path, null)
-          : policy.assess(account.path, metadata(account.path)),
-      })),
+      accounts: accounts().map((account) => {
+        const identity = policy.neverUses(account.path) ? null : metadata(account.path);
+        return {
+          ...account,
+          identity: policy.assess(account.path, identity),
+          // Two folders on one login share one plan (DOR-3115); the key names neither.
+          ...(identity ? { login: loginKeyOf(identity) } : {}),
+        };
+      }),
     });
   });
   router.post('/organizations', async (c) => {

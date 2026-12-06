@@ -89,7 +89,7 @@ const writeRefusals = {
   400: error('`invalid_request`: not a valid mini app id'),
   403: error(
     '`forbidden`: the `X-DorkOS-Extension` stamp names another mini app; `person_only`: no ' +
-      'agent identity and, with Require login on, no session cookie; `not_from_wifi`: sent from ' +
+      'agent identity and, with Require login on, no session cookie; `not_from_network`: sent from ' +
       'another device on the network'
   ),
   404: error('`not_found`: no such mini app is installed'),

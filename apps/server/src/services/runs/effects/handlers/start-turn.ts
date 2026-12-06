@@ -66,10 +66,10 @@ import type { TurnEffect } from '../effect-store.js';
 import { StartPayloadSchema, type StartPayload } from '../start-payload.js';
 import type { RoomHold } from '../../room-hold.js';
 import { handOverBuilt } from './start-built.js';
+import { handTo } from './start-handover.js';
 import { followMovedChat } from './follow-moved-chat.js';
 import { busyRetriesOf, type StartTurns } from '../start-turns.js';
 import {
-  EFFECT_MAX_ATTEMPTS,
   failuresOf,
   retryDelayMs,
   type EffectAnswer,
@@ -131,7 +131,8 @@ export function startTurnHandler(deps: StartTurnDeps): EffectHandler {
       // Waiting for a launch this process no longer holds (its plan was
       // dropped without a word to the record): hand it over again, now.
       const run = effect.runId === null ? undefined : deps.runs.get(effect.runId);
-      if (run?.status !== 'queued' || deps.computer()?.holds(run.id) !== false) return;
+      if (run?.status !== 'queued' || deps.runs.unownedStart(run)) return;
+      if (deps.computer()?.holds(run.id) !== false) return;
       // A row in the queue is the queue's to start: this effect is done.
       if (run.queueMessageId !== null) {
         if (deps.queueRowExists(run.queueMessageId)) {
@@ -143,10 +144,10 @@ export function startTurnHandler(deps: StartTurnDeps): EffectHandler {
     },
     expireHeld: (effect) => {
       const run = effect.runId === null ? undefined : deps.runs.get(effect.runId);
-      if (!run || run.status !== 'queued') return;
-      // Waiting in the dispatcher: withdrawn, unless its launch has begun, in
-      // which case it ends as that launch ends it (§4.7).
-      if (deps.computer()?.withdraw(run.id) === false) return;
+      if (run?.status !== 'queued') return;
+      const owner = deps.runs.startOwner(run);
+      // An owned offer expires through its receipt. Other launches end as before (§4.7).
+      if (owner === 'unowned' || (!owner && deps.computer()?.withdraw(run.id) === false)) return;
       deps.starts.expire(run.id);
     },
   };
@@ -163,6 +164,8 @@ async function handOver(
   // A launch under way ends this with its fact; any other status already did.
   if (run.status === 'starting') return { kind: 'await' };
   if (run.status !== 'queued') return { kind: 'done' };
+  if (deps.runs.unownedStart(run))
+    return { kind: 'wait', retryAt: ctx.now() + retryDelayMs(effect.attempts) };
   if (run.queueMessageId !== null) {
     // Its words are a queue row: the queue starts it (the pump, adoption, a
     // re-arm), so this effect's work is done rather than awaited forever.
@@ -216,19 +219,20 @@ async function handOver(
   goOnAccount(deps, run, verdict);
   // Nothing awaits between admission's answer and the slot's claim.
   deps.scheduleCap?.claim(run);
-  let answer: TurnStartAnswer | undefined;
+  let answer: TurnStartAnswer;
+  let held = false;
   try {
-    answer = await handTo(
-      deps,
-      effect,
-      requestOf(run, run.origin, words, start.data, verdict, context)
-    );
-  } finally {
-    if (answer === undefined || !('accepted' in answer || answer.refused === 'already_held')) {
-      deps.scheduleCap?.release(run.id);
+    const request = requestOf(run, run.origin, words, start.data, verdict, context);
+    const result = await handTo(deps, effect, ctx, request);
+    if ('kind' in result) {
+      held = result.kind === 'await';
+      return result;
     }
+    answer = result;
+    held = 'accepted' in answer || answer.refused === 'already_held';
+  } finally {
+    if (!held) deps.scheduleCap?.release(run.id);
   }
-  if (answer === undefined) return { kind: 'done' };
   if ('accepted' in answer || answer.refused === 'already_held') return { kind: 'await' };
   if (answer.refused === 'chat_busy') {
     return endOrWait(deps, run, effect, ctx, { wait: 'chat_busy' }, start.data);
@@ -443,30 +447,6 @@ export function goOnAccount(
   if (run.accountRef !== null || verdict.accountRef === undefined) return;
   deps.runs.annotate(run.id, { accountRef: verdict.accountRef });
   if (verdict.moved) deps.port.accountMoved(run, verdict.moved);
-}
-
-/**
- * Ask the computer face. A throw retries with the worker's backoff; on the
- * last attempt the run is cancelled instead (`start_failed`), so it never
- * waits with nothing left to hand it over.
- *
- * @returns The answer, or `undefined` when the run was cancelled here.
- */
-async function handTo(
-  deps: StartTurnDeps,
-  effect: TurnEffect,
-  request: TurnStartRequest
-): Promise<TurnStartAnswer | undefined> {
-  try {
-    const computer = deps.computer();
-    if (!computer) throw new Error('The computer face is not wired yet');
-    return await computer.start(request);
-  } catch (err) {
-    // Only the attempts that threw count; a wait for a busy chat is not one.
-    if (failuresOf(effect) + 1 < EFFECT_MAX_ATTEMPTS) throw err;
-    deps.starts.cancel(request.runId, 'start_failed');
-    return undefined;
-  }
 }
 
 /**

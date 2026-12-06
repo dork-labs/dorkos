@@ -52,10 +52,10 @@ Once exposed:
 <Callout type="info">
   One deliberate escape hatch: a container that owns its own network boundary can set
   `DORKOS_ALLOW_INSECURE_BIND=true` to bind publicly without login. Until an owner account exists,
-  that container stays open to anyone who reaches its port, for one more release; once the owner
-  exists, every browser visit needs a password. It is off by default and logs a loud warning. Do not
-  set it on a real machine. Copying a container's environment onto bare metal is the mistake to
-  avoid, because it turns off the exposure guard.
+  its port serves only the sign-up page, and signing up needs the setup code the container prints in
+  its log; once the owner exists, every browser visit needs a password. It is off by default and
+  logs a loud warning. Do not set it on a real machine. Copying a container's environment onto bare
+  metal is the mistake to avoid, because it turns off the exposure guard.
 </Callout>
 
 See [Securing your instance](/docs/self-hosting/securing-your-instance) for the how-to.

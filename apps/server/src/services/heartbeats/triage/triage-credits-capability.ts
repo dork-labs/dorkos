@@ -60,7 +60,7 @@ export const chooseTriageCreditsCapability = defineCapability({
   tier: 'act',
   area: null,
   areaNote: 'a person’s own account choice; no agent can call it',
-  wifi: 'person-held',
+  network: 'person-held',
   confirmFirst: {
     bar: 'account-owner',
     kind: 'cloud.credits',

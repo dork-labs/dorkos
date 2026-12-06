@@ -17,7 +17,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import type { ActivityService } from '../../../activity/activity-service.js';
+import type { ActivityService } from '../../../record/activity/activity-service.js';
 
 /** The largest settings file read; a real one is a few kilobytes. */
 const MAX_CONFIG_BYTES = 1024 * 1024;

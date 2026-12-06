@@ -21,8 +21,8 @@ import type { MeshCore } from '@dorkos/mesh';
 import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
 import { clearsTheAgentBar } from '../lib/caller-authority.js';
-import { readActivityActor } from '../services/activity/activity-actor.js';
-import type { ActivityService } from '../services/activity/activity-service.js';
+import { readActivityActor } from '../services/record/activity/activity-actor.js';
+import type { ActivityService } from '../services/record/activity/activity-service.js';
 import type { TaskStore } from '../services/tasks/task-store.js';
 import type { TaskRegistrar } from '../services/tasks/task-registrar.js';
 import {
@@ -35,7 +35,7 @@ import { readJsonBody } from '@dorkos/http-kit';
 import { taskProblem } from './task-problem.js';
 import { broadcastTasksChanged } from '../services/tasks/task-sse-events.js';
 import { operatorOnlyTaskRefusal } from './task-route-answers.js';
-import { wifiScheduleRefusal } from './task-wifi-guard.js';
+import { networkScheduleRefusal } from './task-network-guard.js';
 import { mountTaskFileApprove } from './task-file-approve.js';
 import { holdTaskRaise, undoRaisesMode } from './task-arm-raise.js';
 
@@ -99,10 +99,10 @@ export function mountTaskModeUndo(router: Hono<ApiEnv>, deps: TaskModeUndoDeps):
     if (refusal) return taskProblem(c, refusal, 403);
     const existing = deps.store.getTask(c.req.param('id'));
     const previous = existing?.agentModeRecord?.previousMode;
-    const wifiRefusal = previous
-      ? wifiScheduleRefusal(caller, { permissionMode: previous }, existing)
+    const networkRefusal = previous
+      ? networkScheduleRefusal(caller, { permissionMode: previous }, existing)
       : undefined;
-    if (wifiRefusal) return taskProblem(c, wifiRefusal, 403);
+    if (networkRefusal) return taskProblem(c, networkRefusal, 403);
 
     const named = namedChangeOf(readJsonBody(c), c.req.param('id'));
     if (!named) return taskProblem(c, UNDO_NEEDS_ITS_NOTICE, 400);

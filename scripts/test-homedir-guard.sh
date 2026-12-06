@@ -196,7 +196,7 @@ check_build 'a carve-out still exits 0' src/lib/dork-home.ts "$ORDINARY" passes
 # re-added one. Each directory that gets its own block gets a case here.
 echo '--- every directory with its own no-restricted-imports block ---'
 for dir in \
-  src/services/observability \
+  src/services/telemetry \
   src/services/terminal \
   src/services/runtimes/claude-code \
   src/services/runtimes/codex \
@@ -219,8 +219,8 @@ echo '--- adapter test dirs keep SDK confinement (Hard Rule 2) ---'
 check_sdk 'terminal tests ban the claude SDK' \
   src/services/terminal/__tests__/probe.test.ts \
   "import x from '@anthropic-ai/claude-agent-sdk';" banned
-check_sdk 'observability tests ban node-pty' \
-  src/services/observability/__tests__/probe.test.ts "import x from 'node-pty';" banned
+check_sdk 'telemetry tests ban node-pty' \
+  src/services/telemetry/__tests__/probe.test.ts "import x from 'node-pty';" banned
 check_sdk 'claude-code tests ban the codex SDK' \
   src/services/runtimes/claude-code/__tests__/probe.test.ts \
   "import x from '@openai/codex-sdk';" banned
@@ -268,7 +268,7 @@ check 'a test beside its source' src/services/core/probe.test.ts "$ORDINARY" ''
 # so it has to hold in every directory — including the five that carry their own
 # import-ban block, where it is a separate line of config that can drift.
 for dir in \
-  src/services/observability \
+  src/services/telemetry \
   src/services/terminal \
   src/services/runtimes/claude-code \
   src/services/runtimes/codex \

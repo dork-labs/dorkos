@@ -62,6 +62,10 @@ export interface RoomSessionPlacePort {
    * @param sessionId - The session about to take a turn.
    */
   roomFor(sessionId: string): { roomId: string; agentName: string; agentPath: string } | null;
+  /** The person's current Direct seat, excluding old session ids and other rooms. */
+  directSeat?(
+    sessionId: string
+  ): { roomId: string; authorId: string; agentPath: string } | undefined;
   /** Exact pending source of a currently bound seat, using only its own id. */
   pendingSeatBirth?(sessionId: string): RoomSeatBirthWriteContext | undefined;
   /**

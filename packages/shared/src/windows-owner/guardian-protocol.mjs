@@ -81,7 +81,7 @@ function bindingBytes(binding) {
 }
 
 /** The returned buffer has private inputs. Its owner clears it after the write settles. */
-export function encodeGuardianRequest(request, binding, startupMs) {
+export function encodeGuardianRequest(request, binding, startupMs, bridge) {
   if (!isAbsoluteWindowsPath(request.executable) || !isAbsoluteWindowsPath(request.cwd)) {
     throw new TypeError('Windows guardian requires absolute launch paths');
   }
@@ -95,14 +95,36 @@ export function encodeGuardianRequest(request, binding, startupMs) {
     if (!MODES.includes(mode)) throw new TypeError('Invalid Windows guardian stdio mode');
     if (mode !== 'ignore') mask |= 1 << index;
   }
+  if (
+    bridge !== undefined &&
+    (bridge === null ||
+      typeof bridge !== 'object' ||
+      Object.keys(bridge).sort().join(',') !== 'mode,relayFd' ||
+      bridge.mode !== 'docker-pull-v1' ||
+      bridge.relayFd !== 6 ||
+      stdin !== 'ignore' ||
+      stdout !== 'pipe' ||
+      stderr !== 'pipe' ||
+      mask !== 6 ||
+      request.argv.length !== 6 ||
+      request.argv[0] !== '--host=npipe:////./pipe/dorkos-eval-' + binding.scopeId ||
+      request.argv.slice(1, 5).join(' ') !== 'image pull --quiet --' ||
+      typeof request.argv[5] !== 'string' ||
+      !request.argv[5])
+  )
+    throw new TypeError('Invalid Windows guardian Docker bridge request');
   const values = [
     text(request.executable) + '\0',
     text(request.cwd) + '\0',
     [request.executable, ...request.argv].map(quote).join(' ') + '\0',
     explicitEnvironment(request.env),
   ];
-  const header = Buffer.alloc(28);
-  header.write('DKG1', 'ascii');
+  const header = Buffer.alloc(bridge === undefined ? 28 : 36);
+  header.write(bridge === undefined ? 'DKG1' : 'DKG2', 'ascii');
+  if (bridge !== undefined) {
+    header.writeUInt32LE(1, 28);
+    header.writeUInt32LE(6, 32);
+  }
   header.writeUInt32LE(startupMs, 4);
   header.writeUInt32LE(mask, 8);
   const owner = bindingBytes(binding);

@@ -513,7 +513,6 @@ async function buildEnvBlock(
     `Platform: ${facts.platform}`,
     `OS Version: ${facts.osVersion}`,
     `Node.js: ${facts.node}`,
-    `Hostname: ${facts.hostname}`,
   ];
 
   return `<env>\n${lines.join('\n')}\n</env>`;

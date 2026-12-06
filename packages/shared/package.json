@@ -209,6 +209,14 @@
       "types": "./src/telemetry-payloads.ts",
       "default": "./dist/telemetry-payloads.js"
     },
+    "./telemetry-registry": {
+      "types": "./src/telemetry-registry.ts",
+      "default": "./dist/telemetry-registry.js"
+    },
+    "./heartbeat-telemetry": {
+      "types": "./src/heartbeat-telemetry.ts",
+      "default": "./dist/heartbeat-telemetry.js"
+    },
     "./install-ref": {
       "types": "./src/install-ref.ts",
       "default": "./dist/install-ref.js"
@@ -472,6 +480,10 @@
     "./move-sizes": {
       "types": "./src/move-sizes.ts",
       "default": "./dist/move-sizes.js"
+    },
+    "./device-name": {
+      "types": "./src/device-name.ts",
+      "default": "./dist/device-name.js"
     },
     "./onboarding-schemas": {
       "types": "./src/onboarding-schemas.ts",

@@ -6,7 +6,7 @@
  * describe what the routes answer; they validate nothing.
  *
  * Every write here under `/api/relay/adapters` and `/api/relay/bindings` is
- * refused from a device on your network with `403 not_from_wifi`: only the
+ * refused from a device on your network with `403 not_from_network`: only the
  * person at this computer changes who reaches the agents.
  *
  * @module services/core/openapi/relay/relay-adapter-controls-openapi
@@ -31,7 +31,7 @@ const ok = {
 };
 
 const fromNetwork =
-  '`not_from_wifi`: sent from a device on your network. Change who reaches your agents only at this computer.';
+  '`not_from_network`: sent from a device on your network. Change who reaches your agents only at this computer.';
 const noConnection = problemResponse('`not_found`: no connection with that id.');
 const tracingOff = problemResponse(
   '`not_found`: delivery tracing is off here, so there is nothing to read.'

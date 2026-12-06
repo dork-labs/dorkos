@@ -37,7 +37,16 @@ fi
 
 # The tsx CLI launches another Node process. Load tsx in the runner PID
 # instead, so ending the smoke command ends its exclusive owner connection.
-if [[ "${1:-}" == opencode && ( "$OSTYPE" == linux* || "$OSTYPE" == darwin* ) ]]; then
-  exec node --import "$repo/node_modules/tsx/dist/loader.mjs" "$here/run.ts" "$@"
+if [[ "${1:-}" == opencode ]]; then
+  case "$OSTYPE" in
+    linux* | darwin*)
+      exec node --import "$repo/node_modules/tsx/dist/loader.mjs" "$here/run.ts" "$@"
+      ;;
+    msys* | cygwin* | win32*)
+      # Node's ESM preload expects a file URL for a Windows drive path.
+      loader="$(node -p 'require("node:url").pathToFileURL(require.resolve("tsx", { paths: [process.argv[1]] })).href' "$repo")"
+      exec node --import "$loader" "$here/run.ts" "$@"
+      ;;
+  esac
 fi
 exec "$repo/node_modules/.bin/tsx" "$here/run.ts" "$@"

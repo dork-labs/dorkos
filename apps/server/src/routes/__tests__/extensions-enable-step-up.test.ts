@@ -64,7 +64,7 @@ describe('extension enable confirmation', () => {
   );
 
   it('keeps turning one on from the network refused', async () => {
-    const res = await owner.call('put', '/api/extensions/northwind-tool/enabled', 'wifi').send({});
+    const res = await owner.call('put', '/api/extensions/northwind-tool/enabled', 'lan').send({});
     expect(res.status).toBe(403);
     expect(res.body.heldActionId).toBeUndefined();
     expect(manager.enable).not.toHaveBeenCalled();

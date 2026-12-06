@@ -56,7 +56,7 @@ export const caller: {
   signedInUser:
     { userId: string; credential: 'cookie' | 'api-key'; credentialId?: string } | undefined;
   agentHeader: string | undefined;
-  arrivedVia: 'wifi' | 'own-tunnel' | 'managed' | undefined;
+  arrivedVia: 'lan' | 'own-tunnel' | 'managed' | undefined;
 } = { signedInUser: undefined, agentHeader: undefined, arrivedVia: undefined };
 
 /** Make the next requests an agent's: its header, and no signed-in person. */

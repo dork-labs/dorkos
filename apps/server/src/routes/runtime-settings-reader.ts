@@ -19,15 +19,15 @@ import { doeCreditsInUse, peekDoeCreditsPick } from '../services/runtimes/doe/au
 import { readAccountEligibility } from './runtimes-account-eligibility.js';
 import { deriveRuntimeReadiness } from '@dorkos/shared/agent-runtime';
 import type { ComputerReader } from '../services/core/runtime-doors/computer-read-capabilities.js';
-import { readerFor } from '../services/audit/audit-capabilities.js';
-import { auditTrail } from '../services/audit/audit-trail.js';
-import { readableSessionIds } from '../services/audit/session-visibility.js';
+import { readerFor } from '../services/record/audit/audit-capabilities.js';
+import { auditTrail } from '../services/record/audit/audit-trail.js';
+import { readableSessionIds } from '../services/record/audit/session-visibility.js';
 import { boundaryToolError } from '../services/core/directory/path-refusal.js';
 import { getGitStatus } from '../services/core/git-status.js';
 import { keepAwakeService } from '../services/core/keep-awake/index.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import { memoryProviderStatus } from '../services/memory/registry.js';
-import { autoModeStopStats } from '../services/observability/auto-mode-stops.js';
+import { autoModeStopStats } from '../services/telemetry/auto-mode-stops.js';
 import { shellCheckStatus } from '../services/runtimes/claude-code/shell-guard/guard-service.js';
 import { openRouterOAuthStore } from '../services/runtimes/opencode/providers/openrouter.js';
 import {
@@ -52,15 +52,16 @@ export function runtimeSettingsReader(): RuntimeSettingsReader {
     accountEligibility: readAccountEligibility,
     runtimeKeyStatus: (type) => readRuntimeKeyStatus(type),
     openCodeKeySetup: () => readOpenCodeDirectSetup(),
-    doeInference: () => {
-      const inference = configManager.get('runtimes').doe.inference;
+    doeInference: (includeProfiles) => {
+      const { inference, profiles } = configManager.get('runtimes').doe;
+      const names = includeProfiles ? { profileIds: Object.keys(profiles ?? {}).sort() } : {};
       // Which format DorkOS picks a model in when nothing is configured: only while
       // credits are in use here, and with no request made.
       const autoProtocol = doeCreditsInUse() ? (peekDoeCreditsPick()?.protocol ?? null) : null;
-      if (!inference) return { inference: null, hasKey: false, autoProtocol };
+      if (!inference) return { inference: null, hasKey: false, autoProtocol, ...names };
       // The key reference stays on the server.
       const { credentialRef, credentialEndpoint: _endpoint, ...metadata } = inference;
-      return { inference: metadata, hasKey: Boolean(credentialRef), autoProtocol };
+      return { inference: metadata, hasKey: Boolean(credentialRef), autoProtocol, ...names };
     },
   };
 }

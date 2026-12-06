@@ -28,7 +28,7 @@
  * @module lib/relay/chat-route-widening
  */
 import type { AdapterBinding } from '@dorkos/shared/relay-schemas';
-import { modeRaises } from '../../services/core/auth/sessions/wifi-raise-guard.js';
+import { modeRaises } from '../../services/core/auth/sessions/network-raise-guard.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../services/runtimes/claude-code/runtime-constants.js';
 
 /** The mode ids a route carries are DorkOS's own; Claude Code declares every one of them. */

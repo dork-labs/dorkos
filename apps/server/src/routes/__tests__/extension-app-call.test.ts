@@ -13,9 +13,9 @@ import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { Router } from 'express';
 import type { ExtensionManifest } from '@dorkos/extension-api';
 import { initConfigManager } from '../../services/core/config-manager.js';
-import { initAuditTrail, resetAuditTrail } from '../../services/audit/audit-trail.js';
+import { initAuditTrail, resetAuditTrail } from '../../services/record/audit/audit-trail.js';
 import { createTestDb } from '@dorkos/test-utils/db';
-import { AccountIds } from '../../services/audit/account-ids.js';
+import { AccountIds } from '../../services/record/audit/account-ids.js';
 
 /** What the real audit trail handed its log, one entry per recorded event. */
 const recordAudit = vi.fn((event: Record<string, unknown>) => event);

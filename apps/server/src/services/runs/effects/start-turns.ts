@@ -267,17 +267,29 @@ export class StartTurns implements HandedStarts {
   /**
    * Cancel a run that never started (transition 5 from `queued`, 9 from
    * `starting`), keeping why; its `start_turn` ends in the same write.
+   * An offered extension start waits for its computer's decision instead.
    * Nothing is written for a run already past those.
    *
    * @param runId - The run.
    * @param why - What ended it, kept in `ending_detail`.
    * @param detail - What else its caller's line needs, kept beside it.
+   * @param by - Who requested Stop, if an offered start needs a deferred decision.
    * @returns Whether it was cancelled here.
    */
-  cancel(runId: string, why: string, detail: Pick<RunEndingDetail, 'account'> = {}): boolean {
+  cancel(
+    runId: string,
+    why: string,
+    detail: Pick<RunEndingDetail, 'account'> = {},
+    by?: string
+  ): boolean {
     return this.runs.transaction(() => {
       const run = this.runs.get(runId);
       if (run?.status !== 'queued' && run?.status !== 'starting') return false;
+      if (this.runs.unownedStart(run)) return false;
+      if (this.runs.intents?.().deferCancel(run, why, by)) {
+        this.effects.endStartOf(runId, 'done', { retirementPending: true });
+        return false;
+      }
       this.runs.move(run, 'cancelled', {
         ownerEpoch: null,
         leaseUntil: null,
@@ -290,8 +302,9 @@ export class StartTurns implements HandedStarts {
   }
 
   /**
-   * A run held past its deadline: its `start_turn` is `expired` and the run
-   * cancelled as `expired`, in one write (§6.1, "Expiry").
+   * Expire the `start_turn` and request cancellation in one write (§6.1).
+   * With the source hold wired, an offered extension start keeps its run
+   * pending until the original computer confirms whether creation won.
    *
    * @param runId - The run.
    */

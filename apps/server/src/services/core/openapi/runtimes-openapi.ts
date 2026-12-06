@@ -10,9 +10,9 @@
  */
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
-import { DoeInferenceConfigSchema } from '@dorkos/shared/config-schema';
 import { ModelTierSchema } from '@dorkos/shared/schemas';
 import {
+  DoeCredentialRequestSchema,
   DoeCreditsCatalogSchema,
   DoeInferenceMetadataSchema,
   DoeProtocolSchema,
@@ -85,7 +85,7 @@ const notHere = problemResponse('`operator_only`: not at this computer');
 /** The refusals of a key check, which saves nothing. */
 const checkRefusals = {
   403: problemResponse(
-    '`operator_only`: not at this computer; `not_from_wifi`: a network sign-in, refused before ' +
+    '`operator_only`: not at this computer; `not_from_network`: a network sign-in, refused before ' +
       'the route'
   ),
   500: INTERNAL_ERROR_RESPONSE,
@@ -95,7 +95,7 @@ const checkRefusals = {
 const ownerRefusals = problemResponse(
   '`operator_only`: not at this computer, or a caller the front-door bar turns away (an agent, ' +
     'an API key, a program); `owner_only`: signed in, but not the owner; `person_only`: no ' +
-    'person; `not_from_wifi`: a network sign-in, refused before the route'
+    'person; `not_from_network`: a network sign-in, refused before the route'
 );
 
 /** The DorkOS model setup: its key, its credits models and its settings. */
@@ -115,9 +115,7 @@ function registerDoeSetupOpenApi(registry: OpenAPIRegistry): void {
         required: true,
         content: {
           'application/json': {
-            schema: z
-              .object({ inference: DoeInferenceConfigSchema, secret: z.string().min(1) })
-              .strict(),
+            schema: DoeCredentialRequestSchema,
           },
         },
       },

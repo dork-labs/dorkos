@@ -5,6 +5,10 @@ export interface ProbeResult {
   pid: number;
   status: number | null;
   signal: NodeJS.Signals | null;
+  /** Whether the owner confirmed a start or could establish that none happened. */
+  start?: 'confirmed' | 'never-started' | 'unobserved';
+  /** Keep the fixture when an acquired probe cannot be joined. */
+  cleanup?: 'cleaned-owned' | 'never-acquired' | 'uncertain';
   error?: { message: string; code?: string };
 }
 
@@ -24,7 +28,7 @@ export function processStarted(
 
 /** Describe how the turn ended, with no extra note for a successful exit. */
 export function turnProcessNote(
-  { stderr, pid, status, signal, error }: Omit<ProbeResult, 'stdout'>,
+  { stderr, pid, status, signal, start, error }: Omit<ProbeResult, 'stdout'>,
   timeoutMs: number,
   started = pid > 0
 ): string | undefined {
@@ -38,6 +42,8 @@ export function turnProcessNote(
   } else if (status !== null) {
     if (status === 0) return;
     note = `The turn exited with code ${status}.`;
+  } else if (start === 'unobserved') {
+    note = 'The start of the turn could not be confirmed.';
   } else if (pid === 0 && error) {
     note = `The turn could not start. ${error.message}`;
   } else {

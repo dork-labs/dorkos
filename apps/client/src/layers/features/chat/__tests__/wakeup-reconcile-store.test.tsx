@@ -21,11 +21,12 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { ReactNode } from 'react';
 import { renderHook, waitFor, act, cleanup } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { createMockSession, createMockTransport } from '@dorkos/test-utils/mock-factories';
 import type { SessionEvent, SessionSnapshot } from '@dorkos/shared/session-stream';
 import type { HistoryMessage } from '@dorkos/shared/types';
 import type { Transport } from '@dorkos/shared/transport';
-import { useSessionStreamStore } from '@/layers/entities/session';
+import { sessionDetailQueryOptions, useSessionStreamStore } from '@/layers/entities/session';
 import { useTurnEndReconcile } from '../model/use-turn-end-reconcile';
 import { projectInProgressTurn } from '../model/stream/project-session-turn';
 
@@ -83,7 +84,11 @@ afterEach(() => {
  * Mount the reconcile over the LIVE store entry, so every rerender reads
  * whatever the store holds at that moment rather than a fixture.
  */
-function mountOverStore(transport: Transport, onStreamingDone: () => void) {
+function mountOverStore(
+  transport: Transport,
+  onStreamingDone: () => void,
+  queryClient = new QueryClient()
+) {
   return renderHook(
     () =>
       useTurnEndReconcile({
@@ -91,7 +96,7 @@ function mountOverStore(transport: Transport, onStreamingDone: () => void) {
         transport,
         sessionCwd: { cwd: null },
         streamState: useSessionStreamStore((s) => s.sessions[SESSION_ID])!,
-        queryClient: new QueryClient(),
+        queryClient,
         onStreamingDone,
       }),
     { wrapper }
@@ -118,6 +123,38 @@ function applyBatch(events: SessionEvent[]): void {
 }
 
 describe('the wake-up seam over the real store', () => {
+  it('refreshes the saved model only after a turn with a model notice settles', async () => {
+    useSessionStreamStore.getState().applySnapshot(SESSION_ID, snapshot());
+    let model = 'old';
+    const getSession = vi.fn(async () => createMockSession({ id: SESSION_ID, model }));
+    const transport = createMockTransport({ getSession });
+    const queryClient = new QueryClient();
+    const { result } = renderHook(() =>
+      useQuery(sessionDetailQueryOptions({ transport, queryClient }, SESSION_ID, null), queryClient)
+    );
+    mountOverStore(transport, vi.fn(), queryClient);
+    await waitFor(() => expect(result.current.data?.model).toBe('old'));
+    applyBatch([{ seq: 1, type: 'turn_start' }]);
+    applyBatch([{ seq: 2, type: 'turn_end' }]);
+    applyBatch([
+      { seq: 3, type: 'turn_start' },
+      {
+        seq: 4,
+        type: 'model_substituted',
+        from: 'old',
+        fromName: 'Old',
+        to: 'available',
+        toName: 'Available',
+        reason: 'account-not-available',
+      },
+    ]);
+    expect(getSession).toHaveBeenCalledTimes(1);
+    model = 'available';
+    applyBatch([{ seq: 5, type: 'turn_end' }]);
+    await waitFor(() => expect(result.current.data?.model).toBe('available'));
+    expect(getSession).toHaveBeenCalledTimes(2);
+  });
+
   it('renders the finished reply exactly once while the wake-up window runs', async () => {
     // The realistic timing: the reload is still in flight when the CLI drains its
     // queued notification, so the agent is already talking again by the time
@@ -164,6 +201,71 @@ describe('the wake-up seam over the real store', () => {
     // …and the continuation is still on screen, streaming, where it belongs.
     expect(texts).toContain(CONTINUATION);
   });
+
+  it.each(['wake reload', 'reconnect snapshot', 'failed wake reload'])(
+    'keeps the wake reply when the parent reload arrives after a %s',
+    async (outcome) => {
+      const store = useSessionStreamStore.getState();
+      store.applySnapshot(SESSION_ID, snapshot());
+      const reads: {
+        resolve: (messages: HistoryMessage[]) => void;
+        reject: (err: Error) => void;
+      }[] = [];
+      const transport = {
+        getMessages: () =>
+          new Promise((resolve, reject) => {
+            reads.push({ resolve: (messages) => resolve({ messages }), reject });
+          }),
+      } as unknown as Transport;
+      mountOverStore(transport, vi.fn());
+      const helper = { taskId: 'scout', taskType: 'agent', startedAt: 1 } as const;
+      const parent = (status: 'running' | 'complete'): HistoryMessage => ({
+        ...HISTORY[0]!,
+        parts: [
+          { type: 'background_task', ...helper, status },
+          { type: 'text', text: REPLY },
+        ],
+      });
+      const finished: HistoryMessage[] = [
+        parent('complete'),
+        {
+          id: 'wake',
+          role: 'assistant',
+          content: CONTINUATION,
+          parts: [{ type: 'text', text: CONTINUATION }],
+        },
+      ];
+      applyBatch([
+        { type: 'turn_start', seq: 1, userMessage: 'do the thing' },
+        { type: 'subagent_update', seq: 2, ...helper, status: 'running' },
+        { type: 'text_delta', seq: 3, text: REPLY },
+      ]);
+      applyBatch([{ type: 'turn_end', seq: 4 }]);
+      applyBatch([
+        { type: 'turn_start', seq: 5, origin: 'runtime' },
+        { type: 'subagent_update', seq: 6, taskId: helper.taskId, status: 'complete' },
+        { type: 'text_delta', seq: 7, text: CONTINUATION },
+      ]);
+      applyBatch([{ type: 'turn_end', seq: 8 }]);
+      expect(reads).toHaveLength(2);
+      const earlier = [parent('running')];
+      if (outcome === 'reconnect snapshot') {
+        act(() =>
+          store.applySnapshot(SESSION_ID, { ...snapshot(), cursor: 8, messages: finished })
+        );
+        await act(async () => reads[1]!.resolve(earlier));
+      } else if (outcome === 'failed wake reload') {
+        await act(async () => reads[1]!.reject(new Error('History temporarily unavailable')));
+      } else {
+        await act(async () => reads[1]!.resolve(finished));
+      }
+      await act(async () => reads[0]!.resolve(earlier));
+      expect(store.getSession(SESSION_ID).messages).toEqual(
+        outcome === 'failed wake reload' ? earlier : finished
+      );
+      expect(renderedTexts()).toEqual([REPLY, CONTINUATION]);
+    }
+  );
 
   it('keeps the wake-up window intact when the reload lands', async () => {
     // The other half of the same rule: trimming must take the finished window's

@@ -15,7 +15,7 @@ import * as creditsWork from '../../services/tasks/credits/credits-work.js';
 import * as beatTurns from '../../services/heartbeats/beat-turns.js';
 import * as relayChannel from '../../services/notifications/channels/relay.js';
 import * as notificationService from '../../services/notifications/notification-service.js';
-import * as sessionVisibility from '../../services/audit/session-visibility.js';
+import * as sessionVisibility from '../../services/record/audit/session-visibility.js';
 import type { RelayToolReach } from '../../services/relay/agent-tools/relay-tool-reach.js';
 
 /** The relay tools' reach, over this process's live services. */

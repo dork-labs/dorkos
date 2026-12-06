@@ -26,9 +26,9 @@ import {
 import { validateBoundary } from '../../lib/boundary.js';
 import { resolveWithinCwd } from '../../lib/file-route-guards.js';
 import { logger } from '../../lib/logger.js';
-import { readerFor } from '../audit/audit-capabilities.js';
-import { auditTrail } from '../audit/audit-trail.js';
-import { readableSessionIds } from '../audit/session-visibility.js';
+import { readerFor } from '../record/audit/audit-capabilities.js';
+import { auditTrail } from '../record/audit/audit-trail.js';
+import { readableSessionIds } from '../record/audit/session-visibility.js';
 import {
   CapabilityToolError,
   defineCapability,
@@ -119,7 +119,7 @@ export const diffAdvanceBaselineCapability = defineCapability({
     'Move a file’s diff base to what is on disk now, so the chat’s later edits diff from ' +
     'the reviewed state. Changes no file. Does nothing when the chat has no base for it.',
   // A review mark that changes no file and no power, so it is allowed from
-  // the network like a read cursor (`wifi-level-census.test.ts`). Only a person
+  // the network like a read cursor (`network-level-census.test.ts`). Only a person
   // reviews: an agent marking its own edits reviewed would clear the badges
   // that tell the person what changed.
   tier: 'observe',

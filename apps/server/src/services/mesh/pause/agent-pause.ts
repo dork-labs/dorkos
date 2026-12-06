@@ -52,8 +52,8 @@ import {
   type AgentPauseResult,
 } from '@dorkos/shared/mesh-schemas';
 import { homeOf, resolveAgentHome, turnAgentOf } from '../../core/agent-identity/agent-home.js';
-import { auditTrail, recordAudit } from '../../audit/audit-trail.js';
-import { UNIDENTIFIED_ACCOUNT_ID } from '../../audit/account-ids.js';
+import { auditTrail, recordAudit } from '../../record/audit/audit-trail.js';
+import { UNIDENTIFIED_ACCOUNT_ID } from '../../record/audit/account-ids.js';
 import { logger } from '../../../lib/logger.js';
 import { recordPausedQueueActivity } from './paused-queue-activity.js';
 import { recordStopReceipt, recordStopRequest } from '../../runs/index.js';

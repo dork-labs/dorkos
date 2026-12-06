@@ -24,7 +24,7 @@ import { env } from '../../env.js';
 import '../../__tests__/wire-member-directory.js';
 
 /** A request with no session; `ingress` says which way it came in. */
-function facts(ingress: 'direct' | 'wifi' | 'own-tunnel'): RequestFacts {
+function facts(ingress: 'direct' | 'lan' | 'own-tunnel'): RequestFacts {
   return {
     headers: { host: `localhost:${env.DORKOS_PORT}` },
     peerAddress: '127.0.0.1',
@@ -35,7 +35,7 @@ function facts(ingress: 'direct' | 'wifi' | 'own-tunnel'): RequestFacts {
 }
 
 /** The author the pass gives for these facts, or the refusal it throws. */
-const authorFor = (ingress: 'direct' | 'wifi' | 'own-tunnel') =>
+const authorFor = (ingress: 'direct' | 'lan' | 'own-tunnel') =>
   roomAuthorContext({ roomAuthorPass: roomAuthorPassFor(facts(ingress), 'read', undefined) })
     .roomAuthor!;
 
@@ -72,7 +72,7 @@ describe('the room author with no owner yet', () => {
     );
   });
 
-  it.each(['wifi', 'own-tunnel'] as const)('gives a request by %s no author', (ingress) => {
+  it.each(['lan', 'own-tunnel'] as const)('gives a request by %s no author', (ingress) => {
     expect(() => authorFor(ingress)()).toThrow(
       expect.objectContaining({ code: 'UNIDENTIFIED_CALLER' })
     );

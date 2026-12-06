@@ -1,6 +1,13 @@
 import type { HarnessServer } from './harness-server.js';
 import type { Sandbox } from './sandbox.js';
 
+/** Startup failed and the launcher could not confirm the server stopped. */
+export class ServerBootCleanupError extends AggregateError {
+  constructor(boot: unknown, stop: unknown) {
+    super([boot, stop], `${String(boot)}\nEval server shutdown unconfirmed. ${String(stop)}`);
+  }
+}
+
 /**
  * Own the sandbox from the first seed write through shutdown. Interrupt and
  * normal completion join the same startup and disposal, even when a launcher
@@ -20,11 +27,15 @@ export function ownEvalServer(
   let cleanup: Promise<boolean> | undefined;
 
   async function dispose(failed: boolean): Promise<boolean> {
-    const server = await pending.catch((error: unknown) => {
+    let server: HarnessServer | undefined;
+    try {
+      server = await pending;
+    } catch (error) {
+      // The server may still be using this sandbox, even if failure retention is off.
+      if (error instanceof ServerBootCleanupError) return true;
       // Only our own cancellation confirms startup stopped cleanly.
       if (!signal.aborted || error !== signal.reason) failed = true;
-      return undefined;
-    });
+    }
     await server?.dispose({ failed });
     await sandbox.cleanup({ failed });
     return failed;

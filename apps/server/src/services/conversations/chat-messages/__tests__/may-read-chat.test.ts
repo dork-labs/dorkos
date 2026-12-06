@@ -13,7 +13,7 @@ import {
 import {
   initSessionVisibility,
   resetSessionVisibility,
-} from '../../../audit/session-visibility.js';
+} from '../../../record/audit/session-visibility.js';
 import { ChatMessageStore } from '../chat-message-store.js';
 import { mayReadChat, maySeeChat } from '../chat-message-wiring.js';
 

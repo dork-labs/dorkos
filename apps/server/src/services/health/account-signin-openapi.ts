@@ -25,7 +25,18 @@ const identity = z.object({
 });
 const folder = z.object({ accountId: z.string(), path: z.string(), label: z.string() });
 const organization = z.object({ id: z.uuid(), label: z.string() });
-const account = z.object({ accountId: z.string(), path: z.string(), name: z.string(), identity });
+const account = z.object({
+  accountId: z.string(),
+  path: z.string(),
+  name: z.string(),
+  identity,
+  login: z
+    .string()
+    .optional()
+    .describe(
+      'An opaque key for the Claude login the folder holds, the same for two folders on one login and plan. It names no account, organization or email, and changes when the server restarts. Absent when the sign-in cannot be read.'
+    ),
+});
 const error = problemResponse('The request is refused');
 const owner =
   'The person only: agents, API keys and teammates are refused, and with login on it needs the owner’s browser session. No secret, account id or unmasked email is returned.';

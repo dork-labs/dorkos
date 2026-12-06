@@ -43,7 +43,7 @@ import type { AdapterManager } from '../services/relay/adapter-manager.js';
 import { MainRequestAdmission } from '../services/core/lifecycle/main-request-admission.js';
 import { initConfigManager, configManager } from '../services/core/config-manager.js';
 import { initAuth } from '../services/core/auth/index.js';
-import { currentAuditActor } from '../services/audit/audit-context.js';
+import { currentAuditActor } from '../services/record/audit/audit-context.js';
 
 // Real app middleware, receiver, registry-started adapter and cryptography.
 // Only the downstream publisher and manager's lookup facade are test doubles;

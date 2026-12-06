@@ -16,7 +16,7 @@
  */
 import type { RoomEntry, RoomWorkingClaim } from '@dorkos/shared/room-schemas';
 import type { SessionActivity } from '@dorkos/shared/session-stream';
-import type { DispatchOutcome } from '../observability/dispatch-buffers.js';
+import type { DispatchOutcome } from '../telemetry/dispatch-buffers.js';
 import type { CascadeStamp, RoomTurnUnanswered } from './notices/notice-log.js';
 import type { EngagementWindow } from './engagement.js';
 import type { TriggerReason } from './addressing.js';

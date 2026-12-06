@@ -34,7 +34,7 @@ describe('Network access confirmation', () => {
   );
 
   it('keeps the network refusal before holding or writing', async () => {
-    const res = await owner.call('post', '/api/lan-access', 'wifi').send({ enabled: true });
+    const res = await owner.call('post', '/api/lan-access', 'lan').send({ enabled: true });
     expect(res.status).toBe(403);
     expect(writeSetting).not.toHaveBeenCalled();
   });

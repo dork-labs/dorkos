@@ -163,6 +163,8 @@ export type ChatBoxPersonSource = z.infer<typeof ChatBoxPersonSourceSchema>;
 export const ChatBoxSchema = z.strictObject({
   window: z.string().min(1),
   messageId: z.string().uuid().optional(),
+  /** A person explicitly starting a chat, including their choice of default account. */
+  create: z.literal(true).optional(),
   disposition: MessageDispositionSchema.optional(),
   clientContext: z.string().min(2).optional(),
   workspace: z

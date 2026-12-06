@@ -56,10 +56,10 @@ vi.mock('../../services/core/config-manager.js', () => ({
   configManager: { get: vi.fn().mockReturnValue(null), set: vi.fn() },
 }));
 
-vi.mock('../../services/core/auth/sessions/wifi-level.js', async (importOriginal) => {
+vi.mock('../../services/core/auth/sessions/network-level.js', async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import('../../services/core/auth/sessions/wifi-level.js')>();
-  return { ...actual, isFromWifi: vi.fn(() => via.wifi) };
+    await importOriginal<typeof import('../../services/core/auth/sessions/network-level.js')>();
+  return { ...actual, isFromNetwork: vi.fn(() => via.lan) };
 });
 
 vi.mock('../../http/request-facts.js', async (importOriginal) => {
@@ -74,7 +74,7 @@ vi.mock('../../http/request-facts.js', async (importOriginal) => {
 });
 
 /** How the next request arrives: from the network or not, over an encrypted socket or not. */
-const via = { wifi: false, encrypted: false };
+const via = { lan: false, encrypted: false };
 
 import { composedListener } from '../../http/__tests__/composed-listener.js';
 import { createRoomSubsystem, getRoomService, setRoomService } from '../../services/rooms/index.js';
@@ -84,7 +84,7 @@ import {
   resetAgentIdentityService,
 } from '../../services/core/agent-identity/agent-identity-service.js';
 import { MainRequestAdmission } from '../../services/core/lifecycle/main-request-admission.js';
-import { ActivityService } from '../../services/activity/activity-service.js';
+import { ActivityService } from '../../services/record/activity/activity-service.js';
 import { setHandleRenameActivity } from '../../services/rooms/handles/rename-author-handle.js';
 
 const admission = new MainRequestAdmission();
@@ -172,7 +172,7 @@ describe('a person renaming an agent (DOR-3156)', () => {
     fakeRuntime = new FakeAgentRuntime();
     vi.clearAllMocks();
     resetAgentIdentityService();
-    via.wifi = false;
+    via.lan = false;
     via.encrypted = false;
     db = createTestDb();
     registerAgent(db, 'ana', ANA_PATH);
@@ -312,7 +312,7 @@ describe('a person renaming an agent (DOR-3156)', () => {
 
   it('refuses renaming an agent over plain-http network, and keeps your own handle open there', async () => {
     const { roomId, me, ana } = await channelWithAgents('Plain Wi-Fi');
-    via.wifi = true;
+    via.lan = true;
 
     const agent = await request(testServer)
       .patch(`/api/rooms/authors/${ana}/handle`)
@@ -320,7 +320,7 @@ describe('a person renaming an agent (DOR-3156)', () => {
     expect(agent.status).toBe(403);
     expect(agent.body).toMatchObject({
       detail: 'Renaming an agent needs a secure connection.',
-      code: 'not_from_wifi',
+      code: 'not_from_network',
     });
     expect(getRoomService().authorRegistry.getById(ana)?.handle).toBe('ana');
     expect((await entries(roomId)).filter((e) => e.body.notice === 'handle_changed')).toEqual([]);
@@ -333,7 +333,7 @@ describe('a person renaming an agent (DOR-3156)', () => {
 
   it('renames an agent from the network once the connection is encrypted (DOR-3173)', async () => {
     const { ana } = await channelWithAgents('Secure Wi-Fi');
-    via.wifi = true;
+    via.lan = true;
     via.encrypted = true;
 
     const res = await request(testServer)

@@ -12,7 +12,7 @@ import { roomTurnStarter } from './turn-starter.js';
 import { noteRoomTurnWakers } from '../../conversations/chat-messages/chat-started-turns.js';
 import type { Room, RoomEntry } from '@dorkos/shared/room-schemas';
 import { logger } from '../../../lib/logger.js';
-import { recordDispatchStart } from '../../observability/dispatch-buffers.js';
+import { recordDispatchStart } from '../../telemetry/dispatch-buffers.js';
 import { agentKey, type ClaimOutcome, type TriggerTarget } from '../room-claims.js';
 import {
   answersUntrustedText,

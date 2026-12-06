@@ -38,9 +38,9 @@ import {
   type CapabilityDomain,
 } from '../../core/capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../../core/capabilities/registry.js';
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 import { personBarActivityActor } from '@dorkos/shared/activity-schemas';
-import type { ActivityActor } from '../../activity/activity-actor.js';
+import type { ActivityActor } from '../../record/activity/activity-actor.js';
 import type { ExtensionManager } from '../extension-manager.js';
 import { forgetStaleApproval, removeExtension } from '../removal/extension-removal.js';
 import { logger } from '../../../lib/logger.js';

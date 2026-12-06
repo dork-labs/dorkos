@@ -32,7 +32,7 @@ describe("the card's reason in a marked turn", () => {
   });
 
   it('keeps the network reason', () => {
-    expect(reasonOf({ ...ACTION, keptCardBecause: 'wifi-open' })).toBe('wifi-open');
+    expect(reasonOf({ ...ACTION, keptCardBecause: 'network-open' })).toBe('network-open');
   });
 
   it('adds nothing when the ask was not for outside words', () => {

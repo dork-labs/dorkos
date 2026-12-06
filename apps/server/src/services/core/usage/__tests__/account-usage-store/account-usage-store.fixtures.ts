@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import type { LedgerObservation } from '@dorkos/shared/account-usage';
-import { resetAccountSignins } from '../../../../observability/account-signin-state.js';
+import { resetAccountSignins } from '../../../../telemetry/account-signin-state.js';
 import { AccountUsageStore } from '../../account-usage-store.js';
 import { type AccountUsageStoreOptions } from '../../account-usage-types.js';
 import { readConfigFile } from '../../account-usage-reconcile.js';

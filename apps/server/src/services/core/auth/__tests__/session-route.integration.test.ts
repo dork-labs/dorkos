@@ -6,11 +6,12 @@
  */
 import { createStepUpRoutes } from '../../../../routes/step-up.js';
 import { confirmAuthFixture } from './confirm-write.js';
-import { wifiSignInCookie } from './wifi-test-sign-in.js';
-import { NOT_FROM_WIFI } from '../sessions/wifi-level.js';
+import { networkSignInCookie } from './network-test-sign-in.js';
+import { NOT_FROM_NETWORK } from '../sessions/network-level.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { IncomingMessage, RequestListener } from 'node:http';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -20,7 +21,8 @@ import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { apikey, createDb, runMigrations, session, type Db } from '@dorkos/db';
 
 import { getAuth, initAuth } from '../index.js';
-import { WIFI_SESSION_MAX_SECONDS } from '../sessions/session-route.js';
+import { NETWORK_SESSION_MAX_SECONDS } from '../sessions/session-route.js';
+import { inRestartWindow } from '../sessions/live-connections.js';
 import { createApiApp } from '../../../../http/api-chain.js';
 import { mayWriteApiKeys, mountBetterAuth } from '../../../../http/better-auth.js';
 import { frontDoorListener } from '../../../../http/front-door.js';
@@ -61,7 +63,8 @@ function buildApp(): RequestListener {
 /** Sign in through one route; returns the cookie pairs it set. */
 async function signInVia(ingress: RequestIngress, body: Record<string, unknown> = {}) {
   // The network takes no password; a device signs in by code (DOR-4744).
-  if (ingress === 'wifi') return { status: 200, cookie: await wifiSignInCookie(getAuth()!, LOCAL) };
+  if (ingress === 'lan')
+    return { status: 200, cookie: await networkSignInCookie(getAuth()!, LOCAL) };
   let req = request(target.server)
     .post('/api/auth/sign-in/email')
     .set('Host', LOCAL)
@@ -157,19 +160,19 @@ describe('a sign-in works only on the route it was made on', () => {
   });
 
   it('ignores a route the client sends at sign-in', async () => {
-    const { status, cookie } = await signInVia('direct', { route: 'wifi' });
+    const { status, cookie } = await signInVia('direct', { route: 'lan' });
     expect(status).toBe(200);
     expect((await rowOf(db, cookie)).route).toBe('local');
   });
 
   it('refuses a network cookie replayed at the tunnel or managed address', async () => {
-    const { status, cookie } = await signInVia('wifi');
+    const { status, cookie } = await signInVia('lan');
     expect(status).toBe(200);
-    expect((await rowOf(db, cookie)).route).toBe('wifi');
+    expect((await rowOf(db, cookie)).route).toBe('lan');
 
-    const ok = await callVia('post', 'wifi', cookie);
+    const ok = await callVia('post', 'lan', cookie);
     expect(ok.status).toBe(200);
-    expect(ok.body.user).toMatchObject({ credential: 'cookie', route: 'wifi' });
+    expect(ok.body.user).toMatchObject({ credential: 'cookie', route: 'lan' });
     expect(ok.body.user.sessionId).toEqual(expect.any(String));
 
     for (const elsewhere of ['own-tunnel', 'managed', 'direct'] as const) {
@@ -189,12 +192,12 @@ describe('a sign-in works only on the route it was made on', () => {
       expect(mcp.allowed).toBe(false);
     }
     expect(
-      await authorizeStreamUpgrade(upgradeVia('wifi', cookie), resolveAgentIdentityFromHeaders)
+      await authorizeStreamUpgrade(upgradeVia('lan', cookie), resolveAgentIdentityFromHeaders)
     ).toMatchObject({ ok: true });
     const mcp = await decideMcpAuth('mcp', {
       method: 'POST',
       body: undefined,
-      ...factsVia('wifi', cookie),
+      ...factsVia('lan', cookie),
     });
     // On its own route a network sign-in is still no identity at `/mcp`: only a
     // key speaks for an agent tool there (DOR-2969 part 3).
@@ -202,18 +205,18 @@ describe('a sign-in works only on the route it was made on', () => {
   });
 
   it('reads with the whole cookie jar, snapshot included, only on its own route', async () => {
-    const { cookie } = await signInVia('wifi');
+    const { cookie } = await signInVia('lan');
     expect(cookie).toMatch(/\.session_data=/);
-    const ok = await callVia('get', 'wifi', cookie);
+    const ok = await callVia('get', 'lan', cookie);
     expect(ok.status).toBe(200);
-    expect(ok.body.user).toMatchObject({ credential: 'cookie', route: 'wifi' });
+    expect(ok.body.user).toMatchObject({ credential: 'cookie', route: 'lan' });
     for (const elsewhere of ['own-tunnel', 'managed', 'direct'] as const) {
       expect((await callVia('get', elsewhere, cookie)).status).toBe(401);
     }
   });
 
   it('is nobody at the sign-in endpoints on another route, and somebody on its own', async () => {
-    const { cookie } = await signInVia('wifi');
+    const { cookie } = await signInVia('lan');
     // The whole jar, the signed snapshot included, which could answer by itself.
     expect(cookie).toMatch(/\.session_data=/);
     const keys = () => db.select().from(apikey).all().length;
@@ -242,13 +245,13 @@ describe('a sign-in works only on the route it was made on', () => {
     }
 
     // On the network only reading and ending your own sign-in reach Better Auth (DOR-4744).
-    expect((await authCall('get', 'list-sessions', 'wifi', cookie)).status).toBe(403);
-    const who = await authCall('get', 'get-session', 'wifi', cookie);
-    expect(who.body).toMatchObject({ session: { route: 'wifi' } });
+    expect((await authCall('get', 'list-sessions', 'lan', cookie)).status).toBe(403);
+    const who = await authCall('get', 'get-session', 'lan', cookie);
+    expect(who.body).toMatchObject({ session: { route: 'lan' } });
   });
 
   it('reads a session cookie name the way Better Auth does: spaces, tabs, repeats', async () => {
-    const { cookie } = await signInVia('wifi');
+    const { cookie } = await signInVia('lan');
     const token = tokenOnly(cookie);
     const [name, value] = [token.slice(0, token.indexOf('=')), token.slice(token.indexOf('=') + 1)];
     for (const disguised of [
@@ -264,7 +267,7 @@ describe('a sign-in works only on the route it was made on', () => {
   });
 
   it('gets nothing from a revoked session’s cookie jar on another route', async () => {
-    const { cookie } = await signInVia('wifi');
+    const { cookie } = await signInVia('lan');
     const row = await rowOf(db, cookie);
     db.delete(session).where(eq(session.id, row.id)).run();
     for (const elsewhere of ['own-tunnel', 'direct'] as const) {
@@ -292,16 +295,16 @@ describe('a sign-in works only on the route it was made on', () => {
     expect(made.status).toBe(200);
     expect(keys()).toBe(before + 1);
 
-    for (const ingress of ['wifi', 'own-tunnel', 'managed'] as const) {
+    for (const ingress of ['lan', 'own-tunnel', 'managed'] as const) {
       const { cookie } = await signInVia(ingress);
       for (const url of ['api-key/create', 'API-KEY/create/', 'api-key/update']) {
         const refused = await authCall('post', url, ingress, cookie).send({
           name: 'there',
           keyId: made.body.id,
         });
-        if (ingress === 'wifi') {
+        if (ingress === 'lan') {
           expect(refused.status).toBe(403);
-          expect(refused.body.code).toBe('not_from_wifi');
+          expect(refused.body.code).toBe('not_from_network');
         } else {
           expect(refused.status).toBe(428);
           expect(refused.body.code).toBe('step_up_required');
@@ -312,14 +315,14 @@ describe('a sign-in works only on the route it was made on', () => {
   });
 
   it('cannot be steered to another endpoint by a forwarded scheme', async () => {
-    const { cookie } = await signInVia('wifi');
+    const { cookie } = await signInVia('lan');
     const keys = () => db.select().from(apikey).all().length;
     const before = keys();
     for (const smuggled of [
       `http://${LOCAL}/api/auth/api-key/create#`,
       `http://${LOCAL}/api/auth/api-key/create?`,
     ]) {
-      const res = await authCall('post', 'get-session', 'wifi', cookie)
+      const res = await authCall('post', 'get-session', 'lan', cookie)
         .set('X-Forwarded-Proto', smuggled)
         .send({ name: 'smuggled' });
       // The garbage scheme is ignored, so this is the get-session it says it
@@ -343,7 +346,7 @@ describe('a sign-in works only on the route it was made on', () => {
     );
     expect(garbage.body).toMatchObject({ session: { route: 'local' } });
     const before = db.select().from(apikey).all().length;
-    const pathInHost = await authCall('post', 'get-session', 'wifi', local.cookie)
+    const pathInHost = await authCall('post', 'get-session', 'lan', local.cookie)
       .set('Host', `${LOCAL}/api/auth/api-key/create?`)
       .send({ name: 'smuggled' });
     expect(pathInHost.status).not.toBe(200);
@@ -353,18 +356,18 @@ describe('a sign-in works only on the route it was made on', () => {
   it('lets a hub’s owner make API keys there', () => {
     expect(mayWriteApiKeys({ kind: 'hub', route: 'hub' })).toBe(true);
     expect(mayWriteApiKeys({ kind: 'this-computer', route: 'local' })).toBe(true);
-    expect(mayWriteApiKeys({ kind: 'other-device', route: 'wifi', reason: 'ingress' })).toBe(false);
+    expect(mayWriteApiKeys({ kind: 'other-device', route: 'lan', reason: 'ingress' })).toBe(false);
     expect(mayWriteApiKeys({ kind: 'relayed', route: 'relay' })).toBe(false);
   });
 
   it('signs in at the tunnel while holding a network cookie, for the tunnel', async () => {
-    const wifi = await signInVia('wifi');
+    const network = await signInVia('lan');
     const res = await request(target.server)
       .post('/api/auth/sign-in/email')
       .set('Host', LOCAL)
       .set('Origin', ORIGIN)
       .set(INGRESS_HEADER, 'own-tunnel')
-      .set('Cookie', wifi.cookie)
+      .set('Cookie', network.cookie)
       .send({ email: EMAIL, password: PASSWORD });
     expect(res.status).toBe(200);
     const tunnel = (res.headers['set-cookie'] as unknown as string[])
@@ -373,16 +376,16 @@ describe('a sign-in works only on the route it was made on', () => {
     expect((await rowOf(db, tunnel)).route).toBe('tunnel');
     expect((await callVia('post', 'own-tunnel', tunnel)).status).toBe(200);
     // The network sign-in is untouched.
-    expect((await callVia('post', 'wifi', wifi.cookie)).status).toBe(200);
+    expect((await callVia('post', 'lan', network.cookie)).status).toBe(200);
   });
 
   it('refuses a cookie from this computer replayed over the network', async () => {
     const { cookie } = await signInVia('direct');
     expect((await callVia('post', 'direct', cookie)).status).toBe(200);
-    expect((await callVia('get', 'wifi', cookie)).status).toBe(401);
-    expect((await callVia('post', 'wifi', cookie)).status).toBe(401);
+    expect((await callVia('get', 'lan', cookie)).status).toBe(401);
+    expect((await callVia('post', 'lan', cookie)).status).toBe(401);
     expect(
-      await authorizeStreamUpgrade(upgradeVia('wifi', cookie), resolveAgentIdentityFromHeaders)
+      await authorizeStreamUpgrade(upgradeVia('lan', cookie), resolveAgentIdentityFromHeaders)
     ).toMatchObject({
       ok: false,
     });
@@ -395,15 +398,57 @@ describe('a sign-in works only on the route it was made on', () => {
     const token = tokenOnly(cookie);
     expect((await callVia('get', 'direct', token)).status).toBe(200);
     expect((await callVia('post', 'direct', token)).status).toBe(200);
-    for (const elsewhere of ['wifi', 'own-tunnel', 'managed'] as const) {
+    for (const elsewhere of ['lan', 'own-tunnel', 'managed'] as const) {
       expect((await callVia('post', elsewhere, token)).status).toBe(401);
     }
   });
 
-  it('holds a network sign-in to 7 days from when it was made', async () => {
-    const { cookie } = await signInVia('wifi');
+  it('keeps a network device signed in across the update that moves its route to lan', async () => {
+    const { cookie } = await signInVia('lan');
     const row = await rowOf(db, cookie);
-    const week = WIFI_SESSION_MAX_SECONDS * 1000;
+    // The store and the cookie jar a device held before the update: the row and
+    // its signed snapshot both name the route before.
+    db.update(session).set({ route: 'wifi' }).where(eq(session.id, row.id)).run();
+    const fresh = await getAuth()!.api.getSession({
+      headers: new Headers({ cookie }),
+      query: { disableCookieCache: true },
+      returnHeaders: true,
+    });
+    const snapshot = fresh.headers.getSetCookie().map((value) => value.split(';')[0]!);
+    const oldJar = [tokenOnly(cookie), ...snapshot.filter((pair) => /session_data/.test(pair))];
+    const jar = oldJar.join('; ');
+    const cached = await getAuth()!.api.getSession({ headers: new Headers({ cookie: jar }) });
+    expect(cached?.session).toMatchObject({ route: 'wifi' });
+
+    // Not moved: it works nowhere, never as another route.
+    for (const via of ['lan', 'direct', 'own-tunnel', 'managed'] as const) {
+      expect((await callVia('post', via, jar)).status).toBe(401);
+    }
+
+    // The update's migration, as the server runs it at start.
+    const drizzle = fileURLToPath(
+      new URL('../../../../../../../packages/db/drizzle/', import.meta.url)
+    );
+    const journal = JSON.parse(fs.readFileSync(path.join(drizzle, 'meta/_journal.json'), 'utf8'));
+    const ours = (journal.entries as { tag: string }[]).find((e) => e.tag.endsWith('_route_lan'))!;
+    db.$client.exec(fs.readFileSync(path.join(drizzle, `${ours.tag}.sql`), 'utf8'));
+    expect((await rowOf(db, cookie)).route).toBe('lan');
+
+    // A restarted server reads the store, not the old snapshot, for as long as
+    // that snapshot can live (`live-connections.ts`), so the same jar works on lan.
+    expect(inRestartWindow()).toBe(true);
+    const ok = await callVia('post', 'lan', jar);
+    expect(ok.status).toBe(200);
+    expect(ok.body.user).toMatchObject({ credential: 'cookie', route: 'lan', sessionId: row.id });
+    for (const elsewhere of ['direct', 'own-tunnel', 'managed'] as const) {
+      expect((await callVia('post', elsewhere, jar)).status).toBe(401);
+    }
+  });
+
+  it('holds a network sign-in to 7 days from when it was made', async () => {
+    const { cookie } = await signInVia('lan');
+    const row = await rowOf(db, cookie);
+    const week = NETWORK_SESSION_MAX_SECONDS * 1000;
     expect(row.expiresAt.getTime() - Date.now()).toBeLessThanOrEqual(week);
     expect(row.expiresAt.getTime() - Date.now()).toBeGreaterThan(week - 60_000);
     // Renewed by use, but made 8 days ago.
@@ -411,7 +456,7 @@ describe('a sign-in works only on the route it was made on', () => {
       .set({ createdAt: new Date(Date.now() - week - 86_400_000) })
       .where(eq(session.id, row.id))
       .run();
-    expect((await callVia('post', 'wifi', tokenOnly(cookie))).status).toBe(401);
+    expect((await callVia('post', 'lan', tokenOnly(cookie))).status).toBe(401);
   });
 
   it('never signs anyone in through the session relay', async () => {

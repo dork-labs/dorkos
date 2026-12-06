@@ -40,7 +40,12 @@ describe.skipIf(process.platform === 'win32')('native Codex browser fixture comp
         mkdirSync(folder, { recursive: true, mode: 0o700 });
       writeFileSync(
         join(dorkHome, 'config.json'),
-        JSON.stringify({ runtimes: { codex: { enabled: true, binaryPath } } })
+        JSON.stringify({
+          runtimes: {
+            codex: { enabled: true, binaryPath },
+            opencode: { enabled: true, binaryPath },
+          },
+        })
       );
       vi.stubEnv('DORKOS_TEST_RUNTIME', 'true');
       vi.stubEnv('DORKOS_TEST_RUNTIME_DOE', 'false');
@@ -103,7 +108,7 @@ describe.skipIf(process.platform === 'win32')('native Codex browser fixture comp
     return runtimeRegistry;
   }
 
-  it('keeps ordinary test mode scripted even when the saved config enables Codex', async () => {
+  it('keeps ordinary test mode scripted when the saved config enables native runtimes', async () => {
     const registry = await compose(false);
     expect(registry.listRuntimes().map(({ type }) => type)).toEqual(['test-mode']);
   });

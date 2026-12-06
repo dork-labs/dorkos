@@ -154,7 +154,7 @@ export function buildSecondFactorGate(): MiddlewareHandler<RequestFactsEnv> {
       return next();
     }
     // The network takes no password at all; the auth mount refuses it there.
-    if (ingressOf(c.env.incoming) === 'wifi') return next();
+    if (ingressOf(c.env.incoming) === 'lan') return next();
     const requestClass = classifyRequest(honoRequestFacts(c), currentServerRole());
     if (requestClass.kind === 'this-computer') return next();
     // A body this gate cannot read is never passed on: Better Auth might read it.

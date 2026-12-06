@@ -20,8 +20,8 @@ import { TASK_SCHEDULER_PRINCIPAL, taskDispatchSubject } from '@dorkos/shared/re
 import { RUN_LINE, sleptDuringRunError } from '@dorkos/shared/schedule-notice-copy';
 import { getAwakeClock, justWokeFromSleep, type AwakeClock } from '@dorkos/shared/awake-clock';
 import { buildTaskAppend } from './task-append.js';
-import { resolveRunSession } from './session/sticky-session.js';
-import { recordRunSession } from './session/record-run-session.js';
+import { resolveRunSession, type RunSession } from './session/sticky-session.js';
+import { bindRunSession } from './session/record-run-session.js';
 import type { RunExecution } from './execution/resolve-run-execution.js';
 import type { TaskStore } from './task-store.js';
 import { isTerminalRunStatus } from './lifecycle/run-statuses.js';
@@ -36,7 +36,7 @@ const logger = createTaggedLogger('Tasks');
 /** Everything this path needs from the scheduler that owns it. */
 export interface RelayDispatchDeps {
   store: TaskStore;
-  relay: RelayCore;
+  relay: Pick<RelayCore, 'publish'>;
   /** Where the run's concurrency slot is held until the run row goes terminal. */
   runs: RunAccounting;
   /** Resolves the task's effective working directory; throws when its agent is gone. */
@@ -47,7 +47,7 @@ export interface RelayDispatchDeps {
    * Told which session the run's turn runs under, once it is decided, so
    * keep-awake counts that turn as this run (spec `keep-awake`).
    */
-  onSession?: (sessionId: string) => void;
+  onSession?: (sessionId: string, persist?: boolean) => void;
   /**
    * How long to wait before the one retry a run gets when nothing answered its
    * dispatch at all (DOR-3033). Thirty seconds by default; tests shorten it.
@@ -178,10 +178,19 @@ export async function dispatchRunViaRelay(
   const sleptAtStart = clock.sleptMs();
 
   let effectiveCwd: string;
+  let session: RunSession;
   try {
     effectiveCwd = await deps.resolveCwd(task);
+    // The scheduler owns the UUID or sticky history. Bind here before the
+    // receiver can observe the chat, including on synchronous delivery.
+    session = resolveRunSession(deps.store, task, {
+      runtimeType: execution.runtimeType,
+      agentPath: deps.forAgent,
+    });
+    await bindRunSession(deps.store, run, execution, session, deps.forAgent, deps.onSession);
   } catch (err) {
     deps.runs.release(run.id);
+    if (deps.store.getRun(run.id)?.status !== 'running') return;
     deps.store.updateRun(run.id, {
       status: 'failed',
       finishedAt: new Date().toISOString(),
@@ -195,28 +204,12 @@ export async function dispatchRunViaRelay(
     return;
   }
 
-  // Which session the receiver must resume, decided HERE because only this side
-  // has the store to answer it (DOR-1571). For a resuming sticky run this is the
-  // REAL SDK id of the task's previous run (so the runtime finds its transcript);
-  // a first sticky fire and every non-sticky run resolve to the run's own id with
-  // no resume — the wire default — so the branch below only adds fields for a
-  // sticky run, keeping every non-sticky envelope byte-for-byte what it was.
-  // A sticky task whose resolved runtime differs from the one its previous RUN
-  // used starts FRESH, exactly as on the direct path — sessions are
-  // runtime-bound and never revised (ADR-0255, DOR-1615).
-  //
-  // Carried on EVERY envelope, sticky or not. The far side used to fall back to
-  // the run's own id for a non-sticky run, and a run id is a ULID: every session
-  // route validates a UUID, so that run's session could be opened by nobody and
-  // the id written on its row linked to a 400.
-  const { sessionId, hasStarted } = resolveRunSession(deps.store, task, {
-    runtimeType: execution.runtimeType,
-    agentPath: deps.forAgent,
-  });
-  // Match direct dispatch: file-capped history carries no connected-app authority.
-  const connectedAgent = deps.store.getRun(run.id)?.cappedAt ? undefined : deps.forAgent;
-  await recordRunSession(sessionId, execution.runtimeType, connectedAgent);
-  deps.onSession?.(sessionId);
+  // Stop can win while the registry is resolving the session's settings.
+  if (deps.store.getRun(run.id)?.status !== 'running') {
+    deps.runs.release(run.id);
+    return;
+  }
+  const { sessionId, hasStarted } = session;
 
   const payload: TaskDispatchPayload = {
     type: 'task_dispatch',

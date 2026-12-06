@@ -1,7 +1,7 @@
 /**
  * Raising what agents may do, and an Undo, wait for the owner to confirm it's them
  * (DOR-4355); lowering answers at once. The network keeps its own refusal
- * (permissions-wifi.test.ts).
+ * (permissions-network.test.ts).
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createPermissionsRoutes } from '../permissions.js';
@@ -69,7 +69,7 @@ describe('permission raise confirmation', () => {
   });
 
   // Each request judges the move against what it read; one made meanwhile is refused.
-  it.each(['own-tunnel', 'wifi'] as const)(
+  it.each(['own-tunnel', 'lan'] as const)(
     'keeps a Blocked when two Careful moves from %s arrive at once',
     async (via) => {
       world = createPermissionWorld({

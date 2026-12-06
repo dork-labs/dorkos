@@ -48,7 +48,7 @@ const WRITE_401 = {
 /** Writes to how DorkOS is reached are refused over plain `http` from the network. */
 const NOT_FROM_NETWORK =
   'A request over plain `http` from another device on your network is refused ' +
-  '(`not_from_wifi`). ';
+  '(`not_from_network`). ';
 
 const json = (schema: z.ZodType) => ({ content: { 'application/json': { schema } } });
 
@@ -83,7 +83,7 @@ function registerTunnelOpenApi(registry: OpenAPIRegistry): void {
     responses: {
       200: { description: 'The tunnel is off', ...json(z.object({ ok: z.literal(true) })) },
       401: WRITE_401,
-      403: error('From another device on your network over plain `http` (`not_from_wifi`)'),
+      403: error('From another device on your network over plain `http` (`not_from_network`)'),
       500: error(
         'The tunnel did not stop cleanly, so DorkOS can’t tell whether it is still on ' +
           '(`internal_error`)'
@@ -112,7 +112,7 @@ function registerRemoteAccessOpenApi(registry: OpenAPIRegistry): void {
         ...json(RemoteAccessReportSchema),
       },
       401: WRITE_401,
-      403: error('From another device on your network over plain `http` (`not_from_wifi`)'),
+      403: error('From another device on your network over plain `http` (`not_from_network`)'),
     },
   });
   registry.registerPath({
@@ -137,7 +137,7 @@ function registerRemoteAccessOpenApi(registry: OpenAPIRegistry): void {
         'Refused: no signed-in person while login is on, or an agent or approval token ' +
           '(`person_only`); not at this computer and not on an encrypted link, or not the ' +
           'owner using the app (`operator_only`); or from another device on your network over ' +
-          'plain `http` (`not_from_wifi`)'
+          'plain `http` (`not_from_network`)'
       ),
     },
   });
@@ -256,7 +256,7 @@ function registerGlobalMcpPatchOpenApi(registry: OpenAPIRegistry): void {
         'Not the owner using the app at this computer or over an encrypted link ' +
           '(`operator_only`); a change that waits for confirming from a caller with no browser ' +
           'sign-in (`person_only`); or from another device on your network over plain `http` ' +
-          '(`not_from_wifi`)'
+          '(`not_from_network`)'
       ),
       404: error('No server by that name (`not_found`)'),
       503: error(
@@ -286,7 +286,7 @@ function registerTemplateWritesOpenApi(registry: OpenAPIRegistry): void {
       201: { description: 'The template as saved', ...json(TemplateEntrySchema) },
       400: { $ref: '#/components/responses/ValidationProblem' },
       401: WRITE_401,
-      403: error('From another device on your network over plain `http` (`not_from_wifi`)'),
+      403: error('From another device on your network over plain `http` (`not_from_network`)'),
       409: error('A built-in or added template already has that id (`conflict`)'),
       500: error('The template could not be saved (`internal_error`)'),
     },
@@ -309,7 +309,7 @@ function registerTemplateWritesOpenApi(registry: OpenAPIRegistry): void {
       401: WRITE_401,
       403: error(
         'A built-in template (`forbidden`), or from another device on your network over plain ' +
-          '`http` (`not_from_wifi`)'
+          '`http` (`not_from_network`)'
       ),
       404: error('No template you added has that id (`not_found`)'),
       500: error('The template could not be removed (`internal_error`)'),

@@ -54,12 +54,17 @@ export function memoryConfig(
   let token = initialToken;
   let label: string | null = null;
   let previousLinkProof = initialProof;
+  let name: string | null = null;
+  let nameChosen = false;
   return {
     getToken: () => token,
     getAccountLabel: () => label,
     getPreviousLinkProof: () => previousLinkProof,
+    getKeptName: () => ({ storedName: name, storedNameChosen: nameChosen }),
     save: (link) => {
       token = link.instanceToken;
+      name = link.instanceName;
+      nameChosen = link.instanceNameChosen;
       previousLinkProof = null;
     },
     setAccountLabel: (value) => {

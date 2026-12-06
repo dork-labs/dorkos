@@ -16,41 +16,13 @@
  * @module telemetry-payloads
  */
 
+import type { HeartbeatPayload } from './heartbeat-telemetry.js';
 import type { InstallTelemetryEvent } from './marketplace-install-telemetry.js';
 import type { TelemetryEventBatch } from './telemetry-events.js';
 
-/** Rough activity counts included in the heartbeat. Best-effort; may undercount. */
-export interface HeartbeatCounts {
-  /** Registered mesh agents. */
-  agents: number;
-  /** Scheduled tasks. */
-  tasks: number;
-  /** Configured relay adapters (e.g. Telegram). */
-  relayAdapters: number;
-}
-
-/**
- * The exact wire-format payload the server POSTs to `/api/telemetry/heartbeat`.
- * Every field is anonymous and aggregate-safe by construction: this is the
- * complete set of what may ever be sent, and the heartbeat's privacy test
- * asserts nothing else leaks.
- */
-export interface HeartbeatPayload {
-  /** Anonymous per-install UUID (shared with install telemetry). NOT a user id. */
-  instanceId: string;
-  /** DorkOS version that produced the heartbeat (e.g. `0.46.0`). */
-  dorkosVersion: string;
-  /** Platform and CPU architecture, e.g. `darwin-arm64`. */
-  os: string;
-  /** Runtime ids the user has enabled, e.g. `["claude-code", "codex"]`. */
-  runtimesConfigured: string[];
-  /** Whether the public tunnel is enabled (the mobile-access signal). */
-  tunnelEnabled: boolean;
-  /** Whether this instance is device-linked to a DorkOS cloud account (the multi-instance/fleet signal). */
-  cloudLinked: boolean;
-  /** Rough activity counts. */
-  counts: HeartbeatCounts;
-}
+// The heartbeat's shape is its wire schema (`./heartbeat-telemetry`); the types
+// are re-exported here so this module stays the one place the examples' types live.
+export type { HeartbeatCounts, HeartbeatPayload } from './heartbeat-telemetry.js';
 
 /** One made-up install id, shared by the examples as the real channels share it. */
 const EXAMPLE_INSTANCE_ID = '3f2b8c1e-7a4d-4e9b-9c2f-6d1a0b5e8f47';

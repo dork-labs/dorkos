@@ -51,7 +51,10 @@ const probeDomain: CapabilityDomain = {
       area: null,
       areaNote: 'a test probe',
       // A caller may send the facts' names; the handler never reads them from here.
-      input: z.object({ fromWifi: z.boolean().optional(), wifiTurnHeld: z.boolean().optional() }),
+      input: z.object({
+        fromNetwork: z.boolean().optional(),
+        networkTurnHeld: z.boolean().optional(),
+      }),
       output: z.object({ ok: z.literal(true) }),
       surfaces: { http: { method: 'get', path: '/api/probe-echo' } },
       invoke: async (_deps, _input, context) => {
@@ -80,18 +83,18 @@ describe('context.request', () => {
       'accountOwner',
       'atThisComputerWithoutProgramKey',
       'clearsAgentBar',
-      'fromWifi',
+      'fromNetwork',
       'frontDoorElsewhere',
       'frontDoorOwner',
-      'heldWifiOwner',
+      'heldNetworkOwner',
       'managesNotifications',
       'markedCrossSite',
+      'networkTurnHeld',
       'notAnAgentCaller',
       'ownerOrNoAccount',
       'ownerProven',
       'personOnRestPath',
       'trustedOrigin',
-      'wifiTurnHeld',
     ]);
     const everything = JSON.stringify(seen);
     expect(everything).not.toContain('cookie-secret-value');
@@ -122,10 +125,10 @@ describe('context.request', () => {
       'X-Forwarded-Host': 'localhost',
       'X-DorkOS-Ingress': 'local',
     };
-    const viaWifi: MiddlewareHandler<ApiEnv> = async (c, next) => {
-      markIngress(c.env.incoming, 'wifi');
+    const viaNetwork: MiddlewareHandler<ApiEnv> = async (c, next) => {
+      markIngress(c.env.incoming, 'lan');
       // A network caller the gate asked a credential of: the owner's own sign-in.
-      c.set('user', { userId: 'owner', credential: 'cookie', sessionId: 's', route: 'wifi' });
+      c.set('user', { userId: 'owner', credential: 'cookie', sessionId: 's', route: 'lan' });
       await next();
     };
     const atThisComputer: MiddlewareHandler<ApiEnv> = async (c, next) => {
@@ -151,9 +154,9 @@ describe('context.request', () => {
       };
     };
     // Off this computer: forged "local" headers flip neither answer.
-    const wifi = await answers(viaWifi);
-    expect(wifi).toMatchObject({ owner: false, elsewhere: true });
-    expect([wifi, 'refused']).toContainEqual(await answers(viaWifi, forged));
+    const network = await answers(viaNetwork);
+    expect(network).toMatchObject({ owner: false, elsewhere: true });
+    expect([network, 'refused']).toContainEqual(await answers(viaNetwork, forged));
     // At this computer: forged headers change nothing either.
     const local = await answers(atThisComputer);
     expect(local).not.toBe('refused');
@@ -182,10 +185,10 @@ describe('context.request', () => {
     expect(() => Object.assign(seen!.request!, { markedCrossSite: false })).toThrow(TypeError);
   });
 
-  it('works out fromWifi and wifiTurnHeld from the gate on the REST path and /invoke, never from the input (DOR-4978)', async () => {
-    const viaWifi: MiddlewareHandler<ApiEnv> = async (c, next) => {
-      markIngress(c.env.incoming, 'wifi');
-      c.set('user', { userId: 'teammate', credential: 'cookie', sessionId: 's', route: 'wifi' });
+  it('works out fromNetwork and networkTurnHeld from the gate on the REST path and /invoke, never from the input (DOR-4978)', async () => {
+    const viaNetwork: MiddlewareHandler<ApiEnv> = async (c, next) => {
+      markIngress(c.env.incoming, 'lan');
+      c.set('user', { userId: 'teammate', credential: 'cookie', sessionId: 's', route: 'lan' });
       await next();
     };
     const registry = composeRegistry([probeDomain], { logger: noopLogger });
@@ -200,25 +203,25 @@ describe('context.request', () => {
         )
       );
     const facts = () => {
-      const { fromWifi, wifiTurnHeld } = seen!.request!;
-      return { fromWifi, wifiTurnHeld };
+      const { fromNetwork, networkTurnHeld } = seen!.request!;
+      return { fromNetwork, networkTurnHeld };
     };
-    const wifi = both(viaWifi);
-    await request(wifi).get('/api/probe-echo').expect(200);
-    expect(facts()).toEqual({ fromWifi: true, wifiTurnHeld: true });
-    await request(wifi)
+    const network = both(viaNetwork);
+    await request(network).get('/api/probe-echo').expect(200);
+    expect(facts()).toEqual({ fromNetwork: true, networkTurnHeld: true });
+    await request(network)
       .post('/api/capabilities/probe.echo/invoke')
-      .send({ fromWifi: false, wifiTurnHeld: false })
+      .send({ fromNetwork: false, networkTurnHeld: false })
       .expect(200);
-    expect(facts()).toEqual({ fromWifi: true, wifiTurnHeld: true });
+    expect(facts()).toEqual({ fromNetwork: true, networkTurnHeld: true });
     // Frozen: a handler cannot rewrite what the mount worked out.
-    expect(() => Object.assign(seen!.request!, { fromWifi: false })).toThrow(TypeError);
+    expect(() => Object.assign(seen!.request!, { fromNetwork: false })).toThrow(TypeError);
     const local = both();
     await request(local)
       .post('/api/capabilities/probe.echo/invoke')
-      .send({ fromWifi: true, wifiTurnHeld: true })
+      .send({ fromNetwork: true, networkTurnHeld: true })
       .expect(200);
-    expect(facts()).toEqual({ fromWifi: false, wifiTurnHeld: false });
+    expect(facts()).toEqual({ fromNetwork: false, networkTurnHeld: false });
   });
 
   it('works out notAnAgentCaller from the caller principal: the person and a key yes, an agent no (amendment 14)', async () => {

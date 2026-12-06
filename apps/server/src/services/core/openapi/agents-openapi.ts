@@ -72,7 +72,7 @@ function registerAgentByFolderOpenApi(registry: OpenAPIRegistry): void {
         '`outside_boundary`: the folder is outside the ones DorkOS may use; `forbidden`: DorkOS ' +
           'may not read the folder, or the change names a system agent’s `displayName`, `description` or `isSystem`; ' +
           '`operator_only`: a field only a person may change; `needs_approval`: an agent named ' +
-          '`runtime`, `model` or `effort`; `not_from_wifi`: a network sign-in changed what the ' +
+          '`runtime`, `model` or `effort`; `not_from_network`: a network sign-in changed what the ' +
           'agent is told'
       ),
       404: problemResponse('`not_found`: no agent is registered in that folder'),

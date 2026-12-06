@@ -16,7 +16,7 @@ import { memberGateForRoute, memberMayAtRoute } from '../http/member-gate.js';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { credentialGated } from '../services/core/auth/gate-policy.js';
 import { namedRouteAction } from '../services/core/member-checks/member-gate.js';
-import type { ActivityService } from '../services/activity/activity-service.js';
+import type { ActivityService } from '../services/record/activity/activity-service.js';
 import type { AdapterManager } from '../services/relay/adapter-manager.js';
 import { logger } from '../lib/logger.js';
 import { problem } from '@dorkos/http-kit';
