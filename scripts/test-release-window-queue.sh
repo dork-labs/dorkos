@@ -65,12 +65,15 @@ behind() { # #31 is an ordinary PR built on the back-merge's commit in the queue
 }
 behind
 qrun
-check 'an ordinary PR queued behind a back-merge passes on rule 3' 0 "$rc"
-check 'it reads VERSION at the group head for rule 3' yes \
-  "$(has "$(cat "$GH_LOG")" "git/blobs/$(git hash-object --no-filters "$FAKE_TREES/$QH/VERSION")")"
+check 'an ordinary PR queued behind a back-merge passes' 0 "$rc"
+check 'it reads VERSION'"'"'s tree entry at the group head' yes "$(has "$(cat "$GH_LOG")" "git/trees/$QH ")"
+check 'and asks npm nothing' no "$(has "$(cat "$GH_LOG")" 'registry.npmjs.org')"
 behind
 FAKE_NPM=1.2.3 qrun
-refused 'an ordinary PR behind a back-merge not yet on npm' 'this merge group would land on 1.3.0'
+check 'an ordinary PR behind a release not yet on npm passes (releases never hold main)' 0 "$rc"
+behind
+FAKE_NPM=1.2.3 MERGE_FREEZE='- incident' qrun
+refused 'a freeze still stops an ordinary queue entry' 'only nothing may merge'
 fresh
 FAKE_COMMITS=2 qrun
 refused 'a PR that itself changes VERSION must still be alone' '#31 changes VERSION: a release must go into the queue alone, and its group holds 2 commits'
@@ -215,8 +218,8 @@ fresh
 put main 1.2.3 $'1.2.3\n' && ln -s 1.2.3 "$FAKE_TREES/main/VERSION"
 cp "$FAKE_TREES/$MB/VERSION" "$FAKE_TREES/$HD/VERSION"
 FAKE_FILES=$'modified\tsrc/a.ts\t' PR_AUTHOR=someone PR_AUTHOR_TYPE=User run pr 32
-check 'rule 3 reads VERSION at main through its tree entry: a link is exit 2' 2 "$rc"
-check 'and says so' yes "$(has "$out" "VERSION at main is not a regular file")"
+check 'an ordinary PR does not read VERSION at main (no rule 3)' 0 "$rc"
+check 'and reads no git/trees/main' no "$(has "$(cat "$GH_LOG")" 'git/trees/main')"
 fresh
 rm -rf "${FAKE_TREES:?}/$TG"
 FAKE_FILES=$'removed\tchangelog/unreleased/261130-a.md\t\n'"$FAKE_FILES" run pr 31
