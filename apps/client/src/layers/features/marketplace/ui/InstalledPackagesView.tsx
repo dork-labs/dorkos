@@ -10,7 +10,6 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
-  disclosesAnything,
   type AggregatedPackage,
   type InstallIntegrity,
   type InstalledPackage,
@@ -39,6 +38,7 @@ import {
   type RowUpdateState,
   type StaleInstallation,
 } from '../lib/installed-updates';
+import { rowUpdateNeedsConfirm } from '../lib/update-libraries';
 import { PackageTypeBadge } from './PackageTypeBadge';
 import { PackageLoadingSkeleton } from './PackageLoadingSkeleton';
 import { PackageEmptyState } from './PackageEmptyState';
@@ -536,13 +536,11 @@ export function InstalledPackagesView() {
                 onUpdateClick={() => {
                   if (updateState.kind !== 'update-available') return;
                   const item = { installation: pkg, check: updateState.check };
-                  // A new version that runs anything on its own is confirmed
-                  // first, with what it runs listed; one that runs nothing
-                  // updates straight away (DOR-2306).
+                  // A new version that runs anything on its own, or adds an
+                  // npm library, is confirmed first with it listed; one that
+                  // does neither updates straight away (DOR-2306, DOR-2393).
                   if (
-                    disclosesAnything(updateState.check.disclosed) ||
-                    updateState.check.extensions === undefined ||
-                    updateState.check.extensions.length > 0
+                    rowUpdateNeedsConfirm(updateState.check, integrityByPath?.get(pkg.installPath))
                   ) {
                     setConfirmingUpdate([item]);
                   } else {

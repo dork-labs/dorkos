@@ -175,10 +175,13 @@ export function npmInstallCommand(dir: string): NpmInstallCommand {
 /**
  * Read the dependencies a package declares from its root `package.json`.
  *
- * Both `dependencies` and `optionalDependencies` are returned, because npm
- * installs both by default and the preview would under-report the fetch by
- * naming only the first. Optional entries carry `optional: true`. `devDependencies`
- * are excluded, matching the `--omit=dev` the installer runs with.
+ * `dependencies`, `optionalDependencies` and `peerDependencies` are returned,
+ * because npm installs all three by default (peers too, under `--omit=dev`)
+ * and the preview would under-report the fetch otherwise. Optional entries
+ * carry `optional: true`; for a name in both maps the optional spec wins, as
+ * it does in npm. A peer is listed as a plain dependency, unless
+ * `peerDependenciesMeta` marks it optional, which npm does not install
+ * (DOR-2393). `devDependencies` are excluded, matching `--omit=dev`.
  *
  * Only the package root is consulted — nested workspaces are deliberately not
  * chased, which is also what `--no-workspaces` enforces at install time, so the
@@ -190,8 +193,9 @@ export function npmInstallCommand(dir: string): NpmInstallCommand {
  * package whose actual contents are fine.
  *
  * @param packageRoot - Absolute path to the package root directory.
- * @returns Every declared runtime dependency, `dependencies` first, in
- *   declaration order. A name in both maps is reported once, as required.
+ * @returns Every runtime dependency npm installs, `dependencies` first, then
+ *   optional, then peers, each in declaration order. A name in several maps is
+ *   reported once: as optional when it is optional, else where it came first.
  */
 export async function readNpmDependencies(packageRoot: string): Promise<NpmDependency[]> {
   let parsed: unknown;
@@ -208,21 +212,35 @@ export async function readNpmDependencies(packageRoot: string): Promise<NpmDepen
     return [];
   }
   if (!parsed || typeof parsed !== 'object') return [];
-  const manifest = parsed as { dependencies?: unknown; optionalDependencies?: unknown };
-
-  const dependencies: NpmDependency[] = [];
-  const seen = new Set<string>();
-  const collect = (declared: unknown, optional: boolean): void => {
-    if (!declared || typeof declared !== 'object') return;
-    for (const [name, range] of Object.entries(declared as Record<string, unknown>)) {
-      if (typeof range !== 'string' || seen.has(name)) continue;
-      seen.add(name);
-      dependencies.push(optional ? { name, range, optional: true } : { name, range });
-    }
+  const manifest = parsed as {
+    dependencies?: unknown;
+    optionalDependencies?: unknown;
+    peerDependencies?: unknown;
+    peerDependenciesMeta?: unknown;
   };
-  collect(manifest.dependencies, false);
-  collect(manifest.optionalDependencies, true);
-  return dependencies;
+
+  // A Map keeps declaration order: re-setting a name keeps its first place.
+  const dependencies = new Map<string, NpmDependency>();
+  const entries = (declared: unknown): [string, string][] =>
+    declared && typeof declared === 'object'
+      ? Object.entries(declared as Record<string, unknown>).filter(
+          (entry): entry is [string, string] => typeof entry[1] === 'string'
+        )
+      : [];
+  for (const [name, range] of entries(manifest.dependencies)) {
+    if (!dependencies.has(name)) dependencies.set(name, { name, range });
+  }
+  // npm lets an optional entry override a required one of the same name.
+  for (const [name, range] of entries(manifest.optionalDependencies)) {
+    dependencies.set(name, { name, range, optional: true });
+  }
+  // `--omit=dev` still installs the root's peers, except those marked optional.
+  const peerMeta = (manifest.peerDependenciesMeta ?? {}) as Record<string, { optional?: unknown }>;
+  for (const [name, range] of entries(manifest.peerDependencies)) {
+    if (dependencies.has(name) || peerMeta[name]?.optional === true) continue;
+    dependencies.set(name, { name, range });
+  }
+  return [...dependencies.values()];
 }
 
 /**
