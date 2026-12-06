@@ -58,8 +58,10 @@
 #         newline. The text is rebuilt from this PR's own values, then:
 #           printf '%s' "$text" | ssh-keygen -Y verify -f <allowed_signers> \
 #             -I security@dorkos -n dorkos-security-review -s <sig>
-#         Any of the 20 newest marker comments for the head may carry it, so a
-#         junk marker cannot hide a valid one; who posted it does not matter,
+#         Any marker comment for the head may carry it, however many repeat
+#         its first line: they are tried in ci/security/signoff.sh's order
+#         (OWNER, MEMBER and COLLABORATOR comments first, then the rest, newest
+#         first, within a byte budget). Who posted it does not make it valid,
 #         the signature is the proof. With no key line on main, no
 #         signature counts.
 #       - the cloud Security lens's passing `security-verdict` status (below).
@@ -209,30 +211,31 @@ MARKER_ARMOR=$SIGNED_ARMOR
 # signed_review <pr> <head> <workdir>: sets SIGNED (pass | none | bad) and
 # SIGNED_WHY. A failed read is exit 2.
 signed_review() {
-  local pr=$1 head=$2 w=$3 cand n=0 why
+  local pr=$1 head=$2 w=$3 cand why
   SIGNED=none SIGNED_WHY="no signed review marker for this head"
   "$GH" api --paginate "repos/$REPO/issues/$pr/comments?per_page=100" \
-    --jq '.[] | {id, created_at, body} | tojson' >"$w/comments" || err "could not read #$pr's comments"
-  # The 20 newest marker comments for this head, newest first, one per line.
-  jq -c -s --arg head "$head" --arg line "$MARKER_LINE" --arg armor "$MARKER_ARMOR" '
+    --jq '.[] | {id, created_at, author_association, body} | tojson' >"$w/comments" ||
+    err "could not read #$pr's comments"
+  # The marker comments for this head, in signoff_order, one per line.
+  jq -c -s --arg head "$head" --arg line "$MARKER_LINE" --arg armor "$MARKER_ARMOR" \
+    --argjson bytes "$SIGNOFF_MAX_BYTES" --argjson tries "$SIGNOFF_MAX_TRIES" "$SIGNOFF_ORDER_JQ"'
     [ .[] | select(type == "object" and (.body | type) == "string" and (.body | length) <= 16384)
       | . as $c
       | ([$c.body | capture($line)] | .[0]) as $m
       | select($m != null and $m.head == $head)
       | ([$c.body | capture($line + $armor)] | .[0]) as $a
-      | {id: ($c.id // 0), at: ($c.created_at // ""), repo: $m.repo, pr: $m.pr, head: $m.head,
-         verdict: $m.verdict,
-         sig: (if $a != null and ([$a.repo, $a.pr, $a.head, $a.verdict] == [$m.repo, $m.pr, $m.head, $m.verdict])
-               then ($a.sig | gsub("\r"; "")) else null end)} ]
-    | sort_by(.at, .id) | reverse | .[:20] | .[]' "$w/comments" >"$w/markers" ||
+      | ($c | signoff_candidate)
+        + {repo: $m.repo, pr: $m.pr, head: $m.head, verdict: $m.verdict,
+           sig: (if $a != null and ([$a.repo, $a.pr, $a.head, $a.verdict] == [$m.repo, $m.pr, $m.head, $m.verdict])
+                 then ($a.sig | gsub("\r"; "")) else null end)} ]
+    | signoff_order($bytes; $tries) | .[]' "$w/comments" >"$w/markers" ||
     err "could not read #$pr's comments"
-  while IFS= read -r cand && [ "$n" -lt 20 ]; do
-    n=$((n + 1))
+  while IFS= read -r cand; do
     why=$(check_marker "$cand" "$pr" "$head" "$w") && {
       SIGNED=pass SIGNED_WHY=$why
       return 0
     }
-    # Report the newest marker's reason when none verifies.
+    # Report the first tried marker's reason when none verifies.
     [ "$SIGNED" = bad ] || SIGNED_WHY="the newest marker for this head ($why)"
     SIGNED=bad
   done <"$w/markers"

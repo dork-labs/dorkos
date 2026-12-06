@@ -25,6 +25,12 @@ W=ffffffffffffffffffffffffffffffffffffffff
 V=9999999999999999999999999999999999999999
 HP=1212121212121212121212121212121212121212
 HW=3434343434343434343434343434343434343434
+# Picks: the release branch's tip T (the release commit), a pick K of main's
+# squash M (#47, merged after P from head HM).
+T=7777777777777777777777777777777777777777
+K=5656565656565656565656565656565656565656
+M=7878787878787878787878787878787878787878
+HM=8989898989898989898989898989898989898989
 export RELEASE_GATE_RETRY_SLEEP=0
 # main's ids of pr-gates, not-held and release-window: the repository's own
 # copy and organization ruleset 28474099's (required-workflow-runs.jq).
@@ -265,6 +271,7 @@ sha_after() { local r=${path#*/"$1"/}; echo "${r%%[/?]*}"; }
 case "$*" in
   *"/commits/main"*) f=main ;;
   *"/compare/$R..."*) f=compare-sec ;;
+  *"/compare/$P...$T"*) f=compare-rel ;;
   *"/compare/"*) f=compare ;;
   *"/contents/ci/security/allowed_signers"*) f=signers ;;
   *"/git/matching-refs/tags/v"*) f=tags ;;
@@ -290,7 +297,7 @@ EOF
 chmod +x "$tmp/gh"
 fx=$tmp/fx
 mkdir -p "$fx"
-export GH="$tmp/gh" GH_LOG="$tmp/gh.log" REPO=made-up/repo FX=$fx R
+export GH="$tmp/gh" GH_LOG="$tmp/gh.log" REPO=made-up/repo FX=$fx R P T
 echo "{\"sha\":\"$H\"}" >"$fx/main"
 # Two pages, as `gh api --paginate` hands them to --jq.
 jq -nc --arg p "$P" --arg x "$X" '{status: "ahead", ahead_by: 2, behind_by: 0,
@@ -304,7 +311,7 @@ printf '%s\n' '{"commit":{"message":"fix(x): a thing (#42)\n\nbody"}}' >"$fx/com
 merged() {
   jq -nc --argjson n "$1" --arg m "$2" --arg h "$3" --arg a "${4:-someone}" --arg t "${5:-User}" --arg r "${6:-fix/x}" \
     '[{number: ($n - 1), merged_at: null},
-      {number: $n, merged_at: "2026-11-23T09:00:00Z", merge_commit_sha: $m,
+      {number: $n, merged_at: "2026-11-23T09:00:00Z", merge_commit_sha: $m, base: {ref: "main"},
        head: {sha: $h, ref: $r, repo: {full_name: "made-up/repo"}}, user: {login: $a, type: $t}}]'
 }
 merged 42 "$P" "$HP" >"$fx/pulls"
@@ -458,6 +465,20 @@ comments_on() {
     jq -n --arg b "$b" --argjson i "$((n * 100 + i))" '{id: $i, created_at: "2026-11-23T10:\(10 + ($i % 100)):00Z", body: $b}'
   done | jq -s . >"$fx/comments-$n"
 }
+# comments_on_by <issue> <association> <body> [<association> <body>]...: the
+# same, each with GitHub's author_association.
+comments_on_by() {
+  local n=$1 i=0
+  shift
+  while [ $# -ge 2 ]; do
+    i=$((i + 1))
+    jq -n --arg a "$1" --arg b "$2" --argjson i "$((n * 100 + i))" --argjson k "$i" '
+      def two: tostring | if length < 2 then "0" + . else . end;
+      {id: $i, created_at: "2026-11-23T11:\($k / 60 | floor | two):\($k % 60 | two)Z",
+       author_association: $a, body: $b}'
+    shift 2
+  done | jq -s . >"$fx/comments-$n"
+}
 # sec: facts, then decide's one line.
 sec() {
   "$SCRIPT" facts 0.150.0 "$P" >"$tmp/facts.json" 2>/dev/null
@@ -538,6 +559,33 @@ AAAA
 -->"
 sec
 check 'a newer junk CHECKED does not hide a valid one' SHIP "$out"
+# However many comments repeat the first line: OWNER, MEMBER and COLLABORATOR
+# comments first, then the rest, newest first, within a byte budget.
+junk="<!-- $(checked_text 42 "$P")
+-----BEGIN SSH SIGNATURE-----
+AAAA
+-----END SSH SIGNATURE-----
+-->"
+pairs=(MEMBER "$good")
+for _ in $(seq 25); do pairs+=(NONE "$junk"); done
+comments_on_by 42 "${pairs[@]}"
+sec
+check '25 newer junk CHECKED copies from anyone do not hide a MEMBER'"'"'s valid one' SHIP "$out"
+pairs[0]=NONE
+comments_on_by 42 "${pairs[@]}"
+sec
+check 'a valid CHECKED from anyone, older than 25 junk copies, is still found' SHIP "$out"
+big="$junk
+$(printf '%15000s' '')"
+pairs=(NONE "$good")
+for _ in $(seq 18); do pairs+=(NONE "$big"); done
+comments_on_by 42 "${pairs[@]}"
+sec
+check 'junk past the byte budget: the valid CHECKED beyond it is not tried' "REFUSE the Security conditions on #42 $unchecked" "$out"
+pairs[0]=OWNER
+comments_on_by 42 "${pairs[@]}"
+sec
+check '... but from an OWNER it is tried first' SHIP "$out"
 
 sec_reset
 { st security-verdict success; st security-conditions success; } | jq -s . >"$fx/statuses-$HW"
@@ -643,6 +691,129 @@ check 'a short range read refuses' 'REFUSE unreadable: Security: merges since th
 mv "$fx/compare-sec.ok" "$fx/compare-sec"
 sec_reset
 sec
+# --- the previous release's tag on its own release branch ---
+sec_reset
+sec
+check 'the previous tag sits off main: its compare to P says diverged' diverged "$(jq -r .status "$fx/compare-sec")"
+check '... the range is still every merge from where it meets main to P' "$P $W" "$(jq -r '[.security.merges[].sha] | join(" ")' "$tmp/facts.json")"
+check '... and with clean merges ships' SHIP "$out"
+
+# --- cherry-picks on the release branch after P (Release Publish passes the tip) ---
+# rel <commit json>...: P..T on the release branch, oldest first, then the release commit T.
+rel() {
+  jq -nc --arg t "$T" '[inputs] + [{sha: $t, commit: {message: "chore(release): v0.150.0\n\nversion files"}}]
+    | {status: "ahead", ahead_by: length, behind_by: 0, commits: .}' < <(printf '%s\n' "$@") >"$fx/compare-rel"
+}
+# pick <sha> <message>: one commit on the release branch.
+pick() { jq -nc --arg s "$1" --arg m "$2" '{sha: $s, commit: {message: $m}}'; }
+picked="fix(m): a later fix (#47)
+
+(cherry picked from commit $M)"
+# sect: facts with the release-branch tip, then decide's one line.
+sect() {
+  "$SCRIPT" facts 0.150.0 "$P" "$T" >"$tmp/facts.json" 2>/dev/null
+  out=$("$SCRIPT" decide "$tmp/facts.json" 2>/dev/null)
+}
+pick_reset() {
+  sec_reset
+  merged 47 "$M" "$HM" >"$fx/pulls-$M"
+  st security-verdict success | jq -s . >"$fx/statuses-$HM"
+  echo '[]' >"$fx/statuses-$M"
+  echo '[]' >"$fx/comments-47"
+  rel "$(pick "$K" "$picked")"
+}
+k12=${K:0:12}
+
+pick_reset
+: >"$GH_LOG"
+sec
+check 'no tip (the cut): unchanged, ships' SHIP "$out"
+check '... no tip and no picks in the facts' '[null,null]' "$(jq -c '[.security.tip, .security.picks]' "$tmp/facts.json")"
+check '... and the release branch is not read' no "$(grep -qF "compare/$P...$T" "$GH_LOG" && echo yes || echo no)"
+rel
+sect
+check 'a tip holding only the release commit ships' SHIP "$out"
+check '... with no picks' '[]' "$(jq -c .security.picks "$tmp/facts.json")"
+rel "$(pick "$K" "$picked")"
+: >"$GH_LOG"
+sect
+check 'a pick whose source PR has a verdict and no conditions ships' SHIP "$out"
+check '... the facts tie the pick to its source and PR' "$K $M 47" "$(jq -r '.security.picks[0] | "\(.pick) \(.sha) \(.pr)"' "$tmp/facts.json")"
+check '... read from the release branch after P' yes "$(grep -qF "compare/$P...$T" "$GH_LOG" && echo yes || echo no)"
+echo '[]' >"$fx/statuses-$HM"
+sect
+check 'a pick whose source PR has no review refuses' "REFUSE Security has not reviewed #47 (picked as $k12) $unreviewed" "$out"
+comments_on 47 "$(marker dorkos-security-review "$(review_text 47 "$HM")")"
+sect
+check '... a verified signed review at its merged head ships' SHIP "$out"
+
+pick_reset
+{ st security-verdict success; st security-conditions success; } | jq -s . >"$fx/statuses-$HM"
+sect
+check 'a pick whose source carried conditions, with no CHECKED, refuses' "REFUSE the Security conditions on #47 (picked as $k12) $unchecked" "$out"
+comments_on 47 "$(marker dorkos-security-checked "$(checked_text 47 "$K")")"
+sect
+check '... a CHECKED for the pick, not the source squash, refuses' "REFUSE the Security conditions on #47 (picked as $k12) $unchecked" "$out"
+comments_on 47 "$(marker dorkos-security-checked "$(checked_text 47 "$M")")"
+sect
+check '... a valid CHECKED for the source squash on main ships' SHIP "$out"
+pick_reset
+st security-conditions pending | jq -s . >"$fx/statuses-$M"
+sect
+check 'conditions posted on the source squash count' "REFUSE the Security conditions on #47 (picked as $k12) $unchecked" "$out"
+
+nosource="REFUSE release-branch commit $k12 after P is neither the release commit nor a cherry-pick with exactly one (cherry picked from commit <sha>) line, so the Security review of it cannot be checked; a Security RELEASE-OK for v0.150.0 at P $p12 overrides"
+pick_reset
+rel "$(pick "$K" "fix(m): a later fix (#47)")"
+sect
+check 'a commit with no source line refuses' "$nosource" "$out"
+rel "$(pick "$K" "$picked
+(cherry picked from commit $W)")"
+sect
+check 'a commit naming two sources refuses' "$nosource" "$out"
+rel "$(pick "$K" "fix(m): (cherry picked from commit $M)")"
+sect
+check 'a source named mid-line is no source line' "$nosource" "$out"
+rel "$(pick "$K" "chore(release): v0.151.0")"
+sect
+check 'a release commit for another version is not skipped' "$nosource" "$out"
+rel "$(pick "$K" "$picked")"
+rm "$fx/pulls-$M"
+sect
+check 'a source with no merged PR refuses' "REFUSE cherry-pick $k12 names source ${M:0:12}, which is no merged pull request's squash on main, so the Security review of it cannot be checked; a Security RELEASE-OK for v0.150.0 at P $p12 overrides" "$out"
+merged 47 "$M" "$HM" | jq -c '.[1].base.ref = "release/v0.149.0"' >"$fx/pulls-$M"
+sect
+check 'a source merged into another branch is no source on main' "REFUSE cherry-pick $k12 names source ${M:0:12}, which is no merged pull request's squash on main, so the Security review of it cannot be checked; a Security RELEASE-OK for v0.150.0 at P $p12 overrides" "$out"
+
+pick_reset
+jq -c '.status = "diverged" | .behind_by = 1' "$fx/compare-rel" >"$fx/compare-rel.x" && mv "$fx/compare-rel.x" "$fx/compare-rel"
+sect
+check 'a tip that is not ahead of P refuses' 'REFUSE unreadable: Security: the release branch after P' "$out"
+rm "$fx/compare-rel"
+sect
+check 'an unreadable release branch refuses' 'REFUSE unreadable: Security: the release branch after P' "$out"
+pick_reset
+rm "$fx/statuses-$HM"
+sect
+check "an unreadable pick source's statuses refuse" 'REFUSE unreadable: Security: #47 statuses' "$out"
+
+pick_reset
+echo '[]' >"$fx/statuses-$HM"
+echo '[{"number":5}]' >"$fx/release-ok-issues"
+comments_on 5 "$(marker dorkos-security-release-ok "$(ok_text 0.150.0 "$X")")"
+sect
+check 'a RELEASE-OK naming another P does not cover a failing pick' "REFUSE Security has not reviewed #47 (picked as $k12) $unreviewed" "$out"
+comments_on 5 "$(marker dorkos-security-release-ok "$(ok_text 0.150.0 "$P")")"
+sect
+check 'a RELEASE-OK naming this P covers a failing pick' SHIP "$out"
+pick_reset
+rel "$(pick "$K" "$picked")" "$(pick "$X" "no source")"
+MAX_SECURITY_MERGES=2 "$SCRIPT" facts 0.150.0 "$P" "$T" >"$tmp/facts.json" 2>/dev/null
+check 'picks count toward the most the gate reads' \
+  "REFUSE the range since v0.149.0 holds 4 merges, more than the gate reads; a Security RELEASE-OK for v0.150.0 at P $p12 covers it" \
+  "$("$SCRIPT" decide "$tmp/facts.json" 2>/dev/null)"
+sec_reset
+
 check 'restored fixtures ship again' SHIP "$out"
 check 'rule 4 makes no write call' no "$(grep -qE -- '--method|-X |-f |--field|--input' "$GH_LOG" && echo yes || echo no)"
 check 'rule 4 reads name github.com' 0 "$(grep -cv -- '--hostname github.com ' "$GH_LOG" | tr -d ' ')"
@@ -656,6 +827,10 @@ check 'a bad version is a usage error' 2 "$?"
 check 'a short P is a usage error' 2 "$?"
 "$SCRIPT" facts 0.150.0 >/dev/null 2>&1
 check 'a missing P is a usage error' 2 "$?"
+"$SCRIPT" facts 0.150.0 "$P" abc >/dev/null 2>&1
+check 'a short tip is a usage error' 2 "$?"
+"$SCRIPT" facts 0.150.0 "$P" "$T" extra >/dev/null 2>&1
+check 'a fifth argument is a usage error' 2 "$?"
 "$SCRIPT" decide >/dev/null 2>&1
 check 'decide with no file is a usage error' 2 "$?"
 "$SCRIPT" ship 0.150.0 "$P" >/dev/null 2>&1
