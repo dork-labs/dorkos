@@ -311,6 +311,9 @@ gates:
   - id: wf.required-workflows-on-label.rerun
     source: .github/workflows/required-workflows-on-label.yml
     purpose: Never gates a merge. Owned by ci-steward. When hold, requeue-ok or security-reviewed is added or removed, re-runs the latest completed run of each required workflow (org ruleset 28474099's fixed ids) on the pull request's head, since the ruleset's copies do not run on label events.
+  - id: wf.required-workflows-on-label-pr.rerun
+    source: .github/workflows/required-workflows-on-label-pr.yml
+    purpose: Never gates a merge. Owned by ci-steward. Fallback twin of wf.required-workflows-on-label.rerun on pull_request (ledger 261206-020000), while every pull_request_target workflow ends in startup_failure; same labels, same fixed ids, same re-run. Removed once the original starts again.
   - id: wf.security-verdict.security-verdict
     source: .github/workflows/security-verdict.yml
     purpose: After each Claude review run, posts a security-verdict commit status that is success only when the review's Security lens posted a pass for that exact head (DOR-5099), then re-runs that head's finished, unpassed pr-gates runs after a pass (DOR-5119).
