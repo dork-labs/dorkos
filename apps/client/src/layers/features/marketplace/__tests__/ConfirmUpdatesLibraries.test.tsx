@@ -163,7 +163,11 @@ describe('ConfirmUpdatesDialog: npm libraries', () => {
     expect(within(items[1]!).getByText('zod').tagName).toBe('CODE');
     expect(within(items[1]!).getByText('^4.1.0').tagName).toBe('CODE');
     expect(items[1]).toHaveTextContent('Changed');
-    expect(items[1]).toHaveTextContent('^4.0.0');
+    expect(items[1]).toHaveTextContent('Currently: ^4.0.0');
+    // The intro names the package and the version it updates to.
+    expect(
+      screen.getByText('Alpha v2.0.0 downloads these 2 npm libraries and what they depend on:')
+    ).toBeInTheDocument();
   });
 
   it('shows a library name with its hidden characters revealed and its length capped', () => {
@@ -194,5 +198,25 @@ describe('ConfirmUpdatesDialog: npm libraries', () => {
     expect(summarizeUpdateDisclosures([stale([ZOD_OLD], [ZOD_OLD])], CLEAN)).toBe(
       'The new version runs nothing on its own'
     );
+  });
+
+  it('gives the old state on a flip, and counts unchanged libraries in the fold', () => {
+    render(
+      <ConfirmUpdatesDialog
+        stale={[
+          stale(
+            [{ name: 'fsevents', range: '^2.3.0', optional: true }, ZOD_OLD],
+            [{ name: 'fsevents', range: '^2.3.0' }, ZOD_OLD]
+          ),
+        ]}
+        onCancel={vi.fn()}
+        onConfirm={vi.fn()}
+        integrityByPath={CLEAN}
+      />
+    );
+
+    const list = screen.getByRole('list', { name: 'npm libraries the new version downloads' });
+    expect(list).toHaveTextContent('Currently: ^2.3.0, required');
+    expect(within(list).getByText('1 unchanged library')).toBeInTheDocument();
   });
 });

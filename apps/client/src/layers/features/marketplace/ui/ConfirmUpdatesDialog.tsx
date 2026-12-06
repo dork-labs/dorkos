@@ -160,7 +160,7 @@ function LibraryItem({ line }: { line: LibraryLine }) {
         </span>
         {line.was && (
           <p className="text-muted-foreground mt-0.5 text-xs">
-            Installed now: <Value text={line.was.range} />
+            Currently: <Value text={line.was.range} />
             {flipped && (line.was.optional ? ', optional' : ', required')}
           </p>
         )}
@@ -176,6 +176,8 @@ interface UpdateLibrariesProps {
   check: InstallationUpdateCheck;
   /** Its integrity, which decides whether the installed list can be compared with. */
   integrity?: InstallIntegrity;
+  /** The package and the version it updates to, as the intro names them (`Flow v1.2.0`). */
+  packageLabel: string;
 }
 
 /**
@@ -186,7 +188,7 @@ interface UpdateLibrariesProps {
  * a crafted name cannot pass for a range, with every hidden character shown as
  * a chip (DOR-5075).
  */
-function UpdateLibraries({ check, integrity }: UpdateLibrariesProps) {
+function UpdateLibraries({ check, integrity, packageLabel }: UpdateLibrariesProps) {
   const lines = libraryLinesOf(check, integrity);
   if (lines.length === 0) return null;
   const lead = lines.filter((line) => line.change !== 'unchanged');
@@ -195,8 +197,8 @@ function UpdateLibraries({ check, integrity }: UpdateLibrariesProps) {
     <div className="space-y-1.5">
       <p className="text-muted-foreground text-xs">
         {lines.length === 1
-          ? 'It downloads this npm library and what it depends on:'
-          : `It downloads these ${lines.length} npm libraries and what they depend on:`}
+          ? `${packageLabel} downloads this npm library and what it depends on:`
+          : `${packageLabel} downloads these ${lines.length} npm libraries and what they depend on:`}
       </p>
       <div role="list" aria-label="npm libraries the new version downloads" className="space-y-2">
         {lead.map((line, index) => (
@@ -208,7 +210,7 @@ function UpdateLibraries({ check, integrity }: UpdateLibrariesProps) {
           <details className="group/libraries" role="listitem">
             <summary className="text-muted-foreground hover:text-foreground focus-ring inline-flex cursor-pointer list-none items-center gap-1 rounded-sm text-xs select-none [&::-webkit-details-marker]:hidden">
               <ChevronRight className="size-(--size-icon-xs) shrink-0 transition-transform duration-200 group-open/libraries:rotate-90" />
-              {unchanged.length} unchanged
+              {unchanged.length} unchanged {unchanged.length === 1 ? 'library' : 'libraries'}
             </summary>
             <div className="mt-2 space-y-2">
               {unchanged.map((line, index) => (
@@ -339,7 +341,11 @@ function StaleItem({ integrity, ...item }: StaleInstallation & { integrity?: Ins
           </p>
         ))}
       <Disclosure {...item} />
-      <UpdateLibraries check={check} integrity={integrity} />
+      <UpdateLibraries
+        check={check}
+        integrity={integrity}
+        packageLabel={`${humanizePackageName(installation.name)} ${to}`}
+      />
     </li>
   );
 }

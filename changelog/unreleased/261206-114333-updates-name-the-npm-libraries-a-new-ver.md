@@ -2,6 +2,8 @@
 covers:
   - 'fix(marketplace): updates name the npm libraries a new version adds, and a new library opens the confirm step (DOR-2393)'
   - 'fix(marketplace): library disclosure on updates covers what npm fetches and trusts only a vouched installed list (DOR-2393)'
+  - 'fix(marketplace): library lines name the version, and the update confirm names the package (DOR-2393)'
+  - 'fix(marketplace): library lines name the version, and the update confirm names the package (DOR-2393)'
 ---
 
 ### Fixed

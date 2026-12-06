@@ -19,8 +19,8 @@ import type { MarketplaceRisk } from '@dorkos/shared/approval-schemas';
 import {
   compareNpmLibraries,
   describeNpmLibrary,
-  describeNpmLibraryWas,
   describeUpdateLibraryLines,
+  type NpmLibraryWas,
   type PreviewNpmDependency,
 } from '@dorkos/shared/marketplace-schemas';
 
@@ -49,16 +49,18 @@ export function describeUpdateLibraries(
   return describeUpdateLibraryLines(next, installed).map((line) => `  ${line}`);
 }
 
-/** The summary card's row for one library. */
+/**
+ * The summary card's row for one library, worded as the card's full text
+ * words it, what it was included.
+ */
 export const libraryRow = (
   library: PreviewNpmDependency,
   change: MarketplaceRisk['change'],
-  was?: { range: string; optional: boolean }
+  was?: NpmLibraryWas
 ): MarketplaceRisk => ({
   kind: 'dependency',
   change,
-  text: `Downloads the npm library ${describeNpmLibrary(library)}`,
-  ...(was !== undefined && { was: describeNpmLibraryWas(library, was.range, was.optional) }),
+  text: `Downloads the npm library ${describeNpmLibrary(library, was)}`,
 });
 
 /**
@@ -79,7 +81,7 @@ export function updateLibraryRows(
     rows: [
       ...added.map((library) => libraryRow(library, 'new')),
       ...changed.map(({ library, was, wasOptional }) =>
-        libraryRow(library, 'broader', { range: was, optional: wasOptional })
+        libraryRow(library, 'broader', { was, wasOptional })
       ),
     ],
     unchangedCount: unchanged.length,

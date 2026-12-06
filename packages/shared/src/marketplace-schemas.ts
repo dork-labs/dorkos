@@ -681,38 +681,30 @@ export function compareNpmLibraries(
 const quotedLibraryText = (value: string, max: number): string =>
   revealHiddenCharacters(JSON.stringify(capLibraryText(value, max)));
 
-/**
- * `"zod" "^4.3.6"`, plus ` (optional)` for an optional library: one library as
- * every text surface writes it (the approval cards and the CLI).
- *
- * @param library - The library, as its package declares it.
- */
-export function describeNpmLibrary(library: PreviewNpmDependency): string {
-  return (
-    `${quotedLibraryText(library.name, NPM_LIBRARY_NAME_SHOWN_MAX)} ` +
-    `${quotedLibraryText(library.range, NPM_LIBRARY_RANGE_SHOWN_MAX)}` +
-    (library.optional ? ' (optional)' : '')
-  );
+/** How a library changed, for {@link describeNpmLibrary}. */
+export interface NpmLibraryWas {
+  /** The installed spec. */
+  was: string;
+  /** Whether the installed copy declared it optional. */
+  wasOptional: boolean;
 }
 
 /**
- * What a changed library was, as text: its installed spec, and which way it
- * flipped when it moved between required and optional.
+ * `"zod" (version "^4.3.6")`: one library as every text surface writes it
+ * (the approval cards and the CLI). The parentheses name the version and,
+ * where they apply, `optional`, what it was (`was "^4.0.0"`), and a flip
+ * between required and optional (`now optional` / `now required`).
  *
- * @param library - The library as the new version declares it.
- * @param was - The installed spec.
- * @param wasOptional - Whether the installed copy declared it optional.
+ * @param library - The library, as its package declares it.
+ * @param change - For a changed library: what the installed copy declared.
  */
-export function describeNpmLibraryWas(
-  library: PreviewNpmDependency,
-  was: string,
-  wasOptional: boolean
-): string {
-  const flipped = wasOptional !== Boolean(library.optional);
-  return (
-    quotedLibraryText(was, NPM_LIBRARY_RANGE_SHOWN_MAX) +
-    (flipped ? (wasOptional ? ', optional' : ', required') : '')
-  );
+export function describeNpmLibrary(library: PreviewNpmDependency, change?: NpmLibraryWas): string {
+  const flipped = change !== undefined && change.wasOptional !== Boolean(library.optional);
+  const parts = [`version ${quotedLibraryText(library.range, NPM_LIBRARY_RANGE_SHOWN_MAX)}`];
+  if (library.optional && !flipped) parts.push('optional');
+  if (change) parts.push(`was ${quotedLibraryText(change.was, NPM_LIBRARY_RANGE_SHOWN_MAX)}`);
+  if (flipped) parts.push(library.optional ? 'now optional' : 'now required');
+  return `${quotedLibraryText(library.name, NPM_LIBRARY_NAME_SHOWN_MAX)} (${parts.join(', ')})`;
 }
 
 /**
@@ -744,7 +736,7 @@ export function describeUpdateLibraryLines(
     ...added.map((library) => `downloads the new npm library ${describeNpmLibrary(library)}`),
     ...changed.map(
       ({ library, was, wasOptional }) =>
-        `downloads the npm library ${describeNpmLibrary(library)} (was ${describeNpmLibraryWas(library, was, wasOptional)})`
+        `downloads the npm library ${describeNpmLibrary(library, { was, wasOptional })}`
     ),
     ...(unchanged.length > 0 ? [describeUnchangedLibraries(unchanged.length)] : []),
   ];

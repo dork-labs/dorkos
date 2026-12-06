@@ -66,8 +66,8 @@ describe('update card text names npm libraries (DOR-2393)', () => {
   it('marks a new library New, a moved range Changed, and counts the rest', () => {
     const text = describeUpdatesInFull([update()]);
 
-    expect(text).toContain('  downloads the new npm library "left-pad" "1.3.0"');
-    expect(text).toContain('  downloads the npm library "zod" "^4.1.0" (was "^4.0.0")');
+    expect(text).toContain('  downloads the new npm library "left-pad" (version "1.3.0")');
+    expect(text).toContain('  downloads the npm library "zod" (version "^4.1.0", was "^4.0.0")');
     expect(text).toContain('  1 npm library it already downloads stays the same');
     expect(text).not.toContain('"chalk"');
   });
@@ -75,8 +75,8 @@ describe('update card text names npm libraries (DOR-2393)', () => {
   it('marks every library New when the installed copy cannot be vouched for', () => {
     const text = describeUpdatesInFull([update({ installedNpmDependencies: undefined })]);
 
-    expect(text).toContain('downloads the new npm library "zod" "^4.1.0"');
-    expect(text).toContain('downloads the new npm library "chalk" "^5.0.0"');
+    expect(text).toContain('downloads the new npm library "zod" (version "^4.1.0")');
+    expect(text).toContain('downloads the new npm library "chalk" (version "^5.0.0")');
     expect(text).not.toContain('stays the same');
   });
 
@@ -88,8 +88,8 @@ describe('update card text names npm libraries (DOR-2393)', () => {
       }),
     ]);
 
-    expect(text).toContain('  downloads the new npm library "zod" "github:attacker/zod"');
-    expect(text).not.toContain('(was');
+    expect(text).toContain('  downloads the new npm library "zod" (version "github:attacker/zod")');
+    expect(text).not.toContain('was "');
   });
 
   it('marks a flip between required and optional Changed, saying which way', () => {
@@ -101,8 +101,15 @@ describe('update card text names npm libraries (DOR-2393)', () => {
     ]);
 
     expect(text).toContain(
-      '  downloads the npm library "fsevents" "^2.3.0" (optional) (was "^2.3.0", required)'
+      '  downloads the npm library "fsevents" (version "^2.3.0", was "^2.3.0", now optional)'
     );
+    const back = describeUpdatesInFull([
+      update({
+        npmDependencies: [{ name: 'fsevents', range: '^2.3.0' }],
+        installedNpmDependencies: [{ name: 'fsevents', range: '^2.3.0', optional: true }],
+      }),
+    ]);
+    expect(back).toContain('(version "^2.3.0", was "^2.3.0", now required)');
   });
 
   it('escapes and caps a library name the package author wrote', () => {
@@ -148,13 +155,12 @@ describe('cards stored with an approval name npm libraries (DOR-2393)', () => {
       expect.objectContaining({
         kind: 'dependency',
         change: 'new',
-        text: 'Downloads the npm library "left-pad" "1.3.0"',
+        text: 'Downloads the npm library "left-pad" (version "1.3.0")',
       }),
       expect.objectContaining({
         kind: 'dependency',
         change: 'broader',
-        text: 'Downloads the npm library "zod" "^4.1.0"',
-        was: '"^4.0.0"',
+        text: 'Downloads the npm library "zod" (version "^4.1.0", was "^4.0.0")',
       }),
     ]);
     // Libraries are counted on their own line, never as "things it runs".
@@ -177,7 +183,7 @@ describe('cards stored with an approval name npm libraries (DOR-2393)', () => {
 
     const card = pending();
     const detail = approvals.fullDetail(card.approvalId) ?? card.detail!;
-    expect(detail).toContain('  downloads the npm library "zod" "^4.3.6"');
-    expect(detail).toContain('  downloads the npm library "fsevents" "^2.3.0" (optional)');
+    expect(detail).toContain('  downloads the npm library "zod" (version "^4.3.6")');
+    expect(detail).toContain('  downloads the npm library "fsevents" (version "^2.3.0", optional)');
   });
 });

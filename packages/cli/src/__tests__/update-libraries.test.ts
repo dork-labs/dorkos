@@ -79,16 +79,16 @@ describe('dorkos update --apply: npm libraries (DOR-2393)', () => {
       ],
     });
 
-    expect(out).toContain('    downloads the new npm library "left-pad" "1.3.0"');
-    expect(out).toContain('    downloads the npm library "zod" "^4.1.0" (was "^4.0.0")');
+    expect(out).toContain('    downloads the new npm library "left-pad" (version "1.3.0")');
+    expect(out).toContain('    downloads the npm library "zod" (version "^4.1.0", was "^4.0.0")');
     expect(out).toContain('    1 npm library it already downloads stays the same');
   });
 
   it('marks every library New when the server sent no installed list', async () => {
     const out = await printed({ checks: [check()] });
 
-    expect(out).toContain('downloads the new npm library "zod" "^4.1.0"');
-    expect(out).toContain('downloads the new npm library "chalk" "^5.0.0"');
+    expect(out).toContain('downloads the new npm library "zod" (version "^4.1.0")');
+    expect(out).toContain('downloads the new npm library "chalk" (version "^5.0.0")');
     expect(out).not.toContain('stays the same');
   });
 });
