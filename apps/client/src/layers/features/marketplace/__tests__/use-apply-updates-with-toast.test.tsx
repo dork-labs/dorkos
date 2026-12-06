@@ -223,6 +223,33 @@ describe('useApplyUpdatesWithToast', () => {
     });
   });
 
+  // Purpose (DOR-2395): an update whose libraries npm's audit found known
+  // problems in lands in the warning style, not a plain success.
+  it('shows an update with known library problems as a warning', async () => {
+    const said =
+      'npm lists known security problems in 1 of this package\'s libraries (1 high). Most serious: bad-lib (high: "Bad thing"). The package is installed. To see each problem and whether a fix exists, run `npm audit --omit=dev` in /data/plugins/reviewer.';
+    await runApply([ALPHA], {
+      result: {
+        checks: [
+          {
+            ...ALPHA,
+            applied: {
+              version: '1.3.0',
+              packageName: ALPHA.packageName,
+              warnings: [said],
+            } as InstallResult,
+          },
+        ],
+      },
+    });
+
+    expect(toastMock.warning).toHaveBeenCalledWith('Updated Reviewer on Alpha to v1.3.0', {
+      id: 'toast-id',
+      description: said,
+    });
+    expect(toastMock.success).not.toHaveBeenCalled();
+  });
+
   // Purpose (DOR-2322): several updates collapse to a count, so the toast
   // points at the rows when any of them kept files it could not sort.
   it('points at the rows when one of several kept files it could not sort', async () => {

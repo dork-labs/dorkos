@@ -35,6 +35,7 @@ vi.mock('@tanstack/react-router', async (importActual) => {
 const mockLoading = vi.fn(() => 'toast-id-abc');
 const mockSuccess = vi.fn();
 const mockError = vi.fn();
+const mockWarning = vi.fn();
 const mockDismiss = vi.fn();
 
 vi.mock('sonner', () => ({
@@ -42,6 +43,7 @@ vi.mock('sonner', () => ({
     loading: (...args: unknown[]) => mockLoading(...(args as Parameters<typeof mockLoading>)),
     success: (...args: unknown[]) => mockSuccess(...(args as Parameters<typeof mockSuccess>)),
     error: (...args: unknown[]) => mockError(...(args as Parameters<typeof mockError>)),
+    warning: (...args: unknown[]) => mockWarning(...(args as Parameters<typeof mockWarning>)),
     dismiss: (...args: unknown[]) => mockDismiss(...(args as Parameters<typeof mockDismiss>)),
   },
 }));
@@ -152,6 +154,30 @@ describe('useInstallWithToast', () => {
 
       const opts = mockSuccess.mock.calls[0][1] as { description?: string };
       expect(opts.description).toContain('npm is not installed');
+    });
+
+    it('shows an install with known library problems as a warning, not a success (DOR-2395)', () => {
+      const finding =
+        'npm lists known security problems in 1 of this package\'s libraries (1 high). Most serious: bad-lib (high: "Bad thing"). The package is installed. To see each problem and whether a fix exists, run `npm audit --omit=dev` in /data/plugins/reviewer.';
+      const { result } = renderHook(() => useInstallWithToast());
+
+      act(() => {
+        result.current.mutate({ name: '@dorkos/code-reviewer' });
+      });
+      const perCall = fakes.mutate.mock.calls[0][1] as { onSuccess: (result: unknown) => void };
+      act(() => {
+        perCall.onSuccess({ success: true, warnings: [finding] });
+      });
+
+      expect(mockSuccess).not.toHaveBeenCalled();
+      expect(mockWarning).toHaveBeenCalledTimes(1);
+      const [message, opts] = mockWarning.mock.calls[0] as [
+        string,
+        { id: string; description?: string },
+      ];
+      expect(message).toMatch(/^Installed /);
+      expect(opts.id).toBe('toast-id-abc');
+      expect(opts.description).toBe(finding);
     });
 
     it('replaces the loading toast with an error toast on failure', () => {

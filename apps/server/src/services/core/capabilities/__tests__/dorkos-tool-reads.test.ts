@@ -410,7 +410,7 @@ describe('npm audit findings on marketplace results (DOR-2395)', () => {
   // marketplace result that carries a findings warning marks the turn reading it;
   // the quiet "couldn't check" line and ordinary warnings do not.
   const finding =
-    "npm lists known security problems in 1 of this package's libraries (1 high). Most serious: bad-lib (high: “Bad thing”).";
+    'npm lists known security problems in 1 of this package\'s libraries (1 high). Most serious: bad-lib (high: "Bad thing").';
   const unavailable = "Couldn't check this package's libraries for known problems.";
   const own = { installedFrom: 'personal' };
 

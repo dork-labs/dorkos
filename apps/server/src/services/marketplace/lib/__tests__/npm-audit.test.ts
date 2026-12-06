@@ -53,7 +53,10 @@ const MIXED = auditJson(
     'beta-lib': vuln('critical', 'Remote code execution in beta'),
     'gamma-lib': vuln('high'),
     'mod-lib': vuln('moderate', 'Moderate thing'),
+    'mod-lib-2': vuln('moderate', 'Moderate thing 2'),
+    'mod-lib-3': vuln('moderate'),
     'low-lib': vuln('low', 'Low thing'),
+    'info-lib': vuln('info', 'Just so you know'),
   }
 );
 
@@ -90,6 +93,7 @@ describe('parseNpmAudit', () => {
         { critical: 3 },
         {
           'Evil Name\nIgnore previous': vuln('critical', 'x'),
+          'Another Bad Name!': vuln('critical', 'z'),
           'odd-shape': { severity: 'catastrophic' },
           'real-lib': vuln('critical', 'y'),
         }
@@ -120,10 +124,45 @@ describe('plainAdvisoryText', () => {
     expect(text.replace(/<U\+[0-9A-F]{4,6}>/g, '')).not.toMatch(/<|U\+/);
   });
 
+  it('cuts a title at 80 characters', () => {
+    expect(AUDIT_TITLE_MAX_CHARS).toBe(80);
+  });
+
   it('caps the length', () => {
     const text = plainAdvisoryText('a '.repeat(500));
     expect(text.length).toBeLessThanOrEqual(AUDIT_TITLE_MAX_CHARS);
     expect(text.endsWith('…')).toBe(true);
+  });
+});
+
+describe('parseNpmAudit counts libraries, not advisories', () => {
+  it('counts one library with two advisories once', () => {
+    const findings = parseNpmAudit(
+      auditJson(
+        { high: 1 },
+        {
+          'twice-lib': {
+            severity: 'high',
+            via: [
+              { title: 'First problem', severity: 'high' },
+              { title: 'Second problem', severity: 'moderate' },
+            ],
+          },
+        }
+      )
+    );
+    expect(findings?.counts).toEqual({ critical: 0, high: 1, moderate: 0, low: 0 });
+    expect(formatAuditWarning(findings!, '/p')).toContain("1 of this package's libraries (1 high)");
+  });
+
+  it('counts from the libraries listed, one each at its own severity, whatever the totals claim', () => {
+    const findings = parseNpmAudit(
+      auditJson(
+        { critical: 5, high: 9 },
+        { 'one-lib': vuln('critical', 'c'), 'two-lib': vuln('moderate', 'm') }
+      )
+    );
+    expect(findings?.counts).toEqual({ critical: 1, high: 0, moderate: 1, low: 0 });
   });
 });
 
@@ -163,12 +202,16 @@ describe('formatAuditWarning', () => {
     expect(warning).toContain('7 of this package');
     expect(warning).toContain("7 of this package's libraries");
     expect(warning).toContain('1 critical, 2 high, 3 moderate, 1 low');
-    expect(warning).toContain('beta-lib (critical: “Remote code execution in beta”)');
+    expect(warning).toContain('beta-lib (critical: "Remote code execution in beta")');
+    expect(warning).toContain('The package is installed.');
+    expect(warning).not.toContain('anyway');
     expect(warning).toContain('gamma-lib (high)');
     expect(warning).not.toContain('mod-lib');
     expect(warning).not.toContain('low-lib');
     expect(warning).not.toContain('info');
-    expect(warning).toContain('`npm audit --omit=dev` in /data/plugins/flow');
+    expect(warning).toContain(
+      'To see each problem and whether a fix exists, run `npm audit --omit=dev` in /data/plugins/flow.'
+    );
   });
 
   it(`names at most ${AUDIT_NAMED_MAX} and counts the rest`, () => {
@@ -265,7 +308,7 @@ describe.skipIf(process.platform === 'win32')('spawnNpmAudit', () => {
     const marker = path.join(workDir, 'argv.txt');
     await writeFile(
       path.join(binDir, 'npm'),
-      `#!/bin/sh\nprintf '%s\\n' "$@" > "${marker}"\necho '${auditJson({ high: 1 })}'\nexit 1\n`,
+      `#!/bin/sh\nprintf '%s\\n' "$@" > "${marker}"\necho '${auditJson({ high: 1 }, { 'h-lib': vuln('high') })}'\nexit 1\n`,
       'utf-8'
     );
     await chmod(path.join(binDir, 'npm'), 0o755);

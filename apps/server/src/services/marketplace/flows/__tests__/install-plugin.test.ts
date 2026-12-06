@@ -493,6 +493,8 @@ describe('PluginInstallFlow', () => {
       const audit = JSON.stringify({
         vulnerabilities: {
           'bad-lib': { severity: 'high', via: [{ title: 'Bad thing', severity: 'high' }] },
+          'meh-lib': { severity: 'low', via: [{ title: 'Meh', severity: 'low' }] },
+          'meh-lib-2': { severity: 'low', via: ['meh-lib'] },
         },
         metadata: { vulnerabilities: { info: 0, low: 2, moderate: 0, high: 1, critical: 0 } },
       });
@@ -514,7 +516,7 @@ describe('PluginInstallFlow', () => {
       expect(result.ok).toBe(true);
       expect(result.warnings).toHaveLength(1);
       expect(result.warnings[0]).toContain('1 high, 2 low');
-      expect(result.warnings[0]).toContain('bad-lib (high: “Bad thing”)');
+      expect(result.warnings[0]).toContain('bad-lib (high: "Bad thing")');
       // The record the installer persists to install-metadata.json.
       expect(result.dependencyWarnings).toEqual(result.warnings);
     });

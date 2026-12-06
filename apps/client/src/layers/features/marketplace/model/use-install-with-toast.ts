@@ -32,6 +32,7 @@ import { useAppStore, useOpenConnections } from '@/layers/shared/model';
 import { useInstallPackage, type InstallPackageArgs } from '@/layers/entities/marketplace';
 import type { InstallResult } from '@dorkos/shared/marketplace-schemas';
 import { adapterBridge } from '../lib/adapter-bridge';
+import { hasAuditFinding } from '../lib/audit-findings';
 
 /**
  * Format an install error for a sonner toast message.
@@ -91,6 +92,18 @@ function successToastOptions(
 }
 
 /**
+ * The toast an install that landed replaces its loading toast with: a success,
+ * or a warning when npm's audit found known problems in its libraries
+ * (DOR-2395), so that note is not shown under a success check mark.
+ *
+ * @param result - The install outcome.
+ * @internal Exported for the dev playground's install-result showcase.
+ */
+export function landedToast(result: InstallResult): typeof toast.success {
+  return hasAuditFinding(result.warnings) ? toast.warning : toast.success;
+}
+
+/**
  * Wraps `useInstallPackage` with automatic sonner toast notifications.
  *
  * Returns the same mutation object as `useInstallPackage` with `mutate` and
@@ -139,7 +152,7 @@ export function useInstallWithToast() {
       const toastId = toast.loading(`Installing ${label}…`);
       baseMutate(args, {
         onSuccess: (result) => {
-          toast.success(
+          landedToast(result)(
             `Installed ${label}`,
             successToastOptions(result, toastId, openConnections)
           );
@@ -158,7 +171,10 @@ export function useInstallWithToast() {
       const toastId = toast.loading(`Installing ${label}…`);
       try {
         const result = await baseMutateAsync(args);
-        toast.success(`Installed ${label}`, successToastOptions(result, toastId, openConnections));
+        landedToast(result)(
+          `Installed ${label}`,
+          successToastOptions(result, toastId, openConnections)
+        );
         return result;
       } catch (err) {
         toast.error(formatInstallError(err, label), { id: toastId });

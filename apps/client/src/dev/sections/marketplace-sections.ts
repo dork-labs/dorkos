@@ -70,6 +70,13 @@ export const MARKETPLACE_SECTIONS: PlaygroundSection[] = [
     keywords: ['installed', 'packages', 'view', 'uninstall', 'update', 'manage', 'outdated'],
   },
   {
+    id: 'library-security-notes',
+    title: 'Library security notes',
+    page: 'marketplace',
+    category: 'Marketplace',
+    keywords: ['npm', 'audit', 'vulnerability', 'security', 'libraries', 'install', 'warning'],
+  },
+  {
     id: 'confirmupdatesdialog',
     title: 'ConfirmUpdatesDialog',
     page: 'marketplace',

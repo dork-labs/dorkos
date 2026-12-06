@@ -18,7 +18,7 @@
  *
  * - Findings: ONE warning on the install or update result, which the installer
  *   also keeps on the installed record (`dependencyWarnings`), counting
- *   problems by severity. Only critical and high findings are named, at most
+ *   vulnerable libraries (not advisories) by severity. Only critical and high findings are named, at most
  *   {@link AUDIT_NAMED_MAX} of them; moderate and low are counted, never
  *   named; `info` is not a problem and is left out.
  * - Nothing found: nothing said.
@@ -73,7 +73,7 @@ export const NPM_AUDIT_OUTPUT_MAX_BYTES = 4 * 1024 * 1024;
 export const AUDIT_NAMED_MAX = 3;
 
 /** The longest advisory title the warning quotes, in characters. */
-export const AUDIT_TITLE_MAX_CHARS = 100;
+export const AUDIT_TITLE_MAX_CHARS = 80;
 
 /**
  * Said when the audit could not answer. Carries no outside text, and is said on
@@ -239,18 +239,29 @@ export function parseNpmAudit(stdout: string): AuditFindings | null {
   if (raw && typeof raw === 'object' && 'error' in raw) return null;
   const parsed = AuditDocumentSchema.safeParse(raw);
   if (!parsed.success) return null;
+  // Libraries, not advisories: one per entry of the `vulnerabilities` map, at
+  // that library's own severity, however many advisories it has. npm's
+  // `metadata.vulnerabilities` counts the same way, but the map is what is
+  // read here, so the counts and the names come from one place. Only a
+  // document with no map at all falls back to the totals.
   const totals = parsed.data.metadata.vulnerabilities;
-  const counts = {
-    critical: totals.critical ?? 0,
-    high: totals.high ?? 0,
-    moderate: totals.moderate ?? 0,
-    low: totals.low ?? 0,
-  };
+  const counts =
+    parsed.data.vulnerabilities === undefined
+      ? {
+          critical: totals.critical ?? 0,
+          high: totals.high ?? 0,
+          moderate: totals.moderate ?? 0,
+          low: totals.low ?? 0,
+        }
+      : { critical: 0, high: 0, moderate: 0, low: 0 };
 
   const named: NamedFinding[] = [];
   for (const [name, value] of Object.entries(parsed.data.vulnerabilities ?? {})) {
     const entry = VulnerabilitySchema.safeParse(value);
-    if (!entry.success || !NAMED.has(entry.data.severity)) continue;
+    if (!entry.success) continue;
+    const severity = entry.data.severity;
+    if (severity !== 'info') counts[severity] += 1;
+    if (!NAMED.has(severity)) continue;
     if (name.length > 214 || !NPM_NAME.test(name)) continue;
     const advisory = (entry.data.via ?? [])
       .map((via) => AdvisorySchema.safeParse(via))
@@ -289,11 +300,11 @@ export function formatAuditWarning(findings: AuditFindings, installPath: string)
     shown.length === 0
       ? ''
       : ` Most serious: ${shown
-          .map((f) => `${f.name} (${f.severity}${f.title ? `: “${f.title}”` : ''})`)
+          .map((f) => `${f.name} (${f.severity}${f.title ? `: "${f.title}"` : ''})`)
           .join(', ')}${more > 0 ? `, and ${more} more` : ''}.`;
   return (
     `${NPM_AUDIT_FINDINGS_PREFIX} ${total} of this package's libraries (${bySeverity}).${named} ` +
-    `DorkOS installed them anyway. Run \`npm audit --omit=dev\` in ${installPath} to see each one and whether a fix exists.`
+    `The package is installed. To see each problem and whether a fix exists, run \`npm audit --omit=dev\` in ${installPath}.`
   );
 }
 

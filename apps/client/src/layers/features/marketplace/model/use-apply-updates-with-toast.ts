@@ -23,6 +23,7 @@ import {
   installationPlace,
   type StaleInstallation,
 } from '../lib/installed-updates';
+import { hasAuditFinding } from '../lib/audit-findings';
 
 /** The toast a finished apply shows. */
 interface ApplyOutcomeToast {
@@ -51,7 +52,8 @@ function describeOne(label: string, check: InstallationUpdateCheck | undefined):
     const version = formatCheckVersion(settled.installedVersion, settled.installedVersionSource);
     const said = check.applied.warnings ?? [];
     return {
-      kind: 'success',
+      // Known problems in its libraries (DOR-2395) are not a plain success.
+      kind: hasAuditFinding(said) ? 'warning' : 'success',
       message: `Updated ${label} to ${version}`,
       ...(said.length > 0 && { description: said.join(' ') }),
     };
