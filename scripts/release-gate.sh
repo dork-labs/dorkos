@@ -52,14 +52,16 @@
 #      a. at its merged head, b. CHECKED for that source sha. A commit with no
 #      such line (and not the release commit) or with more than one refuses.
 #      Security's signed RELEASE-OK for exactly this version and P stands in
-#      for a and b, picks included (namespace dorkos-security-release-ok, signed text
+#      for a and b on the merges in the range only, never for picks: those are
+#      checked whether or not it exists (namespace dorkos-security-release-ok, signed text
 #      `dorkos-security-release-ok v1 repo=<owner/name> version=X.Y.Z p=<P>`),
 #      as a comment on one of the 10 newest issues labelled release-ok, open or
 #      closed. `decide` says on stderr when it was used, and facts.security
 #      records which issue and comment. Every signature verifies against main's
 #      ci/security/allowed_signers, read at the head it compared, as
 #      security@dorkos (ci/security/signoff.sh). A range plus picks longer than
-#      MAX_SECURITY_MERGES (150) is refused unread: RELEASE-OK covers it.
+#      MAX_SECURITY_MERGES (150) is refused unread: RELEASE-OK covers the range,
+#      never the picks.
 #
 # What it does NOT re-check, because proof.ts (job `prove`) and release-cli.ts
 # (job `prepare`) already prove it: the tip equals expected_sha, the branch was
@@ -160,8 +162,13 @@ decide() {
       # Picks on the release branch after P (null at the cut: no tip).
       ($s.picks // []) as $pk
     | ($pk | map(select(.source == null))) as $nosource
-    | ([($s.merges // [])[] | select(.backmerge != true)]
+    # A RELEASE-OK covers the merges since the previous release, never the picks.
+    | (($s.releaseOk | type) == "object") as $ok
+    | ([if $ok then empty else ($s.merges // [])[] | select(.backmerge != true) end]
        + [$pk[] | select(.source != null and .backmerge != true)]) as $m
+    | def overrides($l): if ($l | any(.pick)) then "; a RELEASE-OK never covers cherry-picks after P"
+        else "; a Security RELEASE-OK for v\($f.version) at P \($p[0:12]) overrides" end;
+      .
     | ($m | map(select((.pr // 0) <= 0))) as $nopr
     | ($m | map(select((.pr // 0) > 0 and .verdict != "pass" and .review != "pass"))) as $unreviewed
     | ($m | map(select((.pr // 0) > 0 and .conditions != false and .checked != "pass"))) as $unchecked
@@ -200,30 +207,31 @@ decide() {
         | refuse("required check \($m.c): its other copy on P merge-queue build is \($m.other | map(.conclusion // .status // "pending") | map(select(passing | not)) | first)")
       # 4. Security read every merge since the last release
       elif ($s | type) != "object" then refuse("unreadable: Security release checks")
-      elif ($s.releaseOk | type) == "object" then "SHIP"
+      elif ($s.tooMany // 0) > 0 and $ok then
+        refuse("the release branch after P holds \($s.tooMany) cherry-picks, more than the gate reads; a RELEASE-OK never covers cherry-picks after P")
       elif ($s.tooMany // 0) > 0 then
         refuse("the range since v\($s.previous) holds \($s.tooMany) merges, more than the gate reads; a Security RELEASE-OK for v\($f.version) at P \($p[0:12]) covers it")
-      elif ($s.merges | type) != "array" then refuse("unreadable: Security release checks")
+      elif ($ok | not) and ($s.merges | type) != "array" then refuse("unreadable: Security release checks")
       elif ($s.tip != null and ($s.picks | type) != "array") then refuse("unreadable: Security release checks")
       elif ($nosource | length) > 0 then
-        refuse("release-branch commit \($nosource[0].pick[0:12]) after P is neither the release commit nor a cherry-pick with exactly one (cherry picked from commit <sha>) line, so the Security review of it cannot be checked; a Security RELEASE-OK for v\($f.version) at P \($p[0:12]) overrides")
+        refuse("release-branch commit \($nosource[0].pick[0:12]) after P is neither the release commit nor a cherry-pick with exactly one (cherry picked from commit <sha>) line, so the Security review of it cannot be checked; a RELEASE-OK never covers cherry-picks after P")
       elif ($nopr | length) > 0 then
         if $nopr[0].pick then
-          refuse("cherry-pick \($nopr[0].pick[0:12]) names source \($nopr[0].source[0:12]), which is no merged pull request'"'"'s squash on main, so the Security review of it cannot be checked; a Security RELEASE-OK for v\($f.version) at P \($p[0:12]) overrides")
+          refuse("cherry-pick \($nopr[0].pick[0:12]) names source \($nopr[0].source[0:12]), which is no merged pull request'"'"'s squash on main, so the Security review of it cannot be checked; a RELEASE-OK never covers cherry-picks after P")
         else
           refuse("main commit \($nopr[0].sha[0:12]) since v\($s.previous) has no merged pull request, so the Security review of it cannot be checked")
         end
       elif ($unreviewed | length) > 0 then
-        refuse("Security has not reviewed \($unreviewed | prs) at the merged head (no passing security-verdict and no verified signed review); a Security RELEASE-OK for v\($f.version) at P \($p[0:12]) overrides")
+        refuse("Security has not reviewed \($unreviewed | prs) at the merged head (no passing security-verdict and no verified signed review)\(overrides($unreviewed))")
       elif ($unchecked | length) > 0 then
-        refuse("the Security conditions on \($unchecked | prs) have no verified CHECKED marker for the merge on main; a Security RELEASE-OK for v\($f.version) at P \($p[0:12]) overrides")
+        refuse("the Security conditions on \($unchecked | prs) have no verified CHECKED marker for the merge on main\(overrides($unchecked))")
       else "SHIP"
       end' "$f") || err "could not decide"
   echo "$decision"
   # For the release record: say when Security's override stood in for rule 4.
   [ "$decision" = SHIP ] || return 0
   jq -r 'select((.security.releaseOk | type) == "object") | .security.releaseOk
-    | "release-gate: Security'"'"'s RELEASE-OK (issue #\(.issue), \(.comment)) stood in for the per-merge Security checks"' \
+    | "release-gate: Security'"'"'s RELEASE-OK (issue #\(.issue), \(.comment)) stood in for the per-merge Security checks since the previous release (never for cherry-picks after P)"' \
     "$f" >&2 2>/dev/null || true
 }
 
@@ -312,7 +320,7 @@ merge_facts() {
 # facts, as SEC (JSON). A failed read is named through `mark` and leaves SEC null.
 security_facts() {
   local version=$1 p=$2 hsha=$3 w=$4 tip=${5:-} raw n issue why rc prev base type sha merges line
-  local picks src list
+  local picks src list ok=null
   SEC=null
   # Main's signers, at the head it compared, never a checkout's.
   if ! "$GH" api --hostname github.com "repos/$REPO/contents/ci/security/allowed_signers?ref=$hsha" \
@@ -322,7 +330,8 @@ security_facts() {
   fi
 
   # RELEASE-OK for exactly this version and P, on one of the 10 newest issues
-  # labelled release-ok: then nothing else is read.
+  # labelled release-ok: then the range since the previous release is not
+  # read. It never covers the picks after P, which are read either way.
   if ! raw=$("$GH" api --hostname github.com "repos/$REPO/issues?labels=release-ok&state=all&sort=created&direction=desc&per_page=10" \
     --jq '.[].number') || { [ -n "$raw" ] && grep -qvE '^[0-9]+$' <<<"$raw"; }; then
     mark 'Security RELEASE-OK'
@@ -338,46 +347,49 @@ security_facts() {
       dorkos-security-release-ok "$w/allowed_signers" "$w")
     rc=$?
     if [ "$rc" -eq 0 ]; then
-      SEC=$(jq -cn --argjson issue "$issue" --arg comment "$why" '{releaseOk: {issue: $issue, comment: $comment}, merges: null}')
-      return
+      ok=$(jq -cn --argjson issue "$issue" --arg comment "$why" '{issue: $issue, comment: $comment}')
+      break
     fi
     [ "$rc" -eq 1 ] || { mark 'Security RELEASE-OK'; return; }
   done
 
-  # The previous release: the newest vX.Y.Z tag below this version, at its commit.
-  if ! raw=$("$GH" api --hostname github.com --paginate "repos/$REPO/git/matching-refs/tags/v" --jq '.[].ref') ||
-    ! prev=$(jq -rRs --arg v "$version" '($v | split(".") | map(tonumber)) as $cur
-      | [split("\n")[] | ltrimstr("refs/tags/v")
-         | select(test("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$")) | split(".") | map(tonumber)
-         | select(. < $cur)] | sort | last // empty | map(tostring) | join(".")' <<<"$raw") || [ -z "$prev" ]; then
-    mark 'Security: previous release tag'
-    return
-  fi
-  if ! raw=$("$GH" api --hostname github.com "repos/$REPO/git/ref/tags/v$prev" --jq '"\(.object.type) \(.object.sha)"') ||
-    ! read -r type sha <<<"$raw"; then
-    mark 'Security: previous release tag'
-    return
-  fi
-  if [ "$type" = tag ]; then
-    raw=$("$GH" api --hostname github.com "repos/$REPO/git/tags/$sha" --jq '"\(.object.type) \(.object.sha)"') &&
-      read -r type sha <<<"$raw" || type=''
-  fi
-  if [ "$type" != commit ] || ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
-    mark 'Security: previous release tag'
-    return
-  fi
-  base=$sha
+  merges='[]' prev='' base=''
+  if [ "$ok" = null ]; then
+    # The previous release: the newest vX.Y.Z tag below this version, at its commit.
+    if ! raw=$("$GH" api --hostname github.com --paginate "repos/$REPO/git/matching-refs/tags/v" --jq '.[].ref') ||
+      ! prev=$(jq -rRs --arg v "$version" '($v | split(".") | map(tonumber)) as $cur
+        | [split("\n")[] | ltrimstr("refs/tags/v")
+           | select(test("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$")) | split(".") | map(tonumber)
+           | select(. < $cur)] | sort | last // empty | map(tostring) | join(".")' <<<"$raw") || [ -z "$prev" ]; then
+      mark 'Security: previous release tag'
+      return
+    fi
+    if ! raw=$("$GH" api --hostname github.com "repos/$REPO/git/ref/tags/v$prev" --jq '"\(.object.type) \(.object.sha)"') ||
+      ! read -r type sha <<<"$raw"; then
+      mark 'Security: previous release tag'
+      return
+    fi
+    if [ "$type" = tag ]; then
+      raw=$("$GH" api --hostname github.com "repos/$REPO/git/tags/$sha" --jq '"\(.object.type) \(.object.sha)"') &&
+        read -r type sha <<<"$raw" || type=''
+    fi
+    if [ "$type" != commit ] || ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+      mark 'Security: previous release tag'
+      return
+    fi
+    base=$sha
 
-  # Main's first-parent history from P back to where that release meets it.
-  if ! raw=$("$GH" api --hostname github.com --paginate "repos/$REPO/compare/$base...$p?per_page=100" \
-    --jq '{ahead_by, commits: [.commits[] | {sha, parents: [.parents[].sha], message: .commit.message}]}') ||
-    ! merges=$(jq -cs --arg p "$p" '(map(.commits) | add // []) as $c
-      | if length == 0 or ($c | length) != .[0].ahead_by then error("short") else
-        ($c | map({key: .sha, value: .}) | from_entries) as $by
-        | def back: if $by[.] == null then empty else ., ($by[.].parents[0] // empty | back) end;
-        [$p | back | {sha: ., subject: ($by[.].message | split("\n")[0])}] end' <<<"$raw" 2>/dev/null); then
-    mark 'Security: merges since the previous release'
-    return
+    # Main's first-parent history from P back to where that release meets it.
+    if ! raw=$("$GH" api --hostname github.com --paginate "repos/$REPO/compare/$base...$p?per_page=100" \
+      --jq '{ahead_by, commits: [.commits[] | {sha, parents: [.parents[].sha], message: .commit.message}]}') ||
+      ! merges=$(jq -cs --arg p "$p" '(map(.commits) | add // []) as $c
+        | if length == 0 or ($c | length) != .[0].ahead_by then error("short") else
+          ($c | map({key: .sha, value: .}) | from_entries) as $by
+          | def back: if $by[.] == null then empty else ., ($by[.].parents[0] // empty | back) end;
+          [$p | back | {sha: ., subject: ($by[.].message | split("\n")[0])}] end' <<<"$raw" 2>/dev/null); then
+      mark 'Security: merges since the previous release'
+      return
+    fi
   fi
   # The release branch after P: each commit a pick (its one source on main) or
   # the release commit, which is skipped. Anything else has no source.
@@ -401,8 +413,9 @@ security_facts() {
   fi
   n=$(( $(jq length <<<"$merges") + $(jq length <<<"$picks") ))
   if [ "$n" -gt "$MAX_SECURITY_MERGES" ]; then
-    SEC=$(jq -cn --arg prev "$prev" --arg base "$base" --argjson n "$n" --arg tip "$tip" \
-      '{previous: $prev, base: $base, releaseOk: null, tooMany: $n, merges: null,
+    SEC=$(jq -cn --arg prev "$prev" --arg base "$base" --argjson n "$n" --arg tip "$tip" --argjson ok "$ok" \
+      '{previous: (if $prev == "" then null else $prev end), base: (if $base == "" then null else $base end),
+        releaseOk: $ok, tooMany: $n, merges: null,
         tip: (if $tip == "" then null else $tip end), picks: null}')
     return
   fi
@@ -429,9 +442,10 @@ security_facts() {
       }
     done < <(jq -c '.[]' <<<"$picks")
   fi
-  SEC=$(jq -cn --arg prev "$prev" --arg base "$base" --arg tip "$tip" \
+  SEC=$(jq -cn --arg prev "$prev" --arg base "$base" --arg tip "$tip" --argjson ok "$ok" \
     --slurpfile merges "$list" --slurpfile picks "$w/picks.jsonl" \
-    '{previous: $prev, base: $base, releaseOk: null, tooMany: 0, merges: $merges,
+    '{previous: (if $prev == "" then null else $prev end), base: (if $base == "" then null else $base end),
+      releaseOk: $ok, tooMany: 0, merges: (if $ok == null then $merges else null end),
       tip: (if $tip == "" then null else $tip end), picks: (if $tip == "" then null else $picks end)}') || {
     SEC=null
     mark 'Security: merges since the previous release'

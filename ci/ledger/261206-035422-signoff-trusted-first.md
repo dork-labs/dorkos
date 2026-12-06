@@ -27,8 +27,9 @@ commits merged after P, which rule 4's range (previous release, P] did not cover
 `gate` now passes the proven tip to `scripts/release-gate.sh facts`. Each commit in P..tip that is
 not the release commit must carry exactly one `(cherry picked from commit <sha>)` line, and its
 source, the squash on main of a PR merged into main, gets rule 4's checks: reviewed at its merged
-head, and CHECKED for the source squash when it carried conditions. A RELEASE-OK covers picks only
-because it names that exact P. The cut passes no tip and is unchanged.
+head, and CHECKED for the source squash when it carried conditions. A RELEASE-OK covers only the
+merges since the previous release, never the picks (Security's Should S2 on #5305): they are
+checked whether or not one exists. The cut passes no tip and is unchanged.
 
 Nothing measurable should move: hygiene. Revert if a release or PR is refused because a valid
 marker fell outside the budget, or if the extra tries push the pr-gates or release-gate step's time
