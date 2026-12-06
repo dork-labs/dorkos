@@ -247,8 +247,13 @@ check 'a range too long to read refuses' \
   "REFUSE the range since v0.149.0 holds 200 merges, more than the gate reads; a Security RELEASE-OK for v0.150.0 at P $p12 covers it" "$out"
 d '.security = {releaseOk: {issue: 7, comment: "comment 70"}, merges: null}'
 check 'a RELEASE-OK in the facts ships' SHIP "$("$SCRIPT" decide "$tmp/f.json" 2>/dev/null)"
-check '... and says so on stderr' 'release-gate: Security'"'"'s RELEASE-OK (issue #7, comment 70) stood in for the per-merge Security checks' \
+check '... and says so on stderr' 'release-gate: Security'"'"'s RELEASE-OK (issue #7, comment 70) stood in for the per-merge Security checks since the previous release (never for cherry-picks after P)' \
   "$("$SCRIPT" decide "$tmp/f.json" 2>&1 >/dev/null)"
+d '.security = {releaseOk: {issue: 7, comment: "comment 70"}, merges: null, tip: $h, picks: [{pick: $x, source: $q, pr: 9, verdict: "none", review: "none", conditions: false}]}'
+check 'a RELEASE-OK in the facts does not cover a failing pick' \
+  "REFUSE Security has not reviewed #9 (picked as ${X:0:12}) at the merged head (no passing security-verdict and no verified signed review); a RELEASE-OK never covers cherry-picks after P" "$out"
+d '.security = {releaseOk: {issue: 7, comment: "comment 70"}, merges: null, tip: $h, picks: null}'
+check '... and picks it could not read refuse' 'REFUSE unreadable: Security release checks' "$out"
 d '.security = {releaseOk: {issue: 7, comment: "comment 70"}, merges: null} | .fullRuns.runs = []'
 check 'RELEASE-OK covers rule 4 only' "REFUSE no completed full browser-test.yml run on P $p12 from push/schedule on main" "$out"
 check '... and is not claimed when the gate refuses' '' "$("$SCRIPT" decide "$tmp/f.json" 2>&1 >/dev/null)"
@@ -628,7 +633,7 @@ comments_on 5 "$(marker dorkos-security-release-ok "$(ok_text 0.150.0 "$P")")"
 sec
 check 'a matching RELEASE-OK ships, even with a CHECKED missing' SHIP "$out"
 check '... the facts name where it was' '{"issue":5,"comment":"comment 501"}' "$(jq -c .security.releaseOk "$tmp/facts.json")"
-check '... decide says so' "release-gate: Security's RELEASE-OK (issue #5, comment 501) stood in for the per-merge Security checks" \
+check '... decide says so' "release-gate: Security's RELEASE-OK (issue #5, comment 501) stood in for the per-merge Security checks since the previous release (never for cherry-picks after P)" \
   "$("$SCRIPT" decide "$tmp/facts.json" 2>&1 >/dev/null)"
 check '... and no merge is read' 0 "$(grep -c '/statuses' "$GH_LOG" | tr -d ' ')"
 check 'it reads the 10 newest release-ok issues, open or closed' yes \
@@ -723,6 +728,10 @@ pick_reset() {
   rel "$(pick "$K" "$picked")"
 }
 k12=${K:0:12}
+# A RELEASE-OK never covers a pick, so a pick's refusal offers none.
+nocover="a RELEASE-OK never covers cherry-picks after P"
+unreviewed_pick="at the merged head (no passing security-verdict and no verified signed review); $nocover"
+unchecked_pick="have no verified CHECKED marker for the merge on main; $nocover"
 
 pick_reset
 : >"$GH_LOG"
@@ -742,7 +751,7 @@ check '... the facts tie the pick to its source and PR' "$K $M 47" "$(jq -r '.se
 check '... read from the release branch after P' yes "$(grep -qF "compare/$P...$T" "$GH_LOG" && echo yes || echo no)"
 echo '[]' >"$fx/statuses-$HM"
 sect
-check 'a pick whose source PR has no review refuses' "REFUSE Security has not reviewed #47 (picked as $k12) $unreviewed" "$out"
+check 'a pick whose source PR has no review refuses' "REFUSE Security has not reviewed #47 (picked as $k12) $unreviewed_pick" "$out"
 comments_on 47 "$(marker dorkos-security-review "$(review_text 47 "$HM")")"
 sect
 check '... a verified signed review at its merged head ships' SHIP "$out"
@@ -750,19 +759,19 @@ check '... a verified signed review at its merged head ships' SHIP "$out"
 pick_reset
 { st security-verdict success; st security-conditions success; } | jq -s . >"$fx/statuses-$HM"
 sect
-check 'a pick whose source carried conditions, with no CHECKED, refuses' "REFUSE the Security conditions on #47 (picked as $k12) $unchecked" "$out"
+check 'a pick whose source carried conditions, with no CHECKED, refuses' "REFUSE the Security conditions on #47 (picked as $k12) $unchecked_pick" "$out"
 comments_on 47 "$(marker dorkos-security-checked "$(checked_text 47 "$K")")"
 sect
-check '... a CHECKED for the pick, not the source squash, refuses' "REFUSE the Security conditions on #47 (picked as $k12) $unchecked" "$out"
+check '... a CHECKED for the pick, not the source squash, refuses' "REFUSE the Security conditions on #47 (picked as $k12) $unchecked_pick" "$out"
 comments_on 47 "$(marker dorkos-security-checked "$(checked_text 47 "$M")")"
 sect
 check '... a valid CHECKED for the source squash on main ships' SHIP "$out"
 pick_reset
 st security-conditions pending | jq -s . >"$fx/statuses-$M"
 sect
-check 'conditions posted on the source squash count' "REFUSE the Security conditions on #47 (picked as $k12) $unchecked" "$out"
+check 'conditions posted on the source squash count' "REFUSE the Security conditions on #47 (picked as $k12) $unchecked_pick" "$out"
 
-nosource="REFUSE release-branch commit $k12 after P is neither the release commit nor a cherry-pick with exactly one (cherry picked from commit <sha>) line, so the Security review of it cannot be checked; a Security RELEASE-OK for v0.150.0 at P $p12 overrides"
+nosource="REFUSE release-branch commit $k12 after P is neither the release commit nor a cherry-pick with exactly one (cherry picked from commit <sha>) line, so the Security review of it cannot be checked; $nocover"
 pick_reset
 rel "$(pick "$K" "fix(m): a later fix (#47)")"
 sect
@@ -780,10 +789,10 @@ check 'a release commit for another version is not skipped' "$nosource" "$out"
 rel "$(pick "$K" "$picked")"
 rm "$fx/pulls-$M"
 sect
-check 'a source with no merged PR refuses' "REFUSE cherry-pick $k12 names source ${M:0:12}, which is no merged pull request's squash on main, so the Security review of it cannot be checked; a Security RELEASE-OK for v0.150.0 at P $p12 overrides" "$out"
+check 'a source with no merged PR refuses' "REFUSE cherry-pick $k12 names source ${M:0:12}, which is no merged pull request's squash on main, so the Security review of it cannot be checked; $nocover" "$out"
 merged 47 "$M" "$HM" | jq -c '.[1].base.ref = "release/v0.149.0"' >"$fx/pulls-$M"
 sect
-check 'a source merged into another branch is no source on main' "REFUSE cherry-pick $k12 names source ${M:0:12}, which is no merged pull request's squash on main, so the Security review of it cannot be checked; a Security RELEASE-OK for v0.150.0 at P $p12 overrides" "$out"
+check 'a source merged into another branch is no source on main' "REFUSE cherry-pick $k12 names source ${M:0:12}, which is no merged pull request's squash on main, so the Security review of it cannot be checked; $nocover" "$out"
 
 pick_reset
 jq -c '.status = "diverged" | .behind_by = 1' "$fx/compare-rel" >"$fx/compare-rel.x" && mv "$fx/compare-rel.x" "$fx/compare-rel"
@@ -802,17 +811,48 @@ echo '[]' >"$fx/statuses-$HM"
 echo '[{"number":5}]' >"$fx/release-ok-issues"
 comments_on 5 "$(marker dorkos-security-release-ok "$(ok_text 0.150.0 "$X")")"
 sect
-check 'a RELEASE-OK naming another P does not cover a failing pick' "REFUSE Security has not reviewed #47 (picked as $k12) $unreviewed" "$out"
+check 'a RELEASE-OK naming another P does not cover a failing pick' "REFUSE Security has not reviewed #47 (picked as $k12) $unreviewed_pick" "$out"
 comments_on 5 "$(marker dorkos-security-release-ok "$(ok_text 0.150.0 "$P")")"
+: >"$GH_LOG"
 sect
-check 'a RELEASE-OK naming this P covers a failing pick' SHIP "$out"
+check 'a RELEASE-OK naming this P does not cover a failing pick' "REFUSE Security has not reviewed #47 (picked as $k12) $unreviewed_pick" "$out"
+check '... the picks are read and checked anyway' "$K $M" "$(jq -r '.security.picks[0] | "\(.pick) \(.sha)"' "$tmp/facts.json")"
+check '... the facts still name the RELEASE-OK' '{"issue":5,"comment":"comment 501"}' "$(jq -c .security.releaseOk "$tmp/facts.json")"
+check '... and the range since the previous release is not read' no "$(grep -qF "compare/$R..." "$GH_LOG" && echo yes || echo no)"
+st security-verdict success | jq -s . >"$fx/statuses-$HM"
+echo '[]' >"$fx/statuses-$HP"
+sect
+check 'a RELEASE-OK covers a failing merge in the range, with the picks clean' SHIP "$out"
+check '... and decide says what it stood in for' \
+  "release-gate: Security's RELEASE-OK (issue #5, comment 501) stood in for the per-merge Security checks since the previous release (never for cherry-picks after P)" \
+  "$("$SCRIPT" decide "$tmp/facts.json" 2>&1 >/dev/null)"
+{ st security-verdict success; st security-conditions success; } | jq -s . >"$fx/statuses-$HM"
+sect
+check 'with a RELEASE-OK, a pick whose source carried conditions and has no CHECKED refuses' \
+  "REFUSE the Security conditions on #47 (picked as $k12) $unchecked_pick" "$out"
+comments_on 47 "$(marker dorkos-security-checked "$(checked_text 47 "$M")")"
+sect
+check 'with a RELEASE-OK, a pick with conditions and a valid CHECKED for its source ships' SHIP "$out"
+rel "$(pick "$K" "no source")"
+sect
+check 'with a RELEASE-OK, a commit with no source line still refuses' \
+  "REFUSE release-branch commit $k12 after P is neither the release commit nor a cherry-pick with exactly one (cherry picked from commit <sha>) line, so the Security review of it cannot be checked; $nocover" "$out"
 pick_reset
 rel "$(pick "$K" "$picked")" "$(pick "$X" "no source")"
 MAX_SECURITY_MERGES=2 "$SCRIPT" facts 0.150.0 "$P" "$T" >"$tmp/facts.json" 2>/dev/null
 check 'picks count toward the most the gate reads' \
   "REFUSE the range since v0.149.0 holds 4 merges, more than the gate reads; a Security RELEASE-OK for v0.150.0 at P $p12 covers it" \
   "$("$SCRIPT" decide "$tmp/facts.json" 2>/dev/null)"
+pick_reset
+echo '[{"number":5}]' >"$fx/release-ok-issues"
+comments_on 5 "$(marker dorkos-security-release-ok "$(ok_text 0.150.0 "$P")")"
+rel "$(pick "$K" "$picked")" "$(pick "$X" "$picked")"
+MAX_SECURITY_MERGES=1 "$SCRIPT" facts 0.150.0 "$P" "$T" >"$tmp/facts.json" 2>/dev/null
+check 'with a RELEASE-OK, picks past the most the gate reads still refuse' \
+  "REFUSE the release branch after P holds 2 cherry-picks, more than the gate reads; $nocover" \
+  "$("$SCRIPT" decide "$tmp/facts.json" 2>/dev/null)"
 sec_reset
+sec
 
 check 'restored fixtures ship again' SHIP "$out"
 check 'rule 4 makes no write call' no "$(grep -qE -- '--method|-X |-f |--field|--input' "$GH_LOG" && echo yes || echo no)"
