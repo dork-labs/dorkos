@@ -42,7 +42,6 @@ export async function launchOwnedWindowsServer(
   nativeProtocol = protocol
 ): Promise<LaunchedServer> {
   signal.throwIfAborted();
-  const startup = AbortSignal.any([signal, AbortSignal.timeout(10_000)]);
   const lifetime = new AbortController();
   const binding = {
     scopeId: randomBytes(16).toString('hex'),
@@ -129,7 +128,7 @@ export async function launchOwnedWindowsServer(
   try {
     helperPending = true;
     const helperWork = Promise.resolve().then(() => {
-      startup.throwIfAborted();
+      signal.throwIfAborted();
       return resolveHelper();
     });
     helperSettled = helperWork.then(
@@ -140,11 +139,18 @@ export async function launchOwnedWindowsServer(
         helperPending = false;
       }
     );
-    const helper = await bounded(helperWork, startup);
+    // Preparation has only its enclosing cancellation; native handshake is a later phase.
+    const helper = await bounded(helperWork, signal);
+    signal.throwIfAborted();
+    const deadline = Date.now() + 10_000;
+    const startup = AbortSignal.any([
+      signal,
+      AbortSignal.timeout(Math.max(0, deadline - Date.now())),
+    ]);
     startup.throwIfAborted();
     native = nativeProtocol.launch({
       helper,
-      request: { ...request, deadline: Date.now() + 10_000 },
+      request: { ...request, deadline },
       binding,
     });
     const owned = native;

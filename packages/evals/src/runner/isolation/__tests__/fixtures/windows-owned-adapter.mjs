@@ -336,3 +336,65 @@ test('resolver cancellation retains its home until outstanding preparation is co
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('cold helper preparation does not spend or renew the single native handshake budget', async (context) => {
+  context.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
+  const scheduled = [];
+  const budgets = [];
+  context.mock.method(globalThis.AbortSignal, 'timeout', (milliseconds) => {
+    budgets.push({ milliseconds, at: Date.now() });
+    const controller = new globalThis.AbortController();
+    scheduled.push({ deadline: Date.now() + milliseconds, controller });
+    return controller.signal;
+  });
+  const controller = new globalThis.AbortController();
+  let resolveHelper;
+  let began;
+  const preparing = new Promise((resolve) => {
+    began = resolve;
+  });
+  const f = fixture();
+  let nativeDeadline;
+  const launch = f.protocol.launch;
+  f.protocol.launch = (options) => {
+    nativeDeadline = options.request.deadline;
+    return launch(options);
+  };
+  const work = launchOwnedWindowsServer(
+    request,
+    'http://127.0.0.1:1',
+    () => {
+      began();
+      return new Promise((resolve) => {
+        resolveHelper = resolve;
+      });
+    },
+    controller.signal,
+    f.protocol
+  );
+  void work.catch(() => undefined);
+  let server;
+  try {
+    await preparing;
+    context.mock.timers.tick(11_000);
+    for (const entry of scheduled)
+      if (entry.deadline <= Date.now())
+        entry.controller.abort(new globalThis.DOMException('fixture timeout', 'TimeoutError'));
+    const preparedAt = Date.now();
+    resolveHelper('C:\\approved.exe');
+    server = await work;
+    assert.deepEqual(budgets, [{ milliseconds: 10_000, at: preparedAt }]);
+    assert.equal(nativeDeadline, preparedAt + 10_000);
+    assert.equal(f.stops, 0);
+    assert.ok(f.channels.every((channel) => !channel.signal.aborted));
+  } finally {
+    resolveHelper?.('C:\\approved.exe');
+    if (server) {
+      f.complete();
+      await server.exited;
+      await new Promise((resolve) => setImmediate(resolve));
+      await server.kill();
+    }
+    controller.abort();
+  }
+});
