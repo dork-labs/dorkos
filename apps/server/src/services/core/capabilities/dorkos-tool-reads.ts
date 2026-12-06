@@ -139,6 +139,23 @@ const anyInstalledFromOutsideOrSummarized =
     );
   };
 
+/** Whether any entry under `key` carries a security fix with a marketplace's summary (DOR-3069). */
+const anySecuritySummary =
+  (key: string): ReturnsOutsideText =>
+  (returned) => {
+    const entries = (returned as Record<string, unknown> | null)?.[key];
+    return (
+      Array.isArray(entries) &&
+      entries.some((entry) => {
+        const fixes = (entry as { securityFixes?: unknown }).securityFixes;
+        return (
+          Array.isArray(fixes) &&
+          fixes.some((fix) => typeof (fix as { summary?: unknown }).summary === 'string')
+        );
+      })
+    );
+  };
+
 /** Every DorkOS tool an agent can reach, by capability id or hand-registered tool name. */
 export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // ── Pages and browsers: whatever the page says ─────────────────────────────
@@ -233,6 +250,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // The marketplace's reads on `/api/marketplace/*` (DOR-4978) mark the same way.
   'marketplace.list_installations': anyInstalledFromOutside('packages'),
   'marketplace.read_installed': anyInstalledFromOutside('installations'),
+  // A security fix's summary is the marketplace's words (DOR-3069).
+  'marketplace.list_update_notices': anySecuritySummary('security'),
   // A failed fetch's `reason` can carry git's stderr or a remote's `remote:` lines.
   'marketplace.list_sources': anySourceFetchReason,
   'marketplace.list_marketplaces': anySourceFetchReason,

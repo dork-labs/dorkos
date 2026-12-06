@@ -2389,6 +2389,37 @@ registry.registerPath({
   },
 });
 
+// `GET /api/marketplace/update-notices` is `marketplace.list_update_notices`, described by the
+// mount (DOR-3069).
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/marketplace/update-notices/skip',
+  tags: ['Marketplace'],
+  summary: 'Skip a security fix the background update check found',
+  description:
+    'The person only: the same bar as deciding an approval card. An agent is refused, and with ' +
+    'sign-in on, so is anything but a signed-in session. Stops showing the fix until a newer ' +
+    'security release is on offer. Send `installPath` and `version` exactly as the notice listed ' +
+    'them; a version the last check did not offer is refused (DOR-3069).',
+  request: {
+    body: {
+      content: {
+        'application/json': {
+          schema: z.object({ installPath: z.string().min(1), version: z.string().min(1) }).strict(),
+        },
+      },
+    },
+  },
+  responses: {
+    204: { description: 'Skipped' },
+    403: problemResponse(
+      '`operator_only` (an agent) or `person_only` (sign-in is on and this is not a signed-in session)'
+    ),
+    412: problemResponse('`precondition_failed`: the last check did not offer that version'),
+  },
+});
+
 // --- Marketplace dev links (DOR-2696) ---
 
 const DevLinkScopeBody = {

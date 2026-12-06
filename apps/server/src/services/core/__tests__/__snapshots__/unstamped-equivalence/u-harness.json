@@ -92,6 +92,9 @@
     "maxLogFiles": 14,
     "maxLogSizeKb": 500
   },
+  "marketplace": {
+    "updateNotices": "all"
+  },
   "mcp": {
     "apiKey": null,
     "enabled": true,

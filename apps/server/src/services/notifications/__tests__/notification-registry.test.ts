@@ -123,6 +123,13 @@ const PAYLOADS: { [K in NotificationKind]: NotificationPayloads[K] } = {
     at: '2026-11-15T17:00:00.000Z',
   },
   'install.id_missing': { file: 'telemetry-install-id' },
+  'marketplace.security_update': {
+    installPath: '/home/kai/.dork/plugins/flow',
+    name: 'flow',
+    from: '1.4.1',
+    to: '1.4.2',
+  },
+  'marketplace.updates_available': { packages: [{ name: 'flow', from: '1.4.0', to: '1.5.0' }] },
   'update.installed': { version: '0.61.0', previousVersion: '0.60.0' },
   'report.daily': {
     date: '2026-08-20',
@@ -349,6 +356,10 @@ const EXPECTED_TIERS: Record<NotificationKind, string> = {
   'account.signin_review': 'notable',
   'browser.handoff': 'notable',
   'install.id_missing': 'notable',
+  // A security fix on offer: worth an OS notification; the card is what waits (DOR-3069).
+  'marketplace.security_update': 'notable',
+  // Packages that are only behind: history, never a ping (DOR-3829).
+  'marketplace.updates_available': 'quiet',
 };
 
 /**

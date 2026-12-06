@@ -1,0 +1,241 @@
+/**
+ * What the background update check tells the person about installed packages
+ * (DOR-3069, DOR-3829), and what the app reads back for its Needs-you cards
+ * and its Marketplace badge.
+ *
+ * One check reads every scope, asks the update flow what each installation
+ * would update to (no package is downloaded), and keeps the answer in
+ * `update-notices.json`. A release a marketplace marks as a security fix is
+ * told once per installation and offered version, as a `notable` notice; the
+ * rest of what is new is one `quiet` row. `marketplace.updateNotices` says how
+ * much of that the person hears: `all`, `security-only`, or `off`.
+ *
+ * @module services/marketplace/update-notices/update-notices
+ */
+import { gt as semverGt, valid as semverValid } from 'semver';
+import type { Logger } from '@dorkos/shared/logger';
+import type { AgentScopeRef } from '../installed-scanner.js';
+import { scanUpdateView } from '../flows/update-installed.js';
+import { installedVersionOf } from '../flows/update-compare.js';
+import type { InstallationUpdateCheck, InstallationUpdatesRequest } from '../flows/update-types.js';
+import type { NotificationPayload } from '../../notifications/notification-registry.js';
+import { readNotices, writeNotices, type NoticedUpdate, type NoticesFile } from './notices-file.js';
+
+/** How much the person hears, `marketplace.updateNotices`. */
+export type UpdateNoticeMode = 'all' | 'security-only' | 'off';
+
+/** The notice kinds a check raises. */
+export type UpdateNoticeKind = 'marketplace.security_update' | 'marketplace.updates_available';
+
+/** The notices a check may raise, by kind. */
+export type RaiseUpdateNotice = <K extends UpdateNoticeKind>(
+  kind: K,
+  payload: NotificationPayload<K>
+) => void;
+
+/** What the check and its readers need. */
+export interface UpdateNoticeDeps {
+  /** The DorkOS data folder. */
+  dorkHome: string;
+  /** The registered agents' projects, so their installs are checked too. */
+  listAgentScopes?: () => AgentScopeRef[];
+  /** The server's one update flow. */
+  updateFlow: {
+    planInstallations(
+      req: Pick<InstallationUpdatesRequest, 'installations'>
+    ): Promise<{ checks: InstallationUpdateCheck[] }>;
+  };
+  /** The person's `marketplace.updateNotices`, read fresh on every call. */
+  mode: () => UpdateNoticeMode;
+  /** Raise a notice; `notify` from the notification service in production. */
+  raise: RaiseUpdateNotice;
+  logger: Logger;
+  /** The clock; defaults to now. */
+  now?: () => Date;
+}
+
+/** One security fix on offer, as a Needs-you card shows it. */
+export interface SecurityUpdateNotice extends NoticedUpdate {
+  securityFixes: NonNullable<NoticedUpdate['securityFixes']>;
+}
+
+/** What the app reads: the cards to stand, and the badge's count. */
+export interface UpdateNoticesView {
+  mode: UpdateNoticeMode;
+  /** When the last background check finished; absent before the first. */
+  checkedAt?: string;
+  /** Security fixes on offer that the person has not installed or skipped. */
+  security: SecurityUpdateNotice[];
+  /**
+   * Installations with an update the person hears about: every one under
+   * `all`, only the security fixes under `security-only`, none under `off`.
+   */
+  behindCount: number;
+}
+
+/** Each call waits for the one before, so a check and a skip never write over each other. */
+let queue: Promise<unknown> = Promise.resolve();
+
+/** Run `task` after every earlier read-modify-write of the record. */
+function serialized<T>(task: () => Promise<T>): Promise<T> {
+  const run = queue.then(task, task);
+  queue = run.catch(() => undefined);
+  return run;
+}
+
+/** The newest security release an update reaches. */
+function newestFix(update: NoticedUpdate): string | undefined {
+  return update.securityFixes?.at(-1)?.version;
+}
+
+/**
+ * Whether the person still owes a security update a card: it is a security
+ * update, and they have not skipped its newest fix or one after it.
+ */
+function securityStillOwed(update: NoticedUpdate, skipped: NoticesFile['skipped']): boolean {
+  const newest = newestFix(update);
+  if (!newest) return false;
+  const skip = skipped[update.installPath];
+  if (!skip) return true;
+  return semverValid(newest) && semverValid(skip) ? semverGt(newest, skip) : newest !== skip;
+}
+
+/** The record's shape for one offered check. */
+function noticed(check: InstallationUpdateCheck): NoticedUpdate {
+  return {
+    installPath: check.installPath,
+    packageName: check.packageName,
+    marketplace: check.marketplace,
+    installedVersion: check.installedVersion,
+    latestVersion: check.latestVersion,
+    scope: check.scope,
+    ...(check.agentPath !== undefined && { agentPath: check.agentPath }),
+    ...(check.agentName !== undefined && { agentName: check.agentName }),
+    ...(check.securityFixes && { securityFixes: check.securityFixes }),
+  };
+}
+
+/** The part of a notice that names a package. */
+function named(update: NoticedUpdate) {
+  return { name: update.packageName, from: update.installedVersion, to: update.latestVersion };
+}
+
+/**
+ * Run one background check and tell the person what is new. Does nothing,
+ * and reaches no marketplace, when `marketplace.updateNotices` is `off`.
+ *
+ * @param deps - The data folder, update flow, setting and notice sink.
+ * @returns The record as written, or `undefined` when the setting is off.
+ */
+export function runUpdateNoticeCheck(deps: UpdateNoticeDeps): Promise<NoticesFile | undefined> {
+  return serialized(async () => {
+    const mode = deps.mode();
+    if (mode === 'off') return undefined;
+    const records = await scanUpdateView(deps, undefined);
+    const { checks } = await deps.updateFlow.planInstallations({ installations: records });
+    const updates = checks.filter((c) => c.status === 'update-available').map(noticed);
+
+    const previous = await readNotices(deps.dorkHome);
+    const installed = new Set(records.map((r) => r.package.installPath));
+    // Forget what was said about an installation that is gone, so a fresh
+    // install of the same package is told about afresh.
+    const notified = pick(previous.notified, installed);
+    const skipped = pick(previous.skipped, installed);
+
+    const fresh = updates.filter((u) => notified[u.installPath] !== u.latestVersion);
+    const security = fresh.filter((u) => securityStillOwed(u, skipped));
+    // A security update the person skipped is still an update: it joins the quiet row.
+    const behind = mode === 'all' ? fresh.filter((u) => !security.includes(u)) : [];
+
+    for (const update of security) {
+      deps.raise('marketplace.security_update', {
+        ...named(update),
+        installPath: update.installPath,
+      });
+    }
+    if (behind.length > 0) {
+      deps.raise('marketplace.updates_available', { packages: behind.map(named) });
+    }
+    for (const update of [...security, ...behind])
+      notified[update.installPath] = update.latestVersion;
+
+    const next: NoticesFile = {
+      version: 1,
+      checkedAt: (deps.now?.() ?? new Date()).toISOString(),
+      updates,
+      notified,
+      skipped,
+    };
+    await writeNotices(deps.dorkHome, next);
+    return next;
+  });
+}
+
+/** The entries of `record` whose installation is still installed. */
+function pick(record: Record<string, string>, installed: Set<string>): Record<string, string> {
+  return Object.fromEntries(Object.entries(record).filter(([key]) => installed.has(key)));
+}
+
+/**
+ * What the app shows now: the last check's offered updates, less any
+ * installation updated or removed since (read from disk, no marketplace
+ * reached), filtered by the person's setting.
+ *
+ * @param deps - The data folder, agent scopes and setting.
+ */
+export async function readUpdateNotices(
+  deps: Pick<UpdateNoticeDeps, 'dorkHome' | 'listAgentScopes' | 'mode'>
+): Promise<UpdateNoticesView> {
+  const mode = deps.mode();
+  const notices = await readNotices(deps.dorkHome);
+  const view = { mode, ...(notices.checkedAt && { checkedAt: notices.checkedAt }) };
+  if (mode === 'off' || notices.updates.length === 0) {
+    return { ...view, security: [], behindCount: 0 };
+  }
+  const records = await scanUpdateView(deps, undefined);
+  const nowInstalled = new Map(
+    records.map((r) => [r.package.installPath, installedVersionOf(r)?.version])
+  );
+  const standing = notices.updates.filter(
+    (u) => nowInstalled.get(u.installPath) === u.installedVersion
+  );
+  const security = standing.filter((u): u is SecurityUpdateNotice =>
+    securityStillOwed(u, notices.skipped)
+  );
+  const behindCount =
+    mode === 'all' ? standing.length : standing.filter((u) => u.securityFixes).length;
+  return { ...view, security, behindCount };
+}
+
+/** Why a skip was refused. */
+export type SkipRefusal = 'not-offered';
+
+/**
+ * The person chose not to install a security fix: stop showing its card until
+ * a newer security release is on offer. Refused unless the last check offered
+ * exactly that version to that installation, so a stale card can't skip
+ * something newer than what the person saw.
+ *
+ * @param deps - The data folder.
+ * @param installPath - The installation.
+ * @param version - The offered version the card showed.
+ */
+export function skipSecurityUpdate(
+  deps: Pick<UpdateNoticeDeps, 'dorkHome'>,
+  installPath: string,
+  version: string
+): Promise<{ skipped: true } | { refused: SkipRefusal }> {
+  return serialized(async () => {
+    const notices = await readNotices(deps.dorkHome);
+    const update = notices.updates.find(
+      (u) => u.installPath === installPath && u.latestVersion === version
+    );
+    const newest = update && newestFix(update);
+    if (!newest) return { refused: 'not-offered' as const };
+    await writeNotices(deps.dorkHome, {
+      ...notices,
+      skipped: { ...notices.skipped, [installPath]: newest },
+    });
+    return { skipped: true as const };
+  });
+}

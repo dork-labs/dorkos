@@ -34,6 +34,7 @@ import { mountPackageActionRoutes } from './marketplace/package-actions.js';
 import { mountPackageRoutes } from './marketplace/packages.js';
 import { mountSourceRoutes } from './marketplace/sources.js';
 import { mountUpdateRoutes } from './marketplace/updates.js';
+import { mountUpdateNoticeRoutes } from './marketplace/update-notices.js';
 
 /** Dependencies injected into {@link createMarketplaceRoutes}. */
 export interface MarketplaceRouteDeps {
@@ -149,6 +150,7 @@ export function createMarketplaceRoutes(deps: MarketplaceRouteDeps): Marketplace
   mountPackageActionRoutes(app, deps, ctx);
   mountUpdateRoutes(app, deps, ctx);
   mountHeldBackRoutes(app, deps, ctx);
+  mountUpdateNoticeRoutes(app, deps, ctx);
   mountDevLinkRoutes(app, deps, ctx);
   return app;
 }

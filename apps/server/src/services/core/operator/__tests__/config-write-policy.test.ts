@@ -140,6 +140,8 @@ describe('CONFIG_WRITE_POLICY drift guard', () => {
       // (spec `keep-awake`).
       'keepAwake.wakeForScheduledTasks',
       'keepAwake.whileAgentsWork',
+      // Turning it down hides security fixes from the person (DOR-3069).
+      'marketplace.updateNotices',
       'mcp.apiKey',
       'mcp.enabled',
       'mcp.rateLimit.enabled',

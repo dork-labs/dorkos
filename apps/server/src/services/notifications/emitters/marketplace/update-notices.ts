@@ -1,0 +1,94 @@
+/**
+ * The notices the background update check raises (DOR-3069, DOR-3829).
+ *
+ * A security fix is `notable`: a Needs-you card stands in the app, and this is
+ * the arrival (an OS notification while the person is away). Packages that are
+ * only behind are one `quiet` row per check, for the Activity history. Neither
+ * leaves the app (`relay: 'never'` in v1), and neither carries the marketplace's
+ * own summary: that is outsider text, shown labelled on the card, never here.
+ *
+ * @module services/notifications/emitters/marketplace/update-notices
+ */
+import { revealHiddenCharacters } from '@dorkos/shared/marketplace-schemas';
+import type { NotificationRegistryEntry } from '../../notification-registry.js';
+
+/** One package a notice names. */
+export interface UpdateNoticePackage {
+  /** The package, as its installation names it. */
+  name: string;
+  /** The installed version. */
+  from: string;
+  /** The version on offer. */
+  to: string;
+}
+
+/** The payloads of the marketplace update notices. */
+export interface MarketplaceUpdatePayloads {
+  'marketplace.security_update': UpdateNoticePackage & {
+    /** The installation, so one install's fix is one notice. */
+    installPath: string;
+  };
+  'marketplace.updates_available': {
+    /** The newly found updates, never empty. */
+    packages: UpdateNoticePackage[];
+  };
+}
+
+/** The most packages a row names before it says how many more. */
+const NAMED_IN_ROW = 3;
+
+/** A package name as a notice shows it: its own text, hidden characters written out. */
+function shownName(name: string): string {
+  return revealHiddenCharacters(name);
+}
+
+/** `Flow 1.4.0 → 1.5.0`, for one package. */
+function line(pkg: UpdateNoticePackage): string {
+  return `${shownName(pkg.name)} ${pkg.from} → ${pkg.to}`;
+}
+
+/** As long as the Inbox keeps a row (`NOTIFICATION_RETENTION_DAYS`, 30). */
+const UPDATE_NOTICE_DEDUPE_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** The entries, spread into the registry's `ENTRIES`. */
+export const MARKETPLACE_UPDATE_ENTRIES: {
+  'marketplace.security_update': NotificationRegistryEntry<'marketplace.security_update'>;
+  'marketplace.updates_available': NotificationRegistryEntry<'marketplace.updates_available'>;
+} = {
+  'marketplace.security_update': {
+    kind: 'marketplace.security_update',
+    tier: 'notable',
+    storage: 'event',
+    subjectType: 'system',
+    locate: (p) => ({ subjectId: p.installPath }),
+    title: (p) => `Security fix for ${shownName(p.name)}`,
+    body: (p) => `Update from ${p.from} to ${p.to}. Open Marketplace to review it.`,
+    // One notice per installation and offered version, whatever the check finds again.
+    dedupeKey: (p) => `marketplace-security:${p.installPath}:${p.to}`,
+    dedupeWindowMs: UPDATE_NOTICE_DEDUPE_MS,
+    relay: 'never',
+  },
+  'marketplace.updates_available': {
+    kind: 'marketplace.updates_available',
+    tier: 'quiet',
+    storage: 'event',
+    subjectType: 'system',
+    locate: () => ({ subjectId: 'marketplace-updates' }),
+    title: (p) =>
+      p.packages.length === 1
+        ? '1 package has an update'
+        : `${p.packages.length} packages have updates`,
+    body: (p) => {
+      const named = p.packages.slice(0, NAMED_IN_ROW).map(line).join(', ');
+      const more = p.packages.length - NAMED_IN_ROW;
+      return more > 0 ? `${named}, and ${more} more` : named;
+    },
+    dedupeKey: (p) =>
+      `marketplace-updates:${p.packages
+        .map((pkg) => `${pkg.name}@${pkg.to}`)
+        .sort()
+        .join(',')}`,
+    dedupeWindowMs: UPDATE_NOTICE_DEDUPE_MS,
+    relay: 'never',
+  },
+};

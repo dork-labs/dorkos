@@ -421,3 +421,17 @@ describe('security-fix summaries on installed packages (DOR-3069)', () => {
     ).toBe(true);
   });
 });
+
+describe('the update notices read (DOR-3069)', () => {
+  it("marks only when a security fix carries the marketplace's summary", () => {
+    const check = dorkosToolReadOf('marketplace.list_update_notices');
+    if (typeof check !== 'function')
+      throw new Error('marketplace.list_update_notices should be checked');
+
+    expect(check({ security: [], behindCount: 2 })).toBe(false);
+    expect(check({ security: [{ securityFixes: [{ version: '1.1.0' }] }] })).toBe(false);
+    expect(
+      check({ security: [{ securityFixes: [{ version: '1.1.0', summary: 'Fixes a hook.' }] }] })
+    ).toBe(true);
+  });
+});

@@ -157,6 +157,7 @@
   "marketplace.list_installed tier=observe area=- audience=- mcp=in-session,external",
   "marketplace.list_marketplaces tier=observe area=- audience=- mcp=in-session,external",
   "marketplace.list_sources tier=observe area=- audience=- mcp=-",
+  "marketplace.list_update_notices tier=observe area=- audience=- mcp=-",
   "marketplace.prune_cache tier=act area=- audience=- mcp=-",
   "marketplace.read_installed tier=observe area=- audience=- mcp=-",
   "marketplace.recommend tier=observe area=- audience=- mcp=in-session,external",

@@ -522,6 +522,7 @@ async function shutdownServices(reason: ShutdownReason = 'shutdown', onOpenCodeS
   }
   refs.managedAuthorityRecoveryInterval?.stop();
   refs.managedUsageMirrorRecoveryInterval?.stop();
+  refs.marketplaceUpdateNotices?.stop();
   if (refs.stopApprovalExpirySweep) {
     refs.stopApprovalExpirySweep();
     refs.stopApprovalExpirySweep = undefined;

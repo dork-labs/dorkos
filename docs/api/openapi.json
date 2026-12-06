@@ -19317,7 +19317,9 @@
           "shell.check_down",
           "report.undelivered",
           "todo.changed",
-          "install.id_missing"
+          "install.id_missing",
+          "marketplace.security_update",
+          "marketplace.updates_available"
         ]
       },
       "NotificationTier": {
@@ -25056,6 +25058,24 @@
               "retentionCount"
             ],
             "description": "Task scheduler configuration"
+          },
+          "marketplace": {
+            "type": "object",
+            "properties": {
+              "updateNotices": {
+                "type": "string",
+                "enum": [
+                  "all",
+                  "security-only",
+                  "off"
+                ],
+                "description": "What the background update check tells the person: every update, only security fixes, or nothing"
+              }
+            },
+            "required": [
+              "updateNotices"
+            ],
+            "description": "Marketplace settings"
           },
           "logging": {
             "type": "object",
@@ -56054,6 +56074,66 @@
           }
         },
         "operationId": "marketplace.createHeldBackDecision",
+        "x-stability": "stable"
+      }
+    },
+    "/api/marketplace/update-notices/skip": {
+      "post": {
+        "tags": [
+          "Marketplace"
+        ],
+        "summary": "Skip a security fix the background update check found",
+        "description": "The person only: the same bar as deciding an approval card. An agent is refused, and with sign-in on, so is anything but a signed-in session. Stops showing the fix until a newer security release is on offer. Send `installPath` and `version` exactly as the notice listed them; a version the last check did not offer is refused (DOR-3069).",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "installPath": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "version": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "installPath",
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Skipped"
+          },
+          "403": {
+            "description": "`operator_only` (an agent) or `person_only` (sign-in is on and this is not a signed-in session)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: the last check did not offer that version",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "marketplace.createUpdateNoticesSkip",
         "x-stability": "stable"
       }
     },
@@ -90095,6 +90175,213 @@
                   "required": [
                     "packages",
                     "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/marketplace/update-notices": {
+      "get": {
+        "operationId": "marketplace.list_update_notices",
+        "tags": [
+          "Marketplace"
+        ],
+        "summary": "List update notices",
+        "description": "**Preview.** This operation may change in any release.\n\nWhat the background update check found: each security fix on offer that the person has not installed or skipped, and how many installed packages have an update they hear about, under the `marketplace.updateNotices` setting. A summary is the marketplace's own words.",
+        "responses": {
+          "200": {
+            "description": "List update notices result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "all",
+                        "security-only",
+                        "off"
+                      ]
+                    },
+                    "checkedAt": {
+                      "type": "string"
+                    },
+                    "security": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "installPath": {
+                            "type": "string"
+                          },
+                          "packageName": {
+                            "type": "string"
+                          },
+                          "marketplace": {
+                            "type": "string"
+                          },
+                          "installedVersion": {
+                            "type": "string"
+                          },
+                          "latestVersion": {
+                            "type": "string"
+                          },
+                          "scope": {
+                            "type": "string",
+                            "enum": [
+                              "global",
+                              "agent-local",
+                              "override"
+                            ]
+                          },
+                          "agentPath": {
+                            "type": "string"
+                          },
+                          "agentName": {
+                            "type": "string"
+                          },
+                          "securityFixes": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "version": {
+                                  "type": "string"
+                                },
+                                "summary": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "version"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "packageName",
+                          "marketplace",
+                          "installedVersion",
+                          "latestVersion",
+                          "scope",
+                          "securityFixes"
+                        ]
+                      }
+                    },
+                    "behindCount": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "security",
+                    "behindCount"
                   ]
                 }
               }

@@ -442,6 +442,8 @@ export const OPERATOR_ONLY_STAKES: readonly OperatorOnlyStakeGroup[] = [
       'notifications.browserPermissionPrimerDismissed',
       // Which room is told nothing is running while work is open (DOR-3675).
       'heartbeats.idleAlertRoomId',
+      // Whether the person hears about package updates and security fixes (DOR-3069).
+      'marketplace.updateNotices',
     ],
   },
 ];
