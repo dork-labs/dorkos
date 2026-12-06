@@ -69,6 +69,19 @@ describe('POST /packages/:name/install', () => {
     );
   });
 
+  it('installs in an ownerless project without passing a confirmed-preview argument', async () => {
+    h.installer.install.mockResolvedValue(buildSampleInstallResult());
+    const res = await install({
+      projectPath: project(),
+      approvedDisclosure: shownDisclosure,
+      approvedContentHash: 'sha256:seen',
+    });
+    expect(res.status).toBe(200);
+    expect(h.installer.install).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ name: 'sample-plugin', approvedDisclosure: shownDisclosure })
+    );
+  });
+
   it('settles with no approval when the person sent no disclosure (an older client)', async () => {
     h.installer.install.mockResolvedValue(buildSampleInstallResult());
     await install();

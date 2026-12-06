@@ -20,9 +20,9 @@ import { PageQuerySchema, nextCursorOutput } from '@dorkos/shared/paging';
 
 import { logger } from '../../lib/logger.js';
 import { assertPageCursor, pageInOwnOrder } from '../../lib/paging/keyset-page.js';
-import { readerFor } from '../audit/audit-capabilities.js';
-import { auditTrail } from '../audit/audit-trail.js';
-import { readableSessionIds } from '../audit/session-visibility.js';
+import { readerFor } from '../record/audit/audit-capabilities.js';
+import { auditTrail } from '../record/audit/audit-trail.js';
+import { readableSessionIds } from '../record/audit/session-visibility.js';
 import {
   CapabilityToolError,
   defineCapability,

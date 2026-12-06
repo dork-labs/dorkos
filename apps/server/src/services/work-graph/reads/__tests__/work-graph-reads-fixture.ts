@@ -33,9 +33,9 @@ import {
   type CapabilityInvocationContext,
 } from '../../../core/capabilities/index.js';
 import { createCapabilityMcpClient } from '../../../runtimes/claude-code/mcp-tools/__tests__/capability-mcp-client.js';
-import { AccountIds } from '../../../audit/account-ids.js';
-import { resetSessionVisibility } from '../../../audit/session-visibility.js';
-import { wireSessionVisibility } from '../../../audit/wire-session-visibility.js';
+import { AccountIds } from '../../../record/audit/account-ids.js';
+import { resetSessionVisibility } from '../../../record/audit/session-visibility.js';
+import { wireSessionVisibility } from '../../../record/audit/wire-session-visibility.js';
 import { setSessionStartedByStore } from '../../../session/origin/session-started-by-store.js';
 import { getWorkLinkStore, isSpanRelation, type WorkLinkRelation } from '../../index.js';
 import { stores, useLineageStores } from '../../__tests__/lineage-fixture.js';

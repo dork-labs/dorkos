@@ -135,6 +135,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'local_browser.screenshot': 'outside',
   'local_browser.act': 'outside',
   // ── Text a third party wrote ───────────────────────────────────────────────
+  'harness.home_skill': (returned) =>
+    (returned as { status?: unknown } | null)?.status === 'available',
   'marketplace.search': 'outside',
   'marketplace.get': 'outside',
   'marketplace.recommend': 'outside',
@@ -539,6 +541,12 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'runtimes.read_account_usage_breakdown': 'self',
   accounts_probe: 'local',
   session_start: 'local',
+  // Prepared spin-offs return host-generated lease and run facts.
+  'runtime-control.capabilities': 'local',
+  'runtime-control.prepare': 'local',
+  'runtime-control.release': 'local',
+  'runtime-control.cancel': 'local',
+  'runtime-control.status': 'local',
   tasks_list: 'local',
   tasks_create: 'local',
   tasks_update: 'local',

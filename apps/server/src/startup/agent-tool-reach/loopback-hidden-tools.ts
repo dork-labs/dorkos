@@ -15,6 +15,7 @@ import { CORE_AGENT_TOOL_NAMES } from '../../services/core/operator/agent-tools/
 import { RELAY_MESSAGE_TOOL_NAMES, RELAY_TRACE_TOOL_NAMES } from '@dorkos/shared/relay-schemas';
 import {
   BINDING_TOOL_NAMES,
+  HOME_SKILL_TOOL_NAME,
   MESH_AGENT_TOOL_NAMES,
   RELAY_SETTINGS_TOOL_NAMES,
   TASKS_AGENT_TOOL_NAMES,
@@ -83,5 +84,6 @@ export function runtimeHiddenToolNames(
   return new Set([
     ...loopbackHiddenToolNames(claims.kind === 'runtime' ? claims.runtime : undefined),
     ...(runtimeCaps ? compactionToolsHiddenFor(runtimeCaps) : []),
+    ...(claims.kind === 'runtime' && claims.runtime === 'codex' ? [] : [HOME_SKILL_TOOL_NAME]),
   ]);
 }

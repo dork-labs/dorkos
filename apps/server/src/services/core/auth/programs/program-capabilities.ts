@@ -58,7 +58,7 @@ import {
 import type { CapabilityHandlerContext } from '../../capabilities/registry.js';
 import { keysetPage } from '../../../../lib/paging/keyset-page.js';
 import { logger } from '../../../../lib/logger.js';
-import type { RecordAuditInput } from '../../../audit/audit-trail.js';
+import type { RecordAuditInput } from '../../../record/audit/audit-trail.js';
 import {
   deleteProgram,
   getProgram,

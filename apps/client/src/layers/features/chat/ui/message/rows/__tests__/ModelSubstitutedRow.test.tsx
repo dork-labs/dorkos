@@ -14,7 +14,7 @@ describe('ModelSubstitutedRow', () => {
   it('names both models by their display names and where to change it (DOR-2636)', () => {
     render(<ModelSubstitutedRow fromName="Opus" toName="Suggested" />);
     expect(screen.getByTestId('model-substituted-row')).toHaveTextContent(
-      'DorkOS credits don’t cover Opus, so this ran on Suggested. Switch in the model menu.'
+      'DorkOS chose Suggested. Credits don’t cover Opus. Switch in the model menu.'
     );
   });
   it('explains an account replacement without claiming credits paid for it', () => {
@@ -22,7 +22,7 @@ describe('ModelSubstitutedRow', () => {
       <ModelSubstitutedRow fromName="old-model" toName="Available" reason="account-not-available" />
     );
     expect(screen.getByTestId('model-substituted-row')).toHaveTextContent(
-      'Using Available. old-model isn’t available on this account.'
+      'DorkOS chose Available. This account doesn’t offer old-model.'
     );
     expect(screen.getByTestId('model-substituted-row')).not.toHaveTextContent('credits');
   });
@@ -50,7 +50,7 @@ describe('ModelSubstitutedRow', () => {
     );
     const view = render(row(parts));
     expect(screen.getByTestId('model-substituted-row')).toHaveTextContent(
-      'Using Available. old-model isn’t available on this account.'
+      'DorkOS chose Available. This account doesn’t offer old-model.'
     );
     const history: HistoryMessage[] = [
       { id: 'notice', role: 'assistant', content: '', parts: [parts[0]!] },
@@ -60,7 +60,7 @@ describe('ModelSubstitutedRow', () => {
     view.rerender(row(reopened.flatMap((message) => message.parts)));
     expect(screen.getAllByTestId('model-substituted-row')).toHaveLength(1);
     expect(screen.getByTestId('model-substituted-row')).toHaveTextContent(
-      'Using Available. old-model isn’t available on this account.'
+      'DorkOS chose Available. This account doesn’t offer old-model.'
     );
   });
 });

@@ -154,6 +154,11 @@ export const serverEnvSchema = z.object({
   // `@dorkos/shared/telemetry-consent` so the server and CLI agree exactly.
   DO_NOT_TRACK: z.string().optional(),
   DORKOS_TELEMETRY_DISABLED: z.string().optional(),
+  // The server's locale, one region signal for the per-build telemetry default
+  // (lib/distribution/channel-default.ts, ADR 261122-133041). POSIX order.
+  LC_ALL: z.string().optional(),
+  LC_MESSAGES: z.string().optional(),
+  LANG: z.string().optional(),
   // Keeps the server off the npm registry: no "update available" check
   // (DOR-3226). '1'/'true' turns it off. The contract harness sets it so no
   // test server reaches the network.

@@ -15,7 +15,7 @@ import { logger } from '../../lib/logger.js';
 import type { TaskRun } from '@dorkos/shared/types';
 import { eventFanOut } from '../core/event-fan-out.js';
 import type { RunTerminalListener } from './task-store.js';
-import type { ActivityService } from '../activity/activity-service.js';
+import type { ActivityService } from '../record/activity/activity-service.js';
 import { notifyRunCompleted } from '../notifications/emitters/run-completed.js';
 import { emitTerminalRunActivity } from './run-activity.js';
 import { followLateRunOutput, type LateRunOutputDeps } from './session/late-run-output.js';

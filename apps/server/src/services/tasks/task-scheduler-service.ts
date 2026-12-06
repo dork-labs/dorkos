@@ -1,12 +1,12 @@
 import { failedRunTerminal, finalizeRunTerminal } from './session/finalize-run-terminal.js';
 import { Cron } from 'croner';
-import { outsideAuditScope } from '../audit/audit-context.js';
+import { outsideAuditScope } from '../record/audit/audit-context.js';
 import type { RelayCore } from '@dorkos/relay';
 import type { MeshCore } from '@dorkos/mesh';
 import type { Task, TaskRun, TaskRunTrigger, PermissionMode } from '@dorkos/shared/types';
 import type { TaskStore } from './task-store.js';
 import { isTerminalRunStatus } from './lifecycle/run-statuses.js';
-import type { ActivityService } from '../activity/activity-service.js';
+import type { ActivityService } from '../record/activity/activity-service.js';
 import { isRelayEnabled } from '../relay/relay-state.js';
 import {
   describeRelayRefusal,
@@ -23,10 +23,10 @@ import {
 import { runTimeLimitError } from '@dorkos/shared/run-time-limit';
 import { createTaggedLogger, logError } from '../../lib/logger.js';
 import { runInDispatch } from '../../lib/dispatch-context.js';
-import { recordDispatchEnd, recordDispatchStart } from '../observability/dispatch-buffers.js';
+import { recordDispatchEnd, recordDispatchStart } from '../telemetry/dispatch-buffers.js';
 import { formatDuration } from '../../lib/format-duration.js';
 import { SchedulerLock, SCHEDULER_HEARTBEAT_MS, type LeaderLock } from './scheduler-lock.js';
-import { withSpan, SPAN, ATTR } from '../observability/index.js';
+import { withSpan, SPAN, ATTR } from '../telemetry/index.js';
 import { consumeRunStream } from './run-stream.js';
 import {
   publishRunStop,
@@ -59,7 +59,7 @@ import { failRun, skipRun } from './lifecycle/fail-run.js';
 import { retryAfterSleep } from './lifecycle/sleep-retry.js';
 import { runMarked, withRunMarks } from './approvals/run-marks.js';
 import { endRunSessions, noteRunSession } from './session/active-run-sessions.js';
-import { bindDirectRun } from './session/record-run-session.js';
+import { bindRunSession } from './session/record-run-session.js';
 import { resolveRunExecution, type RunExecution } from './execution/resolve-run-execution.js';
 import { portTaskTurns, type TaskTurns } from './execution/task-turns.js';
 import type { ScheduleCapSource } from '../runs/index.js';
@@ -1298,7 +1298,7 @@ export class TaskSchedulerService {
     let emitCancellation = false;
 
     try {
-      await bindDirectRun(this.store, run, execution, session, forAgent, onSession);
+      await bindRunSession(this.store, run, execution, session, forAgent, onSession);
 
       // DEFENCE IN DEPTH: `pulse_schedules.permission_mode` is `NOT NULL DEFAULT
       // 'acceptEdits'`, so the `??` branch covers only a row that reached memory

@@ -95,6 +95,7 @@ import {
   selfCheckPassed,
 } from './grants.js';
 import { LogForwarder, type ForwardLogger } from './log-forwarder.js';
+import { messageRateCheck } from './message-rate.js';
 import { boundedMessageSize } from './message-size.js';
 import { RunBroker } from './run-broker.js';
 import { VirtualSocket } from './virtual-socket.js';
@@ -228,9 +229,11 @@ export class IsolatedExtensionHost {
   private backlog = 0;
   private drainWaiters: (() => void)[] = [];
   private outstanding = 0;
-  private rateWindowStart = 0;
-  private rateCount = 0;
-  private rateWarned = false;
+  private readonly withinRate = messageRateCheck(MAX_MESSAGES_PER_SECOND, () => {
+    this.options.logger.warn(
+      `[Extensions] ${this.options.extensionId}: too many messages, dropping the rest of this second`
+    );
+  });
   private nextProbeId = 1;
   private readonly probes = new Map<
     number,
@@ -653,21 +656,7 @@ export class IsolatedExtensionHost {
    * @returns `true` when the message may be handled.
    */
   private accept(raw: unknown): boolean {
-    const t = Date.now();
-    if (t - this.rateWindowStart >= 1_000) {
-      this.rateWindowStart = t;
-      this.rateCount = 0;
-      this.rateWarned = false;
-    }
-    if (++this.rateCount > MAX_MESSAGES_PER_SECOND) {
-      if (!this.rateWarned) {
-        this.rateWarned = true;
-        this.options.logger.warn(
-          `[Extensions] ${this.options.extensionId}: too many messages, dropping the rest of this second`
-        );
-      }
-      return false;
-    }
+    if (!this.withinRate(Date.now())) return false;
     if (!isChildMessage(raw)) {
       this.options.logger.warn(
         `[Extensions] ${this.options.extensionId}: dropped a malformed message`

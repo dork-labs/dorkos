@@ -13,11 +13,11 @@ import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import { SessionLifecycleSchema } from '@dorkos/shared/schemas';
 import { INTERNAL_ERROR_RESPONSE, problemResponse } from '../problem-openapi.js';
-import type { RefusalReason } from '../../../observability/refusals.js';
+import type { RefusalReason } from '../../../telemetry/refusals.js';
 
-/** Mirrors `DISPATCH_BUFFER_SIZE` (`services/observability/dispatch-buffers.ts`). */
+/** Mirrors `DISPATCH_BUFFER_SIZE` (`services/telemetry/dispatch-buffers.ts`). */
 const DISPATCH_BUFFER_SIZE = 256;
-/** Mirrors `PHANTOM_BUFFER_SIZE` (`services/observability/phantom-cancellations.ts`). */
+/** Mirrors `PHANTOM_BUFFER_SIZE` (`services/telemetry/phantom-cancellations.ts`). */
 const PHANTOM_BUFFER_SIZE = 64;
 
 const TAGS = ['Debug'];
@@ -81,7 +81,7 @@ const HeldMessageSchema = z
   })
   .openapi('DebugHeldMessage');
 
-/** Every reason DorkOS gives (`services/observability/refusals.ts`); a new one fails to compile here. */
+/** Every reason DorkOS gives (`services/telemetry/refusals.ts`); a new one fails to compile here. */
 const REFUSAL_REASONS: Record<RefusalReason, true> = {
   agent_busy: true,
   not_addressed_to_me: true,

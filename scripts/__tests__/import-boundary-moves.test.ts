@@ -56,6 +56,13 @@ describe('a declared move', () => {
     expect(movedEdgeOf(file, '../queue.js', [])).toBeNull();
   });
 
+  it('moves one file when the entry names it with its extension', () => {
+    const fileMove: Move = { from: 'session/runner.ts', to: 'notes', ticket: 'DOR-0000' };
+    const runner = join(ROOT, S, 'session/runner.ts');
+    expect(movedEdgeOf(runner, '../canvas/tx.js', [fileMove])).toBe('notes -> canvas');
+    expect(movedEdgeOf(runner, './queue.js', [fileMove])).toBe('notes -> session');
+  });
+
   it('passes a pure move: the relabelled base holds every pair the moved tree makes', () => {
     const before = pairsOf(BASE);
     expect(before).toEqual({ 'canvas -> session': 1, 'session -> canvas': 1 });

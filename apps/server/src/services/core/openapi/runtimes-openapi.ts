@@ -10,9 +10,9 @@
  */
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
-import { DoeInferenceConfigSchema } from '@dorkos/shared/config-schema';
 import { ModelTierSchema } from '@dorkos/shared/schemas';
 import {
+  DoeCredentialRequestSchema,
   DoeCreditsCatalogSchema,
   DoeInferenceMetadataSchema,
   DoeProtocolSchema,
@@ -115,9 +115,7 @@ function registerDoeSetupOpenApi(registry: OpenAPIRegistry): void {
         required: true,
         content: {
           'application/json': {
-            schema: z
-              .object({ inference: DoeInferenceConfigSchema, secret: z.string().min(1) })
-              .strict(),
+            schema: DoeCredentialRequestSchema,
           },
         },
       },

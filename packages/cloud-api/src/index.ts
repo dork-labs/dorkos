@@ -42,4 +42,5 @@ export * from './wake-pass.js';
 export * from './front-door.js';
 export * from './directory.js';
 export * from './step-up.js';
+export * from './step-up-page.js';
 export * from './publish.js';

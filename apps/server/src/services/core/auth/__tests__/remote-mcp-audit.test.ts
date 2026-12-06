@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { auditEvents } from '@dorkos/db';
-import { AuditLog } from '../../../audit/audit-log.js';
-import { AccountIds, credentialRef } from '../../../audit/account-ids.js';
-import { initAuditTrail, resetAuditTrail } from '../../../audit/audit-trail.js';
-import { runWithAuditActor } from '../../../audit/audit-context.js';
+import { AuditLog } from '../../../record/audit/audit-log.js';
+import { AccountIds, credentialRef } from '../../../record/audit/account-ids.js';
+import { initAuditTrail, resetAuditTrail } from '../../../record/audit/audit-trail.js';
+import { runWithAuditActor } from '../../../record/audit/audit-context.js';
 import type { RequestFacts } from '../../../../http/request-facts.js';
 import {
   annotateRemoteMcpKeyList,

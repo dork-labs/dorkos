@@ -2,7 +2,7 @@
  * Codex output that reaches a turn other than the one its command ran in (DOR-5240): a background
  * command that finishes in a later turn, or in the wake it starts (`app-server/background-work.ts`), and what
  * the model types into a command that is still running (`terminalInteraction`). The stream marks a
- * command's own turn when it starts (`audit/outside-text-stream.ts`); these mark the turn the
+ * command's own turn when it starts (`record/audit/outside-text-stream.ts`); these mark the turn the
  * output is handed to, by the same rules (`shell-outside-text.ts`).
  *
  * It also maps what a running tool says while it runs, for the turn mapper: a command's output, an
@@ -15,7 +15,7 @@ import type { StreamEvent } from '@dorkos/shared/types';
 import { homeOf, turnAgentOf } from '@dorkos/shared/agent-facts';
 import { runtimeFacts } from '../../agent-facts.js';
 import { markRunningTurnOutsider } from '../../../core/turn-power/turn-levels.js';
-import { markChatTurnOutsideText } from '../../../audit/outside-text-stream.js';
+import { markChatTurnOutsideText } from '../../../record/audit/outside-text-stream.js';
 import { scriptTextFetches } from '../../shared/tools/shell-network-commands.js';
 import { commandReadsOutsideText } from '../../shared/tools/shell-outside-text.js';
 import type { CallPlace } from '../../shared/tools/outside-file-places.js';

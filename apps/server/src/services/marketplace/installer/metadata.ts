@@ -9,7 +9,13 @@ import path from 'node:path';
 import type { SourceKey } from '@dorkos/marketplace';
 import type { ResolvedPackageSource } from '../package-resolver.js';
 import type { RecordSource } from '../lib/records/installed-files.js';
-import { packageContentHash } from '../lib/content-hash.js';
+import { packageContentHash, type PackageContentFile } from '../lib/content-hash.js';
+
+/** The preview hash bound to an existing owner confirmation, carried inside the server. */
+export interface OwnerConfirmedInstallContent {
+  readonly kind: 'owner-step-up';
+  readonly contentHash: string;
+}
 
 /**
  * Where an install came from, as the installed-files record keeps it
@@ -34,13 +40,15 @@ export function recordSourceOf(
  * it cannot be hashed (DOR-2306).
  *
  * @param installPath - The staged package root, as it arrived.
+ * @param onFile - Receives identities from the same hash walk.
  * @internal
  */
 export async function recordableContentHash(
-  installPath: string
+  installPath: string,
+  onFile?: (file: PackageContentFile) => void
 ): Promise<{ contentHash?: string }> {
   try {
-    return { contentHash: await packageContentHash(installPath) };
+    return { contentHash: await packageContentHash(installPath, onFile) };
   } catch {
     return {};
   }

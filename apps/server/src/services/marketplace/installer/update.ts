@@ -15,6 +15,7 @@ import type { InstallRequest, InstallResult } from '../types.js';
 import { DisclosureChangedError } from './errors.js';
 import type { InstallDispatcher } from './install-dispatch.js';
 import type { InstallerDeps } from './marketplace-installer.js';
+import { recordableContentHash, type OwnerConfirmedInstallContent } from './metadata.js';
 import { assertInstallable, type PackageStager } from './staging.js';
 
 /** Applies updates, on the installer's dependencies and its staging and install steps. */
@@ -37,9 +38,14 @@ export class InstallUpdater {
    * @param req - The install request being applied as an update.
    * @param resolved - The already-resolved package source, so the round trip
    *   and the lock above agree on the canonical package name.
+   * @param confirmedContent - The new content identity held by the owner's confirmation, if any.
    * @internal
    */
-  async applyUpdate(req: InstallRequest, resolved: ResolvedPackageSource): Promise<InstallResult> {
+  async applyUpdate(
+    req: InstallRequest,
+    resolved: ResolvedPackageSource,
+    confirmedContent?: OwnerConfirmedInstallContent
+  ): Promise<InstallResult> {
     // Capture whether this package is the currently-applied Shape BEFORE the
     // uninstall half runs, so the post-install re-apply below knows to fire.
     const wasActiveShape =
@@ -72,6 +78,13 @@ export class InstallUpdater {
       }
     }
 
+    if (
+      req.approvedContentHash !== undefined &&
+      (await recordableContentHash(staged.packagePath)).contentHash !== req.approvedContentHash
+    ) {
+      throw new DisclosureChangedError('the files you were shown', 'different files');
+    }
+
     // 2. Uninstall as the first half of a replace (DOR-2245): only the
     //    package's own files leave, in place and journaled; the person's files
     //    and the pruned installed-files record stay in the root. `replacing`
@@ -99,7 +112,11 @@ export class InstallUpdater {
     //    `ui.shapes.active` still points at it; the next apply 404s honestly
     //    and the switcher offers a re-install, where an auto-clear would
     //    silently discard the person's place.
-    const installResult = await this.dispatcher.installStaged({ ...req, force: true }, staged);
+    const installResult = await this.dispatcher.installStaged(
+      { ...req, force: true },
+      staged,
+      confirmedContent
+    );
 
     // 4. If the updated package is the currently-applied Shape, re-apply it so
     //    the app picks up the new version's extensions, schedules, and

@@ -52,6 +52,8 @@
  * @module services/runs/effects/worker
  */
 import { logger } from '../../../lib/logger.js';
+import type { ComputerTurnPort } from '../../session/turn-port/index.js';
+import { ExtensionStartRecovery } from './extension-start-recovery.js';
 import { isUndecided, RUN_LEASE_MS, type RunStore } from '../run-store.js';
 import type { EffectHandlers } from './effect-handler.js';
 import type { EffectLease, EffectStore, TerminalEffectState, TurnEffect } from './effect-store.js';
@@ -110,6 +112,8 @@ export interface EffectWorkerOptions {
   effects: EffectStore;
   runs: RunStore;
   handlers: EffectHandlers;
+  /** The same computer face used to offer extension starts. */
+  computer?: () => ComputerTurnPort | undefined;
   /** This boot's epoch (§6.1): the owner named on every lease it takes. */
   epoch: string;
   /** The clock, epoch ms. Injected by tests. */
@@ -134,6 +138,7 @@ export function retryDelayMs(attempts: number): number {
 /** The outbox's worker. */
 export class EffectWorker {
   private readonly now: () => number;
+  private readonly extensionRecovery?: ExtensionStartRecovery;
   private running = false;
   /** Set for the whole of {@link loop}, so a wake during it asks for one more pass, not a second loop. */
   private looping = false;
@@ -150,6 +155,10 @@ export class EffectWorker {
    */
   constructor(private readonly opts: EffectWorkerOptions) {
     this.now = opts.now ?? Date.now;
+    if (opts.runs.intents && opts.computer)
+      this.extensionRecovery = new ExtensionStartRecovery(opts.runs.intents, () =>
+        this.running ? opts.computer?.() : undefined
+      );
   }
 
   /** Whether the worker is started: what lets the emitter hand a turn to the outbox. */
@@ -174,6 +183,8 @@ export class EffectWorker {
     // Every lease this boot holds, an awaited `start_turn`'s included, lives
     // as long as this process does.
     this.heartbeat = setInterval(() => {
+      // Retirement and Stop can outlive the last effect. Retry even on an idle worker.
+      this.extensionRecovery?.resume();
       try {
         this.opts.effects.renewOwned(this.opts.epoch, EFFECT_LEASE_MS);
       } catch (err) {
@@ -256,6 +267,7 @@ export class EffectWorker {
     try {
       do {
         this.again = false;
+        this.extensionRecovery?.resume();
         try {
           await this.runOnce();
         } catch (err) {

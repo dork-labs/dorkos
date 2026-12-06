@@ -18,6 +18,7 @@ import {
   registerTestHomes,
 } from '../../core/agent-identity/__tests__/agent-home-fixture.js';
 import { DeclaredReaders, setDeclaredReaders } from '../../core/turn-power/declared-readers.js';
+import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { refuseOperatorOnlyTaskFields } from '../agent-tools/task-tool-parts.js';
 import type { TaskFileSync } from '../sync/task-file-sync.js';
 import { runMarked } from '../approvals/run-marks.js';
@@ -73,7 +74,9 @@ beforeEach(async () => {
   dir = await mkdtemp(path.join(tmpdir(), 'declared-tasks-'));
   file = path.join(dir, 'declared-outside-readers.json');
   setDeclaredReaders(new DeclaredReaders({ file, logger: { warn: vi.fn() } }));
-  store = new TaskStore(createTestDb());
+  const db = createTestDb();
+  runtimeRegistry.setDb(db);
+  store = new TaskStore(db);
 });
 
 afterEach(async () => {

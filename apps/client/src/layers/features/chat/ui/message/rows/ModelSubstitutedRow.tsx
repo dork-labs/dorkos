@@ -6,19 +6,15 @@ import { CompactResultRow } from '@/layers/shared/ui';
 interface ModelSubstitutedRowProps {
   /** Display name of the model the session named. */
   fromName: string;
-  /** Display name of the model the turn ran on. */
+  /** Display name of the replacement selected for the turn. */
   toName: string;
   /** Omitted by older callers whose records described credits coverage. */
   reason?: ModelSubstitutedPart['reason'];
 }
 
 /**
- * A lasting note in the conversation that a turn ran on another model than the
- * session named: account availability (DOR-3168) or credits coverage (DOR-2636).
- *
- * Calm, like the compaction row beside it: nothing went wrong, a choice was
- * made, and the person is told what it was and where to change it. Sourced
- * from the `model_substituted` part, live and on a reopened conversation.
+ * Explain a replacement in live and reopened chats. The notice can arrive
+ * before the request starts and before any model choice has been saved.
  */
 export function ModelSubstitutedRow({
   fromName,
@@ -31,15 +27,11 @@ export function ModelSubstitutedRow({
       icon={<Bot aria-hidden="true" className="text-muted-foreground size-3 shrink-0" />}
       label={
         <span className="text-muted-foreground">
+          DorkOS chose {toName}.{' '}
           {reason === 'account-not-available' ? (
-            <>
-              Using {toName}. {fromName} isn’t available on this account.
-            </>
+            <>This account doesn’t offer {fromName}.</>
           ) : (
-            <>
-              DorkOS credits don’t cover {fromName}, so this ran on {toName}. Switch in the model
-              menu.
-            </>
+            <>Credits don’t cover {fromName}. Switch in the model menu.</>
           )}
         </span>
       }

@@ -43,7 +43,7 @@ import { installFolderDigest } from '../../../../marketplace/lib/install-digest.
 import { ensureSnapshot } from '../../extension-snapshots.js';
 import { repinPlacesOnlyUpdates } from '../../places-only-update.js';
 
-import { resetAuditTrail } from '../../../../audit/audit-trail.js';
+import { resetAuditTrail } from '../../../../record/audit/audit-trail.js';
 
 export const ISOLATED: ExtensionManifest = {
   id: 'notes',

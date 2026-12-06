@@ -7,6 +7,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { eq } from 'drizzle-orm';
 import { pulseRuns, type Db } from '@dorkos/db';
+import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { recordedRunCreator } from '../approvals/cross-agent.js';
 import type { MeshCore } from '@dorkos/mesh';
 import {
@@ -61,6 +62,7 @@ describe('a run of a task another agent made', () => {
   beforeEach(() => {
     registerTestHomes([HOME_A, HOME_B]);
     db = createTestDb();
+    runtimeRegistry.setDb(db);
     store = new TaskStore(db);
     turnStarted = new Promise<void>((resolve) => {
       manager = agentManager(resolve);

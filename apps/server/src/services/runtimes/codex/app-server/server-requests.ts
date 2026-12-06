@@ -34,7 +34,7 @@
  */
 import type { StreamEvent } from '@dorkos/shared/types';
 import { logger } from '../../../../lib/logger.js';
-import { logRefusal } from '../../../observability/refusals.js';
+import { logRefusal } from '../../../telemetry/refusals.js';
 import { PENDING_APPROVAL_TIMING } from '../../shared/timing/pending-approval-timing.js';
 import type { CodexFilePolicy } from '../policy/protected-profile.js';
 import { SHELL_TOOL_NAME } from '../event-mapper.js';

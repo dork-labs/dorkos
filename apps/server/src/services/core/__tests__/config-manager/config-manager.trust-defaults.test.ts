@@ -265,6 +265,7 @@ describe('Tier 1 opt-in defaults (real conf + Ajv)', () => {
       usage: false,
       linkAnalyticsToAccount: false,
       aiMetadata: false,
+      channelNotice: null,
     });
   });
 

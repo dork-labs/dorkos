@@ -67,7 +67,7 @@ import {
   discoverOriginalDocumentFileSaves,
   type InstallationFileWrites,
 } from '../writes/installation-file-writes.js';
-import type { DocChannelMetrics } from '../../../observability/doc-channel-metrics.js';
+import type { DocChannelMetrics } from '../../../telemetry/doc-channel-metrics.js';
 import {
   eventRefusal,
   fileSaveRefusal,

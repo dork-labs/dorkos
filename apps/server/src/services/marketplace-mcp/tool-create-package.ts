@@ -20,7 +20,7 @@
  * @module services/marketplace-mcp/tool-create-package
  */
 import path from 'node:path';
-import { readFile } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 import { withFileLock } from '@dorkos/shared/atomic-write';
 import { z } from 'zod';
 
@@ -31,6 +31,7 @@ import type { MarketplaceMcpDeps } from './marketplace-mcp-tools.js';
 import type { MarketplaceConfirmationContext } from './confirmation-provider.js';
 import { WITHDRAW_PENDING_HINT } from './confirmation-provider.js';
 import { PERSONAL_MARKETPLACE_NAME, personalMarketplaceRoot } from './personal-marketplace.js';
+import { toolErrorText } from './tool-errors.js';
 
 /**
  * Zod schema fragment registered as the `marketplace_create_package` tool's
@@ -97,7 +98,7 @@ function errorContent(err: unknown, code: string) {
     {
       status: 'error',
       code,
-      error: err instanceof Error ? err.message : String(err),
+      error: toolErrorText(err),
     },
     true
   );
@@ -159,6 +160,19 @@ export function createCreatePackageHandler(deps: MarketplaceMcpDeps) {
     //    (directory exists, I/O error, permissions) is reported as
     //    `CREATE_FAILED` so external agents can recover gracefully.
     const packagesDir = path.join(personalMarketplaceRoot(deps.dorkHome), 'packages');
+    // Said in words here, because the scaffolder's own refusal names the
+    // folder in full, and that is in the data folder (DOR-2137).
+    if (
+      await access(path.join(packagesDir, args.name)).then(
+        () => true,
+        () => false
+      )
+    ) {
+      return errorContent(
+        `Your personal marketplace already has a package named ${args.name}. Pick another name.`,
+        'CREATE_FAILED'
+      );
+    }
     let result;
     try {
       result = await createPackage({

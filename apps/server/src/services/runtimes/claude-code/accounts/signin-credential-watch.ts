@@ -33,7 +33,7 @@ import {
   canonicalAccountPath,
   type RuntimeAccount,
 } from '../../../core/usage/runtime-accounts.js';
-import { onAccountSigninChange } from '../../../observability/index.js';
+import { onAccountSigninChange } from '../../../telemetry/index.js';
 import { claudeCliConfigFile } from '../claude-config-dir.js';
 import { PROBE_FLOOR_MS, probeAccount, type AccountProbeOutcome } from './account-probe.js';
 

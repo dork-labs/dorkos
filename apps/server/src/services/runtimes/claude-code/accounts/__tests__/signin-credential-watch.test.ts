@@ -18,12 +18,12 @@ import type { RuntimeAccount } from '../../../../core/usage/runtime-accounts.js'
 import {
   accountSigninState,
   recordAccountSignin,
-} from '../../../../observability/account-signin-state.js';
+} from '../../../../telemetry/account-signin-state.js';
 import {
   noteSigninProven,
   noteSigninRepaired,
   resetSigninEpisodes,
-} from '../../../../observability/index.js';
+} from '../../../../telemetry/index.js';
 import { CLAUDE_CLI_CONFIG_FILE_NAME } from '../../claude-config-dir.js';
 import { PROBE_FLOOR_MS, type AccountProbeOutcome } from '../account-probe.js';
 import {

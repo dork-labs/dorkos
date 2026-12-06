@@ -14,8 +14,8 @@
  *
  * @module services/core/agent-identity/agent-token-env
  */
-import { auditTrail, recordAudit } from '../../audit/audit-trail.js';
-import { credentialRef } from '../../audit/account-ids.js';
+import { auditTrail, recordAudit } from '../../record/audit/audit-trail.js';
+import { credentialRef } from '../../record/audit/account-ids.js';
 import { readManifest } from '@dorkos/shared/manifest';
 
 import { logger } from '../../../lib/logger.js';

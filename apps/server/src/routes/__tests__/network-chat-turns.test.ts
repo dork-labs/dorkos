@@ -88,7 +88,7 @@ import { resetMessageDispatcher } from '../../services/session/message-dispatche
 import {
   initSessionVisibility,
   resetSessionVisibility,
-} from '../../services/audit/session-visibility.js';
+} from '../../services/record/audit/session-visibility.js';
 import {
   clampClaudeMode,
   resolveModeDecision,

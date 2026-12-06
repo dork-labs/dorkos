@@ -52,7 +52,7 @@ import { getAccountUsageStore } from './current-usage-store.js';
 import { isMainSignIn, type RuntimeAccount } from './runtime-accounts.js';
 import { mayAutoPickClaudeRoot } from '../../runtimes/claude-code/accounts/account-login-metadata.js';
 import { isCreditsClaudeRoot } from '../../runtimes/claude-code/credits-root.js';
-import { accountSigninState } from '../../observability/account-signin-state.js';
+import { accountSigninState } from '../../telemetry/account-signin-state.js';
 
 /** One ranked account, with what a surface needs to show it. */
 export interface RankedAccount {

@@ -11,7 +11,7 @@
  */
 import type { AuditOutcome } from '@dorkos/shared/audit-schemas';
 import type { BeatOutcome } from '@dorkos/shared/heartbeat-schemas';
-import { recordAudit } from '../audit/audit-trail.js';
+import { recordAudit } from '../record/audit/audit-trail.js';
 import type { HeartbeatStore } from './heartbeat-store.js';
 
 /** How long a beat row is kept. Its audit row stays forever. */

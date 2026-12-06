@@ -16,8 +16,8 @@ vi.mock('../../services/core/config-manager.js', () => ({
 
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
-import { auditDomain } from '../../services/audit/audit-capabilities.js';
-import { AuditLog } from '../../services/audit/audit-log.js';
+import { auditDomain } from '../../services/record/audit/audit-capabilities.js';
+import { AuditLog } from '../../services/record/audit/audit-log.js';
 import type { RunningChatSources } from '../../services/conversations/chat-messages/screen/running-chats.js';
 import { createCapabilityHttpRoutes } from '../capability-http.js';
 

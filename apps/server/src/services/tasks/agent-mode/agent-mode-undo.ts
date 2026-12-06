@@ -17,7 +17,7 @@ import type { TaskStore } from '../task-store.js';
 import { applyTaskFileUpdate } from '../lifecycle/update-task-file.js';
 import { auditScheduleUpdate } from '../approvals/schedule-owner.js';
 import { accountMayTakeMovedWork } from '../approvals/account-move.js';
-import { recordAudit } from '../../audit/audit-trail.js';
+import { recordAudit } from '../../record/audit/audit-trail.js';
 import { TASK_SET_MODE_ACTION } from './agent-mode-actions.js';
 import { liveAgentModeSources } from './agent-mode-sources.js';
 import { isRaise } from './agent-mode-attest.js';

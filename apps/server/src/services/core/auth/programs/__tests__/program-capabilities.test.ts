@@ -17,9 +17,13 @@ import {
   type ProgramLevel,
 } from '@dorkos/shared/program-schemas';
 
-import { AccountIds } from '../../../../audit/account-ids.js';
-import { AuditLog } from '../../../../audit/audit-log.js';
-import { initAuditTrail, recordAudit, resetAuditTrail } from '../../../../audit/audit-trail.js';
+import { AccountIds } from '../../../../record/audit/account-ids.js';
+import { AuditLog } from '../../../../record/audit/audit-log.js';
+import {
+  initAuditTrail,
+  recordAudit,
+  resetAuditTrail,
+} from '../../../../record/audit/audit-trail.js';
 import { logger } from '../../../../../lib/logger.js';
 import { composeRegistry } from '../../../capabilities/index.js';
 import { personBarPassed } from '../../../capabilities/context/owner-authority.js';

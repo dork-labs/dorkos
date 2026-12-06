@@ -31,6 +31,7 @@ import type {
   QueueMoveTarget,
   QueuedMessage,
   InterruptReceipt,
+  InterruptSessionResponse,
   UpdateQueuedMessageResponse,
   SessionQueueResponse,
 } from '@dorkos/shared/schemas';
@@ -648,11 +649,11 @@ export function createSessionMethods(
      * composer can return the words to the person, and `receipt` names which of
      * the five endings the stop reached.
      */
-    interruptSession(sessionId: string) {
-      return stopping.call('sessions.interrupt', { path: { sessionId } }) as Promise<{
-        receipt: InterruptReceipt;
-        cancelledQueued: QueuedMessage[];
-      }>;
+    interruptSession(sessionId: string, expectedRunId?: string) {
+      return stopping.call('sessions.interrupt', {
+        path: { sessionId },
+        ...(expectedRunId && { body: { expectedRunId } }),
+      }) as Promise<InterruptSessionResponse>;
     },
 
     // No catch: an empty list here reads as "this session has no tasks" and
