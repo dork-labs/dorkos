@@ -16,6 +16,7 @@ covers:
   - 'refactor(client): the security-fix card and the Installed link take what they need as arguments, with no new own-module mocks; transport and mock slices leave over-limit files alone (DOR-3069)'
   - "fix(client): review round 1 and the designer's notes on the security-fix card (DOR-3069, DOR-3829)"
   - 'fix(client): review round 2 on the security-fix card (DOR-3069)'
+  - 'fix(client): find the Inbox panel when the skip confirm opens, while the list is surely on screen (DOR-3069)'
 ---
 
 ### Added

@@ -163,7 +163,7 @@ export function SecurityUpdateList({ updates, onUpdate }: SecurityUpdateListProp
 
   // `toPanel` when the last card is leaving: the list leaves with it.
   const close = (key: string | null, toPanel = false) => {
-    panel.current = list.current?.closest<HTMLElement>('[role="dialog"]') ?? null;
+    panel.current ??= list.current?.closest<HTMLElement>('[role="dialog"]') ?? null;
     setConfirming(null);
     skip.reset();
     setRefocus({ key, panel: toPanel && panel.current !== null });
@@ -218,6 +218,9 @@ export function SecurityUpdateList({ updates, onUpdate }: SecurityUpdateListProp
                       rejectLabel: SKIP_LABEL,
                       onApprove: () => onUpdate(installPath),
                       onReject: () => {
+                        // Found now, while the list is surely on screen.
+                        panel.current =
+                          list.current?.closest<HTMLElement>('[role="dialog"]') ?? null;
                         skip.reset();
                         setConfirming(key);
                       },
