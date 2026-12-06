@@ -1,6 +1,7 @@
 ---
 covers:
   - 'fix(browser): move the fallback Chromium to 159 with stable Playwright 1.65.2 (DOR-5659)'
+  - "fix(browser): update the inspection fixture's library size for 1.65.2 (DOR-5659)"
 ---
 
 ### Changed

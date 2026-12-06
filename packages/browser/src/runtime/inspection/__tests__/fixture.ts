@@ -19,7 +19,7 @@ const library = new Map(
     return [f.path, bytes] as const;
   })
 );
-if (library.size !== 116 || [...library.values()].reduce((n, b) => n + b.length, 0) !== 13747382)
+if (library.size !== 116 || [...library.values()].reduce((n, b) => n + b.length, 0) !== 13973206)
   throw Error('SOURCE_CENSUS_CHANGED');
 export { corpus };
 export function fixture() {
