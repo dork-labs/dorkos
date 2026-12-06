@@ -517,6 +517,15 @@ function codePointLabel(ch: string): string {
 }
 
 /**
+ * How every warning that reports what npm's audit found in a package's
+ * libraries starts (DOR-2395, `services/marketplace/lib/npm-audit.ts` in the
+ * server). The warning carries outside text (library names and advisory
+ * titles), so the server marks the turn of an agent whose tool result holds a
+ * string starting with it (`core/capabilities/dorkos-tool-reads.ts`).
+ */
+export const NPM_AUDIT_FINDINGS_PREFIX = 'npm lists known security problems in';
+
+/**
  * Show every invisible or direction-changing character in a string a person is
  * about to approve, as a visible `<U+202E>` marker, so a command reads exactly
  * as it will run. Used wherever a package's command, argument or address is

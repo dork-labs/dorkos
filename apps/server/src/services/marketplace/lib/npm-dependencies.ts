@@ -49,6 +49,13 @@
  *   the staging directory is removed. npm's own `.bin` shims resolve inside the
  *   tree and survive.
  *
+ * ## Known problems in the libraries
+ *
+ * After a successful install, `npm-audit.ts` asks npm's audit whether any of
+ * the libraries that landed have known security problems, under the same
+ * containment (DOR-2395). What it finds is one more warning, never a refusal;
+ * when it cannot answer, the warning is one quiet line saying so.
+ *
  * ## Failure policy
  *
  * A dependency problem warns, it does not fail the install. The package's own
@@ -68,6 +75,7 @@ import { PACKAGE_TEXT_MAX_BYTES, readPackageFileWithin } from '@dorkos/shared/bo
 import type { Logger } from '@dorkos/shared/logger';
 import { EFFECT_BEARING_PATHS } from '@dorkos/marketplace';
 import { childEnvironment } from '@dorkos/shared/child-environment';
+import { auditStagedNpmDependencies, type NpmAuditRunner } from './npm-audit.js';
 
 /** How long one dependency install may run before it is killed. */
 export const NPM_INSTALL_TIMEOUT_MS = 120_000;
@@ -150,7 +158,10 @@ export type NpmInstallRunner = (command: NpmInstallCommand) => Promise<NpmInstal
  *
  * The rest are hygiene: `--omit=dev` keeps build-time tooling out of an
  * installed package, and `--no-audit --no-fund --loglevel=error` cut the output
- * down to what actually went wrong.
+ * down to what actually went wrong. `--no-audit` only stops npm printing its
+ * own audit summary into this run's output: the known-problems check runs as
+ * its own `npm audit --json` afterwards, so its answer can be read and said
+ * plainly (`npm-audit.ts`, DOR-2395).
  *
  * @param dir - Absolute path to the staged package root (npm's cwd).
  * @returns The command, arguments, and working directory to run.
@@ -246,6 +257,9 @@ export async function readNpmDependencies(packageRoot: string): Promise<NpmDepen
  *
  * @param opts - Staging directory, the path the package will end up at (named
  *   in the warning), a logger, and an optional runner override for tests.
+ * After a successful install the libraries are audited for known problems
+ * (`npm-audit.ts`), which may add one warning.
+ *
  * @returns Zero warnings on a clean install or when nothing needed installing;
  *   one warning per problem otherwise.
  */
@@ -258,6 +272,8 @@ export async function installStagedNpmDependencies(opts: {
   logger: Logger;
   /** Runner override. Defaults to the real `spawn`-backed runner. */
   run?: NpmInstallRunner;
+  /** Audit runner override (DOR-2395). Defaults to the real `npm audit`. */
+  audit?: NpmAuditRunner;
 }): Promise<string[]> {
   // Unconditional, and before the "are there dependencies?" check: a package
   // that declares none can still ship a hostile `.npmrc`, and it would sit at
@@ -294,12 +310,24 @@ export async function installStagedNpmDependencies(opts: {
     return [warning];
   }
 
+  const warnings: string[] = [];
   const escaped = await stripEscapingSymlinks(opts.stagingDir, opts.logger);
-  if (escaped.length === 0) return [];
-
-  const warning = formatEscapedLinkWarning(escaped);
-  opts.logger.warn(`[marketplace/npm] ${warning}`);
-  return [warning];
+  if (escaped.length > 0) {
+    const warning = formatEscapedLinkWarning(escaped);
+    opts.logger.warn(`[marketplace/npm] ${warning}`);
+    warnings.push(warning);
+  }
+  // Only after a successful install: the lockfile npm just wrote is what the
+  // audit reads, and a failed install has already said why (DOR-2395).
+  warnings.push(
+    ...(await auditStagedNpmDependencies({
+      stagingDir: opts.stagingDir,
+      installPath: opts.installPath,
+      logger: opts.logger,
+      run: opts.audit,
+    }))
+  );
+  return warnings;
 }
 
 /**

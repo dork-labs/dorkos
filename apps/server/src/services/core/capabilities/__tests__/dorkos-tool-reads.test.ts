@@ -404,3 +404,40 @@ describe('the mini app rescan (DOR-4978)', () => {
     expect(check([{ id: 'mine' }, { id: 'theirs', sourcePlugin: 'acme' }])).toBe(true);
   });
 });
+
+describe('npm audit findings on marketplace results (DOR-2395)', () => {
+  // Purpose: an advisory title and a library name are written by strangers. A
+  // marketplace result that carries a findings warning marks the turn reading it;
+  // the quiet "couldn't check" line and ordinary warnings do not.
+  const finding =
+    "npm lists known security problems in 1 of this package's library (1 high). Most serious: bad-lib (high: “Bad thing”).";
+  const unavailable = "Couldn't check this package's libraries for known problems.";
+  const own = { installedFrom: 'personal' };
+
+  it('marks an install or update result that carries a finding, wherever it sits', () => {
+    for (const id of ['marketplace.install', 'marketplace.update']) {
+      const check = dorkosToolReadOf(id);
+      if (typeof check !== 'function') throw new Error(`${id} should be checked`);
+      expect(check({ status: 'installed', warnings: ['plain'] }), id).toBe(false);
+      expect(check({ status: 'installed', warnings: [unavailable] }), id).toBe(false);
+      expect(check({ status: 'installed', warnings: [finding] }), id).toBe(true);
+      expect(
+        check({ status: 'applied', checks: [{ applied: { dependencyWarnings: [finding] } }] }),
+        id
+      ).toBe(true);
+    }
+  });
+
+  it("marks an installed list naming a finding, even from the person's own marketplace", () => {
+    for (const [id, key] of [
+      ['marketplace.list_installed', 'installed'],
+      ['marketplace.list_installations', 'packages'],
+      ['marketplace.read_installed', 'installations'],
+    ] as const) {
+      const check = dorkosToolReadOf(id);
+      if (typeof check !== 'function') throw new Error(`${id} should be checked`);
+      expect(check({ [key]: [{ ...own, dependencyWarnings: [unavailable] }] }), id).toBe(false);
+      expect(check({ [key]: [{ ...own, dependencyWarnings: [finding] }] }), id).toBe(true);
+    }
+  });
+});
