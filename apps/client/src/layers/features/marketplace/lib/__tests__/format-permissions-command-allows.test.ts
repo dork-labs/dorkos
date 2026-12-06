@@ -45,12 +45,12 @@ describe('summarizePermissionPreview: skills that may run commands', () => {
     );
   });
 
-  it('says a skill can run some commands when every command allow is scoped (DOR-3059)', () => {
+  it('says a skill can run commands when every command allow is scoped (DOR-3059)', () => {
     const preview = makePreview({
       skillTools: [{ source: 'skills/git/SKILL.md', skill: 'git', tools: ['Bash(git status:*)'] }],
     });
     expect(summarizePermissionPreview(preview)).toBe(
-      'Changes no files. Declares no commands. A skill can run some commands without asking.'
+      'Changes no files. Declares no commands. A skill can run commands without asking.'
     );
   });
 

@@ -34219,6 +34219,7 @@ export interface operations {
                                 source: string;
                                 skill: string;
                                 tools: string[];
+                                reason?: string;
                             }[];
                             /** @default [] */
                             skillCommands: {
@@ -34310,6 +34311,7 @@ export interface operations {
                             source: string;
                             skill: string;
                             tools: string[];
+                            reason?: string;
                         }[];
                         /** @default [] */
                         skillCommands?: {
@@ -34489,6 +34491,7 @@ export interface operations {
                                 source: string;
                                 skill: string;
                                 tools: string[];
+                                reason?: string;
                             }[];
                             /** @default [] */
                             skillCommands: {
@@ -34580,6 +34583,7 @@ export interface operations {
                             source: string;
                             skill: string;
                             tools: string[];
+                            reason?: string;
                         }[];
                         /** @default [] */
                         skillCommands?: {
@@ -34860,6 +34864,7 @@ export interface operations {
                                 source: string;
                                 skill: string;
                                 tools: string[];
+                                reason?: string;
                             }[];
                             /** @default [] */
                             skillCommands?: {
@@ -35169,6 +35174,7 @@ export interface operations {
                                     source: string;
                                     skill: string;
                                     tools: string[];
+                                    reason?: string;
                                 }[];
                                 /** @default [] */
                                 skillCommands: {
@@ -35220,6 +35226,7 @@ export interface operations {
                                     source: string;
                                     skill: string;
                                     tools: string[];
+                                    reason?: string;
                                 }[];
                                 /** @default [] */
                                 skillCommands: {
@@ -35380,6 +35387,7 @@ export interface operations {
                                 source: string;
                                 skill: string;
                                 tools: string[];
+                                reason?: string;
                             }[];
                             /** @default [] */
                             skillCommands?: {
@@ -35491,6 +35499,7 @@ export interface operations {
                                     source: string;
                                     skill: string;
                                     tools: string[];
+                                    reason?: string;
                                 }[];
                                 /** @default [] */
                                 skillCommands: {
@@ -35542,6 +35551,7 @@ export interface operations {
                                     source: string;
                                     skill: string;
                                     tools: string[];
+                                    reason?: string;
                                 }[];
                                 /** @default [] */
                                 skillCommands: {
@@ -35688,6 +35698,7 @@ export interface operations {
                             source: string;
                             skill: string;
                             tools: string[];
+                            reason?: string;
                         }[];
                         /** @default [] */
                         skillCommands?: {
@@ -35818,6 +35829,7 @@ export interface operations {
                                 source: string;
                                 skill: string;
                                 tools: string[];
+                                reason?: string;
                             }[];
                             /** @default [] */
                             skillCommands: {
@@ -42136,6 +42148,7 @@ export interface operations {
                                 source: string;
                                 skill: string;
                                 tools: string[];
+                                reason?: string;
                             }[];
                             /** @default [] */
                             skillCommands?: {
@@ -42233,6 +42246,7 @@ export interface operations {
                                     source: string;
                                     skill: string;
                                     tools: string[];
+                                    reason?: string;
                                 }[];
                                 /** @default [] */
                                 skillCommands: {
@@ -47680,6 +47694,7 @@ export interface operations {
                                     source: string;
                                     skill: string;
                                     tools: string[];
+                                    reason?: string;
                                 }[];
                                 /** @default [] */
                                 skillCommands: {

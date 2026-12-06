@@ -3,6 +3,7 @@ covers:
   - 'feat(marketplace): warn on skills that may run any command, and say so before install (DOR-3059)'
   - 'feat(marketplace): count shells and wrappers as broad, and let a skill say why (DOR-3059)'
   - 'fix(marketplace): read broad command allows conservatively, and parse allowed-tools in one pass (DOR-3059)'
+  - 'fix(marketplace): approval card shows broad allows and the reason; close review round 3 gaps (DOR-3059)'
 ---
 
 ### Added
@@ -16,4 +17,4 @@ covers:
 
 ### Note for people upgrading
 
-- If an installed plugin's skill writes a comma inside `Bash(...)` in a one-line `allowed-tools`, DorkOS now reads that as one entry instead of two. A global plugin like that is held back until you approve it again, once (DOR-3059)
+- If an installed plugin's skill writes a comma or brackets inside `Bash(...)` in a one-line `allowed-tools`, or leaves a bracket unclosed, DorkOS now splits that line differently. A global plugin like that is held back until you approve it again, once (DOR-3059)

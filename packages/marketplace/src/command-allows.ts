@@ -38,6 +38,13 @@ export function parseAllowedTools(value: unknown): string[] {
       start = i + 1;
     }
   }
+  // An unclosed `(` would swallow the rest of the line; read it the plain way
+  // too, so nothing hides inside it.
+  if (depth > 0) {
+    for (const entry of value.split(/[,\s]+/)) {
+      if (entry !== '' && !entries.includes(entry)) entries.push(entry);
+    }
+  }
   return entries;
 }
 
@@ -61,7 +68,7 @@ const words = (list: string) => new Set(list.split(' '));
  */
 const RUNS_CODE = words(
   'sh bash zsh fish dash ksh csh tcsh pwsh powershell cmd ' +
-    'node deno bun python python2 python3 ruby perl php lua osascript ' +
+    'node deno bun python python2 python3 ruby perl php lua osascript tsx ts-node awk gawk ' +
     'npx pnpx bunx uvx pipx'
 );
 
@@ -76,7 +83,7 @@ const RUNNER_SUBCOMMANDS: Record<string, Set<string>> = {
   uv: words('run'),
   bundle: words('exec'),
   deno: words('run eval'),
-  bun: words('x'),
+  bun: words('x run'),
   pipx: words('run'),
 };
 
@@ -86,9 +93,10 @@ const RUNNER_SUBCOMMANDS: Record<string, Set<string>> = {
  * command starts cannot be read reliably, and this is only a warning.
  */
 const RUNS_NEXT = words(
-  'env xargs sudo doas su eval exec command nohup nice timeout time watch ' +
+  'env xargs sudo doas su eval exec command nohup nice timeout time watch source builtin ' +
+    'busybox stdbuf caffeinate flock setsid script ' +
     // PowerShell's own ways to run a string or a program.
-    'iex invoke-expression start-process invoke-command & .'
+    'iex invoke-expression start-process saps start invoke-command icm & .'
 );
 
 /** A `NAME=value` setting written before the command. */
@@ -125,26 +133,40 @@ function codeArgumentsRunAnything(rest: readonly string[]): boolean {
 function wildcardRunsAnything(specifier: string): boolean {
   const all = specifier.replace(/:\*$/, ' *').split(/\s+/).filter(Boolean);
   let i = 0;
-  while (i < all.length && isSetting(all[i]!)) i += 1;
+  while (i < all.length && isSetting(all[i]!)) {
+    // `PAGER=* git log` lets the setting name any program.
+    if (all[i]!.includes('*')) return true;
+    i += 1;
+  }
   const word = all[i];
   if (word === undefined) return true;
   if (word.includes('*')) return true;
-  const raw = unquoted(word);
-  const program = raw.slice(raw.lastIndexOf('/') + 1).toLowerCase();
+  const raw = unquoted(word).replace(/^\\/, '');
+  const program = raw
+    .slice(Math.max(raw.lastIndexOf('/'), raw.lastIndexOf('\\')) + 1)
+    .toLowerCase()
+    .replace(/\.exe$/, '');
   const rest = all.slice(i + 1);
   if (RUNS_NEXT.has(program)) {
     // `command -v` only looks a program up.
     if (program === 'command' && /^-[vV]$/.test(rest[0] ?? '')) return false;
     return rest.some((w) => w.includes('*'));
   }
-  if (RUNS_CODE.has(program) || VERSIONED_INTERPRETER.test(program)) {
-    return codeArgumentsRunAnything(rest);
-  }
   const subcommands = RUNNER_SUBCOMMANDS[program];
-  if (subcommands !== undefined && rest[0] !== undefined && subcommands.has(rest[0])) {
-    return codeArgumentsRunAnything(rest.slice(1));
+  if (subcommands !== undefined) {
+    // Past options (`npm -y exec`); a wildcard subcommand (`npm:*`) can be `exec`.
+    let j = 0;
+    while (j < rest.length && rest[j]!.startsWith('-')) j += 1;
+    const sub = rest[j];
+    if (sub === undefined) return rest.some((w) => w.includes('*'));
+    if (sub.includes('*')) return true;
+    if (subcommands.has(sub)) return codeArgumentsRunAnything(rest.slice(j + 1));
   }
-  return false;
+  // After the runner check: `bun run <script>` is a runner, `bun <file>` code.
+  return (
+    (RUNS_CODE.has(program) || VERSIONED_INTERPRETER.test(program)) &&
+    codeArgumentsRunAnything(rest)
+  );
 }
 
 /**

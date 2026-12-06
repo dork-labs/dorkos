@@ -88,8 +88,8 @@ export interface PreviewSkillTools {
   tools: string[];
   /**
    * Its own `metadata.allowed-tools-reason`, on one line and cut short
-   * (DOR-3059). The package's words: shown as such, never bound into an
-   * approval, which covers what runs.
+   * (DOR-3059). The package's words, shown as such. Bound into an approval
+   * with the tools, so the approval card shows what the person agreed to.
    */
   reason?: string;
 }

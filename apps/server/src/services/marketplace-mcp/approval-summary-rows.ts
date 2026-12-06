@@ -28,6 +28,7 @@
  * @module services/marketplace-mcp/approval-summary-rows
  */
 import { stableStringify } from '@dorkos/shared/capabilities';
+import { broadCommandAllows } from '@dorkos/marketplace';
 import {
   describeHookEvent,
   describeProgramLine,
@@ -188,7 +189,14 @@ function itemsOf(effects: DisclosedEffects | null, where: string): Item[] {
       value: stableStringify(entry),
       row: {
         kind: 'skillTools',
-        text: `The ${skillCommandKind(entry.source)} ${whole(entry.skill)} may use these without asking`,
+        // The card where the person says yes says no less than the detail
+        // sheet: a broad allow and the package's reason (DOR-3059).
+        text:
+          `The ${skillCommandKind(entry.source)} ${whole(entry.skill)} ` +
+          (broadCommandAllows(entry.tools).length > 0
+            ? 'may run any command without asking'
+            : 'may use these without asking') +
+          (entry.reason !== undefined ? `. The package says why: ${whole(entry.reason)}` : ''),
         items: entry.tools.map(whole),
       },
       was: entry.tools.map(whole).join(', '),

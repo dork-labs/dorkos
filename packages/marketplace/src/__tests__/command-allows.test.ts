@@ -89,7 +89,43 @@ describe('isBroadCommandAllow: review round 2 probes (DOR-3059)', () => {
   });
 });
 
+describe('isBroadCommandAllow: review round 3 probes (DOR-3059)', () => {
+  it.each([
+    'Bash(PAGER=* git log)',
+    'Bash(GIT_SSH_COMMAND=* git fetch)',
+    'Bash(npm *)',
+    'Bash(npm:*)',
+    'Bash(npm -y exec *)',
+    'Bash(uv --quiet run *)',
+    'Bash(bun run *)',
+    'Bash(source *)',
+    'Bash(builtin *)',
+    'Bash(tsx *)',
+    'Bash(awk *)',
+    'Bash(busybox *)',
+    'Bash(script -c *)',
+    'Bash(\\sh -c *)',
+    'Bash(bash.exe -c *)',
+    'Bash(C:\\Windows\\cmd.exe /c *)',
+    'PowerShell(icm *)',
+    'PowerShell(saps *)',
+  ])('flags %j', (tool) => {
+    expect(isBroadCommandAllow(tool)).toBe(true);
+  });
+
+  it.each(['Bash(npm run test:*)', 'Bash(npm test)', 'Bash(git log:*)', 'Bash(CI=1 make:*)'])(
+    'leaves %j alone',
+    (tool) => {
+      expect(isBroadCommandAllow(tool)).toBe(false);
+    }
+  );
+});
+
 describe('parseAllowedTools: hostile input', () => {
+  it('reads an unclosed bracket the plain way too, so Bash cannot hide in it', () => {
+    expect(parseAllowedTools('Read( Bash')).toEqual(['Read( Bash', 'Read(', 'Bash']);
+  });
+
   it('does not glue entries at a stray closing bracket', () => {
     expect(parseAllowedTools('Bash, Read)')).toEqual(['Bash', 'Read)']);
   });

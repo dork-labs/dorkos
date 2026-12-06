@@ -610,7 +610,8 @@ export function summarizePermissionPreview(preview: PermissionPreview): string {
   const allowed = skillAllows.some((tools) => broadCommandAllows(tools).length > 0)
     ? ' A skill can run any command without asking.'
     : skillAllows.some(allowsCommands)
-      ? ' A skill can run some commands without asking.'
+      ? // Not "some": a scoped allow DorkOS reads as narrow may still run more.
+        ' A skill can run commands without asking.'
       : '';
 
   return `${files}. ${declares}.${own}${allowed}`;
