@@ -11,6 +11,7 @@ covers:
   - 'feat(client): a security fix on offer is a Needs-you card in the Inbox, with Update… and a skip asked twice (DOR-3069)'
   - 'feat(client): the Installed row says a security fix is one, keeps a skipped one with Update anyway, and opens an update the Inbox links to (DOR-3069)'
   - 'feat(client): Marketplace in the sidebar counts the packages with an update (DOR-3829)'
+  - 'feat(client): Update notices in Settings → Notifications: all updates, security fixes only, or off (DOR-3069)'
 ---
 
 ### Added

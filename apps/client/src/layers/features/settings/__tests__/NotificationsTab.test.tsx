@@ -20,9 +20,13 @@ class FakeNotification {
   static requestPermission = vi.fn().mockResolvedValue('granted');
 }
 
-function renderTab(prefs: Partial<NotificationPrefs> = {}): { transport: Transport } {
+function renderTab(
+  prefs: Partial<NotificationPrefs> = {},
+  extra: Partial<ServerConfig> = {}
+): { transport: Transport } {
   const config = {
     notifications: { ...NOTIFICATION_PREFS_DEFAULTS, ...prefs },
+    ...extra,
   } as unknown as ServerConfig;
   const transport = createMockTransport({
     getConfig: vi.fn().mockResolvedValue(config),
@@ -202,5 +206,18 @@ describe('NotificationsTab', () => {
     // below is an absence and not an empty screen.
     expect(await screen.findByText(/Devices DorkOS can reach/)).toBeInTheDocument();
     expect(screen.queryByText(/Nothing can reach you yet\./)).not.toBeInTheDocument();
+  });
+
+  it('shows Update notices as config says, All updates when unset (DOR-3069)', () => {
+    renderTab({}, { marketplace: { updateNotices: 'security-only' } });
+    expect(screen.getByRole('combobox', { name: 'Update notices' })).toHaveTextContent(
+      'Security fixes only'
+    );
+    cleanup();
+
+    renderTab();
+    expect(screen.getByRole('combobox', { name: 'Update notices' })).toHaveTextContent(
+      'All updates'
+    );
   });
 });
