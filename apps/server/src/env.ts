@@ -1,6 +1,7 @@
 import { links } from '@dorkos/shared/links';
 import { z } from 'zod';
 import { projectSetting } from './lib/process/project-env-store.js';
+import { telemetrySinkEnvShape } from './services/telemetry/sink/sink-env.js';
 
 /** Reusable Zod type for 'true'/'false' env flags → boolean. */
 const boolFlag = z
@@ -166,10 +167,9 @@ export const serverEnvSchema = z.object({
   // (DOR-3226). '1'/'true' turns it off. The contract harness sets it so no
   // test server reaches the network.
   DORKOS_UPDATE_CHECK_DISABLED: z.string().optional(),
-  // Telemetry debug mode (DOR-312) — when '1'/'true', the heartbeat, install,
-  // usage, and error-report senders print the exact JSON payload to stderr
-  // instead of sending it.
+  // Telemetry debug mode (DOR-312): '1'/'true' prints each payload to stderr, sends nothing.
   DORKOS_TELEMETRY_DEBUG: z.string().optional(),
+  ...telemetrySinkEnvShape, // where telemetry goes, and the default override (DOR-5000)
   // Note: BETTER_AUTH_SECRET (the optional session-signing-secret override) is
   // deliberately NOT declared here. Its sole consumer,
   // services/core/auth/secret.ts, reads process.env directly — that module is a

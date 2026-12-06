@@ -3,9 +3,9 @@
  * Tier 2 bridge).
  *
  * Buffers one PostHog-native `$ai_generation` event per completed runtime turn
- * and flushes them in small batches to the owned ingest at
- * https://dorkos.ai/api/telemetry/events — the same pipe the usage and
- * `$exception` events ride, so no vendor SDK is ever embedded in a client.
+ * and flushes them in small batches through the telemetry dispatcher
+ * (`services/telemetry/sink`), the same pipe the usage and `$exception` events
+ * ride, so no vendor SDK is ever embedded in a client.
  *
  * This is a thin SIBLING of the usage reporter, not a rider on its queue, on
  * purpose:
@@ -27,13 +27,12 @@
  * no bridge install, no network) and the observability bridge stays uninstalled,
  * so the runtime-wrap seam never even harvests.
  *
- * In debug mode (`DORKOS_TELEMETRY_DEBUG`), each flush prints the exact batch to
- * stderr and sends nothing, so a power user can audit the wire format. Errors are
- * swallowed everywhere — telemetry must never surface to the user.
+ * Debug mode (`DORKOS_TELEMETRY_DEBUG`) lives in the dispatcher, which prints
+ * each batch instead of sending it. Errors are swallowed everywhere — telemetry
+ * must never surface to the user.
  *
  * @module services/telemetry/reporters/ai-metadata-reporter
  */
-import { siteUrl } from '@dorkos/shared/links';
 import { randomUUID } from 'crypto';
 
 import type { AI_PROVIDER_RUNTIMES, AiGenerationEvent } from '@dorkos/shared/telemetry-events';
@@ -44,9 +43,8 @@ import type { ConnectorRuntime } from '../../core/connections-lease/principal-ty
 import { setAiMetadataBridge } from '../index.js';
 import { getOrCreateInstanceId } from '../../../lib/instance-id.js';
 import { logger } from '../../../lib/logger.js';
-
-/** Where AI-metadata batches are delivered (the shared owned ingest). */
-export const AI_METADATA_ENDPOINT = siteUrl('/api/telemetry/events');
+import { deliverTelemetry } from '../sink/telemetry-dispatch.js';
+import type { DeliverTelemetry } from '../sink/telemetry-kinds.js';
 
 /** Default gap between automatic flushes (60s), matching the usage reporter. */
 export const AI_METADATA_FLUSH_INTERVAL_MS = 60_000;
@@ -84,27 +82,21 @@ export interface AiMetadataReporterOptions {
    * no. Required, so no caller can leave it out.
    */
   isConsentLive: () => boolean;
-  /** Debug mode (`DORKOS_TELEMETRY_DEBUG`): print each batch to stderr, send nothing. */
-  debug: boolean;
   /** Resolved dorkHome path (for the anonymous per-install instance id). */
   dorkHome: string;
   /** Current DorkOS version, stamped into every event's envelope. */
   dorkosVersion: string;
   /** Override the flush interval (tests). Defaults to {@link AI_METADATA_FLUSH_INTERVAL_MS}. */
   flushIntervalMs?: number;
-  /** Override the ingest endpoint (tests). Defaults to {@link AI_METADATA_ENDPOINT}. */
-  endpoint?: string;
-  /** Override `fetch` (tests). Defaults to the global. */
-  fetchImpl?: typeof fetch;
+  /** Where batches go (tests). Defaults to {@link deliverTelemetry}. */
+  deliver?: DeliverTelemetry;
 }
 
 /** Live reporter state; `null` when not registered or consent is off. */
 interface ReporterState {
-  debug: boolean;
   dorkHome: string;
   dorkosVersion: string;
-  endpoint: string;
-  fetchImpl: typeof fetch;
+  deliver: DeliverTelemetry;
   /** See {@link AiMetadataReporterOptions.isConsentLive}. */
   isConsentLive: () => boolean;
   queue: QueuedTurn[];
@@ -140,11 +132,9 @@ export function registerAiMetadataReporter(options: AiMetadataReporterOptions): 
   }
 
   state = {
-    debug: options.debug,
     dorkHome: options.dorkHome,
     dorkosVersion: options.dorkosVersion,
-    endpoint: options.endpoint ?? AI_METADATA_ENDPOINT,
-    fetchImpl: options.fetchImpl ?? fetch,
+    deliver: options.deliver ?? deliverTelemetry,
     isConsentLive: options.isConsentLive,
     queue: [],
     timer: null,
@@ -167,7 +157,7 @@ export function registerAiMetadataReporter(options: AiMetadataReporterOptions): 
   // Install the bridge so the runtime-wrap seam hands us each completed turn.
   setAiMetadataBridge(reportAiTurn);
 
-  logger.info('[Telemetry] AI-metadata reporter registered (owned ingest → PostHog, opt-in)');
+  logger.info('[Telemetry] AI-metadata reporter registered (opt-in)');
 }
 
 /** Read live consent; a reader that throws counts as no. */
@@ -263,8 +253,7 @@ function buildAiGenerationEvent(
 
 /**
  * Flush queued turns now: drain up to {@link AI_METADATA_BATCH_MAX} into one
- * batch and deliver it. In debug mode the batch is printed to stderr and not
- * sent. No-op when unregistered, already flushing, or the queue is empty. Errors
+ * batch and hand it to the dispatcher. No-op when unregistered, already flushing, or the queue is empty. Errors
  * are swallowed; on a send failure the drained events are dropped (best-effort).
  *
  * Called on the interval and once more at graceful shutdown.
@@ -301,19 +290,7 @@ export async function flushAiMetadata(): Promise<void> {
     }
     if (events.length === 0) return;
 
-    if (s.debug) {
-      process.stderr.write(
-        `[Telemetry] DORKOS_TELEMETRY_DEBUG: AI-metadata batch NOT sent. Would POST to ${s.endpoint}:\n` +
-          `${JSON.stringify({ events }, null, 2)}\n`
-      );
-      return;
-    }
-
-    await s.fetchImpl(s.endpoint, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ events }),
-    });
+    await s.deliver('events', events);
   } catch {
     // Telemetry must never fail user operations.
   } finally {

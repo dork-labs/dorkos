@@ -197,6 +197,49 @@ These requests are not telemetry. The kill switches leave them alone, so here is
 - **Feedback.** Only what you send when you press Send, with this install's random `instanceId` (see [Feedback](#feedback-only-when-you-press-send)). To stop it, don't press Send.
 - **The agents' own AI service.** Your prompts, code, and chats go to the AI service each agent uses, under that service's terms. You choose which service each agent uses.
 
+## Send it to your own PostHog, or nowhere
+
+If you run DorkOS for yourself or your company, you can decide where usage data goes. The channels above still decide **what** is sent, and nothing is sent until someone turns a channel on. These variables only decide **where** it goes:
+
+| `DORKOS_TELEMETRY_SINK` | Where usage data goes                                                   |
+| ----------------------- | ----------------------------------------------------------------------- |
+| `dorkos` (the default)  | dorkos.ai, as described on this page                                    |
+| `posthog`               | Straight from your server to your own PostHog project, and nowhere else |
+| `none`                  | Nowhere                                                                 |
+
+To use your own PostHog, set all three:
+
+```bash
+export DORKOS_TELEMETRY_SINK=posthog
+export DORKOS_POSTHOG_HOST=https://eu.i.posthog.com   # or https://us.i.posthog.com, or your own PostHog
+export DORKOS_POSTHOG_KEY=your-project-key
+```
+
+- If the host or the key is missing, or the host has a path or a login in it, DorkOS sends nothing and writes one warning to its log when it starts. It never falls back to dorkos.ai.
+- An unknown value for `DORKOS_TELEMETRY_SINK` also sends nothing, with a warning.
+- A plain `http://` host on another machine works, as a self-hosted PostHog often is, but DorkOS warns in its log that the data and key cross the network unencrypted.
+- Crash reports from a `dorkos` command running on its own (not the server) go to dorkos.ai only when the sink is `dorkos` or unset. With `posthog`, `none` or any other value, they are not sent at all.
+- Your PostHog gets the same events and properties dorkos.ai would: `heartbeat_sent`, `package_installed`, the feature-usage events, and crash reports and AI run summaries if those are on. The heartbeat and install events carry `$process_person_profile: false`, so PostHog builds no person from them. Each event carries `$lib: dorkos-server` and `$geoip_disable: true`, so PostHog does not look up a location from your server's IP address.
+- DorkOS sends straight to PostHog's `/batch/` address. It follows no redirects and gives up on a request after 3 seconds.
+- `DORKOS_TELEMETRY_DEBUG=1` prints each request instead of sending it, with your project key hidden.
+- `DO_NOT_TRACK=1` and `DORKOS_TELEMETRY_DISABLED=1` still stop everything, wherever it would go.
+- [Feedback](#feedback-only-when-you-press-send) is not usage data and is not moved: it still comes to us, and only when someone presses Send.
+
+### Keep the default off on your builds
+
+`DORKOS_TELEMETRY_DEFAULT=off` keeps every channel off until a person turns it on. Today that is already how every build behaves. Once the builds we publish start sharing by default ([below](#coming-soon-new-defaults-for-the-builds-we-publish)), this variable keeps a server or an image you run as it is today. Only `off` does anything; any other value is ignored, with a warning in the log.
+
+### Traces to your own PostHog
+
+[Traces](/docs/self-hosting/observability) are separate from usage data and never reach us. To send them to your PostHog, point the standard OpenTelemetry variables at it:
+
+```bash
+export OTEL_EXPORTER_OTLP_ENDPOINT=https://eu.i.posthog.com/i
+export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer your-project-key"
+```
+
+DorkOS sends spans only. It sends no OpenTelemetry metrics today, so PostHog's `/i/v1/metrics` address gets nothing from it. Sending AI run summaries to PostHog's AI address (`/i/v0/ai/otel`), and sending usage events to an OpenTelemetry address of your own, are not built yet. `OTEL_SDK_DISABLED=true` turns all tracing off.
+
 ## See and change it from the command line
 
 `dorkos telemetry` shows and controls the same channels without opening the app:

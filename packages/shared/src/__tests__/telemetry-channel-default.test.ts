@@ -78,6 +78,12 @@ describe('resolveChannelDefault: the stamp must agree with the install kind', ()
   it('is off with no facts at all', () => {
     expect(resolveChannelDefault(undefined, true)).toBe('off');
   });
+
+  it('is off on any build whose operator turned the default off', () => {
+    expect(on({ operatorDefaultOff: true })).toBe('off');
+    expect(on({ operatorDefaultOff: true, serverNeedsChoice: true })).toBe('off');
+    expect(on({ operatorDefaultOff: false })).toBe('inform');
+  });
 });
 
 describe('readChannelNotice', () => {

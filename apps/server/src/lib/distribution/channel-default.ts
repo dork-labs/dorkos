@@ -14,6 +14,8 @@
  * - the server's own region signals: its time zone, and its locale from
  *   `LC_ALL`, `LC_MESSAGES` or `LANG`, falling back to the locale the process
  *   runs with. Never an IP lookup.
+ * - the operator's override, `DORKOS_TELEMETRY_DEFAULT=off`, which turns the
+ *   default off on any build. Only `off` is honoured.
  *
  * Every input is fixed for the life of the process, so it is read once.
  *
@@ -32,6 +34,7 @@ import {
 } from '@dorkos/shared/telemetry-consent';
 
 import { env } from '../../env.js';
+import { logger } from '../logger.js';
 import { currentDistribution } from './index.js';
 import { currentBuildStamps } from './build-stamp.js';
 
@@ -63,6 +66,25 @@ export function serverRegionSignals(
   return { timeZone, locale: fromEnv ?? null };
 }
 
+/**
+ * Whether the operator turned the per-build default off. Only `off` (any case,
+ * spaces trimmed) counts. Any other value is ignored, with a warning, so a
+ * typo never turns sending on: it only leaves the default as it was.
+ *
+ * @param raw - `DORKOS_TELEMETRY_DEFAULT` as set.
+ * @param warn - Where the warning for an ignored value goes.
+ */
+export function readOperatorDefaultOff(
+  raw: string | undefined,
+  warn: (message: string) => void = (message) => logger.warn(`[Telemetry] ${message}`)
+): boolean {
+  const value = raw?.trim().toLowerCase();
+  if (!value) return false;
+  if (value === 'off') return true;
+  warn('DORKOS_TELEMETRY_DEFAULT accepts only "off". The value set is ignored.');
+  return false;
+}
+
 let cached: ChannelDefaultFacts | undefined;
 
 /** This server's per-build facts, read once. */
@@ -71,6 +93,7 @@ export function channelDefaultFacts(): ChannelDefaultFacts {
     installKind: currentDistribution().kind,
     stamps: currentBuildStamps().map((stamp) => stamp.channel),
     serverNeedsChoice: regionNeedsChoice(serverRegionSignals()),
+    operatorDefaultOff: readOperatorDefaultOff(env.DORKOS_TELEMETRY_DEFAULT),
   };
   return cached;
 }

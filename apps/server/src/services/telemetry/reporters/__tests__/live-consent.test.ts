@@ -2,12 +2,13 @@
  * Every telemetry sender re-checks consent right before it sends (DOR-4406).
  *
  * Each sender starts with consent on, as at boot. Then the person turns the
- * channel off, and the next send must not reach the network: no restart
- * needed. The same case with consent still on proves each scenario really
- * sends, and a consent reader that throws counts as no.
+ * channel off, and the next send must not reach the telemetry dispatcher: no
+ * restart needed. The same case with consent still on proves each scenario
+ * really sends, and a consent reader that throws counts as no. (The
+ * dispatcher asks consent again on its own; its tests cover that lock.)
  *
- * The edges are the only fakes: `fetch` (global, or the injected `fetchImpl`)
- * and a throwaway data folder for the anonymous install id.
+ * The fakes: a dispatcher double each sender is handed, and a throwaway data
+ * folder for the anonymous install id.
  */
 import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
@@ -33,12 +34,13 @@ import {
   reportUsageEvent,
   shutdownUsageReporter,
 } from '../usage-reporter.js';
+import type { DeliverTelemetry } from '../../sink/telemetry-kinds.js';
 
 const VERSION = '9.9.9-live-consent-test';
 const NEVER = 1_000_000_000;
 
 let dorkHome: string;
-let fetchMock: ReturnType<typeof vi.fn>;
+let deliverMock: ReturnType<typeof vi.fn<DeliverTelemetry>>;
 
 /**
  * One sender: `start` registers it with consent on (as at boot) and may queue
@@ -67,6 +69,7 @@ const senders: Sender[] = [
         tunnelEnabled: false,
         cloudLinked: false,
         collectCounts: () => ({ agents: 1, tasks: 0, relayAdapters: 0 }),
+        deliver: deliverMock,
       }),
   },
   {
@@ -78,6 +81,7 @@ const senders: Sender[] = [
         dorkHome,
         dorkosVersion: VERSION,
         debug: false,
+        deliver: deliverMock,
       }),
     send: () =>
       reportInstallEvent({
@@ -96,11 +100,10 @@ const senders: Sender[] = [
       registerUsageReporter({
         enabled: true,
         isConsentLive: live,
-        debug: false,
         dorkHome,
         dorkosVersion: VERSION,
         flushIntervalMs: NEVER,
-        fetchImpl: fetchMock as unknown as typeof fetch,
+        deliver: deliverMock,
       });
       reportUsageEvent({ event: 'instance_active', properties: {} });
     },
@@ -116,8 +119,7 @@ const senders: Sender[] = [
         environment: 'test',
         cwd: dorkHome,
         dorkHome,
-        debug: false,
-        fetchImpl: fetchMock as unknown as typeof fetch,
+        deliver: deliverMock,
       }),
     send: () => captureServerError(new Error('made-up failure')),
   },
@@ -127,11 +129,10 @@ const senders: Sender[] = [
       registerAiMetadataReporter({
         enabled: true,
         isConsentLive: live,
-        debug: false,
         dorkHome,
         dorkosVersion: VERSION,
         flushIntervalMs: NEVER,
-        fetchImpl: fetchMock as unknown as typeof fetch,
+        deliver: deliverMock,
       });
       reportAiTurn({ runtime: 'claude-code', model: 'made-up-model', latencyMs: 900 });
     },
@@ -143,8 +144,7 @@ let heartbeatLive: () => boolean = () => true;
 
 beforeEach(() => {
   dorkHome = mkdtempSync(path.join(os.tmpdir(), 'dorkos-live-consent-'));
-  fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
-  vi.stubGlobal('fetch', fetchMock);
+  deliverMock = vi.fn<DeliverTelemetry>().mockResolvedValue(undefined);
 });
 
 afterEach(async () => {
@@ -158,10 +158,8 @@ afterEach(async () => {
     environment: 'test',
     cwd: dorkHome,
     dorkHome,
-    debug: false,
   });
-  fetchMock.mockClear();
-  vi.unstubAllGlobals();
+  deliverMock.mockClear();
   rmSync(dorkHome, { recursive: true, force: true });
 });
 
@@ -169,7 +167,7 @@ describe.each(senders)('$name', (sender) => {
   it('sends while consent holds', async () => {
     sender.start(() => true);
     await sender.send();
-    expect(fetchMock).toHaveBeenCalled();
+    expect(deliverMock).toHaveBeenCalled();
   });
 
   it('sends nothing once the person turns it off, without a restart', async () => {
@@ -177,7 +175,7 @@ describe.each(senders)('$name', (sender) => {
     sender.start(() => on);
     on = false;
     await sender.send();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(deliverMock).not.toHaveBeenCalled();
   });
 
   it('sends nothing when consent cannot be read', async () => {
@@ -188,7 +186,7 @@ describe.each(senders)('$name', (sender) => {
     });
     readable = false;
     await sender.send();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(deliverMock).not.toHaveBeenCalled();
   });
 });
 
@@ -208,8 +206,9 @@ describe('heartbeat, second check', () => {
         on = false;
         return { agents: 1, tasks: 0, relayAdapters: 0 };
       },
+      deliver: deliverMock,
     });
     expect(sent).toBe(false);
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(deliverMock).not.toHaveBeenCalled();
   });
 });
