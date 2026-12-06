@@ -2109,6 +2109,11 @@ registry.registerPath({
           schema: z.object({
             status: z.literal('requires_confirmation'),
             confirmationToken: z.string(),
+            approvalId: z
+              .string()
+              .describe(
+                'The waiting card, which the agent may withdraw once it no longer needs it.'
+              ),
             preview: LocalPermissionPreviewSchema,
             message: z.string(),
           }),
@@ -2307,6 +2312,11 @@ registry.registerPath({
           schema: z.object({
             status: z.literal('requires_confirmation'),
             confirmationToken: z.string(),
+            approvalId: z
+              .string()
+              .describe(
+                'The waiting card, which the agent may withdraw once it no longer needs it.'
+              ),
             updates: z.array(z.unknown()),
             message: z.string(),
           }),

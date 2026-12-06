@@ -28,6 +28,7 @@ import { locateInstallRoot } from '../marketplace/lib/locate-install.js';
 
 import type { MarketplaceMcpDeps } from './marketplace-mcp-tools.js';
 import type { MarketplaceConfirmationContext } from './confirmation-provider.js';
+import { WITHDRAW_PENDING_HINT } from './confirmation-provider.js';
 import { toolErrorText, toolProblem } from './tool-errors.js';
 
 /**
@@ -155,6 +156,7 @@ export function createUninstallHandler(deps: MarketplaceMcpDeps) {
       ...(installedType === 'agent' && { packageType: 'agent' }),
       ...(args.projectPath !== undefined && { projectPath: args.projectPath }),
       ...(context?.requestedBy ? { requestedBy: context.requestedBy } : {}),
+      ...(context?.requestedByPath ? { requestedByPath: context.requestedByPath } : {}),
     };
     // `uninstall` is a destructive capability, so the tier gate in front of this
     // handler may already have spent an approval a person granted for these exact
@@ -170,9 +172,10 @@ export function createUninstallHandler(deps: MarketplaceMcpDeps) {
       return jsonContent({
         status: 'requires_confirmation',
         confirmationToken: confirmation.token,
+        approvalId: confirmation.approvalId,
         // A `reason` means this card replaced an approval that no longer covered
         // the uninstall; see the same branch in `tool-install.ts`.
-        message: `${confirmation.reason ? `${confirmation.reason} ` : ''}User must confirm uninstall before proceeding. Re-call this tool with the confirmationToken once the user has approved.`,
+        message: `${confirmation.reason ? `${confirmation.reason} ` : ''}User must confirm uninstall before proceeding. Re-call this tool with the confirmationToken once the user has approved. ${WITHDRAW_PENDING_HINT}`,
       });
     }
     if (confirmation.status === 'declined') {

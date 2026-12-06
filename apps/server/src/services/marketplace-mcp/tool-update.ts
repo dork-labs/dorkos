@@ -43,6 +43,7 @@ import type {
   ConfirmationRequest,
   MarketplaceConfirmationContext,
 } from './confirmation-provider.js';
+import { WITHDRAW_PENDING_HINT } from './confirmation-provider.js';
 import type { MarketplaceMcpDeps } from './marketplace-mcp-tools.js';
 import { toolErrorText, toolProblem } from './tool-errors.js';
 
@@ -242,6 +243,7 @@ async function confirmBatch(
     operation: 'update',
     updates,
     ...(context?.requestedBy ? { requestedBy: context.requestedBy } : {}),
+    ...(context?.requestedByPath ? { requestedByPath: context.requestedByPath } : {}),
     ...(context?.outsideWords ? { outsideWords: true } : {}),
   };
   const confirmation = args.confirmationToken
@@ -252,10 +254,11 @@ async function confirmBatch(
     return jsonContent({
       status: 'requires_confirmation',
       confirmationToken: confirmation.token,
+      approvalId: confirmation.approvalId,
       updates,
       // A `reason` means this card replaced an approval that no longer covered
       // the batch; see the same branch in `tool-install.ts`.
-      message: `${confirmation.reason ? `${confirmation.reason} ` : ''}User must confirm these updates before anything is reinstalled. Re-call this tool with the same arguments and the confirmationToken once the user has approved.`,
+      message: `${confirmation.reason ? `${confirmation.reason} ` : ''}User must confirm these updates before anything is reinstalled. Re-call this tool with the same arguments and the confirmationToken once the user has approved. ${WITHDRAW_PENDING_HINT}`,
     });
   }
   if (confirmation.status === 'declined') {

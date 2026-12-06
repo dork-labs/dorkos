@@ -42,6 +42,7 @@ import type {
   ConfirmationResult,
   MarketplaceConfirmationContext,
 } from './confirmation-provider.js';
+import { WITHDRAW_PENDING_HINT } from './confirmation-provider.js';
 import type { MarketplaceMcpDeps } from './marketplace-mcp-tools.js';
 import { toolErrorText } from './tool-errors.js';
 
@@ -142,6 +143,7 @@ async function resolveConfirmation(
       ...(args.marketplace !== undefined && { source: args.marketplace }),
     },
     ...(context?.requestedBy ? { requestedBy: context.requestedBy } : {}),
+    ...(context?.requestedByPath ? { requestedByPath: context.requestedByPath } : {}),
     ...(context?.outsideWords ? { outsideWords: true } : {}),
   };
   if (args.confirmationToken) {
@@ -230,12 +232,13 @@ export function createInstallHandler(deps: MarketplaceMcpDeps) {
         status: 'requires_confirmation',
         preview: preview.preview,
         confirmationToken: confirmation.token,
+        approvalId: confirmation.approvalId,
         // A `reason` means this card REPLACED an approval that no longer covered
         // the install — a stale token, or a package whose declared commands moved
         // between the card and the retry. Leading with it is the difference
         // between "still waiting" and "what you were approved for is not what
         // this is any more".
-        message: `${confirmation.reason ? `${confirmation.reason} ` : ''}User must confirm install before proceeding. Re-call this tool with the confirmationToken once the user has approved.`,
+        message: `${confirmation.reason ? `${confirmation.reason} ` : ''}User must confirm install before proceeding. Re-call this tool with the confirmationToken once the user has approved. ${WITHDRAW_PENDING_HINT}`,
       });
     }
     if (confirmation.status === 'declined') {
