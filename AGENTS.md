@@ -157,7 +157,7 @@ The full guide is [contributing/ci.md](contributing/ci.md). What you must know:
 - **A throwaway test server gets a throwaway home:** a temp `DORK_HOME`, `DORKOS_TEST_RUNTIME=true`, and `HOME` and `CLAUDE_CONFIG_DIR` pointed inside the temp folder. Keep that folder outside the repo. The temp `HOME` is only for a server or a `claude` binary you start directly.
 - **Never run `pnpm`, `npx`, `yarn` or `corepack` with `HOME`, `XDG_*` or `PNPM_HOME` overridden**, not even through `pnpm heavy`. Under a fake home the package manager cannot find its pinned version and installs itself there; when that home is inside the repo it does so again without end, which took the Mac down twice on 2026-11-25. Inside a test, set a fake home with `vi.stubEnv`.
 - **Test data uses made-up names only**, not a real person, account or email.
-- **A release goes first.** The `release-window` check holds other merges until the new version is on npm; you add no `hold`. Heavy runs the release doesn't name wait too.
+- **A release never holds main.** Other PRs keep merging while a release is cut and published; the ship gate re-proves the tagged commit. `MERGE_FREEZE` is for incidents only. Heavy local runs the release doesn't name still wait for it.
 
 ## Signing outward writes
 

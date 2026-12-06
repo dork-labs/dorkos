@@ -52,7 +52,7 @@
 #          opened with `--hold`;
 #        - main's ci/required-checks.json (read from $OPEN_PR_BASE, never the
 #          branch's copy) already requires `not-held`, `release-window` and
-#          `pr-gates`. Those make a hold, a freeze or release, and a missing
+#          `pr-gates`. Those make a hold, a freeze, and a missing
 #          Security sign-off block the merge by themselves (QA and design are
 #          notes, not gates). Until
 #          the ruleset requires them, the PR opens without auto-merge, exactly

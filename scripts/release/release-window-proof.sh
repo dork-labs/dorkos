@@ -153,6 +153,22 @@ only_stamped_notes() {
     no "(b) $NOTES_FILE changes more than the stamped version lines."
 }
 
+# group_files_listed: in the queue, the merge group's squash (commit.json,
+# from group_commit) changes only the files #$pr lists in $work/files, so a
+# group built from another head cannot carry a file the list never named. The
+# commits API lists up to 300 files on its first page, so a list that long may
+# be cut short and is refused. Used by group_took and by the hand release.
+group_files_listed() {
+  jq -e '.files | type == "array"' "$work/commit.json" >/dev/null 2>&1 ||
+    err "could not read the files of the merge group's head (commits API)"
+  jq -r '.files | if length >= 300 then error("cut") else .[] | .filename, (.previous_filename // empty) end' \
+    "$work/commit.json" >"$work/group-files" 2>/dev/null ||
+    no "#$pr's merge group changes 300 or more files, more than a release does."
+  awk -F '\t' 'FNR == NR { n[$2] = 1; if ($3 != "") n[$3] = 1; next } !($0 in n) { print; exit 1 }' \
+    "$work/files" "$work/group-files" >"$work/extra" ||
+    no "#$pr's merge group changes $(cat "$work/extra"), which #$pr does not list."
+}
+
 # group_took <group-head>: in the queue, the commit the merge group took for
 # the PR carries what was proven at the PR head. Each whole release file and
 # archive is the same blob at the group head as at HEAD, and each removed or
@@ -164,16 +180,7 @@ only_stamped_notes() {
 group_took() {
   local status file prev want rc proven=$HEAD
   local MERGE_BASE=$GROUP_PARENT HEAD=$1 AT_HEAD="the merge group's head"
-  # The squash changes only the PR's listed files (the commits API lists up
-  # to 300 on its first page, so a list that long may be cut short).
-  jq -e '.files | type == "array"' "$work/commit.json" >/dev/null 2>&1 ||
-    err "could not read the files of the merge group's head (commits API)"
-  jq -r '.files | if length >= 300 then error("cut") else .[] | .filename, (.previous_filename // empty) end' \
-    "$work/commit.json" >"$work/group-files" 2>/dev/null ||
-    no "#$pr's merge group changes 300 or more files, more than a back-merge does."
-  awk -F '\t' 'FNR == NR { n[$2] = 1; if ($3 != "") n[$3] = 1; next } !($0 in n) { print; exit 1 }' \
-    "$work/files" "$work/group-files" >"$work/extra" ||
-    no "#$pr's merge group changes $(cat "$work/extra"), which #$pr does not list."
+  group_files_listed
   while IFS=$'\t' read -r status file prev; do
     case "$status:$file" in
       modified:docs/api/openapi.json) one_field "$file" .info.version && continue ;;
