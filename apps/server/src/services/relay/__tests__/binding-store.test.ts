@@ -299,6 +299,38 @@ describe('BindingStore on disk', () => {
     expect(readFile).toHaveBeenCalledTimes(2);
   });
 
+  it('ignores a disappeared file during a change and reloads the next edit', async () => {
+    const existing = await store.create({ adapterId: 'tg', agentId: 'a' });
+    vi.mocked(readFile).mockClear();
+    vi.mocked(stat).mockRejectedValueOnce(
+      Object.assign(new Error('Bindings file disappeared'), { code: 'ENOENT' })
+    );
+
+    await expect(onChange!()).resolves.toBeUndefined();
+    expect(readFile).not.toHaveBeenCalled();
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(store.resolve('tg')).toEqual(existing);
+
+    const denied = Object.assign(new Error('Bindings file could not be inspected'), {
+      code: 'EACCES',
+    });
+    vi.mocked(stat).mockRejectedValueOnce(denied);
+    await expect(onChange!()).resolves.toBeUndefined();
+    onError!(denied);
+    expect(logger.error).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining('[watcher-error] BindingStore:'),
+      expect.objectContaining({ code: 'EACCES', message: denied.message })
+    );
+    expect(readFile).not.toHaveBeenCalled();
+
+    vi.mocked(readFile).mockResolvedValue(
+      JSON.stringify({ bindings: [row({ adapterId: 'external', agentId: 'b' })] })
+    );
+    await onChange!();
+    expect(readFile).toHaveBeenCalledOnce();
+    expect(store.resolve('external')?.agentId).toBe('b');
+  });
+
   it('keeps resolving loaded bindings after a watcher error', async () => {
     await store.create({ adapterId: 'tg', agentId: 'a' });
     onError!(Object.assign(new Error('EMFILE: too many open files'), { code: 'EMFILE' }));
