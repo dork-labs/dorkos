@@ -157,6 +157,7 @@ describe('a plugin-carried extension approval across the plugin lifecycle', () =
       digest: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
       grants: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
       personApprovedDigest: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
+      personApprovedVersion: '1.0.0',
     });
     // A person gave this yes by hand, so the files they approved are the pinned ones (DOR-3547).
     expect(approvedSource?.personApprovedDigest).toBe(approvedSource?.digest);

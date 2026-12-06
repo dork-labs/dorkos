@@ -50,6 +50,19 @@ export function newPlacesLine(approval: PendingExtensionApproval): string {
 }
 
 /**
+ * A grouped row's line: the new places, after the versions when the app was
+ * updated (DOR-4984): "updated from 1.0.0 to 1.1.0, adds a page".
+ *
+ * @param approval - A places-only re-ask.
+ */
+export function placesReaskLine(approval: PendingExtensionApproval): string {
+  const line = newPlacesLine(approval);
+  return approval.updatedFrom
+    ? `updated from ${approval.updatedFrom} to ${approval.version}, ${line}`
+    : line;
+}
+
+/**
  * The key one waiting copy is known by: an answer is about that copy.
  *
  * @param approval - One waiting app.
