@@ -126,6 +126,23 @@ describe('parseDorkosSidecar', () => {
       });
     });
 
+    it('leniently keeps the mark and drops only a summary that is too long', () => {
+      // Purpose: an over-long summary must not hide that a release is a security fix.
+      const result = parseDorkosSidecar(
+        sidecarWith([{ version: '1.4.2', summary: 'x'.repeat(201) }]),
+        { lenient: true }
+      );
+
+      expect(result).toEqual({
+        ok: true,
+        sidecar: {
+          schemaVersion: 1,
+          plugins: { foo: { icon: '🔒', securityReleases: [{ version: '1.4.2' }] } },
+        },
+        dropped: ['foo: dropped 0 security release entries and 1 summaries'],
+      });
+    });
+
     it('leniently drops a securityReleases that is not a list', () => {
       const result = parseDorkosSidecar(sidecarWith({ version: '1.4.2' }), { lenient: true });
 

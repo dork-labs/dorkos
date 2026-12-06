@@ -32,6 +32,9 @@ export const PricingSchema = z.object({
   trialDays: z.number().int().nonnegative().optional(),
 });
 
+/** The longest security-release summary a marketplace may write (DOR-3069). */
+export const SECURITY_SUMMARY_MAX = 200;
+
 /** A strict semver version, the shape `dorkosMinVersion` and a security release share. */
 const SEMVER_RE = /^\d+\.\d+\.\d+(-[\w.]+)?(\+[\w.]+)?$/;
 
@@ -45,8 +48,11 @@ const SEMVER_RE = /^\d+\.\d+\.\d+(-[\w.]+)?(\+[\w.]+)?$/;
 export const SecurityReleaseSchema = z.object({
   /** The release that carries the fix. */
   version: z.string().regex(SEMVER_RE),
-  /** One plain sentence on what the fix protects against, shown to the person. */
-  summary: z.string().min(1).max(280).optional(),
+  /**
+   * One plain sentence on what the fix protects against. DorkOS shows it as
+   * plain text, labelled as the marketplace's own words, never as markdown.
+   */
+  summary: z.string().min(1).max(SECURITY_SUMMARY_MAX).optional(),
 });
 
 /**

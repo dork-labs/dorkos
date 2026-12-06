@@ -199,7 +199,7 @@ DorkOS-specific field — `type`, `layers`, `requires`, `featured`,
 
 `securityReleases` lists the releases of a plugin that fix a security
 problem (DOR-3069), each a semver `version` with an optional one-sentence
-`summary` the person sees:
+`summary` (at most 200 characters, shown as plain text and labelled as the marketplace's words):
 
 ```json
 "flow": {
@@ -215,7 +215,7 @@ oldest first), so a person who skips a release still hears it was a fix.
 When either side is a commit, only an exact match on the offered version
 counts. A mark applies only to updates from the marketplace that lists
 it. Validators refuse a bad entry; DorkOS reads a fetched sidecar
-leniently and drops only the bad entry, never the rest of the sidecar.
+leniently: it drops only a bad entry (or only a bad summary, keeping the mark), never the rest of the sidecar. An agent that reads a summary through `marketplace_list_installed` has its turn marked, like any outsider text.
 The mark changes how DorkOS tells the person, not how the update is
 approved.
 

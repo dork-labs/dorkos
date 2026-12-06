@@ -169,15 +169,36 @@ function dropBadSecurityReleases(doc: unknown): string[] {
       dropped.push(`${name}: securityReleases is not a list`);
       continue;
     }
-    const kept = listed
-      .filter((release) => SecurityReleaseSchema.safeParse(release).success)
-      .slice(0, MAX_SECURITY_RELEASES);
-    if (kept.length !== listed.length) {
+    const kept: unknown[] = [];
+    let summariesDropped = 0;
+    for (const release of listed) {
+      const keep = keptRelease(release);
+      if (keep === undefined) continue;
+      if (keep !== release) summariesDropped++;
+      kept.push(keep);
+    }
+    kept.splice(MAX_SECURITY_RELEASES);
+    if (kept.length !== listed.length || summariesDropped > 0) {
       entry.securityReleases = kept;
-      dropped.push(`${name}: dropped ${listed.length - kept.length} security release entries`);
+      dropped.push(
+        `${name}: dropped ${listed.length - kept.length} security release entries` +
+          (summariesDropped > 0 ? ` and ${summariesDropped} summaries` : '')
+      );
     }
   }
   return dropped;
+}
+
+/**
+ * A release as the schema accepts it, the same release without a summary the
+ * schema refuses (too long, empty): the mark matters more than its words. A
+ * release with no good version is dropped.
+ */
+function keptRelease(release: unknown): unknown {
+  if (SecurityReleaseSchema.safeParse(release).success) return release;
+  if (!isRecord(release)) return undefined;
+  const bare = { version: release.version };
+  return SecurityReleaseSchema.safeParse(bare).success ? bare : undefined;
 }
 
 /** A plain JSON object. */

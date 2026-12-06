@@ -59,6 +59,7 @@ export {
   DorkosEntrySchema,
   PricingSchema,
   SecurityReleaseSchema,
+  SECURITY_SUMMARY_MAX,
 } from './dorkos-sidecar-schema.js';
 export type {
   DorkosSidecar,

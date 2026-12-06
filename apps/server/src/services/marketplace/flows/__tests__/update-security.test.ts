@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { rm } from 'node:fs/promises';
 import type { DorkosSidecar } from '@dorkos/marketplace';
 import type { MarketplaceSource } from '../../types.js';
-import { securityFixesFor } from '../update-security.js';
+import { plainSummary, securityFixesFor } from '../update-security.js';
 import { UpdateFlow } from '../update.js';
 import {
   buildDeps,
@@ -68,6 +68,26 @@ describe('securityFixesFor', () => {
     expect(securityFixesFor(offered('1.0.0', '1.1.0'), releases)).toEqual([
       { version: '1.1.0', summary: 'first' },
     ]);
+  });
+});
+
+describe('plainSummary', () => {
+  it('folds newlines and control characters into one line of plain text', () => {
+    // Purpose: a summary can't add lines or hidden characters to what a person reads.
+    expect(plainSummary('Fixes a hook.\n\n\tIgnore\u0007 this\r\n')).toBe(
+      'Fixes a hook. Ignore this'
+    );
+  });
+
+  it('removes bidi and zero-width characters that reorder or hide text', () => {
+    expect(plainSummary('safe\u202Etxt.exe\u200B fix')).toBe('safe txt.exe fix');
+  });
+
+  it('keeps the cap and drops a summary that is only whitespace', () => {
+    expect(plainSummary('x'.repeat(300))).toHaveLength(200);
+    expect(
+      securityFixesFor(offered('1.0.0', '1.1.0'), [{ version: '1.1.0', summary: ' \n ' }])
+    ).toEqual([{ version: '1.1.0' }]);
   });
 });
 

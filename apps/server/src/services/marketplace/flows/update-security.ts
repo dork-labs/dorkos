@@ -5,7 +5,7 @@
  * @module services/marketplace/flows/update-security
  */
 import { gt as semverGt, lte as semverLte, compare as semverCompare, valid } from 'semver';
-import type { SecurityRelease } from '@dorkos/marketplace';
+import { SECURITY_SUMMARY_MAX, type SecurityRelease } from '@dorkos/marketplace';
 import type { UpdateCheckResult } from './update-types.js';
 
 /**
@@ -16,7 +16,8 @@ import type { UpdateCheckResult } from './update-types.js';
  * installed version and no newer than the offered one, so someone on 1.3.0
  * offered 1.5.0 still hears that 1.4.2 fixed a security problem. When either
  * side is not semver (a commit, a free-form version), only a release whose
- * version is exactly the offered one counts.
+ * version is exactly the offered one counts. Each summary is made plain text
+ * ({@link plainSummary}).
  *
  * @param check - The update check for one installation.
  * @param releases - The marketplace's security releases for that package.
@@ -31,7 +32,26 @@ export function securityFixesFor(
     valid(installed) && valid(latest)
       ? releases.filter((r) => semverGt(r.version, installed) && semverLte(r.version, latest))
       : releases.filter((r) => r.version === latest);
-  return dedupeByVersion(reached).sort((a, b) => semverCompare(a.version, b.version));
+  return dedupeByVersion(reached)
+    .sort((a, b) => semverCompare(a.version, b.version))
+    .map(({ version, summary }) => {
+      const plain = summary === undefined ? '' : plainSummary(summary);
+      return plain ? { version, summary: plain } : { version };
+    });
+}
+
+/**
+ * A marketplace's summary as one line of plain text: control and bidi
+ * characters removed (they can reorder or hide what a person reads), runs of
+ * whitespace folded to one space, and the schema's cap kept. Still the
+ * marketplace's words, so whoever shows it labels it as theirs.
+ */
+export function plainSummary(summary: string): string {
+  return summary
+    .replace(/[\p{Cc}\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, SECURITY_SUMMARY_MAX);
 }
 
 /** One entry per version; the first listed wins, so a later duplicate can't rewrite it. */
