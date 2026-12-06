@@ -15,6 +15,7 @@
  * @module services/marketplace/sources/local-source
  */
 import { lstat, realpath } from 'node:fs/promises';
+import path from 'node:path';
 import {
   CATALOG_MAX_BYTES,
   TooLargeError,
@@ -91,7 +92,7 @@ export async function readLocalDorkosSidecar(
     // No link is followed below the checked folder (DOR-2138).
     raw = await readPackageFileWithin(
       root,
-      '.claude-plugin/dorkos.json',
+      path.join('.claude-plugin', 'dorkos.json'),
       CATALOG_MAX_BYTES,
       "The marketplace's dorkos.json"
     );
