@@ -70,6 +70,14 @@ tracked:
       Share of PRs whose first head passes every required check, measured by
       repeating the engineering coordinator audit over the same cohort.
       Hand-audited; not computed by the daily collector.
+  - id: tracked.label-change-rerun-rate
+    unit: ratio
+    definition: >-
+      Share of hold, requeue-ok and security-reviewed label changes on open
+      same-repository pull requests followed within 15 minutes by a re-run of
+      that head's not-held or pr-gates run (ledger 261206-020000). Read by hand
+      from the pull requests' timelines and the runs; not computed by the daily
+      collector.
   - id: tracked.escaped
     unit: count
     definition: Fix PRs citing a regression from a PR merged at most 7 days earlier (a prose match, too gameable to score).
