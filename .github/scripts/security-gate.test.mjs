@@ -889,6 +889,27 @@ test('installed package commands, and the person scope that lists them where it 
   }
 });
 
+test('the per-build telemetry default and its build stamp are security paths (DOR-4999)', () => {
+  for (const filename of [
+    'packages/shared/src/telemetry-consent.ts',
+    'packages/shared/src/telemetry-region.ts',
+    'apps/server/src/lib/distribution/build-stamp.ts',
+    'apps/server/src/lib/distribution/channel-default.ts',
+    'apps/server/src/services/core/operator/config-write.ts',
+    'apps/server/src/services/core/operator/config-write-policy.ts',
+    'packages/cli/scripts/build-stamp.ts',
+  ]) {
+    assert.ok(touchesSecurity([{ filename }], pattern), filename);
+  }
+  for (const filename of [
+    'packages/shared/src/telemetry-events.ts',
+    'apps/server/src/lib/distribution-notes.md',
+    'packages/cli/scripts/build.ts',
+  ]) {
+    assert.equal(touchesSecurity([{ filename }], pattern), false, filename);
+  }
+});
+
 test("Security's 07:13 paths are security paths, and their look-alikes are not", () => {
   for (const filename of [
     'packages/db/drizzle/0000_magenta_gladiator.sql',

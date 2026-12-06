@@ -258,6 +258,24 @@ jobs:
       - name: Rebuild native modules for Electron
         run: pnpm --filter @dorkos/desktop exec tsx scripts/rebuild-natives.ts
 
+      # The official-release desktop stamp (ADR 261122-133041), written into
+      # apps/desktop/dist/ after the build and before electron-builder packs
+      # it. Only a tagged, signed, non-rehearsal run writes it: the same runs
+      # the publish job ships. A local electron-builder run carries none.
+      - name: Stamp the official desktop build
+        if: inputs.tag != '' && inputs.sign && !inputs.dry_run
+        shell: bash
+        run: |
+          set -euo pipefail
+          # A tag cut before the stamp existed has no writer: it builds as it
+          # always did, unstamped, and its telemetry default stays off.
+          if [ ! -f packages/cli/scripts/build-stamp.ts ]; then
+            echo "::notice::This tag predates build stamps; the app ships unstamped."
+            exit 0
+          fi
+          node --experimental-strip-types packages/cli/scripts/build-stamp.ts \
+            apps/desktop/dist desktop "${RELEASE_TAG#v}"
+
       # electron-builder fetches its icon toolset from a GitHub release
       # download URL while packaging, and on v0.135.0 that URL answered 504
       # until the job failed. `gh release download` reaches the same asset
@@ -546,6 +564,24 @@ jobs:
       # poisons the shared pnpm store for plain-Node vitest monorepo-wide.
       - name: Rebuild native modules for Electron
         run: pnpm --filter @dorkos/desktop exec tsx scripts/rebuild-natives.ts
+
+      # The official-release desktop stamp (ADR 261122-133041), written into
+      # apps/desktop/dist/ after the build and before electron-builder packs
+      # it. Only a tagged, signed, non-rehearsal run writes it: the same runs
+      # the publish job ships. A local electron-builder run carries none.
+      - name: Stamp the official desktop build
+        if: inputs.tag != '' && inputs.sign && !inputs.dry_run
+        shell: bash
+        run: |
+          set -euo pipefail
+          # A tag cut before the stamp existed has no writer: it builds as it
+          # always did, unstamped, and its telemetry default stays off.
+          if [ ! -f packages/cli/scripts/build-stamp.ts ]; then
+            echo "::notice::This tag predates build stamps; the app ships unstamped."
+            exit 0
+          fi
+          node --experimental-strip-types packages/cli/scripts/build-stamp.ts \
+            apps/desktop/dist desktop "${RELEASE_TAG#v}"
 
       # The same step as build-macos's "Fetch the icons toolset" (see its
       # comment); only the hash tool differs. Change both together.

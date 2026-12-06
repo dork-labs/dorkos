@@ -55,7 +55,6 @@ import { shutdownUsageReporter } from './services/telemetry/reporters/usage-repo
 import { flushServerError } from './services/telemetry/reporters/error-reporter.js';
 import { createProcessFaultHandlers } from './lib/process/network-fault.js';
 import { shutdownAiMetadataReporter } from './services/telemetry/reporters/ai-metadata-reporter.js';
-import { resolveTier1ChannelConsent } from '@dorkos/shared/telemetry-consent';
 import { keepAwakeService } from './services/core/keep-awake/index.js';
 import { setAccountUsageStore } from './services/core/usage/current-usage-store.js';
 import { shutdownObservability } from './services/telemetry/index.js';
@@ -333,7 +332,7 @@ async function start() {
   startSecretFileScanOnBoot(refs);
   // A placed agent's new facts reach its computer (W11).
   watchPlacedAgentChanges(refs.meshCore);
-  const { deps, activityService, telemetryEnv, tier1SendGate, telemetryDebug } = upToCoreRoutes;
+  const { deps, activityService, heartbeatConsent, heartbeatOn, telemetryDebug } = upToCoreRoutes;
 
   const host = env.DORKOS_HOST;
 
@@ -425,19 +424,18 @@ async function start() {
       });
 
       // The anonymous daily heartbeat (Tier 1, opt-in; ADR 260713-143958, DOR-293).
-      // It folds in the env kill switch AND the `tier1SendGate` captured before the
-      // first-run notice, so a first-notice boot sends nothing; `heartbeatOn` is
-      // read again before each send, so turning it off stops it at once (DOR-4406).
+      // `heartbeatConsent` is read in the telemetry startup step from the
+      // pre-notice snapshot and the captured `tier1SendGate`, so a first-notice
+      // boot sends nothing; `heartbeatOn` is read again before each send, so
+      // turning it off stops it at once (DOR-4406).
       const runtimesConfig = configManager.get('runtimes');
       const runtimesConfigured = [
         'claude-code',
         ...(runtimesConfig.codex.enabled ? ['codex'] : []),
         ...(runtimesConfig.opencode.enabled ? ['opencode'] : []),
       ];
-      const heartbeatOn = () =>
-        resolveTier1ChannelConsent(configManager.get('telemetry'), 'heartbeat', telemetryEnv);
       registerHeartbeat({
-        consent: heartbeatOn() && tier1SendGate,
+        consent: heartbeatConsent,
         isConsentLive: heartbeatOn,
         debug: telemetryDebug,
         dorkHome,
