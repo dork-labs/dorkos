@@ -44,7 +44,7 @@ import type { AuthorRegistry } from '../../../rooms/author-registry.js';
 import {
   parseCeiling,
   senderCeilingJson,
-} from '../../../session/chat-messages/chat-message-ceiling.js';
+} from '../../../conversations/chat-messages/chat-message-ceiling.js';
 import { TaskStore } from '../../../tasks/task-store.js';
 import {
   createCreateScheduleHandler,

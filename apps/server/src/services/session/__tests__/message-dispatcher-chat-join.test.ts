@@ -19,15 +19,18 @@ import { setQueuedChatJoiner, steering } from '../message-dispatcher/state.js';
 import { holdForSteer, releaseSteerHold } from '../message-dispatcher/pump.js';
 import { MessageQueueStore, setMessageQueueStore } from '../message-queue-store.js';
 import { getOrCreateProjector, disposeProjector } from '../session-state-projector.js';
-import { ChatMessageStore } from '../chat-messages/chat-message-store.js';
-import { ChatMessageService, type ChatCaller } from '../chat-messages/chat-message-service.js';
+import { ChatMessageStore } from '../../conversations/chat-messages/chat-message-store.js';
+import {
+  ChatMessageService,
+  type ChatCaller,
+} from '../../conversations/chat-messages/chat-message-service.js';
 import {
   rowsCarryHold,
   rowsCarryWords,
   rowsCeiling,
-} from '../chat-messages/chat-message-ceiling.js';
+} from '../../conversations/chat-messages/chat-message-ceiling.js';
 import { CHAT_DRAIN_JOIN_MAX } from '../message-dispatcher/join-chat-rows.js';
-import { turnsOver } from '../chat-messages/__tests__/chat-turns.fixture.js';
+import { turnsOver } from '../../conversations/chat-messages/__tests__/chat-turns.fixture.js';
 
 const TARGET = '00000000-0000-4000-8000-000000003060';
 const PERSON = 'window-a';

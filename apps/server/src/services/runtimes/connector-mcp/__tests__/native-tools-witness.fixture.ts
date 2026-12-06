@@ -215,7 +215,7 @@ export async function nativeToolsWitness(
       describeCapability: (capabilityId) => describeApprovalCapability(registry, capabilityId),
     });
     initCapabilityTierGate({ approvals });
-    const hold = loopbackHold(principals, approvals);
+    const hold = loopbackHold(principals, approvals, (p) => service.isPrincipalCurrent(p));
     const runtimeHidden = new Set(loopbackHiddenToolNames(runtime));
     const agentServerFactory = async (principal: ServerPrincipalProof) => {
       const identity = await principals.identityFor(principal);
@@ -290,6 +290,8 @@ export async function nativeToolsWitness(
         binding,
         { runtime, cwd: home, signal: abort.signal }
       ),
+      /** Read the actual SQLite run, including its terminal fields. */
+      readRun: () => store.get(run.id),
       endRun() {
         store.move(run, 'ended', {
           ending: 'completed',

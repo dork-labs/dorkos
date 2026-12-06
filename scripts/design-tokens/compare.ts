@@ -9,6 +9,8 @@
  *
  * @module scripts/design-tokens/compare
  */
+import { execFileSync } from 'node:child_process';
+
 import { RULES, type Counts, type Finding, type Rule } from '../check-design-tokens.ts';
 
 /**
@@ -67,23 +69,68 @@ export function seedableRules(rules: Rule[], baseIds: string[] | null): Set<stri
  * @param current - The baseline on this tree.
  * @param base - The baseline on the base tree.
  * @param seedable - Rules that may seed a first baseline, from {@link seedableRules}.
+ * A file git renamed since the base keeps its counts, as the owner-checks gate
+ * does (DOR-5598): when this tree has no entry under the old name and the base
+ * none under the new one, the base's count is read under the new name. So a
+ * rename at the same count passes, and one that grows is still raised.
+ *
  * @param counts - What `measure` (check-design-tokens.ts) found on this tree, to check a seed against.
+ * @param renames - Old file to new file, as {@link renamesSince} reads them.
  */
 export function raisedAgainst(
   current: Counts,
   base: Counts,
   seedable: ReadonlySet<string> = new Set(),
-  counts: Counts = {}
+  counts: Counts = {},
+  renames: Record<string, string> = {}
 ): Finding[] {
   const findings: Finding[] = [];
   for (const [rule, files] of Object.entries(current)) {
     const seeding = seedable.has(rule) && !(rule in base);
+    const held = withRenames(files, base[rule] ?? {}, renames);
     for (const [file, count] of Object.entries(files)) {
-      const before = seeding ? (counts[rule]?.[file] ?? 0) : (base[rule]?.[file] ?? 0);
+      const before = seeding ? (counts[rule]?.[file] ?? 0) : (held[file] ?? 0);
       if (count > before) findings.push({ kind: 'raised', rule, file, count, baseline: before });
     }
   }
   return findings;
+}
+
+/** One rule's base counts with each renamed file's count filed under its new name. */
+function withRenames(
+  current: Record<string, number>,
+  base: Record<string, number>,
+  renames: Record<string, string>
+): Record<string, number> {
+  const next = { ...base };
+  for (const [from, to] of Object.entries(renames)) {
+    if (!(from in next) || from in current || to in next) continue;
+    next[to] = next[from]!;
+    delete next[from];
+  }
+  return next;
+}
+
+/**
+ * The files git records as renamed between `ref` and `HEAD`, old to new. A copy
+ * or an add is not a rename.
+ *
+ * @param root - The repository root.
+ * @param ref - The base commit.
+ */
+export function renamesSince(root: string, ref: string): Record<string, string> {
+  const out = execFileSync('git', ['diff', '-M', '--name-status', `${ref}..HEAD`], {
+    cwd: root,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  const renames: Record<string, string> = {};
+  for (const line of out.split('\n')) {
+    const [status, from, to] = line.split('\t');
+    if (status?.startsWith('R') && from && to) renames[from] = to;
+  }
+  return renames;
 }
 
 /** One line a person can act on. */

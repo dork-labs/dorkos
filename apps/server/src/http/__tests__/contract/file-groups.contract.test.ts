@@ -448,16 +448,16 @@ contractSuite('file, diff, upload and profile groups', [
     expect: { status: 403, body: PATH_OUTSIDE },
   },
   {
-    name: 'POST /api/files/copy copies a file (after the cases above)',
+    name: 'POST /api/files/copies copies a file (after the cases above)',
     method: 'POST',
-    path: '/api/files/copy',
+    path: '/api/files/copies',
     body: { cwd: CWD, from: 'made/new.txt', to: 'made/copy.txt' },
     expect: { status: 200, body: { ok: true } },
   },
   {
-    name: 'POST /api/files/copy refuses a folder into itself',
+    name: 'POST /api/files/copies refuses a folder into itself',
     method: 'POST',
-    path: '/api/files/copy',
+    path: '/api/files/copies',
     body: { cwd: CWD, from: 'made', to: 'made/inner' },
     expect: {
       status: 400,

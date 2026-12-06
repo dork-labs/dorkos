@@ -7,7 +7,7 @@
  *
  * Modes are read in the order every other check uses (`modeRaises`), on the
  * modes the task's runtime declares. With no runtime to ask, only Default and
- * Plan count as not above Default, as in `task-wifi-guard.ts`.
+ * Plan count as not above Default, as in `task-network-guard.ts`.
  *
  * @module routes/task-arm-raise
  */
@@ -16,7 +16,7 @@ import type { Task } from '@dorkos/shared/schemas';
 import type { ApiEnv } from '../http/api-chain.js';
 import type { RequestFacts } from '../http/request-facts.js';
 import { capabilitiesForTaskRuntime } from '../services/tasks/scheduled-run-power.js';
-import { modeRaises } from '../services/core/auth/sessions/wifi-raise-guard.js';
+import { modeRaises } from '../services/core/auth/sessions/network-raise-guard.js';
 import { taskReviewRevision } from '../services/tasks/approvals/person-review.js';
 import type { TaskStore } from '../services/tasks/task-store.js';
 import { problem } from '@dorkos/http-kit';

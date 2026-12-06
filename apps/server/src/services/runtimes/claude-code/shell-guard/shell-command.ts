@@ -10,6 +10,7 @@ import path from 'node:path';
 import { withKnownOutputs } from './known-outputs.js';
 import {
   bracedVariables,
+  DEFINES,
   expandBraces,
   expandVariables,
   listUses,
@@ -17,13 +18,7 @@ import {
   pathPieces,
   withListValue,
 } from './shell-expansion.js';
-import {
-  parseShared,
-  parseShell,
-  type ParseShared,
-  type ShellSegment,
-  type WordFacts,
-} from './shell-words.js';
+import { parseShared, parseShell, type ShellSegment, type WordFacts } from './shell-words.js';
 import {
   factsByWord,
   forList,
@@ -38,6 +33,7 @@ import {
   type UnclearWhy,
   type UnmodelledForm,
 } from './word-exactness.js';
+import { FILLED, type ParseShared } from './shell-substitution.js';
 import { openGlob, type WorkBudget } from './shell-wildcards.js';
 
 /** The most pieces one word may name before it counts as unreadable. */
@@ -117,7 +113,8 @@ export function commandOf(segment: ShellSegment): {
   while (at < segment.words.length) {
     const word = segment.words[at]!;
     const name = path.basename(word);
-    if (/^[A-Za-z_]\w*=/.test(word)) {
+    // A `$(…)` after `env` or `nohup` may fill in nothing, an assignment or an option.
+    if (/^[A-Za-z_]\w*=/.test(word) || word === FILLED) {
       at += 1;
     } else if (COMMAND_PREFIXES.has(name)) {
       viaXargs ||= name === 'xargs';
@@ -277,9 +274,6 @@ const GROUPS = new Set([
   'case',
   'esac',
 ]);
-
-/** A function this command defines: `f() …` or `function f …`. */
-const DEFINES = /(?:^|[\s;&|(){}])(?:function\s+([A-Za-z_][\w.-]*)|([A-Za-z_][\w.-]*)\s*\(\s*\))/g;
 
 /** The most files one command's writes may name before it counts as unreadable. */
 const MAX_WRITE_TARGETS = 1_024;
@@ -591,75 +585,92 @@ export function readCommand(
     cwds.add(cwd);
     return { segment, cwd, fromStart: fromStart && !path.isAbsolute(opened?.[0] ?? '') };
   });
-  return {
-    segments,
-    resolve: (word, { pieces, writingFrom, keep }) => {
-      if (unreadable || cwds.size > MAX_CWDS) return null;
-      // A script's text is another language; only a plain word is judged.
-      const own = pieces ? undefined : facts.get(word);
-      let unclear = pieces ? undefined : wordUnclear(word, own, state, outputs);
-      let relative = false;
-      const spelled: string[] = [];
-      // An empty word names no path (a redirect to an unquoted `$(…)` is kept empty).
-      if (word === '') return { paths: [], ...(unclear ? { unclear } : {}) };
-      const words = open(keptLiteral(word, own), unclear !== undefined);
-      if (words === null) return null;
-      const results = new Set<string>();
-      for (const opened of words) {
-        for (const piece of pieces ? pathPieces(opened) : [opened]) {
-          if (writingFrom && pieces && keep && !keep(piece)) continue;
-          if (piece.length > MAX_PATH_PIECE) {
-            // Too long to open as written, but a wildcard can open it into a real name:
-            // `hos[ttt…1,100…].key` printed the file. Only plain text this long names nothing.
-            // A written word that could name a setup file too: `mkdir -p` walks folder by folder.
-            if (/[*?[]/.test(piece) || keep?.(piece)) return null;
-            continue;
-          }
-          // Again per piece: `--file=~/x` and a script's `'~/x'` start with `~` only here.
-          const named = expandVariables(piece, where.home, vars)?.replaceAll(LITERAL_DOLLAR, '$');
-          if (named === undefined) return null;
-          if (!pieces && !path.isAbsolute(named)) relative = true;
-          if (!pieces) spelled.push(named);
-          if (!pieces && folderUnclear && !unclear && !path.isAbsolute(named)) {
-            unclear = 'unclear-folder';
-          }
-          const folders = !writingFrom
-            ? cwds
-            : loose
-              ? new Set([writingFrom, ...cwds])
-              : [writingFrom];
-          for (const cwd of folders) {
-            if (!budget.spend(PATH_COST + named.length)) return null;
-            if (writingFrom && --targets < 0) return null;
-            results.add(path.resolve(cwd, named));
-          }
-        }
-      }
-      if (results.size > MAX_PIECES) return null;
-      const all: string[] = [];
-      for (const result of results) {
-        if (writingFrom && pieces) {
-          all.push(result);
+  /** The paths a filled word's own text names, each piece apart, marked as a substitution. */
+  const filledPaths = (
+    word: string,
+    options: ResolveOptions,
+    unclear: UnclearWhy | undefined
+  ): Resolved | null => {
+    const paths: string[] = [];
+    for (const part of word.split(FILLED).filter(Boolean)) {
+      const found = resolve(part, options);
+      if (found === null) return null;
+      paths.push(...found.paths);
+    }
+    return { paths, unclear: unclear ?? 'substitution' };
+  };
+  const resolve = (
+    word: string,
+    { pieces, writingFrom, keep }: ResolveOptions
+  ): Resolved | null => {
+    if (unreadable || cwds.size > MAX_CWDS) return null;
+    // A script's text is another language; only a plain word is judged.
+    const own = pieces ? undefined : facts.get(word);
+    let unclear = pieces ? undefined : wordUnclear(word, own, state, outputs);
+    let relative = false;
+    const spelled: string[] = [];
+    // An empty word names no path. One a `$(…)` fills names one this can't tell.
+    // A word a `$(…)` fills names what its own text names, and more this can't tell.
+    if (word.includes(FILLED)) return filledPaths(word, { pieces, writingFrom, keep }, unclear);
+    if (word === '') return { paths: [], ...(unclear ? { unclear } : {}) };
+    const words = open(keptLiteral(word, own), unclear !== undefined);
+    if (words === null) return null;
+    const results = new Set<string>();
+    for (const opened of words) {
+      for (const piece of pieces ? pathPieces(opened) : [opened]) {
+        if (writingFrom && pieces && keep && !keep(piece)) continue;
+        if (piece.length > MAX_PATH_PIECE) {
+          // Too long to open as written, but a wildcard can open it into a real name:
+          // `hos[ttt…1,100…].key` printed the file. Only plain text this long names nothing.
+          // A written word that could name a setup file too: `mkdir -p` walks folder by folder.
+          if (/[*?[]/.test(piece) || keep?.(piece)) return null;
           continue;
         }
-        const globbing = { dotFiles: !writingFrom, ...(keep ? { keep } : {}) };
-        const globbed = openGlob(result, globbing, budget);
-        if (globbed === null) return null;
-        // A written-to wildcard that matches nothing names the word as it stands, as bash does:
-        // `touch`, `tee` and `cp` make that file, as a redirect does.
-        all.push(...(globbed.length || !writingFrom || !made.has(word) ? globbed : [result]));
+        // Again per piece: `--file=~/x` and a script's `'~/x'` start with `~` only here.
+        const named = expandVariables(piece, where.home, vars)?.replaceAll(LITERAL_DOLLAR, '$');
+        if (named === undefined) return null;
+        if (!pieces && !path.isAbsolute(named)) relative = true;
+        if (!pieces) spelled.push(named);
+        if (!pieces && folderUnclear && !unclear && !path.isAbsolute(named)) {
+          unclear = 'unclear-folder';
+        }
+        const folders = !writingFrom
+          ? cwds
+          : loose
+            ? new Set([writingFrom, ...cwds])
+            : [writingFrom];
+        for (const cwd of folders) {
+          if (!budget.spend(PATH_COST + named.length)) return null;
+          if (writingFrom && --targets < 0) return null;
+          results.add(path.resolve(cwd, named));
+        }
       }
-      const form = unclear === 'unmodelled-form' ? unmodelledForm(word, own) : undefined;
-      const setter = unclear === 'set-at-run-time' ? setterIn(word, runTime) : undefined;
-      return {
-        paths: all,
-        ...(unclear ? { unclear } : {}),
-        ...(form ? { form } : {}),
-        ...(setter ? { setter } : {}),
-        ...(own?.qualifier !== undefined ? { qualifier: own.qualifier } : {}),
-        ...(relative ? { relative } : {}),
-        ...(spelled.length ? { spelled } : {}),
-      };
-    },
+    }
+    if (results.size > MAX_PIECES) return null;
+    const all: string[] = [];
+    for (const result of results) {
+      if (writingFrom && pieces) {
+        all.push(result);
+        continue;
+      }
+      const globbing = { dotFiles: !writingFrom, ...(keep ? { keep } : {}) };
+      const globbed = openGlob(result, globbing, budget);
+      if (globbed === null) return null;
+      // A written-to wildcard that matches nothing names the word as it stands, as bash does:
+      // `touch`, `tee` and `cp` make that file, as a redirect does.
+      all.push(...(globbed.length || !writingFrom || !made.has(word) ? globbed : [result]));
+    }
+    const form = unclear === 'unmodelled-form' ? unmodelledForm(word, own) : undefined;
+    const setter = unclear === 'set-at-run-time' ? setterIn(word, runTime) : undefined;
+    return {
+      paths: all,
+      ...(unclear ? { unclear } : {}),
+      ...(form ? { form } : {}),
+      ...(setter ? { setter } : {}),
+      ...(own?.qualifier !== undefined ? { qualifier: own.qualifier } : {}),
+      ...(relative ? { relative } : {}),
+      ...(spelled.length ? { spelled } : {}),
+    };
   };
+  return { segments, resolve };
 }

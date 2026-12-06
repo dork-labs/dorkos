@@ -115,7 +115,7 @@ import { agentPathOfTurn } from './agent-compaction/compaction-permission.js';
 import { turnAgentOf } from '@dorkos/shared/agent-facts';
 import { uiTurnFacts } from './browser-seat/ui-turn-facts.js';
 import { withStallGuard } from './stall-guard.js';
-import { awaitDispatchDecision } from './launch/dispatch-decision.js';
+import { awaitDispatchDecision, type DispatchSendChecks } from './launch/dispatch-decision.js';
 import { dispatchOptions } from './launch/dispatch-options.js';
 import * as protectedLaunch from './launch/protected-launch.js';
 import type { QueuedPackageCommand } from './package-commands/queue-package-command.js';
@@ -126,9 +126,9 @@ import { runPrepareLaunch } from './launch/prepare-turn-launch.js';
 import { noteRoomTurnWords } from '../core/turn-power/turn-levels.js';
 import type { AsideCarry } from '../rooms/room-trigger/aside.js';
 import { SESSIONS } from '../../config/constants.js';
-import { startSpan, SPAN, ATTR } from '../observability/index.js';
+import { startSpan, SPAN, ATTR } from '../telemetry/index.js';
 import { logError, logger } from '../../lib/logger.js';
-import { watchSpinOffTurn } from './chat-messages/startup/spin-off-turn.js';
+import { watchSpinOffTurn } from '../conversations/chat-messages/startup/spin-off-turn.js';
 import { tapEachEvent, warnOnRuntimeError } from './turn-stream/tap-each-event.js';
 import { pausedErrorEvent } from './launch/paused-error-event.js';
 
@@ -448,7 +448,7 @@ export interface TriggerTurnDeps {
 }
 
 /** Inputs for {@link triggerTurn}. */
-export interface TriggerTurnOpts {
+export interface TriggerTurnOpts extends DispatchSendChecks {
   /** An installed-command choice from this dispatch's durable queue row. */
   packageCommand?: QueuedPackageCommand;
   /** False when Stop or remove has retired the row during preparation. */
@@ -687,11 +687,6 @@ export interface TriggerTurnOpts {
    * knows (spec `turns-survive-restarts` §4.7).
    */
   onActed?(): void;
-  /**
-   * Whether the turn's run was asked to stop while it was starting, read last
-   * before the runtime is called (DOR-5562). True starts nothing.
-   */
-  stopAsked?: () => boolean;
 }
 
 import type { TriggerTurnResult } from './launch/trigger-turn-result.js';
@@ -968,7 +963,7 @@ export async function triggerTurn(opts: TriggerTurnOpts): Promise<TriggerTurnRes
     } else if (!offerHold || packageCommand) {
       source = send();
     } else {
-      const decision = await awaitDispatchDecision(send);
+      const decision = await awaitDispatchDecision(send, undefined, opts.onEmptyHold);
       if ('held' in decision) {
         // Positive runtime handshake proves no turn used these notes.
         dispatchContext.runtimeAttempted = false;

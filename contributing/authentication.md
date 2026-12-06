@@ -46,13 +46,13 @@ DorkOS has one identity core — [Better Auth](https://better-auth.com) — embe
 
 The gate is decided per request, not by one global login flag. `gateAccessFor` in `apps/server/src/services/core/auth/gate-policy.ts` classifies where the caller came from, then `decideSessionGate` applies that answer to gated paths:
 
-| Request                                                              | Gate policy                                                                           |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| This computer                                                        | Open unless `auth.enabled` asks for a password here too                               |
-| Another device, including a device on the network, a tunnel or proxy | Credential required; the ownerless container exception is defined in `gate-policy.ts` |
-| Hub                                                                  | Credential required                                                                   |
-| Agent computer                                                       | A local caller needs an agent credential; other callers are refused                   |
-| Session relay                                                        | Refused by this gate; the relay has its own chat-only path                            |
+| Request                                                                                    | Gate policy                                                         |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| This computer                                                                              | Open unless `auth.enabled` asks for a password here too             |
+| Another device, including a device on the network, a tunnel, a proxy or a container's port | Credential required                                                 |
+| Hub                                                                                        | Credential required                                                 |
+| Agent computer                                                                             | A local caller needs an agent credential; other callers are refused |
+| Session relay                                                                              | Refused by this gate; the relay has its own chat-only path          |
 
 `session-gate.ts` also keeps exempt login/health/static paths reachable. On an open request it can still record a verified browser session with the app's person proof; open does not mean that every program is the person. Person-only writes use `personSessionRequired`, which requires a browser session once an owner exists even on this computer with `auth.enabled: false`. An API key is not that browser session. Changing the local password setting is read per request and needs no restart.
 
@@ -309,10 +309,10 @@ rows, while the hosted database does.
 
 A local instance links via `cloud-link.ts` + `CloudLinkManager` (or `dorkos cloud login` / the Settings panel). The cloud base URL is `resolveCloudBaseUrl()` (`env.DORKOS_CLOUD_URL`, default `https://dorkos.ai`; override for local dev against the site):
 
-1. **Request a code** — the instance calls `POST /api/auth/device/code` with its descriptor JSON in `scope` (plus `previousLinkProof` when it held a key before: `base64url_nopad(HMAC-SHA256(key = that key, message = "dorkos-relink-v1"))`, so the cloud can continue that link when the same DorkOS account approves and the earlier link is still live; the cloud keeps only a one-way hash of the proof and retires the old key at the token exchange); the cloud returns `{ device_code, user_code, verification_uri, interval, expires_in }`. The instance shows the 8-character `user_code` and opens `verification_uri` (`dorkos.ai/activate`).
+1. **Request a code** — the instance calls `POST /api/auth/device/code` with its descriptor JSON in `scope` (its `name` is the one the person chose; with none, the name it was last linked under when `cloud.instanceNameChosen` is set or it is a plain default, and it does not read as the host name; else a default like `Mac 4F2`, the same one `GET /api/cloud/account-link` suggests; never `os.hostname()`, DOR-4991; plus `previousLinkProof` when it held a key before: `base64url_nopad(HMAC-SHA256(key = that key, message = "dorkos-relink-v1"))`, so the cloud can continue that link when the same DorkOS account approves and the earlier link is still live; the cloud keeps only a one-way hash of the proof and retires the old key at the token exchange); the cloud returns `{ device_code, user_code, verification_uri, interval, expires_in }`. The instance shows the 8-character `user_code` and opens `verification_uri` (`dorkos.ai/activate`).
 2. **Approve** — the user signs in (or up) at `/activate` and approves. `/activate` requires a session (redirects to `/signin?returnTo=…`) and shows the requesting instance before Approve/Deny.
 3. **Poll → key swap** — the instance polls `POST /api/auth/device/token`, honoring `interval` / `slow_down` (RFC 8628). By default that route mints a **browser session** on approval; an instance must instead hold a revocable, account-scoped API key. The `after` hook on `/device/token` (`apps/site/src/lib/auth.ts`) does the swap: it mints an instance API key (`createInstanceApiKey`, metadata = the instance descriptor), **deletes the just-created session**, strips `set-cookie`, and rewrites the body to `{ access_token: <key>, token_type: 'Bearer', scope: 'instance' }`. Denial → `access_denied`; expiry → `expired_token`.
-4. **Store + heartbeat** — the instance stores the key at `config.cloud.instanceToken` (sensitive-field pattern, same handling as `tunnel.authtoken`) and calls `POST /api/instances/heartbeat` on startup and every 15 minutes with `{ name, platform, dorkosVersion }`. The heartbeat creates/refreshes the instance's `instance` row (`lastSeenAt`) and returns the owning account label, persisted to `config.cloud.linkedAccountLabel`.
+4. **Store + heartbeat** — the instance stores the key at `config.cloud.instanceToken` (sensitive-field pattern, same handling as `tunnel.authtoken`) and calls `POST /api/instances/heartbeat` on startup and every 15 minutes with `{ platform, dorkosVersion }` (no name: the account keeps the one sent at link time). The heartbeat creates/refreshes the instance's `instance` row (`lastSeenAt`) and returns the owning account label, persisted to `config.cloud.linkedAccountLabel`.
 
 ### The `instance` registry table
 

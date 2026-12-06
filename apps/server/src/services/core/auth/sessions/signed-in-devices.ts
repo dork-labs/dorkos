@@ -19,7 +19,7 @@ import type { Auth } from '../index.js';
 import { markSignedOutFromDevices, unmarkSignedOutFromDevices } from '../auth-audit.js';
 import { isDesktopSignIn } from '../desktop-sign-in.js';
 import { describeUserAgent, userAgentPlatform } from '../../../../lib/http/user-agent.js';
-import { SESSION_ROUTES, wifiSessionIdle } from './session-route.js';
+import { isSessionRoute, networkSessionIdle } from './session-route.js';
 
 /** The session row fields read here. */
 interface SessionRow {
@@ -32,16 +32,18 @@ interface SessionRow {
   userAgent?: string | null;
   route?: string | null;
   lastActiveAt?: Date | string | null;
-  wifiAgentTurnsAt?: Date | string | null;
+  networkAgentTurnsAt?: Date | string | null;
 }
 
 /**
- * Whether a row is still a live sign-in: unexpired, and for the network not past its
+ * Whether a row is still a live sign-in: unexpired, on a route this version
+ * knows (any other works nowhere, DOR-5598), and for the network not past its
  * 12-hour idle limit, which ends it as surely as its expiry (DOR-4744).
  */
 function isLiveRow(row: SessionRow, now: number): boolean {
   if (new Date(row.expiresAt).getTime() <= now) return false;
-  return row.route !== 'wifi' || !wifiSessionIdle(row, now);
+  if (row.route != null && !isSessionRoute(row.route)) return false;
+  return row.route !== 'lan' || !networkSessionIdle(row, now);
 }
 
 /** The key device ids are derived under; new at each start. */
@@ -99,11 +101,13 @@ async function accountCreatedAtOf(auth: Auth, userId: string): Promise<number | 
   return account ? new Date(account.createdAt).getTime() : undefined;
 }
 
-/** A stored route as the list names it: none recorded means this computer. */
+/**
+ * A live row's stored route as the list names it: none recorded means this
+ * computer. A route this version does not know never reaches here
+ * ({@link isLiveRow}).
+ */
 function routeOf(stored: string | null | undefined): SignedInDeviceRoute {
-  return (SESSION_ROUTES as readonly string[]).includes(stored ?? '')
-    ? (stored as SignedInDeviceRoute)
-    : 'local';
+  return stored == null ? 'local' : (stored as SignedInDeviceRoute);
 }
 
 /** A stored time as ISO 8601. */
@@ -140,7 +144,7 @@ export async function listSignedInDevices(
       lastSeenAt: iso(row.updatedAt),
       current: row.id === currentSessionId,
       name: deviceNameOf(row.userAgent, isDesktopSignIn(row.token)),
-      ...(routeOf(row.route) === 'wifi' ? { runsAgents: row.wifiAgentTurnsAt != null } : {}),
+      ...(routeOf(row.route) === 'lan' ? { runsAgents: row.networkAgentTurnsAt != null } : {}),
       sort: new Date(row.updatedAt).getTime(),
     }))
     .sort((a, b) => Number(b.current) - Number(a.current) || b.sort - a.sort)

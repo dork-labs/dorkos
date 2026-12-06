@@ -3,10 +3,11 @@
  *
  * A signed-out account row (DOR-3115): it says who waits on the account and
  * puts "Sign in again" where the usage bars stand, so stale bars never read
- * as healthy.
+ * as healthy. Two folders on one Claude login share one plan, so the second
+ * says so and shows no bars of its own.
  */
 import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest';
-import { render, screen, cleanup, within } from '@testing-library/react';
+import { act, render, screen, cleanup, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -98,5 +99,91 @@ describe('a signed-out account row', () => {
     expect(screen.getByText('5h')).toBeInTheDocument();
     expect(screen.queryByText('Signed out')).not.toBeInTheDocument();
     expect(transport.getAccountWaits).not.toHaveBeenCalled();
+  });
+});
+
+const WORK = '/Users/dev/.claude-work';
+const SPARE = '/Users/dev/.claude-spare';
+
+/** Two rows, Work then Spare, with the logins the server's sign-in list reports. */
+function renderPair(logins: { work?: string; spare?: string }) {
+  const account = (accountId: string, path: string, name: string, login?: string) => ({
+    accountId,
+    path,
+    name,
+    identity: { state: 'confirmed' as const },
+    ...(login ? { login } : {}),
+  });
+  const transport = createMockTransport({
+    getClaudeSigninPolicy: vi.fn().mockResolvedValue({
+      deniedOrganizations: [],
+      folders: [],
+      accounts: [
+        account('work', WORK, 'Work', logins.work),
+        account('spare', SPARE, 'Spare', logins.spare),
+      ],
+    }),
+    getConfig: vi.fn().mockResolvedValue({
+      claudeCode: {
+        resolvedAccount: WORK,
+        inherited: false,
+        accounts: [WORK, SPARE].map((path, i) => ({
+          id: i === 0 ? 'work' : 'spare',
+          path,
+          label: i === 0 ? 'Work' : 'Spare',
+          color: '#aabbcc',
+          colorIsDefault: true,
+          isAccountRoot: true,
+        })),
+      },
+    }),
+  });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const row = (accountId: string, path: string, name: string) => (
+    <ClaudeAccountRow
+      name={name}
+      signInState="signed-in"
+      account={{ path, color: '#aabbcc', colorIsDefault: true, isAccountRoot: true }}
+      isActive={false}
+      onChooseColor={vi.fn()}
+      rule={{ accountId, onlyProjects: null }}
+      disabled={false}
+      identity={{ usage: createMockAccountUsage({ accountId, path, signInState: 'signed-in' }) }}
+    />
+  );
+  render(
+    <QueryClientProvider client={queryClient}>
+      <TransportProvider transport={transport}>
+        <TooltipProvider>
+          {row('work', WORK, 'Work')}
+          {row('spare', SPARE, 'Spare')}
+        </TooltipProvider>
+      </TransportProvider>
+    </QueryClientProvider>
+  );
+  const [work, spare] = screen.getAllByTestId('claude-account-row');
+  return { work, spare, transport };
+}
+
+describe('two folders on one Claude login', () => {
+  it('the second says so and leaves one set of bars between them', async () => {
+    const { work, spare } = renderPair({ work: 'login-a', spare: 'login-a' });
+    expect(await within(spare).findByText('Same account as Work · one plan')).toBeInTheDocument();
+    expect(within(spare).queryByText('5h')).not.toBeInTheDocument();
+    expect(within(work).getByText('5h')).toBeInTheDocument();
+    expect(within(work).queryByTestId('claude-account-same-login')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['two different logins', { work: 'login-a', spare: 'login-b' }],
+    ['two logins it could not read', {}],
+  ])('keeps both sets of bars for %s', async (_case, logins) => {
+    const { work, spare, transport } = renderPair(logins);
+    // Let the sign-in list arrive, so a note would have had its chance.
+    await waitFor(() => expect(transport.getClaudeSigninPolicy).toHaveBeenCalled());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(within(spare).getByText('5h')).toBeInTheDocument();
+    expect(within(work).getByText('5h')).toBeInTheDocument();
+    expect(screen.queryByTestId('claude-account-same-login')).not.toBeInTheDocument();
   });
 });

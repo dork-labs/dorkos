@@ -63,11 +63,11 @@ describe('createDeviceMethods', () => {
         { url: '/api/devices/sessions', method: 'DELETE', body: undefined, type: json },
       ],
       [
-        () => methods.listWifiSignInRequests(),
+        () => methods.listNetworkSignInRequests(),
         { url: '/api/devices/sign-in-requests', method: 'GET', body: undefined, type: json },
       ],
       [
-        () => methods.approveWifiSignIn('r/1'),
+        () => methods.approveNetworkSignIn('r/1'),
         {
           url: '/api/devices/sign-in-requests/r%2F1/decision',
           method: 'POST',
@@ -76,7 +76,7 @@ describe('createDeviceMethods', () => {
         },
       ],
       [
-        () => methods.approveWifiSignIn('r/1', { id: 'cred' }),
+        () => methods.approveNetworkSignIn('r/1', { id: 'cred' }),
         {
           url: '/api/devices/sign-in-requests/r%2F1/decision',
           method: 'POST',
@@ -85,7 +85,7 @@ describe('createDeviceMethods', () => {
         },
       ],
       [
-        () => methods.declineWifiSignIn('r/1'),
+        () => methods.declineNetworkSignIn('r/1'),
         {
           url: '/api/devices/sign-in-requests/r%2F1/decision',
           method: 'POST',
@@ -146,14 +146,14 @@ describe('createDeviceMethods', () => {
 
   it('answers the approved code, and still reads a passkey check from a 428', async () => {
     answer({ code: 'C0DE', expiresAt: '2026-11-27T00:00:00.000Z' });
-    await expect(methods.approveWifiSignIn('r1')).resolves.toEqual({
+    await expect(methods.approveNetworkSignIn('r1')).resolves.toEqual({
       kind: 'approved',
       code: 'C0DE',
       expiresAt: '2026-11-27T00:00:00.000Z',
     });
     const options = { challenge: 'abc' };
     refuse(428, { code: PASSKEY_CHECK_CODE, options });
-    await expect(methods.approveWifiSignIn('r1')).resolves.toEqual({
+    await expect(methods.approveNetworkSignIn('r1')).resolves.toEqual({
       kind: 'passkey-check',
       options,
     });

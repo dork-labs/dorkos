@@ -141,7 +141,7 @@ const ALLOWED: Record<string, { calls: string[]; why: string }> = {
     calls: ['shorthand from'],
     why: 'a bridge sender it builds or the server-resolved sender, on a notice the server wrote',
   },
-  'apps/server/src/services/observability/trace-relay.ts': {
+  'apps/server/src/services/telemetry/trace-relay.ts': {
     calls: ['options passed in'],
     why: 'the tracing wrapper hands its caller’s options on unchanged',
   },

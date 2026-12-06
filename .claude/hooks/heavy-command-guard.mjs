@@ -50,6 +50,17 @@
  *     (`pnpm vitest run apps/server/src/x.test.ts`): the targeted run AGENTS.md
  *     asks for. A file is a path ending in .test or .spec plus a JS/TS
  *     extension.
+ *   - The same targeted run from inside a package, where the path is
+ *     package-relative: `pnpm --filter <pkg> exec vitest run src/x.test.ts`
+ *     (also `-F <pkg>`, `--filter=<pkg>`, and `pnpm --filter <pkg> vitest …`) and
+ *     `pnpm -C <dir> exec vitest …` / `--dir <dir>` / `pnpm -C <dir> vitest …`.
+ *     The path is stat-ed against the package's folder (a name found in
+ *     pnpm-workspace.yaml's packages, an unscoped name, or a `./path` filter), or
+ *     against `<dir>` resolved from the tracked folder. Still refused: a filter
+ *     that names several packages (a glob, `...`, `^`, `!`, two `--filter`s) and
+ *     a mix of a resolved and an unknown one. A filter it cannot resolve at all
+ *     changes nothing, so the path is read against the folder as before and fails
+ *     toward refusing; an unknown package never widens what is allowed.
  *   - The wrappers that already join the gate: `pnpm heavy …`,
  *     `bash scripts/heavy-run-lock.sh …`, and the root `pnpm build`, `pnpm test`,
  *     `pnpm typecheck`, `pnpm verify` and `pnpm test:browser` scripts.
@@ -65,7 +76,11 @@
  * alias, a command or path held in a shell variable (`$T`), or a harness that
  * runs no Claude hooks (bare Codex or OpenCode) walks past it. The one thing it
  * reads besides the text is whether a vitest path exists as a file (a stat,
- * against the payload cwd and any `cd` before it). Under DorkOS those runtimes are held by the server's gate instead.
+ * against the payload cwd, any `cd` before it, and the folder a `pnpm -C` or
+ * `--filter` moves vitest into). A script written by one command of the line and
+ * run by a later one counts as text when both paths resolve to the same file
+ * against the tracked folder (lib/shell-command.mjs `writtenFiles`); a `cd` it
+ * cannot resolve falls back to comparing file names, so it only adds refusals. Under DorkOS those runtimes are held by the server's gate instead.
  *
  * It fails CLOSED when node cannot start (run-node-hook.sh) and OPEN when it
  * crashes on a payload, like its siblings. It kills nothing and runs nothing.
@@ -82,6 +97,10 @@ import {
   tokenize,
   stripCommandPrefixes,
   readWrappedCommand,
+  segmentCwds,
+  writtenFiles,
+  wasWritten,
+  cdTarget,
 } from './lib/shell-command.mjs';
 
 const { basename } = path;
@@ -153,9 +172,6 @@ const RUNNERS = new Set([
 /** A redirection operator written on its own; the next word is its target. */
 const BARE_REDIRECTION = /^(\d*[<>]+[-|&]?|&>>?)$/;
 
-/** A write redirection with its target attached (`>f`, `2>>f`, `&>f`). */
-const ATTACHED_WRITE = /^(?:\d*>>?\|?|&>>?)([^&].*)$/;
-
 /** A "script file" that is really stdin. */
 const STDIN_DEVICE = /^\/dev\/(stdin|fd\/\d+)$|^\/proc\/self\/fd\/\d+$/;
 
@@ -216,13 +232,125 @@ function skipFlags(tokens, withValue) {
 const asksHelp = (args) => args.some((arg) => /^(--help|-h|--version|-v|-V)$/.test(arg));
 
 /**
+ * The workspace's package folders, read from pnpm-workspace.yaml (found by
+ * walking up from `from`): the root plus every folder a `packages:` entry names
+ * (`apps/*`, a plain folder) that holds a package.json. Entries it does not
+ * model (`**`, other globs, `!` exclusions) are skipped, so an unusual layout
+ * only means a filter goes unresolved, which keeps the cwd as it was.
+ *
+ * @param {string} from - A folder inside the workspace.
+ * @returns {{ name: string, dir: string }[] | null} The packages, or null with no workspace file.
+ */
+function workspacePackages(from) {
+  let root = path.resolve(from);
+  for (;;) {
+    if (isFile(path.join(root, 'pnpm-workspace.yaml'))) break;
+    const parent = path.dirname(root);
+    if (parent === root) return null;
+    root = parent;
+  }
+  const patterns = [];
+  let inPackages = false;
+  for (const line of fs.readFileSync(path.join(root, 'pnpm-workspace.yaml'), 'utf8').split('\n')) {
+    if (/^packages:\s*$/.test(line)) inPackages = true;
+    else if (/^\S/.test(line)) inPackages = false;
+    else if (inPackages) {
+      const entry = /^\s*-\s*['"]?([^'"#]+?)['"]?\s*(#.*)?$/.exec(line);
+      if (entry) patterns.push(entry[1]);
+    }
+  }
+  const dirs = [root];
+  for (const pattern of patterns) {
+    if (pattern.startsWith('!') || /[*?[\]{}]/.test(pattern.replace(/\/\*$/, ''))) continue;
+    if (!pattern.endsWith('/*')) dirs.push(path.join(root, pattern));
+    else {
+      const parent = path.join(root, pattern.slice(0, -2));
+      try {
+        for (const entry of fs.readdirSync(parent, { withFileTypes: true })) {
+          if (entry.isDirectory()) dirs.push(path.join(parent, entry.name));
+        }
+      } catch {
+        // no such folder: nothing to add
+      }
+    }
+  }
+  const packages = [];
+  for (const dir of dirs) {
+    try {
+      const name = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).name;
+      if (typeof name === 'string') packages.push({ name, dir });
+    } catch {
+      // not a package
+    }
+  }
+  return packages;
+}
+
+/**
+ * The folder one `--filter` value names, or why it cannot be one folder.
+ *
+ * @param {string} filter - The value after `--filter` / `-F`.
+ * @param {string} base - The folder the package manager starts in.
+ * @returns {{ dir: string } | { several: true } | null} One folder, "several
+ *   packages" (a glob, `...`, `^`, `!`, `[since]`), or null when unresolved.
+ */
+function resolveFilter(filter, base) {
+  const value = filter.replace(/^\{(.*)\}$/, '$1');
+  if (/[*?[\]!^]|\.\.\.|[{}]/.test(value)) return { several: true };
+  if (/^\.{0,2}(\/|$)|^\//.test(value)) {
+    const dir = path.resolve(base, value);
+    return isFile(path.join(dir, 'package.json')) ? { dir } : null;
+  }
+  const packages = workspacePackages(base);
+  if (!packages) return null;
+  const exact = packages.filter((pkg) => pkg.name === value);
+  // pnpm also takes an unscoped name for the one `@scope/name` package that has it.
+  const found = exact.length ? exact : packages.filter((pkg) => pkg.name.endsWith(`/${value}`));
+  return found.length === 1 ? { dir: found[0].dir } : found.length > 1 ? { several: true } : null;
+}
+
+/**
+ * Where a package manager's own flags (`-C <dir>`, `--dir <dir>`, `--filter
+ * <pkg>`, `-F <pkg>`, and their `=` spellings) move the command: vitest then
+ * runs in that folder, so a test path is package-relative. A filter that names
+ * several packages is refused; a filter this cannot resolve changes nothing, so
+ * the paths are read against the folder as before (an unknown package never
+ * widens what is allowed).
+ *
+ * @param {string[]} args - The package manager's arguments.
+ * @param {string} cwd - The folder the command starts in.
+ * @returns {{ cwd: string } | { several: true }} The folder vitest runs in.
+ */
+function packageScope(args, cwd) {
+  let dir = null;
+  const filters = [];
+  for (let index = 0; index < args.length && args[index].startsWith('-'); index++) {
+    const [flag, inline] = args[index].split(/=(.*)/s);
+    let value = inline;
+    if (value === undefined && PM_FLAGS_WITH_VALUE.has(flag)) value = args[++index];
+    if (flag === '-C' || flag === '--dir') dir = value ?? dir;
+    else if (flag === '--filter' || flag === '-F') filters.push(value ?? '');
+  }
+  const base = dir === null ? cwd : path.resolve(cwd, dir);
+  if (filters.length === 0) return { cwd: base };
+  const found = filters.map((filter) => resolveFilter(filter, base));
+  if (found.some((one) => one?.several)) return { several: true };
+  const dirs = new Set(found.filter(Boolean).map((one) => one.dir));
+  if (dirs.size > 1 || (dirs.size === 1 && found.some((one) => one === null)))
+    return { several: true };
+  return { cwd: dirs.size === 1 ? [...dirs][0] : base };
+}
+
+/**
  * Decide a vitest invocation: heavy when it names no path at all.
  *
  * @param {string[]} args - Arguments after `vitest`.
  * @returns {string | null} A refusal message, or null to allow.
  */
-function checkVitest(args, fed = false, cwd = process.cwd()) {
+function checkVitest(args, fed = false, cwd = process.cwd(), several = false) {
   if (asksHelp(args)) return null;
+  if (several)
+    return refusal('vitest run across several packages (a --filter that matches more than one)');
   if (fed) return refusal('vitest fed its paths by xargs (any number of files)');
   const positionals = [];
   for (let index = 0; index < args.length; index++) {
@@ -330,7 +458,7 @@ function checkTurbo(args) {
  */
 function checkProgram(name, args, depth, ctx = {}) {
   if (depth > 4) return null;
-  if (name === 'vitest') return checkVitest(args, ctx.fed, ctx.cwd);
+  if (name === 'vitest') return checkVitest(args, ctx.fed, ctx.cwd, ctx.several);
   if (name === 'tsc' || name === 'vue-tsc' || name === 'tsgo') return checkTsc(args);
   if (name === 'node') {
     if (args.some((arg) => HEAP_FLAG.test(arg)))
@@ -338,7 +466,9 @@ function checkProgram(name, args, depth, ctx = {}) {
     const script = args.find((arg) => !arg.startsWith('-'));
     if (script && /(^|\/)(tsc|typescript\/bin\/tsc|vitest(\.mjs)?)$/.test(script)) {
       const rest = args.slice(args.indexOf(script) + 1);
-      return /tsc$/.test(script) ? checkTsc(rest) : checkVitest(rest, ctx.fed, ctx.cwd);
+      return /tsc$/.test(script)
+        ? checkTsc(rest)
+        : checkVitest(rest, ctx.fed, ctx.cwd, ctx.several);
     }
     return null;
   }
@@ -364,6 +494,12 @@ function checkProgram(name, args, depth, ctx = {}) {
     );
     const [sub, ...rest] = skipFlags(args, PM_FLAGS_WITH_VALUE);
     if (!sub) return null;
+    // `-C <dir>` and `--filter <pkg>` start vitest inside that folder, where a test path is
+    // package-relative; a filter naming several packages is refused if vitest runs.
+    if (name === 'pnpm') {
+      const scope = packageScope(args, ctx.cwd || process.cwd());
+      ctx = 'several' in scope ? { ...ctx, several: true } : { ...ctx, cwd: scope.cwd };
+    }
     // Already in the gate, or a root script that joins it on its own.
     if (sub === 'heavy') return null;
     const scoped = scopedFlag || Boolean(ctx.inPackage);
@@ -498,21 +634,6 @@ function inGate(tokens) {
 const isPackageDir = (target) => Boolean(target) && /(^|\/)(apps|packages)\/[^/]+/.test(target);
 
 /**
- * The directory a `cd` lands in, from the tracked working directory.
- *
- * @param {string} from - The working directory before the `cd`.
- * @param {string | undefined} target - The directory `cd` was given.
- * @returns {string} The resolved directory.
- */
-function cdTarget(from, target) {
-  if (!target || target === '~' || target.startsWith('~/')) {
-    return path.join(process.env.HOME || '/', (target || '~').slice(1));
-  }
-  if (target === '-') return from;
-  return path.resolve(from, target);
-}
-
-/**
  * Whether a segment hands TEXT to a shell: `bash -c`, `bash -s`, `eval`, or a
  * shell reading stdin (piped into, `bash <<EOF`). `bash <script file>` runs a
  * file and does not count (Nov 25: it unmasked quoted heredoc bodies on the
@@ -521,7 +642,7 @@ function cdTarget(from, target) {
  * @param {string} segment - One command segment.
  * @returns {boolean} True when the segment runs text through a shell.
  */
-function feedsAShell(segment, written = new Set()) {
+function feedsAShell(segment, written = new Set(), cwd = process.cwd()) {
   const tokens = tokenize(segment);
   return tokens.some((token, index) => {
     const name = basename(token);
@@ -545,33 +666,10 @@ function feedsAShell(segment, written = new Set()) {
         continue;
       }
       if (/^[-+]/.test(arg) || /^(\d*[<>]|&>)/.test(arg)) continue;
-      return STDIN_DEVICE.test(arg) || written.has(path.normalize(arg));
+      return STDIN_DEVICE.test(arg) || wasWritten(written, arg, cwd);
     }
     return true;
   });
-}
-
-/**
- * The files a line writes through a redirection (`> f`, `>>f`, `&> f`) or
- * `tee`, so `bash f` on the same line counts as running text from the line.
- *
- * @param {string[]} segments - The line's command segments.
- * @returns {Set<string>} Normalized paths the line writes.
- */
-function writtenFiles(segments) {
-  const written = new Set();
-  for (const segment of segments) {
-    const tokens = tokenize(segment);
-    const tee = tokens.findIndex((token) => basename(token) === 'tee');
-    tokens.forEach((token, index) => {
-      let target = /^(\d*>>?\|?|&>>?)$/.test(token)
-        ? tokens[index + 1]
-        : (ATTACHED_WRITE.exec(token)?.[1] ?? null);
-      if (tee !== -1 && index > tee && !token.startsWith('-')) target = token;
-      if (target) written.add(path.normalize(target));
-    });
-  }
-  return written;
 }
 
 /**
@@ -580,9 +678,10 @@ function writtenFiles(segments) {
  * @param {string[]} segments - The line's command segments.
  * @returns {boolean} True when the line runs text through a shell.
  */
-function lineFeedsAShell(segments) {
-  const written = writtenFiles(segments);
-  return segments.some((segment) => feedsAShell(segment, written));
+function lineFeedsAShell(segments, cwd = process.cwd()) {
+  const written = writtenFiles(segments, cwd);
+  const cwds = segmentCwds(segments, cwd);
+  return segments.some((segment, index) => feedsAShell(segment, written, cwds[index]));
 }
 
 /** Shell operators that end one command, longest first. */
@@ -597,7 +696,7 @@ const SEGMENT_OPERATORS = ['&&', '||', '|&', ';', '|', '&', '\n'];
  * @param {boolean} strict - True when a shell will execute this text.
  * @returns {string[]} Non-empty, trimmed command segments.
  */
-function commandSegments(command, strict) {
+function commandSegments(command, strict, cwd = process.cwd()) {
   if (strict) return splitSegments(command);
   const masked = maskUnexpandedText(command);
   if (masked === null) return splitSegments(command);
@@ -631,7 +730,7 @@ function commandSegments(command, strict) {
     }
   }
   keep(start, masked.length);
-  return lineFeedsAShell(segments) ? splitSegments(command) : segments;
+  return lineFeedsAShell(segments, cwd) ? splitSegments(command) : segments;
 }
 
 /**
@@ -647,7 +746,7 @@ function inspectCommand(command, depth = 0, strict = false, ctx = {}) {
   // Before anything else, and inside the gate too: a package manager with a moved home.
   const moved = checkPackageManagerHome(command);
   if (moved) return moved;
-  const segments = commandSegments(command, strict);
+  const segments = commandSegments(command, strict, ctx.cwd);
   let here = { ...ctx };
   for (const segment of segments) {
     // `cd apps/server && pnpm typecheck` runs the package's own script.
@@ -661,7 +760,7 @@ function inspectCommand(command, depth = 0, strict = false, ctx = {}) {
     if (found) return found;
   }
   if (depth < 2) {
-    for (const body of extractSubstitutions(substitutionText(command, strict))) {
+    for (const body of extractSubstitutions(substitutionText(command, strict, ctx.cwd))) {
       const found = inspectCommand(body, depth + 1, strict, ctx);
       if (found) return found;
     }
@@ -678,11 +777,11 @@ function inspectCommand(command, depth = 0, strict = false, ctx = {}) {
  * @param {boolean} strict - True when a shell will execute this text.
  * @returns {string} The text to scan.
  */
-function substitutionText(command, strict) {
+function substitutionText(command, strict, cwd) {
   if (strict) return command;
   const masked = maskUnexpandedText(command);
   if (masked === null) return command;
-  return lineFeedsAShell(splitSegments(command)) ? command : masked;
+  return lineFeedsAShell(splitSegments(command), cwd) ? command : masked;
 }
 
 /**

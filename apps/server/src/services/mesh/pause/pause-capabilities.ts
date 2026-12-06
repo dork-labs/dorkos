@@ -39,9 +39,9 @@ import {
   type CapabilityDeps,
   type CapabilityDomain,
 } from '../../core/capabilities/capability-definition.js';
-import { auditTrail } from '../../audit/audit-trail.js';
+import { auditTrail } from '../../record/audit/audit-trail.js';
 import { keysetPage, listPosition } from '../../../lib/paging/keyset-page.js';
-import { currentAuditActor } from '../../audit/audit-context.js';
+import { currentAuditActor } from '../../record/audit/audit-context.js';
 import {
   CannotResumeSelfError,
   PauseAgentNotFoundError,
@@ -131,7 +131,7 @@ export const agentPauseDomain: CapabilityDomain = {
       area: null,
       areaNote: 'emergency stop: never asks',
       // The stop button works from any device: pausing only lowers power.
-      wifi: 'lowers-power',
+      network: 'lowers-power',
       input: AgentPauseRequestSchema,
       output: AgentPauseResultSchema,
       surfaces: {

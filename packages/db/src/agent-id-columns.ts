@@ -97,6 +97,10 @@ export const AGENT_ID_REKEY: readonly AgentIdTable[] = [
     columns: [id('actor_id', "actor_kind = 'agent'"), id('target_agent_id')],
   },
   {
+    table: 'connection_agent_allowances',
+    columns: [id('agent_id'), { column: 'created_by', form: 'agent-prefixed' }],
+  },
+  {
     table: 'connection_grant_exclusions',
     columns: [id('agent_id'), { column: 'created_by', form: 'agent-prefixed' }],
   },
@@ -192,6 +196,11 @@ const HISTORY =
 /** The columns that may hold an agent id and keep the old one. */
 export const AGENT_ID_KEPT: readonly KeptAgentIdColumn[] = [
   { table: 'audit_events', column: 'actor_id', why: HISTORY },
+  {
+    table: 'prepared_chat_starts',
+    column: 'owner_agent_id',
+    why: 'a prepared launch belongs to the exact registered identity that was approved',
+  },
   { table: 'connector_usage_attempts', column: 'actor_id', why: HISTORY },
   {
     table: 'connector_usage_attempts',

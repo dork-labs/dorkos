@@ -16,7 +16,7 @@ let permission: typeof import('../../core/capabilities/permission-enforcement.js
 let projector: typeof import('../session-state-projector.js');
 let trigger: typeof import('../trigger-turn.js');
 let schema: typeof import('@dorkos/db');
-let coordinator: import('../private-messages/acceptance.js').PrivateSessionMessageAcceptanceService;
+let coordinator: import('../../conversations/private-messages/acceptance.js').PrivateSessionMessageAcceptanceService;
 let adapter: import('../../rooms/handoff/handoff-terminal-source.js').HandoffTerminalSource;
 let receiptId: string;
 let contextEntered: Promise<void>;
@@ -66,7 +66,7 @@ beforeEach(async () => {
   const { HandoffTerminalSource } = await import('../../rooms/handoff/handoff-terminal-source.js');
   const { MessageQueueStore } = await import('../message-queue-store.js');
   const { PrivateSessionMessageAcceptanceService } =
-    await import('../private-messages/acceptance.js');
+    await import('../../conversations/private-messages/acceptance.js');
   db.insert(schema.agents)
     .values({
       id: 'casey-agent',

@@ -9,10 +9,11 @@
 import { randomUUID } from 'node:crypto';
 import { authors, eq, roomEntries, type Db } from '@dorkos/db';
 import type { MeshCore } from '@dorkos/mesh';
+import { formatDorkReference } from '@dorkos/shared/dork-ref';
 import { agentPause } from '../mesh/pause/agent-pause.js';
 import { roomTurnBudget } from '../rooms/limits/shared-turn-budget.js';
 import { logger } from '../../lib/logger.js';
-import type { TodoTurnsDeps } from './todo-turns.js';
+import type { PreparedTodo, TodoTurnsDeps } from './todo-turns.js';
 import { agentInRoom } from './todo-source.js';
 import { todoDirectChatPort, type TodoDirectChatPort } from './todo-direct-chat.js';
 
@@ -24,6 +25,8 @@ export interface TodoTurnSeamDeps {
   readonly meshCore: () => Pick<MeshCore, 'get' | 'getProjectPath'> | undefined;
   /** Saves a turn's wake (the run record's `wakeChat`), handed in at startup. */
   readonly wake: TodoTurnsDeps['wake'];
+  /** Only the local computer can reserve the exact new chat. */
+  readonly reserveChat?: PreparedTodo['reserveChat'];
   /** The person's Direct chats and the card writer; the live rooms unless a test passes its own. */
   readonly directChats?: TodoDirectChatPort;
 }
@@ -76,6 +79,11 @@ export function todoTurnSeams(deps: TodoTurnSeamDeps): Omit<TodoTurnsDeps, 'db' 
       const inChat = request.inDirectChat && chat !== undefined;
       return {
         sessionId: inChat ? chat!.sessionId : randomUUID(),
+        ...(inChat
+          ? { askedByRef: formatDorkReference({ kind: 'todo', id: request.todoId }) }
+          : deps.reserveChat
+            ? { reserveChat: deps.reserveChat }
+            : {}),
         agentId: request.agentId,
         content: request.content,
         tier: 'owner',

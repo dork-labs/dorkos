@@ -13,8 +13,11 @@ import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
-import { isFromWifi } from '../services/core/auth/sessions/wifi-level.js';
-import { modeRaises, wifiRaiseRefusal } from '../services/core/auth/sessions/wifi-raise-guard.js';
+import { isFromNetwork } from '../services/core/auth/sessions/network-level.js';
+import {
+  modeRaises,
+  networkRaiseRefusal,
+} from '../services/core/auth/sessions/network-raise-guard.js';
 import type { AccountNotAllowedError } from '../services/core/usage/account-eligibility.js';
 import type { SessionLaunchRefusal } from '../services/session/launch/launch-session.js';
 import { chatRiseFacts } from '../services/core/turn-power/chat-rise-facts.js';
@@ -134,17 +137,17 @@ export function launchRefusalReply(c: Context<ApiEnv>, result: SessionLaunchRefu
  * @param sessionId - The chat.
  * @param requested - The mode asked for, if any.
  */
-export async function wifiModeRaiseReply(
+export async function networkModeRaiseReply(
   c: Context<ApiEnv>,
   runtime: AgentRuntime,
   sessionId: string,
   requested: string | undefined
 ): Promise<Response | undefined> {
-  if (requested === undefined || !isFromWifi(honoRequestFacts(c))) return undefined;
+  if (requested === undefined || !isFromNetwork(honoRequestFacts(c))) return undefined;
   const stored = await runtimeRegistry.getSessionSettings(sessionId).catch(() => null);
   const declared = runtime.getCapabilities().permissionModes;
   if (!modeRaises(declared, stored?.permissionMode, requested)) return undefined;
-  return problem(c, 'not_from_wifi', { detail: wifiRaiseRefusal().error });
+  return problem(c, 'not_from_network', { detail: networkRaiseRefusal().error });
 }
 
 /**

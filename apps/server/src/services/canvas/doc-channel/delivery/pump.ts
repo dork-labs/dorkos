@@ -23,7 +23,7 @@ import {
   CanvasChannelRouteSchema,
   type CanvasChannelRoute,
 } from '@dorkos/shared/canvas-channel-schemas';
-import { requireSynchronous } from '../../../session/private-messages/synchronous-source.js';
+import { requireSynchronous } from '../../../conversations/private-messages/synchronous-source.js';
 import { DocChannelStore, type DocBatchRow } from '../store.js';
 import type { DocChannelGrants } from '../grants.js';
 import { appendDocStatus } from '../status.js';

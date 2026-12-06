@@ -11,7 +11,7 @@ import { swappableServer } from '@dorkos/test-utils/listening-server';
 import type { RelayCore, AdapterRegistry, WebhookAdapter } from '@dorkos/relay';
 import { relayRoutesListener } from '../relay-routes-listener.js';
 import type { TraceStore } from '../../../services/relay/trace-store.js';
-import type { ActivityService } from '../../../services/activity/activity-service.js';
+import type { ActivityService } from '../../../services/record/activity/activity-service.js';
 import type { AdapterManager } from '../../../services/relay/adapter-manager.js';
 import { initConfigManager } from '../../../services/core/config-manager.js';
 

@@ -46,14 +46,14 @@ describe('Remote Access confirmation', () => {
       }
     );
     it('keeps the network refusal', async () => {
-      expect(
-        (await owner.call('post', `/api/remote-access${path}`, 'wifi').send(body)).status
-      ).toBe(403);
+      expect((await owner.call('post', `/api/remote-access${path}`, 'lan').send(body)).status).toBe(
+        403
+      );
       expect(effect).not.toHaveBeenCalled();
     });
   });
 
-  it.each(['/close', '/withdraw'])('does not hold narrowing %s', async (path) => {
+  it.each(['/closures', '/withdraw'])('does not hold narrowing %s', async (path) => {
     expect(
       (await owner.call('post', `/api/remote-access${path}`, 'own-tunnel').send({})).status
     ).toBe(200);

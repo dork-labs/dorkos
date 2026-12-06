@@ -46,7 +46,7 @@ describe('tunnel confirmation', () => {
     expect(configManager.get('tunnel').enabled).toBe(false);
   });
   it('keeps the network refusal', async () => {
-    expect((await owner.call('put', '/api/tunnel', 'wifi').send({})).status).toBe(403);
+    expect((await owner.call('put', '/api/tunnel', 'lan').send({})).status).toBe(403);
     expect(tunnelManager.start).not.toHaveBeenCalled();
   });
   it('does not hold stopping the tunnel', async () => {

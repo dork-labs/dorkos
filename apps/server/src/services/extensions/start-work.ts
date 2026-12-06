@@ -56,7 +56,7 @@ import { sessionPath } from '@dorkos/shared/session-link';
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import { logError, logger } from '../../lib/logger.js';
 import { runtimeRegistry } from '../core/runtime-registry.js';
-import type { ActivityService } from '../activity/activity-service.js';
+import type { ActivityService } from '../record/activity/activity-service.js';
 import type { ProjectRegistry } from '../projects/project-registry.js';
 import {
   RUN_ENDS,
@@ -370,43 +370,43 @@ export class StartWorkService {
     const door = this.attach();
     if (!door) throw new Error('DorkOS is still starting. Try again in a moment.');
     const sessionId = crypto.randomUUID();
-    const claimed = this.reserve({
+    const refusal = this.limitRefusal(extensionId);
+    if (refusal) throw refusal;
+    const starter = {
       sessionId,
+      createdAt: new Date(this.now()).toISOString(),
       kind: 'extension',
       extensionId,
       startedBySessionId: null,
       originExtensionId: extensionId,
       reason: request.reason,
-      // Saved with the start, so a restart before its turn hands it over
-      // again and still titles its chat.
       prompt: request.prompt,
       title: request.title,
-    });
-    if (!claimed.ok) throw claimed.error;
-    const reservation = claimed.reservation;
+    } as const;
     let runId: string;
     try {
-      ({ runId } = door.start({
-        sessionId,
-        cwd: project.root,
-        content: request.prompt,
-        origin: { kind: 'extension-start' },
-        tier: 'owner',
-        // The runtime the account rule above was checked for, by name.
-        runtime: runtimeType,
-        sourceRef: `${START_SOURCE}:${sessionId}`,
-        // One honest line for the model, so it does not take the prompt for
-        // the person's own words. It rides the context bag and is never drawn.
-        seedContext: `This chat was started by the ${name} extension: ${request.reason}`,
-        // A network sign-in's bound (DOR-3037), when a person asked from there.
-        ...(opts.permissionCeiling !== undefined
-          ? { permissionCeiling: opts.permissionCeiling }
-          : {}),
-      }));
+      const { permissionCeiling } = opts;
+      runId = this.deps.store.enqueueExtension(
+        starter,
+        (recordExtensionStarter) =>
+          door.start(
+            {
+              sessionId,
+              cwd: project.root,
+              content: request.prompt,
+              origin: { kind: 'extension-start' },
+              tier: 'owner',
+              runtime: runtimeType,
+              sourceRef: `${START_SOURCE}:${sessionId}`,
+              seedContext: `This chat was started by the ${name} extension: ${request.reason}`,
+              // A network sign-in's bound (DOR-3037), when a person asked from there.
+              ...(permissionCeiling !== undefined ? { permissionCeiling } : {}),
+            },
+            { recordExtensionStarter }
+          ).runId
+      );
+      this.launching.set(sessionId, extensionId);
     } catch (err) {
-      reservation.cancel();
-      // The door refuses a paused agent's start at once and keeps nothing; its
-      // sentence names the agent ("Ana is paused.").
       if (err instanceof TurnStartRefusedError && err.reason === 'agent_paused') {
         throw new StartWorkError('agent_paused', `${err.message} Resume it, then try again.`);
       }

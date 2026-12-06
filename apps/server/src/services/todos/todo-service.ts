@@ -26,7 +26,7 @@ import { ulid } from 'ulidx';
 import type { TodoRow } from '@dorkos/db';
 import type { AuditChange } from '@dorkos/shared/audit-schemas';
 import type { TodoState } from '@dorkos/shared/todo-promise-schemas';
-import { recordAudit } from '../audit/audit-trail.js';
+import { recordAudit } from '../record/audit/audit-trail.js';
 import { mergeMarks, NO_MARKS, type TurnMarks } from '../core/turn-power/turn-marks.js';
 import {
   agentWordsMarks,

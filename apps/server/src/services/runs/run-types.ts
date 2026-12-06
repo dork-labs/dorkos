@@ -14,6 +14,7 @@ import type {
   WaitReason,
 } from '@dorkos/shared/turn-port';
 import type { TurnRunRow } from '@dorkos/db';
+import type { ExtensionStartIntents } from './extension-start/intents.js';
 import type { InterruptReceipt, SessionLaunchWarning } from '@dorkos/shared/schemas';
 
 /** One stop asked of a run, written when it is asked (§4.4). */
@@ -263,12 +264,18 @@ export type RunRuleView = Pick<
   'id' | 'sessionId' | 'agentId' | 'status' | 'startedAt' | 'endingDetail'
 >;
 
-/** Options for {@link RunStore}. */
-export interface RunStoreOptions {
+/** Configuration passed from the run record to its store. */
+export interface RunBootOptions {
+  /** One source for handover, cancellation and orphan recovery, when configured. */
+  extensionStarts?: () => ExtensionStartIntents;
   /** This process's boot epoch (§6.1): the owner of every run it starts. */
   epoch: string;
   /** The clock, epoch ms. Injected by tests. */
   now?: () => number;
+}
+
+/** Options for {@link RunStore}. */
+export interface RunStoreOptions extends RunBootOptions {
   /**
    * Whether this process still holds the in-memory owner of one of its live
    * runs: a launch under way, an open turn, a runtime's own turn. A live run
@@ -297,11 +304,12 @@ export interface RunStoreOptions {
    */
   onChanged?: (chatKey: string) => void;
   /**
-   * A run's `waitingOnPerson` changed (§3.4.1, T17b): no status moved, but a
-   * reader that counts waiting chats must hear it. Inside the write's
-   * transaction.
+   * A run reads differently though no transition moved it (§3.4.1, T17b): its
+   * `waitingOnPerson` changed, or it is a run the runtime opened, born
+   * `running` (transition 2). Inside the write's transaction; the port tells
+   * its watchers after it commits. A queued run is told at its first move.
    */
-  onWaitingChanged?: (runId: string) => void;
+  onReadingChanged?: (runId: string) => void;
 }
 
 /**

@@ -18,8 +18,7 @@
  * a fold against, it moves only on a fold its own folder backs (DOR-5632, P3).
  * A move not checked against the install id is carry-only for every store that
  * limits the agent: the entry is copied under the new id and the old one kept.
- * A store marked `grants` only ever runs on a fold the install id or the
- * agent's own folder backs, and its mover may move outright.
+ * An install-id or own-folder fold may move a grant outright.
  *
  * @module startup/steps/boot-upgrades/agent-id-fold/stores
  */
@@ -444,6 +443,7 @@ export const AGENT_ID_STORES: Readonly<Record<string, AgentIdStore>> = {
   },
 
   // Not keyed by agent id.
+  '${channel}.json': notKeyed("a release build's channel stamp, read-only"),
   '.claude.json': notKeyed("a runtime's own file"),
   '.credentials.json': notKeyed("a runtime's sign-in"),
   '.dorkos-journal.json': notKeyed('a marketplace install journal, by package'),
@@ -500,6 +500,8 @@ export const AGENT_ID_STORES: Readonly<Record<string, AgentIdStore>> = {
   'official-space.json': notKeyed('the official space'),
   'openapi.json': notKeyed('the API document'),
   'opencode.json': notKeyed("OpenCode's config file, by path"),
+  'opencode-owner-win32-arm64.json': notKeyed('a packaged Windows ARM64 build receipt'),
+  'opencode-owner-win32-x64.json': notKeyed('a packaged Windows x64 build receipt'),
   'owner.json': notKeyed('the owner record'),
   'package-lock.json': notKeyed('a project file'),
   'package.json': notKeyed('a project file'),
@@ -516,6 +518,7 @@ export const AGENT_ID_STORES: Readonly<Record<string, AgentIdStore>> = {
   'risk-ledger.json': notKeyed('mini app step-up risk, by extension'),
   'room-repo.json': notKeyed('a room repository'),
   'schema-snapshot.json': notKeyed('a schema snapshot'),
+  'seed.json': notKeyed('OpenCode guest archive digest and file fingerprints'),
   'ServerNotification.json': notKeyed('a protocol schema'),
   'ServerRequest.json': notKeyed('a protocol schema'),
   'sessions.json': notKeyed('relay sessions, by session'),

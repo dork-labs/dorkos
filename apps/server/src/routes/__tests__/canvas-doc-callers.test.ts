@@ -41,7 +41,7 @@ import { configManager, initConfigManager } from '../../services/core/config-man
 import { MainRequestAdmission } from '../../services/core/lifecycle/main-request-admission.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import { markLegacyMcpKey } from '../../services/core/auth/programs/credential-marks.js';
-import { wifiSignInCookie } from '../../services/core/auth/__tests__/wifi-test-sign-in.js';
+import { networkSignInCookie } from '../../services/core/auth/__tests__/network-test-sign-in.js';
 import {
   initAgentIdentityService,
   resetAgentIdentityService,
@@ -63,7 +63,7 @@ interface Caller {
   bearer?: string;
   agent?: string;
   approval?: string;
-  wifi?: boolean;
+  lan?: boolean;
 }
 
 /**
@@ -94,7 +94,7 @@ function send(method: 'get' | 'post', url: string, caller: Caller, body?: object
   if (caller.bearer) req.set('Authorization', `Bearer ${caller.bearer}`);
   if (caller.agent) req.set('X-DorkOS-Agent', caller.agent);
   if (caller.approval) req.set('X-DorkOS-Approval', caller.approval);
-  if (caller.wifi) req.set(INGRESS, 'wifi');
+  if (caller.lan) req.set(INGRESS, 'lan');
   return body ? req.send(body) : req;
 }
 
@@ -178,7 +178,7 @@ async function install(): Promise<void> {
   deps.docChannel = http;
   const listener = composedListener(new MainRequestAdmission(), withCanvasDocReads(deps));
   const marked: RequestListener = (req, res) => {
-    if (req.headers[INGRESS] === 'wifi') markIngress(req, 'wifi');
+    if (req.headers[INGRESS] === 'lan') markIngress(req, 'lan');
     listener(req, res);
   };
   fixture.mount(marked);
@@ -332,7 +332,7 @@ describe('canvas document callers, before anyone owns this install', () => {
 
 describe('canvas document callers, once an owner exists', () => {
   let cookie = '';
-  let wifiCookie = '';
+  let networkCookie = '';
   let ownerKey = '';
   let otherKey = '';
   let legacyKey = '';
@@ -365,7 +365,7 @@ describe('canvas document callers, once an owner exists', () => {
       })
       .run();
     otherKey = (await auth.api.createApiKey({ body: { userId: 'user_other', name: 'other' } })).key;
-    wifiCookie = await wifiSignInCookie(auth, HOST);
+    networkCookie = await networkSignInCookie(auth, HOST);
   }, 60_000);
   afterAll(teardown);
 
@@ -374,9 +374,9 @@ describe('canvas document callers, once an owner exists', () => {
   });
 
   it("lets the owner's network device read and write the document", async () => {
-    const wifi = await routes({ loginOn: true, cookie: wifiCookie, wifi: true });
-    expect(wifi.channel).toEqual({ status: 200 });
-    expect(wifi.events).toEqual({ status: 201 });
+    const network = await routes({ loginOn: true, cookie: networkCookie, lan: true });
+    expect(network.channel).toEqual({ status: 200 });
+    expect(network.events).toEqual({ status: 201 });
   });
 
   it('refuses a write with no person session, as rooms do, and still lets it read', async () => {

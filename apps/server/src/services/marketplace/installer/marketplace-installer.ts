@@ -62,6 +62,7 @@ import type {
   ResolveLatestOptions,
 } from '../types.js';
 import { InstallDispatcher } from './install-dispatch.js';
+import type { OwnerConfirmedInstallContent } from './metadata.js';
 import { buildResolverInput, PackageStager } from './staging.js';
 import { InstallUpdater } from './update.js';
 
@@ -134,8 +135,14 @@ export interface InstallerDeps {
  */
 export interface InstallerLike {
   preview(req: InstallRequest, opts?: PreviewOptions): Promise<PreviewResult>;
-  install(req: InstallRequest): Promise<InstallResult>;
-  update(req: InstallRequest): Promise<InstallResult>;
+  install(
+    req: InstallRequest,
+    confirmedContent?: OwnerConfirmedInstallContent
+  ): Promise<InstallResult>;
+  update(
+    req: InstallRequest,
+    confirmedContent?: OwnerConfirmedInstallContent
+  ): Promise<InstallResult>;
   resolveLatest(req: InstallRequest, opts: ResolveLatestOptions): Promise<LatestResolution>;
 }
 
@@ -269,12 +276,16 @@ export class MarketplaceInstaller implements InstallerLike {
    * in the error path without masking the original throw.
    *
    * @param req - The resolved install request.
+   * @param confirmedContent - An optional preview hash from the owner-confirmed continuation.
    * @returns The populated {@link InstallResult} from the chosen flow.
    * @throws {InvalidPackageError} When validation fails.
    * @throws {ConflictError} When error-level conflicts are present and `req.force` is false.
    */
-  async install(req: InstallRequest): Promise<InstallResult> {
-    const result = await this.dispatcher.installStaged(req);
+  async install(
+    req: InstallRequest,
+    confirmedContent?: OwnerConfirmedInstallContent
+  ): Promise<InstallResult> {
+    const result = await this.dispatcher.installStaged(req, undefined, confirmedContent);
     if (result.ok) await recordInstalled('installed', req, result, this.deps.logger);
     return result;
   }
@@ -310,9 +321,13 @@ export class MarketplaceInstaller implements InstallerLike {
    * the lock is reported as not installed rather than destroying anything).
    *
    * @param req - The install request to apply as an update.
+   * @param confirmedContent - The content identity carried from an explicit owner confirmation.
    * @returns The {@link InstallResult} from the post-uninstall reinstall.
    */
-  async update(req: InstallRequest): Promise<InstallResult> {
+  async update(
+    req: InstallRequest,
+    confirmedContent?: OwnerConfirmedInstallContent
+  ): Promise<InstallResult> {
     // 1. Resolve so the uninstall lookup keys off the canonical package
     //    name, not whatever raw identifier the caller passed.
     const resolved = await this.deps.resolver.resolve(buildResolverInput(req));
@@ -331,8 +346,10 @@ export class MarketplaceInstaller implements InstallerLike {
     try {
       result =
         installRoot === null
-          ? await this.updater.applyUpdate(req, resolved)
-          : await withInstallTargetLock(installRoot, () => this.updater.applyUpdate(req, resolved));
+          ? await this.updater.applyUpdate(req, resolved, confirmedContent)
+          : await withInstallTargetLock(installRoot, () =>
+              this.updater.applyUpdate(req, resolved, confirmedContent)
+            );
     } catch (err) {
       // The removal half can succeed and the install half fail. Record either
       // way, and say which: a package must never disappear without a trace.

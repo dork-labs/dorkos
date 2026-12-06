@@ -27,6 +27,7 @@
  */
 import { PERSONAL_MARKETPLACE_NAME } from '../../marketplace-mcp/personal-marketplace.js';
 import { markCallerTurnOutsider, type CallerTurn } from './mark-caller-turn.js';
+import { CONNECTOR_OWNER_DOOR_READS } from './declarations/connector-door-reads.js';
 
 /**
  * A check on what a tool returned: whether it holds outside text. For a hand-registered tool, the
@@ -134,6 +135,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'local_browser.screenshot': 'outside',
   'local_browser.act': 'outside',
   // ── Text a third party wrote ───────────────────────────────────────────────
+  'harness.home_skill': (returned) =>
+    (returned as { status?: unknown } | null)?.status === 'available',
   'marketplace.search': 'outside',
   'marketplace.get': 'outside',
   'marketplace.recommend': 'outside',
@@ -270,41 +273,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'connectors.undo_access_change': 'local',
   'connectors.list_access_changes': 'local',
   'connectors.cancel_held_action': 'local',
-  // The owner's connection doors (DOR-4978): agents are refused; counts and lifecycle states only.
-  'connectors.disconnect_impact': 'local',
-  'connectors.rename_connection': 'local',
-  'connectors.remove_connection': 'local',
-  'connectors.get_sign_in': 'local',
-  // A program's requested change carries the program's words and the app's own action text.
-  'connectors.get_review': 'outside',
-  'connectors.get_agent_request_sign_in': 'local',
-  'connectors.stop_every_agent_share': 'local',
-  'connectors.leave_agent_out': 'local',
-  'connectors.list_usage': 'local',
-  'connectors.let_agent_back_in': 'local',
-  // An agent's request carries its own words and the app's own action text.
-  'connectors.answer_agent_request': 'outside',
-  'connectors.start_agent_request_sign_in': 'local',
-  'connectors.list_every_agent_grants': 'local',
-  'connectors.list_agent_connections': 'local',
-  'connectors.list_session_connections': 'local',
-  // A program's requested changes carry the program's words and the app's own action text.
-  'connectors.list_reviews': 'outside',
-  'connectors.list_exclusions': 'local',
-  'connectors.list_connections': 'local',
-  'connectors.get_connection': 'local',
-  'connectors.disconnect_connection': 'local',
-  'connectors.pause_connection': 'local',
-  // The owner's access doors and the provider statuses (DOR-4978): agents are refused the doors;
-  // an access change carries the agent's own reason, the rest are switches, ids and statuses.
-  'connectors.list_owner_access_changes': 'outside',
-  'connectors.get_owner_access_change': 'outside',
-  'connectors.get_writes_back': 'local',
-  'connectors.list_mini_app_access': 'local',
-  'connectors.get_spending': 'local',
-  'connectors.revoke_mini_app_access': 'local',
-  'connectors.set_chat_connection': 'local',
-  'connectors.list_providers': 'local',
+  // The owner's connector doors: agents are refused every one (`declarations/connector-door-reads.ts`).
+  ...CONNECTOR_OWNER_DOOR_READS,
   // The person's extension doors (DOR-4978): agents are refused; extension records only.
   'extensions.dismiss_approval': 'local',
   'extensions.remove': 'local',
@@ -571,6 +541,12 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'runtimes.read_account_usage_breakdown': 'self',
   accounts_probe: 'local',
   session_start: 'local',
+  // Prepared spin-offs return host-generated lease and run facts.
+  'runtime-control.capabilities': 'local',
+  'runtime-control.prepare': 'local',
+  'runtime-control.release': 'local',
+  'runtime-control.cancel': 'local',
+  'runtime-control.status': 'local',
   tasks_list: 'local',
   tasks_create: 'local',
   tasks_update: 'local',

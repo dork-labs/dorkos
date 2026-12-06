@@ -10,7 +10,7 @@ export {
   type CapabilityDefinition,
   type CapabilityDeps,
   type CapabilityDomain,
-  type CapabilityWifiMode,
+  type CapabilityNetworkMode,
 } from './capability-definition.js';
 export {
   capabilityListFilter,
@@ -106,6 +106,7 @@ export { movedToolOf } from './declarations/gate-action.js';
 export {
   approvalNoLongerValid,
   awaitCapabilityApproval,
+  CapabilityHoldUnbound,
   type ApprovalNoLongerValidPayload,
   type CapabilityApprovalHold,
 } from './capability-approval-hold.js';

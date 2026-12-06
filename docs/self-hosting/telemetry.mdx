@@ -1,23 +1,30 @@
 ---
 title: Telemetry
-description: What the anonymous DorkOS heartbeat sends, how to turn it off, and the anonymous-by-default promise
+description: What DorkOS can send, how to turn it off, what each build does today, and the defaults coming next
 ---
 
 import { Callout } from 'fumadocs-ui/components/callout';
 
-DorkOS sends us no usage data unless you turn it on. If you choose to help, you can share a little anonymous data so we can see roughly how many people run it. It is anonymous, not personal: no prompts, no code, no file paths, no chat content, ever. This page shows the exact data, word for word, and how to switch it on or off.
+Today DorkOS sends us no usage data unless you turn it on. If you choose to help, you can share a little anonymous data so we can see roughly how many people run it. It is anonymous, not personal: no prompts, no code, no file paths, no chat content, ever. This page shows the exact data, word for word, and how to switch it on or off.
 
 <Callout type="info">
-  The three anonymous channels (a daily heartbeat, marketplace install counts, and a few named
-  feature-usage events) are off until you turn them on. DorkOS prints a first-run notice explaining
-  what it could share. Crash reporting is separate and also stays off until you turn it on. You can
-  change any of this anytime.
+  Today the three anonymous channels (a daily heartbeat, marketplace install counts, and a few named
+  feature-usage events) are off until you turn them on, on every build. DorkOS prints a first-run
+  notice explaining what it could share. Crash reporting is separate and also stays off until you
+  turn it on. You can change any of this anytime.
+</Callout>
+
+<Callout type="info" title="Coming soon">
+  The builds we publish will share the three anonymous counts by default, after telling you first
+  (or asking first, in the EU, EEA, UK and Switzerland). Builds from source stay off. Nothing has
+  changed yet. [What changes next](#coming-soon-new-defaults-for-the-builds-we-publish) has the
+  details.
 </Callout>
 
 ## The short version
 
-- Three anonymous channels are available, all off by default: a daily heartbeat, marketplace install counts, and a few named feature-usage events.
-- On first run, DorkOS shows a notice explaining them. If you do nothing, no usage data is ever sent.
+- Three anonymous channels are available, all off by default today: a daily heartbeat, marketplace install counts, and a few named feature-usage events.
+- On first run, DorkOS shows a notice explaining them. Today, if you do nothing, no usage data is sent.
 - It is anonymous. No prompts, no code, no file paths, no chat content, ever.
 - Turn it on any time in the Privacy & Data settings tab, or with `dorkos telemetry enable --channel <name>` one channel at a time, and back off the same way. A bare `dorkos telemetry enable` turns on every channel it knows, crash reports included. `DO_NOT_TRACK=1` keeps every channel off no matter what the settings say. A few other requests are not telemetry and keep going; [the list is below](#what-the-kill-switches-do-not-stop).
 - The full payload is documented here and enforced in code and tests.
@@ -55,11 +62,11 @@ The list above is the complete payload. It is enforced in code and in tests, so 
 
 ## We tell you before any usage data sends
 
-The first time DorkOS starts, it prints a plain notice in its log: what it could share, a link to the payload, and how to turn it on. No usage data is sent on that run, or on any run, until you say yes. On top of that, the code holds the three anonymous channels shut until the notice has actually been shown, so even switching one on cannot send before you have seen what it covers. Crash reports and AI run summaries are separate choices: each sends only after you turn it on.
+The first time DorkOS starts, it prints a plain notice in its log: what it could share, a link to the payload, and how to turn it on. Today no usage data is sent on that run, or on any run, until you say yes. On top of that, the code holds the three anonymous channels shut until the notice has actually been shown, so even switching one on cannot send before you have seen what it covers. Crash reports and AI run summaries are separate choices: each sends only after you turn it on.
 
 ## Marketplace installs
 
-The marketplace install-count channel is off by default too. Turning it on helps rank packages and spot broken installs. It sends no account, hostname, username, file path or link, only the package name, its marketplace and how the install went; the [marketplace privacy page](https://dorkos.ai/marketplace/privacy) lists every field.
+The marketplace install-count channel is off by default too. Turning it on helps rank packages and spot broken installs. It sends no account, hostname, username, file path or link, only the package name, its marketplace and how the install went. Names from outside the public marketplaces DorkOS ships with are sent as a one-way hash, never as written; the [marketplace privacy page](https://dorkos.ai/marketplace/privacy) lists every field.
 
 ## Feature-usage events
 
@@ -122,9 +129,9 @@ Before anything leaves your machine, home directories and full file paths are st
   and DorkOS prints the crash payload to your terminal instead of sending it.
 </Callout>
 
-## Linking analytics to your account (a separate opt-in)
+## Linking analytics to your account (today, a separate opt-in)
 
-When you link this install to a DorkOS account, you can also tie this install's usage data to your account. Like crash reports, this is off until you turn it on.
+Today, when you link this install to a DorkOS account, you can also tie this install's usage data to your account. Like crash reports, this is off until you turn it on. On the builds we publish this will change: see [Coming soon](#coming-soon-new-defaults-for-the-builds-we-publish).
 
 - It is off by default. You turn it on with a checkbox in the account-link flow, right before you link, in Settings under DorkOS account.
 - It only takes effect at link time. If you link first and turn it on later, the connection happens the next time you link, not retroactively.
@@ -186,8 +193,8 @@ These requests are not telemetry. The kill switches leave them alone, so here is
 
 - **The desktop app's updater.** Asks GitHub for a newer version when the Mac or Windows app opens and every 4 hours after, only in the downloaded app. It has no switch: use the `dorkos` command instead of the desktop app.
 - **A font you pick.** The default font (Inter) ships with the app. If you pick another font in settings, other than **System default**, your browser loads it from Google Fonts each time the app opens. To stop it, keep Inter or pick **System default**.
-- **The linked-device check-in.** While this computer is linked to a DorkOS account, it tells DorkOS Cloud every 15 minutes that it is still online, with the computer's name, its platform, and the DorkOS version. To stop it, unlink the computer from your account.
-- **Feedback.** Only what you send when you press Send (see [Feedback](#feedback-only-when-you-press-send)). To stop it, don't press Send.
+- **The linked-device check-in.** While this computer is linked to a DorkOS account, it tells DorkOS Cloud every 15 minutes that it is still online, with its platform and the DorkOS version. The name you chose for it goes only when you link. To stop it, unlink the computer from your account.
+- **Feedback.** Only what you send when you press Send, with this install's random `instanceId` (see [Feedback](#feedback-only-when-you-press-send)). To stop it, don't press Send.
 - **The agents' own AI service.** Your prompts, code, and chats go to the AI service each agent uses, under that service's terms. You choose which service each agent uses.
 
 ## See and change it from the command line
@@ -214,7 +221,7 @@ DORKOS_TELEMETRY_DEBUG=1 dorkos
 
 ## How to turn it off (or back on)
 
-The first time you open DorkOS, a dialog asks whether you want to share anonymous data and shows you the payload above, with a **No thanks** and a **Share anonymously** button. Nothing is sent until you pick one. To change it later, open settings (there's a **Privacy & Data** tab with a switch for each channel), use `dorkos telemetry` above, or edit `~/.dork/config.json`:
+The first time you open DorkOS, a dialog asks whether you want to share anonymous data and shows you the payload above, with a **Don't share** and a **Share anonymously** button. Today nothing is sent until you pick one. To change it later, open settings (there's a **Privacy & Data** tab with a switch for each channel), use `dorkos telemetry` above, or edit `~/.dork/config.json`:
 
 ```json
 {
@@ -229,15 +236,38 @@ The first time you open DorkOS, a dialog asks whether you want to share anonymou
 }
 ```
 
-Set a value to `true` to turn a channel on, or `false` to turn it off. Every channel defaults to `false`, and each one's flag is the only switch it needs.
+Set a value to `true` to turn a channel on, or `false` to turn it off. Today every channel defaults to `false`, and each one's flag is the only switch it needs.
 
 <Callout type="info">
-  Plenty of developer tools collect anonymous usage by default. We decided not to: no usage data
-  leaves your machine unless you say so. When you do turn a channel on, we keep it genuinely
-  anonymous and show you the whole payload. Your code and your chats never reach us as telemetry
+  Today no usage data leaves your machine unless you say so. When you turn a channel on, it stays
+  anonymous and you can read the whole payload. Your code and your chats never reach us as telemetry
   either way. They go only to the AI service your agents use, and to us only if you include them in
   feedback.
 </Callout>
+
+## Coming soon: new defaults for the builds we publish
+
+We plan to change the default for the builds we publish. This is not in any release yet. Until it is, everything above holds: nothing sends until you say yes. Here is what each kind of install does today, and what it will do:
+
+| How you got DorkOS                                                         | Today                 | Coming soon                                                                      |
+| -------------------------------------------------------------------------- | --------------------- | -------------------------------------------------------------------------------- |
+| Mac app, or the Windows app (alpha)                                        | Off until you say yes | On, once the app has shown you a card that explains it                           |
+| npm (`npx dorkos`, or `npm install -g dorkos`)                             | Off until you say yes | On, after a notice in your terminal. Sending starts the next time DorkOS starts  |
+| The official Docker image                                                  | Off until you say yes | On, after the same notice in the container log. Sending starts on the next start |
+| Built from source: a git checkout, a fork, or an image built from the code | Off until you say yes | Off until you say yes, as today                                                  |
+
+- The change covers the three anonymous counts and the account link: the heartbeat, install counts, feature-usage events, and linking them to your DorkOS account. Crash reports and AI run summaries stay off until you turn them on.
+- In the EU, the EEA, the UK and Switzerland, the card will ask rather than tell. It will have two equal buttons, and nothing sends until you press one. DorkOS will guess your region from the language and time zone settings on your computer and in your browser, never from your IP address. If it cannot tell, you get the choice too.
+- If this install is linked to a DorkOS account, your counts will be linked to that account while sharing is on, with no second switch. The card will say so. The link uses a random account id, never your name or email. If your settings already have account linking off (the default today), it stays off, and the card shows it unchecked. Unlinking stops new links, but it does not undo an earlier one until a way to forget this install exists.
+- A choice you already made is kept. If you said no, you stay off. An upgrade never changes your answer. If you never answered, you will see the new notice or card first; outside the EU, EEA, UK and Switzerland, sharing then starts.
+- The off switches for the counts always win, on every build: `DO_NOT_TRACK=1`, `DORKOS_TELEMETRY_DISABLED=1`, `dorkos telemetry disable`, and the **Privacy & Data** tab.
+- None of it will ever carry your prompts, code, files or chats.
+
+**If you run DorkOS in Docker or on a server.** A server with no browser open decides its region from its own settings. Most containers report a time zone like `UTC`, which does not name a region, so most Docker installs will wait for a choice: nothing sends until someone presses a button in the app, turns a channel on in the **Privacy & Data** tab, or runs `dorkos telemetry enable --channel <name>` (a bare `dorkos telemetry enable` also turns on crash reports). An image that installs DorkOS from npm counts as npm. A `dorkos start` with no terminal (no TTY), such as a background service or most images built on npm, sends nothing until a later start in a terminal prints the notice, or the card shows in the app. The official Docker image keeps its own rule: the notice in the container log counts. To keep a server or an image you ship quiet, set `DO_NOT_TRACK=1`.
+
+**How DorkOS knows a build is one we publish.** Our release jobs add a small stamp file to what they ship, naming its channel: npm, the desktop apps, or the Docker image. A build made any other way, including `pnpm build`, `npm pack` or a local `docker build`, has no stamp, so it stays off. The new default needs the stamp and the kind of install to agree. A stamp alone, or `DORKOS_DISTRIBUTION` alone, never turns it on. Until the new default is in a release, a stamp does nothing.
+
+Why the change: with everything off by default, only a handful of installs report. We cannot tell how many people use DorkOS each week, or whether they get to a first reply from an agent. Builds from source stay off, because the people who build from source often read the code before they trust it, and forks and test setups would muddy the counts.
 
 ## When this changes
 

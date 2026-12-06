@@ -50,7 +50,7 @@ import { DOE_CAPABILITIES } from '../../../runtimes/doe/runtime-constants.js';
 import {
   parseCeiling,
   senderCeilingJson,
-} from '../../../session/chat-messages/chat-message-ceiling.js';
+} from '../../../conversations/chat-messages/chat-message-ceiling.js';
 import { ceilingCarrying } from '../turn-marks.js';
 import { lastTurnLevelOf } from '../turn-levels.js';
 import { levelBinds } from '../agent-level-bound.js';

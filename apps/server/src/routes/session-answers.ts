@@ -7,7 +7,7 @@
  *
  * @module routes/session-answers
  */
-import { refuseApprovalYesFromWifi } from '../services/core/approvals/model/approval-answer-policy.js';
+import { refuseApprovalYesFromNetwork } from '../services/core/approvals/model/approval-answer-policy.js';
 import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import {
@@ -33,12 +33,12 @@ import {
   requireOperatorCookieUnderLogin,
 } from '../lib/caller-authority.js';
 import { logger } from '../lib/logger.js';
-import { refuseStandingYesFromWifi } from '../services/core/auth/sessions/wifi-level.js';
+import { refuseStandingYesFromNetwork } from '../services/core/auth/sessions/network-level.js';
 import {
   refuseDenyReason,
   refuseTypedAnswers,
   refuseTypedElicitation,
-} from './session-answer-wifi.js';
+} from './session-answer-network.js';
 import { parseSessionId } from '../lib/route-utils.js';
 import { invalidSessionId } from './session-route-replies.js';
 import { resolveDecisionAuthority } from '../services/core/approvals/index.js';
@@ -228,17 +228,17 @@ async function approveOne(
   { toolCallId, alwaysAllow, alwaysAllowBreadth }: AnswerOf<'approve'>,
   resolveRuntime: ResolveRuntime
 ): Promise<Response> {
-  const wifi = refuseApprovalYesFromWifi(facts);
-  if (wifi) return problem(c, 'not_from_wifi', { detail: wifi.error });
+  const network = refuseApprovalYesFromNetwork(facts);
+  if (network) return problem(c, 'not_from_network', { detail: network.error });
   const held = holdRemoteToolApproval(
     c,
     { sessionId, ids: [toolCallId], always: alwaysAllow, breadth: alwaysAllowBreadth },
     async (confirming, hash) => {
       const refused = requirePersonToAnswer(confirming);
       if (refused) return { status: refused.status, body: refused };
-      const standing = refuseStandingYesFromWifi(confirming, alwaysAllow === true);
+      const standing = refuseStandingYesFromNetwork(confirming, alwaysAllow === true);
       if (standing)
-        return { status: 403, body: problemBody('not_from_wifi', { detail: standing.error }) };
+        return { status: 403, body: problemBody('not_from_network', { detail: standing.error }) };
       const runtime = await resolveRuntime(sessionId);
       if (pendingToolApprovalHash(sessionId, [toolCallId]) !== hash) return DIFFERENT_TOOL_APPROVAL;
       const approved = runtime.approveTool(sessionId, toolCallId, true, {
@@ -284,7 +284,7 @@ async function denyOne(
   // receipt copy from having to re-decide what an empty string means.
   const denyReason = reason?.trim() ? reason.trim() : undefined;
   const typed = refuseDenyReason(facts, runtime, sessionId, denyReason);
-  if (typed) return problem(c, 'not_from_wifi', { detail: typed.error });
+  if (typed) return problem(c, 'not_from_network', { detail: typed.error });
   const denied = runtime.approveTool(sessionId, toolCallId, false, {
     denyReason,
     ...answeredBy(facts),
@@ -311,8 +311,8 @@ async function answerBatch(
 ): Promise<Response> {
   const approved = kind === 'approve-batch';
   if (approved) {
-    const wifi = refuseApprovalYesFromWifi(facts);
-    if (wifi) return problem(c, 'not_from_wifi', { detail: wifi.error });
+    const network = refuseApprovalYesFromNetwork(facts);
+    if (network) return problem(c, 'not_from_network', { detail: network.error });
     // A remote batch of two or more is refused whole, before anything runs;
     // the app sends remote answers one card at a time. Each is a one-time
     // Allow, which goes straight through like the single answer's.
@@ -342,7 +342,7 @@ async function answerQuestion(
 ): Promise<Response> {
   const runtime = await resolveRuntime(sessionId);
   const typed = refuseTypedAnswers(facts, runtime, sessionId, toolCallId, answers);
-  if (typed) return problem(c, 'not_from_wifi', { detail: typed.error });
+  if (typed) return problem(c, 'not_from_network', { detail: typed.error });
   const ok = runtime.submitAnswers(sessionId, toolCallId, answers, answeredBy(facts));
   if (!ok) {
     if (runtime.hasSession(sessionId)) return sendProblem(c, ALREADY_RESOLVED());
@@ -360,7 +360,7 @@ async function answerElicitation(
 ): Promise<Response> {
   const runtime = await resolveRuntime(sessionId);
   const typed = refuseTypedElicitation(facts, runtime, sessionId, interactionId, action, content);
-  if (typed) return problem(c, 'not_from_wifi', { detail: typed.error });
+  if (typed) return problem(c, 'not_from_network', { detail: typed.error });
   const ok = runtime.submitElicitation(
     sessionId,
     interactionId,

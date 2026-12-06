@@ -145,10 +145,10 @@ describe('parseShell', () => {
   });
 
   it('keeps a redirect target apart, and reads a `$(…)` as its own command', () => {
-    const [first, second] = parseShell('echo x > out.txt; echo $(cat y)');
+    const [first, second, third] = parseShell('echo x > out.txt; echo $(cat y)');
     expect(first).toMatchObject({ words: ['echo', 'x'], redirects: ['out.txt'], scripts: [] });
-    expect(second?.words).toEqual(['echo']);
-    expect(parseShell('echo $(cat y)')[1]?.words).toEqual(['cat', 'y']);
+    expect(second?.words).toEqual(['cat', 'y']);
+    expect(third?.words).toEqual(['echo', '\uE002']);
   });
 
   it('keeps a heredoc body with its command', () => {

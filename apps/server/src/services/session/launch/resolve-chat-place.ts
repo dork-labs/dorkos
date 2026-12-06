@@ -6,6 +6,7 @@
  */
 import type { AgentRuntime, DirectoryGrant } from '@dorkos/shared/agent-runtime';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
+import type { ExtensionStartBindingBirth } from '../../core/runtime-seam/extension-start/receipt.js';
 import type {
   PersonChatBinding,
   PersonDraftWitness,
@@ -15,7 +16,9 @@ import {
   type RoomSeatBirthWriteContext,
   type SessionBirthWriteContext,
 } from '../../core/runtime-seam/session-birth-write.js';
-import type { FreshDmBirth } from '../chat-messages/sending/chat-message-birth.js';
+import type { BindingBirth } from '../../core/runtime-seam/bind-session-write.js';
+import type { PreparedLaunch } from './launch-cap.js';
+import type { FreshDmBirth } from '../../conversations/chat-messages/sending/chat-message-birth.js';
 import { getChatLinkStore } from '../fleet/chat-link-store.js';
 import { recordedAgentOf } from './session-tool-warnings.js';
 import {
@@ -173,9 +176,18 @@ export async function resolveChatPlace(
 /** A first-write source observed by the ordinary authenticated message route. */
 export type ChatBirthSource = PersonChatBinding | { roomSeat: RoomSeatBirthWriteContext };
 
+/** Only the computer that owns the saved to-do can supply either receipt. */
+export type TodoLaunchSource =
+  | { todo: Extract<SessionBirthWriteContext, { kind: 'todo-turn' }> }
+  | { assertRetainedTodo: (id: string, runtime: string, agentPath: string | undefined) => void };
+
+/** Computer-owned extension and to-do receipts never arrive as chat-box input. */
+export type LaunchBirthSource =
+  ChatBirthSource | TodoLaunchSource | { extensionStart: ExtensionStartBindingBirth };
+
 /** The room seat a first-write source opens, or nothing when it is a person's chat. */
 export function roomSeatOf(
-  source: ChatBirthSource | undefined
+  source: LaunchBirthSource | undefined
 ): RoomSeatBirthWriteContext | undefined {
   return source && 'roomSeat' in source ? source.roomSeat : undefined;
 }
@@ -247,9 +259,45 @@ function matchesChatBirthPlace(
 export function launchBindingSourceArgs(
   place: ResolvedChatPlace,
   verifiedAgentPath: string | undefined,
-  source: ChatBirthSource | undefined,
-  { freshDmBirth, sessionId }: { freshDmBirth?: FreshDmBirth; sessionId: string }
-): [SessionBirthWriteContext?, PersonDraftWitness?] {
+  source: LaunchBirthSource | undefined,
+  {
+    freshDmBirth,
+    sessionId,
+    preparedLaunch,
+    runId,
+  }: {
+    freshDmBirth?: FreshDmBirth;
+    sessionId: string;
+    preparedLaunch?: PreparedLaunch;
+    runId?: string;
+  }
+): [BindingBirth?, PersonDraftWitness?] {
+  if (preparedLaunch) {
+    const current = preparedLaunch.ownerIsCurrent;
+    if (source || freshDmBirth || place.session.bound || !runId || !current)
+      throw new SessionBirthWriteError('source');
+    return [{ kind: 'prepared-spin-off', attemptId: runId, current }];
+  }
+  if (source && 'extensionStart' in source) {
+    if (freshDmBirth || place.session.bound || source.extensionStart.sessionId !== sessionId)
+      throw new SessionBirthWriteError('source');
+    return [source.extensionStart];
+  }
+  if (source && 'assertRetainedTodo' in source) {
+    if (freshDmBirth || !place.session.bound) throw new SessionBirthWriteError('source');
+    source.assertRetainedTodo(sessionId, place.session.runtime.type, verifiedAgentPath);
+    return [];
+  }
+  if (source && 'todo' in source) {
+    if (
+      freshDmBirth ||
+      place.session.bound ||
+      source.todo.sessionId !== sessionId ||
+      source.todo.agentPath !== verifiedAgentPath
+    )
+      throw new SessionBirthWriteError('source');
+    return [source.todo];
+  }
   if (source) {
     if (
       freshDmBirth ||

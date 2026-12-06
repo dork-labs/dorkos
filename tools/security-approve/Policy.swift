@@ -147,7 +147,8 @@ let gatePathEntries = #"""
 ^apps/server/src/services/runtimes/connector-tools\.ts$
 ^apps/server/src/startup/computer-mcp-bridge\.ts$
 ^apps/server/src/services/rooms/(limits|repo|turn-guards|session-bindings)/
-^apps/server/src/services/session/(origin|chat-messages|turn-identity|launch|reads)/
+^apps/server/src/services/session/(origin|turn-identity|launch|reads)/
+^apps/server/src/services/conversations/
 ^apps/server/src/services/(tasks|core/agent-identity|core/external-mcp)/
 ^packages/db/(drizzle|src/schema)/
 ^apps/server/src/lib/http/agent-identity-header\.ts$
@@ -173,7 +174,7 @@ let gatePathEntries = #"""
 ^packages/shared/src/safe-git\.ts$
 ^apps/server/src/services/session/message-dispatcher(\.ts$|/)
 ^apps/server/src/services/core/runtime-registry\.ts$
-^apps/server/src/services/(workspace|audit|heartbeats|session/fleet|work-graph|session/claims)/
+^apps/server/src/services/(workspace|record/audit|heartbeats|session/fleet|work-graph)/
 ^apps/server/src/services/core/agent-computer/
 ^apps/server/src/startup/steps/capabilities\.ts$
 ^apps/server/src/startup/steps/capability-wiring/
@@ -204,6 +205,9 @@ let gatePathEntries = #"""
 ^packages/shared/src/wire/
 ^packages/shared/src/(permission-semantics|config-permissions|agent-browser|agent-runtime|untrusted-text|approval-schemas|extension-approval-schemas|cloud-origin|activity-schemas|capabilities|work-graph-reads|audit-schemas)\.ts$
 ^packages/shared/src/program-schemas\.ts$
+^packages/shared/src/telemetry-(consent|region)\.ts$
+^apps/server/src/lib/distribution/
+^packages/cli/scripts/build-stamp\.ts$
 ^\.agents/flow/
 ^\.dork/plugins/flow/config/
 (^|/)[pP][aA][cC][kK][aA][gG][eE]\.[jJ][sS][oO][nN]$

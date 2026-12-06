@@ -5,7 +5,6 @@ import {
   ComputerFrameSchema,
   ComputerInputSchema,
   type ComputerStatus,
-  type ComputerErrorCode,
   type ComputerInput,
   type ComputerFrame,
   type ComputerControlLease,
@@ -13,13 +12,9 @@ import {
 } from '@dorkos/shared/computer-schemas';
 import type { ComputerBackend, ComputerEndpoints, ComputerIdentity } from './backend/types.js';
 import { ComputerStore, type ComputerRecord } from './store.js';
+import { boundedText, ComputerRefusal } from './computer-response.js';
 
-/** Closed public refusal; original errors belong in private diagnostics. */
-export class ComputerRefusal extends Error {
-  constructor(readonly code: ComputerErrorCode) {
-    super(code);
-  }
-}
+export { ComputerRefusal };
 
 /** The callbacks that keep execution inside current platform admission. */
 export interface ComputerServiceOptions {
@@ -174,7 +169,11 @@ export class ComputerService {
           if (observed.phase !== 'running' || observed.generation !== generation)
             throw new ComputerRefusal('cleanup-uncertain');
           const endpoints = await this.options.backend.endpoints(identity);
-          await this.waitForHealth(endpoints, generation);
+          await waitForComputerHealth(() => {
+            if (!this.options.enabled() || this.fenced || this.record?.generation !== generation)
+              throw new ComputerRefusal('not-ready');
+            return endpoints;
+          });
           if (!this.options.enabled() || this.fenced) return;
           if (this.record?.generation !== generation)
             throw new ComputerRefusal('cleanup-uncertain');
@@ -197,49 +196,6 @@ export class ComputerService {
       })();
       return this.projection();
     });
-  }
-
-  /** SSH readiness precedes guest services; await actual health without publishing readiness early. */
-  private async waitForHealth(endpoints: ComputerEndpoints, generation: number): Promise<void> {
-    const deadline = Date.now() + 120_000;
-    for (;;) {
-      if (!this.options.enabled() || this.fenced || this.record?.generation !== generation)
-        throw new ComputerRefusal('not-ready');
-      try {
-        await this.verifyHealth(endpoints);
-        return;
-      } catch (error) {
-        if (Date.now() >= deadline) throw error;
-        await new Promise((resolve) => setTimeout(resolve, 500));
-      }
-    }
-  }
-
-  private async verifyHealth(endpoints: ComputerEndpoints): Promise<void> {
-    const checks = await Promise.allSettled([
-      fetch(new URL('/health', endpoints.desktopUrl), {
-        headers: { Authorization: `Bearer ${endpoints.desktopPassword}` },
-        signal: AbortSignal.timeout(5000),
-      }),
-      fetch(new URL('/global/health', endpoints.opencodeUrl), {
-        headers: {
-          Authorization: `Basic ${Buffer.from(`opencode:${endpoints.opencodePassword}`).toString('base64')}`,
-        },
-        signal: AbortSignal.timeout(5000),
-      }),
-    ]);
-    const results = checks.flatMap((check) => (check.status === 'fulfilled' ? [check.value] : []));
-    if (results.length !== 2 || results.some((response) => !response.ok)) {
-      await Promise.all(results.map((response) => response.body?.cancel().catch(() => undefined)));
-      throw new ComputerRefusal('not-ready');
-    }
-    const health = await Promise.all(
-      results.map(
-        async (response) => JSON.parse(await boundedText(response, 4096)) as Record<string, unknown>
-      )
-    );
-    if (health[0]?.ready !== true || health[1]?.healthy !== true)
-      throw new ComputerRefusal('not-ready');
   }
 
   /** Synchronous admission used by runtime callbacks; stopped computers cannot execute. */
@@ -485,23 +441,65 @@ export class ComputerService {
   }
 }
 
-/** Bound untrusted guest response bytes before allocating their complete body. */
-async function boundedText(response: Response, maximum: number): Promise<string> {
-  const reader = response.body?.getReader();
-  if (!reader) return '';
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > maximum) throw new ComputerRefusal('unavailable');
-      chunks.push(value);
+type HealthEndpoints =
+  Pick<ComputerEndpoints, 'opencodeUrl' | 'opencodePassword'> | ComputerEndpoints;
+
+/**
+ * Wait for the owned guest services named by the caller. OpenCode readiness alone
+ * admits the runtime witness. The app supplies both services before it becomes ready.
+ * An ownership check is outside the retry: a retired generation must never reconnect.
+ */
+export async function waitForComputerHealth(
+  current: () => HealthEndpoints | Promise<HealthEndpoints>,
+  signal?: AbortSignal
+): Promise<void> {
+  const deadline = Date.now() + 120_000;
+  for (;;) {
+    signal?.throwIfAborted();
+    const endpoints = await current();
+    signal?.throwIfAborted();
+    try {
+      await verifyComputerHealth(endpoints, signal);
+      signal?.throwIfAborted();
+      return;
+    } catch (error) {
+      signal?.throwIfAborted();
+      if (Date.now() >= deadline) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 500));
     }
-    return Buffer.concat(chunks).toString('utf8');
-  } finally {
-    await reader.cancel();
-    reader.releaseLock();
   }
+}
+
+async function verifyComputerHealth(
+  endpoints: HealthEndpoints,
+  signal?: AbortSignal
+): Promise<void> {
+  const request = (url: URL, authorization: string) => {
+    const timeout = AbortSignal.timeout(5000);
+    return fetch(url, {
+      headers: { Authorization: authorization },
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    });
+  };
+  const checks = await Promise.allSettled([
+    ...('desktopUrl' in endpoints
+      ? [request(new URL('/health', endpoints.desktopUrl), `Bearer ${endpoints.desktopPassword}`)]
+      : []),
+    request(
+      new URL('/global/health', endpoints.opencodeUrl),
+      `Basic ${Buffer.from(`opencode:${endpoints.opencodePassword}`).toString('base64')}`
+    ),
+  ]);
+  const results = checks.flatMap((check) => (check.status === 'fulfilled' ? [check.value] : []));
+  if (results.length !== checks.length || results.some((response) => !response.ok)) {
+    await Promise.all(results.map((response) => response.body?.cancel().catch(() => undefined)));
+    throw new ComputerRefusal('not-ready');
+  }
+  const health = await Promise.all(
+    results.map(
+      async (response) => JSON.parse(await boundedText(response, 4096)) as Record<string, unknown>
+    )
+  );
+  if (health.at(-1)?.healthy !== true || ('desktopUrl' in endpoints && health[0]?.ready !== true))
+    throw new ComputerRefusal('not-ready');
 }

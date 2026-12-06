@@ -4,7 +4,7 @@
  * words or hold, with a network mode and with an MCP surface; and the registry lets a call through
  * only when the server's one caller builder named a program. Every other caller hears the same
  * fixed code, and the handler never runs. The HTTP rows (a cookie, a cookie plus a key, an agent
- * bearer, on REST and `/invoke`) are in `session/claims/__tests__/program-claim-doors.test.ts`.
+ * bearer, on REST and `/invoke`) are in `conversations/claims/__tests__/program-claim-doors.test.ts`.
  */
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -78,7 +78,7 @@ describe('compose', () => {
       {},
       own,
     ],
-    ['a network mode', { http }, { wifi: 'lowers-power' }, own],
+    ['a network mode', { http }, { network: 'lowers-power' }, own],
     [
       'a confirm-first hold',
       { http },

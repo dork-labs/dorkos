@@ -17,9 +17,9 @@ import {
 import { chatReadOutsideWords } from '../chat-outside-words.js';
 import { aliasTurnLevel, carryTurnLevel } from '../turn-levels.js';
 import { runtimeRegistry } from '../../runtime-registry.js';
-import { holdBlocksSteer } from '../../../session/chat-messages/chat-message-ceiling.js';
+import { holdBlocksSteer } from '../../../conversations/chat-messages/chat-message-ceiling.js';
 import { persistSdkSessionRebind } from '../../../runtimes/claude-code/sessions/identity/sdk-session-rebind.js';
-import { discardUnstartedSession } from '../../../session/chat-messages/spin-off/session-start-setup.js';
+import { discardUnstartedSession } from '../../../conversations/chat-messages/spin-off/session-start-setup.js';
 
 /** The table the note is saved in, as its migration creates it. */
 const CREATE_TABLE =

@@ -17,7 +17,7 @@
  * @module services/core/auth/cloud-link-client
  */
 import { createHmac } from 'node:crypto';
-import { hostname } from 'node:os';
+import { linkNameFor, type LinkNameSources } from './cloud-link/link-name.js';
 import {
   CONNECTOR_AUTH_SETUP_HEADER,
   CONNECTOR_AUTH_SETUP_VERSION,
@@ -99,8 +99,16 @@ export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
 
 /** The instance display metadata carried through the device-link flow. */
 export interface InstanceDescriptor {
-  /** Human-readable instance name (typically the hostname). */
+  /**
+   * The name the person chose for this computer when linking, or the default
+   * for its kind (`Mac 4F2`). Never the host name (DOR-4991).
+   */
   name: string;
+  /**
+   * Whether a person chose `name`, kept locally so a later link may reuse it.
+   * Never sent: `requestDeviceCode` sends only the fields it names.
+   */
+  nameChosen?: boolean;
   /** `process.platform` of the instance (e.g. `darwin`, `linux`, `win32`). */
   platform: string;
   /** DorkOS version the instance is running. */
@@ -128,6 +136,12 @@ export interface InstanceDescriptor {
    */
   previousLinkProof?: string;
 }
+
+/** What every heartbeat reports: what this computer runs, never what it is called. */
+export type InstanceReport = Pick<InstanceDescriptor, 'platform' | 'dorkosVersion'>;
+
+/** The options a link descriptor is built from; all optional. */
+export type DescriptorOptions = LinkNameSources & { telemetryInstanceId?: string };
 
 /** The `POST /api/auth/device/code` success body (RFC 8628). */
 export interface DeviceCodeResponse {
@@ -507,24 +521,35 @@ export function linkProofForKey(instanceKey: string): string {
   return createHmac('sha256', instanceKey).update(LINK_PROOF_MESSAGE).digest('base64url');
 }
 
+/** This instance's heartbeat report: platform and the running DorkOS version. */
+export function buildInstanceReport(): InstanceReport {
+  return { platform: process.platform, dorkosVersion: SERVER_VERSION };
+}
+
 /**
- * Build this instance's descriptor: hostname, platform, and the running DorkOS
- * version. Resolves the same in the server and the bundled CLI (both share
- * `lib/version.ts`).
+ * Build this instance's link descriptor: the chosen name, platform, and the
+ * running DorkOS version. Resolves the same in the server and the bundled CLI
+ * (both share `lib/version.ts`).
  *
- * @param telemetryInstanceId - The anonymous per-install telemetry id to carry,
- *   or `undefined` to omit it. Callers resolve this via
+ * @param opts - The chosen and kept names and the telemetry id, all optional.
+ * @param opts.name - The name the person chose; tidied. When blank or absent,
+ *   the kept name, so linking again never renames this computer, when a person
+ *   chose it or it is a plain default and it is not the host name (read only
+ *   to compare, never sent); else this process's default for its kind.
+ * @param opts.storedName - The name this computer was last linked under.
+ * @param opts.storedNameChosen - Whether a person chose the kept name.
+ * @param opts.telemetryInstanceId - The anonymous per-install telemetry id to
+ *   carry, or `undefined` to omit it. Callers resolve this via
  *   {@link resolveLinkTelemetryInstanceId} (config opt-in + env kill switches)
  *   and pass it in only at link time; heartbeats never carry it.
  */
-export function buildInstanceDescriptor(telemetryInstanceId?: string): InstanceDescriptor {
+export function buildInstanceDescriptor(opts: DescriptorOptions = {}): InstanceDescriptor {
   return {
-    name: hostname(),
-    platform: process.platform,
-    dorkosVersion: SERVER_VERSION,
+    ...linkNameFor(opts),
+    ...buildInstanceReport(),
     // Included only when the caller opted in; keeps the wire shape unchanged
     // (and the merge un-triggered) for every install without the opt-in.
-    ...(telemetryInstanceId ? { telemetryInstanceId } : {}),
+    ...(opts.telemetryInstanceId ? { telemetryInstanceId: opts.telemetryInstanceId } : {}),
   };
 }
 
@@ -695,7 +720,10 @@ export async function pollForToken(opts: {
  * — surfaced as `{ ok: false, unauthorized: true }` so the caller clears its
  * token and never retry-loops a dead key.
  *
- * @param opts - Base URL, the Bearer access token, this instance's descriptor,
+ * Carries no name: the account keeps the name it already has for this
+ * computer, and the host name never leaves it (DOR-4991).
+ *
+ * @param opts - Base URL, the Bearer access token, this instance's report,
  *   an optional `fetchImpl`, and an optional `signal` that bounds the request
  *   (an abort reads as a transient failure, never as a refused key).
  * @returns The heartbeat outcome; never throws for HTTP-level failures.
@@ -703,11 +731,12 @@ export async function pollForToken(opts: {
 export async function sendHeartbeat(opts: {
   baseUrl: string;
   accessToken: string;
-  descriptor: InstanceDescriptor;
+  report: InstanceReport;
   fetchImpl?: FetchLike;
   signal?: AbortSignal;
 }): Promise<HeartbeatResult> {
   const fetchImpl = opts.fetchImpl ?? defaultFetch;
+  const { platform, dorkosVersion } = opts.report;
   let res: Response;
   try {
     res = await fetchImpl(`${opts.baseUrl}/api/instances/heartbeat`, {
@@ -717,11 +746,7 @@ export async function sendHeartbeat(opts: {
         'content-type': 'application/json',
         authorization: `Bearer ${opts.accessToken}`,
       },
-      body: JSON.stringify({
-        name: opts.descriptor.name,
-        platform: opts.descriptor.platform,
-        dorkosVersion: opts.descriptor.dorkosVersion,
-      }),
+      body: JSON.stringify({ platform, dorkosVersion }),
     });
   } catch (err) {
     return {
@@ -732,11 +757,8 @@ export async function sendHeartbeat(opts: {
   }
   if (res.status === 401) return { ok: false, unauthorized: true };
   if (!res.ok) return { ok: false, unauthorized: false, error: `HTTP ${res.status}` };
-  const body = (await res.json()) as {
-    instanceId: string;
-    lastSeenAt: string;
-    accountLabel?: string | null;
-  };
+  // `accountLabel` may also be absent on the wire; the typeof check below covers it.
+  const body = (await res.json()) as Omit<Extract<HeartbeatResult, { ok: true }>, 'ok'>;
   return {
     ok: true,
     instanceId: body.instanceId,

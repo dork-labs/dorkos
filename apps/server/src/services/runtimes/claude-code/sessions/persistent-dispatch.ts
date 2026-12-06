@@ -203,7 +203,7 @@ import {
 import { noteTaskTypes } from './diagnostics/task-type-log.js';
 import { readRequiredClaudeLaunch } from '../messaging/launch/required-launch.js';
 import { dropMissingResumeAnchor } from '../messaging/launch/resume-anchor.js';
-import { keySourceBillsPerToken } from '../messaging/per-token-billing.js';
+import { observePumpResponse, preparePumpPrompt } from './dispatch/model-response.js';
 import type { SessionBundle, PersistentDispatchArgs } from './dispatch/state.js';
 export type { PersistentDispatchArgs } from './dispatch/state.js';
 import { drainUnprojected } from './dispatch/unprojected-window.js';
@@ -234,12 +234,6 @@ export class PersistentDispatch {
    * `undefined` when nothing is listening (spec `warm-process-lifecycle` D1).
    */
   private dispatchGateListener: ((sessionId: string) => void) | undefined;
-  /**
-   * Everyone who wants to know a dispatched turn opened (DOR-2717). A set, not
-   * one slot: unlike a runtime turn, which exactly one projector may own, this
-   * is a notice any number of followers can act on.
-   */
-  private readonly dispatchedTurnListeners = new Set<(sessionId: string) => void>();
   /**
    * Build the dispatcher over a runtime's pump registry.
    *
@@ -320,24 +314,6 @@ export class PersistentDispatch {
     this.dispatchGateListener = listener;
     return () => {
       if (this.dispatchGateListener === listener) this.dispatchGateListener = undefined;
-    };
-  }
-
-  /**
-   * Listen for a dispatched turn opening on a held process (DOR-2717). Only
-   * this path matters: a session without a held process has no background work
-   * for a later turn to come from.
-   *
-   * @param listener - Told which session took a dispatched turn
-   * @returns Unsubscribes this listener, and only this one
-   */
-  onDispatchedTurn(listener: (sessionId: string) => void): () => void {
-    // Wrapped, so subscribing the same function twice yields two independent
-    // subscriptions rather than one that the first unsubscribe removes.
-    const entry = (sessionId: string): void => listener(sessionId);
-    this.dispatchedTurnListeners.add(entry);
-    return () => {
-      this.dispatchedTurnListeners.delete(entry);
     };
   }
 
@@ -830,7 +806,15 @@ export class PersistentDispatch {
           this.registry.recheckSlotWaits();
         }
         return bundle.recovery.dispatch(
-          [{ content: plan.enrichedContent, messageId }],
+          [
+            preparePumpPrompt(
+              bundle,
+              plan,
+              messageId,
+              opts.modelAttempt,
+              (owner) => this.bundles.get(key) === owner
+            ),
+          ],
           effectiveCwd
         );
       });
@@ -844,19 +828,6 @@ export class PersistentDispatch {
     bundle.retireToolTurn ??= publishPumpToolTurn(session, bundle.live, bundle.fingerprint, plan);
     // The prompt is in the process now: record what this turn was handed.
     recordPumpTurnContext(session, sessionId, messageId, plan, messageOpts);
-    // Told once the window is open, so a turn the process refused never ends
-    // anybody's follow of the session's later turns. A throw stays out here, and
-    // never keeps the next listener from hearing.
-    for (const listener of [...this.dispatchedTurnListeners]) {
-      try {
-        listener(sessionId);
-      } catch (err) {
-        logger.warn('[PersistentDispatch] a dispatched-turn listener threw', {
-          sessionId,
-          error: err instanceof Error ? err.message : String(err),
-        });
-      }
-    }
 
     yield* streamTurnWindow({
       sessionId,
@@ -1252,16 +1223,7 @@ export class PersistentDispatch {
         bundle
       ),
       onMessage: (message, query) => {
-        if (query === bundle.live && message.type === 'system' && message.subtype === 'init') {
-          const source: unknown = (message as unknown as Record<string, unknown>).apiKeySource;
-          const root = bundle.fingerprint?.account.root;
-          bundle.recoveryBilling =
-            root !== undefined &&
-            typeof source === 'string' &&
-            ['none', 'oauth', 'ANTHROPIC_API_KEY', 'user', 'project', 'org'].includes(source)
-              ? { root, sessionId: message.session_id, perToken: keySourceBillsPerToken(source) }
-              : undefined;
-        }
+        observePumpResponse(bundle, query, message);
         noteTaskTypes(key, bundle.seenTaskTypes, message);
         bundle.windows.onMessage(message);
       },

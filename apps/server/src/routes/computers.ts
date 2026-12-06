@@ -17,6 +17,7 @@ import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
 import type { ComputerErrorCode } from '@dorkos/shared/computer-schemas';
 import type { ProblemCode } from '@dorkos/shared/problem';
 import { logger, logError } from '../lib/logger.js';
+import { env } from '../env.js';
 import type { ApiEnv } from '../http/api-chain.js';
 
 /** Narrow service boundary for the authenticated computer routes. */
@@ -144,6 +145,36 @@ export function createComputerRoutes(service: ComputerRoutesService): Hono<ApiEn
   return routes;
 }
 
+/**
+ * A service that holds no computer: status reports setup failed and every
+ * action is refused as unavailable. It starts nothing and writes nothing.
+ */
+function unavailableComputerService(): ComputerRoutesService {
+  const unavailable = async () => {
+    throw new ComputerRefusal('unavailable');
+  };
+  return {
+    status: async () => ({
+      id: 'local',
+      name: 'Agent computer',
+      supported: process.platform === 'darwin' && process.arch === 'arm64',
+      phase: 'failed',
+      generation: 0,
+      ready: false,
+      error: { code: 'setup-failed' },
+    }),
+    create: unavailable,
+    start: unavailable,
+    stop: unavailable,
+    signIn: unavailable,
+    session: unavailable,
+    frame: unavailable,
+    acquire: unavailable,
+    release: unavailable,
+    input: unavailable,
+  };
+}
+
 /** Mount the current startup service, or an explicit route-test service. */
 export function mountComputerRoutes(
   app: Hono<ApiEnv>,
@@ -153,32 +184,8 @@ export function mountComputerRoutes(
   if (mesh) configureComputerMesh(mesh);
   const service = injected ?? getComputerService();
   if (service) app.route('/api/computers', createComputerRoutes(service));
-  else if (computerSetupFailed()) {
-    const unavailable = async () => {
-      throw new ComputerRefusal('unavailable');
-    };
-    app.route(
-      '/api/computers',
-      createComputerRoutes({
-        status: async () => ({
-          id: 'local',
-          name: 'Agent computer',
-          supported: process.platform === 'darwin' && process.arch === 'arm64',
-          phase: 'failed',
-          generation: 0,
-          ready: false,
-          error: { code: 'setup-failed' },
-        }),
-        create: unavailable,
-        start: unavailable,
-        stop: unavailable,
-        signIn: unavailable,
-        session: unavailable,
-        frame: unavailable,
-        acquire: unavailable,
-        release: unavailable,
-        input: unavailable,
-      })
-    );
-  }
+  // The test server never registers the computer runtime, so without the stub
+  // the route census could not see these routes (DOR-4978).
+  else if (computerSetupFailed() || env.DORKOS_TEST_RUNTIME)
+    app.route('/api/computers', createComputerRoutes(unavailableComputerService()));
 }

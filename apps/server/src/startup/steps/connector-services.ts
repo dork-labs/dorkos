@@ -115,6 +115,7 @@ export interface WireConnectorServicesInput {
   docChannelHttp: WireConnectorEventsAndApprovalsResult['docChannelHttp'];
   canvasDocuments: WireRoomsResult['canvasDocuments'];
   messageQueueStore: WireCoreStoresResult['messageQueueStore'];
+  arrivalRecord: { isHeld(agentId: string): boolean };
 }
 
 /**
@@ -164,12 +165,10 @@ export async function wireConnectorServices(refs: ServerRefs, built: WireConnect
     managedAuthority: managedConnectorAuthority,
     activity: activityService,
     config: configManager,
+    heldAgent: (agentId) => built.arrivalRecord.isHeld(agentId),
+    agentRegistry: refs.meshCore,
   });
-  const {
-    reconciliation: connectorReconciliation,
-    levels: connectorLevels,
-    exclusions: connectorGrantExclusions,
-  } = grantAccess;
+  const { reconciliation: connectorReconciliation, levels: connectorLevels } = grantAccess;
   const connectorAuthenticationFlows = new ConnectorAuthenticationFlowService({
     db,
     registry: connectorRegistry,
@@ -468,7 +467,8 @@ export async function wireConnectorServices(refs: ServerRefs, built: WireConnect
   return {
     connectorSignIns,
     connectorReconciliation,
-    connectorGrantExclusions,
+    connectorGrantExclusions: grantAccess.exclusions,
+    connectorAgentAllowances: grantAccess.allowances,
     connectorAccessNarrowing,
     connectorAccessApproval,
     connectorAuthenticationFlows,

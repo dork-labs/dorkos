@@ -382,17 +382,17 @@ describe('unlinked', () => {
       .post(`/api/cloud/communities/${startFixture.community.communityId}/claim-link`)
       .expect(200);
     expect(claim.body.ok).toBe(false);
-    const signIn = await request(server).get('/api/cloud/communities/sign-in').expect(200);
+    const signIn = await request(server).get('/api/cloud/communities/sign-in-hosts').expect(200);
     expect(signIn.body).toEqual({ available: false });
     expect(received).toHaveLength(0);
   });
 });
 
-describe('GET /api/cloud/communities/sign-in', () => {
+describe('GET /api/cloud/communities/sign-in-hosts', () => {
   // Purpose: the app leads with the account on exactly the servers the service
   // names, and keeps today's flow everywhere else.
   it('passes on the origins of the servers where the account signs a person in', async () => {
-    const res = await request(server).get('/api/cloud/communities/sign-in').expect(200);
+    const res = await request(server).get('/api/cloud/communities/sign-in-hosts').expect(200);
     expect(res.body).toEqual({ available: true, origins: ['https://community.example.invalid'] });
     expect(serviceRequests()).toEqual([
       expect.objectContaining({ method: 'GET', path: '/v1/communities/sign-in' }),
@@ -403,13 +403,13 @@ describe('GET /api/cloud/communities/sign-in', () => {
   it('reads a service that does not serve the route yet as not available, not as a fault', async () => {
     // The demo-claim gate: until the control plane ships it, nothing changes.
     script.signIn = null;
-    const res = await request(server).get('/api/cloud/communities/sign-in').expect(200);
+    const res = await request(server).get('/api/cloud/communities/sign-in-hosts').expect(200);
     expect(res.body).toEqual({ available: false });
   });
 
   it('passes an empty list on as it is: the service offers the sign-in nowhere today', async () => {
     script.signIn = { servers: [] };
-    const res = await request(server).get('/api/cloud/communities/sign-in').expect(200);
+    const res = await request(server).get('/api/cloud/communities/sign-in-hosts').expect(200);
     expect(res.body).toEqual({ available: true, origins: [] });
   });
 
@@ -418,7 +418,7 @@ describe('GET /api/cloud/communities/sign-in', () => {
       servers: [{ origin: 'https://community.example.invalid', subject: 'account-subject' }],
       account: 'u_1',
     };
-    const res = await request(server).get('/api/cloud/communities/sign-in').expect(200);
+    const res = await request(server).get('/api/cloud/communities/sign-in-hosts').expect(200);
     expect(res.body).toEqual({ available: true, origins: ['https://community.example.invalid'] });
     expect(JSON.stringify(res.body)).not.toContain('account-subject');
   });
@@ -426,7 +426,7 @@ describe('GET /api/cloud/communities/sign-in', () => {
   it('refuses a server that is not a bare origin rather than opening pages on it', async () => {
     script.signIn = { servers: [{ origin: 'https://community.example.invalid/c/x' }] };
     const logged = vi.spyOn(logger, 'warn').mockImplementation(() => {});
-    const res = await request(server).get('/api/cloud/communities/sign-in').expect(502);
+    const res = await request(server).get('/api/cloud/communities/sign-in-hosts').expect(502);
     expect(res.body).toMatchObject({ code: 'upstream_unavailable', detail: expect.any(String) });
     logged.mockRestore();
   });
@@ -435,7 +435,7 @@ describe('GET /api/cloud/communities/sign-in', () => {
     script.signInStatus = 503;
     script.signIn = { code: 'temporarily_unavailable', status: 503, title: 'Try again shortly.' };
     const logged = vi.spyOn(logger, 'warn').mockImplementation(() => {});
-    await request(server).get('/api/cloud/communities/sign-in').expect(502);
+    await request(server).get('/api/cloud/communities/sign-in-hosts').expect(502);
     logged.mockRestore();
   });
 });
@@ -1167,7 +1167,7 @@ describe('GET /api/cloud/communities/moves/room', () => {
 // Spec `official-community-space` D5. With spaces off the sign-in hint answers only about the
 // official space's server, and the rest of hosting stays off. Fails if the gate lets the full
 // list through, or refuses the official server.
-describe('GET /api/cloud/communities/sign-in with spaces off', () => {
+describe('GET /api/cloud/communities/sign-in-hosts with spaces off', () => {
   it('names the official space’s server and no other', async () => {
     gated.officialOrigin = 'https://community.example.invalid';
     script.signIn = {
@@ -1176,19 +1176,19 @@ describe('GET /api/cloud/communities/sign-in with spaces off', () => {
         { origin: 'https://other.example.invalid' },
       ],
     };
-    const res = await request(gatedServer).get('/api/cloud/communities/sign-in').expect(200);
+    const res = await request(gatedServer).get('/api/cloud/communities/sign-in-hosts').expect(200);
     expect(res.body).toEqual({ available: true, origins: ['https://community.example.invalid'] });
   });
 
   it('offers nothing when the account does not sign in on the official space’s server', async () => {
     gated.officialOrigin = 'https://official.example.invalid';
-    const res = await request(gatedServer).get('/api/cloud/communities/sign-in').expect(200);
+    const res = await request(gatedServer).get('/api/cloud/communities/sign-in-hosts').expect(200);
     expect(res.body).toEqual({ available: false });
   });
 
   it('refuses while there is no official space, and refuses hosting either way', async () => {
     gated.officialOrigin = null;
-    const none = await request(gatedServer).get('/api/cloud/communities/sign-in').expect(404);
+    const none = await request(gatedServer).get('/api/cloud/communities/sign-in-hosts').expect(404);
     expect(none.body.code).toBe('spaces_disabled');
     gated.officialOrigin = 'https://community.example.invalid';
     const hosted = await request(gatedServer).get('/api/cloud/communities').expect(404);

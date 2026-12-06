@@ -5,7 +5,9 @@
  * declarations (`services/relay/setup-reads/`, DOR-4978).
  * A refused setting answers `400 invalid_request` with `fields`, the keys of
  * the settings to fix (DOR-4979). "Confirm it's you" adds its `428` to both
- * (`front-door-openapi.ts`).
+ * (`front-door-openapi.ts`). The routes that stay by hand (re-read, turn off,
+ * confirm settings, events, chats, test a chat route) are in
+ * `relay/relay-adapter-controls-openapi.ts`, registered from here.
  *
  * @module services/core/openapi/relay-adapters
  */
@@ -17,6 +19,7 @@ import {
   AdapterCreateRequestSchema,
 } from '@dorkos/shared/relay-schemas';
 import { problemResponse } from './problem-openapi.js';
+import { registerRelayAdapterControlsOpenApi } from './relay/relay-adapter-controls-openapi.js';
 
 /** The refused-settings answer: a problem that names the settings to fix, by key. */
 const invalidSettings = {
@@ -87,4 +90,5 @@ export function registerRelayAdapterOpenApi(registry: OpenAPIRegistry): void {
       ),
     },
   });
+  registerRelayAdapterControlsOpenApi(registry);
 }

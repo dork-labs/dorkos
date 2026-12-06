@@ -42,6 +42,9 @@ const plain: Record<string, () => Promise<unknown>> = {
   [`GET ${S}/chat%20a/chat-messages`]: () => chats.getChatActivity('chat a'),
   [`GET ${S}/s1/runtime-type`]: () => chats.getSessionRuntimeType('s1'),
   [`GET ${S}/s1/settings`]: () => chats.getStoredSessionSettings('s1'),
+  [`POST ${S}/s1/interrupt`]: () => chats.interruptSession('s1'),
+  [`POST ${S}/s1/interrupt {"expectedRunId":"01M8ZTWNMWH3GTS6QW70N5S4YW"}`]: () =>
+    chats.interruptSession('s1', '01M8ZTWNMWH3GTS6QW70N5S4YW'),
   [`POST ${S}/s1/mcp-app/resource {"serverName":"fs","uri":"ui://a"}`]: () =>
     chats.fetchMcpAppResource('s1', { serverName: 'fs', uri: 'ui://a' }),
   [`GET ${S}/s1/continue-options`]: () => accounts.getContinueOptions('s1'),

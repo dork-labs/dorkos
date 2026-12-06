@@ -22,7 +22,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-function app(kind: 'person' | 'agent' | 'schedule' | 'heartbeat' | 'wifi' | 'remote') {
+function app(kind: 'person' | 'agent' | 'schedule' | 'heartbeat' | 'lan' | 'remote') {
   return target.mount(
     honoGroupListener(
       {
@@ -37,7 +37,7 @@ function app(kind: 'person' | 'agent' | 'schedule' | 'heartbeat' | 'wifi' | 'rem
               displayName: 'Scout',
               createdAt: 'x',
             });
-          if (kind === 'wifi') markIngress(c.env.incoming, 'wifi');
+          if (kind === 'lan') markIngress(c.env.incoming, 'lan');
           if (kind === 'remote') markIngress(c.env.incoming, 'own-tunnel');
           await next();
         },
@@ -46,7 +46,7 @@ function app(kind: 'person' | 'agent' | 'schedule' | 'heartbeat' | 'wifi' | 'rem
   );
 }
 
-it.each(['agent', 'schedule', 'heartbeat', 'wifi'] as const)(
+it.each(['agent', 'schedule', 'heartbeat', 'lan'] as const)(
   '%s cannot answer a queue increase',
   async (kind) => {
     const binding = {

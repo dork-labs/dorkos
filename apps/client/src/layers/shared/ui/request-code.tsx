@@ -47,7 +47,7 @@ export function ApprovalAnswerNote({
   confirms?: string | null;
 }) {
   if (!context?.answerNeedsStepUp) return null;
-  const line = context.onWifi ? 'Answer at your computer or over Remote Access.' : confirms;
+  const line = context.onNetwork ? 'Answer at your computer or over Remote Access.' : confirms;
   return (
     <div
       data-slot="approval-step-up-note"

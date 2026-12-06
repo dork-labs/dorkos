@@ -10,7 +10,7 @@ import type { Db } from '@dorkos/db';
 
 import { logger } from '../../../../lib/logger.js';
 import { getAuth } from '../index.js';
-import type { RecordAuditInput } from '../../../audit/audit-trail.js';
+import type { RecordAuditInput } from '../../../record/audit/audit-trail.js';
 import { syncCarriedOverNotice, type CarriedOverNoticePort } from './carried-over-notice.js';
 import type { ProgramDeps } from './program-capabilities.js';
 import { noOwnerRefusal } from './program-refusals.js';

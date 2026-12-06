@@ -12,9 +12,11 @@
  *   `XXXXX-XXXXX`;
  * - single use, and good for one hour;
  * - written to a `0600` file in the DorkOS data folder, and printed to this
- *   server's terminal only when it is one (a TTY). Under a service manager,
- *   `docker logs` or the desktop app, stdout is a log file, so there only the
- *   file's location is printed. It never goes through the logger;
+ *   server's terminal only when it is one (a TTY). Under a service manager or
+ *   the desktop app, stdout is a log file, so there only the file's location
+ *   is printed. A container is the exception: its log is where its owner reads
+ *   the code (`docker logs`), so there stdout gets the code itself
+ *   ({@link publishSetupCodeAtBoot}). It never goes through the logger;
  * - slowed on failures: past a few wrong codes in ten minutes, every attempt
  *   from another device waits out the window. The cap is global, not per
  *   address, because a tunnel or a proxy makes every visitor one address; and
@@ -23,7 +25,8 @@
  *   never lock the owner out.
  *
  * A code is minted only when a sign-up needs one, so an install nobody tries
- * to claim from another device never prints one.
+ * to claim from another device never prints one. A container with no owner
+ * mints one at boot, since every first sign-up there comes from another device.
  *
  * @module services/core/auth/setup-code
  */
@@ -59,6 +62,8 @@ interface CurrentCode {
 }
 
 let current: CurrentCode | null = null;
+/** Whether stdout gets the code itself even when it is not a terminal (a container). */
+let codeInLog = false;
 /** When each recent wrong code arrived, oldest first. */
 let failures: number[] = [];
 
@@ -121,12 +126,57 @@ export function checkSetupCode(
   return null;
 }
 
+/** What the printout says before the code: why it was minted, and what to do with it. */
+interface Lead {
+  headline: string;
+  ask: string;
+}
+
+/** A sign-up from another device minted the code. */
+const SIGN_UP_LEAD: Lead = {
+  headline: 'Someone is creating the owner account from another device.',
+  ask: 'If it is you, enter this setup code there',
+};
+
+/** A container minted the code at boot. */
+const BOOT_LEAD: Lead = {
+  headline: 'DorkOS has no owner account yet. Create it in your browser.',
+  ask: 'Enter this setup code when you sign up',
+};
+
 /** The current code, minted (and printed) when there is none or it expired. */
-function ensureCurrentCode(now: number): CurrentCode {
+function ensureCurrentCode(now: number, lead = SIGN_UP_LEAD): CurrentCode {
   if (current && current.expiresAt > now) return current;
   current = { value: mintValue(), expiresAt: now + SETUP_CODE_TTL_MS };
-  publish(current);
+  publish(current, lead);
   return current;
+}
+
+/** What startup knows when it asks {@link publishSetupCodeAtBoot}. */
+export interface BootFacts {
+  /** `DORKOS_ALLOW_INSECURE_BIND`: this is a container that owns its network boundary. */
+  insecureBind: boolean;
+  /** Whether an owner account exists. */
+  hasOwner: boolean;
+}
+
+/**
+ * At boot, for a container with no owner: mint the setup code and print the
+ * code itself to stdout, so `docker logs` shows it. Every code minted after it
+ * (one that replaces an expired code) is printed the same way. Under
+ * `DORKOS_ALLOW_INSECURE_BIND` every first sign-up comes from another device
+ * and must carry it (ADR 261015-125850 rule 11). Anywhere else, or once an
+ * owner exists, it does nothing.
+ *
+ * @param facts - Whether this is a container, and whether it has an owner.
+ * @param now - The current time; injectable for tests.
+ * @returns Whether a code was published.
+ */
+export function publishSetupCodeAtBoot(facts: BootFacts, now: number = Date.now()): boolean {
+  if (!facts.insecureBind || facts.hasOwner) return false;
+  codeInLog = true;
+  ensureCurrentCode(now, BOOT_LEAD);
+  return true;
 }
 
 function mintValue(): string {
@@ -166,7 +216,7 @@ function codeFilePath(): string {
  * Print the code to the terminal and write it to the `0600` file. Straight to
  * stdout, never through the logger: log files and excerpts must not hold it.
  */
-function publish(code: CurrentCode): void {
+function publish(code: CurrentCode, lead: Lead): void {
   const file = codeFilePath();
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -179,17 +229,15 @@ function publish(code: CurrentCode): void {
     });
   }
   const expires = new Date(code.expiresAt).toLocaleTimeString();
-  // Only a real terminal is shown the code itself. Anywhere else stdout is
-  // kept in a log, so it gets the file's location instead.
-  const where = process.stdout.isTTY
-    ? `  If it is you, enter this setup code there: ${formatted(code.value)}\n` +
-      `  It works once, until ${expires}. It is also in ${file}.`
-    : `  If it is you, the setup code to enter there is in ${file}.\n` +
-      `  It works once, until ${expires}.`;
-  process.stdout.write(
-    ['', '  Someone is creating the owner account from another device.', where, ''].join('\n') +
-      '\n'
-  );
+  // Only a real terminal, or a container's log, is shown the code itself.
+  // Anywhere else stdout is kept in a log, so it gets the file's location.
+  const where =
+    process.stdout.isTTY || codeInLog
+      ? `  ${lead.ask}: ${formatted(code.value)}\n` +
+        `  It works once, until ${expires}. It is also in ${file}.`
+      : `  If it is you, the setup code to enter there is in ${file}.\n` +
+        `  It works once, until ${expires}.`;
+  process.stdout.write(['', `  ${lead.headline}`, where, ''].join('\n') + '\n');
   logger.info('[Auth] A setup code was printed to the terminal for an owner sign-up', {
     path: file,
   });
@@ -226,5 +274,6 @@ export function discardSetupCode(): void {
  */
 export function resetSetupCodeForTests(): void {
   current = null;
+  codeInLog = false;
   failures = [];
 }

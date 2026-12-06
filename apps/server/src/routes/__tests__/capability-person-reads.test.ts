@@ -44,10 +44,10 @@ import {
   PERSON_READ_REASON,
   PERSON_READ_WINDOW_MS,
 } from '../../services/core/agent-identity/capability-attribution.js';
-import type { ActivityService } from '../../services/activity/activity-service.js';
-import { AuditLog } from '../../services/audit/audit-log.js';
-import { AccountIds } from '../../services/audit/account-ids.js';
-import { initAuditTrail, resetAuditTrail } from '../../services/audit/audit-trail.js';
+import type { ActivityService } from '../../services/record/activity/activity-service.js';
+import { AuditLog } from '../../services/record/audit/audit-log.js';
+import { AccountIds } from '../../services/record/audit/account-ids.js';
+import { initAuditTrail, resetAuditTrail } from '../../services/record/audit/audit-trail.js';
 import { todoViewDomain } from '../../services/todos/todo-http-capabilities.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import type { ApiEnv } from '../../http/api-chain.js';
@@ -166,14 +166,14 @@ describe('a person reads an area agents are Blocked in (DOR-4978)', () => {
     sessionId?: string;
   }): MiddlewareHandler<ApiEnv> {
     return async (c, next) => {
-      markIngress(c.env.incoming, 'wifi');
+      markIngress(c.env.incoming, 'lan');
       if (caller) {
         c.set('user', {
           userId: 'owner',
           credential: caller.credential,
           ...(caller.credential === 'api-key' && { credentialId: 'key-1' }),
           sessionId: c.req.header('X-Test-Sign-In') ?? caller.sessionId ?? 's',
-          route: 'wifi',
+          route: 'lan',
         });
       }
       await next();
@@ -295,18 +295,18 @@ describe('a person reads an area agents are Blocked in (DOR-4978)', () => {
       'accountOwner',
       'atThisComputerWithoutProgramKey',
       'clearsAgentBar',
-      'fromWifi',
+      'fromNetwork',
       'frontDoorElsewhere',
       'frontDoorOwner',
-      'heldWifiOwner',
+      'heldNetworkOwner',
       'managesNotifications',
       'markedCrossSite',
+      'networkTurnHeld',
       'notAnAgentCaller',
       'ownerOrNoAccount',
       'ownerProven',
       'personOnRestPath',
       'trustedOrigin',
-      'wifiTurnHeld',
     ]);
     expect(JSON.stringify(context)).not.toMatch(/sign-in:|address:|readGroup/);
   });

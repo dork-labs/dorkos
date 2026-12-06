@@ -471,8 +471,8 @@ export function SessionComposer({
         // §3), not in a toast fired the instant the button was pressed — the
         // streaming indicator vanishing already says it, and an operator who
         // stops turns all day does not need a popup each time.
-        const notice = stopNotice(outcome.receipt);
-        if (notice.message !== null && !turnEnded(outcome.receipt)) {
+        const notice = outcome.pendingConfirmation ? null : stopNotice(outcome.receipt);
+        if (notice && notice.message !== null && !turnEnded(outcome.receipt)) {
           if (notice.isFailure) toast.error(notice.message);
           else toast.warning(notice.message);
         }

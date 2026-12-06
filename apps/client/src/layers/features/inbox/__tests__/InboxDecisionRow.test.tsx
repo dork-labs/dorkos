@@ -47,7 +47,7 @@ describe('InboxDecisionRow', () => {
     const answerContext = {
       answerNeedsStepUp: true,
       answeringFrom: 'Safari on a phone over Remote Access',
-      onWifi: false,
+      onNetwork: false,
     };
     renderRow({
       requestCode: 'K7MR-4XQ9-HT3W',

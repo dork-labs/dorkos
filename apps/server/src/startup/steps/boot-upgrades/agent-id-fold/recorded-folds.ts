@@ -35,7 +35,7 @@ import {
 import { AGENT_ID_PATTERN } from '@dorkos/shared/dork-ref';
 import { logger } from '../../../../lib/logger.js';
 import { deriveFoldedAgentId } from '../../../../lib/identity/agent-id-fold.js';
-import { SYSTEM_ACCOUNT_ID } from '../../../../services/audit/account-ids.js';
+import { SYSTEM_ACCOUNT_ID } from '../../../../services/record/audit/account-ids.js';
 import { noteAgentIdFoldConflict } from '../../../../services/notifications/emitters/install-id-missing.js';
 import type { FoldedAgentId } from './types.js';
 

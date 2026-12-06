@@ -59,8 +59,8 @@ vi.mock('../../services/core/auth/session-gate.js', async (importOriginal) => {
     ),
   };
 });
-vi.mock('../../services/audit/audit-trail.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../services/audit/audit-trail.js')>()),
+vi.mock('../../services/record/audit/audit-trail.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../services/record/audit/audit-trail.js')>()),
   recordAudit: vi.fn(),
 }));
 
@@ -81,7 +81,7 @@ import {
   type PasskeyEnrolStatementV1,
 } from '@dork-labs/cloud-api';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
-import { recordAudit } from '../../services/audit/audit-trail.js';
+import { recordAudit } from '../../services/record/audit/audit-trail.js';
 import type { RequestUser } from '../../services/core/auth/session-gate.js';
 import { markIngress, type IngressKind } from '../../services/core/remote/ingress-mark.js';
 import {
@@ -308,7 +308,7 @@ describe('POST /api/session-relay/passkeys/options', () => {
   });
 
   it.each<[string, { user?: RequestUser; ingress?: IngressKind }]>([
-    ['Wi-Fi', { user: OWNER_COOKIE, ingress: 'wifi' }],
+    ['Wi-Fi', { user: OWNER_COOKIE, ingress: 'lan' }],
     // A passkey strengthens a sign-in: added only at this computer, even when encrypted (DOR-3172).
     ['a tunnel', { user: OWNER_COOKIE, ingress: 'own-tunnel' }],
     ['managed remote access', { user: OWNER_COOKIE, ingress: 'managed' }],
@@ -814,7 +814,7 @@ describe('GET /relay-passkey', () => {
   });
 
   it.each<[string, IngressKind]>([
-    ['Wi-Fi', 'wifi'],
+    ['Wi-Fi', 'lan'],
     ['a tunnel', 'own-tunnel'],
   ])('is refused from %s', async (_, ingress) => {
     for (const pathname of ['/relay-passkey', '/relay-passkey.js']) {

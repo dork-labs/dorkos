@@ -1,8 +1,11 @@
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { HAND_ROUTE_ALLOWLIST } from '../../apps/server/src/http/hand-routes/allowlist.ts';
+import { BASELINE_PATH, readBaseline } from '../api-lint/baseline-file.ts';
 import { isBlocking, keptOutFindings } from '../api-lint/check-api-lint.ts';
 import { parseCensus, parseSpec, type OpenApiDocument } from '../api-lint/document.ts';
 import { keptOutKeys, keptOutProblems, type KeptOutEntry } from '../api-lint/kept-out.ts';
@@ -15,6 +18,7 @@ import {
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CENSUS_PATH = 'apps/server/src/http/__tests__/route-census.baseline.json';
+const CLI = join(ROOT, 'scripts', 'api-lint', 'check-api-lint.ts');
 
 /** A document whose every path answers one plain GET or POST. */
 function doc(...routes: string[]): OpenApiDocument {
@@ -88,12 +92,53 @@ describe('undocumented-route and kept-out routes', () => {
   });
 });
 
+describe('undocumented-route on the command line: one finding per route, no baseline', () => {
+  const repo = mkdtempSync(join(tmpdir(), 'api-lint-undocumented-'));
+  afterAll(() => rmSync(repo, { recursive: true, force: true }));
+  spawnSync('git', ['init', '-q'], { cwd: repo });
+  mkdirSync(join(repo, dirname(BASELINE_PATH)), { recursive: true });
+  const spec = join(repo, 'openapi.json');
+  const routes = join(repo, 'census.json');
+  const keptOut = HAND_ROUTE_ALLOWLIST.find((entry) => entry.keptOut && entry.method === 'GET');
+  const run = (served: string[], ...args: string[]) => {
+    writeFileSync(spec, JSON.stringify(doc('GET /api/x')));
+    writeFileSync(routes, JSON.stringify({ routes: ['GET /api/x', ...served] }));
+    const argv = [CLI, '--root', repo, '--spec', spec, '--census', routes, ...args];
+    return spawnSync(process.execPath, argv, { encoding: 'utf8' });
+  };
+  const baseline = () => readFileSync(join(repo, BASELINE_PATH), 'utf8');
+
+  it('fails an undocumented route even with --init, and writes no entry for it', () => {
+    const result = run(['GET /api/y'], '--init');
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('undocumented-route: GET /api/y is served but not documented.');
+    expect(JSON.parse(baseline()).rules).not.toHaveProperty('undocumented-route');
+    expect(run(['GET /api/y']).status).toBe(1);
+    expect(run(['GET /api/y'], '--update').status).toBe(1);
+  });
+
+  it('passes a route the allowlist keeps out of the document', () => {
+    expect(keptOut).toBeDefined();
+    expect(run([`GET ${keptOut!.path}`], '--init').status).toBe(0);
+    expect(run([`GET ${keptOut!.path}`]).status).toBe(0);
+  });
+
+  it('cannot read a baseline that parks an undocumented route', () => {
+    const parked = JSON.stringify({ rules: { 'undocumented-route': { y: 1 } } });
+    expect(() => readBaseline(parked, 'b.json')).toThrow(/has no baseline/);
+    expect(readBaseline(JSON.stringify({ rules: { 'undocumented-route': {} } }), 'b')).toEqual({
+      'undocumented-route': {},
+    });
+  });
+});
+
 describe('the repo', () => {
-  it('documents no kept-out route, and keeps out only served ones', () => {
+  it('documents every served route but the kept-out ones, and keeps out only served ones', () => {
     const read = (path: string) => parseSpec(readFileSync(join(ROOT, path), 'utf8'), path);
     const d = mergeInternalPart(read(PUBLISHED_DOCUMENT_PATH), read(INTERNAL_PART_PATH));
     const c = parseCensus(readFileSync(join(ROOT, CENSUS_PATH), 'utf8'), CENSUS_PATH);
     expect(keptOutKeys(HAND_ROUTE_ALLOWLIST).size).toBeGreaterThan(0);
     expect(keptOutProblems(d, c, HAND_ROUTE_ALLOWLIST)).toEqual([]);
+    expect(undocumentedRouteItems(d, c, keptOutKeys(HAND_ROUTE_ALLOWLIST))).toEqual({});
   });
 });

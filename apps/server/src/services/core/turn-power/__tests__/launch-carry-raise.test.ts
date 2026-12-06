@@ -37,7 +37,7 @@ vi.mock('../../runtime-registry.js', () => ({
   },
 }));
 // The request is not from the network: only the agent's own turn can carry a hold.
-vi.mock('../../auth/sessions/wifi-turn-ceiling.js', () => ({ wifiTurnCeiling: () => ({}) }));
+vi.mock('../../auth/sessions/network-turn-ceiling.js', () => ({ networkTurnCeiling: () => ({}) }));
 vi.mock('../../auth/index.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../auth/index.js')>()),
   readOwnerAccount: () => null,
@@ -51,7 +51,8 @@ vi.mock('../../config-manager.js', async (importOriginal) => ({
 }));
 
 const { launcherTurnCeiling } = await import('../../../../routes/session-launcher.js');
-const { outsiderStartCeiling } = await import('../../../session/chat-messages/spin-off/facts.js');
+const { outsiderStartCeiling } =
+  await import('../../../conversations/chat-messages/spin-off/facts.js');
 const { resolveOwnFolderOpen } =
   await import('../../../runtimes/claude-code/folder-settings/own-folder-open.js');
 

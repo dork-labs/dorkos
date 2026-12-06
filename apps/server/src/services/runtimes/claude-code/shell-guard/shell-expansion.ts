@@ -223,6 +223,10 @@ export function bracedVariables(word: string): string {
   });
 }
 
+/** A function a command defines: `f() …` or `function f …`. */
+export const DEFINES =
+  /(?:^|[\s;&|(){}])(?:function\s+([A-Za-z_][\w.-]*)|([A-Za-z_][\w.-]*)\s*\(\s*\))/g;
+
 /** One use of a `for` list's variable in a word: `${name}`, or `${name<op>default}`. */
 export interface ListUse {
   start: number;
@@ -252,7 +256,14 @@ export function listUses(word: string, name: string): ListUse[] | null {
     if (use !== undefined) uses.push(use);
     start = word.indexOf(opener, use?.end ?? at);
   }
-  return uses;
+  // A plain `$d` is left unbraced inside another `${…}` (`${E:-$d}`): it is a use there too.
+  for (const plain of word.matchAll(new RegExp(`\\$${name}(?!\\w)`, 'g'))) {
+    const end = plain.index + plain[0].length;
+    if (!uses.some((use) => plain.index >= use.start && plain.index < use.end)) {
+      uses.push({ start: plain.index, end, op: '', fallback: '' });
+    }
+  }
+  return uses.sort((one, other) => one.start - other.start);
 }
 
 /**
@@ -445,4 +456,27 @@ export function takeReady<Owner>(
  */
 export function dropDeeper<Owner>(waiting: WaitingHeredoc<Owner>[], subs: number): void {
   while (waiting.length > 0 && waiting.at(-1)!.subs > subs) waiting.pop();
+}
+
+/**
+ * The first character a word takes from `at` on, past the quotes that open there.
+ *
+ * @param command - The command line.
+ * @param at - Where the word goes on.
+ * @param quotes - The last run of quote marks walked past, kept between calls, so a long run of
+ *   `""` is walked once, not once a pair.
+ */
+export function firstAddedAt(
+  command: string,
+  at: number,
+  quotes: { from: number; to: number }
+): string | undefined {
+  if (at < quotes.from || at > quotes.to) {
+    let next = at;
+    while (command[next] === '"' || command[next] === "'") next += 1;
+    [quotes.from, quotes.to] = [at, next];
+  }
+  const next = quotes.to;
+  if (command[next] === '$' && command[next + 1] === "'") return command[next + 2];
+  return command[next] === '\\' ? command[next + 1] : command[next];
 }

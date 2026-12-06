@@ -27,13 +27,19 @@ function openableUrl(value: string | undefined): string | undefined {
  *
  * @param codes - The service's device-code response.
  * @param nowMs - The current time, for the expiry.
+ * @param deviceName - The name the link asks the account to call this computer.
  */
-export function startLinkResultFrom(codes: DeviceCodeResponse, nowMs: number): StartLinkResult {
+export function startLinkResultFrom(
+  codes: DeviceCodeResponse,
+  nowMs: number,
+  deviceName: string
+): StartLinkResult {
   const complete = openableUrl(codes.verification_uri_complete);
   return {
     userCode: codes.user_code,
     verificationUri: codes.verification_uri,
     ...(complete ? { verificationUriComplete: complete } : {}),
     expiresAt: new Date(nowMs + codes.expires_in * 1000).toISOString(),
+    deviceName,
   };
 }

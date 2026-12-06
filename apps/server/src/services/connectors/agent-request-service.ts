@@ -85,7 +85,7 @@ import type {
   PreparedPrivateSessionMessage,
   PrivateSessionMessageSourceAdapter,
   PrivateSessionMessageSourceRef,
-} from '../session/private-messages/acceptance.js';
+} from '../conversations/private-messages/acceptance.js';
 
 const DEFAULT_REQUEST_TTL_MS = 2 * 60 * 60_000;
 

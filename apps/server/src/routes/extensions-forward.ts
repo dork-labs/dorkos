@@ -9,9 +9,9 @@
  * | `GET  /:id/forward/:forwardId/replies`| the agent's answers           | read bar    |
  * | `GET  /:id/forward/stamps?ids=a,b`    | who wrote each forward, as DorkOS recorded it | read bar |
  * | `POST /:id/forward/pending/:pendingId/allow`   | allow the agent, send the kept text | forward bar; the network refuses |
- * | `POST /:id/forward/pending/:pendingId/decline` | drop the kept text            | forward bar |
+ * | `DELETE /:id/forward/pending/:pendingId`       | drop the kept text            | forward bar; the network refuses |
  * | `GET  /:id/forward-agents`            | the agents the person allowed | read bar    |
- * | `PUT  /:id/forward-agents`            | change them                   | person bar + forward bar; the network refuses (`wifi-level.ts`) |
+ * | `PUT  /:id/forward-agents`            | change them                   | person bar + forward bar; the network refuses (`network-level.ts`) |
  *
  * **DorkOS reads the forward's body itself.** The page POSTs here directly;
  * no extension server code runs between the person's request and the post in
@@ -58,7 +58,7 @@ import { getRoomService, type AuthorRecord } from '../services/rooms/index.js';
 import { getDirectChats } from '../services/rooms/direct-chat/index.js';
 import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import { APPROVAL_TOKEN_HEADER } from '../services/core/capabilities/index.js';
-import { recordAudit } from '../services/audit/audit-trail.js';
+import { recordAudit } from '../services/record/audit/audit-trail.js';
 import type { ExtensionManager } from '../services/extensions/extension-manager.js';
 import {
   PersonForwardError,
@@ -125,7 +125,7 @@ const ForwardAgentsBodySchema = z
   .object({ agentIds: z.array(z.string().min(1).max(200)).max(FORWARD_AGENTS_MAX) })
   .strict();
 
-/** The Allow and decline take no body: everything comes from what DorkOS kept. */
+/** The Allow takes no body: everything comes from what DorkOS kept. */
 const EmptyBodySchema = z.object({}).strict();
 
 /** What the person bar says when it refuses a change of agent. */
@@ -423,7 +423,7 @@ export function registerExtensionForwardRoutes(
     return held ?? run();
   });
 
-  router.post('/:id/forward/pending/:pendingId/decline', (c) => {
+  router.delete('/:id/forward/pending/:pendingId', (c) => {
     const caller = gate(c);
     if (caller instanceof Response) return caller;
     forwards.decline(

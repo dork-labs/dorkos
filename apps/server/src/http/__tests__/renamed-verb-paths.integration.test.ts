@@ -29,7 +29,7 @@ import { MainRequestAdmission } from '../../services/core/lifecycle/main-request
 import { getAuth, initAuth } from '../../services/core/auth/index.js';
 import { configManager, initConfigManager } from '../../services/core/config-manager.js';
 import { markIngress, type RequestIngress } from '../../services/core/remote/ingress-mark.js';
-import { wifiSignInCookie } from '../../services/core/auth/__tests__/wifi-test-sign-in.js';
+import { networkSignInCookie } from '../../services/core/auth/__tests__/network-test-sign-in.js';
 import { classifyRequest } from '../../lib/request-classifier.js';
 import { currentServerRole } from '../../lib/server-role.js';
 import { withRegistrationCaller } from '../../services/core/auth/registration-policy.js';
@@ -62,44 +62,44 @@ const RENAMES = [
   ['POST /api/computers/sign-in', 'POST /api/computers/sign-in-window'],
 ] as const;
 
-type Caller = 'person' | 'agent' | 'program' | 'wifi' | 'no session';
+type Caller = 'person' | 'agent' | 'program' | 'lan' | 'no session';
 
 /** Callers beyond the parity five, for the agent computer's doors. */
 type VmCaller =
   | Caller
-  | 'wifi, no session'
+  | 'lan, no session'
   | 'not the owner'
-  | 'not the owner, on wifi'
-  | 'agent, on wifi'
-  | 'program, on wifi';
-const CALLERS: readonly Caller[] = ['person', 'agent', 'program', 'wifi', 'no session'];
+  | 'not the owner, on lan'
+  | 'agent, on lan'
+  | 'program, on lan';
+const CALLERS: readonly Caller[] = ['person', 'agent', 'program', 'lan', 'no session'];
 
 const MCP_WRITE: Record<Caller, string> = {
   person: '200 -',
   agent: '200 -',
   program: '200 -',
-  wifi: '403 not_from_wifi',
+  lan: '403 not_from_network',
   'no session': '401 AUTH_REQUIRED',
 };
 const REMOVE_LISTING: Record<Caller, string> = {
   person: '403 person_only',
   agent: '403 person_only',
   program: '403 person_only',
-  wifi: '403 not_from_wifi',
+  lan: '403 not_from_network',
   'no session': '401 AUTH_REQUIRED',
 };
 const STOP_TASK: Record<Caller, string> = {
   person: '400 invalid_request',
   agent: '403 person_only',
   program: '403 person_only',
-  wifi: '400 invalid_request',
+  lan: '400 invalid_request',
   'no session': '401 AUTH_REQUIRED',
 };
 const COMPUTER: Record<Caller, string> = {
   person: '200 -',
   agent: '403 person_only',
   program: '403 person_only',
-  wifi: '200 -',
+  lan: '200 -',
   'no session': '401 AUTH_REQUIRED',
 };
 
@@ -175,16 +175,16 @@ function buildApp(): RequestListener {
 
 let agentToken = '';
 let localCookie = '';
-let wifiCookie = '';
+let networkCookie = '';
 let strangerCookie = '';
-let strangerWifiCookie = '';
+let strangerNetworkCookie = '';
 let apiKey = '';
 let home = '';
 
 /** The headers one caller sends. */
 function headersOf(caller: VmCaller): Record<string, string> {
   const base = { host: LOCAL, origin: ORIGIN, 'x-client-id': 'web-tab-a' };
-  const wifi = { [INGRESS_HEADER]: 'wifi' satisfies RequestIngress };
+  const network = { [INGRESS_HEADER]: 'lan' satisfies RequestIngress };
   switch (caller) {
     case 'person':
       return { ...base, cookie: localCookie };
@@ -192,20 +192,20 @@ function headersOf(caller: VmCaller): Record<string, string> {
       return { ...base, 'x-dorkos-agent': agentToken };
     case 'program':
       return { ...base, authorization: `Bearer ${apiKey}` };
-    case 'wifi':
-      return { ...base, ...wifi, cookie: wifiCookie };
+    case 'lan':
+      return { ...base, ...network, cookie: networkCookie };
     case 'no session':
       return base;
-    case 'wifi, no session':
-      return { ...base, ...wifi };
+    case 'lan, no session':
+      return { ...base, ...network };
     case 'not the owner':
       return { ...base, cookie: strangerCookie };
-    case 'not the owner, on wifi':
-      return { ...base, ...wifi, cookie: strangerWifiCookie };
-    case 'agent, on wifi':
-      return { ...base, ...wifi, 'x-dorkos-agent': agentToken };
-    case 'program, on wifi':
-      return { ...base, ...wifi, authorization: `Bearer ${apiKey}` };
+    case 'not the owner, on lan':
+      return { ...base, ...network, cookie: strangerNetworkCookie };
+    case 'agent, on lan':
+      return { ...base, ...network, 'x-dorkos-agent': agentToken };
+    case 'program, on lan':
+      return { ...base, ...network, authorization: `Bearer ${apiKey}` };
   }
 }
 
@@ -263,7 +263,7 @@ beforeAll(async () => {
   localCookie = ((signUp.headers['set-cookie'] as unknown as string[] | undefined) ?? [])
     .map((value) => value.split(';')[0])
     .join('; ');
-  wifiCookie = await wifiSignInCookie(getAuth()!, LOCAL);
+  networkCookie = await networkSignInCookie(getAuth()!, LOCAL);
   const ownerId = db.select().from(user).get()!.id;
   apiKey = (await getAuth()!.api.createApiKey({ body: { userId: ownerId, name: 'parity' } })).key;
   // A second account on this computer: signed in, but not its owner.
@@ -271,7 +271,7 @@ beforeAll(async () => {
     .values({ id: 'stranger', name: 'Stranger', email: 'stranger' + '@' + 'dork.test' })
     .run();
   strangerCookie = await signInAs('stranger', 'direct');
-  strangerWifiCookie = await signInAs('stranger', 'wifi');
+  strangerNetworkCookie = await signInAs('stranger', 'lan');
 });
 
 afterAll(() => fs.rmSync(home, { recursive: true, force: true }));
@@ -302,12 +302,12 @@ const VM_DOORS = [
 
 describe('the agent computer doors', () => {
   it.each(VM_DOORS)('%s refuses a network device with no session', async (door) => {
-    expect(await answerOf(door, 'wifi, no session')).toBe('401 AUTH_REQUIRED');
+    expect(await answerOf(door, 'lan, no session')).toBe('401 AUTH_REQUIRED');
   });
 
   it.each(VM_DOORS)('%s refuses a signed-in person who is not the owner', async (door) => {
     expect(await answerOf(door, 'not the owner')).toMatch(/^403 /);
-    expect(await answerOf(door, 'not the owner, on wifi')).toMatch(/^403 /);
+    expect(await answerOf(door, 'not the owner, on lan')).toMatch(/^403 /);
   });
 
   it.each(VM_DOORS)(
@@ -316,13 +316,13 @@ describe('the agent computer doors', () => {
       // A program gets the door's own refusal on both routes. An agent's token alone
       // is no session on the network, so the gate refuses it there before the door does.
       expect(await answerOf(door, 'program')).toBe('403 person_only');
-      expect(await answerOf(door, 'program, on wifi')).toBe('403 person_only');
+      expect(await answerOf(door, 'program, on lan')).toBe('403 person_only');
       expect(await answerOf(door, 'agent')).toBe('403 person_only');
-      expect(await answerOf(door, 'agent, on wifi')).toBe('401 AUTH_REQUIRED');
+      expect(await answerOf(door, 'agent, on lan')).toBe('401 AUTH_REQUIRED');
     }
   );
 
   it.each(VM_DOORS)('%s lets the signed-in owner on a network device in', async (door) => {
-    expect(await answerOf(door, 'wifi')).toBe('200 -');
+    expect(await answerOf(door, 'lan')).toBe('200 -');
   });
 });

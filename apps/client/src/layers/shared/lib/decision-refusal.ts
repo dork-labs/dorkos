@@ -36,7 +36,7 @@ const SHOW_SERVER_MESSAGE = new Set([
   // Answered by something that is not a signed-in person while login is on.
   'person_only',
   // A network answer needs the desk or Remote Access; it must never open a password sheet.
-  'not_from_wifi',
+  'not_from_network',
   // Always allow on a request that does not offer it.
   'always_not_offered',
   // The request was already decided, or its window closed, while the card was up.

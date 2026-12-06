@@ -294,9 +294,9 @@ describe('isTrustNoticeEligible', () => {
   it('is held on the network and offered again from this computer', () => {
     // Held, not retired: nothing is stamped, so the next visit from this
     // computer still sees it.
-    const onWifi = { ...config(), callerRoute: 'wifi' } as unknown as ServerConfig;
-    expect(isTrustNoticeEligible(onWifi)).toBe(false);
-    expect(onWifi.ui?.trustNoticeSeenAt ?? null).toBeNull();
+    const onNetwork = { ...config(), callerRoute: 'lan' } as unknown as ServerConfig;
+    expect(isTrustNoticeEligible(onNetwork)).toBe(false);
+    expect(onNetwork.ui?.trustNoticeSeenAt ?? null).toBeNull();
     const local = { ...config(), callerRoute: 'local' } as unknown as ServerConfig;
     expect(isTrustNoticeEligible(local)).toBe(true);
   });

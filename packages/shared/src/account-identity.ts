@@ -56,6 +56,16 @@ export function isReservedAccountId(id: string): boolean {
   return id === IMPLICIT_ACCOUNT_ID || id === CREDITS_ACCOUNT_ID;
 }
 
+/** Owner-named DorkOS profiles have no reserved identities or implicit default. */
+export function isDoeProfileId(id: string): boolean {
+  return (
+    id.length <= 64 &&
+    ACCOUNT_ID_PATTERN.test(id) &&
+    !isReservedAccountId(id) &&
+    !['main', 'constructor', 'prototype'].includes(id)
+  );
+}
+
 /** A stored account color: lowercase `#rrggbb` (contract §1.1a). */
 export const ACCOUNT_COLOR_PATTERN = /^#[0-9a-f]{6}$/;
 

@@ -25,8 +25,32 @@ import { z } from 'zod';
  * replaces a longer one with a placeholder rather than have the event refused.
  */
 export const MAX_INSTALL_NAME_LEN = 64;
-const MAX_ERROR_CODE_LEN = 64;
+
+/**
+ * What an install event's `errorCode` may be: an error class name, a letter
+ * then up to 63 letters, digits or underscores. The sender sends
+ * `UnknownError` for anything else, so an error message never leaves.
+ */
+export const INSTALL_ERROR_CODE_PATTERN = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+
 const MAX_VERSION_LEN = 32;
+
+/**
+ * Marks a `packageName` or `marketplace` sent as a hash rather than as written.
+ *
+ * Only names from the public marketplaces DorkOS ships with (matched by name
+ * and address) are sent as written. A name from any other marketplace, or from
+ * a package installed by direct link, can say what a person or company is
+ * building, so the sender replaces it with this prefix and the first
+ * {@link HASHED_INSTALL_NAME_HEX_LENGTH} hex characters of its SHA-256
+ * (DOR-4993). The same name always gives the same hash, so repeat installs of
+ * one package still count together. Fixed placeholders such as `<direct>` and
+ * `<local>` say nothing about the package and are sent as they are.
+ */
+export const HASHED_INSTALL_NAME_PREFIX = 'h:';
+
+/** How many hex characters of the SHA-256 a hashed name keeps (64 bits). */
+export const HASHED_INSTALL_NAME_HEX_LENGTH = 16;
 
 /**
  * The longest install duration the route accepts, in milliseconds. A sender
@@ -82,16 +106,18 @@ export type InstallTelemetryPackageType = (typeof INSTALL_TELEMETRY_PACKAGE_TYPE
 
 /**
  * One install telemetry event as it travels on the wire. `installId` is the
- * anonymous per-machine id, never a user id.
+ * anonymous per-machine id, never a user id. Strict: a field not listed here is
+ * refused, not dropped quietly (DOR-5001), and the server's reporter parses its
+ * payload against this schema before it sends.
  */
-export const InstallTelemetryEventSchema = z.object({
+export const InstallTelemetryEventSchema = z.strictObject({
   packageName: z.string().min(1).max(MAX_INSTALL_NAME_LEN),
   marketplace: z.string().min(1).max(MAX_INSTALL_NAME_LEN),
   type: z.enum(INSTALL_TELEMETRY_PACKAGE_TYPES),
   outcome: z.enum(['success', 'failure', 'cancelled']),
   durationMs: z.number().int().min(0).max(MAX_INSTALL_DURATION_MS),
-  errorCode: z.string().max(MAX_ERROR_CODE_LEN).optional(),
-  installId: z.string().uuid(),
+  errorCode: z.string().regex(INSTALL_ERROR_CODE_PATTERN).max(64).optional(),
+  installId: z.string().uuid().max(64),
   dorkosVersion: z.string().min(1).max(MAX_VERSION_LEN),
   sourceType: z.enum(INSTALL_TELEMETRY_SOURCE_TYPES),
 });

@@ -10,8 +10,8 @@
  * - **`setup-code`**: no account exists yet and the request comes from another
  *   device. Creating the owner from there will need the setup code this
  *   computer prints (`setup-code.ts`, F5 DOR-2968), checked by the hook in
- *   `setup-code-gate.ts`. A browser at a container's published port is the one
- *   exception, for one release with a loud warning (ADR rule 11).
+ *   `setup-code-gate.ts`. A browser at a container's published port is
+ *   another device too (ADR rule 11).
  * - **`provisioned`**: a hub with no account yet. Its owner comes from
  *   provisioning (A2, DOR-2934): only code running inside
  *   `withRegistrationCaller('provisioning', …)` may create it, and every

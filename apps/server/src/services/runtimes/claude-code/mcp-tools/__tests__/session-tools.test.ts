@@ -22,16 +22,16 @@ import { watchNotStarted } from '../../../../session/launch/turn-not-started.js'
 import {
   ChatReportBack,
   type ChatReportBackDeps,
-} from '../../../../session/chat-messages/chat-report-back.js';
+} from '../../../../conversations/chat-messages/chat-report-back.js';
 import {
   getSpinOffStartup,
   SPIN_OFF_START_TIMEOUT_MS,
-} from '../../../../session/chat-messages/startup/spin-off-startup.js';
-import { wireSpinOffStartup } from '../../../../session/chat-messages/startup/wire-spin-off-startup.js';
+} from '../../../../conversations/chat-messages/startup/spin-off-startup.js';
+import { wireSpinOffStartup } from '../../../../conversations/chat-messages/startup/wire-spin-off-startup.js';
 import {
   setChatMessageService,
   setRoomSeatReports,
-} from '../../../../session/chat-messages/chat-message-current.js';
+} from '../../../../conversations/chat-messages/chat-message-current.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -105,7 +105,7 @@ vi.mock('../../../../../lib/boundary.js', () => ({
     return p;
   }),
 }));
-vi.mock('../../../../core/usage-reporter.js', () => ({ reportUsageEvent: vi.fn() }));
+vi.mock('../../../../telemetry/reporters/usage-reporter.js', () => ({ reportUsageEvent: vi.fn() }));
 vi.mock('../../../../workspace/room-session-place.js', () => ({
   resolveSessionCwdWithRoom: vi.fn(async (opts: { cwd?: string }) => ({
     rung: 'explicit',
@@ -123,8 +123,8 @@ vi.mock('../../../../session/projector-persistence.js', async (importOriginal) =
   ...(await importOriginal<object>()),
   persistenceModeFor: vi.fn(() => 'none'),
 }));
-vi.mock('../../../../observability/dispatch-buffers.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../../observability/dispatch-buffers.js')>()),
+vi.mock('../../../../telemetry/dispatch-buffers.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../../telemetry/dispatch-buffers.js')>()),
   recordDispatchStart: vi.fn(),
   recordDispatchEnd: vi.fn(),
 }));
@@ -133,8 +133,8 @@ vi.mock('../../../../observability/dispatch-buffers.js', async (importOriginal) 
 const startFacts = vi.hoisted(() => ({
   value: { personSetStop: null as string | null, fullUnnamedAllowed: true },
 }));
-vi.mock('../../../../session/chat-messages/spin-off/facts.js', async (read) => ({
-  ...(await read<typeof import('../../../../session/chat-messages/spin-off/facts.js')>()),
+vi.mock('../../../../conversations/chat-messages/spin-off/facts.js', async (read) => ({
+  ...(await read<typeof import('../../../../conversations/chat-messages/spin-off/facts.js')>()),
   startLevelFacts: async () => startFacts.value,
 }));
 vi.mock('../../../../session/message-dispatcher.js', () => ({
@@ -195,12 +195,12 @@ import {
 } from '../../../../session/origin/session-started-by-store.js';
 import { StartWorkService, setStartWorkService } from '../../../../extensions/start-work.js';
 import { queuedChatCaller } from '../../../../work-queue/work-queue-wiring.js';
-import { WorkClaimService } from '../../../../session/claims/work-claim-service.js';
-import { setWorkClaims } from '../../../../session/claims/work-claim-current.js';
+import { WorkClaimService } from '../../../../conversations/claims/work-claim-service.js';
+import { setWorkClaims } from '../../../../conversations/claims/work-claim-current.js';
 import {
   initSessionVisibility,
   resetSessionVisibility,
-} from '../../../../audit/session-visibility.js';
+} from '../../../../record/audit/session-visibility.js';
 import { SessionStore } from '../../sessions/session-store.js';
 import { createSessionStartHandler } from '../../../../../startup/agent-tool-reach/session-start.js';
 import { installSpinOffPort } from './session-tools-port.fixture.js';

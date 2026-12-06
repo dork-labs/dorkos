@@ -71,10 +71,10 @@ export const CONNECTIONS_REFUSED: RefusedGroup = [
     'POST /api/relay/adapters/:id/confirm-references',
     'DELETE /api/relay/adapters/:id/enabled',
     'PUT /api/relay/adapters/:id/enabled',
-    'POST /api/relay/adapters/reload',
+    'POST /api/relay/adapters/reloads',
     'POST /api/relay/adapters/config-tests',
     'POST /api/relay/bindings',
-    'POST /api/relay/bindings/:id/test',
+    'POST /api/relay/bindings/:id/tests',
     'POST /api/relay/bindings/widenings',
     'POST /api/relay/endpoints',
     'POST /api/relay/messages',
@@ -136,6 +136,38 @@ export const MAC_HOME_PATHS_REFUSED: RefusedGroup = [
   ['ALL /relay/computer', 'ALL /relay/link'],
 ];
 
+/**
+ * The owner's local agent computer (`routes/computers.ts`): owner-only in the route, and an
+ * agent never drives the desktop it is watched on. Long served; the census first saw it when a
+ * test server began mounting the routes (DOR-4978).
+ */
+export const LOCAL_COMPUTER_REFUSED: RefusedGroup = [
+  'the owner’s local agent computer: the owner’s own window drives it, never an agent',
+  [
+    'ALL /api/computers/*',
+    'POST /api/computers',
+    'PUT /api/computers/running',
+    'DELETE /api/computers/running',
+    'POST /api/computers/sign-in-window',
+    'POST /api/computers/sessions',
+    'POST /api/computers/control',
+    'DELETE /api/computers/control',
+    'POST /api/computers/input',
+  ],
+];
+
+/** Prepared chat control is available only on a personal computer. */
+const PREPARED_CHAT_CONTROLS_REFUSED: RefusedGroup = [
+  'a prepared chat starts only on the personal computer that owns its lease',
+  [
+    'ALL /api/runtime-control/starts/*',
+    'POST /api/runtime-control/starts',
+    'POST /api/runtime-control/starts/:leaseId/cancellations',
+    'POST /api/runtime-control/starts/:leaseId/releases',
+    'POST /api/runtime-control/starts/:leaseId/status',
+  ],
+];
+
 /** The groups above, in the census's refused list. */
 export const MOVED_REFUSED: readonly RefusedGroup[] = [
   CONNECTIONS_REFUSED,
@@ -144,4 +176,6 @@ export const MOVED_REFUSED: readonly RefusedGroup[] = [
   PROGRAM_CLAIMS_REFUSED,
   SPACE_COMPUTERS_REFUSED,
   MAC_HOME_PATHS_REFUSED,
+  LOCAL_COMPUTER_REFUSED,
+  PREPARED_CHAT_CONTROLS_REFUSED,
 ];

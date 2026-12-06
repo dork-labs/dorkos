@@ -72,6 +72,7 @@ export interface InstallerTestSpies {
 /** Everything {@link buildInstallerForTests} hands back. */
 export interface InstallerTestHarness {
   installer: MarketplaceInstaller;
+  uninstallFlow: UninstallFlow;
   dorkHome: string;
   spies: InstallerTestSpies;
   logger: Logger;
@@ -79,6 +80,10 @@ export interface InstallerTestHarness {
   fetcher: PackageFetcher;
   /** Exposed so tests can stub `resolve` to return a git-kind descriptor. */
   resolver: PackageResolver;
+  /** The same store the installer uses to resolve sources. */
+  sourceManager: MarketplaceSourceManager;
+  /** The same package cache the installer uses to stage publisher files. */
+  cache: MarketplaceCache;
 }
 
 /**
@@ -225,10 +230,13 @@ export function buildInstallerForTests(
 
   return {
     installer,
+    uninstallFlow,
     dorkHome,
     logger,
     fetcher,
     resolver,
+    sourceManager,
+    cache,
     spies: {
       extensionCompile,
       extensionEnable,

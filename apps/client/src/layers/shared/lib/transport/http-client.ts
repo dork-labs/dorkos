@@ -106,7 +106,7 @@ async function request(
     // app-wide auth-required state so the AuthGuard renders the login screen.
     if (res.status === 401 && LOGIN_GATE_CODES.has(reading.code ?? '')) {
       const named = body.signInWith;
-      setSignInWith(named === 'dorkos' || named === 'wifi-code' ? named : 'password');
+      setSignInWith(named === 'dorkos' || named === 'network-code' ? named : 'password');
       setAuthRequired(true);
     }
     if (res.status === 412 && reading.code === 'owner_changed') {

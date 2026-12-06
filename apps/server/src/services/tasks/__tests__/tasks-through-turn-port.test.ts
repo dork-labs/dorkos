@@ -335,11 +335,23 @@ describe('a scheduled task’s turn goes through the turn port', () => {
 
     const [pending] = listPendingInteractionsAcrossSessions();
     expect(pending!.sessionId).toBe(store.getRun(run!.id)!.sessionId);
+    const bound = db
+      .select()
+      .from(sessionMetadata)
+      .where(eq(sessionMetadata.sessionId, pending!.sessionId))
+      .get();
+    const reservations = db.select().from(sessionBirthAllocations).all();
     // Somebody is watching: the turn holds for the card rather than refusing it.
     expect(runtime.sendMessage.mock.calls[0]![2]).not.toHaveProperty('unattendedApprovals');
     getOrCreateProjector(pending!.sessionId).resolveInteraction('tool-1', 'approved');
     answer();
     await vi.waitFor(() => expect(store.getRun(run!.id)!.status).toBe('completed'));
     disposeProjector(pending!.sessionId);
+    expect(bound).toMatchObject({
+      runtime: runtime.type,
+      launchOrigin: 'schedule',
+      modelLaunchState: 'pending-v1',
+    });
+    expect(reservations).toEqual([]);
   });
 });

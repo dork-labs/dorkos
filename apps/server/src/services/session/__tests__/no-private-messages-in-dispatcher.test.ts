@@ -3,7 +3,7 @@
  * §4.7, T11b, F83): the dispatcher asks the acceptance service nothing. A
  * protected source's receipt is claimed on the space side and its start handed
  * over through the turn port, so no computer-side dispatch file imports
- * `session/private-messages`, carries a receipt on a plan, or names the
+ * `services/conversations/private-messages`, carries a receipt on a plan, or names the
  * receipts table. A source check, because a launch path that reached a receipt
  * again would work, silently, outside the run record.
  */
@@ -42,7 +42,7 @@ const SOURCES = [
   ...FILES.map((file) => path.join(SESSION, file)),
 ].map((file) => path.relative(SESSION, file));
 
-describe('the dispatcher imports nothing from session/private-messages (F83)', () => {
+describe('the dispatcher imports nothing from private-messages (F83)', () => {
   it('reads every dispatch file it guards', () => {
     // Purpose: fails if a moved folder leaves this check reading nothing.
     expect(SOURCES).toEqual(

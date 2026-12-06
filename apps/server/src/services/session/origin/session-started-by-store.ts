@@ -133,7 +133,8 @@ export function onSessionStartRecorded(listener: (start: RecordedStart) => void)
   };
 }
 
-function announceStart(start: RecordedStart): void {
+function announceStart({ sessionId, startedBySessionId, carried = false }: StartedByInsert): void {
+  const start = { sessionId, startedBySessionId, carried };
   for (const listener of startListeners) {
     try {
       listener(start);
@@ -186,31 +187,34 @@ export function chatlessStartBirth(sessionId: string): ChatStartBirth {
 
 /** Reads and writes `session_started_by`. */
 export class SessionStartedByStore {
-  /**
-   * Build a store over the database.
-   *
-   * @param db - The DorkOS database.
-   */
+  /** Use the same DorkOS database as the turn port. */
   constructor(private readonly db: Db) {}
 
   /**
-   * Record a start. A second record for the same chat replaces nothing: the
-   * first starter is the one the chat says. A start that was written is
-   * announced to {@link onSessionStartRecorded}'s listeners.
-   *
-   * @param record - The start; `carried` defaults to false, the levels to null.
-   * @returns Whether it was written.
+   * Record and announce only the first starter. A duplicate changes nothing.
+   * @returns Whether the start was written.
    */
   insert(record: StartedByInsert): boolean {
     const result = this.db.insert(sessionStartedBy).values(record).onConflictDoNothing().run();
     const written = result.changes > 0;
-    if (written)
-      announceStart({
-        sessionId: record.sessionId,
-        startedBySessionId: record.startedBySessionId,
-        carried: record.carried ?? false,
-      });
+    if (written) announceStart(record);
     return written;
+  }
+  /** Contribute the fresh starter to the run's own commit, before its words are cached. */
+  enqueueExtension(
+    record: StartedByInsert & { kind: 'extension' },
+    enqueue: (save: (sessionId: string) => void) => string
+  ): string {
+    if (this.db.$client.inTransaction) throw new Error('Extension start must own its commit.');
+    let wroteStarter = false;
+    const runId = enqueue((id) => {
+      if (id !== record.sessionId || !this.db.$client.inTransaction)
+        throw new Error('Missing extension start transaction.');
+      this.db.insert(sessionStartedBy).values(record).run();
+      wroteStarter = true;
+    });
+    if (wroteStarter) announceStart(record);
+    return runId;
   }
 
   /** Reserve a genuinely new chat and its starter atomically. Announce only the committed winner. */
@@ -225,11 +229,7 @@ export class SessionStartedByStore {
       },
       { behavior: 'immediate' }
     );
-    announceStart({
-      sessionId: record.sessionId,
-      startedBySessionId: record.startedBySessionId,
-      carried: false,
-    });
+    announceStart(record);
     return birth;
   }
 

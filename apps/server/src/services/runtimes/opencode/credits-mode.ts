@@ -9,12 +9,20 @@
  *
  * @module services/runtimes/opencode/credits-mode
  */
+import type { MessageOpts, SessionSettingsPort } from '@dorkos/shared/agent-runtime';
+import type { SessionSettings, StreamEvent } from '@dorkos/shared/types';
+import type { OpenCodeSessionRegistry } from './sessions/session-registry.js';
 import {
   CreditsUnavailableError,
   creditsProtocolServed,
+  creditsRefusalEvent,
 } from '../../core/cloud/credits-protocols.js';
 import { heldCreditsToken, resolveCreditsLaunch } from '../../core/cloud/credits-inference.js';
-import { creditsModelsFor } from '../../core/cloud/credits-models.js';
+import {
+  catalogNameFor,
+  creditsModelsFor,
+  decideCreditsLaunchModel,
+} from '../../core/cloud/credits-models.js';
 import { CREDITS_PROVIDER_ID } from '../shared/credits/environment.js';
 import { OPENCODE_CAPABILITIES } from './runtime-constants.js';
 import {
@@ -76,6 +84,100 @@ export function creditsModelIdOf(selected: string | undefined): string | undefin
  */
 export function creditsSelection(id: string): string {
   return `${CREDITS_PROVIDER_ID}/${id}`;
+}
+
+/** Keep the saved choice through preparation, credits substitution and first response. */
+export async function* prepareOpenCodeChoice(
+  runtime: Parameters<typeof catalogNameFor>[0],
+  sessionId: string,
+  settings: SessionSettings,
+  opts: MessageOpts | undefined,
+  registry: OpenCodeSessionRegistry,
+  port: SessionSettingsPort | undefined,
+  credits: boolean
+): AsyncGenerator<
+  StreamEvent,
+  | {
+      settings: SessionSettings;
+      checkChoice?: () => void;
+      attempt?: (plan: OpenCodeSidecarPlan) => () => void;
+    }
+  | undefined
+> {
+  // A one-turn override doesn't become a preference even if its value matches.
+  const temporary = opts?.model !== undefined;
+  const snapshot = temporary ? undefined : port?.captureRuntimeModel?.(sessionId, 'opencode');
+  const changed = () => new Error('Your model changed. Send your message again.');
+  let expected = settings.model;
+  let durable = snapshot?.model;
+  function check() {
+    if (temporary) return;
+    const row = registry.get(sessionId);
+    if (!row || row.model !== expected) throw changed();
+    if (durable != null && durable !== expected) throw changed();
+    if (port?.captureRuntimeModel?.(sessionId, 'opencode')?.model !== durable) throw changed();
+  }
+  async function remember(id: string) {
+    if (temporary) return;
+    const model = creditsSelection(id);
+    if (snapshot) {
+      if (!snapshot.replaceIfCurrent(model)) throw changed();
+      durable = model;
+    } else if (port?.captureRuntimeModel) {
+      // No existing owned row. A suggestion must not create or rebind one.
+      return;
+    }
+    expected = model;
+    registry.register(sessionId, { model });
+    if (!snapshot) await port?.saveSessionSettings(sessionId, { model });
+  }
+  let checkChoice: (() => void) | undefined;
+  if (credits) {
+    let decided;
+    try {
+      decided = await decideCreditsLaunchModel({
+        capabilities: OPENCODE_CAPABILITIES,
+        runtimeLabel: OPENCODE_LABEL,
+        sessionId,
+        model: creditsModelIdOf(settings.model),
+        nameOf: async () =>
+          settings.model === undefined ? undefined : catalogNameFor(runtime, settings.model),
+        remember,
+      });
+    } catch (error) {
+      const refusal = creditsRefusalEvent(error);
+      if (!refusal) throw error;
+      yield refusal;
+      return;
+    }
+    if (decided.model !== undefined && decided.model !== creditsModelIdOf(settings.model)) {
+      settings = { ...settings, model: creditsSelection(decided.model) };
+    }
+    if (decided.swap) {
+      checkChoice = check;
+      check();
+      if (decided.swap.notice) yield decided.swap.notice;
+      // Delivering the notice yields to the caller and can race a settings update.
+      check();
+      await decided.swap.commit();
+    }
+  }
+  const attempt = snapshot?.attempt;
+  if (!attempt || opts?.roomTurn || opts?.unattended || opts?.unattendedApprovals)
+    return { settings, checkChoice };
+  return {
+    settings,
+    checkChoice,
+    attempt(plan) {
+      check();
+      if (credits !== (plan.mode === 'credits')) throw changed();
+      const establish = attempt();
+      if (!establish) throw changed();
+      return () => {
+        if (registry.get(sessionId)?.model === expected) establish();
+      };
+    },
+  };
 }
 
 /**

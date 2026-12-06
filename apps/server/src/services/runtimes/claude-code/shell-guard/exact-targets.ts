@@ -20,6 +20,7 @@ import {
   type ReadCommand,
   type RunTimeSetter,
 } from './shell-command.js';
+import { FILLED } from './shell-substitution.js';
 import type { ShellSegment } from './shell-words.js';
 import type { UnclearWhy, UnmodelledForm } from './word-exactness.js';
 
@@ -138,6 +139,9 @@ const because = (why: UnclearWhy, setter?: SetterKind): UnclearWriteDetail => ({
   ...(setter ? { setter } : {}),
 });
 
+/** Commands whose written-to words name no file they put content in. */
+const NO_CONTENT = new Set(['rm', 'rmdir', 'unlink', 'chmod', 'chown', 'chgrp', 'mkdir']);
+
 /** The words a command writes to, judged. */
 function writesUnclear(
   segment: ShellSegment,
@@ -152,9 +156,14 @@ function writesUnclear(
   if (verb === 'find' && FIND_COPIERS.has(path.basename(args[execAt + 1] ?? ''))) {
     return because('set-at-run-time', 'find-exec');
   }
-  for (const { word, pieces } of writtenWords(segment, previous)) {
+  for (const { word, pieces, whole, takes } of writtenWords(segment, previous)) {
     // A script's text is another language; the write check reads its named paths.
     if (pieces) continue;
+    // A word a `$(…)` fills counts where the command puts content in what it names.
+    const filled = word === FILLED && !segment.redirects.includes(word);
+    if (filled && (whole || takes || NO_CONTENT.has(verb))) continue;
+    // A link's source is only read; its name is what it makes.
+    if (filled && verb === 'ln' && word !== args.at(-1)) continue;
     // `xargs -I {}` and `find -exec … {}` fill this in as they run.
     if (word.includes('{}')) return because('set-at-run-time', 'placeholder');
     const why = wordWhy(read, word, cwd, call.shell);

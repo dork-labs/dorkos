@@ -19,7 +19,7 @@ import {
 import { CanonicalConnectorRuntimeAuthorityResolver } from '../../../../connectors/principal/runtime-authority-resolver.js';
 import { ConnectorRuntimePrincipalService } from '../../../../connectors/principal/runtime-principal-service.js';
 import { initConfigManager } from '../../../../core/config-manager.js';
-import { CodexRuntime } from '../../codex-runtime.js';
+import { CodexRuntime, type CodexRuntimeOptions } from '../../codex-runtime.js';
 import { CodexThreadMap } from '../../thread-map.js';
 import { makeAppServerHarness, PERSON_HOME } from '../app-server-harness.js';
 import type { RuntimeToolCaller } from '../../../../core/connections-lease/index.js';
@@ -41,7 +41,10 @@ interface ToolTurnFixture {
 }
 
 /** Actual runtime, canonical SQLite principal and real JSON-RPC transport over an in-memory host. */
-export async function toolTurnFixture(failBinary = false): Promise<ToolTurnFixture> {
+export async function toolTurnFixture(
+  failBinary = false,
+  watchSetup?: CodexRuntimeOptions['watchSetup']
+): Promise<ToolTurnFixture> {
   const home = await mkdtemp(path.join(tmpdir(), 'codex-tool-turn-'));
   initConfigManager(path.join(home, 'test-config'));
   const desk = path.join(home, 'worktree');
@@ -69,6 +72,7 @@ export async function toolTurnFixture(failBinary = false): Promise<ToolTurnFixtu
   const opens = vi.spyOn(service, 'openTurn');
   const runtime = new CodexRuntime({
     transport: h.transport,
+    ...(watchSetup ? { watchSetup } : {}),
     threadMap: new CodexThreadMap(db),
     resolveBinary: async () => {
       if (failBinary) throw new Error('owned setup failure');

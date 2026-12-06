@@ -152,9 +152,10 @@ describe('api.forward', () => {
       .catch((e: unknown) => e);
 
     expect((err as ForwardError).code).toBe('no_agent');
-    expect(fetchMock.mock.calls[1][0]).toBe(
-      '/api/extensions/dorian-desk/forward/pending/p1/decline'
-    );
+    expect(fetchMock.mock.calls[1]).toMatchObject([
+      '/api/extensions/dorian-desk/forward/pending/p1',
+      { method: 'DELETE' },
+    ]);
   });
 
   it('reads the allowed agents', async () => {

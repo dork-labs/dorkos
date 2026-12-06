@@ -111,7 +111,7 @@ export function createLanAccessRoutes(
       if (refusal) return refusal;
       return runFrontDoorWrite(c, {
         kind: 'lan-access.enable',
-        target: 'wifi-access',
+        target: 'network-access',
         input: parsed.data,
         reason: 'Let devices on your network open DorkOS.',
         subject: 'Network access',

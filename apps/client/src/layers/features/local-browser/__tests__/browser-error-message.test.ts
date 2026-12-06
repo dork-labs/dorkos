@@ -12,7 +12,7 @@ describe('browserErrorMessage (DOR-4325)', () => {
   });
   it.each([
     ['operator_only', 'Use DorkOS on this computer to control its browser.'],
-    ['not_from_wifi', 'Do this at this computer.'],
+    ['not_from_network', 'Do this at this computer.'],
     ['person_only', 'Only you can do this, from DorkOS.'],
     ['invalid_request', 'Check your browser choice and try again.'],
     ['precondition_failed', 'Page changed. Read it again before continuing.'],

@@ -43,7 +43,7 @@ describe('PATCH /api/config, the front-door settings (DOR-2969)', () => {
   useFreshConfigApp();
 
   it("refuses the owner's own sign-in over plain-http network", async () => {
-    caller.arrivedVia = 'wifi';
+    caller.arrivedVia = 'lan';
     const res = await request(server)
       .patch('/api/config')
       .send({ auth: { enabled: false } })
@@ -77,7 +77,7 @@ describe('PATCH /api/config, the front-door settings (DOR-2969)', () => {
   });
 
   it('still lets a network sign-in change an ordinary setting', async () => {
-    caller.arrivedVia = 'wifi';
+    caller.arrivedVia = 'lan';
     const res = await request(server)
       .patch('/api/config')
       .send({ ui: { theme: 'dark' } })
@@ -90,7 +90,7 @@ describe('PATCH /api/config, a Files & commands stop from the network (DOR-3037)
   useFreshConfigApp();
 
   it('takes a tighter stop for everyone and for one runtime', async () => {
-    caller.arrivedVia = 'wifi';
+    caller.arrivedVia = 'lan';
     await request(server)
       .patch('/api/config')
       .send({ runtimes: { defaultTrustStop: 'act', claudeCode: { defaultTrustStop: 'ask' } } })
@@ -98,7 +98,7 @@ describe('PATCH /api/config, a Files & commands stop from the network (DOR-3037)
   });
 
   it('refuses a looser one, for everyone or for one runtime, and changes nothing', async () => {
-    caller.arrivedVia = 'wifi';
+    caller.arrivedVia = 'lan';
     await request(server)
       .patch('/api/config')
       .send({ runtimes: { defaultTrustStop: 'ask' } })
@@ -109,7 +109,7 @@ describe('PATCH /api/config, a Files & commands stop from the network (DOR-3037)
       .expect(403);
     expect(everyone.body).toMatchObject({
       detail: 'Raising permissions works only at this computer.',
-      code: 'not_from_wifi',
+      code: 'not_from_network',
     });
     await request(server)
       .patch('/api/config')
@@ -219,7 +219,7 @@ describe('the Remote Access switch (DOR-3650)', () => {
   const OTHER_DEVICES: readonly [string, Record<string, string>][] = [
     ['the own tunnel', { [VIA]: 'own-tunnel' }],
     ['managed remote access', { [VIA]: 'managed' }],
-    ['Wi-Fi', { [VIA]: 'wifi' }],
+    ['Wi-Fi', { [VIA]: 'lan' }],
     ['a proxy on this computer', { 'x-forwarded-for': '203.0.113.9' }],
   ];
 
@@ -262,7 +262,7 @@ describe('the Remote Access switch (DOR-3650)', () => {
         await mount();
         const onDisk = JSON.parse(fs.readFileSync(path.join(dorkHome, 'config.json'), 'utf-8'));
         expect(onDisk.remoteAccess).toEqual({ enabled: false });
-        await request(server).get('/api/probe').set(VIA, 'wifi').expect(403);
+        await request(server).get('/api/probe').set(VIA, 'lan').expect(403);
         await request(server).get('/api/probe').expect(200);
       },
       FRESH_GRAPH_TIMEOUT_MS
@@ -352,8 +352,8 @@ describe('the Remote Access switch (DOR-3650)', () => {
       const { registerRemoteListener } =
         await import('../../../middleware/remote-access-switch.js');
       const tunnel = vi.fn();
-      const wifi = vi.fn();
-      const unregister = [registerRemoteListener(tunnel), registerRemoteListener(wifi)];
+      const network = vi.fn();
+      const unregister = [registerRemoteListener(tunnel), registerRemoteListener(network)];
 
       await request(server)
         .patch('/api/config')
@@ -363,7 +363,7 @@ describe('the Remote Access switch (DOR-3650)', () => {
 
       await turnOff();
       expect(tunnel).toHaveBeenCalledTimes(1);
-      expect(wifi).toHaveBeenCalledTimes(1);
+      expect(network).toHaveBeenCalledTimes(1);
       for (const off of unregister) off();
     });
   });

@@ -24,7 +24,7 @@ import { getSessionStartedByStore } from '../../session/origin/session-started-b
 import {
   chatTurnSendersOf,
   steeredTurnSendersOf,
-} from '../../session/chat-messages/chat-started-turns.js';
+} from '../../conversations/chat-messages/chat-started-turns.js';
 import { activeRunSessionsOf } from '../session/active-run-sessions.js';
 import { primaryOf } from '../../session/resolution/session-key-registry.js';
 import { beatChatsAmong } from './agent-mode-beats.js';

@@ -52,7 +52,7 @@ describe('a hand-off from a chat started with only its folder (DOR-5035)', () =>
   let room: RoomWithRoster;
   let junoId: string;
   let runtime: FakeAgentRuntime;
-  let terminalAcceptance: import('../../session/private-messages/acceptance.js').PrivateSessionMessageAcceptanceService;
+  let terminalAcceptance: import('../../conversations/private-messages/acceptance.js').PrivateSessionMessageAcceptanceService;
   let ownedService: RoomService | undefined;
 
   /** The seat posts the draft it was handed, as Juno, from its own session. */
@@ -226,7 +226,7 @@ describe('a hand-off from a chat started with only its folder (DOR-5035)', () =>
     const { HandoffTerminalSource } = await import('../handoff/handoff-terminal-source.js');
     const { HandoffTerminalNotices } = await import('../handoff/handoff-terminal-notices.js');
     const { PrivateSessionMessageAcceptanceService } =
-      await import('../../session/private-messages/acceptance.js');
+      await import('../../conversations/private-messages/acceptance.js');
     const { MessageQueueStore } = await import('../../session/message-queue-store.js');
     const terminalSource = new HandoffTerminalSource(db, store.handoffOutbox);
     terminalAcceptance = new PrivateSessionMessageAcceptanceService(

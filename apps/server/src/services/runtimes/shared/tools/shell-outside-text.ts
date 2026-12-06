@@ -26,10 +26,10 @@ import {
   scriptTexts,
   type ReadCommand,
 } from '../../claude-code/shell-guard/shell-command.js';
-import { pathPieces } from '../../claude-code/shell-guard/shell-expansion.js';
+import { DEFINES, pathPieces } from '../../claude-code/shell-guard/shell-expansion.js';
 import type { ShellSegment } from '../../claude-code/shell-guard/shell-words.js';
 import { outsideFileTests, type CallPlace, type OutsideFileTests } from './outside-file-places.js';
-import { hasWildcard } from './outside-file-patterns.js';
+import { dotReadings, hasWildcard } from './outside-file-patterns.js';
 import { segmentFetches } from './shell-network-commands.js';
 import { MAX_SCRIPT_FILES, scriptFileFetches } from './shell-script-files.js';
 import { projectScriptOf } from './project-scripts.js';
@@ -61,12 +61,17 @@ interface LineReading {
 /** The absolute paths a piece could name, one per folder the command stands in; `null` marks. */
 function piecePaths(line: LineReading, piece: string): string[] | null {
   if (!spelledAsPath(piece)) return line.cwds.map((cwd) => path.resolve(cwd, piece));
+  // Each way a `.*` opens, before resolving folds a `..` after it away.
+  const readings = dotReadings(piece);
+  if (readings === null) return null;
   const out: string[] = [];
-  for (const cwd of line.cwds) {
-    // Opened as a write is, against one folder and with its wildcards left in place.
-    const found = line.read.resolve(piece, { pieces: true, writingFrom: cwd })?.paths ?? null;
-    if (found === null) return null;
-    out.push(...found);
+  for (const reading of readings) {
+    for (const cwd of line.cwds) {
+      // Opened as a write is, against one folder and with its wildcards left in place.
+      const found = line.read.resolve(reading, { pieces: true, writingFrom: cwd })?.paths ?? null;
+      if (found === null) return null;
+      out.push(...found);
+    }
   }
   return out;
 }
@@ -87,6 +92,26 @@ function namesOutsideFile(segment: ShellSegment, line: LineReading): boolean {
     }
   }
   return false;
+}
+
+/**
+ * Whether a call to a function the line defines hands it a path that holds outside words, or a
+ * folder a search of it would reach them in. What its body does with `"$@"`, `$1` and the rest
+ * after a `shift` (or `for x do`, `${!#}`, `BASH_ARGV`) is not followed, so every argument counts
+ * as read and as a search's root, whatever the body is.
+ */
+function passesOutside(segment: ShellSegment, line: LineReading, functions: Set<string>): boolean {
+  const { verb, args } = commandOf(segment);
+  if (!functions.has(verb)) return false;
+  return args.some((arg) => {
+    const named = piecePaths(line, arg);
+    if (named === null) return true;
+    return named.some((absolute) =>
+      hasWildcard(absolute)
+        ? line.tests.patternReaches(absolute, true)
+        : line.tests.rootReaches(absolute, { skipsHidden: false, ignoreFiles: false })
+    );
+  });
 }
 
 /** The one path a word names where its command stands; `null` when it names no one path. */
@@ -252,6 +277,7 @@ function lineReadsOutsideText(command: string, place: CallPlace, scripts: boolea
   // eslint-disable-next-line no-restricted-syntax -- ripgrep's own config variable, which the shell's rg reads
   const ripgrepConfig =
     !!process.env.RIPGREP_CONFIG_PATH || command.includes('RIPGREP_CONFIG_PATH');
+  const functions = new Set([...command.matchAll(DEFINES)].map((found) => found[1] ?? found[2]!));
   let written: Map<string, string | null> | undefined;
   const writtenTo = (file: string) => (written ??= writtenPaths(read)).get(file);
   return segments.some(({ segment, cwd: standing }) => {
@@ -264,6 +290,7 @@ function lineReadsOutsideText(command: string, place: CallPlace, scripts: boolea
         lineReadsOutsideText(project.text, { ...place, cwd: project.cwd }, false)) ||
       scriptFileFetches(segment, { pathOf, writtenTo, budget, ...(fedBy ? { fedBy } : {}) }) ||
       namesOutsideFile(segment, line) ||
+      passesOutside(segment, line, functions) ||
       searchesOutsideFiles(segment, {
         pathsOf: (word) => piecePaths(line, word),
         tests: line.tests,

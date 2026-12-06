@@ -20,7 +20,7 @@
  *
  * @module services/connectors/resources/sign-in-refresh
  */
-import { outsideAuditScope } from '../../audit/audit-context.js';
+import { outsideAuditScope } from '../../record/audit/audit-context.js';
 import { logger } from '../../../lib/logger.js';
 import type { ConnectorProviderBootstrapper } from '../bootstrap.js';
 import type { ConnectorRegistry } from '../registry.js';

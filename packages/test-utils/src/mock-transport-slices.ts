@@ -70,9 +70,9 @@ type SliceMethods =
   | 'signOutDevice'
   | 'signOutEverywhereElse'
   | 'setDeviceRunsAgents'
-  | 'listWifiSignInRequests'
-  | 'approveWifiSignIn'
-  | 'declineWifiSignIn'
+  | 'listNetworkSignInRequests'
+  | 'approveNetworkSignIn'
+  | 'declineNetworkSignIn'
   | 'listOwnerFactors'
   | 'startAddingPasskey'
   | 'finishAddingPasskey'
@@ -147,9 +147,9 @@ export function transportSliceMocks(): Pick<Transport, SliceMethods> &
     signOutEverywhereElse: vi.fn().mockResolvedValue({ signedOut: 0 }),
     // No device is waiting, and every change succeeds.
     setDeviceRunsAgents: vi.fn().mockResolvedValue({ kind: 'done' }),
-    listWifiSignInRequests: vi.fn().mockResolvedValue({ requests: [] }),
-    approveWifiSignIn: vi.fn().mockResolvedValue({ kind: 'needs-passkey' }),
-    declineWifiSignIn: vi.fn().mockResolvedValue(undefined),
+    listNetworkSignInRequests: vi.fn().mockResolvedValue({ requests: [] }),
+    approveNetworkSignIn: vi.fn().mockResolvedValue({ kind: 'needs-passkey' }),
+    declineNetworkSignIn: vi.fn().mockResolvedValue(undefined),
     // No sign-in checks yet; adding one succeeds.
     listOwnerFactors: vi.fn().mockResolvedValue({ factors: [], everHadAway: false }),
     startAddingPasskey: vi.fn().mockResolvedValue({ kind: 'options', options: {} }),

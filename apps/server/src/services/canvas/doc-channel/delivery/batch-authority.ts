@@ -12,7 +12,7 @@ import {
   type CanvasChannelDocEventsContext,
 } from '@dorkos/shared/canvas-channel-schemas';
 import { canonicalCanvasAppJson } from '../../canvas-app-manifest.js';
-import { PrivateSessionMessageRefusalError } from '../../../session/private-messages/acceptance.js';
+import { PrivateSessionMessageRefusalError } from '../../../conversations/private-messages/acceptance.js';
 import { DocChannelStore, type DocBatchRow, type DocGrantRow } from '../store.js';
 import type { DocChannelGrants } from '../grants.js';
 import type { DocGrantTarget } from '../grant-policy.js';

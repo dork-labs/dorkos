@@ -70,7 +70,7 @@ export const NOTIFICATION_DISPOSITION: Record<ServerNotificationMethod, Notifica
   'mcpServer/oauthLogin/completed': 'ignored',
   'mcpServer/startupStatus/updated': 'ignored',
   'mcpServer/event/stream/notification': 'ignored',
-  'account/updated': 'ignored',
+  'account/updated': 'thread',
   'account/gatewayOAuth/changed': 'ignored',
   'account/rateLimits/updated': 'thread',
   'app/list/updated': 'ignored',

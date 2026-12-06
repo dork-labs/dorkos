@@ -14,7 +14,7 @@ import {
   sessionNativeBindings,
   type Db,
 } from '@dorkos/db';
-import { chatTitleOf } from '../../services/session/chat-messages/chat-message-wiring.js';
+import { chatTitleOf } from '../../services/conversations/chat-messages/chat-message-wiring.js';
 import type { ConfigManager } from '../../services/core/config-manager.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { permissionGateSources } from '../../services/core/capabilities/index.js';

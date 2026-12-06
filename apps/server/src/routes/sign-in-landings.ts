@@ -31,7 +31,7 @@ function gone(c: Context): Response {
  * Build the routes mounted at `/api/sign-in-landings`.
  *
  * @param landings - The landing store; the server's own unless a test passes one.
- * @returns `GET /:id` and `POST /:id/retry`.
+ * @returns `GET /:id` and `POST /:id/retries`.
  */
 export function createSignInLandingRoutes(
   landings: SignInLandingStore = defaultLandings
@@ -52,7 +52,7 @@ export function createSignInLandingRoutes(
     return c.json(landing);
   });
 
-  router.post('/:id/retry', async (c) => {
+  router.post('/:id/retries', async (c) => {
     const id = c.req.param('id');
     if (!landings.get(id)) return gone(c);
     const restarted = landings.retry(id);

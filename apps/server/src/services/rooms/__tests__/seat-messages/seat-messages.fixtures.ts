@@ -9,8 +9,8 @@ import { afterEach, beforeEach, vi } from 'vitest';
 import {
   ChatMessageService,
   type ChatMessageServiceDeps,
-} from '../../../session/chat-messages/chat-message-service.js';
-import { ChatMessageStore } from '../../../session/chat-messages/chat-message-store.js';
+} from '../../../conversations/chat-messages/chat-message-service.js';
+import { ChatMessageStore } from '../../../conversations/chat-messages/chat-message-store.js';
 import { runtimeRegistry } from '../../../core/runtime-registry.js';
 import type { RoomSeatMessagesPort } from '../../handoff/seat-message-types.js';
 import type { RoomService } from '../../room-service.js';
@@ -24,7 +24,7 @@ import {
 import {
   turnsOver,
   type LaunchDouble,
-} from '../../../session/chat-messages/__tests__/chat-turns.fixture.js';
+} from '../../../conversations/chat-messages/__tests__/chat-turns.fixture.js';
 
 export const agents = agentLookupFor({
   '/agents/ana': { name: 'ana', displayName: 'Ana', responseMode: 'mention-only' },

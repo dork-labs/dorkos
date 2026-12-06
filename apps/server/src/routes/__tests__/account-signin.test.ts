@@ -31,7 +31,7 @@ vi.mock('../../services/core/auth/install-owner.js', () => ({
 vi.mock('../../services/core/config-manager.js', () => ({
   configManager: { get: () => ({ enabled: false }) },
 }));
-vi.mock('../../services/observability/index.js', () => ({ noteSigninRepaired: vi.fn() }));
+vi.mock('../../services/telemetry/index.js', () => ({ noteSigninRepaired: vi.fn() }));
 
 const ACCOUNT = '11111111-1111-4111-8111-111111111111';
 const ORG = '33333333-3333-4333-8333-333333333333';
@@ -39,9 +39,12 @@ const DENIED = '22222222-2222-4222-8222-222222222222';
 const identity = { accountUuid: ACCOUNT, organizationUuid: ORG, maskedEmail: 'd…@example.com' };
 let home: string;
 let policy: AccountSigninPolicy;
-const metadata = vi.fn(() => identity);
+const metadata = vi.fn<(root: string) => typeof identity>(() => identity);
 /** Keeps a newly confirmed account out of automatic moves (DOR-3418). */
 const keepOut = vi.fn();
+const FIVE = { accountId: 'five', path: '/fake/five', name: 'Claude5' };
+/** The registry the routes read; one account unless a test lists more. */
+let registry = [FIVE];
 
 beforeEach(() => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'dork-signin-route-'));
@@ -51,6 +54,7 @@ beforeEach(() => {
   metadata.mockReturnValue(identity);
   keepOut.mockReset();
   install.hasOwner = true;
+  registry = [FIVE];
 });
 afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
 
@@ -80,7 +84,7 @@ async function call(actor: Actor, endpoint: string, body: object = {}, method = 
     '/signins',
     createAccountSigninRoutes({
       policy: () => policy,
-      accounts: () => [{ accountId: 'five', path: '/fake/five', name: 'Claude5' }],
+      accounts: () => registry,
       metadata,
       keepOut,
     })
@@ -200,5 +204,32 @@ describe('the sign-in routes take the person bar', () => {
     expect((await call('owner', '/five/confirmation', {}, 'PUT')).status).toBe(409);
     await call('owner', '', {}, 'GET');
     expect(metadata).not.toHaveBeenCalled();
+  });
+});
+
+describe('two folders on one Claude login (DOR-3115)', () => {
+  it('share one opaque login key that names neither the account nor the organization', async () => {
+    const OTHER = '44444444-4444-4444-8444-444444444444';
+    registry = [
+      FIVE,
+      { accountId: 'six', path: '/fake/six', name: 'Claude6' },
+      { accountId: 'seven', path: '/fake/seven', name: 'Claude7' },
+    ];
+    metadata.mockImplementation((root: string) =>
+      root === '/fake/seven' ? { ...identity, accountUuid: OTHER } : identity
+    );
+    const body = await (await call('owner', '', {}, 'GET')).json();
+    const [five, six, seven] = body.accounts.map((row: { login?: string }) => row.login);
+    expect(five).toMatch(/^[0-9a-f]{16}$/);
+    expect(six).toBe(five);
+    expect(seven).not.toBe(five);
+    expect(JSON.stringify(body)).not.toContain(ACCOUNT);
+    expect(JSON.stringify(body)).not.toContain(ORG);
+  });
+
+  it('gives no key to a folder whose sign-in is not read', async () => {
+    policy.addFolder({ accountId: 'five', path: '/fake/five', label: 'Claude5' });
+    const body = await (await call('owner', '', {}, 'GET')).json();
+    expect(body.accounts[0]).not.toHaveProperty('login');
   });
 });

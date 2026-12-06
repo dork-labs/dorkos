@@ -29,7 +29,7 @@ const LOCAL = `localhost:${env.DORKOS_PORT}`;
 const LAN = '192.168.1.5:4242';
 
 /** The marked listener the next request arrives through, if any. */
-let viaIngress: 'wifi' | 'managed' | 'own-tunnel' | null = null;
+let viaIngress: 'lan' | 'managed' | 'own-tunnel' | null = null;
 
 describe('a sign-in the browser would drop', () => {
   let tmpDir: string;
@@ -88,11 +88,11 @@ describe('a sign-in the browser would drop', () => {
   });
 
   it('never explains a drop on the network listener, which takes a code, not a password', async () => {
-    viaIngress = 'wifi';
+    viaIngress = 'lan';
     try {
       const res = await signIn(LAN);
       expect(res.status).toBe(403);
-      expect(res.body.code).toBe('not_from_wifi');
+      expect(res.body.code).toBe('not_from_network');
     } finally {
       viaIngress = null;
     }

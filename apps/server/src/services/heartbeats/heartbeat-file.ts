@@ -23,7 +23,7 @@ import {
 } from '@dorkos/shared/heartbeat-schemas';
 import type { AuditChange } from '@dorkos/shared/audit-schemas';
 import { renderHeartbeatTemplate } from '@dorkos/operating-skills';
-import { recordAudit } from '../audit/audit-trail.js';
+import { recordAudit } from '../record/audit/audit-trail.js';
 import { heartbeatFileChanged } from './event-wakes.js';
 
 /** What one read of `HEARTBEAT.md` found. */

@@ -26,7 +26,7 @@
  * receipt reads count their outcomes in the document metrics as before. The
  * routes, work and file-save reads answer `Cache-Control: no-store`. A network
  * device reads as it did; the file-save evidence stays refused from the
- * network by the central list (`wifi-level.ts`), before routing.
+ * network by the central list (`network-level.ts`), before routing.
  *
  * No MCP surface: an agent reaches its documents through its own in-session
  * tools; these are the app's doors.
@@ -67,7 +67,7 @@ import {
   discoverOriginalDocumentFileSaves,
   type InstallationFileWrites,
 } from '../writes/installation-file-writes.js';
-import type { DocChannelMetrics } from '../../../observability/doc-channel-metrics.js';
+import type { DocChannelMetrics } from '../../../telemetry/doc-channel-metrics.js';
 import {
   eventRefusal,
   fileSaveRefusal,

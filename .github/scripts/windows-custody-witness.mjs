@@ -174,6 +174,17 @@ async function witness(arch, handoff, evidence) {
     throw new Error('Windows witness produced no receipt');
   }
   if (execution.error) throw execution.error;
+
+  const smoke = await child(
+    '--test',
+    ['--test-reporter=tap', join(testRoot, 'standalone-harness-witness.mjs')],
+    evidence,
+    'smoke'
+  );
+  if (smoke.error) throw smoke.error;
+  if (!/^# pass 1\r?$/m.test(smoke.stdout) || !/^# skipped 0\r?$/m.test(smoke.stdout)) {
+    throw new Error('The Windows smoke witness did not record its passing native test');
+  }
 }
 
 /** Build with the selected Node distribution's own tool and a fresh per-run SDK directory. */

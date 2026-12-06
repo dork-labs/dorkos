@@ -22,7 +22,7 @@
  *
  * A network sign-in marked its Inbox read on the hand routes, so each declares
  * `handler-rules` with no rule of its own
- * (`http/hand-routes/wifi-reach.baseline.json`). No MCP surface.
+ * (`http/hand-routes/network-reach.baseline.json`). No MCP surface.
  *
  * @module services/notifications/doors/notification-mark-capabilities
  */
@@ -94,7 +94,7 @@ export const markAllNotificationsReadCapability = defineCapability({
   input: loose({ read: READ }),
   output: MarkNotificationsReadResponseSchema,
   surfaces: { http: { method: 'patch', path: '/api/notifications' } },
-  wifi: 'handler-rules',
+  network: 'handler-rules',
   httpErrors: {
     400: { description: '`invalid_request`: the body is not `{ "read": true }`.' },
     403: { description: '`operator_only`: only the person may move read state.' },
@@ -120,7 +120,7 @@ export const markNotificationReadCapability = defineCapability({
   input: loose({ id: z.string().describe('The notification’s id.'), read: READ }),
   output: MarkNotificationsReadResponseSchema,
   surfaces: { http: { method: 'patch', path: '/api/notifications/{id}' } },
-  wifi: 'handler-rules',
+  network: 'handler-rules',
   httpErrors: {
     400: { description: '`invalid_request`: the body is not `{ "read": true }`.' },
     403: { description: '`operator_only`: only the person may move read state.' },

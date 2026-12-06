@@ -22,7 +22,7 @@
  *
  * A network sign-in marked its own threads read on the hand route, so it
  * declares `handler-rules` with no rule of its own
- * (`http/hand-routes/wifi-reach.baseline.json`). No MCP surface.
+ * (`http/hand-routes/network-reach.baseline.json`). No MCP surface.
  *
  * @module services/identity/doors/read-state-capability
  */
@@ -159,7 +159,7 @@ export const advanceReadCursorCapability = defineCapability({
     .catchall(z.unknown()),
   output: ReadCursorSchema,
   surfaces: { http: { method: 'put', path: '/api/read-cursors/{kind}/{id}' } },
-  wifi: 'handler-rules',
+  network: 'handler-rules',
   httpErrors: {
     400: { description: '`invalid_request`: the path or `lastReadSeq` is not valid.' },
     403: { description: '`person_only`: only people have read state.' },

@@ -74,7 +74,7 @@ const PACKAGED_ESBUILD_BINARY_SUBPATH = path.join(
  *
  * This module owns only the producer half of a contract with `apps/server`:
  * it sets the variable and nothing else. The matching gate lives server-side,
- * where `POST /api/admin/restart` and `POST /api/admin/reset` answer 409 when
+ * where `POST /api/admin/restart` and `POST /api/admin/resets` answer 409 when
  * they see it. Those endpoints re-exec the server process, which cannot work
  * here — the desktop shell owns the process lifecycle, and inside an Electron
  * UtilityProcess there is nothing to re-exec into. Ungated, the server exits 0

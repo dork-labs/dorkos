@@ -1,0 +1,94 @@
+/**
+ * Where each moved route proves its handler still keeps a network rule its hand
+ * route had (Security t2d term 2, DOR-4978): for every rule a `handler-rules`
+ * row of `../hand-routes/network-reach.baseline.json` names, a test on the
+ * capability's own REST path and one on `/invoke` that a network caller is still
+ * refused. `network-reach-census.test.ts` fails a moved row with a rule and no
+ * proof here, and a proof whose file or test title is missing.
+ *
+ * A network batch adds its routes here in the same change that moves them.
+ *
+ * @module http/__tests__/network-reach-proofs
+ */
+
+import { lexWithoutComments } from '../../../../../scripts/lib/code-only.mjs';
+
+/** A network rule a `handler-rules` handler keeps from its hand route. */
+export type NetworkHandlerRule =
+  | 'no-raise'
+  | 'no-yes'
+  | 'no-standing-yes'
+  | 'turn-limit'
+  | 'no-reason-on-held-deny'
+  /** A network sign-in may sign out only itself, never another device's. */
+  | 'own-sign-out-only'
+  /**
+   * From the network, only the owner's own sign-in on a device they let run
+   * agents, and only a write that lowers or keeps power (DOR-4977).
+   */
+  | 'owner-lowers';
+
+/**
+ * What a moved route must prove: each rule its row keeps, and for a `no-yes`
+ * row also `deny-runs`, that a no from the network still runs.
+ */
+export type NetworkProofKey = NetworkHandlerRule | 'deny-runs';
+
+/**
+ * The proofs a row's rules require.
+ *
+ * @param rules - The row's rules.
+ */
+export function requiredProofs(rules: readonly (NetworkHandlerRule | 'none')[]): NetworkProofKey[] {
+  const kept = rules.filter((rule): rule is NetworkHandlerRule => rule !== 'none');
+  return kept.includes('no-yes') ? [...kept, 'deny-runs'] : kept;
+}
+
+/** The two tests that prove one rule on a moved route. */
+export interface NetworkRuleProof {
+  /** The test file, relative to `apps/server/src`. */
+  readonly file: string;
+  /** The title of the test that is refused from the network on the REST path. */
+  readonly rest: string;
+  /** The title of the test that is refused from the network on `/invoke`. */
+  readonly invoke: string;
+}
+
+/** The proofs, by the baseline's route key (`METHOD /path`), then by {@link requiredProofs}. */
+export const NETWORK_REACH_PROOFS: Readonly<
+  Record<string, Readonly<Partial<Record<NetworkProofKey, NetworkRuleProof>>>>
+> = {
+  'POST /api/connectors/connections/:connectionId/pause': {
+    'owner-lowers': {
+      file: 'routes/__tests__/connection-network-lowering.test.ts',
+      rest: 'refuses a pause from a held device on the REST path',
+      invoke: 'refuses a pause from a held device on /invoke',
+    },
+  },
+};
+
+/** Any call that would skip, park or narrow the tests in a file. */
+const SKIPS =
+  /\b(?:it|test|describe|suite)\s*\.\s*(?:skip|todo|only|skipIf|runIf|fails|concurrent\.skip)\b/;
+
+/** Escape a title for a regular expression. */
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Whether a test file's source defines exactly one runnable test with this
+ * title: a plain `it('…')` or `test('…')` call, outside any comment, in a
+ * file that skips, parks or narrows nothing. A title in a comment, a string
+ * elsewhere, an `it.skip` or an `it.todo` proves nothing.
+ *
+ * @param source - The test file's text.
+ * @param title - The exact title the proof names.
+ */
+export function definesRunnableTest(source: string, title: string): boolean {
+  const { code } = lexWithoutComments(source);
+  if (SKIPS.test(code)) return false;
+  const call = new RegExp(
+    `(?:^|[^.\\w])(?:it|test)\\s*\\(\\s*(['"\`])${escape(title)}\\1\\s*,`,
+    'g'
+  );
+  return (code.match(call) ?? []).length === 1;
+}

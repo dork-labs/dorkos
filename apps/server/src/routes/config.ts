@@ -20,7 +20,7 @@ import { describeExecutionDefaults } from '../services/session/resolution/resolv
 // hands over the capability map instead of the module reaching for it.
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import { localDialHost } from '@dorkos/shared/local-dial-host';
-import { effectiveTier1Telemetry } from '@dorkos/shared/telemetry-consent';
+import { effectiveTelemetryHere } from '../lib/distribution/channel-default.js';
 import { env } from '../env.js';
 import { DEFAULT_CWD } from '../lib/resolve-root.js';
 import {
@@ -339,7 +339,7 @@ router.get('/', async (c) => {
     // says otherwise (ADR 260727-181825). Absence is never read as consent.
     // An unanswered file's stored "on" flags read as off here too, so Privacy
     // never shows a switch on for a channel that sends nothing (DOR-4400).
-    telemetry: effectiveTier1Telemetry(
+    telemetry: effectiveTelemetryHere(
       configManager.get('telemetry') ?? {
         userHasDecided: false,
         install: false,

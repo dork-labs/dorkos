@@ -189,6 +189,11 @@ jobs:
           [[ "$(jq -r .commit "${receipts[0]}")" == "$RELEASE_EXPECTED_SHA" ]]
           [[ "$(jq -r .version "${receipts[0]}")" == "$RELEASE_VERSION" ]]
           cp "${cli[0]}" "$RUNNER_TEMP/packed/dorkos.tgz"
+          # The official npm stamp (ADR 261122-133041) must be in the package:
+          # a release without it would ship a build that never sends by default.
+          tar -xzOf "$RUNNER_TEMP/packed/dorkos.tgz" package/dist/build-stamps/npm.json |
+            jq -e --arg v "$RELEASE_VERSION" '.v == 1 and .channel == "npm" and .version == $v' > /dev/null ||
+            { echo "::error::dorkos.tgz has no npm build stamp for $RELEASE_VERSION."; exit 1; }
           cp "${receipts[0]}" "$RUNNER_TEMP/packed/release-receipt.json"
           gate=trusted/packages/cli/scripts/release-branch/publish-gate.ts
           packed=("$RUNNER_TEMP"/packed/*.tgz)

@@ -1,12 +1,17 @@
 import { readFile, lstat, mkdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { createServer } from 'node:net';
 import { userInfo, platform, arch } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { LIMA_ARTIFACT, LINUX_ARTIFACT } from './artifact-pins.js';
 import { installArtifact } from './artifact-installer.js';
+import { readGuestPluginArchive } from './guest-plugin-archive.js';
+import pluginArchive from './opencode-plugin-archive.json' with { type: 'json' };
 import { privateDirectory, writePrivate } from './private-storage.js';
 import { limaConfiguration } from './lima-config.js';
 import { runBounded } from './subprocess.js';
+import { guestChatEnvironmentProvision } from '../guest/chat-environment.js';
+import { GUEST_OPENCODE_PLUGIN_SEED } from '../guest/opencode-plugin-seed.js';
 import type {
   ComputerBackend,
   ComputerIdentity,
@@ -19,6 +24,7 @@ interface Owner extends ComputerIdentity, ComputerEndpoints {
   generation: number;
   intent: 'create' | 'start' | 'stop' | null;
   config: string;
+  pluginSeedPending?: true;
 }
 /** Local persistent VZ backend, confined to its exact private Lima home and owner record. */
 export class LimaComputerBackend implements ComputerBackend {
@@ -26,7 +32,13 @@ export class LimaComputerBackend implements ComputerBackend {
   private readonly root: string;
   private readonly binary: string;
   private readonly env: NodeJS.ProcessEnv;
-  constructor(private readonly options: { storageRoot: string; bridgePort?: number }) {
+  constructor(
+    private readonly options: {
+      storageRoot: string;
+      bridgePort?: number;
+      resolveUnpackedPath?: (file: string) => string;
+    }
+  ) {
     this.root = options.storageRoot;
     if (Buffer.byteLength(join(this.root, 'lima', 'computer', 'ssh.sock.1234567890123456')) >= 104)
       throw new Error('Computer storage path exceeds the managed socket limit');
@@ -55,11 +67,11 @@ export class LimaComputerBackend implements ComputerBackend {
         )
           return { phase: 'uncertain', generation: previous.generation };
         previous.generation = generation;
-        if (observed.phase === 'running') {
+        if (observed.phase === 'running' && !previous.pluginSeedPending) {
           await this.save(previous);
           return this.observe(previous);
         }
-        return this.boot(previous);
+        return this.boot(previous, observed.phase === 'stopped');
       }
       const instancePath = join(this.root, 'lima', identity.instanceName);
       try {
@@ -100,7 +112,7 @@ export class LimaComputerBackend implements ComputerBackend {
         60_000
       );
       if (result.exitCode !== 0) return { phase: 'uncertain', generation };
-      return this.boot(owner);
+      return this.boot(owner, true);
     });
   }
   /** Start or reconnect only the retained owned disk. */
@@ -125,14 +137,17 @@ export class LimaComputerBackend implements ComputerBackend {
           return { phase: 'missing', generation: 0 };
         }
       }
-      return this.observe(owner);
+      const observed = await this.observe(owner);
+      return owner.pluginSeedPending && observed.phase === 'running'
+        ? { ...observed, phase: 'uncertain' }
+        : observed;
     });
   }
   /** Execute as the non-root guest agent, with no caller shell or host environment. */
   exec(identity: ComputerIdentity, command: GuestCommand) {
     return this.serial(async () => {
       const owner = await this.requiredOwner(identity);
-      if ((await this.observe(owner)).phase !== 'running')
+      if (owner.pluginSeedPending || (await this.observe(owner)).phase !== 'running')
         throw new Error('Computer is not running');
       if (
         !command.argv.length ||
@@ -172,6 +187,7 @@ export class LimaComputerBackend implements ComputerBackend {
     return this.serial(async () => {
       const owner = await this.requiredOwner(identity);
       if (
+        owner.pluginSeedPending ||
         (await this.observe(owner)).phase !== 'running' ||
         !owner.opencodePassword ||
         !owner.desktopPassword
@@ -282,7 +298,7 @@ export class LimaComputerBackend implements ComputerBackend {
       owner.generation = generation;
       owner.intent = intent;
       await this.save(owner);
-      if (intent === 'start') return this.boot(owner);
+      if (intent === 'start') return this.boot(owner, before.phase === 'stopped');
       try {
         await this.run(['stop', '--tty=false', owner.instanceName], 90_000);
       } catch {
@@ -325,8 +341,44 @@ export class LimaComputerBackend implements ComputerBackend {
       return observation;
     });
   }
-  private async boot(owner: Owner): Promise<BackendObservation> {
+  private async seedOpenCodePlugin(owner: Owner): Promise<boolean> {
+    const file = fileURLToPath(new URL(pluginArchive.filename, import.meta.url));
+    const archivePath = this.options.resolveUnpackedPath?.(file) ?? file;
+    const input = await readGuestPluginArchive(dirname(archivePath));
+    const guest = ['shell', '--workdir', '/home/lima-admin', owner.instanceName, 'sudo', '-n'];
+    const service = 'dorkos-opencode.service';
+    if ((await this.observe(owner)).phase !== 'running') return false;
+    let seeded = false;
+    try {
+      const stopped = await this.run([...guest, '/usr/bin/systemctl', 'stop', service], 15_000);
+      if (stopped.exitCode !== 0 || (await this.observe(owner)).phase !== 'running') return false;
+      const result = await runBounded(
+        this.binary,
+        [
+          ...guest,
+          '-u',
+          'agent',
+          '--',
+          '/usr/bin/python3',
+          '-c',
+          GUEST_OPENCODE_PLUGIN_SEED,
+          '/home/agent/.config/opencode',
+          pluginArchive.sha256,
+          String(pluginArchive.bytes),
+          '/usr/bin/mv',
+        ],
+        { env: this.env, input, timeoutMs: 45_000 }
+      );
+      seeded = result.exitCode === 0 && ['seeded', 'preserved'].includes(result.stdout.trim());
+    } finally {
+      if (!seeded && (await this.observe(owner)).phase === 'running')
+        await this.run([...guest, '/usr/bin/systemctl', 'start', service], 15_000).catch(() => {});
+    }
+    return seeded;
+  }
+  private async boot(owner: Owner, preparePlugin: boolean): Promise<BackendObservation> {
     owner.intent = 'start';
+    if (preparePlugin) owner.pluginSeedPending = true;
     await this.save(owner);
     const started = await this.run(['start', '--tty=false', owner.instanceName], 600_000);
     if (started.exitCode !== 0) return { phase: 'uncertain', generation: owner.generation };
@@ -354,8 +406,30 @@ export class LimaComputerBackend implements ComputerBackend {
       !/^[a-f0-9]{64}$/.test(secrets.desktopPassword)
     )
       throw new Error('Invalid guest credentials');
+    if (owner.pluginSeedPending && !(await this.seedOpenCodePlugin(owner).catch(() => false)))
+      return { phase: 'uncertain', generation: owner.generation };
+    if ((await this.observe(owner)).phase !== 'running')
+      return { phase: 'uncertain', generation: owner.generation };
+    // A retained disk keeps its original Lima provisioning script. Install
+    // this hook on owned starts, with admission still closed.
+    const chatEnvironment = await this.run(
+      [
+        'shell',
+        '--workdir',
+        '/home/lima-admin',
+        owner.instanceName,
+        'sudo',
+        '-n',
+        '/bin/bash',
+        '-c',
+        guestChatEnvironmentProvision(),
+      ],
+      30_000
+    );
+    if (chatEnvironment.exitCode !== 0) return { phase: 'uncertain', generation: owner.generation };
     owner.opencodePassword = secrets.opencodePassword;
     owner.desktopPassword = secrets.desktopPassword;
+    delete owner.pluginSeedPending;
     owner.intent = null;
     await this.save(owner);
     return this.observe(owner);

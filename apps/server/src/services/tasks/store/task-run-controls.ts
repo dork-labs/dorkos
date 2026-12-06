@@ -10,7 +10,7 @@
 import { and, eq, isNull } from 'drizzle-orm';
 import { pulseSchedules, type Db } from '@dorkos/db';
 import type { Task, TaskRun } from '@dorkos/shared/types';
-import { outsideAuditScope } from '../../audit/audit-context.js';
+import { outsideAuditScope } from '../../record/audit/audit-context.js';
 import { parsePins, serializePins, type AllowListPins } from '../allow-list/allow-list-pins.js';
 
 /** What {@link TaskRunControls.set} may change; an omitted control is left alone. */

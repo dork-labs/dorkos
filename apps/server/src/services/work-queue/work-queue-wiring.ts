@@ -20,7 +20,7 @@ import {
 import { queuedWorkLevel } from './work-queue-authority.js';
 import type { MeshCore } from '@dorkos/mesh';
 import { logError, logger } from '../../lib/logger.js';
-import type { ActivityService } from '../activity/activity-service.js';
+import type { ActivityService } from '../record/activity/activity-service.js';
 import type { CapabilityDeps } from '../core/capabilities/index.js';
 import { resolveCallPermission } from '../core/capabilities/permission-enforcement.js';
 import { runtimeRegistry } from '../core/runtime-registry.js';
@@ -29,8 +29,8 @@ import { coreRanking } from '../core/usage/account-ranking.js';
 import type {
   bindSessionStart,
   SessionStartResult,
-} from '../session/chat-messages/spin-off/session-tools.js';
-import { reasonOf } from '../session/chat-messages/chat-report-back.js';
+} from '../conversations/chat-messages/spin-off/session-tools.js';
+import { reasonOf } from '../conversations/chat-messages/chat-report-back.js';
 import {
   isAgentLaunchCapFull,
   resolveRuntimeTypeForNewSession,

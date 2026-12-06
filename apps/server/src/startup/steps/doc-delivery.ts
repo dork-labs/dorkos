@@ -1,4 +1,4 @@
-import { recoverChatReports } from '../../services/session/chat-messages/chat-message-current.js';
+import { recoverChatReports } from '../../services/conversations/chat-messages/chat-message-current.js';
 import { handoffLeaseOwner } from '../../services/rooms/handoff/outbox/handoff-lease-owner.js';
 import { setRoomOutboxOwner } from '../../services/runs/effects/handlers/room-outboxes.js';
 import { HandoffTerminalNotices } from '../../services/rooms/handoff/handoff-terminal-notices.js';

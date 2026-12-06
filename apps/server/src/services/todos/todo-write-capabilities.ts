@@ -118,7 +118,7 @@ function personActorOf(
 ): TodoActor {
   const request = context.request;
   if (request?.ownerProven) return { kind: 'person', proven: true };
-  const held = request?.heldWifiOwner === true;
+  const held = request?.heldNetworkOwner === true;
   return { kind: 'person', proven: false, ownerless: !deps.ownerExists() || held, held };
 }
 
@@ -155,7 +155,7 @@ export const todoWriteDomain: CapabilityDomain = {
       tier: 'act',
       area: null,
       areaNote: AREA_NOTE,
-      wifi: 'person-held',
+      network: 'person-held',
       input: CreateTodoRequestSchema,
       output: TodoSchema,
       surfaces: {
@@ -213,7 +213,7 @@ export const todoWriteDomain: CapabilityDomain = {
       tier: 'act',
       area: null,
       areaNote: AREA_NOTE,
-      wifi: 'person-held',
+      network: 'person-held',
       input: UpdateTodoRequestSchema.extend(ID),
       output: TodoSchema,
       surfaces: {
@@ -256,7 +256,7 @@ export const todoPromiseWriteDomain: CapabilityDomain = {
       tier: 'act',
       area: null,
       areaNote: AREA_NOTE,
-      wifi: 'person-held',
+      network: 'person-held',
       input: UpdateTodoPromiseRequestSchema.extend({
         id: z.string().min(1).describe('The promise.'),
       }),
@@ -294,7 +294,7 @@ export const todoPromiseWriteDomain: CapabilityDomain = {
       tier: 'act',
       area: null,
       areaNote: AREA_NOTE,
-      wifi: 'person-held',
+      network: 'person-held',
       input: ConfirmTodoPromiseRequestSchema.extend({
         id: z.string().min(1).describe('The promise.'),
       }),

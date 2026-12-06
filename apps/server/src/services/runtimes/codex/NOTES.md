@@ -514,11 +514,11 @@ here):
 The November 20 macOS app-server witness used an isolated Codex home and scripted loopback
 responses. The parent thread's `subAgentActivity` produced one `background_task_started` and
 one `background_task_done` with `completed` status and the same helper thread ID. The parent
-returned its own reply and one `done` event. The browser witness is pending.
+returned its own reply and one `done` event. On Linux ARM64 the same helper card survived
+completion and reload in a browser with the pinned Codex and scripted loopback responses.
 
-The live chat folds `subagent_update` by task ID. The scripted runtime conformance case covers
-the helper's start and completion. DOR-2519 tracks the native browser check through completion
-and reload, along with helper history in imported Codex chats.
+Live chat folds `subagent_update` by task ID. Runtime conformance covers starts and finishes.
+Imported chats show one card per recorded helper, with untracked when its outcome is missing.
 
 The app-server client logs one fingerprint per unknown thread item type, with a fixed cap
 per connection.

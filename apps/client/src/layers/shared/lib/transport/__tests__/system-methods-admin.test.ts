@@ -87,7 +87,7 @@ describe('prepareReset', () => {
     await expect(createSystemMethods(BASE).prepareReset()).resolves.toEqual({
       token: 'a-one-time-token',
     });
-    expect(fetchMock.mock.calls[0][0]).toBe(`${BASE}/admin/reset/prepare`);
+    expect(fetchMock.mock.calls[0][0]).toBe(`${BASE}/admin/reset-tokens`);
     expect((fetchMock.mock.calls[0][1] as RequestInit).method).toBe('POST');
   });
 });
@@ -101,7 +101,7 @@ describe('resetAllData', () => {
 
     await createSystemMethods(BASE).resetAllData('reset', 'a-one-time-token');
 
-    expect(fetchMock.mock.calls[0][0]).toBe(`${BASE}/admin/reset`);
+    expect(fetchMock.mock.calls[0][0]).toBe(`${BASE}/admin/resets`);
     expect(JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string)).toEqual({
       confirm: 'reset',
       token: 'a-one-time-token',

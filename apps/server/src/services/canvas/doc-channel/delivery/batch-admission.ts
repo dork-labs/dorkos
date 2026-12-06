@@ -6,7 +6,7 @@ import {
   PrivateSessionMessageAcceptanceService,
   type PrivateSessionMessageSourceAdapter,
   type PrivateSessionMessageAcceptance,
-} from '../../../session/private-messages/acceptance.js';
+} from '../../../conversations/private-messages/acceptance.js';
 import { DocumentEventBatchSource } from './batch-source.js';
 import type { DocBeforeClaim } from './final-budget.js';
 import { docBatchLabel, refuseDocBatch } from './batch-authority.js';

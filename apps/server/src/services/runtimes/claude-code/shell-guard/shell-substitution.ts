@@ -11,6 +11,7 @@
  *
  * @module services/runtimes/claude-code/shell-guard/shell-substitution
  */
+import type { ArithmeticWithin } from './shell-arithmetic.js';
 import { heredocAt, readBodies, type Heredoc } from './shell-expansion.js';
 
 /** Text this can't read the way every bash does. */
@@ -386,4 +387,129 @@ export function bodyExpansions(body: string, parse: Omit<ExpansionParse, 'place'
   if (!differs) return;
   spend(parse.budget, body.length);
   read(true);
+}
+
+/**
+ * What every parse of one command shares, the commands it runs through other shells included:
+ * what reading it may still spend, and the numbers its subshells are told apart by.
+ */
+export interface ParseShared {
+  ids: number;
+  budget: SubstitutionBudget;
+  within: ArithmeticWithin;
+}
+
+/** Where a parse sits: the subshells around it, and what every parse of one command shares. */
+export interface ParsePlace {
+  scope: number[];
+  shared: ParseShared;
+  /** Bash 3.2's reading, where every `$(…)` ends where bash 3.2 ends it. */
+  older?: true;
+}
+
+/** A `$(…)` with no parentheses inside, or a backtick, read where it starts. */
+export const PLAIN_SUBSTITUTION = /\$\(([^()]*)\)|`([^`]*)`/y;
+
+/** How many subshells deep a command is read before that is too much to tell. */
+export const MAX_SCOPE_DEPTH = 64;
+
+/** A `(`, backtick or `case` the parse is inside. */
+export interface Opened {
+  id: number;
+  /** A `$(…)` or backtick, whose output joins the word around it. */
+  substitution?: true;
+  /** A `case`, whose patterns end in a `)` that closes nothing. */
+  isCase?: true;
+  /** An array's `(` (`arr=(…)`): its words are no commands, and a `<<` there opens nothing. */
+  array?: true;
+  /** For a `$(…)`, backtick or `<(…)` outside quotes: the command and word it sits in. */
+  resume?: Held;
+  /** In a `case`: before its `in`. */
+  head?: boolean;
+  /** In a `case`: where patterns go, after `in` or `;;`; only `esac` is a keyword there. */
+  patterns?: boolean;
+  /** How many `${` were open when it opened: a `(` or `)` inside a newer one is its text. */
+  params: number;
+}
+
+/**
+ * Stands in a word for the output of a `$(…)` or backtick outside quotes, which the shell puts
+ * there when the command runs. A word holding it names a place this can't tell. Its own character
+ * (`\uE000` and `\uE001` stand in for others), and one a command's text never holds: the check
+ * refuses one that does.
+ */
+export const FILLED = '\uE002';
+
+/** The command, and the word in it, a `$(…)`, backtick or `<(…)` outside quotes sits in. */
+export interface Held {
+  segment: ShellSegment;
+  word: string;
+  facts: WordFacts;
+  nextIsRedirect: boolean;
+  /** A quote or `\` already went into the word. */
+  quoted?: true;
+  /** A `$(…)` or backtick, whose output fills the word; a `<(…)` names a pipe. */
+  fill?: true;
+}
+
+/** One command in a chain or pipeline. */
+export interface ShellSegment {
+  /** Its words with quotes removed. */
+  words: string[];
+  /** The words right after a `>`. */
+  redirects: string[];
+  /** Its heredoc bodies, which only mean something to a program that runs them. */
+  scripts: string[];
+  /** The command whose output is its input (`a | b`, `a |& b`), when it has one. */
+  pipedFrom?: ShellSegment;
+  /** What the parse knows about each of {@link words} beyond its text, by index. */
+  wordFacts?: (WordFacts | undefined)[];
+  /** What the parse knows about each of {@link redirects} beyond its text, by index. */
+  redirectFacts?: (WordFacts | undefined)[];
+  /** Part of the command is too much to tell, so nothing about it can be trusted. */
+  unreadable?: true;
+  /** The subshells it runs in, outermost first, each by a number of its own: a `cd` ends with one. */
+  scope?: number[];
+  /** It runs in the background (`a &`). */
+  background?: true;
+  /**
+   * In bash 3.2's second reading of a text: how many scopes deep that text sits. Its reading starts
+   * from where the text starts, not from where the first reading had got to.
+   */
+  restart?: number;
+}
+
+/**
+ * What a word's text alone doesn't say: which of its `$` and backticks the shell leaves as they
+ * are, and whether the shell would build part of it some way this parse doesn't follow.
+ */
+export interface WordFacts {
+  /** Where a `$` or backtick sits that quotes or an escape kept literal. */
+  literal?: number[];
+  /** A `$(…)` or backtick outside quotes ended the word early: the shell's word goes on. */
+  cut?: true;
+  /** It holds `$'…'` with an escape, or `$"…"`, which this parse doesn't decode. */
+  undecoded?: true;
+  /**
+   * The text of a zsh glob qualifier, `*(…)`, that followed the word outside quotes. Bash reads
+   * that `(` as a syntax error; zsh as a filter on the glob's matches.
+   */
+  qualifier?: string;
+}
+
+/** A command with nothing read into it yet. */
+export function freshSegment(): ShellSegment {
+  return { words: [], redirects: [], scripts: [], wordFacts: [], redirectFacts: [] };
+}
+
+/**
+ * Add one command marked unreadable to a parse, once per parse: part of it is too much to tell.
+ *
+ * @param budget - What the parse shares, which notes that it holds one.
+ * @param segments - The parse's commands.
+ */
+export function markTooMuch(budget: ArithmeticWithin['budget'], segments: ShellSegment[]): void {
+  if (budget.marked) return;
+  budget.marked = true;
+  segments.push({ words: [], redirects: [''], scripts: [], unreadable: true });
 }

@@ -228,7 +228,7 @@ describe('the person bar at this computer, with an owner and no password asked',
     it('refuses another device, even with the right password', async () => {
       const res = await request(target.server)
         .post('/api/person-session')
-        .set(appHeaders({ [INGRESS_HEADER]: 'wifi' }))
+        .set(appHeaders({ [INGRESS_HEADER]: 'lan' }))
         .send({ password: PASSWORD });
       // The network always needs a sign-in at the gate, before this route is reached.
       expect(res.status).toBe(401);
@@ -304,12 +304,12 @@ describe('the person bar at this computer, with an owner and no password asked',
       expect(turn.body.person).toBe(true);
 
       // The same cookie from another device is nobody's.
-      const wifi = await request(target.server)
+      const network = await request(target.server)
         .post('/api/test/bar/0')
-        .set(appHeaders({ cookie, [PERSON_PROOF_HEADER]: proof, [INGRESS_HEADER]: 'wifi' }))
+        .set(appHeaders({ cookie, [PERSON_PROOF_HEADER]: proof, [INGRESS_HEADER]: 'lan' }))
         .send({});
-      expect(wifi.status).toBe(401);
-      expect(wifi.body.code).not.toBe(PERSON_SESSION_REQUIRED_CODE);
+      expect(network.status).toBe(401);
+      expect(network.body.code).not.toBe(PERSON_SESSION_REQUIRED_CODE);
     });
   });
 });

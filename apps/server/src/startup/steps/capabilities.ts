@@ -7,18 +7,19 @@
  *
  * @module startup/steps/capabilities
  */
-import { loopbackHiddenToolNames } from '../agent-tool-reach/loopback-hidden-tools.js';
+import { runtimeHiddenToolNames } from '../agent-tool-reach/loopback-hidden-tools.js';
 import { agentToolsServer } from '../agent-tool-reach/agent-tools-port.js';
 import { loopbackHold } from '../agent-tool-reach/loopback-hold.js';
 import { offeredAgentToolsReader } from '../agent-tool-reach/offered-agent-tools-reader.js';
 import type { ServerPrincipalProof } from '../../services/core/connections-lease/index.js';
 import { initAgentRaiseCards } from '../../services/core/approvals/agent-raise/agent-raise-cards.js';
+import { wirePreparedStarts } from './capability-wiring/prepared-starts.js';
 import { mcpCapabilityDepsOf } from './capability-wiring/mcp-capability-deps.js';
 import { routeDoorDeps } from './capability-wiring/route-door-deps.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { composeDorkOsCapabilityRegistry } from '../../services/core/self-description/dorkos-registry.js';
 import { logger } from '../../lib/logger.js';
-import { auditCapabilityDeps } from '../../services/audit/index.js';
+import { auditCapabilityDeps } from '../../services/record/audit/index.js';
 import { createDorkLinkLookups } from '../../services/core/links/link-lookups.js';
 import { callerViewer } from '../../services/rooms/service/room-caller-author.js';
 import { sessionExists } from '../../services/session/launch/session-exists.js';
@@ -33,7 +34,7 @@ import { eventFanOut } from '../../services/core/event-fan-out.js';
 import { bindReadOnlyMcpToolRegistry } from '../../services/core/external-mcp/tool-security.js';
 import { movedToolTierOf } from '../../services/core/capabilities/declarations/gate-action.js';
 import { bindMovedToolTiers } from '../../services/runtimes/claude-code/messaging/classifier-context.js';
-import { bindDorkosToolNames } from '../../services/audit/record-tool-use.js';
+import { bindDorkosToolNames } from '../../services/record/audit/record-tool-use.js';
 import { initApprovalSubjectResolvers } from '../../services/core/approvals/index.js';
 import { initCapabilityTierGate } from '../../services/core/capabilities/index.js';
 import { onTrustStopChange } from '../../services/core/operator/config-write.js';
@@ -50,7 +51,6 @@ import { agentScopedPrincipals } from '../agent-tool-reach/agent-scoped-principa
 import { nativeToolTurns } from '../agent-tool-reach/native-tool-turns.js';
 import { createConnectorRuntimeMcpServer } from '../../services/connectors/execution/runtime-mcp-server.js';
 import { resolveToolVisibilityFor } from '../../services/runtimes/shared/permission-tool-filter.js';
-import { compactionToolsHiddenFor } from '../../services/session/agent-compaction/compaction-capabilities.js';
 import {
   connectorRuntimeConsumer,
   connectorRuntimeHeaders,
@@ -87,7 +87,7 @@ import {
 } from '../../services/connectors/resources/owner-capabilities.js';
 import { enrichTopology } from '../../routes/mesh-topology.js';
 import { sessionRelayDoorDeps } from '../../routes/session-relay.js';
-import { captureClientError } from '../../services/core/error-reporter.js';
+import { captureClientError } from '../../services/telemetry/reporters/error-reporter.js';
 import { probeLoopbackPort } from '../../services/workbench-serve/index.js';
 import { isPersonalComputer } from '../../services/core/server-role/role-checks.js';
 import { readStateDoorDeps } from '../../routes/read-cursors.js';
@@ -230,7 +230,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       // The default agent's writer, on `/api/config/agents/defaultAgent` on every server (DOR-4978).
       defaultAgentDeps: { write: writeDefaultAgent },
       ...(refs.mcpToolDeps && { operatorDeps: refs.mcpToolDeps }),
-      ...(connectorRuntimePrincipals && nativeToolTurns(connectorRuntimePrincipals)),
+      preparedStarts: wirePreparedStarts(refs, db),
+      ...(connectorRuntimePrincipals && nativeToolTurns(connectorRuntimePrincipals, refs)),
       ...(refs.marketplaceMcpDeps && { marketplaceDeps: refs.marketplaceMcpDeps }),
       // Ordinary MCP surfaces expose only provider-neutral discovery. Private
       // account management stays in owner routes, while exact operation calls
@@ -267,7 +268,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       ...globalMcpPersonDepsFor(deps, () => refs.meshCore),
       // The owner's programs (DOR-5313); building them sweeps and says the carried-over notice.
       // A revoke ends the program's claims at once (DOR-5463). The same hook, through the real
-      // `program.revoke` and `wirePrograms`: `session/claims/__tests__/program-claim-doors.test.ts`.
+      // `program.revoke` and `wirePrograms`: `conversations/claims/__tests__/program-claim-doors.test.ts`.
       ...wirePrograms(db, { onRevoked: (keyId) => programClaims.service.endForKey(keyId) }),
       // The owner's connection doors, behind the account-decision bar (DOR-4978): the
       // same services the hand routes hold.
@@ -453,7 +454,9 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
   configureDocFrameSdkProbe(undefined);
   if (connectorRuntimePrincipals) {
     const scopedPrincipals = agentScopedPrincipals(connectorRuntimePrincipals);
-    const loopbackToolHold = loopbackHold(scopedPrincipals, approvalService);
+    const loopbackToolHold = loopbackHold(scopedPrincipals, approvalService, (p) =>
+      connectorRuntimePrincipals.isPrincipalCurrent(p)
+    );
     const agentServerFactory = async (principal: ServerPrincipalProof) => {
       const identity = await scopedPrincipals.identityFor(principal);
       if (!identity) return null;
@@ -465,21 +468,13 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
         { inactive: Boolean(identity.inactive) },
         agentRuntimeCallerFacts(principal, identity)
       );
-      // A runtime that cannot summarize on request is not offered the tool
+      // Converted tools stay off this listener until their C12 step (C9a, C9b),
+      // and a runtime that cannot summarize on request is not offered the tool
       // that asks it to (DOR-2732).
-      const claims = principal.claims;
-      const runtimeCaps =
-        claims.kind === 'runtime'
-          ? runtimeRegistry
-              .listRuntimes()
-              .find((runtime) => runtime.type === claims.runtime)
-              ?.getCapabilities()
-          : undefined;
-      // Converted tools stay off this listener until their C12 step (C9a, C9b).
-      const runtimeHidden = new Set([
-        ...loopbackHiddenToolNames(claims.kind === 'runtime' ? claims.runtime : undefined),
-        ...(runtimeCaps ? compactionToolsHiddenFor(runtimeCaps) : []),
-      ]);
+      const runtimeHidden = runtimeHiddenToolNames(
+        principal.claims,
+        runtimeRegistry.listRuntimes()
+      );
       const hidden = new Set([...visibility.hiddenToolNames, ...runtimeHidden]);
       const wiring = { db, registry: refs.capabilityRegistry!, hold: loopbackToolHold };
       return agentToolsServer(wiring, principal, identity, hidden, runtimeHidden);
@@ -643,8 +638,6 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
   // Registry-wide rather than default-only: a relay-aware runtime needs the
   // relay whether or not it happens to be `runtimes.default`.
   if (refs.relayCore) {
-    for (const runtime of runtimeRegistry.listRuntimes()) {
-      runtime.setRelay?.(refs.relayCore);
-    }
+    for (const runtime of runtimeRegistry.listRuntimes()) runtime.setRelay?.(refs.relayCore);
   }
 }

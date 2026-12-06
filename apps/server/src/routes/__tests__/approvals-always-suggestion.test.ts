@@ -15,7 +15,7 @@ import type { Db } from '@dorkos/db';
 import { ALWAYS_SUGGESTION_WINDOW_MS, PERMISSION_ANSWERED_EVENT } from '@dorkos/shared/permissions';
 
 import { ApprovalService, hashApprovalInput } from '../../services/core/approvals/index.js';
-import { ActivityService } from '../../services/activity/activity-service.js';
+import { ActivityService } from '../../services/record/activity/activity-service.js';
 import { eventFanOut } from '../../services/core/event-fan-out.js';
 import { AGENT_IDENTITY_HEADER } from '../../lib/http/agent-identity-header.js';
 import { createAlwaysSuggestion } from '../../services/core/permissions/always-suggestion.js';

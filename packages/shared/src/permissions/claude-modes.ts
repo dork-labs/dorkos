@@ -6,7 +6,7 @@
  *
  * Only a person sets it: `session_start` will not name it for another chat, and
  * a chat in it may only start chats that cannot ask either
- * (`session/chat-messages/spin-off/session-start-permission.ts`).
+ * (`conversations/chat-messages/spin-off/session-start-permission.ts`).
  */
 export const CLAUDE_NEVER_ASK_MODE_ID = 'dontAsk';
 

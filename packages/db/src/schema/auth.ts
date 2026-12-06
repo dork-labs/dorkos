@@ -54,7 +54,7 @@ export const session = sqliteTable(
       .notNull(),
     ipAddress: text('ip_address'),
     userAgent: text('user_agent'),
-    // The way the sign-in that made this session came in: `local`, `wifi`,
+    // The way the sign-in that made this session came in: `local`, `lan`,
     // `tunnel`, `managed`, `network` or `hub`. A session works only on that
     // route (DOR-2969). Null for a session made before it was recorded, which
     // works only on this computer.
@@ -72,7 +72,7 @@ export const session = sqliteTable(
     // When the owner, at this computer, let this one network sign-in run agents at
     // their own level (DOR-4744). Null means off, which every sign-in starts as.
     // Ends with the sign-in.
-    wifiAgentTurnsAt: integer('wifi_agent_turns_at', { mode: 'timestamp_ms' }),
+    networkAgentTurnsAt: integer('wifi_agent_turns_at', { mode: 'timestamp_ms' }),
   },
   (table) => [index('session_userId_idx').on(table.userId)]
 );

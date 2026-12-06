@@ -19,11 +19,11 @@ import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { Task } from '@dorkos/shared/schemas';
 
-const state = vi.hoisted(() => ({ authEnabled: false, modeControl: false, wifi: false }));
-vi.mock('../../services/core/auth/sessions/wifi-level.js', async (importOriginal) => {
+const state = vi.hoisted(() => ({ authEnabled: false, modeControl: false, lan: false }));
+vi.mock('../../services/core/auth/sessions/network-level.js', async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import('../../services/core/auth/sessions/wifi-level.js')>();
-  return { ...actual, isFromWifi: vi.fn(() => state.wifi) };
+    await importOriginal<typeof import('../../services/core/auth/sessions/network-level.js')>();
+  return { ...actual, isFromNetwork: vi.fn(() => state.lan) };
 });
 const DORK_HOME = vi.hoisted(() => '/tmp/dork-test-agent-mode');
 /** Stored notices by id, as the Undo route reads them back (M9). */
@@ -419,14 +419,14 @@ describe('the HTTP door and an agent’s mode or approval', () => {
     });
 
     it('refuses a person on the network: approving a file is approving a schedule (DOR-3037)', async () => {
-      state.wifi = true;
+      state.lan = true;
       try {
         const res = await request(fixtureServer)
           .post(`/api/tasks/${existing.id}/approve-file`)
           .send({ capAt: '2026-11-03T03:00:00.000Z', hash: 'sha256:x' });
         expect(res.status).toBe(403);
       } finally {
-        state.wifi = false;
+        state.lan = false;
       }
     });
 

@@ -179,7 +179,9 @@ describe('MCP Tool Handlers', () => {
 
   describe('createGetSessionCountHandler', () => {
     it('returns session count from transcript reader when cwd provided', async () => {
-      const listSessions = vi.fn().mockResolvedValue([{ id: 's1' }, { id: 's2' }, { id: 's3' }]);
+      const listSessions = vi
+        .fn()
+        .mockResolvedValue([{ runtime: 'fixture', count: 3, complete: true }]);
       const handler = createGetSessionCountHandler(makeMockDeps({ listSessions }));
       const result = await handler({ cwd: '/test/cwd' });
       const parsed = JSON.parse(result.content[0].text);
@@ -191,7 +193,7 @@ describe('MCP Tool Handlers', () => {
     });
 
     // DOR-2065: a chat in this folder whose shell is still running counts.
-    it('counts this folder’s chats with background work still running', async () => {
+    it('still counts observed background work when the runtime cannot list chats', async () => {
       const { getOrCreateProjector, disposeProjector } =
         await import('../../session/session-state-projector.js');
       const projector = getOrCreateProjector('bg-count-chat', '/test/bg-folder');
@@ -203,17 +205,36 @@ describe('MCP Tool Handlers', () => {
       } as never);
       try {
         const handler = createGetSessionCountHandler(
-          makeMockDeps({ listSessions: vi.fn().mockResolvedValue([{ id: 'bg-count-chat' }]) })
+          makeMockDeps({
+            listSessions: vi
+              .fn()
+              .mockResolvedValue([{ runtime: 'fixture', count: 0, complete: false }]),
+          })
         );
         const parsed = JSON.parse((await handler({ cwd: '/test/bg-folder' })).content[0].text);
-        expect(parsed).toMatchObject({ count: 1, backgroundWork: 1 });
+        expect(parsed).toMatchObject({ count: 0, complete: false, backgroundWork: 1 });
       } finally {
         disposeProjector('bg-count-chat');
       }
     });
 
+    it('reports an unavailable count when no runtime is registered', async () => {
+      const handler = createGetSessionCountHandler(makeMockDeps());
+      const result = await handler({ cwd: '/test/cwd' });
+      expect(result.isError).toBe(true);
+      expect(JSON.parse(result.content[0].text)).toMatchObject({
+        count: 0,
+        complete: false,
+        runtimes: [],
+        warnings: [],
+        error: 'Chat count is unavailable.',
+      });
+    });
+
     it('includes agent_id in response when resolved via agent_id', async () => {
-      const listSessions = vi.fn().mockResolvedValue([{ id: 's1' }]);
+      const listSessions = vi
+        .fn()
+        .mockResolvedValue([{ runtime: 'fixture', count: 1, complete: true }]);
       const meshCore = { getProjectPath: vi.fn().mockReturnValue('/resolved/path') };
       const deps = { ...makeMockDeps({ listSessions }), meshCore } as AgentToolDeps;
       const handler = createGetSessionCountHandler(deps);

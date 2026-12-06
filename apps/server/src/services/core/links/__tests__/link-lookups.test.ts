@@ -14,7 +14,7 @@ import {
   initSessionVisibility,
   resetSessionVisibility,
   type SessionVisibility,
-} from '../../../audit/session-visibility.js';
+} from '../../../record/audit/session-visibility.js';
 import { callerViewer } from '../../../rooms/service/room-caller-author.js';
 import {
   agentLookupFor,

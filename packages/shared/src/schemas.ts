@@ -748,23 +748,9 @@ export const SessionSchema = z
      * fallback for a room this reader cannot see.
      */
     originRoomId: z.string().optional(),
-    /**
-     * Which Claude Code account this session belongs to — the absolute Claude
-     * config directory its transcript lives under (`~/.claude`, `~/.claude2`,
-     * …). Derived from disk on every read and never stored: a session's
-     * transcript exists under exactly one account, and that is also the only
-     * account that can resume it (spec `claude-code-accounts` D3). ABSENT means
-     * the account is unknown — the unmarked default — so runtimes with no
-     * account concept (codex, opencode) need no changes and neither does a
-     * single-account machine's history. Best-effort, never a security boundary;
-     * a client turns it into a human label by matching it against the
-     * registered accounts in `GET /api/config`.
-     */
+    /** Best-effort account location, such as the Claude Code transcript's config directory. */
     account: z.string().optional(),
-    /**
-     * The account registry id (`runtimes.claudeCode.accounts[].id`) matching
-     * {@link Session.account}. ABSENT for an unregistered or unknown account.
-     */
+    /** Registered account or named profile ID, when known. */
     accountId: z.string().optional(),
     /**
      * The session's live status in this server process: its lifecycle and any
@@ -1376,6 +1362,22 @@ export const QueuedMessageSchema = z
 /** One message waiting on a session's queue. See {@link QueuedMessageSchema}. */
 export type QueuedMessage = z.infer<typeof QueuedMessageSchema>;
 
+/** A composer Stop, with the words it took off the queue. */
+export const InterruptSessionResponseSchema = z.object({
+  receipt: InterruptReceiptSchema,
+  cancelledQueued: z.array(QueuedMessageSchema),
+  /** The source kept the request and has no answer from the computer yet. */
+  pendingConfirmation: z
+    .literal(true)
+    .optional()
+    .describe(
+      'The Stop is saved and still needs confirmation. The compatibility receipt names no adapter.'
+    ),
+});
+
+/** The composer Stop response. */
+export type InterruptSessionResponse = z.infer<typeof InterruptSessionResponseSchema>;
+
 /** Opaque identity for the current installed command in one workspace. */
 export const PackageCommandReferenceSchema = z.string().regex(/^[a-f0-9]{64}$/u);
 
@@ -1455,16 +1457,12 @@ export const SendMessageRequestSchema = z
      */
     runtime: z.string().optional(),
     /**
-     * Which Claude Code account this session should run and BILL on — a
-     * registry id (`runtimes.claudeCode.accounts[].id`), never a path.
+     * A Claude Code account registry ID can select the account for the first
+     * launch. When no registered account is selected, the existing account
+     * ladder applies (ADR 260821-205323).
      *
-     * A launch hint, on the same lifecycle as `runtime` above: honored only on
-     * the message that CREATES the session, and only for the claude-code
-     * runtime. A later send, another runtime, or an id that is not registered is
-     * ignored with a logged warning — after launch the account is a fact on disk
-     * (ADR 260801-204127) and nothing can move it. Absent means "resolve the
-     * ladder": the agent's own account, else the server default, else the
-     * environment (ADR 260821-205323).
+     * A person's explicit `doe:<id>` picks a named DorkOS profile. A subsequent
+     * message can omit the hint or name the same profile.
      */
     account: z.string().min(1).optional(),
     /**
@@ -4296,7 +4294,7 @@ export const RenameEntryRequestSchema = z
   .openapi('RenameEntryRequest');
 
 /**
- * Request for `POST /api/files/copy` — copy an entry (file or directory,
+ * Request for `POST /api/files/copies` — copy an entry (file or directory,
  * recursively) within a session's working directory. Both `from` and `to` are
  * boundary-validated. Rejects with 404 when `from` is missing, 409 when `to`
  * already exists, and 400 when a directory would be copied into itself.
@@ -5018,12 +5016,12 @@ export const ServerConfigSchema = z
     }),
     approvalAnswerContext: ApprovalAnswerContextSchema.optional(),
     callerRoute: z
-      .enum(['local', 'wifi', 'tunnel', 'managed', 'network', 'hub'])
+      .enum(['local', 'lan', 'tunnel', 'managed', 'network', 'hub'])
       .nullable()
       .optional()
       .openapi({
         description:
-          'The way THIS request reached DorkOS, as the server classified it: `local` at the computer DorkOS runs on, `wifi` over the network listener (any network this computer is on, wired or wireless, or a VPN such as Tailscale), and so on. Read only. A network request answers approvals with Allow once or Deny, never Always allow, so the app hides that choice there. Null for the relay; absent from an older server',
+          'The way THIS request reached DorkOS, as the server classified it: `local` at the computer DorkOS runs on, `lan` over the network listener (any network this computer is on, wired or wireless, or a VPN such as Tailscale), and so on. Read only. A network request answers approvals with Allow once or Deny, never Always allow, so the app hides that choice there. Null for the relay; absent from an older server',
       }),
     capacity: z
       .object({
@@ -5474,11 +5472,11 @@ export const ServerConfigSchema = z
         }),
         install: z.boolean().openapi({
           description:
-            'Whether the marketplace install-events channel is on (Tier 1, anonymous, opt-out, default true)',
+            'Whether the marketplace install-events channel is on (Tier 1, anonymous, default false; off until the person turns it on)',
         }),
         heartbeat: z.boolean().openapi({
           description:
-            'Whether the daily anonymous heartbeat channel is on (Tier 1, anonymous, opt-out, default true)',
+            'Whether the daily anonymous heartbeat channel is on (Tier 1, anonymous, default false; off until the person turns it on)',
         }),
         errorReporting: z.boolean().openapi({
           description: 'Whether the crash/error-report channel is opted in',
@@ -5488,7 +5486,7 @@ export const ServerConfigSchema = z
         }),
         usage: z.boolean().optional().openapi({
           description:
-            'Whether the anonymous feature-usage events channel is on (Tier 1, anonymous, opt-out, default true)',
+            'Whether the anonymous feature-usage events channel is on (Tier 1, anonymous, default false; off until the person turns it on)',
         }),
         linkAnalyticsToAccount: z.boolean().optional().openapi({
           description:
@@ -5518,7 +5516,7 @@ export const ServerConfigSchema = z
       .object({
         engagedWindowMinutes: z.number().int().openapi({
           description:
-            'How long an agent on the `engaged` response mode keeps answering after it was @mentioned, in minutes. Read-only here: the cockpit states this number in the words it uses to describe the mode, and an operator who changed it would otherwise be shown a sentence that is false. `0` means the window never opens and `engaged` behaves like `mention-only`',
+            'How long an agent on the `engaged` response mode keeps answering after it was @mentioned, in minutes. Read-only here: the app states this number in the words it uses to describe the mode, and an operator who changed it would otherwise be shown a sentence that is false. `0` means the window never opens and `engaged` behaves like `mention-only`',
         }),
         engagedWindowPosts: z.number().int().openapi({
           description:
@@ -5551,21 +5549,21 @@ export const ServerConfigSchema = z
       .optional()
       .openapi({
         description:
-          'The two engaged-window ceilings, so the cockpit can describe the `engaged` response mode with the numbers actually in force (spec `rooms` §9.2), plus the five automatic-reply limits Settings offers (DOR-1430). The five are optional so a client can tell an older server that has no such panel from a server reporting a limit of zero',
+          'The two engaged-window ceilings, so the app can describe the `engaged` response mode with the numbers actually in force (spec `rooms` §9.2), plus the five automatic-reply limits Settings offers (DOR-1430). The five are optional so a client can tell an older server that has no such panel from a server reporting a limit of zero',
       }),
     welcomeBack: z
       .object({
         enabled: z.boolean().openapi({
           description:
-            'Whether agents may post to your team channel when you come back after being away. One of the two fields of this block the cockpit may write',
+            'Whether agents may post to your team channel when you come back after being away. One of the two fields of this block the app may write',
         }),
         offersEnabled: z.boolean().openapi({
           description:
-            'Whether a greeting may also carry a next-step offer. Writable from the cockpit, and on by default: an offer is the one part of a return that costs a model turn, because asking the agent is the only honest way to learn whether it has one, so the switch states that cost and turning it off is never undone by an upgrade or a reset',
+            'Whether a greeting may also carry a next-step offer. Writable from the app, and on by default: an offer is the one part of a return that costs a model turn, because asking the agent is the only honest way to learn whether it has one, so the switch states that cost and turning it off is never undone by an upgrade or a reset',
         }),
         absenceThresholdMinutes: z.number().int().openapi({
           description:
-            'How long you have to be away before coming back counts as a return, in minutes. Read-only here: the cockpit states this number in the sentence describing the switch, and an operator who changed it would otherwise be shown something false about their own install',
+            'How long you have to be away before coming back counts as a return, in minutes. Read-only here: the app states this number in the sentence describing the switch, and an operator who changed it would otherwise be shown something false about their own install',
         }),
         maxPosts: z.number().int().openapi({
           description:
@@ -5633,7 +5631,7 @@ export const ServerConfigSchema = z
         }),
       })
       .optional()
-      .openapi({ description: 'Cockpit UI preferences surfaced to the client' }),
+      .openapi({ description: 'The app’s display preferences, sent to the client' }),
     network: z
       .object({
         extraCaCertsPath: z.string().nullable().openapi({
@@ -5839,7 +5837,7 @@ export const AuthRequiredBodySchema = z
   .object({
     error: z.string(),
     code: z.literal('AUTH_REQUIRED'),
-    signInWith: z.enum(['dorkos', 'wifi-code']).optional(),
+    signInWith: z.enum(['dorkos', 'network-code']).optional(),
   })
   .openapi('AuthRequired');
 

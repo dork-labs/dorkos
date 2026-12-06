@@ -24,8 +24,8 @@ import type { RoomSeatSource } from '@dorkos/shared/turn-chat-box';
 import type { ChatStartBirth } from '../../session/origin/chat-start-birth.js';
 import { primaryOf, queueKeyOf } from '../../session/resolution/session-key-registry.js';
 
-/** The exact pending source for a newly inserted room seat (`RoomSeatSource`). */
-export type RoomSeatBirthWriteContext = RoomSeatSource;
+/** The seat's exact receipt. Only the launch path adds `directTodo`, never the wire. */
+export type RoomSeatBirthWriteContext = RoomSeatSource & { readonly directTodo?: true };
 
 /** The exact saved move, with the room's durable run witness for an automatic room move. */
 export interface ContinuationBirthWriteContext {
@@ -65,6 +65,13 @@ export type SessionBirthWriteContext = {
   | ChatStartBirth
   | ComputerMintBirthContext
   | TaskRunBirthWriteContext
+  | {
+      kind: 'todo-turn';
+      sessionId: string;
+      agentPath: string;
+      runtime: string;
+      sourceIsCurrent(tx: DbTransaction): boolean;
+    }
   | {
       kind: 'person-location';
       sessionId: string;
@@ -110,11 +117,9 @@ export function assertFreshSessionBirthKey(tx: DbTransaction, sessionId: string)
 
 /** Copy prepared facts before an await, retaining trusted synchronous owner readers. */
 export function snapshotSessionBirth(context: SessionBirthWriteContext | undefined) {
-  if (context?.kind === 'continuation-link' || context?.kind === 'chat-start')
+  if (context && ('sourceIsCurrent' in context || context.kind === 'continuation-link'))
     return { ...context };
-  return context?.kind === 'task-run' || context?.kind === 'computer-mint'
-    ? { ...context }
-    : structuredClone(context);
+  return context?.kind === 'computer-mint' ? { ...context } : structuredClone(context);
 }
 
 type InsertBirthFields = { readonly modelLaunchState?: 'pending-v1' };
@@ -233,10 +238,14 @@ function assertSource(
   }
   if (allocation.sourceKind !== 'internal') throw new SessionBirthWriteError('source');
   const source = allocation.internalSource;
-  if (context.kind === 'chat-start') {
+  if (context.kind === 'todo-turn' || context.kind === 'chat-start') {
     assertFreshSessionBirthKey(tx, sessionId);
     if (
       context.sessionId !== sessionId ||
+      (context.kind === 'todo-turn' &&
+        (source?.kind !== 'server-mint' ||
+          source.owner !== 'todo-turn' ||
+          source.mintedSessionId !== sessionId)) ||
       context.sourceIsCurrent(tx, sessionId, allocation) !== true
     )
       throw new SessionBirthWriteError('source');
@@ -322,7 +331,7 @@ function assertSource(
   }
   if (
     source?.kind !== 'room-seat' ||
-    (context.delivery === 'person-http' && primaryOf(sessionId) !== sessionId) ||
+    ((context.delivery || context.directTodo) && primaryOf(sessionId) !== sessionId) ||
     source.roomId !== context.roomId ||
     source.authorId !== context.authorId ||
     source.boundSessionId !== sessionId ||
@@ -403,46 +412,30 @@ function writeWithin<T>(
   const retainRoomSeat = purpose === 'room-seat-settings';
   if (retainRoomSeat && roomSeat?.delivery !== 'person-http')
     throw new SessionBirthWriteError('source');
-  const allocation = tx
-    .select()
-    .from(sessionBirthAllocations)
-    .where(eq(sessionBirthAllocations.sessionId, sessionId))
-    .get();
+  const readChat = () =>
+    tx.select().from(sessionMetadata).where(eq(sessionMetadata.sessionId, sessionId)).get();
+  const key = eq(sessionBirthAllocations.sessionId, sessionId);
+  const readAllocation = () => tx.select().from(sessionBirthAllocations).where(key).get();
+  const allocation = readAllocation();
   if (!allocation) {
     if (prepared?.kind === 'continuation-link') {
       // Settings and binding can arrive together. Only the first stamps birth.
       assertContinuationLink(tx, sessionId, prepared);
-      const row = tx
-        .select()
-        .from(sessionMetadata)
-        .where(eq(sessionMetadata.sessionId, sessionId))
-        .get();
+      const row = readChat();
       if (!row?.modelLaunchState) throw new SessionBirthWriteError('context');
       return runSync(write, tx, {});
     }
     if (prepared) throw new SessionBirthWriteError('context');
     return runSync(write, tx, {});
   }
-  const before = tx
-    .select()
-    .from(sessionMetadata)
-    .where(eq(sessionMetadata.sessionId, sessionId))
-    .get();
+  const before = readChat();
   if (before && !(roomSeat && isPendingUnbound(before)))
     throw new SessionBirthWriteError('metadata');
   const source = assertSource(tx, sessionId, allocation, prepared);
   const result = runSync(write, tx, { modelLaunchState: 'pending-v1' });
-  const after = tx
-    .select()
-    .from(sessionMetadata)
-    .where(eq(sessionMetadata.sessionId, sessionId))
-    .get();
+  const after = readChat();
   if (!after || after.modelLaunchState !== 'pending-v1') throw new SessionBirthWriteError('write');
-  const currentAllocation = tx
-    .select()
-    .from(sessionBirthAllocations)
-    .where(eq(sessionBirthAllocations.sessionId, sessionId))
-    .get();
+  const currentAllocation = readAllocation();
   if (JSON.stringify(currentAllocation) !== JSON.stringify(allocation))
     throw new SessionBirthWriteError('context');
   if (!isDeepStrictEqual(source, assertSource(tx, sessionId, allocation, prepared)))
@@ -464,16 +457,18 @@ function writeWithin<T>(
       (start.permissionMode !== null && after.permissionMode !== start.permissionMode))
   )
     throw new SessionBirthWriteError('write');
+  if (
+    prepared?.kind === 'todo-turn' &&
+    (after.runtime !== prepared.runtime || after.agentPath !== prepared.agentPath)
+  )
+    throw new SessionBirthWriteError('write');
   if (prepared?.kind === 'task-run' && after.runtime !== prepared.runtime)
     throw new SessionBirthWriteError('write');
   if (source && after.runtime === null) {
     const recorded = tx.insert(sessionDraftSources).values(source).run();
     if (recorded.changes !== 1) throw new SessionBirthWriteError('write');
   }
-  const consumed = tx
-    .delete(sessionBirthAllocations)
-    .where(eq(sessionBirthAllocations.sessionId, sessionId))
-    .run();
+  const consumed = tx.delete(sessionBirthAllocations).where(key).run();
   if (consumed.changes !== 1) throw new SessionBirthWriteError('write');
   return result;
 }

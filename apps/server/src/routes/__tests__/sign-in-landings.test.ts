@@ -67,7 +67,7 @@ describe('/api/sign-in-landings', () => {
       authorizeUrl: 'https://auth.test/again',
     }));
     const id = store.record({ service: 'mcp', serviceName: 'Linear', connected: false, retry });
-    const res = await request(serve(store)).post(`/api/sign-in-landings/${id}/retry`).send({});
+    const res = await request(serve(store)).post(`/api/sign-in-landings/${id}/retries`).send({});
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ kind: 'authorize', authorizeUrl: 'https://auth.test/again' });
     expect(retry).toHaveBeenCalledOnce();
@@ -76,7 +76,7 @@ describe('/api/sign-in-landings', () => {
   it('refuses Try again on a sign-in that cannot start again', async () => {
     const store = new SignInLandingStore();
     const id = store.record({ service: 'mcp', serviceName: 'Linear', connected: false });
-    const res = await request(serve(store)).post(`/api/sign-in-landings/${id}/retry`).send({});
+    const res = await request(serve(store)).post(`/api/sign-in-landings/${id}/retries`).send({});
     expect(res.status).toBe(409);
     expect(res.body.code).toBe('signin_no_retry');
   });
@@ -91,7 +91,7 @@ describe('/api/sign-in-landings', () => {
         throw new Error('<b>raw upstream detail</b>');
       },
     });
-    const res = await request(serve(store)).post(`/api/sign-in-landings/${id}/retry`).send({});
+    const res = await request(serve(store)).post(`/api/sign-in-landings/${id}/retries`).send({});
     expect(res.status).toBe(502);
     expect(res.headers['content-type']).toContain('application/problem+json');
     expect(res.body).toMatchObject({
@@ -120,7 +120,7 @@ describe('/api/sign-in-landings', () => {
       .get(`/api/sign-in-landings/${id}`)
       .set('Cookie', PERSON_SESSION);
     const again = await request(server)
-      .post(`/api/sign-in-landings/${id}/retry`)
+      .post(`/api/sign-in-landings/${id}/retries`)
       .set('Cookie', PERSON_SESSION)
       .send({});
     expect(read.status).toBe(403);

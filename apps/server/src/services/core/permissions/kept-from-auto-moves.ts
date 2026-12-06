@@ -47,7 +47,7 @@ import {
 } from '@dorkos/shared/permissions';
 import type { Logger } from '@dorkos/shared/logger';
 
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 import { writeNoAutoMove, type RuntimesStore } from '../usage/account-eligibility-writes.js';
 import { UPGRADE_WRITER, recordPermissionChange } from './permission-history.js';
 

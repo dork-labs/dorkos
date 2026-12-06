@@ -19,7 +19,7 @@
  * allowing a route stays refused there. Both are network-reachable by design
  * (`http/hand-routes/allowlist.ts`, Security's ruling, DOR-5267). A replay from
  * a held device (the owner's sign-in on a device not let run agents,
- * `heldWifiOwner`) is refused `person_only` ({@link HELD_DEVICE_REPLAY}): it
+ * `heldNetworkOwner`) is refused `person_only` ({@link HELD_DEVICE_REPLAY}): it
  * never proves the person, and a replay asks an agent to run.
  *
  * @module routes/canvas-doc-work-review
@@ -35,8 +35,8 @@ import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody } from '@dorkos/http-kit';
 import { readQuery } from '../http/request-query.js';
 import { honoRequestFacts } from '../http/request-facts.js';
-import { heldWifiOwner } from '../services/todos/caller.js';
-import type { ActivityService } from '../services/activity/activity-service.js';
+import { heldNetworkOwner } from '../services/todos/caller.js';
+import type { ActivityService } from '../services/record/activity/activity-service.js';
 import {
   decideAsPerson,
   type DocRoutePersonDecision,
@@ -139,7 +139,7 @@ export function createCanvasDocWorkReviewRoutes(
   const reviewWork = (action: 'replay' | 'clear') => async (c: Context<ApiEnv>) => {
     c.header('Cache-Control', 'no-store');
     // A held device never proves the person, and a replay asks an agent to run (Security, t1j).
-    if (action === 'replay' && heldWifiOwner(honoRequestFacts(c))) {
+    if (action === 'replay' && heldNetworkOwner(honoRequestFacts(c))) {
       return problem(c, 'person_only', { detail: HELD_DEVICE_REPLAY });
     }
     const person = personOrRefuse(c);

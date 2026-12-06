@@ -66,9 +66,10 @@ function consoleImage(machine, optional) {
   return bytes;
 }
 
-test('native build enumerates only the seven reviewed units and their transitive authored headers', async () => {
+test('native build enumerates only the reviewed units and their transitive authored headers', async () => {
   assert.deepEqual(WINDOWS_CUSTODY_SOURCES, [
     'guardian-io.c',
+    'docker-relay.c',
     'guardian-lifetime.c',
     'guardian.c',
     'owned-job.c',

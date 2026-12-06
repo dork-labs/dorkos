@@ -33,7 +33,7 @@ const OWNER = { kind: 'local_install', installationId: 'northwind-install' } as 
 const OWN_ORIGIN = 'http://localhost:4242';
 let home: string;
 let user: RequestUser | undefined;
-let wifi = false;
+let network = false;
 let migration: 'ok' | 'migration_failed' = 'ok';
 
 beforeAll(async () => {
@@ -69,7 +69,7 @@ beforeEach(() => {
   store.setLimit(40_000_000);
   initConnectorSpending({ store, outsider: () => false });
   user = undefined;
-  wifi = false;
+  network = false;
   migration = 'ok';
 });
 
@@ -91,7 +91,7 @@ function app(policy: Partial<AccountDecisionPolicy> = {}) {
     honoGroupListener(capabilityGroup(spendingReadDomain, {}, ports), {
       before: async (c, next) => {
         if (user) c.set('user', user);
-        if (wifi) markIngress(c.env.incoming, 'wifi');
+        if (network) markIngress(c.env.incoming, 'lan');
         await next();
       },
     })
@@ -105,10 +105,10 @@ describe('the spend limit read', () => {
     const res = await read().set('Origin', OWN_ORIGIN).expect(200);
     expect(res.body).toMatchObject({ limitMicro: '40000000', meterReadable: true });
     // A device on the network reaches DorkOS only through its own signed-in session.
-    wifi = true;
+    network = true;
     user = { userId: 'owner', credential: 'cookie', sessionId: 'owner-phone' };
-    const fromWifi = await read().set('Origin', OWN_ORIGIN);
-    expect([fromWifi.status, fromWifi.body]).toEqual([200, res.body]);
+    const fromNetwork = await read().set('Origin', OWN_ORIGIN);
+    expect([fromNetwork.status, fromNetwork.body]).toEqual([200, res.body]);
   });
 
   // Each of these got the summary from the hand route; each is refused now, on purpose.

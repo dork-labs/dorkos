@@ -39,7 +39,7 @@ import { randomBytes } from 'node:crypto';
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import path from 'node:path';
-import os from 'node:os';
+import { defaultDeviceName } from '@dorkos/shared/device-name';
 import { claimSecretText } from '../../../lib/secret-store/secret-file.js';
 import {
   RELAY_LINK_CODE_ALPHABET,
@@ -132,14 +132,17 @@ async function liveCloudIdentity(): Promise<CloudLinkIdentity> {
   }
 }
 
+/** The suggested name, made once per run so the form does not change under the owner. */
+let suggestedComputerName: string | undefined;
+
 /**
- * This computer's name as its owner would recognise it: the host name, before
- * the first dot, cut to fit a link request. `Computer` when there is none.
+ * The name suggested for this computer on a link: the default for its kind
+ * (`Mac 4F2`), never the host name, which often carries its owner's own name
+ * (DOR-4991). The owner can change it before linking.
  */
 export function defaultComputerName(): string {
-  const host = (os.hostname().split('.')[0] ?? '').replace(/[^\p{L}\p{N} ._'-]/gu, '').trim();
-  const name = host.slice(0, 64).trim();
-  return RelayLinkComputerNameSchema.safeParse(name).success ? name : 'Computer';
+  suggestedComputerName ??= defaultDeviceName(process.platform);
+  return suggestedComputerName;
 }
 
 /** A random, stable id for a computer with no Cloud instance id: `mac-` and 16 base32 characters. */

@@ -636,6 +636,9 @@ export function salvageTelemetryDecision(
     ...channels,
     userHasDecided: true,
     lastPromptedVersion: telemetry.lastPromptedVersion ?? null,
+    // Never carried: it matters only to an install that never answered, and a
+    // record of a notice must never outlive the file that held it.
+    channelNotice: null,
   };
 }
 

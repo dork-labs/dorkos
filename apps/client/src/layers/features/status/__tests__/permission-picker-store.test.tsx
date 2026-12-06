@@ -21,7 +21,7 @@ const mockCaps = vi.fn<(runtime: string | null | undefined) => RuntimeCapabiliti
 // At this computer, not over the network: the chip shows the chat's own level (DOR-3037).
 vi.mock('@/layers/entities/config', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  useOnWifi: () => false,
+  useOnNetwork: () => false,
 }));
 vi.mock('@/layers/entities/runtime', () => ({
   useCapabilitiesForRuntime: (runtime: string | null | undefined) => mockCaps(runtime),

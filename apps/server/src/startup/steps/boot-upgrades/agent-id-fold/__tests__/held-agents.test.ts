@@ -23,10 +23,13 @@ import type { AgentManifest } from '@dorkos/shared/mesh-schemas';
 import type { AgentPermissions } from '@dorkos/shared/permissions';
 import { initBoundary } from '../../../../../lib/boundary.js';
 import { INSTANCE_ID_FILENAME } from '../../../../../lib/instance-id.js';
-import { ActivityService } from '../../../../../services/activity/activity-service.js';
-import { AuditLog } from '../../../../../services/audit/audit-log.js';
-import { AccountIds } from '../../../../../services/audit/account-ids.js';
-import { initAuditTrail, resetAuditTrail } from '../../../../../services/audit/audit-trail.js';
+import { ActivityService } from '../../../../../services/record/activity/activity-service.js';
+import { AuditLog } from '../../../../../services/record/audit/audit-log.js';
+import { AccountIds } from '../../../../../services/record/audit/account-ids.js';
+import {
+  initAuditTrail,
+  resetAuditTrail,
+} from '../../../../../services/record/audit/audit-trail.js';
 import { ApprovalService } from '../../../../../services/core/approvals/index.js';
 import type { AgentIdentity } from '../../../../../services/core/agent-identity/agent-identity-service.js';
 import type { AgentToolDeps } from '../../../../../services/core/agent-tool-kit/agent-tool-kit.js';
@@ -59,7 +62,7 @@ import {
 import { permissionsDomain } from '../../../../../services/core/permissions/permission-capabilities.js';
 import { AgentPauseService } from '../../../../../services/mesh/pause/agent-pause.js';
 import { agentPauseDomain } from '../../../../../services/mesh/pause/pause-capabilities.js';
-import { startLevelFacts } from '../../../../../services/session/chat-messages/spin-off/facts.js';
+import { startLevelFacts } from '../../../../../services/conversations/chat-messages/spin-off/facts.js';
 import { resolveAgentLaunchLevel } from '../../../../../services/session/resolution/agent-launch-level.js';
 import { resolveUnattendedDefaultStop } from '../../../../../services/session/resolution/resolve-session-defaults.js';
 import { finishAgentIdFoldOnBoot, foldAgentIdsOnBoot } from '../../fold-agent-ids.js';

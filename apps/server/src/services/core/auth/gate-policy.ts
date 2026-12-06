@@ -17,11 +17,11 @@
  *   machine is `agent`: it passes only with an agent's own credential (see
  *   `services/core/agent-computer/agent-gate.ts`). Anything else is refused.
  *
- * One exception, for one release only (rule 11): a browser reaching a container
- * through its published port, under `DORKOS_ALLOW_INSECURE_BIND`, while the
- * container has no owner account yet, keeps today's open posture, so a Docker
- * install is not locked out before it has anyone to sign in as. F5 (DOR-2968)
- * adds the warning and then the setup code that ends it.
+ * A browser reaching a container through its published port, under
+ * `DORKOS_ALLOW_INSECURE_BIND`, is another device here too, owner or not (rule
+ * 11). Before the owner exists it reaches only what needs no credential: the
+ * app's pages, the health probe and the sign-in endpoints, where the first
+ * sign-up asks for the setup code the container prints (`setup-code.ts`).
  *
  * Every gate asks {@link gateAccessFor}: the HTTP session gate (`/api`, SSE
  * streams), the stream socket gate, `/mcp` and A2A, and the caller-authority
@@ -38,7 +38,7 @@ import {
 } from '../../../lib/request-classifier.js';
 import { currentServerRole } from '../../../lib/server-role.js';
 import { configManager } from '../config-manager.js';
-import { hasAnyUser, readOwnerAccount } from './index.js';
+import { readOwnerAccount } from './index.js';
 import type { RequestUser } from './session-gate.js';
 
 /**
@@ -60,8 +60,6 @@ export interface GatePosture {
   askOnThisComputer: boolean;
   /** `DORKOS_ALLOW_INSECURE_BIND`: the container owns the network boundary. */
   insecureBind: boolean;
-  /** Whether an owner account exists. Read only when the answer turns on it. */
-  ownerExists: () => boolean;
 }
 
 /**
@@ -82,21 +80,8 @@ export function decideGateAccess(requestClass: RequestClass, posture: GatePostur
     case 'this-computer':
       return posture.askOnThisComputer ? 'credential' : 'open';
     case 'other-device':
-      return isOwnerlessContainer(requestClass, posture) ? 'open' : 'credential';
+      return 'credential';
   }
-}
-
-/**
- * Whether a request is a browser reaching an owner-less container through its
- * published port, the one-release exception (module comment). Only a direct
- * network request qualifies: never a marked listener (the network, a tunnel,
- * managed remote) and never the relay.
- */
-function isOwnerlessContainer(
-  requestClass: Extract<RequestClass, { kind: 'other-device' }>,
-  posture: GatePosture
-): boolean {
-  return isContainerPortRequest(requestClass, () => posture) && !posture.ownerExists();
 }
 
 /**
@@ -117,9 +102,9 @@ function isContainerPortRequest(requestClass: RequestClass, posture: () => GateP
 
 /**
  * Whether a request is a browser reaching a container through its published
- * port (see `isContainerPortRequest`), reading the live settings. The sign-up
- * hook asks it: such a container keeps its open first sign-up for one more
- * release (ADR 261015-125850 rule 11).
+ * port (see `isContainerPortRequest`), reading the live settings. The Remote
+ * Access switch and API key changes ask it: that port is how the owner reaches
+ * a Docker install (ADR 261015-125850 rule 11).
  *
  * @param requestClass - The classifier's answer for the request.
  */
@@ -127,12 +112,11 @@ export function isContainerPortClass(requestClass: RequestClass): boolean {
   return isContainerPortRequest(requestClass, readGatePosture);
 }
 
-/** Read this install's {@link GatePosture} from live config, env and the user table. */
+/** Read this install's {@link GatePosture} from live config and env. */
 export function readGatePosture(): GatePosture {
   return {
     askOnThisComputer: configManager.get('auth')?.enabled === true,
     insecureBind: env.DORKOS_ALLOW_INSECURE_BIND === true,
-    ownerExists: () => hasAnyUser(),
   };
 }
 
@@ -192,7 +176,7 @@ export function ownerAccountExists(): boolean {
  * prove themselves, with one password step-up that leaves a session for this
  * computer, so the person-only bars ask for it before anything changes. Reads
  * keep their old answer, so looking never asks for a password, and so does an
- * install with nobody to sign in as (a fresh install, an owner-less container).
+ * install with nobody to sign in as (a fresh install).
  *
  * @param facts - The request's TCP peer, raw headers, ingress and, when known,
  *   its method (none reads as a change).
@@ -217,8 +201,9 @@ export function personSessionRequired(
  * True for a `this-computer` request. Under `DORKOS_ALLOW_INSECURE_BIND` it is
  * also true for a browser reaching the container through its published port
  * (`docs/self-hosting/docker.mdx`): the container is the computer, and that
- * port is how its owner reaches it. Once an owner exists, only with a browser
- * session, since an API key is not a person (ADR 261015-125850 rule 11). Never
+ * port is how its owner reaches it, but only with the owner's browser session,
+ * since an API key is not a person and, before the owner signs up, nobody there
+ * is known to be them (ADR 261015-125850 rule 11). Never
  * for the network, a tunnel, managed remote, the relay, a hub, a proxy's forwarding
  * headers, a `Host` that names somewhere else or a page on another site.
  *
@@ -233,9 +218,8 @@ export function isAtThisComputer(
   const requestClass = classifyRequest(facts, currentServerRole());
   if (requestClass.kind === 'this-computer') return true;
   // Read the settings only for a request that could be a container's port.
-  const live = () => (posture ??= readGatePosture());
-  if (!isContainerPortRequest(requestClass, live)) return false;
-  return facts.user?.credential === 'cookie' || !live().ownerExists();
+  if (!isContainerPortRequest(requestClass, () => posture ?? readGatePosture())) return false;
+  return facts.user?.credential === 'cookie';
 }
 
 /**

@@ -37,14 +37,14 @@ describe('GET /api/config', () => {
     ['the desk', undefined, false, false],
     ['the own tunnel', 'own-tunnel', true, false],
     ['managed access', 'managed', true, false],
-    ['Wi-Fi', 'wifi', true, true],
+    ['Wi-Fi', 'lan', true, true],
   ] as const)(
     'describes approval confirmation from %s with server-owned facts',
-    async (_name, via, needsStepUp, onWifi) => {
+    async (_name, via, needsStepUp, onNetwork) => {
       caller.arrivedVia = via;
       expect((await getConfig()).approvalAnswerContext).toEqual({
         answerNeedsStepUp: needsStepUp,
-        onWifi,
+        onNetwork,
       });
     }
   );
