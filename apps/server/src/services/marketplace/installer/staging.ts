@@ -18,6 +18,7 @@ import { fileUrlToPath } from '../package-fetcher.js';
 import type { ResolvedPackageSource } from '../package-resolver.js';
 import { skillFileProblems } from '../flows/install-skill-pack.js';
 import { assertShipsNoRuntimeState } from '../lib/content-hash.js';
+import { PathEscapeError } from '../lib/package-paths.js';
 import { discoverStagedExtensions } from '../lib/staged-extensions.js';
 import { sourceKeyOfFetchable } from '../lib/source-provenance.js';
 import { validatePackageSchedules } from '../lib/schedules/validate-package-schedules.js';
@@ -246,14 +247,23 @@ export function buildResolverInput(req: InstallRequest): string {
  * - `./plugins/code-reviewer` → `plugins/code-reviewer` (strip `./`)
  * - `code-reviewer` (bare name) + `pluginRoot: './plugins'` → `plugins/code-reviewer`
  *
+ * @throws {PathEscapeError} When the folder climbs out of the repo or is absolute.
  * @internal
  */
-function resolveRelativeSubpath(source: string, pluginRoot?: string): string {
+export function resolveRelativeSubpath(source: string, pluginRoot?: string): string {
+  let subpath: string;
   if (source.startsWith('./')) {
-    return source.slice(2);
+    subpath = source.slice(2);
+  } else {
+    const normalized = pluginRoot ? pluginRoot.replace(/^\.\//, '').replace(/\/+$/, '') : '';
+    subpath = normalized ? `${normalized}/${source}` : source;
   }
-  const normalized = pluginRoot ? pluginRoot.replace(/^\.\//, '').replace(/\/+$/, '') : '';
-  return normalized ? `${normalized}/${source}` : source;
+  // The folder must stay inside the marketplace repo: no climbing out with
+  // `..` and no absolute path (DOR-2642).
+  if (subpath.startsWith('/') || subpath.split(/[/\\]/).includes('..')) {
+    throw new PathEscapeError('the marketplace repo', subpath);
+  }
+  return subpath;
 }
 
 /**

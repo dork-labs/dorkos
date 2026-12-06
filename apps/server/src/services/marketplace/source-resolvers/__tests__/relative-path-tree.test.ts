@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { relativePathResolver } from '../relative-path.js';
 import { PathEscapeError } from '../../lib/package-paths.js';
+import { initBoundary } from '../../../../lib/boundary.js';
 
 let tmp: string;
 let root: string;
@@ -15,6 +16,8 @@ let root: string;
 beforeEach(async () => {
   tmp = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'relative-path-tree-')));
   root = path.join(tmp, 'mp');
+  // The folder is also read only inside the directory boundary (DOR-2138).
+  await initBoundary(tmp);
   await fs.mkdir(path.join(root, 'plugins', 'qa'), { recursive: true });
   await fs.mkdir(path.join(tmp, 'another-project'));
   await fs.symlink(path.join(tmp, 'another-project'), path.join(root, 'plugins', 'linked'));

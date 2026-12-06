@@ -9,7 +9,8 @@ import path from 'node:path';
 import { RELATIVE_PATH_SENTINEL_SHA } from '@dorkos/marketplace';
 import { relativePathResolver } from '../relative-path.js';
 import { PackageNotFoundError } from '../../errors.js';
-import { BoundaryError, initBoundary } from '../../../../lib/boundary.js';
+import { PathEscapeError } from '../../lib/package-paths.js';
+import { initBoundary } from '../../../../lib/boundary.js';
 import type { FetchPackageOptions } from '../../package-fetcher.js';
 
 const OPTS: FetchPackageOptions = {
@@ -59,7 +60,9 @@ describe('relativePathResolver', () => {
     await fs.mkdir(elsewhere);
     await fs.symlink(elsewhere, path.join(root, 'plugins', 'linked'));
 
-    await expect(resolve('plugins/linked')).rejects.toBeInstanceOf(BoundaryError);
+    // The marketplace-folder check (DOR-2642) refuses this link first; the
+    // boundary check behind it stays for a marketplace that is itself outside.
+    await expect(resolve('plugins/linked')).rejects.toBeInstanceOf(PathEscapeError);
   });
 
   it('accepts a link that stays inside, and serves the real folder it was checked as', async () => {

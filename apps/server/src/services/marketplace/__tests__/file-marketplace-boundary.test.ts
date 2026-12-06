@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { BoundaryError, initBoundary } from '../../../lib/boundary.js';
+import { PathEscapeError } from '../lib/package-paths.js';
 import { MarketplaceCache } from '../cache/marketplace-cache.js';
 import { MarketplaceSourceManager } from '../sources/marketplace-source-manager.js';
 import { buildInstallerForTests } from './installer-harness.js';
@@ -69,7 +70,8 @@ describe('a package from a file:// marketplace and the directory boundary', () =
 
     await expect(
       installer.preview({ name: 'valid-plugin', marketplace: 'near' })
-    ).rejects.toBeInstanceOf(BoundaryError);
+      // The marketplace-folder check (DOR-2642) refuses this link first.
+    ).rejects.toBeInstanceOf(PathEscapeError);
   });
 
   it('still previews from a source inside the boundary', async () => {

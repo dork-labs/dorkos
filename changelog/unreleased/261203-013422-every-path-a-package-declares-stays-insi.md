@@ -1,6 +1,7 @@
 ---
 covers:
   - 'fix(marketplace): every path a package declares stays inside the package (DOR-2642)'
+  - 'fix(marketplace): refuse a marketplace package folder that climbs out of its repo (DOR-2642)'
 ---
 
 ### Fixed
