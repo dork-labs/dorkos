@@ -12,7 +12,7 @@ import {
   sameDisclosedEffects,
 } from '../preview/disclosed-effects.js';
 import type { InstallRequest, InstallResult } from '../types.js';
-import { DisclosureChangedError } from './errors.js';
+import { DisclosureChangedError, InvalidPackageError } from './errors.js';
 import type { InstallDispatcher } from './install-dispatch.js';
 import type { InstallerDeps } from './marketplace-installer.js';
 import { assertInstallable, type PackageStager } from './staging.js';
@@ -49,6 +49,16 @@ export class InstallUpdater {
     // that one below (DOR-2195). A failed resolve or fetch now leaves the old
     // version in place, and nothing can land between the check and the install.
     const staged = await this.stager.stageAndValidate(resolved, req);
+
+    // The new version must still be the package being updated. Its manifest
+    // name picks the folder it installs into, so a source that ships a version
+    // named after another installed package would land in that package's place,
+    // and its approvals would move to code nobody approved.
+    if (staged.manifest.name !== resolved.packageName) {
+      throw new InvalidPackageError([
+        `This update of "${resolved.packageName}" is a package named "${staged.manifest.name}", so it was not installed. "${resolved.packageName}" is unchanged.`,
+      ]);
+    }
 
     // Every refusal that depends only on the new version's content runs here,
     // before the uninstall, so a version that can never install leaves the old

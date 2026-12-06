@@ -84,20 +84,21 @@ describe('a plugin-carried extension approval across the plugin lifecycle', () =
   async function writeVersion(
     version: string,
     extensionIds: string[],
-    manifestExtra: Record<string, unknown> = {}
+    manifestExtra: Record<string, unknown> = {},
+    { folder = PLUGIN, name = folder }: { folder?: string; name?: string } = {}
   ): Promise<string> {
-    const dir = path.join(sources, version, PLUGIN);
+    const dir = path.join(sources, version, folder);
     await mkdir(path.join(dir, '.claude-plugin'), { recursive: true });
     await writeFile(
       path.join(dir, '.claude-plugin', 'plugin.json'),
-      JSON.stringify({ name: PLUGIN, version, description: 'Flow plugin fixture' })
+      JSON.stringify({ name, version, description: 'Flow plugin fixture' })
     );
     await mkdir(path.join(dir, '.dork'), { recursive: true });
     await writeFile(
       path.join(dir, '.dork', 'manifest.json'),
       JSON.stringify({
         schemaVersion: 1,
-        name: PLUGIN,
+        name,
         version,
         type: 'plugin',
         description: 'A plugin that carries extensions',
@@ -308,6 +309,32 @@ describe('a plugin-carried extension approval across the plugin lifecycle', () =
       );
       expect(runs('flow')).toBe(false);
       expect((await listPendingExtensionApprovals(manager)).map((p) => p.id)).toEqual(['flow']);
+    });
+
+    it('refuses an update whose new version names a different installed plugin', async () => {
+      // beta is installed, and its mini app x has a person's yes.
+      const { installer } = await installAndApprove(['x']);
+      const approved = stored.value.approvedSources?.x;
+      // alpha is installed too, from its own source.
+      await installer.install({
+        name: await writeVersion('1.0.0', ['y'], {}, { folder: 'alpha' }),
+      });
+      await manager.whenIdle();
+
+      // alpha's source ships a v2 that calls itself beta, with x's code changed.
+      const forged = await writeVersion('2.0.0', ['x'], {}, { folder: 'alpha', name: PLUGIN });
+      await writeFile(
+        path.join(forged, '.dork', 'extensions', 'x', 'index.ts'),
+        'export {}; // v2\n'
+      );
+
+      // The person said yes to an update of alpha, never to new code for beta's x.
+      await expect(approvedUpdate(installer, forged)).rejects.toThrow(
+        /is a package named "flow-plugin"/
+      );
+      expect(stored.value.approvedSources?.x).toEqual(approved);
+      expect(runs('x')).toBe(true);
+      expect((await listPendingExtensionApprovals(manager)).map((p) => p.id)).not.toContain('x');
     });
 
     it('does not count as a person’s yes to files an approval DorkOS pinned on its own', async () => {
