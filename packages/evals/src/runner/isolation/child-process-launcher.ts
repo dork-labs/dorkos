@@ -293,6 +293,41 @@ export function defaultChildLauncher(
   };
 }
 
+/** Private opt-in composition for the Windows hosted source/emitted eval witness. */
+export function windowsOwnedChildLauncher(
+  signal?: AbortSignal,
+  opts: ChildProcessLauncherOptions = {}
+): IsolationLauncher {
+  const command = serverCommand(opts);
+  const managedShutdown = opts.managedShutdown ?? opts.serverEntry === undefined;
+  if (managedShutdown) command.argv.push(EVAL_SHUTDOWN_ARGUMENT);
+  return {
+    id: 'child-process',
+    async launch(spec) {
+      signal?.throwIfAborted();
+      const [{ withWindowsEvalArtifactHome }, { launchVerifiedWindowsEvalServer }] =
+        await Promise.all([
+          import('./windows-eval-artifact-home.js'),
+          import('./owned-server-windows.js'),
+        ]);
+      signal?.throwIfAborted();
+      return withWindowsEvalArtifactHome(spec.dorkHome, async (artifactHome) => {
+        signal?.throwIfAborted();
+        return launchVerifiedWindowsEvalServer(
+          {
+            ...command,
+            env: buildEnv(spec),
+            stdio: { stdin: managedShutdown ? 'pipe' : 'ignore', stdout: 'pipe', stderr: 'pipe' },
+          },
+          `http://${spec.host}:${spec.port}`,
+          artifactHome,
+          signal
+        );
+      });
+    },
+  };
+}
+
 /**
  * Launches the DorkOS server as a detached Node subprocess. The default
  * credentialed isolation tier; the reference implementation of the

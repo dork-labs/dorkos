@@ -1,5 +1,5 @@
 import type { Buffer } from 'node:buffer';
-import type { Readable } from 'node:stream';
+import type { Readable, Writable } from 'node:stream';
 
 interface Attempt {
   scopeId: string;
@@ -32,7 +32,7 @@ export function launchWindowsGuardianFromPort(options: {
     argv: readonly string[];
     cwd: string;
     env: Readonly<NodeJS.ProcessEnv>;
-    stdio: { stdin: 'ignore'; stdout: 'pipe'; stderr: 'pipe' };
+    stdio: { stdin: 'ignore' | 'pipe'; stdout: 'pipe'; stderr: 'pipe' };
     deadline: number;
   };
   binding: Attempt & { mainCapability: Buffer; scopeCapability: Buffer };
@@ -40,6 +40,7 @@ export function launchWindowsGuardianFromPort(options: {
   ready: Promise<boolean>;
   spawned: Promise<{ pid: number; executable: string } | undefined>;
   terminal: Promise<Terminal>;
+  stdin: Writable | null;
   stdout: Readable | null;
   stderr: Readable | null;
   stop(waitMs?: number): Promise<Terminal>;
