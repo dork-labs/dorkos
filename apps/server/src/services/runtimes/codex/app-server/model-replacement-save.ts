@@ -1,4 +1,6 @@
 import type { SessionSettingsPort } from '@dorkos/shared/agent-runtime';
+import type { CodexSessionRegistry } from '../session-registry.js';
+import { CODEX_MODEL_CHANGED } from './launch-model.js';
 import type { CodexTurnRequest } from '../transport/codex-transport.js';
 
 /** Keep the turn's verified fallback local when a newer durable choice owns the next turn. */
@@ -43,4 +45,41 @@ export function prepareModelReplacement(
       },
     };
   }
+}
+
+/** Keep a credits suggestion tied to the saved choice through the catalog, notice and prompt. */
+export function prepareCreditsReplacement(
+  registry: CodexSessionRegistry,
+  port: SessionSettingsPort | undefined,
+  sessionId: string,
+  selected: string | undefined,
+  temporary: boolean
+) {
+  const snapshot = temporary ? undefined : port?.captureCodexModel?.(sessionId);
+  let durable = snapshot?.model;
+  let expected = selected;
+  function current() {
+    if (temporary) return true;
+    const tracked = registry.get(sessionId);
+    return (
+      !!tracked &&
+      tracked.model === expected &&
+      (durable == null || durable === expected) &&
+      port?.captureCodexModel?.(sessionId)?.model === durable
+    );
+  }
+
+  return {
+    current,
+    async remember(replacement: string) {
+      if (temporary) return;
+      if (snapshot) {
+        if (!snapshot.replaceIfCurrent(replacement)) throw new Error(CODEX_MODEL_CHANGED.message);
+        durable = replacement;
+      } else if (port?.captureCodexModel) return; // Never create or rebind someone else's row.
+      expected = replacement;
+      registry.register(sessionId, { model: replacement });
+      if (!snapshot) await port?.saveSessionSettings(sessionId, { model: replacement });
+    },
+  };
 }

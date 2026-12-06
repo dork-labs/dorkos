@@ -84,18 +84,18 @@ import {
   resolveCodexBinaryPath,
 } from './check-dependencies.js';
 import { codexAppServerPool } from './app-server/process-pool.js';
-import { prepareModelReplacement } from './app-server/model-replacement-save.js';
+import {
+  prepareCreditsReplacement,
+  prepareModelReplacement,
+} from './app-server/model-replacement-save.js';
 import { PINNED_CODEX_APP_SERVER_VERSION } from './app-server/protocol/methods.js';
 import { createCodexEventContext } from './event-mapper.js';
 import { readCodexTurnContextUsage, readCodexTurnReading } from './turn-context-usage.js';
 import { ensureCreditsCodexHome, threadRunsOnCredits } from './credits-launch.js';
 import { creditsCodexHome } from './codex-home.js';
+import { CODEX_MODEL_CHANGED } from './app-server/launch-model.js';
+import { catalogNameFor, decideCreditsLaunchModel } from '../../core/cloud/credits-models.js';
 import { resolveCreditsLaunch } from '../../core/cloud/credits-inference.js';
-import {
-  catalogNameFor,
-  decideCreditsLaunchModel,
-  type CreditsModelDecision,
-} from '../../core/cloud/credits-models.js';
 import {
   asCreditsStopped,
   creditsRefusalEvent,
@@ -499,6 +499,33 @@ export class CodexRuntime implements AgentRuntime {
     return resolveCreditsLaunch(this.getCapabilities(), 'Codex');
   }
 
+  /** Both prompts and summaries must still own the saved choice after yielding a notice. */
+  private async *chooseCreditsModel(sessionId: string, selected?: string, opts?: MessageOpts) {
+    const { current, remember } = prepareCreditsReplacement(
+      this.registry,
+      this.settingsPort,
+      sessionId,
+      selected,
+      opts?.model !== undefined
+    );
+    const { model, swap } = await decideCreditsLaunchModel({
+      capabilities: this.getCapabilities(),
+      runtimeLabel: 'Codex',
+      sessionId,
+      model: selected,
+      nameOf: async () => (selected === undefined ? undefined : catalogNameFor(this, selected)),
+      remember,
+    });
+    if (swap?.notice && current()) yield swap.notice;
+    if (!current()) {
+      yield { type: 'error', data: CODEX_MODEL_CHANGED } satisfies StreamEvent;
+      yield { type: 'done', data: { sessionId } } satisfies StreamEvent;
+      return;
+    }
+    if (swap) await swap.commit();
+    return { model, current };
+  }
+
   /** Install the internal connector tool boundary after its listener starts. */
   setConnectorRuntimeTools(tools: ConnectorRuntimeTools): void {
     this.connectorRuntimeTools = tools;
@@ -791,7 +818,7 @@ export class CodexRuntime implements AgentRuntime {
     // when that is Codex's recorded default. A credits turn with no live token
     // is REFUSED here, and nothing is spawned.
     let credits: CreditsLaunch | null;
-    let creditsSwap: CreditsModelDecision['swap'];
+    let creditsModelCurrent: (() => boolean) | undefined;
     try {
       credits = await this.creditsLaunchFor(boundThreadId);
       // **Which model a credits turn runs** (DOR-2636), the same decision every
@@ -800,19 +827,10 @@ export class CodexRuntime implements AgentRuntime {
       // service's suggestion instead, and a list naming none refuses the turn.
       // While the service says nothing, the session's model stands.
       if (credits) {
-        const decided = await decideCreditsLaunchModel({
-          capabilities: this.getCapabilities(),
-          runtimeLabel: 'Codex',
-          sessionId,
-          model: settings.model,
-          nameOf: async () =>
-            settings.model === undefined ? undefined : catalogNameFor(this, settings.model),
-          remember: async (model) => {
-            await this.updateSession(sessionId, { model });
-          },
-        });
+        const decided = yield* this.chooseCreditsModel(sessionId, settings.model, opts);
+        if (!decided) return;
         if (decided.model !== undefined) settings = { ...settings, model: decided.model };
-        creditsSwap = decided.swap;
+        creditsModelCurrent = decided.current;
       }
     } catch (err) {
       const refusal = creditsRefusalEvent(err);
@@ -820,11 +838,6 @@ export class CodexRuntime implements AgentRuntime {
       yield refusal;
       return;
     }
-    // Said before anything is spawned, and saved only once it has been said: a
-    // swap's notice and its save are one step (`CreditsModelDecision.swap`).
-    if (creditsSwap?.notice) yield creditsSwap.notice;
-    await creditsSwap?.commit();
-
     const replacement = credits
       ? {}
       : prepareModelReplacement(
@@ -993,6 +1006,7 @@ export class CodexRuntime implements AgentRuntime {
         // The chat's "lost its DorkOS tools" / "back" notice (DOR-4393).
         onDorkosToolsListing: (listed) => this.registry.noteDorkosTools(sessionId, listed),
         ...replacement,
+        creditsModelCurrent,
         // Persisted the moment the transport learns the id — before the
         // terminal done — so even an interrupted or crashed first turn stays
         // resumable. The cwd is persisted with it so a post-restart resume runs
@@ -1108,7 +1122,6 @@ export class CodexRuntime implements AgentRuntime {
     }
     const cwd = opts?.cwd ?? this.registry.get(sessionId)?.cwd ?? binding?.cwd ?? this.defaultCwd;
     let credits: CreditsLaunch | null;
-    let creditsSwap: CreditsModelDecision['swap'];
     try {
       credits = await this.creditsLaunchFor(boundThreadId);
       // The same model decision a credits turn makes (DOR-2636): a list that
@@ -1116,21 +1129,7 @@ export class CodexRuntime implements AgentRuntime {
       // is said and saved here, but takes effect from the next turn:
       // `thread/compact/start` takes no model, so the summary runs on the
       // model the thread already has.
-      if (credits) {
-        creditsSwap = (
-          await decideCreditsLaunchModel({
-            capabilities: this.getCapabilities(),
-            runtimeLabel: 'Codex',
-            sessionId,
-            model: settings.model,
-            nameOf: async () =>
-              settings.model === undefined ? undefined : catalogNameFor(this, settings.model),
-            remember: async (model) => {
-              await this.updateSession(sessionId, { model });
-            },
-          })
-        ).swap;
-      }
+      if (credits && !(yield* this.chooseCreditsModel(sessionId, settings.model, opts))) return;
     } catch (err) {
       const refusal = creditsRefusalEvent(err);
       if (!refusal) throw err;
@@ -1138,8 +1137,6 @@ export class CodexRuntime implements AgentRuntime {
       yield { type: 'done', data: { sessionId } };
       return;
     }
-    if (creditsSwap?.notice) yield creditsSwap.notice;
-    await creditsSwap?.commit();
     const controller = new AbortController();
     this.activeTurns.get(sessionId)?.toolTurn?.close();
     this.activeTurns.set(sessionId, controller);
