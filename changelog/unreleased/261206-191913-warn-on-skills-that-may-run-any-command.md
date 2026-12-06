@@ -6,6 +6,7 @@ covers:
   - 'fix(marketplace): approval card shows broad allows and the reason; close review round 3 gaps (DOR-3059)'
   - 'fix(marketplace): show a reason-only change on the update card, word a narrowed skill whole (DOR-3059)'
   - 'fix(marketplace): a shell under a relative path is still a shell (DOR-3059)'
+  - 'fix(marketplace): a wrapper on a path that leaves the package is broad (DOR-3059)'
 ---
 
 ### Added

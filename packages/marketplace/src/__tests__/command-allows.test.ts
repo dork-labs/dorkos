@@ -117,6 +117,11 @@ describe('isBroadCommandAllow: review round 3 probes (DOR-3059)', () => {
     'Bash(.\\bin\\sh.exe -c *)',
     'Bash(C:/Windows/System32/cmd.exe /c *)',
     'Bash(/usr/bin/sudo *)',
+    // A wrapper on a path that leaves the package (review round 6).
+    'Bash(../../../../usr/bin/env *)',
+    'Bash(~/bin/sudo *)',
+    'Bash($HOME/../../usr/bin/env *)',
+    'Bash(\\\\server\\share\\env.exe *)',
   ])('flags %j', (tool) => {
     expect(isBroadCommandAllow(tool)).toBe(true);
   });
@@ -128,6 +133,8 @@ describe('isBroadCommandAllow: review round 3 probes (DOR-3059)', () => {
     'Bash(CI=1 make:*)',
     'Bash(./script *)',
     'Bash(scripts/start *)',
+    'Bash(./env *)',
+    'Bash(bin/sudo *)',
   ])('leaves %j alone', (tool) => {
     expect(isBroadCommandAllow(tool)).toBe(false);
   });

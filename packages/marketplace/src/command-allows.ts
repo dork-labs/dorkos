@@ -145,17 +145,21 @@ function wildcardRunsAnything(specifier: string): boolean {
   const word = all[i];
   if (word === undefined) return true;
   if (word.includes('*')) return true;
-  const raw = unquoted(word).replace(/^\\/, '');
+  const written = unquoted(word);
+  const raw = written.replace(/^\\(?!\\)/, '');
   // A shell or interpreter is one wherever it lives (`bin/sh`, `/usr/bin/env`),
   // so its name is read past any directory. A wrapper's name is matched only
-  // bare or under an absolute directory: `./script` or `scripts/start` is the
-  // package's own program, not `script` or `start`.
+  // bare or on a path that leaves the package (absolute, `~`, `$HOME`, `..`):
+  // `./script` or `scripts/start` is the package's own program, not `script`
+  // or `start`.
   const program = raw
     .slice(Math.max(raw.lastIndexOf('/'), raw.lastIndexOf('\\')) + 1)
     .toLowerCase()
     .replace(/\.exe$/, '');
   const bareOrAbsolute =
-    !/[/\\]/.test(raw) || raw.startsWith('/') || /^(?:[A-Za-z]:[/\\]|\\\\)/.test(raw);
+    !/[/\\]/.test(raw) ||
+    /^(?:\/|~|\$|[A-Za-z]:[/\\]|\\\\)/.test(written) ||
+    /(?:^|[/\\])\.\.(?:[/\\]|$)/.test(raw);
   const rest = all.slice(i + 1);
   if (bareOrAbsolute && RUNS_NEXT.has(program)) {
     // `command -v` only looks a program up.
