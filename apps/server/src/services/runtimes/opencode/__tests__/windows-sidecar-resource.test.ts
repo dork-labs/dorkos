@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module';
+import { windowsHostOwnerResolver } from '@dorkos/server/windows-owner';
 import { createHash } from 'node:crypto';
 import {
   mkdir,
@@ -70,6 +72,21 @@ async function layout(architecture: 'x64' | 'arm64', desktop = false) {
 }
 
 describe('packaged Windows OpenCode owner', () => {
+  it('exposes the same server-owned lazy entry without creating a missing data home', async () => {
+    const entry = createRequire(import.meta.url).resolve('@dorkos/server/windows-owner');
+    expect(entry.replaceAll('\\', '/')).toMatch(
+      /apps\/server\/src\/startup\/runtimes\/opencode-sidecar\.ts$/
+    );
+    const missing = join(root, 'missing-owned-home');
+    const resolve = windowsHostOwnerResolver(missing);
+    if (process.arch === 'x64' || process.arch === 'arm64') {
+      expect(resolve).toBeTypeOf('function');
+      await expect(readFile(missing)).rejects.toMatchObject({ code: 'ENOENT' });
+      await expect(resolve!()).rejects.toMatchObject({ code: 'ENOENT' });
+    } else expect(resolve).toBeUndefined();
+    await expect(readFile(missing)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
   it('selects the matching startup pin and keeps a missing build unavailable', async () => {
     const { image, selection } = await layout('arm64');
     const { moduleUrl, manifestSha256 } = selection;
