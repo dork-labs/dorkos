@@ -104,6 +104,8 @@ export interface InstallerTestOptions {
    * and `extensionDisable` spies are then not wired to anything.
    */
   extensionManager?: HarnessExtensionManager;
+  /** The running DorkOS version `minDorkosVersion` is checked against; unset skips it. */
+  dorkosVersion?: string;
   /** The extension side of an approved update's carry (DOR-4987); none by default. */
   updateApprovals?: UpdateApprovalsPort;
 }
@@ -227,6 +229,7 @@ export function buildInstallerForTests(
     shapeFlow,
     uninstallFlow,
     logger,
+    ...(options.dorkosVersion !== undefined && { dorkosVersion: options.dorkosVersion }),
   });
 
   return {

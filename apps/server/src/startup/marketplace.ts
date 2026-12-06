@@ -70,6 +70,7 @@ import {
 import { createMeshAgentRegistry } from '../services/marketplace/flows/mesh-agent-registry.js';
 import { UpdateFlow } from '../services/marketplace/flows/update.js';
 import { MarketplaceInstaller } from '../services/marketplace/installer/marketplace-installer.js';
+import { runningDorkosVersion } from '../services/marketplace/lib/dorkos-compat.js';
 import { runAutoProjection } from '../services/harness/auto-project.js';
 import { createComputerAsks } from '../services/core/approvals/computer-asks/index.js';
 import { globalConsentRecorder } from '../services/marketplace/consent/global-plugin-consent.js';
@@ -292,6 +293,8 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
         reapplyShape: (name) => applyShape(name, shapeApplyDeps),
       },
       logger,
+      // What `minDorkosVersion` is checked against; a dev build checks nothing.
+      dorkosVersion: runningDorkosVersion(),
     });
 
     // UpdateFlow takes an `InstallerLike` — passing the concrete installer

@@ -91,7 +91,7 @@ export class InstallDispatcher {
       // Refusals that depend only on the package's content: a schedule that
       // could never run, an unparseable SKILL.md. Checked before any flow
       // touches disk, so the answer is one clear sentence (see the helper).
-      await assertInstallable(staged);
+      await assertInstallable(staged, this.deps.dorkosVersion);
 
       const preview = await this.deps.previewBuilder.build(staged.packagePath, staged.manifest, {
         projectPath: req.projectPath,
