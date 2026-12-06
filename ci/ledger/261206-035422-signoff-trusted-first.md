@@ -1,6 +1,6 @@
 ---
 id: 261206-035422
-title: A signed Security marker is found however many comments repeat its first line
+title: Security's sign-offs are found however many comments repeat a marker, and cover release-branch picks
 kind: hygiene
 status: proposed
 actor: agent
@@ -21,6 +21,14 @@ COLLABORATOR associations first, then the rest, newest first within each group, 
 CHECKED and RELEASE-OK all read through it, and both scripts fetch each comment's
 `author_association`. The signature is still the only proof; who posted a marker never makes it
 valid.
+
+Second part, Security's requirement of Dec 6: a release branch may carry clean cherry-picks of main
+commits merged after P, which rule 4's range (previous release, P] did not cover. Release Publish's
+`gate` now passes the proven tip to `scripts/release-gate.sh facts`. Each commit in P..tip that is
+not the release commit must carry exactly one `(cherry picked from commit <sha>)` line, and its
+source, the squash on main of a PR merged into main, gets rule 4's checks: reviewed at its merged
+head, and CHECKED for the source squash when it carried conditions. A RELEASE-OK covers picks only
+because it names that exact P. The cut passes no tip and is unchanged.
 
 Nothing measurable should move: hygiene. Revert if a release or PR is refused because a valid
 marker fell outside the budget, or if the extra tries push the pr-gates or release-gate step's time

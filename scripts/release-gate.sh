@@ -2,7 +2,7 @@
 # release-gate.sh — may release vX.Y.Z, cut from main commit P, go to npm now?
 #
 #   scripts/release-gate.sh decide <facts.json>
-#   scripts/release-gate.sh facts <version> <P-sha>
+#   scripts/release-gate.sh facts <version> <P-sha> [<release-branch-tip>]
 #
 # DOR-5123 (daily release, design §5 `gate`). The decision the Release Publish
 # workflow's `gate` job makes right before npm, with nobody clicking approve.
@@ -42,14 +42,23 @@
 #             ...
 #             -----END SSH SIGNATURE-----
 #             -->
+#      With a release-branch tip (Release Publish's `gate`, once the branch has
+#      commits; the cut has none and omits it), every commit in P..tip is read
+#      too. The release commit (no trailer, subject `chore(release): vX.Y.Z`)
+#      is skipped. Every other commit must carry exactly one
+#      `(cherry picked from commit <sha>)` line, read as proof.ts's
+#      checkReleaseCherryPicks reads it, and its source is checked like a
+#      merge in the range: the merged PR into main whose squash is that source,
+#      a. at its merged head, b. CHECKED for that source sha. A commit with no
+#      such line (and not the release commit) or with more than one refuses.
 #      Security's signed RELEASE-OK for exactly this version and P stands in
-#      for a and b (namespace dorkos-security-release-ok, signed text
+#      for a and b, picks included (namespace dorkos-security-release-ok, signed text
 #      `dorkos-security-release-ok v1 repo=<owner/name> version=X.Y.Z p=<P>`),
 #      as a comment on one of the 10 newest issues labelled release-ok, open or
 #      closed. `decide` says on stderr when it was used, and facts.security
 #      records which issue and comment. Every signature verifies against main's
 #      ci/security/allowed_signers, read at the head it compared, as
-#      security@dorkos (ci/security/signoff.sh). A range longer than
+#      security@dorkos (ci/security/signoff.sh). A range plus picks longer than
 #      MAX_SECURITY_MERGES (150) is refused unread: RELEASE-OK covers it.
 #
 # What it does NOT re-check, because proof.ts (job `prove`) and release-cli.ts
@@ -64,7 +73,9 @@
 #   fullRuns{workflows[], events[], runs[]}, required[], checkRuns[], suites[],
 #   requiredWorkflows{<name>: {repo, ruleset}}, queueRuns[{id, suite, workflow_id}],
 #   security{previous, base, releaseOk{issue, comment}, tooMany, merges[{sha, pr,
-#   head, backmerge, verdict, review, reviewWhy, conditions, checked, checkedWhy}]}}
+#   head, backmerge, verdict, review, reviewWhy, conditions, checked, checkedWhy}],
+#   tip, picks[{pick, source, trailer, ...a merge's fields for the source}]}}
+#   (tip and picks are null when no tip was given.)
 # `facts` builds it from read-only GitHub reads (GH overrides the binary; REPO
 # defaults to $GITHUB_REPOSITORY, then dork-labs/dorkos). A read that fails is
 # listed in `unreadable`, and `decide` refuses on it. It needs
@@ -144,8 +155,13 @@ decide() {
         | {c: $c, runs: (.runs | latest), other: (.other | latest)}] as $req
     # 4: Security read every merge in the range (facts.security)
     | ($f.security // null) as $s
-    | def prs: map("#\(.pr)") | if length > 10 then .[:10] + ["and \(length - 10) more"] else . end | join(", ");
-      [($s.merges // [])[] | select(.backmerge != true)] as $m
+    | def prs: map("#\(.pr)" + if .pick then " (picked as \(.pick[0:12]))" else "" end)
+        | if length > 10 then .[:10] + ["and \(length - 10) more"] else . end | join(", ");
+      # Picks on the release branch after P (null at the cut: no tip).
+      ($s.picks // []) as $pk
+    | ($pk | map(select(.source == null))) as $nosource
+    | ([($s.merges // [])[] | select(.backmerge != true)]
+       + [$pk[] | select(.source != null and .backmerge != true)]) as $m
     | ($m | map(select((.pr // 0) <= 0))) as $nopr
     | ($m | map(select((.pr // 0) > 0 and .verdict != "pass" and .review != "pass"))) as $unreviewed
     | ($m | map(select((.pr // 0) > 0 and .conditions != false and .checked != "pass"))) as $unchecked
@@ -188,8 +204,15 @@ decide() {
       elif ($s.tooMany // 0) > 0 then
         refuse("the range since v\($s.previous) holds \($s.tooMany) merges, more than the gate reads; a Security RELEASE-OK for v\($f.version) at P \($p[0:12]) covers it")
       elif ($s.merges | type) != "array" then refuse("unreadable: Security release checks")
+      elif ($s.tip != null and ($s.picks | type) != "array") then refuse("unreadable: Security release checks")
+      elif ($nosource | length) > 0 then
+        refuse("release-branch commit \($nosource[0].pick[0:12]) after P is neither the release commit nor a cherry-pick with exactly one (cherry picked from commit <sha>) line, so the Security review of it cannot be checked; a Security RELEASE-OK for v\($f.version) at P \($p[0:12]) overrides")
       elif ($nopr | length) > 0 then
-        refuse("main commit \($nopr[0].sha[0:12]) since v\($s.previous) has no merged pull request, so the Security review of it cannot be checked")
+        if $nopr[0].pick then
+          refuse("cherry-pick \($nopr[0].pick[0:12]) names source \($nopr[0].source[0:12]), which is no merged pull request'"'"'s squash on main, so the Security review of it cannot be checked; a Security RELEASE-OK for v\($f.version) at P \($p[0:12]) overrides")
+        else
+          refuse("main commit \($nopr[0].sha[0:12]) since v\($s.previous) has no merged pull request, so the Security review of it cannot be checked")
+        end
       elif ($unreviewed | length) > 0 then
         refuse("Security has not reviewed \($unreviewed | prs) at the merged head (no passing security-verdict and no verified signed review); a Security RELEASE-OK for v\($f.version) at P \($p[0:12]) overrides")
       elif ($unchecked | length) > 0 then
@@ -218,11 +241,78 @@ paged() {
   return 1
 }
 
-# security_facts <version> <P> <main head sha> <workdir>: rule 4's facts, as
-# SEC (JSON). A failed read is named through `mark` and leaves SEC null.
+# merge_facts <squash sha> <(#N) from its subject, or empty> <workdir> <any|main>:
+# prints one merge's rule-4 facts (a line of JSON) for the merged PR whose
+# squash on main is <squash sha>. A failed read is named through `mark`, exit 1.
+merge_facts() {
+  local sha=$1 n=$2 w=$3 into=$4 raw mpr mhead verdict conditions review reviewWhy checked checkedWhy
+  # The merged PR whose squash this is; by its subject's (#N) only when GitHub
+  # names no PR with this merge commit. A pick's source must be a squash into
+  # main itself (base main, no subject fallback).
+  if ! raw=$("$GH" api --hostname github.com "repos/$REPO/commits/$sha/pulls" \
+    --jq '[.[] | select(.merged_at != null) | {number, merge: .merge_commit_sha, base: (.base.ref // ""), head: .head.sha, ref: .head.ref, headRepo: (.head.repo.full_name // ""), author: .user.login, authorType: .user.type}]') ||
+    ! raw=$(jq -c --arg sha "$sha" --arg n "$n" --arg into "$into" '
+      map(select($into == "any" or .base == $into))
+      | (map(select(.merge == $sha)) + map(select($n != "" and (.number | tostring) == $n))) | first // {number: 0}' <<<"$raw" 2>/dev/null); then
+    mark "Security: the pull request for ${sha:0:12}"
+    return 1
+  fi
+  mpr=$(jq -r .number <<<"$raw")
+  if ! [[ "$mpr" =~ ^[1-9][0-9]*$ ]]; then
+    jq -c --arg sha "$sha" -n '{sha: $sha, pr: 0}'
+    return 0
+  fi
+  # The merge-tail app's back-merge (release-window.yml proved it at merge).
+  if jq -e --arg app "$MERGE_TAIL_APP" --arg repo "$REPO" --arg re "$BACKMERGE_REF_RE" \
+    '.author == $app and .authorType == "Bot" and .headRepo == $repo and (.ref // "" | test($re))' \
+    <<<"$raw" >/dev/null 2>&1; then
+    jq -c --arg sha "$sha" --argjson pr "$mpr" -n '{sha: $sha, pr: $pr, backmerge: true}'
+    return 0
+  fi
+  mhead=$(jq -r .head <<<"$raw")
+  [[ "$mhead" =~ ^[0-9a-f]{40}$ ]] || { mark "Security: #$mpr head"; return 1; }
+  # Every status ever posted on the merged head and on the squash (the list,
+  # not the combined status, so an older entry still counts).
+  if ! "$GH" api --hostname github.com --paginate "repos/$REPO/commits/$mhead/statuses?per_page=100" \
+    --jq '.[] | tojson' >"$w/head-statuses" ||
+    ! "$GH" api --hostname github.com --paginate "repos/$REPO/commits/$sha/statuses?per_page=100" \
+      --jq '.[] | tojson' >"$w/squash-statuses" ||
+    ! jq -s . "$w/head-statuses" >"$w/head-statuses.json" 2>/dev/null ||
+    ! conditions=$(cat "$w/head-statuses" "$w/squash-statuses" | jq -s 'any(.[]; .context? == "security-conditions")' 2>/dev/null); then
+    mark "Security: #$mpr statuses"
+    return 1
+  fi
+  verdict=$(security_verdict "$w/head-statuses.json")
+  review=none reviewWhy='' checked=null checkedWhy=''
+  if [ "$verdict" != pass ] || [ "$conditions" = true ]; then
+    if ! "$GH" api --hostname github.com --paginate "repos/$REPO/issues/$mpr/comments?per_page=100" \
+      --jq '.[] | {id, created_at, author_association, body} | tojson' >"$w/comments"; then
+      mark "Security: #$mpr comments"
+      return 1
+    fi
+    if [ "$verdict" != pass ]; then
+      reviewWhy=$(signed_comment "$w/comments" "dorkos-security-review v1 repo=$REPO pr=$mpr head=$mhead verdict=pass" \
+        dorkos-security-review "$w/allowed_signers" "$w")
+      case $? in 0) review=pass ;; 1) ;; *) mark "Security: #$mpr comments"; return 1 ;; esac
+    fi
+    if [ "$conditions" = true ]; then
+      checkedWhy=$(signed_comment "$w/comments" "dorkos-security-checked v1 repo=$REPO pr=$mpr sha=$sha" \
+        dorkos-security-checked "$w/allowed_signers" "$w")
+      case $? in 0) checked='"pass"' ;; 1) checked='"none"' ;; *) mark "Security: #$mpr comments"; return 1 ;; esac
+    fi
+  fi
+  jq -c -n --arg sha "$sha" --argjson pr "$mpr" --arg head "$mhead" --arg verdict "$verdict" \
+    --arg review "$review" --arg reviewWhy "$reviewWhy" --argjson conditions "$conditions" \
+    --argjson checked "$checked" --arg checkedWhy "$checkedWhy" \
+    '{sha: $sha, pr: $pr, head: $head, backmerge: false, verdict: $verdict, review: $review,
+      reviewWhy: $reviewWhy, conditions: $conditions, checked: $checked, checkedWhy: $checkedWhy}'
+}
+
+# security_facts <version> <P> <main head sha> <workdir> [<tip>]: rule 4's
+# facts, as SEC (JSON). A failed read is named through `mark` and leaves SEC null.
 security_facts() {
-  local version=$1 p=$2 hsha=$3 w=$4 raw n issue why rc prev base type sha merges line
-  local mpr mhead verdict conditions review reviewWhy checked checkedWhy list
+  local version=$1 p=$2 hsha=$3 w=$4 tip=${5:-} raw n issue why rc prev base type sha merges line
+  local picks src list
   SEC=null
   # Main's signers, at the head it compared, never a checkout's.
   if ! "$GH" api --hostname github.com "repos/$REPO/contents/ci/security/allowed_signers?ref=$hsha" \
@@ -289,85 +379,67 @@ security_facts() {
     mark 'Security: merges since the previous release'
     return
   fi
-  n=$(jq length <<<"$merges")
+  # The release branch after P: each commit a pick (its one source on main) or
+  # the release commit, which is skipped. Anything else has no source.
+  picks='[]'
+  if [ -n "$tip" ]; then
+    if ! raw=$("$GH" api --hostname github.com --paginate "repos/$REPO/compare/$p...$tip?per_page=100" \
+      --jq '{status, ahead_by, behind_by, commits: [.commits[] | {sha, message: .commit.message}]}') ||
+      ! picks=$(jq -cs --arg version "$version" '(map(.commits) | add // []) as $c
+        | if length == 0 or (.[0].status as $st | ["ahead", "identical"] | index($st)) == null or .[0].behind_by != 0
+             or ($c | length) != .[0].ahead_by or any($c[]; .sha | test("^[0-9a-f]{40}$") | not)
+          then error("short") else
+          [$c[] | (.message | split("\n") | map(sub("^\\s+"; "") | sub("\\s+$"; ""))) as $l
+            | [$l[] | capture("^\\(cherry picked from commit (?<s>[a-f0-9]{40})\\)$").s] as $src
+            | if ($src | length) == 1 then {pick: .sha, source: $src[0], trailer: "one"}
+              elif ($src | length) == 0 and $l[0] == "chore(release): v\($version)" then empty
+              else {pick: .sha, source: null, trailer: (if ($src | length) == 0 then "none" else "many" end)} end] end' \
+        <<<"$raw" 2>/dev/null); then
+      mark 'Security: the release branch after P'
+      return
+    fi
+  fi
+  n=$(( $(jq length <<<"$merges") + $(jq length <<<"$picks") ))
   if [ "$n" -gt "$MAX_SECURITY_MERGES" ]; then
-    SEC=$(jq -cn --arg prev "$prev" --arg base "$base" --argjson n "$n" \
-      '{previous: $prev, base: $base, releaseOk: null, tooMany: $n, merges: null}')
+    SEC=$(jq -cn --arg prev "$prev" --arg base "$base" --argjson n "$n" --arg tip "$tip" \
+      '{previous: $prev, base: $base, releaseOk: null, tooMany: $n, merges: null,
+        tip: (if $tip == "" then null else $tip end), picks: null}')
     return
   fi
 
   list=$w/merges.jsonl
   : >"$list"
   while IFS= read -r line; do
-    sha=$(jq -r .sha <<<"$line")
-    # The merged PR whose squash this is; by its subject's (#N) only when GitHub
-    # names no PR with this merge commit.
-    if ! raw=$("$GH" api --hostname github.com "repos/$REPO/commits/$sha/pulls" \
-      --jq '[.[] | select(.merged_at != null) | {number, merge: .merge_commit_sha, head: .head.sha, ref: .head.ref, headRepo: (.head.repo.full_name // ""), author: .user.login, authorType: .user.type}]') ||
-      ! raw=$(jq -c --arg sha "$sha" --arg n "$(jq -r '.subject | capture("\\(#(?<n>[0-9]+)\\)$").n // ""' <<<"$line")" '
-        (map(select(.merge == $sha)) + map(select($n != "" and (.number | tostring) == $n))) | first // {number: 0}' <<<"$raw" 2>/dev/null); then
-      mark "Security: the pull request for ${sha:0:12}"
-      return
-    fi
-    mpr=$(jq -r .number <<<"$raw")
-    if ! [[ "$mpr" =~ ^[1-9][0-9]*$ ]]; then
-      jq -c --arg sha "$sha" -n '{sha: $sha, pr: 0}' >>"$list"
-      continue
-    fi
-    # The merge-tail app's back-merge (release-window.yml proved it at merge).
-    if jq -e --arg app "$MERGE_TAIL_APP" --arg repo "$REPO" --arg re "$BACKMERGE_REF_RE" \
-      '.author == $app and .authorType == "Bot" and .headRepo == $repo and (.ref // "" | test($re))' \
-      <<<"$raw" >/dev/null 2>&1; then
-      jq -c --arg sha "$sha" --argjson pr "$mpr" -n '{sha: $sha, pr: $pr, backmerge: true}' >>"$list"
-      continue
-    fi
-    mhead=$(jq -r .head <<<"$raw")
-    [[ "$mhead" =~ ^[0-9a-f]{40}$ ]] || { mark "Security: #$mpr head"; return; }
-    # Every status ever posted on the merged head and on the squash (the list,
-    # not the combined status, so an older entry still counts).
-    if ! "$GH" api --hostname github.com --paginate "repos/$REPO/commits/$mhead/statuses?per_page=100" \
-      --jq '.[] | tojson' >"$w/head-statuses" ||
-      ! "$GH" api --hostname github.com --paginate "repos/$REPO/commits/$sha/statuses?per_page=100" \
-        --jq '.[] | tojson' >"$w/squash-statuses" ||
-      ! jq -s . "$w/head-statuses" >"$w/head-statuses.json" 2>/dev/null ||
-      ! conditions=$(cat "$w/head-statuses" "$w/squash-statuses" | jq -s 'any(.[]; .context? == "security-conditions")' 2>/dev/null); then
-      mark "Security: #$mpr statuses"
-      return
-    fi
-    verdict=$(security_verdict "$w/head-statuses.json")
-    review=none reviewWhy='' checked=null checkedWhy=''
-    if [ "$verdict" != pass ] || [ "$conditions" = true ]; then
-      if ! "$GH" api --hostname github.com --paginate "repos/$REPO/issues/$mpr/comments?per_page=100" \
-        --jq '.[] | {id, created_at, author_association, body} | tojson' >"$w/comments"; then
-        mark "Security: #$mpr comments"
-        return
-      fi
-      if [ "$verdict" != pass ]; then
-        reviewWhy=$(signed_comment "$w/comments" "dorkos-security-review v1 repo=$REPO pr=$mpr head=$mhead verdict=pass" \
-          dorkos-security-review "$w/allowed_signers" "$w")
-        case $? in 0) review=pass ;; 1) ;; *) mark "Security: #$mpr comments"; return ;; esac
-      fi
-      if [ "$conditions" = true ]; then
-        checkedWhy=$(signed_comment "$w/comments" "dorkos-security-checked v1 repo=$REPO pr=$mpr sha=$sha" \
-          dorkos-security-checked "$w/allowed_signers" "$w")
-        case $? in 0) checked='"pass"' ;; 1) checked='"none"' ;; *) mark "Security: #$mpr comments"; return ;; esac
-      fi
-    fi
-    jq -c -n --arg sha "$sha" --argjson pr "$mpr" --arg head "$mhead" --arg verdict "$verdict" \
-      --arg review "$review" --arg reviewWhy "$reviewWhy" --argjson conditions "$conditions" \
-      --argjson checked "$checked" --arg checkedWhy "$checkedWhy" \
-      '{sha: $sha, pr: $pr, head: $head, backmerge: false, verdict: $verdict, review: $review,
-        reviewWhy: $reviewWhy, conditions: $conditions, checked: $checked, checkedWhy: $checkedWhy}' >>"$list"
+    merge_facts "$(jq -r .sha <<<"$line")" "$(jq -r '.subject | capture("\\(#(?<n>[0-9]+)\\)$").n // ""' <<<"$line")" \
+      "$w" any >>"$list" || return
   done < <(jq -c '.[]' <<<"$merges")
-  SEC=$(jq -cs --arg prev "$prev" --arg base "$base" \
-    '{previous: $prev, base: $base, releaseOk: null, tooMany: 0, merges: .}' "$list") || {
+  # Picks after P, each checked by its source on main.
+  : >"$w/picks.jsonl"
+  if [ -n "$tip" ]; then
+    while IFS= read -r line; do
+      src=$(jq -r '.source // ""' <<<"$line")
+      if [ -z "$src" ]; then
+        printf '%s\n' "$line" >>"$w/picks.jsonl"
+        continue
+      fi
+      merge_facts "$src" '' "$w" main >"$w/pick.json" || return
+      jq -c --argjson pick "$line" '$pick + .' "$w/pick.json" >>"$w/picks.jsonl" || {
+        mark 'Security: the release branch after P'
+        return
+      }
+    done < <(jq -c '.[]' <<<"$picks")
+  fi
+  SEC=$(jq -cn --arg prev "$prev" --arg base "$base" --arg tip "$tip" \
+    --slurpfile merges "$list" --slurpfile picks "$w/picks.jsonl" \
+    '{previous: $prev, base: $base, releaseOk: null, tooMany: 0, merges: $merges,
+      tip: (if $tip == "" then null else $tip end), picks: (if $tip == "" then null else $picks end)}') || {
     SEC=null
     mark 'Security: merges since the previous release'
   }
 }
 
 facts() {
-  local version=$1 p=$2 unreadable=() raw
+  local version=$1 p=$2 tip=${3:-} unreadable=() raw
   local head='null' compare='null' subject='' pr=0 open='null' required='null' runs='[]' checks='null' suites='null'
   local rw='null' qruns='null' lib SEC=null
   # mark <what>: note a failed read.
@@ -442,7 +514,7 @@ facts() {
   # Rule 4: Security read every merge since the previous release.
   if [ "$head" != null ]; then
     lib=$(mktemp -d) || err "no temp dir"
-    security_facts "$version" "$p" "$(jq -r . <<<"$head")" "$lib"
+    security_facts "$version" "$p" "$(jq -r . <<<"$head")" "$lib" "$tip"
     rm -rf "$lib"
   fi
 
@@ -464,8 +536,9 @@ facts() {
 case "${1:-}" in
   decide) [ $# -eq 2 ] || usage; decide "$2" ;;
   facts)
-    [ $# -eq 3 ] && [[ "$2" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] && [[ "$3" =~ ^[0-9a-f]{40}$ ]] || usage
-    facts "$2" "$3"
+    { [ $# -eq 3 ] || { [ $# -eq 4 ] && [[ "$4" =~ ^[0-9a-f]{40}$ ]]; }; } &&
+      [[ "$2" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] && [[ "$3" =~ ^[0-9a-f]{40}$ ]] || usage
+    facts "$2" "$3" "${4:-}"
     ;;
   *) usage ;;
 esac

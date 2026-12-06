@@ -216,7 +216,10 @@ jobs:
     # Right before npm (DOR-5123; ADR 261118-135124 clause 6), after prepare so the
     # answer is fresh: main's scripts/release-gate.sh must print exactly SHIP for P
     # (first-parent on main, not reverted, no open auto-revert PR, its full run on
-    # main and its merge-queue checks green). REFUSE fails this job, so no publish.
+    # main and its merge-queue checks green, Security read every merge since the
+    # last release). It is given the tip prove checked, so each cherry-pick on the
+    # branch after P gets the same Security checks as its source merge on main.
+    # REFUSE fails this job, so no publish.
     needs: [prove, prepare]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -247,6 +250,8 @@ jobs:
             exit 1
           fi
           [[ "$P" =~ ^[0-9a-f]{40}$ && "$P" == "$RELEASE_BASE" ]]
+          # The tip prove proved (proof.ts refuses unless the branch tip is this SHA).
+          [[ "$RELEASE_EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
       - name: Check out main's gate script only
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -265,7 +270,7 @@ jobs:
         run: |
           set -euo pipefail
           facts="$RUNNER_TEMP/release-gate-facts.json"
-          bash scripts/release-gate.sh facts "$RELEASE_VERSION" "$P" >"$facts"
+          bash scripts/release-gate.sh facts "$RELEASE_VERSION" "$P" "$RELEASE_EXPECTED_SHA" >"$facts"
           echo "::group::facts"
           cat "$facts"
           echo "::endgroup::"

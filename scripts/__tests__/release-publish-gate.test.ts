@@ -76,7 +76,11 @@ describe('release-publish.yml gates npm on release-gate.sh', () => {
     expect(gate).toContain('      P: ${{ needs.prove.outputs.p }}\n');
     expect(jobs.prove).toContain('      p: ${{ steps.proven.outputs.p }}\n');
     expect(gate).toContain('      FULL_RUN_WORKFLOWS: browser-test.yml test.yml\n');
-    expect(gate).toContain('bash scripts/release-gate.sh facts "$RELEASE_VERSION" "$P" >"$facts"');
+    expect(gate).toContain('[[ "$RELEASE_EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]');
+    // The proven tip, so each cherry-pick after P gets rule 4's Security checks.
+    expect(gate).toContain(
+      'bash scripts/release-gate.sh facts "$RELEASE_VERSION" "$P" "$RELEASE_EXPECTED_SHA" >"$facts"'
+    );
     expect(gate).toContain('decision=$(bash scripts/release-gate.sh decide "$facts")');
     expect(gate).toMatch(/if \[\[ "\$decision" != SHIP \]\]; then\n.*\n\s+exit 1\n/);
   });
