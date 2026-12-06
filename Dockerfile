@@ -281,3 +281,19 @@ CMD ["node", "dist-server/main.js"]
 FROM served AS runtime
 LABEL org.opencontainers.image.description="DorkOS — the coordination layer for autonomous AI agents"
 ENV DORKOS_ALLOW_INSECURE_BIND=true
+# The official-release Docker stamp (ADR 261122-133041). Only publish-docker.yml
+# passes DORKOS_BUILD_STAMP=docker, and only to this target, never the hub. The
+# default writes nothing, so a local `docker build` carries no Docker stamp and
+# its telemetry default stays off. Same bytes as
+# packages/cli/scripts/build-stamp.ts; scripts/__tests__/build-stamp.test.ts
+# holds the two together.
+ARG DORKOS_BUILD_STAMP=
+ARG DORKOS_VERSION=
+USER root
+RUN if [ "$DORKOS_BUILD_STAMP" = "docker" ]; then \
+      echo "$DORKOS_VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' && \
+      mkdir -p /usr/local/lib/node_modules/dorkos/dist/build-stamps && \
+      printf '{"v":1,"channel":"docker","version":"%s"}\n' "$DORKOS_VERSION" \
+        > /usr/local/lib/node_modules/dorkos/dist/build-stamps/docker.json; \
+    fi
+USER node

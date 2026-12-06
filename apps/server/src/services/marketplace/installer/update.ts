@@ -15,6 +15,7 @@ import type { InstallRequest, InstallResult } from '../types.js';
 import { DisclosureChangedError, InvalidPackageError } from './errors.js';
 import type { InstallDispatcher } from './install-dispatch.js';
 import type { InstallerDeps } from './marketplace-installer.js';
+import { recordableContentHash, type OwnerConfirmedInstallContent } from './metadata.js';
 import { assertInstallable, type PackageStager } from './staging.js';
 
 /** Applies updates, on the installer's dependencies and its staging and install steps. */
@@ -37,9 +38,14 @@ export class InstallUpdater {
    * @param req - The install request being applied as an update.
    * @param resolved - The already-resolved package source, so the round trip
    *   and the lock above agree on the canonical package name.
+   * @param confirmedContent - The new content identity held by the owner's confirmation, if any.
    * @internal
    */
-  async applyUpdate(req: InstallRequest, resolved: ResolvedPackageSource): Promise<InstallResult> {
+  async applyUpdate(
+    req: InstallRequest,
+    resolved: ResolvedPackageSource,
+    confirmedContent?: OwnerConfirmedInstallContent
+  ): Promise<InstallResult> {
     // Capture whether this package is the currently-applied Shape BEFORE the
     // uninstall half runs, so the post-install re-apply below knows to fire.
     const wasActiveShape =
@@ -80,6 +86,13 @@ export class InstallUpdater {
           describeDisclosedEffects(resolvedDisclosure)
         );
       }
+    }
+
+    if (
+      req.approvedContentHash !== undefined &&
+      (await recordableContentHash(staged.packagePath)).contentHash !== req.approvedContentHash
+    ) {
+      throw new DisclosureChangedError('the files you were shown', 'different files');
     }
 
     // The extensions the new version still carries. For an update a person
@@ -128,7 +141,8 @@ export class InstallUpdater {
     const installResult = await this.dispatcher.installStaged(
       // Only the plan made here, never one the request arrived with.
       { ...req, force: true, approvalCarry },
-      staged
+      staged,
+      confirmedContent
     );
 
     // 4. If the updated package is the currently-applied Shape, re-apply it so

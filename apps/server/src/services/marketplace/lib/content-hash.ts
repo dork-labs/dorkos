@@ -95,21 +95,30 @@ export class TreeUnhashableError extends Error {
   }
 }
 
+/** A regular publisher file whose identity contributes to the package digest. */
+export interface PackageContentFile {
+  readonly path: string;
+  readonly hash: string;
+  readonly executable: boolean;
+}
+
 /**
  * Hash every regular file under a tree: each file's path, execute bit and
  * byte hash, in path order. Links are never followed or recorded.
  *
  * @param root - The tree.
  * @param skip - Leave this root-relative POSIX path (and anything under it) out.
+ * @param onFile - Receives the exact file identities that contribute to the digest.
  * @returns `sha256:<hex>`.
  * @throws {TreeUnhashableError} For an entry that is neither a file, a
  *   directory nor a link.
  */
 export async function hashTree(
   root: string,
-  skip: (posixPath: string) => boolean = () => false
+  skip: (posixPath: string) => boolean = () => false,
+  onFile?: (file: PackageContentFile) => void
 ): Promise<string> {
-  return (await hashTreeEntries(root, skip)).hash;
+  return (await hashTreeEntries(root, skip, onFile)).hash;
 }
 
 /**
@@ -119,12 +128,14 @@ export async function hashTree(
  *
  * @param root - The tree.
  * @param skip - Leave this root-relative POSIX path (and anything under it) out.
+ * @param onFile - Receives the exact file identities that contribute to the digest.
  * @returns The hash and its files in path order.
  * @throws {TreeUnhashableError} As {@link hashTree}.
  */
 export async function hashTreeEntries(
   root: string,
-  skip: (posixPath: string) => boolean = () => false
+  skip: (posixPath: string) => boolean = () => false,
+  onFile?: (file: PackageContentFile) => void
 ): Promise<{ hash: string; files: { rel: string; executable: boolean; sha256: string }[] }> {
   const files: { rel: string; abs: string; executable: boolean }[] = [];
   const visit = async (rel: string, dir: string): Promise<void> => {
@@ -148,6 +159,7 @@ export async function hashTreeEntries(
   const hashed: { rel: string; executable: boolean; sha256: string }[] = [];
   for (const file of files) {
     const bytes = await fileSha256Hex(file.abs);
+    onFile?.({ path: file.rel, hash: `sha256:${bytes}`, executable: file.executable });
     outer.update(`F\0${file.rel}\0${file.executable ? 'x' : '-'}\0${bytes}\n`, 'utf8');
     hashed.push({ rel: file.rel, executable: file.executable, sha256: bytes });
   }
@@ -182,11 +194,15 @@ function skipsForPackage(posixPath: string): boolean {
  * recorded takes it over the installed folder instead, as it is now.
  *
  * @param root - A staged package root (or, for that review, an installed one).
+ * @param onFile - Receives the exact file identities that contribute to the digest.
  * @returns `sha256:<hex>`.
  * @throws {TreeUnhashableError} See {@link hashTree}.
  */
-export function packageContentHash(root: string): Promise<string> {
-  return hashTree(root, skipsForPackage);
+export function packageContentHash(
+  root: string,
+  onFile?: (file: PackageContentFile) => void
+): Promise<string> {
+  return hashTree(root, skipsForPackage, onFile);
 }
 
 /**

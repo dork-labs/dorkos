@@ -226,6 +226,9 @@ env:
     ^packages/shared/src/wire/
     ^packages/shared/src/(permission-semantics|config-permissions|agent-browser|agent-runtime|untrusted-text|approval-schemas|extension-approval-schemas|cloud-origin|activity-schemas|capabilities|work-graph-reads|audit-schemas)\.ts$
     ^packages/shared/src/program-schemas\.ts$
+    ^packages/shared/src/telemetry-(consent|region)\.ts$
+    ^apps/server/src/lib/distribution/
+    ^packages/cli/scripts/build-stamp\.ts$
     ^\.agents/flow/
     ^\.dork/plugins/flow/config/
     (^|/)[pP][aA][cC][kK][aA][gG][eE]\.[jJ][sS][oO][nN]$

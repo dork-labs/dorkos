@@ -71,7 +71,8 @@ export interface PreparedLaunchModel {
   observe(notification: ServerNotification, threadId: string, turnId: string | undefined): void;
 }
 
-const CHANGED: ModelSaveError = {
+/** A prepared choice lost ownership before the turn could use it. */
+export const CODEX_MODEL_CHANGED: ModelSaveError = {
   message: 'Your model or account changed. Send your message again.',
   code: 'codex_model_changed',
 };
@@ -122,11 +123,12 @@ export class CodexLaunchModels {
           first ? owns : undefined
         ),
       begin() {
-        if (!first) return;
         try {
-          if (!owns()) return CHANGED;
+          if (request.creditsModelCurrent?.() === false) return CODEX_MODEL_CHANGED;
+          if (!first) return;
+          if (!owns()) return CODEX_MODEL_CHANGED;
           establish = first.attempt();
-          if (!establish) return CHANGED;
+          if (!establish) return CODEX_MODEL_CHANGED;
         } catch {
           return UNSAVED;
         }
@@ -169,7 +171,7 @@ export class CodexLaunchModels {
     if (!replacement || signal.aborted) return;
     const { from, to, label } = replacement;
     try {
-      if (owns && !owns()) return CHANGED;
+      if (owns && !owns()) return CODEX_MODEL_CHANGED;
       const saving = remember?.(to);
       if (saving) await saving;
     } catch {

@@ -77,6 +77,7 @@ import {
   markSlotlessApprovals,
   seedAgentsMayPickOff,
   seedAgentsUseMainSignInOff,
+  seedTelemetryChannelNotice,
 } from './v0-90-onward.js';
 
 /**
@@ -1219,4 +1220,11 @@ export const CONFIG_MIGRATIONS = {
   // section lacks it, and touches nothing else (DOR-5190). Absent already reads
   // as off; this puts the choice on disk. See `seedAgentsUseMainSignInOff`.
   '0.145.0': seedAgentsUseMainSignInOff,
+  // v0.144.1 is the newest tag and 0.145.0 is taken, so this opens 0.146.0.
+  // Frozen from merge; anything further opens `'0.147.0'`.
+  //
+  // Writes `telemetry.channelNotice: null` where the stored `telemetry`
+  // section lacks it, and touches nothing else (DOR-4999). See
+  // `seedTelemetryChannelNotice`.
+  '0.146.0': seedTelemetryChannelNotice,
 } as const;

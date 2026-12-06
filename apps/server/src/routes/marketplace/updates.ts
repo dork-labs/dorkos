@@ -12,6 +12,7 @@ import {
   reinstallInputsFor,
   scanUpdateView,
   updatesNotAsShown,
+  type ShownUpdate,
 } from '../../services/marketplace/flows/update-installed.js';
 import { trustedCaller } from '../../services/core/capabilities/index.js';
 import { readCallerAuthority } from '../../lib/caller-authority.js';
@@ -118,10 +119,10 @@ export function mountUpdateRoutes(
       const trusted = trustedCaller(readCallerAuthority(honoRequestFacts(c))) !== undefined;
       const identity = c.get('agentIdentity');
       const selection = { ...requested, installPaths };
-      const apply = async (): Promise<Response> => {
+      const apply = async (ownerConfirmedTargets?: readonly ShownUpdate[]): Promise<Response> => {
         const outcome = await applyApprovedUpdates<UpdateRefusal>(
           updateDeps,
-          selection,
+          { ...selection, ownerConfirmedTargets },
           async (updates) => {
             // What would be reinstalled now must be exactly what was shown:
             // another version, or a version that runs anything else, stops the
@@ -180,6 +181,14 @@ export function mountUpdateRoutes(
       if ('result' in asShown) return c.json(asShown.result);
       if (asShown.refused !== 'as-shown') return updateRefusalResponse(c, asShown.refused);
       const names = [...new Set(reinstalls.map((input) => input.name))];
+      const run = async (ownerConfirmedTargets?: readonly ShownUpdate[]) => {
+        try {
+          return await apply(ownerConfirmedTargets);
+        } catch (err) {
+          logger.error('[Marketplace] Failed to apply updates', err);
+          return errorResponse(c, err);
+        }
+      };
       return await runFrontDoorWrite(c, {
         kind: 'marketplace.install',
         target: names.join(', '),
@@ -189,14 +198,8 @@ export function mountUpdateRoutes(
             ? `Update ${names[0]}, which can run new code here.`
             : `Update ${names.length} packages, which can run new code here.`,
         subject: 'which code runs here',
-        run: async () => {
-          try {
-            return await apply();
-          } catch (err) {
-            logger.error('[Marketplace] Failed to apply updates', err);
-            return errorResponse(c, err);
-          }
-        },
+        run: () => run(),
+        runConfirmed: () => run(targets),
       });
     } catch (err) {
       logger.error('[Marketplace] Failed to apply updates', err);

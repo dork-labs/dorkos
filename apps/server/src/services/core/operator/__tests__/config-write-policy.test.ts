@@ -291,6 +291,9 @@ describe('CONFIG_WRITE_POLICY drift guard', () => {
       // Whether agents may set a scheduled task's mode or approve one (DOR-3703).
       'tasks.agentModeControl',
       'telemetry.aiMetadata',
+      'telemetry.channelNotice.cardShown',
+      'telemetry.channelNotice.informed',
+      'telemetry.channelNotice.version',
       'telemetry.errorReporting',
       'telemetry.heartbeat',
       'telemetry.install',

@@ -20,6 +20,7 @@ import {
   type TelemetryEnv,
 } from '@dorkos/shared/telemetry-consent';
 import { env } from '../../../../env.js';
+import { channelDefaultFacts } from '../../../../lib/distribution/channel-default.js';
 import { sanitizedConfigSnapshot } from '../config-patch.js';
 
 /** What `config_get` tells an agent it returns; the capability's description. */
@@ -71,7 +72,7 @@ export function configGetSnapshot(
   const disclosed = snapshot.telemetry;
   if (!isRecord(disclosed)) return snapshot;
 
-  const inForce = effectiveTelemetrySwitches(disclosed, telemetryEnv);
+  const inForce = effectiveTelemetrySwitches(disclosed, telemetryEnv, channelDefaultFacts());
   const telemetry: Record<string, unknown> = { ...disclosed };
   const stored: Record<string, unknown> = {};
   for (const name of TELEMETRY_SWITCHES) {

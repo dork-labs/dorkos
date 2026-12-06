@@ -231,6 +231,7 @@ describe('UserConfigSchema telemetry', () => {
     usage: false,
     linkAnalyticsToAccount: false,
     aiMetadata: false,
+    channelNotice: null,
   };
 
   it('telemetry defaults every channel off when omitted', () => {
