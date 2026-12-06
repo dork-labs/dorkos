@@ -1,6 +1,7 @@
 ---
 covers:
   - 'fix(marketplace): a file:// marketplace source is read only inside the directory boundary (DOR-2138)'
+  - 'fix(marketplace): name the local sidecar file so the agent id census still finds it (DOR-2138)'
 ---
 
 ### Fixed
