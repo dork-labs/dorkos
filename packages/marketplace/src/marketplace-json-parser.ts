@@ -216,7 +216,10 @@ function versionOf(release: unknown): string {
  */
 function compareVersionsDesc(a: string, b: string): number {
   const parts = (v: string) => {
-    const [core = '', pre] = v.split('+')[0]!.split(/-(.*)/s);
+    const bare = v.split('+')[0]!;
+    const dash = bare.indexOf('-');
+    const core = dash === -1 ? bare : bare.slice(0, dash);
+    const pre = dash === -1 ? undefined : bare.slice(dash + 1);
     return { nums: core.split('.').map(Number), pre };
   };
   const pa = parts(a);

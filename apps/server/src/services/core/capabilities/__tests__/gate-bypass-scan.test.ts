@@ -697,8 +697,6 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
         'a person unlinking a dev link (the same bar as deciding an approval card), and recording that a link the gate let through was made by the person rather than on an agent card',
       'routes/marketplace/held-back.ts':
         'a person deciding a held-back package in their own terminal or app, the same bar as deciding an approval card (`routes/approvals.ts`)',
-      'routes/marketplace/update-notices.ts':
-        "a person skipping a security fix's notice, the same bar as deciding an approval card; it refuses every other caller and grants nothing (DOR-3069)",
       'routes/agents.ts':
         'a person creating an agent from a template or a marketplace package in their own app (DOR-2325). It does not skip a gate: a person is SHOWN what a template brings (409 `needs_review`) and creates it with the hash they saw, and a package is held to the preview they saw. Everyone else gets an approval card for a template and is refused a package',
       'routes/workspaces.ts':

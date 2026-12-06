@@ -173,8 +173,6 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
     'Local owner-session viewing plus six person verbs (take-over, input, hand-back, copy, paste, files): each is local-only and owner-only, refused before its body is read, and rechecks the live session around every effect; programs and API keys are refused. None adds a lasting grant or touches a front-door setting, so none needs front-door step-up (N). No remote access is mounted.',
   'local-browser-profiles.ts': 'Browser profiles retain their existing person checks.',
   'local-browser-profile-removal.ts': 'Only removes access.',
-  'marketplace/update-notices.ts':
-    "Skipping a security fix's notice hides one card; it grants nothing and runs no code, behind the person bar (N).",
   'your-browser.ts': 'Browser handoff retains its existing person checks.',
   'relay-adapter-http.ts': 'Chat connections retain their separate consent flow.',
   'onboarding.ts':

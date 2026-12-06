@@ -387,6 +387,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'POST /api/marketplace/dev-links/previews',
       'POST /api/marketplace/held-back/:name/decision',
       'POST /api/marketplace/held-back/:name/review',
+      'POST /api/marketplace/update-notices/skip',
       'POST /api/marketplace/packages/:name/check-files',
       'POST /api/marketplace/packages/:name/install',
       'POST /api/marketplace/packages/:name/keep-files',

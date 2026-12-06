@@ -136,6 +136,8 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
     'POST /api/marketplace/packages/:name/previews',
     'POST /api/marketplace/packages/:name/check-files',
     'POST /api/marketplace/held-back/:name/review',
+    // A person skipping a security fix's notice: hides one card, grants nothing (DOR-3069).
+    'POST /api/marketplace/update-notices/skip',
     'POST /api/marketplace/cache/prune',
     'DELETE /api/marketplace/cache',
     'POST /api/shapes/:name/fork',

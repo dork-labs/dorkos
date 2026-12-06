@@ -564,7 +564,7 @@
   "POST /api/marketplace/packages/{name}/update-checks": "marketplace.create_update_check",
   "POST /api/marketplace/sources": "marketplace.createSources",
   "POST /api/marketplace/sources/refreshes": "marketplace.create_source_refresh",
-  "POST /api/marketplace/update-notices/skip": "marketplace.createUpdateNoticesSkip",
+  "POST /api/marketplace/update-notices/skip": "marketplace.skip_security_update",
   "POST /api/marketplace/updates": "marketplace.createUpdates",
   "POST /api/mcp-servers": "mcp.add_global_server",
   "POST /api/mcp-servers/check-args": "mcp.check_global_args",

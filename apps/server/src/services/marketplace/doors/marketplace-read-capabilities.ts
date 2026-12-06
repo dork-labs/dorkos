@@ -415,37 +415,47 @@ export const marketplaceListUpdateNoticesCapability = defineCapability({
   title: 'List update notices',
   description:
     'What the background update check found: each security fix on offer that the person ' +
-    'has not installed or skipped, the ones they skipped, and how many packages have an update they ' +
-    'hear about, under the `marketplace.updateNotices` setting. A summary is the ' +
-    "marketplace's own words.",
+    'has not installed or skipped (`security`, paged), the ones they skipped, and how many ' +
+    'packages have an update they hear about, under the `marketplace.updateNotices` setting. ' +
+    `A summary is the marketplace's own words.${PAGES}`,
   tier: 'observe',
   area: null,
   areaNote: READ_NOTE,
-  input: z.object({}),
+  input: PageQuerySchema,
   output: z.object({
     mode: z.enum(['all', 'security-only', 'off']),
     checkedAt: z.string().optional(),
     security: z.array(NoticedUpdateSchema),
+    // Skipped fixes are a short, separate fact for the Installed rows, whole on every page.
     skipped: z.array(NoticedUpdateSchema.extend({ skippedFix: z.string() })),
     behindCount: z.number().int().nonnegative(),
+    nextCursor: nextCursorOutput,
   }),
   surfaces: { http: { method: 'get', path: '/api/marketplace/update-notices' } },
-  invoke: async (deps, _input, context) => {
+  invoke: async (deps, query, context) => {
     const { dorkHome, listAgentScopes, updateNoticeMode } = marketplaceOf(deps);
+    const options = { list: 'update-notices', query, sealedFor: callerReaderKey(context) };
+    assertMarketplaceCursor(options);
     return orRefuse('MARKETPLACE_UPDATE_NOTICES_UNREAD', 'read update notices', async () => {
       const view = await readUpdateNotices({
         dorkHome,
         ...(listAgentScopes && { listAgentScopes }),
         mode: updateNoticeMode ?? (() => 'all'),
       });
+      const page = pageInListOrder(
+        view.security,
+        (notice) => `${notice.installPath}\n${notice.latestVersion}`,
+        options
+      );
+      const paged = { ...view, security: page.items, nextCursor: page.nextCursor };
       return agentIsAsking(context)
         ? {
-            ...view,
+            ...paged,
             // Folders on this computer stay a person's read, as on the other lists.
-            security: view.security.map(({ installPath: _i, agentPath: _a, ...rest }) => rest),
-            skipped: view.skipped.map(({ installPath: _i, agentPath: _a, ...rest }) => rest),
+            security: paged.security.map(({ installPath: _i, agentPath: _a, ...rest }) => rest),
+            skipped: paged.skipped.map(({ installPath: _i, agentPath: _a, ...rest }) => rest),
           }
-        : view;
+        : paged;
     });
   },
 });

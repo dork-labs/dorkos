@@ -29,6 +29,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'marketplace.prune_cache',
   'marketplace.review_held_back',
   'marketplace.check_files',
+  'marketplace.skip_security_update',
   'mcp.list',
   'mcp.add',
   'mcp.import',

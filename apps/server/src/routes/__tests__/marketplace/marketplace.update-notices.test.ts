@@ -1,8 +1,9 @@
 /**
  * @vitest-environment node
  *
- * Skipping a security fix the background check found (DOR-3069): the
- * person's choice, never an agent's, and only for the version the card showed.
+ * Skipping a security fix the background check found (DOR-3069), the
+ * `marketplace.skip_security_update` capability: the person's choice, never
+ * an agent's, and only for the version the card showed.
  */
 import { describe, it, expect } from 'vitest';
 import { useMarketplaceRoutes } from './marketplace.fixtures.js';
@@ -43,7 +44,7 @@ describe('POST /update-notices/skip', () => {
 
     h.agentHeader = undefined;
     expect(res.status).toBe(403);
-    expect(res.body.code).toBe('operator_only');
+    expect(res.body.code).toBe('person_only');
     expect((await readNotices(h.dorkHome)).skipped).toEqual({});
   });
 

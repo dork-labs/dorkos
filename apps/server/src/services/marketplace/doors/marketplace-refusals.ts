@@ -116,6 +116,10 @@ export const MARKETPLACE_TOOL_REFUSALS = {
       'An app with that name is already connected. Remove or rename it, then install again.',
     ],
   },
+  MARKETPLACE_SKIP_NOT_OFFERED: {
+    code: 'precondition_failed',
+    detail: "That security fix isn't on offer as shown. Check again, then decide.",
+  },
   MARKETPLACE_PRECONDITION_FAILED: {
     code: 'precondition_failed',
     detail: 'This package changed what it runs since you looked. Review it again.',

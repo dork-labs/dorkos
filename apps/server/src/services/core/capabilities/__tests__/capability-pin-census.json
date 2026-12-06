@@ -163,6 +163,7 @@
   "marketplace.recommend tier=observe area=- audience=- mcp=in-session,external",
   "marketplace.review_held_back tier=act area=- audience=- mcp=-",
   "marketplace.search tier=observe area=- audience=- mcp=in-session,external",
+  "marketplace.skip_security_update tier=act area=- audience=person mcp=-",
   "marketplace.uninstall tier=destructive area=packages audience=- mcp=in-session,external",
   "marketplace.update tier=act area=packages audience=- mcp=in-session,external",
   "mcp.add tier=destructive area=packages audience=- mcp=in-session,external",
