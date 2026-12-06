@@ -17,6 +17,7 @@ import type {
 } from '../types.js';
 import type { DisclosedEffects } from '../preview/disclosed-effects.js';
 import type { PreviewExtension } from '../types.js';
+import type { NpmDependency } from '../lib/npm-dependencies.js';
 import type { OwnerConfirmedInstallContent } from '../installer/metadata.js';
 import type { InstallationRecord, PackageScope } from '../installed-scanner.js';
 
@@ -162,6 +163,18 @@ export interface InstallationUpdateCheck extends UpdateCheckResult {
    * server code. Shown, not bound: running one needs its own approval.
    */
   extensions?: PreviewExtension[];
+  /**
+   * The npm libraries the new version downloads, planned with `disclose`
+   * (DOR-2393). Shown, never bound: `contentHash` already binds the new
+   * version's `package.json`, so a library added after the yes is refused.
+   */
+  npmDependencies?: NpmDependency[];
+  /**
+   * The npm libraries the installed copy declares, planned with `disclose`,
+   * so a confirm step can say which library is new. Read from the live
+   * folder, so it proves nothing about a copy whose files changed.
+   */
+  installedNpmDependencies?: NpmDependency[];
 }
 
 /** A request to check a set of scanned installations. */

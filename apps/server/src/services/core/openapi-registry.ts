@@ -367,6 +367,16 @@ const LocalInstallationUpdateCheckSchema = UpdateCheckResultSchema.extend({
   installedDisclosed: DisclosedEffectsSchema.nullable()
     .optional()
     .describe('What the installed version runs now; null when it could not be read.'),
+  npmDependencies: z
+    .array(z.object({ name: z.string(), range: z.string(), optional: z.boolean().optional() }))
+    .optional()
+    .describe(
+      'On every update-available check: the npm libraries the new version downloads. Shown, not sent back: the content hash binds them.'
+    ),
+  installedNpmDependencies: z
+    .array(z.object({ name: z.string(), range: z.string(), optional: z.boolean().optional() }))
+    .optional()
+    .describe('The npm libraries the installed copy declares now.'),
 });
 
 /** Simplified documentation mirror of the update flow's `InstallationUpdatesResult`. */

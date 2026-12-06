@@ -52,6 +52,7 @@ import type { InstallRequest, InstallResult, PreviewExtension } from '../types.j
 import { disclosedEffectsOf, type DisclosedEffects } from '../preview/disclosed-effects.js';
 import { packageContentHash } from '../lib/content-hash.js';
 import { readRunnableDeclarations } from '../preview/permission-preview.js';
+import { readNpmDependencies, type NpmDependency } from '../lib/npm-dependencies.js';
 import type { OwnerConfirmedInstallContent } from '../installer/metadata.js';
 import type { InstallationRecord } from '../installed-scanner.js';
 import { Slots } from '../../../lib/concurrency/slots.js';
@@ -123,6 +124,10 @@ interface PlannedCheck {
   installedDisclosed?: DisclosedEffects | null;
   /** The new version's extensions, when planned with `disclose`. */
   extensions?: PreviewExtension[];
+  /** The npm libraries the new version downloads, when planned with `disclose`. */
+  npmDependencies?: NpmDependency[];
+  /** The npm libraries the installed copy declares, when planned with `disclose`. */
+  installedNpmDependencies?: NpmDependency[];
 }
 
 /**
@@ -193,12 +198,25 @@ export class UpdateFlow {
     );
     return {
       checks: planned.map(
-        ({ check, disclosed, contentHash, installedDisclosed, extensions }, i) => ({
+        (
+          {
+            check,
+            disclosed,
+            contentHash,
+            installedDisclosed,
+            extensions,
+            npmDependencies,
+            installedNpmDependencies,
+          },
+          i
+        ) => ({
           ...withIdentity(check, req.installations[i]!.package),
           ...(disclosed !== undefined && { disclosed }),
           ...(contentHash !== undefined && { contentHash }),
           ...(installedDisclosed !== undefined && { installedDisclosed }),
           ...(extensions !== undefined && { extensions }),
+          ...(npmDependencies !== undefined && { npmDependencies }),
+          ...(installedNpmDependencies !== undefined && { installedNpmDependencies }),
         })
       ),
       steps: planned.map(({ request }, i) => ({
@@ -360,7 +378,10 @@ export class UpdateFlow {
       // The new version's files, as staged, so an apply can refuse one whose
       // files moved after a person saw it; and what the installed version runs
       // now, so a confirm step can say what is new (DOR-2306).
-      const [contentHash, installedDisclosed] = await Promise.all([
+      // And the npm libraries each side declares, so a confirm step can say
+      // which one is new (DOR-2393). Shown, never bound: the content hash
+      // already covers the new version's package.json.
+      const [contentHash, installedDisclosed, installedNpmDependencies] = await Promise.all([
         packageContentHash(packagePath),
         readRunnableDeclarations(record.package.installPath, {
           agentWorkspace: record.package.type === 'agent',
@@ -371,6 +392,7 @@ export class UpdateFlow {
               : { ...declared, schedules: [] }
           )
         ),
+        readNpmDependencies(record.package.installPath),
       ]);
       return {
         ...planned,
@@ -378,6 +400,8 @@ export class UpdateFlow {
         contentHash,
         installedDisclosed,
         extensions: preview.extensions,
+        npmDependencies: preview.npmDependencies,
+        installedNpmDependencies,
         request: { ...planned.request, approvedContentHash: contentHash },
       };
     } catch (err) {

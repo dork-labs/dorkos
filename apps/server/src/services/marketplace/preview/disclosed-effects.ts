@@ -73,6 +73,14 @@
  *    (`lib/__tests__/npm-dependencies.test.ts`). A changed dependency is a changed
  *    library the package may later import — which is real, and is the residual
  *    this binding does not cover — but it is not code the install itself runs.
+ *    The binding still holds it another way: the approval's content hash
+ *    covers the package's `package.json`, so a library added after the yes is
+ *    refused. And every card SHOWS it (DOR-2393): the install card names each
+ *    library, and the update card, the summary card and the app's update
+ *    confirm name the new version's libraries marked New or Changed against
+ *    the installed copy (`marketplace-mcp/npm-library-lines.ts`); a library
+ *    the installed copy does not have also stops a row's Update from skipping
+ *    the confirm.
  *
  * `unreadableHooks` is out for a fourth, narrower reason: a declaration that
  * became readable, or stopped being readable, changes the hook list itself, so the

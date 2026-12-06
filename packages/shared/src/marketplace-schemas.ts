@@ -599,6 +599,63 @@ export interface PreviewNpmDependency {
 }
 
 /**
+ * The longest npm library name a card shows. npm refuses a longer name, so a
+ * real library is never cut; past it the text is a package author's, not npm's.
+ */
+export const NPM_LIBRARY_NAME_SHOWN_MAX = 214;
+
+/** The longest npm version range a card shows; a real range is far shorter. */
+export const NPM_LIBRARY_RANGE_SHOWN_MAX = 80;
+
+/**
+ * A library name or range as a card shows it: at most `max` characters, with
+ * `…` where it was cut. Both come from the package's own `package.json`, so
+ * they are the author's words; the caller still escapes the result
+ * (`JSON.stringify` and {@link revealHiddenCharacters} on the server, plain
+ * text in the client) so it cannot forge the sentence around it.
+ *
+ * @param value - The name or range exactly as declared.
+ * @param max - {@link NPM_LIBRARY_NAME_SHOWN_MAX} or {@link NPM_LIBRARY_RANGE_SHOWN_MAX}.
+ */
+export function capLibraryText(value: string, max: number): string {
+  const chars = [...value];
+  return chars.length <= max ? value : `${chars.slice(0, max).join('')}…`;
+}
+
+/** How a new version's npm libraries compare with the installed copy's (DOR-2393). */
+export interface NpmLibraryChanges {
+  /** Libraries whose name the installed copy does not declare. */
+  added: PreviewNpmDependency[];
+  /** Libraries the installed copy declares with another range, and that range. */
+  changed: Array<{ library: PreviewNpmDependency; was: string }>;
+  /** Libraries declared the same way by both. */
+  unchanged: PreviewNpmDependency[];
+}
+
+/**
+ * Compare a new version's npm libraries with the installed copy's. With no
+ * installed list (the installed copy could not be vouched for), every library
+ * is added: a list nobody can trust must never make a library look old.
+ *
+ * @param next - The libraries the new version downloads, in declaration order.
+ * @param installed - The libraries the installed copy declares, when vouched for.
+ */
+export function compareNpmLibraries(
+  next: readonly PreviewNpmDependency[],
+  installed: readonly PreviewNpmDependency[] | undefined
+): NpmLibraryChanges {
+  const before = new Map((installed ?? []).map((lib) => [lib.name, lib.range]));
+  const changes: NpmLibraryChanges = { added: [], changed: [], unchanged: [] };
+  for (const library of next) {
+    const was = installed ? before.get(library.name) : undefined;
+    if (was === undefined) changes.added.push(library);
+    else if (was !== library.range) changes.changed.push({ library, was });
+    else changes.unchanged.push(library);
+  }
+  return changes;
+}
+
+/**
  * A preview of every effect a package install will have — surfaced to the user
  * before any disk mutation occurs.
  *
@@ -1156,6 +1213,19 @@ export interface InstallationUpdateCheck extends UpdateCheckResult {
   installedDisclosed?: DisclosedEffects | null;
   /** Each bundled mini app's declarations, as staged; absent on older servers. */
   extensions?: PermissionPreview['extensions'];
+  /**
+   * The npm libraries the new version downloads, as staged (DOR-2393). Shown,
+   * never bound: {@link contentHash} already binds the new `package.json`.
+   * Absent on older servers.
+   */
+  npmDependencies?: PreviewNpmDependency[];
+  /**
+   * The npm libraries the installed copy declares, read from its install root,
+   * so a confirm step can say which library is new. A copy whose files no
+   * longer match their record is not proof of anything: compare against it
+   * only when {@link installedDisclosed} is present too.
+   */
+  installedNpmDependencies?: PreviewNpmDependency[];
 }
 
 /**

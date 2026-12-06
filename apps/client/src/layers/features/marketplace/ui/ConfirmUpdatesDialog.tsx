@@ -41,6 +41,7 @@ import {
 import { PermissionItem, withBreakPoints } from './PermissionPreviewSection';
 import { updateConsequences } from './InstallationIntegrityNote';
 import { PackageMiniApps } from './review/PackageMiniApps';
+import { addsNewLibrary, libraryRowsOf } from '../lib/update-libraries';
 
 /** Missing metadata from an older server is not proof that no app runs code. */
 function mayRunServer({ check }: StaleInstallation): boolean {
@@ -82,9 +83,14 @@ function rowsOf({ check }: StaleInstallation): DisclosureRow[] {
  * own, and how many add or change something, so a person knows where to look.
  *
  * @param stale - The installations being confirmed.
+ * @param integrityByPath - Each installation's integrity, which decides whether
+ *   its installed libraries can be compared with (DOR-2393).
  * @returns The sentence, e.g. "2 of 3 run things on their own · 1 adds something new".
  */
-export function summarizeUpdateDisclosures(stale: readonly StaleInstallation[]): string {
+export function summarizeUpdateDisclosures(
+  stale: readonly StaleInstallation[],
+  integrityByPath?: ReadonlyMap<string, InstallIntegrity>
+): string {
   if (
     stale.some(
       ({ check }) =>
@@ -97,8 +103,11 @@ export function summarizeUpdateDisclosures(stale: readonly StaleInstallation[]):
   }
   const rows = stale.map(rowsOf);
   const running = rows.filter((r, index) => r.length > 0 || mayRunServer(stale[index]!)).length;
-  const adding = rows.filter((r) =>
-    r.some((row) => row.change === 'new' || row.change === 'changed')
+  // A library the installed copy does not have adds something too (DOR-2393).
+  const adding = rows.filter(
+    (r, index) =>
+      r.some((row) => row.change === 'new' || row.change === 'changed') ||
+      addsNewLibrary(stale[index]!.check, integrityByPath?.get(stale[index]!.check.installPath))
   ).length;
   const runs =
     stale.length === 1
@@ -132,7 +141,12 @@ function ChangeBadge({ change }: { change: DisclosureRow['change'] }) {
  * installed version runs in its place, muted and labelled, so the person
  * compares the two values instead of taking "Changed" on trust.
  */
-function MarkedRow({ row, change, previous }: DisclosureRow) {
+function MarkedRow({
+  row,
+  change,
+  previous,
+  previousLabel = 'What the installed version runs instead',
+}: DisclosureRow & { previousLabel?: string }) {
   return (
     <div className="flex items-start gap-2">
       <div className="min-w-0 flex-1">
@@ -144,7 +158,7 @@ function MarkedRow({ row, change, previous }: DisclosureRow) {
             <p className="text-muted-foreground text-3xs mb-0.5 font-medium tracking-wide uppercase">
               Installed now
             </p>
-            <ul aria-label="What the installed version runs instead">
+            <ul aria-label={previousLabel}>
               {/* Just the old command: its description repeats the new row's. */}
               <PermissionItem item={{ ...previous, description: undefined, details: undefined }} />
             </ul>
@@ -211,8 +225,51 @@ function Disclosure(item: StaleInstallation) {
 }
 
 /**
+ * The npm libraries one installation's new version downloads (DOR-2393). New
+ * and changed ones lead, marked; unchanged ones fold behind a count. Nothing
+ * is said for a version that downloads none.
+ */
+function Libraries({ check, integrity }: StaleInstallation & { integrity?: InstallIntegrity }) {
+  const rows = libraryRowsOf(check, integrity);
+  if (rows.length === 0) return null;
+  const lead = rows.filter((r) => r.change !== 'unchanged');
+  const unchanged = rows.filter((r) => r.change === 'unchanged');
+  const marked = (row: DisclosureRow) => (
+    <MarkedRow {...row} previousLabel="The range the installed version uses" />
+  );
+  return (
+    <div className="space-y-1.5">
+      <p className="text-muted-foreground text-xs">
+        It downloads {rows.length === 1 ? 'this npm library' : `these ${rows.length} npm libraries`}{' '}
+        and what they depend on:
+      </p>
+      <div role="list" aria-label="npm libraries the new version downloads" className="space-y-2">
+        {lead.map((row, index) => (
+          <div role="listitem" key={`lead-${index}`}>
+            {marked(row)}
+          </div>
+        ))}
+        {unchanged.length > 0 && (
+          <details className="group/libraries" role="listitem">
+            <summary className="text-muted-foreground hover:text-foreground focus-ring inline-flex cursor-pointer list-none items-center gap-1 rounded-sm text-xs select-none [&::-webkit-details-marker]:hidden">
+              <ChevronRight className="size-3 shrink-0 transition-transform duration-200 group-open/libraries:rotate-90" />
+              {unchanged.length} unchanged
+            </summary>
+            <div className="mt-2 space-y-2">
+              {unchanged.map((row, index) => (
+                <div key={`same-${index}`}>{marked(row)}</div>
+              ))}
+            </div>
+          </details>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
  * One installation in the list: its name, place and version change, and under
- * them what its new version runs.
+ * them what its new version runs and the npm libraries it downloads.
  */
 function StaleItem({ integrity, ...item }: StaleInstallation & { integrity?: InstallIntegrity }) {
   const { installation, check } = item;
@@ -244,6 +301,7 @@ function StaleItem({ integrity, ...item }: StaleInstallation & { integrity?: Ins
           </p>
         ))}
       <Disclosure {...item} />
+      <Libraries {...item} integrity={integrity} />
     </li>
   );
 }
@@ -276,7 +334,7 @@ export function ConfirmUpdatesDialog({
                 className="text-foreground text-left text-xs font-medium"
                 data-testid="update-disclosure-summary"
               >
-                {summarizeUpdateDisclosures(stale)}
+                {summarizeUpdateDisclosures(stale, integrityByPath)}
               </p>
             </ResponsiveDialogHeader>
 

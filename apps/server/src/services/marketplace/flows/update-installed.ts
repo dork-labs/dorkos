@@ -30,6 +30,7 @@
  * @module services/marketplace/flows/update-installed
  */
 import type { NotifyPluginsChanged, PreviewExtension } from '../types.js';
+import type { NpmDependency } from '../lib/npm-dependencies.js';
 import { verifyInstall } from '../lib/integrity/verify-install.js';
 import {
   scanInstallationRecords,
@@ -222,6 +223,17 @@ export interface ApprovableUpdate {
   installedDisclosed?: DisclosedEffects | null;
   /** The new version's extensions, for a summary card. Shown, never bound. */
   extensions?: PreviewExtension[];
+  /**
+   * The npm libraries the new version downloads (DOR-2393). Shown, never
+   * bound by the disclosure: {@link contentHash} already binds the new
+   * version's `package.json`, so a library added after the yes is refused.
+   */
+  npmDependencies?: NpmDependency[];
+  /**
+   * The npm libraries the installed copy declares, set only under the same
+   * rule as {@link installedDisclosed}. Absent means every library is New.
+   */
+  installedNpmDependencies?: NpmDependency[];
 }
 
 /**
@@ -293,6 +305,9 @@ export async function applyApprovedUpdates<R>(
       contentHash: c.contentHash!,
       ...(vouched[i] && { installedDisclosed: c.installedDisclosed }),
       ...(c.extensions && { extensions: c.extensions }),
+      ...(c.npmDependencies && { npmDependencies: c.npmDependencies }),
+      ...(vouched[i] &&
+        c.installedNpmDependencies && { installedNpmDependencies: c.installedNpmDependencies }),
     };
   });
   if (updates.length === 0) return { result: { checks: plan.checks } };

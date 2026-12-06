@@ -35228,6 +35228,18 @@ export interface operations {
                                     usesArguments: boolean;
                                 }[];
                             } | null;
+                            /** @description On every update-available check: the npm libraries the new version downloads. Shown, not sent back: the content hash binds them. */
+                            npmDependencies?: {
+                                name: string;
+                                range: string;
+                                optional?: boolean;
+                            }[];
+                            /** @description The npm libraries the installed copy declares now. */
+                            installedNpmDependencies?: {
+                                name: string;
+                                range: string;
+                                optional?: boolean;
+                            }[];
                         }[];
                     };
                 };
@@ -35550,6 +35562,18 @@ export interface operations {
                                     usesArguments: boolean;
                                 }[];
                             } | null;
+                            /** @description On every update-available check: the npm libraries the new version downloads. Shown, not sent back: the content hash binds them. */
+                            npmDependencies?: {
+                                name: string;
+                                range: string;
+                                optional?: boolean;
+                            }[];
+                            /** @description The npm libraries the installed copy declares now. */
+                            installedNpmDependencies?: {
+                                name: string;
+                                range: string;
+                                optional?: boolean;
+                            }[];
                         }[];
                     };
                 };

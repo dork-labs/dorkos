@@ -54653,6 +54653,50 @@
                               "skillTools"
                             ],
                             "description": "What the installed version runs now; null when it could not be read."
+                          },
+                          "npmDependencies": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "range": {
+                                  "type": "string"
+                                },
+                                "optional": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "range"
+                              ]
+                            },
+                            "description": "On every update-available check: the npm libraries the new version downloads. Shown, not sent back: the content hash binds them."
+                          },
+                          "installedNpmDependencies": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "range": {
+                                  "type": "string"
+                                },
+                                "optional": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "range"
+                              ]
+                            },
+                            "description": "The npm libraries the installed copy declares now."
                           }
                         },
                         "required": [
@@ -55540,6 +55584,50 @@
                               "skillTools"
                             ],
                             "description": "What the installed version runs now; null when it could not be read."
+                          },
+                          "npmDependencies": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "range": {
+                                  "type": "string"
+                                },
+                                "optional": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "range"
+                              ]
+                            },
+                            "description": "On every update-available check: the npm libraries the new version downloads. Shown, not sent back: the content hash binds them."
+                          },
+                          "installedNpmDependencies": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "range": {
+                                  "type": "string"
+                                },
+                                "optional": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "range"
+                              ]
+                            },
+                            "description": "The npm libraries the installed copy declares now."
                           }
                         },
                         "required": [
