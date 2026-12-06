@@ -24,7 +24,8 @@
  * - Nothing found: nothing said.
  * - The audit could not answer (offline, a registry with no audit endpoint, no
  *   lockfile, a timeout, output too large or not npm's JSON):
- *   {@link AUDIT_UNAVAILABLE_WARNING}, and the reason in the log.
+ *   {@link AUDIT_UNAVAILABLE_WARNING} on the result only, never kept on the
+ *   installed record, and the reason in the log.
  *
  * It never blocks an install: the package's own files are useful without its
  * libraries, and a known problem in a library is the person's call to weigh.
@@ -81,9 +82,24 @@ export const AUDIT_TITLE_MAX_CHARS = 100;
  */
 export const AUDIT_FINDINGS_PREFIX = NPM_AUDIT_FINDINGS_PREFIX;
 
-/** Said when the audit could not answer. Carries no outside text. */
+/**
+ * Said when the audit could not answer. Carries no outside text, and is said on
+ * the result only: the installer leaves it off the installed record
+ * ({@link recordableDependencyWarnings}).
+ */
 export const AUDIT_UNAVAILABLE_WARNING =
   "Couldn't check this package's libraries for known problems.";
+
+/**
+ * The dependency warnings worth keeping on the installed record: all of them
+ * except {@link AUDIT_UNAVAILABLE_WARNING}, which belongs to the result of the
+ * install that could not check, not to the package afterwards.
+ *
+ * @param warnings - An install result's `dependencyWarnings`.
+ */
+export function recordableDependencyWarnings(warnings: readonly string[] | undefined): string[] {
+  return (warnings ?? []).filter((warning) => warning !== AUDIT_UNAVAILABLE_WARNING);
+}
 
 /** npm's severities, least to most severe. */
 const SEVERITIES = ['info', 'low', 'moderate', 'high', 'critical'] as const;

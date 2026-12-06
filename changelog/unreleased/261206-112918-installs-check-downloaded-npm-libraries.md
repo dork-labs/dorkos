@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(marketplace): installs check downloaded npm libraries for known vulnerabilities and warn (DOR-2395)'
+  - 'fix(marketplace): keep "couldn''t check" off the installed record (DOR-2395)'
 ---
 
 ### Added
