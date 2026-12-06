@@ -148,6 +148,19 @@ describe('renderPreview', () => {
     expect(out).toContain('"Bash(curl:*)"');
   });
 
+  it('warns when a skill may run any command without asking (DOR-3059)', () => {
+    const render = (tools: string[]) =>
+      stripAnsi(
+        renderPreview(
+          'all',
+          '0.5.0',
+          makePreview({ skillTools: [{ source: 'skills/all/SKILL.md', skill: 'all', tools }] })
+        )
+      );
+    expect(render(['Bash'])).toContain('⚠ It may run any command without asking you.');
+    expect(render(['Bash(git status:*)'])).not.toContain('any command');
+  });
+
   it("prints each command a skill's or command's text runs, verbatim, under the commands (DOR-2327)", () => {
     // Purpose: Claude Code runs these as the skill loads, before the model
     // sees it; the terminal is a consent surface like the card.

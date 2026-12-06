@@ -353,6 +353,33 @@ describe('summarizePermissionPreview', () => {
 
     expect(summarizePermissionPreview(preview)).toBe('Changes no files. Declares 2 commands.');
   });
+
+  it('says a skill can run any command when its allowed-tools is an unscoped Bash (DOR-3059)', () => {
+    // Purpose: "Declares no commands" over a skill that may run anything
+    // without asking is the dishonest listing this ticket fixes.
+    const preview = makePreview({
+      skillTools: [{ source: 'skills/all/SKILL.md', skill: 'all', tools: ['Read', 'Bash'] }],
+    });
+    expect(summarizePermissionPreview(preview)).toBe(
+      'Changes no files. Declares no commands. A skill can run any command without asking.'
+    );
+  });
+
+  it('says a skill can run some commands when every command allow is scoped (DOR-3059)', () => {
+    const preview = makePreview({
+      skillTools: [{ source: 'skills/git/SKILL.md', skill: 'git', tools: ['Bash(git status:*)'] }],
+    });
+    expect(summarizePermissionPreview(preview)).toBe(
+      'Changes no files. Declares no commands. A skill can run some commands without asking.'
+    );
+  });
+
+  it('adds nothing for skills whose allowed tools run no commands', () => {
+    const preview = makePreview({
+      skillTools: [{ source: 'skills/r/SKILL.md', skill: 'r', tools: ['Read', 'Grep'] }],
+    });
+    expect(summarizePermissionPreview(preview)).toBe('Changes no files. Declares no commands.');
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -405,6 +432,22 @@ describe('formatPermissionPreview → commands → programs', () => {
       label: '"Bash(curl:*)", "Read"',
       description: 'Skill "all" may use these without asking you',
     });
+  });
+
+  it('marks a skill that may run any command as a warning (DOR-3059)', () => {
+    const { commands } = formatPermissionPreview(
+      makePreview({
+        skillTools: [
+          { source: 'skills/a/SKILL.md', skill: 'a', tools: ['Bash'] },
+          { source: 'skills/b/SKILL.md', skill: 'b', tools: ['Bash(git:*)'] },
+        ],
+      })
+    );
+    expect(commands[0]).toMatchObject({
+      severity: 'warning',
+      description: 'Skill "a" may run any command without asking you',
+    });
+    expect(commands[1]!.severity).toBeUndefined();
   });
 
   it("shows each command a skill's or command's text runs, and when it runs (DOR-2327)", () => {

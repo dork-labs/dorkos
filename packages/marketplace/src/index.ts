@@ -148,3 +148,11 @@ export {
   declaredEffectPaths,
   KEPT_COPY_BASENAME,
 } from './user-editable.js';
+
+// What a skill's allowed-tools lets it run (DOR-3059)
+export {
+  allowsCommands,
+  broadCommandAllows,
+  isBroadCommandAllow,
+  parseAllowedTools,
+} from './command-allows.js';

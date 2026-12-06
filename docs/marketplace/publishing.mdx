@@ -197,6 +197,8 @@ If something's wrong, you get one line per issue with a code you can look up, li
 dorkos package validate ./packages/my-package
 ```
 
+One warning worth acting on: `BROAD_COMMAND_ALLOW`. It means a skill or command's `allowed-tools` lets the agent run any command without asking (a bare `Bash`, `Bash(*)` or `*`). People see that on the install card before they install. Allow only the commands the skill needs, like `Bash(git status:*)` or `Bash(npm run test)`.
+
 ## Trying it out before you publish
 
 Every DorkOS install has a personal marketplace at `~/.dork/personal-marketplace/`, created automatically the first time the server starts. It's registered as a source named `personal`, so anything you drop into its `packages/` folder (or scaffold there) is installable right away, without touching the public registry:

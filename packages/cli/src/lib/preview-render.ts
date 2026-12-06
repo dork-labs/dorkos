@@ -17,6 +17,7 @@ import {
   revealHiddenCharacters,
   skillCommandKind,
 } from '@dorkos/shared/marketplace-schemas';
+import { broadCommandAllows } from '@dorkos/marketplace';
 
 /** A single planned filesystem mutation surfaced by the preview. */
 export interface PreviewFileChange {
@@ -263,6 +264,10 @@ export function renderPreview(
       lines.push(
         `    ${entry.tools.map((t) => revealHiddenCharacters(JSON.stringify(t))).join(', ')}`
       );
+      // An unscoped `Bash` runs anything (DOR-3059).
+      if (broadCommandAllows(entry.tools).length > 0) {
+        lines.push(`    ${YELLOW}⚠ It may run any command without asking you.${RESET}`);
+      }
     }
     lines.push('');
   }

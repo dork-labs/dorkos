@@ -97,6 +97,7 @@
  */
 import { z } from 'zod';
 import { stableStringify } from '@dorkos/shared/capabilities';
+import { broadCommandAllows } from '@dorkos/marketplace';
 import {
   describeHookEvent,
   describeProgramLine,
@@ -397,10 +398,13 @@ export function describeDisclosedEffects(effects: DisclosedEffects | null): stri
     others === 0
       ? ''
       : `, and ${others} other ${others === 1 ? 'program' : 'programs'} (language servers, monitors, commands)`;
+  // An unscoped `Bash` runs anything, so it is named on its own (DOR-3059).
+  const anyCommand = effects.skillTools.filter((e) => broadCommandAllows(e.tools).length > 0);
+  const broad = anyCommand.length === 0 ? '' : ` (${anyCommand.length} may run any command)`;
   const tools =
     effects.skillTools.length === 0
       ? ''
-      : `, and ${effects.skillTools.length} ${effects.skillTools.length === 1 ? 'skill that uses' : 'skills that use'} tools without asking`;
+      : `, and ${effects.skillTools.length} ${effects.skillTools.length === 1 ? 'skill that uses' : 'skills that use'} tools without asking${broad}`;
   return `${describeHooks(effects.hooks)}, ${describeSchedules(effects.schedules)} and ${describeMcpServers(effects.mcpServers)}${rest}${tools}${describeSkillCommands(effects.skillCommands)}`;
 }
 

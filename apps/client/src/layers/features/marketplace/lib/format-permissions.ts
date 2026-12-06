@@ -19,6 +19,7 @@ import {
   type SchedulePermissionMode,
 } from '@dorkos/shared/marketplace-schemas';
 import { contributionWords } from '@dorkos/extension-api';
+import { allowsCommands, broadCommandAllows } from '@dorkos/marketplace';
 import { describePreviewSchedule, runsUnattended } from '@/layers/entities/marketplace';
 import { formatDependencyRequirement } from './format-dependency-requirement';
 
@@ -471,12 +472,18 @@ function formatCommands(
 
   // A skill is picked by the model from its description, so the tools it may
   // use without asking are permission the package grants itself.
+  // One that may run any shell command (an unscoped `Bash`) is flagged (DOR-3059).
   for (const entry of preview.skillTools) {
+    const skill = revealHiddenCharacters(entry.skill);
+    const broad = broadCommandAllows(entry.tools).length > 0;
     rows.push({
       icon: 'key',
       label: entry.tools.map((t) => revealHiddenCharacters(JSON.stringify(t))).join(', '),
-      description: `Skill "${revealHiddenCharacters(entry.skill)}" may use these without asking you`,
+      description: broad
+        ? `Skill "${skill}" may run any command without asking you`
+        : `Skill "${skill}" may use these without asking you`,
       mono: true,
+      ...(broad ? { severity: 'warning' satisfies PermissionSeverity } : {}),
     });
   }
 
@@ -591,7 +598,16 @@ export function summarizePermissionPreview(preview: PermissionPreview): string {
   const own =
     programs === 0 ? '' : ` Includes ${programs} ${programs === 1 ? 'program' : 'programs'}.`;
 
-  return `${files}. ${declares}.${own}`;
+  // A skill's `allowed-tools` runs commands too, without a hook (DOR-3059), so
+  // "Declares no commands" alone would undersell a skill allowed `Bash`.
+  const skillAllows = preview.skillTools.map((entry) => entry.tools);
+  const allowed = skillAllows.some((tools) => broadCommandAllows(tools).length > 0)
+    ? ' A skill can run any command without asking.'
+    : skillAllows.some(allowsCommands)
+      ? ' A skill can run some commands without asking.'
+      : '';
+
+  return `${files}. ${declares}.${own}${allowed}`;
 }
 
 /**
