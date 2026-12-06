@@ -236,6 +236,8 @@
           "connection_not_ready",
           "room_session_moved",
           "desk_not_own",
+          "marketplace_needs_relay",
+          "marketplace_not_started",
           "package_command_unavailable",
           "protected_folder",
           "queued_message_not_found",

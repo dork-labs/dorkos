@@ -36,6 +36,7 @@ import {
   type PrintableCheck,
 } from '../lib/installation-label.js';
 import {
+  isMarketplaceOff,
   isOlderServer,
   OLDER_SERVER_MESSAGE,
   resolveProjectFlag,
@@ -135,6 +136,12 @@ async function checkOne(name: string, args: UpdateArgs): Promise<number> {
     // Anything but an answer from the server (it could not be reached at all)
     // is rethrown to the caller's single catch.
     if (!(err instanceof ApiError)) throw err;
+    // The whole marketplace is off (Relay off, or it failed to start), so this
+    // is no package's own failure: say why once and exit 1 (DOR-4777).
+    if (isMarketplaceOff(err)) {
+      console.error(`Error: ${err.message}`);
+      return 1;
+    }
     renderUpdateChecks([couldNotCheck(name, err.message)], false);
     return err.status === 404 ? 1 : 0;
   }

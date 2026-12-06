@@ -7,7 +7,7 @@ import { parseMarketplaceOutdatedArgs } from '../commands/marketplace-outdated.j
 import { parseUninstallArgs } from '../commands/uninstall.js';
 import { parseUpdateArgs } from '../commands/update.js';
 import { ApiError } from '../lib/api-client.js';
-import { isOlderServer, shellWord } from '../lib/package-commands.js';
+import { isMarketplaceOff, isOlderServer, shellWord } from '../lib/package-commands.js';
 
 describe('--project on every package command', () => {
   // The server resolves a path against ITS working directory, which for the
@@ -103,5 +103,34 @@ describe('isOlderServer', () => {
   it('ignores other statuses and non-API errors', () => {
     expect(isOlderServer(new ApiError(500, { code: 'API_NOT_FOUND' }))).toBe(false);
     expect(isOlderServer(new Error('Not found'))).toBe(false);
+  });
+
+  it.each(['marketplace_needs_relay', 'marketplace_not_started'])(
+    'is not the marketplace being off (%s)',
+    (code) => {
+      expect(isOlderServer(new ApiError(503, { error: 'x', code }))).toBe(false);
+    }
+  );
+});
+
+describe('isMarketplaceOff', () => {
+  it.each(['marketplace_needs_relay', 'marketplace_not_started'])(
+    "recognises the server's stand-in by its code, %s (DOR-4777)",
+    (code) => {
+      const off = {
+        type: `urn:dorkos:problem:${code}`,
+        title: 'The marketplace is off.',
+        status: 503,
+        code,
+        detail: 'Relay is off.',
+      };
+      expect(isMarketplaceOff(new ApiError(503, off))).toBe(true);
+    }
+  );
+
+  it('is false for any other answer', () => {
+    expect(isMarketplaceOff(new ApiError(404, { code: 'API_NOT_FOUND' }))).toBe(false);
+    expect(isMarketplaceOff(new ApiError(503, { error: 'busy' }))).toBe(false);
+    expect(isMarketplaceOff(new Error('marketplace_needs_relay'))).toBe(false);
   });
 });

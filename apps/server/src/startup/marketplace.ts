@@ -4,8 +4,9 @@
  * personal marketplace, and the tools the external `/mcp` server gets for it
  * (DOR-2821, moved out of `index.ts` unchanged).
  *
- * Needs both the extension manager and the adapter manager; without either it
- * says so once and mounts nothing.
+ * Needs both the extension manager and the adapter manager. Without either, a
+ * personal computer says why once in the log and answers every
+ * `/api/marketplace` call with the same reason (`routes/marketplace-off.ts`).
  *
  * @module startup/marketplace
  */
@@ -87,6 +88,7 @@ import { eventFanOut } from '../services/core/event-fan-out.js';
 import { operatorAudience } from '../services/notifications/notification-entitlement.js';
 import { currentServerRole } from '../lib/server-role.js';
 import { isPersonalComputer } from '../services/core/server-role/role-checks.js';
+import { marketplaceOffReason } from '../routes/marketplace-off.js';
 
 /** What starting the marketplace needs from the startup that came before it. */
 export interface MarketplaceStartupDeps {
@@ -96,6 +98,10 @@ export interface MarketplaceStartupDeps {
   extensionManager: ExtensionManager | undefined;
   /** The adapter manager, when relay started. */
   adapterManager: AdapterManager | undefined;
+  /** Whether Relay was set to start, which tells "turned off" from "failed to start". */
+  relayEnabled: boolean;
+  /** `DORKOS_RELAY_ENABLED` as parsed, `undefined` when unset: which switch turned Relay off. */
+  relayOverride: boolean | undefined;
   /** The Claude Code runtime, or `null` on a test server. */
   claudeRuntime: ClaudeCodeRuntime | null;
   /** Pending approvals. */
@@ -145,6 +151,8 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
     dorkHome,
     extensionManager,
     adapterManager,
+    relayEnabled,
+    relayOverride,
     claudeRuntime,
     approvalService,
     shapeScheduleService,
@@ -571,9 +579,13 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
       `[Marketplace] ${currentServerRole()}: package installs are not served from this server`
     );
   } else {
-    logger.warn(
-      '[Marketplace] Routes skipped — requires extensionManager and adapterManager (relay must be enabled and extensions must have initialized successfully)'
-    );
+    // Relay turned off, or something the marketplace needs failed to start.
+    // Say why in plain words, here and on every `/api/marketplace` call, which
+    // would otherwise be the bare API 404 the CLI reads as a DorkOS older than
+    // itself (DOR-4777).
+    const off = marketplaceOffReason(relayEnabled, relayOverride);
+    logger.warn(`[Marketplace] ${off.message}`);
+    deps.honoDeps.marketplaceOff = off;
   }
   return {
     devLinkWatcher,
