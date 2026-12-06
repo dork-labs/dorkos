@@ -6,6 +6,7 @@
  *
  * @module dev/showcases/MarketplaceSecurityShowcases
  */
+import { useState } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import type {
   InstallationUpdateCheck,
@@ -22,6 +23,12 @@ import { MOCK_INSTALLED_FOR_UPDATES, MOCK_UPDATE_CHECKS } from './marketplace-mo
 import { InstalledPackagesView } from '@/layers/features/marketplace';
 import { marketplaceKeys } from '@/layers/entities/marketplace';
 import { SecurityUpdateList } from '@/layers/widgets/inbox-bell/ui/SecurityUpdateList';
+import {
+  ResponsivePopover,
+  ResponsivePopoverContent,
+  ResponsivePopoverTitle,
+  ResponsivePopoverTrigger,
+} from '@/layers/shared/ui';
 
 /** A 200-character summary, the most a marketplace may write. */
 const LONG_SUMMARY =
@@ -100,7 +107,46 @@ export function SecurityUpdateListShowcase() {
           </div>
         </IsolatedQueryProvider>
       </ShowcaseDemo>
+
+      <ShowcaseLabel>
+        In the Inbox’s own sheet (open it at phone width to see the bars pin)
+      </ShowcaseLabel>
+      <ShowcaseDemo>
+        <IsolatedQueryProvider seed={() => {}}>
+          <InboxSheetDemo />
+        </IsolatedQueryProvider>
+      </ShowcaseDemo>
     </PlaygroundSection>
+  );
+}
+
+/**
+ * The same two cards inside the Inbox's own sheet: the responsive popover the
+ * Inbox opens, a bottom sheet with one scrolling region on a phone. Its answer
+ * bars pin to the sheet's bottom one card at a time.
+ */
+function InboxSheetDemo() {
+  const [open, setOpen] = useState(false);
+  return (
+    <ResponsivePopover open={open} onOpenChange={setOpen}>
+      <ResponsivePopoverTrigger asChild>
+        <button
+          type="button"
+          className="bg-card hover:bg-accent rounded-md border px-4 py-2 text-sm font-medium"
+        >
+          Open in the Inbox sheet →
+        </button>
+      </ResponsivePopoverTrigger>
+      <ResponsivePopoverContent
+        align="end"
+        side="bottom"
+        className="w-[min(30rem,calc(100vw-1.5rem))]"
+      >
+        <ResponsivePopoverTitle>Inbox</ResponsivePopoverTitle>
+        <h2 className="text-muted-foreground text-xs font-medium">Needs you</h2>
+        <SecurityUpdateList updates={[GLOBAL_FIX, PROJECT_FIX]} onUpdate={() => setOpen(false)} />
+      </ResponsivePopoverContent>
+    </ResponsivePopover>
   );
 }
 
