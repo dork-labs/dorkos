@@ -133,11 +133,32 @@ function clampSeed(text: string): string {
 }
 
 /**
+ * The order {@link assembleAdditionalContext} puts its kinds in, which is the
+ * order their blocks reach the agent ahead of its words. Outside code reads a
+ * first message by its blocks, so this order is a contract: change it only
+ * with `contributing/turn-context-blocks.md` and a line in its Change log
+ * section (DOR-5656). {@link assembleAdditionalContext} sorts its bag by it, so
+ * this list, not the order of the pushes below, is what decides.
+ */
+export const ASSEMBLED_CONTEXT_ORDER: readonly ContextKind[] = [
+  'git_status',
+  'ui_state',
+  'queue_note',
+  'room_context',
+  'seed_context',
+  'approval_verdict',
+  'direct_notes',
+];
+
+/**
  * Merge client signals with server-derived context into the canonical per-turn
- * {@link AdditionalContext} bag. Omits any kind in `nativeContext`.
+ * {@link AdditionalContext} bag, in {@link ASSEMBLED_CONTEXT_ORDER}. Omits any
+ * kind in `nativeContext`.
  *
  * Behavior:
- * - `git_status`: always derived server-side and added, unless native.
+ * - `git_status`: derived server-side and added when `cwd` is a git repo,
+ *   unless native. A folder that is not one gets no block at all: "not a repo"
+ *   tells the agent nothing it needs (DOR-5656).
  * - `ui_state`: added when `clientContext.uiState` is present, unless native.
  * - `queue_note`: added when `clientContext.queued === true`, unless native.
  * - `env`: NOT emitted — env flows via `systemPrompt.append` (`buildEnvBlock`),
@@ -174,7 +195,7 @@ export async function assembleAdditionalContext(
 
   if (!omits('git_status')) {
     const data = await deriveGitStatus(cwd);
-    bag.push({ kind: 'git_status', scope: 'per-turn', data });
+    if (data.isRepo) bag.push({ kind: 'git_status', scope: 'per-turn', data });
   }
 
   if (clientContext?.uiState && !omits('ui_state')) {
@@ -207,7 +228,9 @@ export async function assembleAdditionalContext(
     bag.push({ kind: 'direct_notes', scope: 'per-turn', data: directNotes });
   }
 
-  return bag;
+  return bag.sort(
+    (a, b) => ASSEMBLED_CONTEXT_ORDER.indexOf(a.kind) - ASSEMBLED_CONTEXT_ORDER.indexOf(b.kind)
+  );
 }
 
 /** Append validated server document context synchronously after the final private claim. */
