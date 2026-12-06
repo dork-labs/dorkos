@@ -59,7 +59,7 @@ export function parseAllowedTools(value: unknown): string[] {
 const COMMAND_TOOLS = new Set(['Bash', 'PowerShell']);
 
 /** `Bash(<specifier>)` or `PowerShell(<specifier>)`, capturing the specifier. */
-const SCOPED_ALLOW = /^(?:Bash|PowerShell)\((.*)\)$/s;
+const SCOPED_ALLOW = /^(?:Bash|PowerShell)\(([\s\S]*)\)$/;
 
 const words = (list: string) => new Set(list.split(' '));
 
