@@ -118,7 +118,7 @@ export const MARKETPLACE_TOOL_REFUSALS = {
   },
   MARKETPLACE_SKIP_NOT_OFFERED: {
     code: 'precondition_failed',
-    detail: "That security fix isn't on offer as shown. Check again, then decide.",
+    detail: 'This security fix changed since you saw it. Check again, then decide.',
   },
   MARKETPLACE_PRECONDITION_FAILED: {
     code: 'precondition_failed',

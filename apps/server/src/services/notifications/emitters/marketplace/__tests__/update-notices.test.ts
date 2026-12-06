@@ -34,14 +34,29 @@ describe('marketplace update notices (DOR-3069, DOR-3829)', () => {
 
   it("reads as the designer's copy for one, two and five packages", () => {
     const pkg = (name: string) => ({ name, from: '1.4', to: '1.5' });
+    const one = { packages: [pkg('Flow')] };
+    const two = { packages: [pkg('Flow'), pkg('Notes')] };
+    const five = { packages: ['Flow', 'Notes', 'c', 'd', 'e'].map(pkg) };
 
-    expect(behind.title({ packages: [pkg('Flow')] })).toBe('Update for Flow: 1.4 → 1.5');
-    expect(behind.title({ packages: [pkg('Flow'), pkg('Notes')] })).toBe(
-      'Updates for 2 packages: Flow 1.4 → 1.5, Notes 1.4 → 1.5'
+    expect(behind.title(one)).toBe('Update for Flow: v1.4 → v1.5');
+    expect(behind.body!(one)).toBeUndefined();
+    expect(behind.title(two)).toBe('Updates for 2 packages');
+    expect(behind.body!(two)).toBe('Flow v1.4 → v1.5, Notes v1.4 → v1.5');
+    expect(behind.title(five)).toBe('Updates for 5 packages');
+    expect(behind.body!(five)).toBe('Flow v1.4 → v1.5, Notes v1.4 → v1.5 and 3 more');
+  });
+
+  it('names a package as the app does, and writes versions as the Installed tab does', () => {
+    const base = { installPath: '/p/r', fix: '1.5.0' };
+
+    expect(
+      security.title({ ...base, name: '@dorkos/code-reviewer', from: '1.4.2', to: '1.5.0' })
+    ).toBe('Security fix for Code Reviewer');
+    expect(security.body!({ ...base, name: 'flow', from: '1.4.2', to: 'v1.5.0' })).toBe(
+      'v1.4.2 → v1.5.0'
     );
-    expect(behind.title({ packages: ['Flow', 'Notes', 'c', 'd', 'e'].map(pkg) })).toBe(
-      'Updates for 5 packages: Flow 1.4 → 1.5, Notes 1.4 → 1.5 and 3 more'
-    );
-    expect(behind.body).toBeUndefined();
+    expect(
+      security.body!({ ...base, name: 'flow', from: 'a'.repeat(40), to: 'b'.repeat(40) })
+    ).toBe('aaaaaaa → bbbbbbb');
   });
 });

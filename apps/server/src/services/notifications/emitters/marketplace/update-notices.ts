@@ -54,9 +54,35 @@ function shown(text: string): string {
     : revealed.join('');
 }
 
-/** `Flow 1.4.0 → 1.5.0` (or `Flow: 1.4.0 → 1.5.0`), for one package. */
+/** A full commit SHA, which a version can be for a package that declares none. */
+const COMMIT_RE = /^[0-9a-f]{40}$/;
+
+/**
+ * A version as the app's Installed tab writes it (`formatCheckVersion`):
+ * `v1.4.2`, or a commit cut to its first seven characters.
+ */
+function shownVersion(version: string): string {
+  if (COMMIT_RE.test(version)) return version.slice(0, 7);
+  return shown(version.startsWith('v') ? version : `v${version}`);
+}
+
+/**
+ * A package as the app names it (`humanizePackageName`): its scope dropped,
+ * dashes to spaces, each word capitalised. "code-reviewer" is "Code Reviewer".
+ */
+function shownName(name: string): string {
+  const base =
+    name
+      .replace(/^@[^/]+\//, '')
+      .split('/')
+      .pop() ?? name;
+  const words = base.replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim().split(' ');
+  return shown(words.map((w) => (w ? w.charAt(0).toUpperCase() + w.slice(1) : w)).join(' '));
+}
+
+/** `Flow v1.4.0 → v1.5.0` (or `Flow: v1.4.0 → v1.5.0`), for one package. */
 function line(pkg: UpdateNoticePackage, separator = ' '): string {
-  return `${shown(pkg.name)}${separator}${shown(pkg.from)} → ${shown(pkg.to)}`;
+  return `${shownName(pkg.name)}${separator}${shownVersion(pkg.from)} → ${shownVersion(pkg.to)}`;
 }
 
 /** As long as the Inbox keeps a row (`NOTIFICATION_RETENTION_DAYS`, 30). */
@@ -73,8 +99,8 @@ export const MARKETPLACE_UPDATE_ENTRIES: {
     storage: 'event',
     subjectType: 'system',
     locate: (p) => ({ subjectId: p.installPath }),
-    title: (p) => `Security fix for ${shown(p.name)}`,
-    body: (p) => `Update from ${shown(p.from)} to ${shown(p.to)} in Marketplace.`,
+    title: (p) => `Security fix for ${shownName(p.name)}`,
+    body: (p) => `${shownVersion(p.from)} → ${shownVersion(p.to)}`,
     // One notice per installation, offered version and newest fix: a fix marked
     // later on a version already offered is news, the same one again is not.
     dedupeKey: (p) => `marketplace-security:${p.installPath}:${p.to}:${p.fix}`,
@@ -90,12 +116,17 @@ export const MARKETPLACE_UPDATE_ENTRIES: {
     // The designer's copy (DOR-3829): one package named in full, or a count
     // that names two and says how many more. Neutral: it never says "security",
     // since a fix also has its own Inbox card.
-    title: (p) => {
-      if (p.packages.length === 1) return `Update for ${line(p.packages[0]!, ': ')}`;
+    // The list sits in the body: a row cuts a long title, and "and 3 more"
+    // is the part that must not be cut.
+    title: (p) =>
+      p.packages.length === 1
+        ? `Update for ${line(p.packages[0]!, ': ')}`
+        : `Updates for ${p.packages.length} packages`,
+    body: (p) => {
+      if (p.packages.length === 1) return undefined;
       const named = p.packages.slice(0, NAMED_IN_ROW).map((pkg) => line(pkg));
       const more = p.packages.length - NAMED_IN_ROW;
-      const list = more > 0 ? `${named.join(', ')} and ${more} more` : named.join(', ');
-      return `Updates for ${p.packages.length} packages: ${list}`;
+      return more > 0 ? `${named.join(', ')} and ${more} more` : named.join(', ');
     },
     dedupeKey: (p) =>
       `marketplace-updates:${p.packages
