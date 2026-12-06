@@ -24,6 +24,7 @@ import { createAgentWorkspace } from '../services/core/agent-creator.js';
 import { gitTreeSource } from '../services/marketplace/lib/git/git-tree.js';
 import { installedPackageCommands } from '../services/marketplace/lib/installed-package-commands.js';
 import { ensureSnapshot } from '../services/extensions/pin/extension-snapshots.js';
+import { createUpdateApprovals } from '../services/extensions/pin/update-carry.js';
 import { wirePackageCommandUploads } from './steps/capability-wiring/package-command-uploads.js';
 import { setPackageCommandSource } from '../services/runtimes/shared/package-commands/package-command-source.js';
 import { MarketplaceSourceManager } from '../services/marketplace/sources/marketplace-source-manager.js';
@@ -69,6 +70,7 @@ import {
 import { createMeshAgentRegistry } from '../services/marketplace/flows/mesh-agent-registry.js';
 import { UpdateFlow } from '../services/marketplace/flows/update.js';
 import { MarketplaceInstaller } from '../services/marketplace/installer/marketplace-installer.js';
+import { runningDorkosVersion } from '../services/marketplace/lib/dorkos-compat.js';
 import { runAutoProjection } from '../services/harness/auto-project.js';
 import { createComputerAsks } from '../services/core/approvals/computer-asks/index.js';
 import { globalConsentRecorder } from '../services/marketplace/consent/global-plugin-consent.js';
@@ -214,6 +216,10 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
       extensionCompiler: extensionManager.getCompiler(),
       extensionManager,
       logger,
+      // An approved update's yes also covers its mini apps' new files (DOR-4987).
+      updateApprovals: createUpdateApprovals(extensionManager, () =>
+        configManager.get('extensions')
+      ),
     });
     // One agent-registry surface for the flows that take an agent off the team
     // (DOR-2245): an uninstalled agent package, and an agent a different
@@ -287,6 +293,8 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
         reapplyShape: (name) => applyShape(name, shapeApplyDeps),
       },
       logger,
+      // What `minDorkosVersion` is checked against; a dev build checks nothing.
+      dorkosVersion: runningDorkosVersion(),
     });
 
     // UpdateFlow takes an `InstallerLike` — passing the concrete installer

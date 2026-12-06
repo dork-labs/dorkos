@@ -206,6 +206,11 @@ export function createInstallHandler(deps: MarketplaceMcpDeps) {
         projectPath,
       });
     } catch (err) {
+      // A package the preview refuses, one that needs a newer DorkOS included
+      // (DOR-4254), is refused before any card, with the reasons.
+      if (err instanceof InvalidPackageError) {
+        return errorContent(err, 'INVALID_PACKAGE', { errors: err.errors, codes: err.codes });
+      }
       return errorContent(err, 'INSTALL_FAILED');
     }
     // The staged files the card is about: bound into the approval, and what
@@ -276,7 +281,7 @@ export function createInstallHandler(deps: MarketplaceMcpDeps) {
         return errorContent(err, 'CONFLICT', { conflicts: err.conflicts });
       }
       if (err instanceof InvalidPackageError) {
-        return errorContent(err, 'INVALID_PACKAGE', { errors: err.errors });
+        return errorContent(err, 'INVALID_PACKAGE', { errors: err.errors, codes: err.codes });
       }
       return errorContent(err, 'INSTALL_FAILED');
     }

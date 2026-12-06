@@ -422,7 +422,7 @@ plan_job=$(job plan)
 cut_job=$(job cut)
 contains 'G2: the plan job checks out main'"'"'s chromium-age.ts' '            scripts/release-checks/chromium-age.ts' "$plan_job"
 contains 'G2: the plan step plans and checks the Chromium' 'bash tools/scripts/daily-release.sh plan p "$P" "$RUNNER_TEMP" >>"$GITHUB_OUTPUT"' "$plan_job"
-contains 'G2: the plan job permissions are unchanged, all read' $'    permissions:\n      contents: read\n      actions: read\n      checks: read\n      pull-requests: read\n      # The hold: open issues labelled release-hold.\n      issues: read\n    outputs:' "$plan_job"
+contains 'G2: the plan job permissions are unchanged, all read' $'    permissions:\n      contents: read\n      actions: read\n      checks: read\n      pull-requests: read\n      # The hold: open issues labelled release-hold.\n      issues: read\n      # release-gate.sh rule 4: Security\'s statuses on each merge.\n      statuses: read\n    outputs:' "$plan_job"
 contains 'RESUME: the pick step runs for it' "startsWith(steps.decide.outputs.decision, 'RESUME ')" "$plan_job"
 contains 'RESUME: the gate must still ship P' 'pick=$(bash tools/scripts/daily-release.sh pin "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}")' "$plan_job"
 contains 'RESUME: the cut job takes it' "<<<\"\${DECISION%% *}\" | sed 's/^resume\$/cut/')" "$(cat "$repo_root/scripts/release/daily-release-summary.sh")"

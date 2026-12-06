@@ -27,6 +27,14 @@ import {
   discoverStagedExtensions,
 } from '../lib/staged-extensions.js';
 import { flowOwnership } from '../lib/flow-ownership.js';
+import {
+  ApprovalCarry,
+  landedOnlyWhatWasSeen,
+  planApprovalCarry,
+  type ApprovedPackage,
+  type LandedCarry,
+  type UpdateApprovalsPort,
+} from './approval-carry.js';
 import { runTransaction } from '../transaction.js';
 import type { InstallRequest, InstallResult } from '../types.js';
 
@@ -78,6 +86,12 @@ export interface PluginFlowDeps {
   extensionManager: ExtensionManagerLike;
   /** Logger for diagnostic output. */
   logger: Logger;
+  /**
+   * The extension side of an approved update's carry (DOR-4987), wired by
+   * the composition root. Optional: without it, an update's mini apps ask
+   * again in Activity.
+   */
+  updateApprovals?: UpdateApprovalsPort;
 }
 
 /**
@@ -115,9 +129,14 @@ export class PluginInstallFlow {
   async install(
     packagePath: string,
     manifest: PluginPackageManifest,
-    opts: Pick<InstallRequest, 'projectPath' | 'ownership'>
+    opts: Pick<InstallRequest, 'projectPath' | 'ownership' | 'approvalCarry'>
   ): Promise<InstallResult> {
     const installRoot = computeInstallRoot(this.deps.dorkHome, manifest, opts.projectPath);
+    // Only a plan the update made, for this very folder (DOR-4987).
+    const carry =
+      opts.approvalCarry instanceof ApprovalCarry && opts.approvalCarry.installRoot === installRoot
+        ? opts.approvalCarry
+        : undefined;
     const { ownership, finish } = flowOwnership(manifest, opts);
 
     // Capture the prior install's bundled extension IDs BEFORE the transaction
@@ -129,13 +148,30 @@ export class PluginInstallFlow {
     // a dependency note for a package that did not land.
     const warnings: string[] = [];
 
-    const result = await runTransaction<InstallResult>({
-      name: `install-plugin-${manifest.name}`,
-      target: installRoot,
-      stage: (staging) => this.stage(staging.path, packagePath, installRoot, warnings),
-      activate: (staging) => this.activate(staging.path, installRoot, manifest, warnings),
-      ownership,
-    });
+    // Set once an approved update's pins moved, so a rollback after the move
+    // puts them back (DOR-4987).
+    let landed: LandedCarry | undefined;
+    let result: InstallResult;
+    try {
+      result = await runTransaction<InstallResult>({
+        name: `install-plugin-${manifest.name}`,
+        target: installRoot,
+        stage: (staging) => this.stage(staging.path, packagePath, installRoot, warnings),
+        activate: (staging) =>
+          this.activate(staging.path, installRoot, manifest, warnings, carry, (done) => {
+            landed = done;
+          }),
+        ownership,
+      });
+    } catch (err) {
+      // The old files are back, so the approvals that named them are too.
+      await landed?.revert().catch((revertErr: unknown) => {
+        this.deps.logger.warn(
+          `[install-plugin] Could not put ${manifest.name}'s mini app approvals back after a failed update: ${revertErr instanceof Error ? revertErr.message : String(revertErr)}`
+        );
+      });
+      throw err;
+    }
 
     // Success path only: retire extensions the reinstalled version dropped.
     // Runs after activation so a rolled-back install never disables the
@@ -143,6 +179,28 @@ export class PluginInstallFlow {
     await this.disableDroppedExtensions(priorExtensionIds, installRoot);
 
     return finish(result);
+  }
+
+  /**
+   * Plan which mini app approvals an approved update of this plugin may move
+   * to its new files (DOR-4987). Call it before anything is removed.
+   *
+   * @param manifest - The new version's manifest; names the install folder.
+   * @param projectPath - The project, for a project install.
+   * @param ids - The extension ids the new version carries.
+   * @param approved - The staged package and the content hash the person approved.
+   * @returns The plan, or undefined when nothing may be carried.
+   */
+  async planApprovalCarry(
+    manifest: PluginPackageManifest,
+    projectPath: string | undefined,
+    ids: readonly string[],
+    approved: ApprovedPackage
+  ): Promise<ApprovalCarry | undefined> {
+    const port = this.deps.updateApprovals;
+    if (!port) return undefined;
+    const installRoot = computeInstallRoot(this.deps.dorkHome, manifest, projectPath);
+    return planApprovalCarry(installRoot, ids, port, approved);
   }
 
   /**
@@ -248,16 +306,40 @@ export class PluginInstallFlow {
    * staged write and BEFORE the move: it is the one moment the files are
    * provably DorkOS's own, and the installer keeps the digest in a project
    * install's record (spec `flow-multiproject` §9.1).
+   *
+   * An approved update moves on the extension scan queue, and the mini app
+   * approvals it may carry move to the landed files in the same turn
+   * (DOR-4987), so no scan asks about files the person just approved.
    */
   private async activate(
     stagingDir: string,
     installRoot: string,
     manifest: PluginPackageManifest,
-    warnings: string[]
+    warnings: string[],
+    carry?: ApprovalCarry,
+    onLanded?: (landed: LandedCarry) => void
   ): Promise<InstallResult> {
     const staged = await installFolderDigest(stagingDir);
     await mkdir(path.dirname(installRoot), { recursive: true });
-    await atomicMove(stagingDir, installRoot);
+    const move = () => atomicMove(stagingDir, installRoot);
+    const port = this.deps.updateApprovals;
+    if (carry && staged.kind === 'digest' && port) {
+      const landed = staged.digest;
+      const done = await port.land(carry.planned, installRoot, landed, async () => {
+        await move();
+        // The files landed: a check that cannot read them moves no pin.
+        return landedOnlyWhatWasSeen(carry, landed).catch(() => false);
+      });
+      onLanded?.(done);
+      const { moved } = done;
+      if (moved > 0) {
+        this.deps.logger.info(
+          `[install-plugin] Kept ${moved} mini app approval(s) for ${manifest.name}`
+        );
+      }
+    } else {
+      await move();
+    }
 
     const extensions = await discoverStagedExtensions(installRoot);
     for (const ext of extensions) {

@@ -7,7 +7,12 @@
  */
 import { problemBody } from '@dorkos/http-kit';
 import type { Problem } from '@dorkos/shared/problem';
-import { ConflictError, DisclosureChangedError, InvalidPackageError } from '../installer/errors.js';
+import {
+  ConflictError,
+  DisclosureChangedError,
+  InvalidPackageError,
+  NEEDS_NEWER_DORKOS,
+} from '../installer/errors.js';
 import { ShipsRuntimeStateError, TreeUnhashableError } from './content-hash.js';
 import { PackageNotFoundError, MarketplaceNotFoundError } from '../package-resolver.js';
 import { PackageNotInstalledError } from '../flows/uninstall/support.js';
@@ -66,7 +71,11 @@ export function marketplaceProblemOf(
 function knownProblem(err: unknown): Problem | null {
   if (err instanceof InvalidPackageError) {
     return problemBody('invalid_request', {
-      detail: "That package isn't valid. `errors` lists what failed.",
+      // A package that needs a newer DorkOS is valid; the refusal is the one
+      // sentence a person needs, so it is the detail every surface shows (DOR-4254).
+      detail:
+        err.errors[err.codes.indexOf(NEEDS_NEWER_DORKOS)] ??
+        "That package isn't valid. `errors` lists what failed.",
       extensions: { errors: err.errors, ...(err.codes.length > 0 ? { codes: err.codes } : {}) },
     });
   }

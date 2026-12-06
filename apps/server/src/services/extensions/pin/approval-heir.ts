@@ -1,0 +1,51 @@
+/**
+ * Where an approval goes when the copy it names is uninstalled: to another
+ * copy of the same trusted origin with the same files, which the person's
+ * decision covers too (spec `flow-multiproject` §9.1). A copy with other files
+ * (another version) was never approved, so it inherits nothing (DOR-4895).
+ *
+ * @module services/extensions/pin/approval-heir
+ */
+import path from 'path';
+import type { ExtensionRecord } from '@dorkos/extension-api';
+import type { ExtensionApprovedSource } from '@dorkos/shared/config-schema';
+
+/**
+ * Whether `target` is `root` or lies inside it, compared lexically.
+ *
+ * @param target - Path to test.
+ * @param root - Directory that may contain it.
+ */
+export function isPathWithin(target: string, root: string): boolean {
+  const rel = path.relative(path.resolve(root), path.resolve(target));
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
+/**
+ * The copy outside `installRoot` that inherits the approval for `id` when the
+ * package at `installRoot` is removed, if any.
+ *
+ * @param id - The extension id.
+ * @param recorded - Its stored approval.
+ * @param installRoot - The package being removed.
+ * @param copies - Every copy the last scan found, shadowed ones too.
+ */
+export function approvalHeirOf(
+  id: string,
+  recorded: ExtensionApprovedSource | undefined,
+  installRoot: string | undefined,
+  copies: Iterable<ExtensionRecord>
+): ExtensionRecord | undefined {
+  if (!installRoot || !recorded?.origin || !isPathWithin(recorded.path, installRoot)) {
+    return undefined;
+  }
+  return [...copies].find(
+    (rec) =>
+      rec.id === id &&
+      // Never matches a copy whose files, or the yes's, are unread.
+      rec.currentDigest === (recorded.digest ?? null) &&
+      !isPathWithin(rec.path, installRoot) &&
+      rec.trustedOrigin?.plugin === recorded.origin?.plugin &&
+      rec.trustedOrigin?.source === recorded.origin?.source
+  );
+}

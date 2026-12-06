@@ -46,6 +46,7 @@ import type { UninstallFlow } from '../flows/uninstall/uninstall.js';
 import { readInstallMetadata } from '../installed-metadata.js';
 import { recordPackageChange, type PackageVersionFacts } from '../lib/record-package-change.js';
 import { locateInstallRoot } from '../lib/locate-install.js';
+import { assertRunsOnThisDorkos, needsNewerDorkos } from '../lib/dorkos-compat.js';
 import {
   hostOf,
   resolvedFromSourceKey,
@@ -118,6 +119,12 @@ export interface InstallerDeps {
   shapeUpdateHooks?: ShapeUpdateHooks;
   /** Structured logger for diagnostic output. */
   logger: Logger;
+  /**
+   * The running DorkOS version that a package's `minDorkosVersion` is checked
+   * against (DOR-4254); `undefined` skips the check. Startup passes
+   * `runningDorkosVersion()`, which is `undefined` for a development build.
+   */
+  dorkosVersion?: string;
 }
 
 /**
@@ -127,7 +134,7 @@ export interface InstallerDeps {
  * on the concrete {@link MarketplaceInstaller} class.
  */
 export interface InstallerLike {
-  preview(req: InstallRequest): Promise<PreviewResult>;
+  preview(req: InstallRequest, opts?: PreviewOptions): Promise<PreviewResult>;
   install(
     req: InstallRequest,
     confirmedContent?: OwnerConfirmedInstallContent
@@ -137,6 +144,16 @@ export interface InstallerLike {
     confirmedContent?: OwnerConfirmedInstallContent
   ): Promise<InstallResult>;
   resolveLatest(req: InstallRequest, opts: ResolveLatestOptions): Promise<LatestResolution>;
+}
+
+/** Options for {@link MarketplaceInstaller.preview}. */
+export interface PreviewOptions {
+  /**
+   * Describe the package for its detail page rather than ready an install:
+   * one this DorkOS is too old to run is still described, so its page opens
+   * with its README and version. Every install path omits it (DOR-4254).
+   */
+  describeOnly?: boolean;
 }
 
 /** The tuple returned by {@link MarketplaceInstaller.preview}. */
@@ -233,11 +250,17 @@ export class MarketplaceInstaller implements InstallerLike {
    * {@link install} uses.
    *
    * @param req - The install request to preview (never dispatched to a flow).
+   * @param opts - `describeOnly` for a detail page, which skips the DorkOS version refusal.
    * @returns The permission preview, the parsed manifest, and the staged package path.
-   * @throws {InvalidPackageError} If the staged package fails validation.
+   * @throws {InvalidPackageError} If the staged package fails validation, or
+   *   needs a newer DorkOS than this one.
    */
-  async preview(req: InstallRequest): Promise<PreviewResult> {
+  async preview(req: InstallRequest, opts: PreviewOptions = {}): Promise<PreviewResult> {
     const { manifest, packagePath } = await this.stager.resolveAndValidate(req);
+    // A package this DorkOS can't run is refused here too, so every surface
+    // stops before an Install button, a confirm step or an approval card.
+    // Only a detail page's description skips it (DOR-4254).
+    if (!opts.describeOnly) assertRunsOnThisDorkos(manifest, this.deps.dorkosVersion);
     const preview = await this.deps.previewBuilder.build(packagePath, manifest, {
       projectPath: req.projectPath,
     });
@@ -362,6 +385,8 @@ export class MarketplaceInstaller implements InstallerLike {
    *
    * A staged tree that fails validation (including `VERSION_MISMATCH`) is
    * `unresolved`: a version DorkOS would refuse to install is never offered.
+   * One that needs a newer DorkOS than this one is `resolved` with
+   * `needsNewerDorkos`, so the check can say what it would take (DOR-4254).
    * A `file://` source has no key and no commit, so it is always staged in
    * place and validated, which costs nothing remote.
    *
@@ -413,6 +438,9 @@ export class MarketplaceInstaller implements InstallerLike {
           reason: `the new version can't be installed: ${errors.join('; ')}`,
         };
       }
+      const needs = validation.manifest
+        ? needsNewerDorkos(validation.manifest, this.deps.dorkosVersion)
+        : undefined;
       return {
         kind: 'resolved',
         declaredVersion: validation.declaredVersion,
@@ -421,6 +449,7 @@ export class MarketplaceInstaller implements InstallerLike {
         // two is reported as what an install would actually fetch.
         commitSha: staged.commitSha,
         sourceKey: staged.sourceKey,
+        ...(needs && { needsNewerDorkos: needs }),
       };
     } catch (err) {
       return { kind: 'unresolved', reason: err instanceof Error ? err.message : String(err) };

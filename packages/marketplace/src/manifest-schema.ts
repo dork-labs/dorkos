@@ -480,9 +480,14 @@ const AdapterManifestSchema = BasePackageManifestSchema.extend({
   /**
    * Adapter type identifier (e.g. `'discord'`, `'slack'`). Free-form; the
    * well-known {@link CONNECTOR_ADAPTER_TYPE} (`'connector'`) marks a
-   * `ConnectorProvider` gateway package.
+   * `ConnectorProvider` gateway package. A slug, because the installer joins
+   * it onto the install folder (DOR-2642).
    */
-  adapterType: z.string().min(1).max(64),
+  adapterType: z
+    .string()
+    .min(1)
+    .max(64)
+    .regex(/^[a-z0-9][a-z0-9_-]*$/, 'Use lowercase letters, digits, - and _'),
 });
 
 // === Shape sub-schemas (DOR-355) =========================================

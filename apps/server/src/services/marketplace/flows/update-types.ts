@@ -89,6 +89,11 @@ export interface UpdateCheckResult {
   latestVersionSource?: VersionSource;
   /** Why a check is `unknown`, or a caveat on a known answer (a rollback, a default branch). */
   note?: string;
+  /**
+   * Set on a `current` check whose newer version (`latestVersion`) needs this
+   * DorkOS version or newer, so it is not offered (DOR-4254); `note` says so.
+   */
+  needsDorkosVersion?: string;
 }
 
 /** A request to check one package. Advisory: applying goes through `UpdateFlow.applyPlan`. */

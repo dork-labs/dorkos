@@ -180,6 +180,8 @@ jobs:
       pull-requests: read
       # The hold: open issues labelled release-hold.
       issues: read
+      # release-gate.sh rule 4: Security's statuses on each merge.
+      statuses: read
     outputs:
       step: ${{ steps.plan.outputs.step }}
       version: ${{ steps.plan.outputs.version }}
@@ -197,6 +199,7 @@ jobs:
           sparse-checkout: |
             scripts/daily-release.sh
             scripts/release-gate.sh
+            ci/security/signoff.sh
             scripts/release
             scripts/release-checks/chromium-age.ts
             packages/cli/scripts/release-branch

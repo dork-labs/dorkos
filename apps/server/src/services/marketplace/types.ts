@@ -12,8 +12,10 @@ import type {
   ShapePackageManifest,
   SourceKey,
 } from '@dorkos/marketplace';
+import type { ApprovalCarry } from './flows/approval-carry.js';
 import type { NpmDependency } from './lib/npm-dependencies.js';
 import type { DisclosedEffects } from './preview/disclosed-effects.js';
+import type { NeedsNewerDorkos } from './installer/errors.js';
 import type { PackageFileNotice } from '@dorkos/shared/marketplace-schemas';
 import type { InstalledFiles, RecordSource } from './lib/records/installed-files.js';
 
@@ -236,6 +238,15 @@ export interface InstallRequest {
    * beside {@link approvedContentHash}.
    */
   approvedPackageType?: PackageType;
+  /**
+   * Plugin updates only (DOR-4987): which mini app approvals the update may
+   * move to the files it lands, planned by `installer/update.ts` before the
+   * uninstall half for an update held to {@link approvedContentHash}. The
+   * plugin flow uses it only when it is a real {@link ApprovalCarry} for the
+   * folder it installs into, so no request body can stand in for one.
+   * Server-internal.
+   */
+  approvalCarry?: ApprovalCarry;
   /**
    * Agent packages only (DOR-2325): the identity a person chose for the agent
    * in the app's creation flow, applied as the agent is created in the
@@ -495,6 +506,11 @@ export type LatestResolution =
       commitSha?: string;
       /** Where it was fetched from; absent for `file://` sources. */
       sourceKey?: SourceKey;
+      /**
+       * Set when this version's `minDorkosVersion` is above the running DorkOS
+       * (DOR-4254): it can't be installed here, so it is never offered.
+       */
+      needsNewerDorkos?: NeedsNewerDorkos;
     }
   | { kind: 'unresolved'; reason: string };
 

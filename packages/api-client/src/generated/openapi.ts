@@ -35029,6 +35029,7 @@ export interface operations {
                             /** @enum {string} */
                             latestVersionSource?: "package" | "index" | "commit";
                             note?: string;
+                            needsDorkosVersion?: string;
                         }[];
                     };
                 };
@@ -35094,6 +35095,7 @@ export interface operations {
                             /** @enum {string} */
                             latestVersionSource?: "package" | "index" | "commit";
                             note?: string;
+                            needsDorkosVersion?: string;
                             installPath: string;
                             /** @enum {string} */
                             type: "agent" | "plugin" | "skill-pack" | "adapter" | "shape";
@@ -35413,6 +35415,7 @@ export interface operations {
                             /** @enum {string} */
                             latestVersionSource?: "package" | "index" | "commit";
                             note?: string;
+                            needsDorkosVersion?: string;
                             installPath: string;
                             /** @enum {string} */
                             type: "agent" | "plugin" | "skill-pack" | "adapter" | "shape";
