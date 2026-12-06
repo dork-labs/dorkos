@@ -1,12 +1,14 @@
 ---
 covers:
   - 'feat(marketplace): warn on skills that may run any command, and say so before install (DOR-3059)'
+  - 'feat(marketplace): count shells and wrappers as broad, and let a skill say why (DOR-3059)'
 ---
 
 ### Added
 
-- `dorkos package validate` now warns when a skill or command's `allowed-tools` lets the agent run any command without asking: a bare `Bash`, `Bash(*)` or `*`. The package still validates. The warning, `BROAD_COMMAND_ALLOW`, names the file and suggests allowing only the commands the skill needs, like `Bash(git status:*)` (DOR-3059)
+- `dorkos package validate` now warns when a skill or command's `allowed-tools` lets the agent run any command without asking. That covers a bare `Bash`, `Bash(*)` or `*`, and a wildcard that starts with a shell, an interpreter or a wrapper, like `Bash(sh:*)` or `Bash(sudo:*)`. The package still validates. The warning, `BROAD_COMMAND_ALLOW`, names the file and suggests allowing only the commands the skill needs, like `Bash(git status:*)` (DOR-3059)
+- A skill can say why it needs its tools in `metadata.allowed-tools-reason`. The install card and `dorkos install` show that reason as the package's own words, cut at 200 characters (DOR-3059)
 
 ### Changed
 
-- Before you install a package, its summary line now says when a skill can run commands without asking, including when it can run any command. Before, a package whose skill was allowed `Bash` still read "Declares no commands". A skill that can run any command is marked as a warning on the install card and in `dorkos install` (DOR-3059)
+- Before you install a package, its summary line now says when a skill can run commands without asking, and whether it can run any command. Before, a package whose skill was allowed `Bash` still read "Declares no commands". A skill that can run any command is marked as a warning on the install card and in `dorkos install` (DOR-3059)

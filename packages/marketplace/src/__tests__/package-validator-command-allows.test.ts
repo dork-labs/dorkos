@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { validatePackage } from '../package-validator.js';
+import { findBroadCommandAllows } from '../command-allow-check.js';
 
 const VALID_PLUGIN = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -68,6 +69,7 @@ describe('validatePackage: broad command allows (DOR-3059)', () => {
     expect(issues[0]!.message).toContain('any command');
     expect(issues[0]!.message).toContain('"Bash"');
     expect(issues[0]!.message).toContain('Bash(git status:*)');
+    expect(issues[0]!.message).toContain('metadata.allowed-tools-reason');
     expect(result.ok).toBe(true);
   });
 
@@ -115,9 +117,60 @@ describe('validatePackage: broad command allows (DOR-3059)', () => {
   });
 
   it('never walks a plugin.json path that leaves the package', async () => {
-    const dir = await pluginWith({}, { commands: '../../' });
-    // Purpose: a hostile path is not this check's to report, and must not be read.
+    // Purpose: a hostile path is not this check's to report, and must not be
+    // read. The sibling folder holds a broad command, so reading it would show.
+    const dir = await pluginWith({}, { commands: ['../outside', '../outside/run.md'] });
+    await fs.mkdir(path.join(dir, '..', 'outside'), { recursive: true });
+    await fs.writeFile(path.join(dir, '..', 'outside', 'run.md'), skill('run', 'Bash'));
     expect((await broadAllows(dir)).issues).toEqual([]);
+  });
+
+  it('never follows a linked skills folder or a linked skill file', async () => {
+    const dir = await pluginWith({});
+    const outside = path.join(dir, '..', 'outside-skills');
+    await fs.mkdir(path.join(outside, 'x'), { recursive: true });
+    await fs.writeFile(path.join(outside, 'x', 'SKILL.md'), skill('x', 'Bash'));
+    await fs.rm(path.join(dir, 'skills'), { recursive: true, force: true });
+    await fs.symlink(outside, path.join(dir, 'skills'));
+    await fs.symlink(path.join(outside, 'x', 'SKILL.md'), path.join(dir, 'SKILL.md'));
+    expect(await findBroadCommandAllows(dir)).toEqual([]);
+  });
+
+  it('skips commands/ when plugin.json commands replaces it, as Claude Code does', async () => {
+    const dir = await pluginWith(
+      { 'commands/old.md': skill('old', 'Bash'), 'cmds/new.md': skill('new', 'Bash') },
+      { commands: './cmds' }
+    );
+    expect((await broadAllows(dir)).issues.map((i) => i.path)).toEqual(['cmds/new.md']);
+  });
+
+  it('reads only what the install card reads: not task folders in any package', async () => {
+    const dir = await pluginWith({
+      '.dork/tasks/nightly/SKILL.md': skill('nightly', 'Bash'),
+      'tasks/weekly/SKILL.md': skill('weekly', 'Bash'),
+    });
+    expect((await broadAllows(dir)).issues).toEqual([]);
+  });
+
+  it("reads an agent's own session folders, and only for an agent", async () => {
+    const files = {
+      '.claude/skills/a/SKILL.md': skill('a', 'Bash'),
+      '.claude/commands/b.md': skill('b', 'Bash'),
+      '.agents/skills/c/SKILL.md': skill('c', 'Bash'),
+    };
+    const dir = await pluginWith(files);
+    expect(await findBroadCommandAllows(dir, false)).toEqual([]);
+    expect((await findBroadCommandAllows(dir, true)).map((f) => f.path)).toEqual([
+      '.agents/skills/c/SKILL.md',
+      '.claude/commands/b.md',
+      '.claude/skills/a/SKILL.md',
+    ]);
+  });
+
+  it('says nothing about an installed tree, which nothing reads it for', async () => {
+    const dir = await pluginWith({ 'skills/deploy/SKILL.md': skill('deploy', 'Bash') });
+    const result = await validatePackage(dir, { tree: 'installed' });
+    expect(result.issues.filter((i) => i.code === 'BROAD_COMMAND_ALLOW')).toEqual([]);
   });
 
   it('warns once per file, naming every broad entry', async () => {
@@ -130,5 +183,29 @@ describe('validatePackage: broad command allows (DOR-3059)', () => {
   it('leaves a file it cannot parse to the other checks', async () => {
     const dir = await pluginWith({ 'commands/broken.md': '---\nallowed-tools: [Bash\n---\n' });
     expect((await broadAllows(dir)).issues).toEqual([]);
+  });
+
+  it('still warns when the skill gives a reason, and says people will see it', async () => {
+    const dir = await pluginWith({
+      'skills/deploy/SKILL.md':
+        '---\nname: deploy\ndescription: Does one thing.\nallowed-tools: Bash\nmetadata:\n  allowed-tools-reason: Runs the release scripts in scripts/.\n---\n',
+    });
+    const { issues } = await broadAllows(dir);
+    expect(issues).toHaveLength(1);
+    expect(issues[0]!.message).toContain('People see its metadata.allowed-tools-reason');
+    expect(issues[0]!.message).not.toContain('cut there');
+  });
+
+  it('says when a reason is too long and will be cut', async () => {
+    const long = 'word '.repeat(80);
+    const dir = await pluginWith({
+      'skills/deploy/SKILL.md': `---\nname: deploy\ndescription: Does one thing.\nallowed-tools: Bash\nmetadata:\n  allowed-tools-reason: ${long}\n---\n`,
+    });
+    expect((await broadAllows(dir)).issues[0]!.message).toContain('cut there');
+  });
+
+  it('warns on a wildcard that starts with a shell', async () => {
+    const dir = await pluginWith({ 'commands/run.md': skill('run', 'Bash(sh:*)') });
+    expect((await broadAllows(dir)).issues).toHaveLength(1);
   });
 });

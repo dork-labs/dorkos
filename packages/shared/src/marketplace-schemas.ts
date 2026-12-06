@@ -451,6 +451,12 @@ export interface PreviewSkillTools {
   skill: string;
   /** Each allowed-tools entry, verbatim. */
   tools: string[];
+  /**
+   * Its own `metadata.allowed-tools-reason`, on one line and cut short
+   * (DOR-3059). The package's words: shown as such, never bound into an
+   * approval, which covers what runs.
+   */
+  reason?: string;
 }
 
 /**

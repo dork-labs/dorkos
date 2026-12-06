@@ -50380,6 +50380,9 @@
                                 "items": {
                                   "type": "string"
                                 }
+                              },
+                              "reason": {
+                                "type": "string"
                               }
                             },
                             "required": [
@@ -51441,6 +51444,9 @@
                                 "items": {
                                   "type": "string"
                                 }
+                              },
+                              "reason": {
+                                "type": "string"
                               }
                             },
                             "required": [
@@ -52638,6 +52644,9 @@
                                 "items": {
                                   "type": "string"
                                 }
+                              },
+                              "reason": {
+                                "type": "string"
                               }
                             },
                             "required": [

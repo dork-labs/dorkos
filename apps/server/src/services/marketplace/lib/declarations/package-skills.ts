@@ -32,7 +32,7 @@ import type { PreviewSkillCommand, PreviewSkillTools } from '../../types.js';
 import { findSkillShellCommands, usesTypedArguments } from '@dorkos/skills/shell-commands';
 import { collectHooks, type PackageHooks } from './package-hooks.js';
 import { readPackageText } from './package-declarations.js';
-import { EFFECT_BEARING_PATHS, parseAllowedTools } from '@dorkos/marketplace';
+import { EFFECT_BEARING_PATHS, parseAllowedTools, readAllowReason } from '@dorkos/marketplace';
 
 /** What {@link readPackageSkills} found. */
 export interface PackageSkills extends PackageHooks {
@@ -253,8 +253,14 @@ export async function readPackageSkills(
     out.skillCommands.push(...commandsOf(path, data, read.text));
     if (data.hooks !== undefined) collectHooks(data.hooks, path, out, path);
     const tools = parseAllowedTools(data['allowed-tools']);
+    const reason = readAllowReason(data)?.text;
     if (tools.length > 0)
-      out.skillTools.push({ source: path, skill: skillNameOf(path, data), tools });
+      out.skillTools.push({
+        source: path,
+        skill: skillNameOf(path, data),
+        tools,
+        ...(reason ? { reason } : {}),
+      });
   }
   for (const dir of TEXT_ONLY_DIRS) {
     // Links under `.claude/` are skipped as the agent-workspace folders skip

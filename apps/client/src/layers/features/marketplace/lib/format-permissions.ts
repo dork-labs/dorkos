@@ -472,16 +472,22 @@ function formatCommands(
 
   // A skill is picked by the model from its description, so the tools it may
   // use without asking are permission the package grants itself.
-  // One that may run any shell command (an unscoped `Bash`) is flagged (DOR-3059).
+  // One that may run any shell command (an unscoped `Bash`) is flagged, and
+  // the reason the package gives is shown as its own words (DOR-3059).
   for (const entry of preview.skillTools) {
     const skill = revealHiddenCharacters(entry.skill);
     const broad = broadCommandAllows(entry.tools).length > 0;
+    const reason =
+      entry.reason !== undefined
+        ? ` The package says why: ${revealHiddenCharacters(JSON.stringify(entry.reason))}`
+        : '';
     rows.push({
       icon: 'key',
       label: entry.tools.map((t) => revealHiddenCharacters(JSON.stringify(t))).join(', '),
-      description: broad
-        ? `Skill "${skill}" may run any command without asking you`
-        : `Skill "${skill}" may use these without asking you`,
+      description:
+        (broad
+          ? `Skill "${skill}" may run any command without asking you.`
+          : `Skill "${skill}" may use these without asking you.`) + reason,
       mono: true,
       ...(broad ? { severity: 'warning' satisfies PermissionSeverity } : {}),
     });

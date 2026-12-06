@@ -4,6 +4,8 @@ import {
   broadCommandAllows,
   isBroadCommandAllow,
   parseAllowedTools,
+  readAllowReason,
+  ALLOW_REASON_MAX_CHARS,
 } from '../command-allows.js';
 
 describe('isBroadCommandAllow', () => {
@@ -35,6 +37,15 @@ describe('isBroadCommandAllow', () => {
 
   it('reads around surrounding spaces', () => {
     expect(isBroadCommandAllow('  Bash  ')).toBe(true);
+  });
+});
+
+describe('the PowerShell tool', () => {
+  it('counts as running commands, and unscoped as running any', () => {
+    expect(isBroadCommandAllow('PowerShell')).toBe(true);
+    expect(isBroadCommandAllow('PowerShell(*)')).toBe(true);
+    expect(isBroadCommandAllow('PowerShell(Get-ChildItem:*)')).toBe(false);
+    expect(allowsCommands(['PowerShell(Get-ChildItem:*)'])).toBe(true);
   });
 });
 
@@ -73,8 +84,70 @@ describe('parseAllowedTools', () => {
     ]);
   });
 
+  it('keeps a comma inside a scoped entry with that entry', () => {
+    expect(parseAllowedTools('Read, Bash(git commit -m "a, b"), Grep')).toEqual([
+      'Read',
+      'Bash(git commit -m "a, b")',
+      'Grep',
+    ]);
+  });
+
   it('reads anything else as none', () => {
     expect(parseAllowedTools(undefined)).toEqual([]);
     expect(parseAllowedTools({ Bash: true })).toEqual([]);
+  });
+});
+
+describe('isBroadCommandAllow: programs that run anything (DOR-3059)', () => {
+  it.each([
+    'Bash(sh:*)',
+    'Bash(bash -c *)',
+    'Bash(node *)',
+    'Bash(python3.12:*)',
+    'Bash(npx:*)',
+    'Bash(sudo:*)',
+    'Bash(/usr/bin/env *)',
+    'Bash(timeout 10 *)',
+    'Bash(python3 -c *)',
+    'Bash(node -e "*")',
+  ])('flags the wildcard %j', (tool) => {
+    expect(isBroadCommandAllow(tool)).toBe(true);
+  });
+
+  it.each([
+    'Bash(node -v)',
+    'Bash(python3 --version)',
+    'Bash(nodemon:*)',
+    'Bash(shellcheck:*)',
+    'Bash(env CI=1 make:*)',
+    'Bash(node scripts/build.js:*)',
+    'Bash(npx prettier:*)',
+    'Bash(python3 -m pytest:*)',
+  ])('leaves %j alone: an exact command, a fixed script, or a different program', (tool) => {
+    expect(isBroadCommandAllow(tool)).toBe(false);
+  });
+});
+
+describe('readAllowReason', () => {
+  it('reads metadata.allowed-tools-reason on one line', () => {
+    expect(
+      readAllowReason({ metadata: { 'allowed-tools-reason': '  Runs the\n build  script. ' } })
+    ).toEqual({ text: 'Runs the build script.', cut: false });
+  });
+
+  it('cuts a long reason with an ellipsis, by character not byte', () => {
+    const reason = readAllowReason({ metadata: { 'allowed-tools-reason': 'é'.repeat(500) } });
+    expect(reason?.cut).toBe(true);
+    expect(Array.from(reason!.text)).toHaveLength(ALLOW_REASON_MAX_CHARS);
+    expect(reason!.text.endsWith('…')).toBe(true);
+  });
+
+  it.each([
+    {},
+    { metadata: 'x' },
+    { metadata: { 'allowed-tools-reason': 3 } },
+    { metadata: { 'allowed-tools-reason': '   ' } },
+  ])('reads %j as no reason', (frontmatter) => {
+    expect(readAllowReason(frontmatter)).toBeUndefined();
   });
 });

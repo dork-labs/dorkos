@@ -552,7 +552,8 @@ async function validatePackageFiles(
 
   // 13. A skill or command that may run any command without asking (DOR-3059).
   //     A warning: the package still installs, and its card says so.
-  issues.push(...(await broadCommandAllowIssues(packagePath)));
+  //     Only before install: an installed listing reads nothing of it.
+  issues.push(...(await broadCommandAllowIssues(packagePath, manifest.type, options.tree)));
 
   const hasErrors = issues.some((i) => i.level === 'error');
   return { ok: !hasErrors, issues, manifest, declaredVersion };

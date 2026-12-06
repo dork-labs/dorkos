@@ -155,4 +155,7 @@ export {
   broadCommandAllows,
   isBroadCommandAllow,
   parseAllowedTools,
+  readAllowReason,
+  ALLOW_REASON_MAX_CHARS,
+  type AllowReason,
 } from './command-allows.js';

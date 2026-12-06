@@ -56,6 +56,8 @@ export interface PreviewSkillTools {
   source: string;
   skill: string;
   tools: string[];
+  /** The package's own reason for them, one line, already cut short (DOR-3059). */
+  reason?: string;
 }
 
 /** A hook declaration the package ships that could not be read. */
@@ -267,6 +269,11 @@ export function renderPreview(
       // An unscoped `Bash` runs anything (DOR-3059).
       if (broadCommandAllows(entry.tools).length > 0) {
         lines.push(`    ${YELLOW}⚠ It may run any command without asking you.${RESET}`);
+      }
+      if (entry.reason !== undefined) {
+        lines.push(
+          `    The package says why: ${revealHiddenCharacters(JSON.stringify(entry.reason))}`
+        );
       }
     }
     lines.push('');
