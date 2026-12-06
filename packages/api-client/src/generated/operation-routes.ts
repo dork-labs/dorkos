@@ -711,6 +711,7 @@ export const OPERATION_ROUTES = {
   "tasks.view_runs": { method: "GET", path: "/tasks/runs" },
   "team.getRooms": { method: "GET", path: "/team/{memberId}/rooms" },
   "team.list": { method: "GET", path: "/team" },
+  "telemetry.cardShown": { method: "POST", path: "/sharing-card/shown" },
   "templates.create": { method: "POST", path: "/templates" },
   "templates.delete": { method: "DELETE", path: "/templates/{id}" },
   "templates.list": { method: "GET", path: "/templates" },

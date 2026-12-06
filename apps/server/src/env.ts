@@ -159,6 +159,9 @@ export const serverEnvSchema = z.object({
   LC_ALL: z.string().optional(),
   LC_MESSAGES: z.string().optional(),
   LANG: z.string().optional(),
+  // The operating system's locale, handed down by the desktop shell (a Finder
+  // app has no LANG). Read after the three above.
+  DORKOS_SYSTEM_LOCALE: z.string().optional(),
   // Keeps the server off the npm registry: no "update available" check
   // (DOR-3226). '1'/'true' turns it off. The contract harness sets it so no
   // test server reaches the network.

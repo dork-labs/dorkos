@@ -276,6 +276,15 @@ function forwardOutputToLog(
 }
 
 /**
+ * The operating system's locale for the server, as `DORKOS_SYSTEM_LOCALE`, or
+ * nothing when Electron reports none.
+ */
+function systemLocaleEnv(): Record<string, string> {
+  const locale = app.getSystemLocale().trim();
+  return locale ? { DORKOS_SYSTEM_LOCALE: locale } : {};
+}
+
+/**
  * Compose the environment the server child runs with.
  *
  * @param port - The port the server should listen on.
@@ -375,6 +384,12 @@ function buildServerEnv(
     // every spawn so an inherited value can never stand in for it.
     DORKOS_DISTRIBUTION: app.isPackaged ? 'desktop' : 'dev',
     DORKOS_DESKTOP_VERSION: app.getVersion(),
+    // The system locale, one region signal for the per-build telemetry default
+    // (ADR 261122-133041). An app opened from Finder inherits no `LANG`, so
+    // without this the server always reads its locale as unknown. Its own
+    // name, never `LANG`: agents' shells inherit this env, and `en-US` is not
+    // a POSIX locale a terminal tool can use.
+    ...systemLocaleEnv(),
     ...parentWatchEnv,
     ...(dorkHome ? { DORK_HOME: dorkHome } : {}),
     ...(rendererUrl ? { DORKOS_CORS_ORIGIN: new URL(rendererUrl).origin } : {}),

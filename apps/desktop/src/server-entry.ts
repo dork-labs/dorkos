@@ -137,6 +137,15 @@ async function main() {
       sendToParent({ type: 'sign-in-code', code: mint ? mint() : null });
       return;
     }
+    // The per-launch sharing-card key, the same way (ADR 261122-133041): the
+    // server mints it once, under a global it sets only for the desktop app.
+    if (isMessage(msg, 'mint-sharing-card-key')) {
+      const mint = (globalThis as Record<symbol, unknown>)[
+        Symbol.for('dorkos.desktop.mintSharingCardKey')
+      ] as (() => string | null) | undefined;
+      sendToParent({ type: 'sharing-card-key', key: mint ? mint() : null });
+      return;
+    }
     if (
       msg &&
       typeof msg === 'object' &&

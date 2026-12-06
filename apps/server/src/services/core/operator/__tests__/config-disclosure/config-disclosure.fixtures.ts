@@ -174,6 +174,7 @@ export function fullyPopulatedConfig(): Record<string, unknown> {
     telemetry: {
       ...(base.telemetry as Record<string, unknown>),
       channelNotice: { version: '0.146.0', informed: true, cardShown: false },
+      linkAnalyticsToAccount: false,
     },
     workbench: { defaultViewers: { csv: 'file' }, terminalGraceTtlMinutes: 10, autoOpenDiff: true },
     tunnel: {

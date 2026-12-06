@@ -347,8 +347,8 @@ router.get('/', async (c) => {
         errorReporting: false,
         lastPromptedVersion: null,
         usage: false,
-        linkAnalyticsToAccount: false,
         aiMetadata: false,
+        channelNotice: null,
       }
     ),
     // The owner's email rides with the flag so Settings › Login & security can

@@ -19,15 +19,19 @@
  *
  * @module commands/telemetry
  */
+import { fileURLToPath } from 'node:url';
 import {
   isTelemetryDisabledByEnv,
   isTelemetryDebugEnabled,
+  resolveAccountLinkConsent,
   resolveTelemetryConsent,
   resolveTier1ChannelConsent,
   tier1ChannelsSettledByFirstAnswer,
   TELEMETRY_DISABLE_ENV_VARS,
+  type ChannelDefault,
   type Tier1Channel,
 } from '@dorkos/shared/telemetry-consent';
+import { cliDistribution } from '../../lib/distribution.js';
 import type { ConfigStore } from '../../config-commands.js';
 
 /** A user-facing telemetry channel name (as typed after `--channel`). */
@@ -63,7 +67,21 @@ export interface TelemetryDeps {
   env: Record<string, string | undefined>;
   /** Output sink. */
   io: TelemetryCommandIO;
+  /**
+   * This build's per-build default (ADR 261122-133041), `off` when left out.
+   * While it is `off` (always, until the switch turns on) status prints
+   * exactly what it printed before the ADR.
+   */
+  channelDefault?: ChannelDefault;
 }
+
+/** One line on what this build does for an install that never answered. */
+const CHANNEL_DEFAULT_LINES: Record<Exclude<ChannelDefault, 'off'>, string> = {
+  inform:
+    'This official build shares by default once its notice was shown. Turn it off with dorkos telemetry disable.',
+  choice:
+    'This official build asks first: your region needs a choice, so nothing is sent until you say yes.',
+};
 
 /** Read a channel's raw config flag (defaults to `false` when unreadable). */
 function readConfigFlag(store: ConfigStore, channel: TelemetryChannel): boolean {
@@ -79,9 +97,11 @@ function readConfigFlag(store: ConfigStore, channel: TelemetryChannel): boolean 
  */
 export function runTelemetryStatus(deps: TelemetryDeps): number {
   const { store, env, io } = deps;
+  const channelDefault = deps.channelDefault ?? 'off';
   const killed = isTelemetryDisabledByEnv(env);
 
   const decided = store.getDot('telemetry.userHasDecided') === true;
+  const channelNotice = store.getDot('telemetry.channelNotice');
 
   io.log('Telemetry status');
   io.log('');
@@ -92,19 +112,41 @@ export function runTelemetryStatus(deps: TelemetryDeps): number {
     const tier1 = channel !== 'errors';
     const effective = tier1
       ? resolveTier1ChannelConsent(
-          { userHasDecided: decided, [CHANNEL_META[channel].configKey]: configValue },
+          {
+            userHasDecided: decided,
+            [CHANNEL_META[channel].configKey]: configValue,
+            channelNotice,
+          },
           channel as Tier1Channel,
-          env
+          env,
+          channelDefault
         )
       : resolveTelemetryConsent(configValue, env);
     const state = effective ? 'on ' : 'off';
     const note =
       killed && configValue
         ? ' (forced off by env)'
-        : tier1 && configValue && !decided
-          ? ' (off until you choose)'
-          : ` (config: ${configValue})`;
+        : tier1 && effective && !decided
+          ? " (on by this build's default)"
+          : tier1 && configValue && !decided
+            ? ' (off until you choose)'
+            : ` (config: ${configValue})`;
     io.log(`  ${CHANNEL_META[channel].label.padEnd(18)}${state}${note}`);
+  }
+  if (channelDefault !== 'off') {
+    const linked = resolveAccountLinkConsent(
+      {
+        userHasDecided: decided,
+        usage: readConfigFlag(store, 'usage'),
+        channelNotice,
+        linkAnalyticsToAccount: store.getDot('telemetry.linkAnalyticsToAccount'),
+      },
+      env,
+      channelDefault
+    );
+    io.log(`  ${'Account link'.padEnd(18)}${linked ? 'on ' : 'off'}`);
+    io.log('');
+    io.log(CHANNEL_DEFAULT_LINES[channelDefault]);
   }
   io.log('');
 
@@ -315,13 +357,25 @@ export async function runTelemetryDispatcher(
   }
 
   try {
-    const { initConfigManager } = await import('../../../server/services/core/config-manager.js');
-    const store = initConfigManager(dorkHome) as unknown as ConfigStore;
     // The CLI resolves its environment imperatively (see the DORK_HOME
     // convention in cli.ts); read process.env directly at call time.
     // eslint-disable-next-line no-restricted-syntax -- call-time env resolution (CLI convention)
     const env = process.env;
-    return runTelemetryCommand({ store, env, io: consoleIo }, subcommand, subArgs);
+    // Which kind of DorkOS this is, as `dorkos start` would stamp it, set before
+    // the server modules read their env, so the per-build default is this build's.
+    env.DORKOS_DISTRIBUTION = cliDistribution(
+      fileURLToPath(import.meta.url),
+      env.DORKOS_DISTRIBUTION
+    );
+    const { initConfigManager } = await import('../../../server/services/core/config-manager.js');
+    const { channelDefaultHere } =
+      await import('../../../server/lib/distribution/channel-default.js');
+    const store = initConfigManager(dorkHome) as unknown as ConfigStore;
+    return runTelemetryCommand(
+      { store, env, io: consoleIo, channelDefault: channelDefaultHere() },
+      subcommand,
+      subArgs
+    );
   } catch (err) {
     console.error(`Error: ${err instanceof Error ? err.message : String(err)}`);
     return 1;

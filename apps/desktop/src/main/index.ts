@@ -5,7 +5,13 @@ import log from 'electron-log';
 import { createWindow, isOwnOrigin, isWebLink, makeRendererUrlAccessor } from './window-manager';
 import { claimWindowsToRestore, setupTabSession } from './tab-session';
 import { watchDisplayChanges } from './window-state';
-import { startServer, stopServer, getServerPort, signInWindowSession } from './server-process';
+import {
+  startServer,
+  stopServer,
+  getServerPort,
+  signInWindowSession,
+  sharingCardKeyForWindow,
+} from './server-process';
 import { currentPersonProof, WINDOW_SIGN_IN_REFRESH_MS } from './sign-in/window-sign-in';
 import { PortUnavailableError } from './server-port';
 import { setupMenu, setupDockMenu } from './menu';
@@ -390,6 +396,12 @@ if (refusedSwitch !== null) {
         ? currentPersonProof()
         : null;
   });
+
+  // The sharing card's per-launch key (ADR 261122-133041), only to the main
+  // frame of the app's own page: it proves a card render happened in this window.
+  ipcMain.handle('get-sharing-card-key', (event) =>
+    isOwnMainFrame(event) ? sharingCardKeyForWindow() : null
+  );
 
   // Open a URL outside the app. The renderer needs this for one address in
   // particular: its own. `window.open` at our own origin is claimed by the

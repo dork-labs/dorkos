@@ -9694,6 +9694,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sharing-card/shown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say the first-run sharing card rendered
+         * @description The DorkOS app's first-run card for the per-build sharing default says it rendered, with the viewing browser's time zone and locale. The server records it in `telemetry.channelNotice`, which no config door can write. Only a person, from one of this server's own pages, as JSON: an agent, an approval token, a program credential or another site is refused. A render counts only with a signed-in session or the desktop app's per-launch key in `X-DorkOS-Card-Key`; without either the answer is `202` and nothing is recorded. Nothing is recorded while the per-build default is off, under a kill switch, or once a person has answered. There is no MCP tool for it.
+         */
+        post: operations["telemetry.cardShown"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/owner-factors": {
         parameters: {
             query?: never;
@@ -20139,10 +20159,21 @@ export interface components {
                 lastPromptedVersion?: string | null;
                 /** @description Whether the anonymous feature-usage events channel is on (Tier 1, anonymous, default false; off until the person turns it on) */
                 usage?: boolean;
-                /** @description Whether linking this install to a DorkOS account also merges its anonymous usage history onto the account person (Tier 2, opt-in, default false; set in the account-link flow) */
+                /** @description The stored answer on joining this install to its DorkOS account: true, false (an explicit no), or absent (nothing stored; a no while the per-build default is off) */
                 linkAnalyticsToAccount?: boolean;
                 /** @description Whether the AI-run metadata bridge is on (Tier 2, opt-in, default false): per-turn model/token/timing/cost, never content */
                 aiMetadata?: boolean;
+                /**
+                 * @description This build's per-build sharing default (ADR 261122-133041): `off` (always, while the switch is off) shows today's card; `inform` and `choice` pick the first-run card's variant
+                 * @enum {string}
+                 */
+                channelDefault?: "off" | "choice" | "inform";
+                /** @description The server-written record that the per-build notice or card was shown, or null */
+                channelNotice?: {
+                    version: string;
+                    informed: boolean;
+                    cardShown: boolean;
+                } | null;
             };
             /** @description Local login (Better Auth) state */
             auth?: {
@@ -79326,6 +79357,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PasskeyCheckRequired"];
+                };
+            };
+        };
+    };
+    "telemetry.cardShown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    timeZone?: string | null;
+                    locale?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Whether the render was recorded, and the record now held */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        recorded: boolean;
+                        /** @enum {string} */
+                        reason?: "not_proved_here" | "nothing_to_record";
+                        channelNotice: {
+                            version: string;
+                            informed: boolean;
+                            cardShown: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description `not_proved_here`: no signed-in session and no desktop key, so nothing was recorded */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        recorded: boolean;
+                        /** @enum {string} */
+                        reason?: "not_proved_here" | "nothing_to_record";
+                        channelNotice: {
+                            version: string;
+                            informed: boolean;
+                            cardShown: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description `invalid_request`: the body is not a time zone and locale */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (not a person), or `origin_not_allowed` (not from the app’s own page) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };

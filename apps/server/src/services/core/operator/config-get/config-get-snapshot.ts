@@ -20,7 +20,7 @@ import {
   type TelemetryEnv,
 } from '@dorkos/shared/telemetry-consent';
 import { env } from '../../../../env.js';
-import { channelDefaultFacts } from '../../../../lib/distribution/channel-default.js';
+import { channelDefaultHere } from '../../../../lib/distribution/channel-default.js';
 import { sanitizedConfigSnapshot } from '../config-patch.js';
 
 /** What `config_get` tells an agent it returns; the capability's description. */
@@ -54,8 +54,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * disclosed telemetry switch replaced by its value in force, plus a
  * `telemetrySource` block naming the stored values.
  *
- * Only switches the disclosure projection already exposes are touched, so this
- * reveals nothing the snapshot did not.
+ * Every switch in `TELEMETRY_SWITCHES` is one the disclosure projection
+ * exposes, so this reveals nothing the snapshot would not. A switch with no
+ * stored value is still shown in force, and left out of `telemetrySource.stored`.
  *
  * @param config - The stored config. Left out, {@link sanitizedConfigSnapshot} reads the live store.
  * @param telemetryEnv - The env record holding the kill switches. Defaults to the server's parsed env.
@@ -72,13 +73,14 @@ export function configGetSnapshot(
   const disclosed = snapshot.telemetry;
   if (!isRecord(disclosed)) return snapshot;
 
-  const inForce = effectiveTelemetrySwitches(disclosed, telemetryEnv, channelDefaultFacts());
+  const inForce = effectiveTelemetrySwitches(disclosed, telemetryEnv, channelDefaultHere());
   const telemetry: Record<string, unknown> = { ...disclosed };
   const stored: Record<string, unknown> = {};
   for (const name of TELEMETRY_SWITCHES) {
-    if (!(name in disclosed)) continue;
-    stored[name] = disclosed[name];
+    // Every switch is shown as it is in force, stored or not: a new install
+    // stores no account link, and it is still a no while the default is off.
     telemetry[name] = inForce[name];
+    if (name in disclosed) stored[name] = disclosed[name];
   }
   const telemetrySource: TelemetrySource = {
     stored,

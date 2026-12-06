@@ -197,6 +197,10 @@
       "types": "./src/project-environment.ts",
       "default": "./dist/project-environment.js"
     },
+    "./telemetry-card": {
+      "types": "./src/telemetry-card.ts",
+      "default": "./dist/telemetry-card.js"
+    },
     "./telemetry-consent": {
       "types": "./src/telemetry-consent.ts",
       "default": "./dist/telemetry-consent.js"

@@ -16,15 +16,14 @@ import {
   type Tier1ConsentConfig,
 } from '../telemetry-consent.js';
 
-/** An official npm install outside the gated regions, with the switch on. */
+/** An official npm install outside the gated regions. */
 function facts(overrides: Partial<ChannelDefaultFacts> = {}): ChannelDefaultFacts {
-  return {
-    installKind: 'npm',
-    stamps: ['npm'],
-    serverNeedsChoice: false,
-    active: true,
-    ...overrides,
-  };
+  return { installKind: 'npm', stamps: ['npm'], serverNeedsChoice: false, ...overrides };
+}
+
+/** The per-build default for those facts with the switch turned on, as only a test may. */
+function on(overrides: Partial<ChannelDefaultFacts> = {}) {
+  return resolveChannelDefault(facts(overrides), true);
 }
 
 const INFORMED = { version: '0.150.0', informed: true, cardShown: false };
@@ -36,12 +35,14 @@ describe('the switch', () => {
   });
 
   it('leaves every build off when it is off, stamped or not', () => {
-    const { active: _active, ...unset } = facts();
-    expect(resolveChannelDefault(unset)).toBe('off');
-    expect(resolveChannelDefault(facts({ active: false }))).toBe('off');
+    // Production never passes the switch, so it is always the shipped constant.
+    expect(resolveChannelDefault(facts())).toBe('off');
+    expect(resolveChannelDefault(facts(), false)).toBe('off');
     const never = { userHasDecided: false, channelNotice: INFORMED };
     for (const channel of TIER1_CHANNELS) {
-      expect(resolveTier1ChannelConsent(never, channel, {}, unset)).toBe(false);
+      expect(resolveTier1ChannelConsent(never, channel, {}, resolveChannelDefault(facts()))).toBe(
+        false
+      );
     }
   });
 });
@@ -67,15 +68,15 @@ describe('resolveChannelDefault: the stamp must agree with the install kind', ()
     ['unknown', ['npm', 'desktop', 'docker'], 'off'],
     ['toString', ['npm'], 'off'],
   ] as const)('%s with %j stamps is %s', (installKind, stamps, expected) => {
-    expect(resolveChannelDefault(facts({ installKind, stamps }))).toBe(expected);
+    expect(resolveChannelDefault(facts({ installKind, stamps }), true)).toBe(expected);
   });
 
   it('is the choice on an official build whose server may be in a gated region', () => {
-    expect(resolveChannelDefault(facts({ serverNeedsChoice: true }))).toBe('choice');
+    expect(resolveChannelDefault(facts({ serverNeedsChoice: true }), true)).toBe('choice');
   });
 
   it('is off with no facts at all', () => {
-    expect(resolveChannelDefault(undefined)).toBe('off');
+    expect(resolveChannelDefault(undefined, true)).toBe('off');
   });
 });
 
@@ -149,7 +150,7 @@ describe('resolveTier1ChannelConsent: channel × region × prior answer', () => 
       for (const region of [false, true]) {
         for (const channel of TIER1_CHANNELS) {
           expect(
-            resolveTier1ChannelConsent(config, channel, {}, facts({ serverNeedsChoice: region }))
+            resolveTier1ChannelConsent(config, channel, {}, on({ serverNeedsChoice: region }))
           ).toBe(expected[channel]);
         }
       }
@@ -160,13 +161,13 @@ describe('resolveTier1ChannelConsent: channel × region × prior answer', () => 
     it.each([{ userHasDecided: false }, {}])('%j: the informing notice stands in', (base) => {
       const config = { ...base, channelNotice: INFORMED };
       for (const channel of TIER1_CHANNELS) {
-        expect(resolveTier1ChannelConsent(config, channel, {}, facts())).toBe(true);
+        expect(resolveTier1ChannelConsent(config, channel, {}, on())).toBe(true);
       }
     });
 
     it('sends nothing before the notice or card was shown', () => {
       for (const channel of TIER1_CHANNELS) {
-        expect(resolveTier1ChannelConsent({ userHasDecided: false }, channel, {}, facts())).toBe(
+        expect(resolveTier1ChannelConsent({ userHasDecided: false }, channel, {}, on())).toBe(
           false
         );
       }
@@ -174,21 +175,21 @@ describe('resolveTier1ChannelConsent: channel × region × prior answer', () => 
 
     it('sends nothing in a gated region, informed or not, until a button', () => {
       const config = { userHasDecided: false, channelNotice: INFORMED };
-      const gated = facts({ serverNeedsChoice: true });
+      const gated = on({ serverNeedsChoice: true });
       expect(resolveTier1ChannelConsent(config, 'usage', {}, gated)).toBe(false);
     });
 
     it('pauses when a browser that needed the choice saw the card', () => {
       const config = { userHasDecided: false, channelNotice: CHOICE_SHOWN };
-      expect(resolveTier1ChannelConsent(config, 'heartbeat', {}, facts())).toBe(false);
+      expect(resolveTier1ChannelConsent(config, 'heartbeat', {}, on())).toBe(false);
     });
 
     it('sends nothing from a source build, whatever the marker says', () => {
       const config = { userHasDecided: false, channelNotice: INFORMED };
       for (const stamps of [[], ['docker']]) {
-        expect(resolveTier1ChannelConsent(config, 'usage', {}, facts({ stamps }))).toBe(false);
+        expect(resolveTier1ChannelConsent(config, 'usage', {}, on({ stamps }))).toBe(false);
       }
-      expect(resolveTier1ChannelConsent(config, 'usage', {}, facts({ installKind: 'dev' }))).toBe(
+      expect(resolveTier1ChannelConsent(config, 'usage', {}, on({ installKind: 'dev' }))).toBe(
         false
       );
     });
@@ -201,17 +202,14 @@ describe('resolveTier1ChannelConsent: channel × region × prior answer', () => 
 
   it.each(['DO_NOT_TRACK', 'DORKOS_TELEMETRY_DISABLED'])('%s beats the default', (name) => {
     const config = { userHasDecided: false, channelNotice: INFORMED };
-    expect(resolveTier1ChannelConsent(config, 'usage', { [name]: '1' }, facts())).toBe(false);
-    expect(channelDefaultStandsIn(config, facts())).toBe(true);
+    expect(resolveTier1ChannelConsent(config, 'usage', { [name]: '1' }, on())).toBe(false);
+    expect(channelDefaultStandsIn(config, on())).toBe(true);
   });
 });
 
 describe('effectiveTier1Telemetry with the default', () => {
   it('shows the channels on where the default stands in', () => {
-    const shown = effectiveTier1Telemetry(
-      { userHasDecided: false, channelNotice: INFORMED },
-      facts()
-    );
+    const shown = effectiveTier1Telemetry({ userHasDecided: false, channelNotice: INFORMED }, on());
     expect(shown).toMatchObject({ install: true, heartbeat: true, usage: true });
   });
 
@@ -221,7 +219,7 @@ describe('effectiveTier1Telemetry with the default', () => {
   });
 
   it('passes an answered block through untouched', () => {
-    expect(effectiveTier1Telemetry(ANSWERED_ALL_OFF, facts())).toBe(ANSWERED_ALL_OFF);
+    expect(effectiveTier1Telemetry(ANSWERED_ALL_OFF, on())).toBe(ANSWERED_ALL_OFF);
   });
 });
 
@@ -230,22 +228,18 @@ describe('resolveAccountLinkConsent', () => {
 
   it('treats a stored false as an explicit no, even where usage sends', () => {
     expect(
-      resolveAccountLinkConsent({ ...informed, linkAnalyticsToAccount: false }, {}, facts())
+      resolveAccountLinkConsent({ ...informed, linkAnalyticsToAccount: false }, {}, on())
     ).toBe(false);
   });
 
   it('follows usage when nothing is stored', () => {
-    expect(resolveAccountLinkConsent(informed, {}, facts())).toBe(true);
-    expect(resolveAccountLinkConsent({ userHasDecided: true, usage: false }, {}, facts())).toBe(
-      false
-    );
-    expect(resolveAccountLinkConsent({ userHasDecided: true, usage: true }, {}, facts())).toBe(
-      true
-    );
+    expect(resolveAccountLinkConsent(informed, {}, on())).toBe(true);
+    expect(resolveAccountLinkConsent({ userHasDecided: true, usage: false }, {}, on())).toBe(false);
+    expect(resolveAccountLinkConsent({ userHasDecided: true, usage: true }, {}, on())).toBe(true);
   });
 
   it('reads only a stored true with the switch off, as before', () => {
-    expect(resolveAccountLinkConsent(informed, {}, facts({ active: false }))).toBe(false);
+    expect(resolveAccountLinkConsent(informed, {}, resolveChannelDefault(facts()))).toBe(false);
     expect(resolveAccountLinkConsent(informed, {})).toBe(false);
     expect(resolveAccountLinkConsent({ linkAnalyticsToAccount: true }, {})).toBe(true);
   });

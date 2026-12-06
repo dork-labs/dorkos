@@ -123,6 +123,8 @@ export const GROUP_STABILITY: Readonly<Record<string, ApiStability>> = {
   'network-sign-in': 'internal',
   'owner-sign-in': 'internal',
   'person-session': 'internal',
+  // The first-run sharing card's own report (ADR 261122-133041).
+  'sharing-card': 'internal',
   'sign-in-landings': 'internal',
   subagents: 'internal',
   system: 'internal',

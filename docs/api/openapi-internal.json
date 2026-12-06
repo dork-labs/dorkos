@@ -10612,6 +10612,161 @@
         "x-stability": "internal"
       }
     },
+    "/api/sharing-card/shown": {
+      "post": {
+        "operationId": "telemetry.cardShown",
+        "tags": [
+          "Telemetry"
+        ],
+        "summary": "Say the first-run sharing card rendered",
+        "description": "The DorkOS app's first-run card for the per-build sharing default says it rendered, with the viewing browser's time zone and locale. The server records it in `telemetry.channelNotice`, which no config door can write. Only a person, from one of this server's own pages, as JSON: an agent, an approval token, a program credential or another site is refused. A render counts only with a signed-in session or the desktop app's per-launch key in `X-DorkOS-Card-Key`; without either the answer is `202` and nothing is recorded. Nothing is recorded while the per-build default is off, under a kill switch, or once a person has answered. There is no MCP tool for it.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "timeZone": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 100
+                  },
+                  "locale": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 100
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Whether the render was recorded, and the record now held",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "recorded": {
+                      "type": "boolean"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "not_proved_here",
+                        "nothing_to_record"
+                      ]
+                    },
+                    "channelNotice": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        },
+                        "informed": {
+                          "type": "boolean"
+                        },
+                        "cardShown": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "version",
+                        "informed",
+                        "cardShown"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "recorded",
+                    "channelNotice"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "`not_proved_here`: no signed-in session and no desktop key, so nothing was recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "recorded": {
+                      "type": "boolean"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "not_proved_here",
+                        "nothing_to_record"
+                      ]
+                    },
+                    "channelNotice": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        },
+                        "informed": {
+                          "type": "boolean"
+                        },
+                        "cardShown": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "version",
+                        "informed",
+                        "cardShown"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "recorded",
+                    "channelNotice"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the body is not a time zone and locale",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only` (not a person), or `origin_not_allowed` (not from the app’s own page)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
     "/api/owner-factors": {
       "get": {
         "tags": [

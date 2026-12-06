@@ -151,6 +151,8 @@ describe('the environment handed to the server child', () => {
       // The server turns this into the Mac or Windows app for agents.
       expect(child.env.DORKOS_DISTRIBUTION).toBe('desktop');
       expect(child.env.DORKOS_DESKTOP_VERSION).toBe('0.1.0');
+      // The system locale, so a Finder-launched app's region is not unknown.
+      expect(child.env.DORKOS_SYSTEM_LOCALE).toBe('en-US');
       // Electron tears a UtilityProcess down with the app; no watchdog needed.
       expect(child.env.DORKOS_PARENT_PID).toBeUndefined();
       expect(child.env.DORKOS_PARENT_STARTED_AT).toBeUndefined();
@@ -178,6 +180,25 @@ describe('the environment handed to the server child', () => {
     } finally {
       vi.unstubAllEnvs();
       restorePaths();
+    }
+  });
+
+  it('gets the sharing-card key over the process channel, once, never in any environment', async () => {
+    const { startServer, sharingCardKeyForWindow } = await import('../server-process');
+    const { child } = await startReadyServer(startServer);
+
+    const asked = sharingCardKeyForWindow();
+    expect(child.sent).toEqual([{ type: 'mint-sharing-card-key' }]);
+    child.emitMessage({ type: 'sharing-card-key', key: 'made-up-card-key' });
+    expect(await asked).toBe('made-up-card-key');
+    // Remembered for this server process: the server mints only once.
+    expect(await sharingCardKeyForWindow()).toBe('made-up-card-key');
+    expect(child.sent).toHaveLength(1);
+
+    // Nothing the server, its agents or its terminals inherit carries it.
+    for (const env of [child.env, process.env]) {
+      expect(Object.values(env)).not.toContain('made-up-card-key');
+      expect(Object.keys(env).filter((name) => /CARD/i.test(name))).toEqual([]);
     }
   });
 });
