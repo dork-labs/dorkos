@@ -35,8 +35,16 @@ export const PricingSchema = z.object({
 /** The longest security-release summary a marketplace may write (DOR-3069). */
 export const SECURITY_SUMMARY_MAX = 200;
 
-/** A strict semver version, the shape `dorkosMinVersion` and a security release share. */
+/** A strict semver version, the shape `dorkosMinVersion` takes. */
 const SEMVER_RE = /^\d+\.\d+\.\d+(-[\w.]+)?(\+[\w.]+)?$/;
+
+/**
+ * Semver 2.0.0 exactly (semver.org's own pattern): no leading zeros, no empty
+ * or underscored pre-release parts. A security release must be a version the
+ * update check can order, or comparing it would fail the whole check.
+ */
+const STRICT_SEMVER_RE =
+  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/;
 
 /**
  * One release the marketplace marks as a security fix (DOR-3069). DorkOS
@@ -47,7 +55,7 @@ const SEMVER_RE = /^\d+\.\d+\.\d+(-[\w.]+)?(\+[\w.]+)?$/;
  */
 export const SecurityReleaseSchema = z.object({
   /** The release that carries the fix. */
-  version: z.string().regex(SEMVER_RE),
+  version: z.string().max(64).regex(STRICT_SEMVER_RE),
   /**
    * One plain sentence on what the fix protects against. DorkOS shows it as
    * plain text, labelled as the marketplace's own words, never as markdown.

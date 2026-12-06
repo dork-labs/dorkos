@@ -41,6 +41,12 @@ const NoticesFileSchema = z.object({
   updates: z.array(NoticedUpdateSchema),
   /** Per installation, the offered version the person was last told about. */
   notified: z.record(z.string(), z.string()),
+  /**
+   * Per installation, the newest security release the person was told about.
+   * Kept apart from `notified`: a fix is often marked after its version was
+   * already told as an ordinary update, and that mark is still news.
+   */
+  notifiedSecurity: z.record(z.string(), z.string()).default({}),
   /** Per installation, the newest security release the person chose to skip. */
   skipped: z.record(z.string(), z.string()),
 });
@@ -50,7 +56,7 @@ export type NoticesFile = z.infer<typeof NoticesFileSchema>;
 
 /** A record with nothing in it, for a first check or an unreadable file. */
 export function emptyNotices(): NoticesFile {
-  return { version: 1, updates: [], notified: {}, skipped: {} };
+  return { version: 1, updates: [], notified: {}, notifiedSecurity: {}, skipped: {} };
 }
 
 /** The file's path. */

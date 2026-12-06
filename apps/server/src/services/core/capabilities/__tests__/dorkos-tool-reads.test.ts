@@ -435,3 +435,19 @@ describe('the update notices read (DOR-3069)', () => {
     ).toBe(true);
   });
 });
+
+describe('marketplace_update carries security summaries (DOR-3069, review Must 2)', () => {
+  it("marks when a check carries the marketplace's summary", () => {
+    const check = dorkosToolReadOf('marketplace.update');
+    if (typeof check !== 'function') throw new Error('marketplace.update should be checked');
+    const flow = { packageName: 'flow', status: 'update-available' };
+
+    expect(check({ status: 'checked', checks: [flow] })).toBe(false);
+    expect(
+      check({
+        status: 'checked',
+        checks: [{ ...flow, securityFixes: [{ version: '1.1.0', summary: 'Fixes a hook.' }] }],
+      })
+    ).toBe(true);
+  });
+});

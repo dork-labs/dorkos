@@ -58,6 +58,14 @@ describe('securityFixesFor', () => {
     expect(securityFixesFor(offered('1.0.0', 'b'.repeat(40)), releases)).toEqual([]);
   });
 
+  it('never compares a version semver cannot order, so the check still answers', () => {
+    // Purpose: review Must 1. `semver.gt('01.2.3', …)` throws, which used to turn
+    // the whole update into `unknown` and hide the fix it announced.
+    const releases = [{ version: '01.2.3' }, { version: '1.0.0-rc_1' }, { version: '1.1.0' }];
+
+    expect(securityFixesFor(offered('1.0.0', '2.0.0'), releases)).toEqual([{ version: '1.1.0' }]);
+  });
+
   it('lists a version once, keeping the first entry', () => {
     // Purpose: a duplicate later in the list can't rewrite the first summary.
     const releases = [
@@ -79,12 +87,17 @@ describe('plainSummary', () => {
     );
   });
 
-  it('removes bidi and zero-width characters that reorder or hide text', () => {
-    expect(plainSummary('safe\u202Etxt.exe\u200B fix')).toBe('safe txt.exe fix');
+  it('removes bidi, zero-width and tag characters that reorder or hide text', () => {
+    expect(plainSummary('safe\u202Etxt.exe\u200B fix')).toBe('safetxt.exe fix');
+    // Tag characters spell words a person can't see (review Should 4).
+    expect(plainSummary('Fixes a hook.\u{E0049}\u{E0067}\u{E006E}')).toBe('Fixes a hook.');
+    expect(plainSummary('a\u2060b\u00ADc')).toBe('abc');
   });
 
   it('keeps the cap and drops a summary that is only whitespace', () => {
     expect(plainSummary('x'.repeat(300))).toHaveLength(200);
+    // By code point: a character outside the BMP is never cut in half.
+    expect([...plainSummary('😀'.repeat(250))]).toHaveLength(200);
     expect(
       securityFixesFor(offered('1.0.0', '1.1.0'), [{ version: '1.1.0', summary: ' \n ' }])
     ).toEqual([{ version: '1.1.0' }]);

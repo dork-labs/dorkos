@@ -102,6 +102,12 @@ describe('parseDorkosSidecar', () => {
       });
     });
 
+    it('refuses a version semver cannot order, so a validator names it', () => {
+      for (const version of ['01.2.3', '1.0.0-rc_1', '1.0.0-a..b', '1.0.0-01']) {
+        expect(parseDorkosSidecar(sidecarWith([{ version }])).ok, version).toBe(false);
+      }
+    });
+
     it('refuses a bad entry by default, so a validator names it', () => {
       const result = parseDorkosSidecar(sidecarWith([{ version: 'latest' }]));
 

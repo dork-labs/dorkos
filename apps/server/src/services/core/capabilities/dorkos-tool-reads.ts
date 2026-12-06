@@ -296,7 +296,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'operator.sidebar_add_to_group': 'local',
   'operator.sidebar_remove_from_group': 'local',
   'marketplace.install': 'local',
-  'marketplace.update': 'local',
+  // Its checks carry a security fix's summary, the marketplace's words (DOR-3069).
+  'marketplace.update': anySecuritySummary('checks'),
   'marketplace.uninstall': 'local',
   'marketplace.create_package': 'local',
   'marketplace.link': 'local',

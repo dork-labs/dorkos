@@ -177,7 +177,11 @@ function dropBadSecurityReleases(doc: unknown): string[] {
       if (keep !== release) summariesDropped++;
       kept.push(keep);
     }
-    kept.splice(MAX_SECURITY_RELEASES);
+    // Past the cap, keep the newest marks: they are the ones an update reaches.
+    if (kept.length > MAX_SECURITY_RELEASES) {
+      kept.sort((a, b) => compareVersionsDesc(versionOf(a), versionOf(b)));
+      kept.splice(MAX_SECURITY_RELEASES);
+    }
     if (kept.length !== listed.length || summariesDropped > 0) {
       entry.securityReleases = kept;
       dropped.push(
@@ -199,6 +203,32 @@ function keptRelease(release: unknown): unknown {
   if (!isRecord(release)) return undefined;
   const bare = { version: release.version };
   return SecurityReleaseSchema.safeParse(bare).success ? bare : undefined;
+}
+
+/** The version of a release {@link keptRelease} kept. */
+function versionOf(release: unknown): string {
+  return (release as { version: string }).version;
+}
+
+/**
+ * Newest first, by major, minor and patch; a pre-release sorts below its
+ * release. Enough to keep the newest marks past the cap.
+ */
+function compareVersionsDesc(a: string, b: string): number {
+  const parts = (v: string) => {
+    const [core = '', pre] = v.split('+')[0]!.split(/-(.*)/s);
+    return { nums: core.split('.').map(Number), pre };
+  };
+  const pa = parts(a);
+  const pb = parts(b);
+  for (let i = 0; i < 3; i++) {
+    const diff = (pb.nums[i] ?? 0) - (pa.nums[i] ?? 0);
+    if (diff !== 0) return diff;
+  }
+  if (pa.pre === pb.pre) return 0;
+  if (pa.pre === undefined) return -1;
+  if (pb.pre === undefined) return 1;
+  return pb.pre < pa.pre ? -1 : 1;
 }
 
 /** A plain JSON object. */

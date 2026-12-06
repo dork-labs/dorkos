@@ -6,6 +6,7 @@
  */
 import { gt as semverGt, lte as semverLte, compare as semverCompare, valid } from 'semver';
 import { SECURITY_SUMMARY_MAX, type SecurityRelease } from '@dorkos/marketplace';
+import { stripHiddenCharacters } from '@dorkos/shared/untrusted-text';
 import type { UpdateCheckResult } from './update-types.js';
 
 /**
@@ -28,10 +29,13 @@ export function securityFixesFor(
 ): SecurityRelease[] {
   if (check.status !== 'update-available' || !releases?.length) return [];
   const { installedVersion: installed, latestVersion: latest } = check;
+  // A version semver can't order is never compared: one bad mark must not
+  // fail the check that offers the update (the schema refuses them too).
+  const orderable = releases.filter((r) => valid(r.version) !== null);
   const reached =
     valid(installed) && valid(latest)
-      ? releases.filter((r) => semverGt(r.version, installed) && semverLte(r.version, latest))
-      : releases.filter((r) => r.version === latest);
+      ? orderable.filter((r) => semverGt(r.version, installed) && semverLte(r.version, latest))
+      : orderable.filter((r) => r.version === latest);
   return dedupeByVersion(reached)
     .sort((a, b) => semverCompare(a.version, b.version))
     .map(({ version, summary }) => {
@@ -41,17 +45,19 @@ export function securityFixesFor(
 }
 
 /**
- * A marketplace's summary as one line of plain text: control and bidi
- * characters removed (they can reorder or hide what a person reads), runs of
- * whitespace folded to one space, and the schema's cap kept. Still the
+ * A marketplace's summary as one line of plain text: every hidden character
+ * removed (bidi controls, zero-width and tag characters can reorder or hide
+ * what a person reads), control characters and runs of whitespace folded to
+ * one space, and the schema's cap kept. Still the
  * marketplace's words, so whoever shows it labels it as theirs.
  */
 export function plainSummary(summary: string): string {
-  return summary
-    .replace(/[\p{Cc}\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/gu, ' ')
+  const plain = stripHiddenCharacters(summary, { lineBreaks: 'drop' })
+    .replace(/\p{Cc}/gu, ' ')
     .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, SECURITY_SUMMARY_MAX);
+    .trim();
+  // By code point, so the cap never splits a character in two.
+  return [...plain].slice(0, SECURITY_SUMMARY_MAX).join('');
 }
 
 /** One entry per version; the first listed wins, so a later duplicate can't rewrite it. */

@@ -68,7 +68,8 @@ export interface UpdateNoticesView {
   security: SecurityUpdateNotice[];
   /**
    * Installations with an update the person hears about: every one under
-   * `all`, only the security fixes under `security-only`, none under `off`.
+   * `all`, only the security fixes still owed a card under `security-only`,
+   * none under `off`.
    */
   behindCount: number;
 }
@@ -127,43 +128,57 @@ function named(update: NoticedUpdate) {
  * @param deps - The data folder, update flow, setting and notice sink.
  * @returns The record as written, or `undefined` when the setting is off.
  */
-export function runUpdateNoticeCheck(deps: UpdateNoticeDeps): Promise<NoticesFile | undefined> {
-  return serialized(async () => {
-    const mode = deps.mode();
-    if (mode === 'off') return undefined;
-    const records = await scanUpdateView(deps, undefined);
-    const { checks } = await deps.updateFlow.planInstallations({ installations: records });
-    const updates = checks.filter((c) => c.status === 'update-available').map(noticed);
+export async function runUpdateNoticeCheck(
+  deps: UpdateNoticeDeps
+): Promise<NoticesFile | undefined> {
+  const mode = deps.mode();
+  if (mode === 'off') return undefined;
+  // The slow part, reaching every marketplace, runs outside the record's
+  // queue, so a person's skip never waits on it.
+  const records = await scanUpdateView(deps, undefined);
+  const { checks } = await deps.updateFlow.planInstallations({ installations: records });
+  const updates = checks.filter((c) => c.status === 'update-available').map(noticed);
+  const installed = new Set(records.map((r) => r.package.installPath));
 
+  return serialized(async () => {
     const previous = await readNotices(deps.dorkHome);
-    const installed = new Set(records.map((r) => r.package.installPath));
     // Forget what was said about an installation that is gone, so a fresh
     // install of the same package is told about afresh.
     const notified = pick(previous.notified, installed);
+    const notifiedSecurity = pick(previous.notifiedSecurity, installed);
     const skipped = pick(previous.skipped, installed);
 
-    const fresh = updates.filter((u) => notified[u.installPath] !== u.latestVersion);
-    const security = fresh.filter((u) => securityStillOwed(u, skipped));
-    // A security update the person skipped is still an update: it joins the quiet row.
-    const behind = mode === 'all' ? fresh.filter((u) => !security.includes(u)) : [];
+    const security = updates.filter(
+      (u) => securityStillOwed(u, skipped) && notifiedSecurity[u.installPath] !== newestFix(u)
+    );
+    // Anything else not yet told is an ordinary update, a skipped security
+    // update included; one still owed its card was told as a security fix.
+    const behind =
+      mode === 'all'
+        ? updates.filter(
+            (u) => notified[u.installPath] !== u.latestVersion && !securityStillOwed(u, skipped)
+          )
+        : [];
 
     for (const update of security) {
       deps.raise('marketplace.security_update', {
         ...named(update),
         installPath: update.installPath,
       });
+      notifiedSecurity[update.installPath] = newestFix(update)!;
+      notified[update.installPath] = update.latestVersion;
     }
     if (behind.length > 0) {
       deps.raise('marketplace.updates_available', { packages: behind.map(named) });
     }
-    for (const update of [...security, ...behind])
-      notified[update.installPath] = update.latestVersion;
+    for (const update of behind) notified[update.installPath] = update.latestVersion;
 
     const next: NoticesFile = {
       version: 1,
       checkedAt: (deps.now?.() ?? new Date()).toISOString(),
       updates,
       notified,
+      notifiedSecurity,
       skipped,
     };
     await writeNotices(deps.dorkHome, next);
@@ -202,8 +217,7 @@ export async function readUpdateNotices(
   const security = standing.filter((u): u is SecurityUpdateNotice =>
     securityStillOwed(u, notices.skipped)
   );
-  const behindCount =
-    mode === 'all' ? standing.length : standing.filter((u) => u.securityFixes).length;
+  const behindCount = mode === 'all' ? standing.length : security.length;
   return { ...view, security, behindCount };
 }
 

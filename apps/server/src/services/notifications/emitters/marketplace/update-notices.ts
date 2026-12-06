@@ -1,8 +1,8 @@
 /**
  * The notices the background update check raises (DOR-3069, DOR-3829).
  *
- * A security fix is `notable`: a Needs-you card stands in the app, and this is
- * the arrival (an OS notification while the person is away). Packages that are
+ * A security fix is `notable`: the arrival, an OS notification while the
+ * person is away (the app's Needs-you card for it is DOR-3069's second half). Packages that are
  * only behind are one `quiet` row per check, for the Activity history. Neither
  * leaves the app (`relay: 'never'` in v1), and neither carries the marketplace's
  * own summary: that is outsider text, shown labelled on the card, never here.
@@ -37,14 +37,23 @@ export interface MarketplaceUpdatePayloads {
 /** The most packages a row names before it says how many more. */
 const NAMED_IN_ROW = 3;
 
-/** A package name as a notice shows it: its own text, hidden characters written out. */
-function shownName(name: string): string {
-  return revealHiddenCharacters(name);
+/** The longest name or version a notice shows before it is cut. */
+const SHOWN_MAX = 64;
+
+/**
+ * A package name or version as a notice shows it: the package's or the
+ * marketplace's own text, hidden characters written out and long text cut.
+ */
+function shown(text: string): string {
+  const revealed = [...revealHiddenCharacters(text)];
+  return revealed.length > SHOWN_MAX
+    ? `${revealed.slice(0, SHOWN_MAX).join('')}…`
+    : revealed.join('');
 }
 
 /** `Flow 1.4.0 → 1.5.0`, for one package. */
 function line(pkg: UpdateNoticePackage): string {
-  return `${shownName(pkg.name)} ${pkg.from} → ${pkg.to}`;
+  return `${shown(pkg.name)} ${shown(pkg.from)} → ${shown(pkg.to)}`;
 }
 
 /** As long as the Inbox keeps a row (`NOTIFICATION_RETENTION_DAYS`, 30). */
@@ -61,8 +70,8 @@ export const MARKETPLACE_UPDATE_ENTRIES: {
     storage: 'event',
     subjectType: 'system',
     locate: (p) => ({ subjectId: p.installPath }),
-    title: (p) => `Security fix for ${shownName(p.name)}`,
-    body: (p) => `Update from ${p.from} to ${p.to}. Open Marketplace to review it.`,
+    title: (p) => `Security fix for ${shown(p.name)}`,
+    body: (p) => `Update from ${shown(p.from)} to ${shown(p.to)} in Marketplace.`,
     // One notice per installation and offered version, whatever the check finds again.
     dedupeKey: (p) => `marketplace-security:${p.installPath}:${p.to}`,
     dedupeWindowMs: UPDATE_NOTICE_DEDUPE_MS,

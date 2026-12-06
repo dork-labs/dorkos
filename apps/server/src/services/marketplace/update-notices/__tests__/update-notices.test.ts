@@ -131,6 +131,20 @@ describe('update notices (DOR-3069, DOR-3829)', () => {
     ]);
   });
 
+  it('raises the security notice for a version told as ordinary, then marked as a fix', async () => {
+    // Purpose: review Must 3. A fix usually ships before its advisory, so the
+    // mark arriving later is still news.
+    await install('flow', '1.4.0');
+    offers.flow = { latest: '1.5.0' };
+    await runUpdateNoticeCheck(deps);
+    offers.flow = { latest: '1.5.0', fixes: [{ version: '1.5.0' }] };
+
+    await runUpdateNoticeCheck(deps);
+    await runUpdateNoticeCheck(deps);
+
+    expect(raisedKinds()).toEqual(['marketplace.updates_available', 'marketplace.security_update']);
+  });
+
   it('under security-only, raises no row for ordinary updates and counts only security fixes', async () => {
     mode = 'security-only';
     await install('flow', '1.4.1');
