@@ -151,7 +151,7 @@ function LibraryItem({ line }: { line: LibraryLine }) {
   const flipped = line.was !== undefined && line.was.optional !== line.optional;
   return (
     <div className="flex items-start gap-2">
-      <Globe className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden />
+      <Globe className="text-muted-foreground mt-0.5 size-(--size-icon-sm) shrink-0" aria-hidden />
       <div className="min-w-0 flex-1 text-sm">
         <span className="inline-flex flex-wrap items-center gap-1">
           <Value text={line.name} />
@@ -207,7 +207,7 @@ function UpdateLibraries({ check, integrity }: UpdateLibrariesProps) {
         {unchanged.length > 0 && (
           <details className="group/libraries" role="listitem">
             <summary className="text-muted-foreground hover:text-foreground focus-ring inline-flex cursor-pointer list-none items-center gap-1 rounded-sm text-xs select-none [&::-webkit-details-marker]:hidden">
-              <ChevronRight className="size-3 shrink-0 transition-transform duration-200 group-open/libraries:rotate-90" />
+              <ChevronRight className="size-(--size-icon-xs) shrink-0 transition-transform duration-200 group-open/libraries:rotate-90" />
               {unchanged.length} unchanged
             </summary>
             <div className="mt-2 space-y-2">

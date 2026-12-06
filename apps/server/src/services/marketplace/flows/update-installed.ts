@@ -32,6 +32,7 @@
 import type { NotifyPluginsChanged, PreviewExtension } from '../types.js';
 import type { NpmDependency } from '../lib/npm-dependencies.js';
 import { verifyInstall } from '../lib/integrity/verify-install.js';
+import type { InstallIntegrity } from '@dorkos/shared/marketplace-schemas';
 import {
   scanInstallationRecords,
   type AgentScopeRef,
@@ -59,6 +60,8 @@ export interface InstalledUpdatesDeps {
   listAgentScopes?: () => AgentScopeRef[];
   /** The post-change notifier every surface that mutates installs must fire. */
   onPluginsChanged: NotifyPluginsChanged;
+  /** Integrity check of an install root; defaults to the real `verifyInstall`. */
+  verifyInstall?: (root: string) => Promise<InstallIntegrity>;
 }
 
 /** Which project a request named, in both spellings. */
@@ -284,7 +287,7 @@ export async function applyApprovedUpdates<R>(
   const vouched = await Promise.all(
     available.map((c) =>
       c.installedDisclosed
-        ? verifyInstall(c.installPath).then(
+        ? (deps.verifyInstall ?? verifyInstall)(c.installPath).then(
             (integrity) => integrity.status === 'clean' && integrity.truncated !== true,
             () => false
           )

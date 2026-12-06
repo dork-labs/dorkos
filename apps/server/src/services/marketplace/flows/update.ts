@@ -54,7 +54,7 @@ import { packageContentHash } from '../lib/content-hash.js';
 import { readRunnableDeclarations } from '../preview/permission-preview.js';
 import { readNpmDependencies, type NpmDependency } from '../lib/npm-dependencies.js';
 import { verifyInstall } from '../lib/integrity/verify-install.js';
-import { vouchesForFile } from '@dorkos/shared/marketplace-schemas';
+import { vouchesForFile, type InstallIntegrity } from '@dorkos/shared/marketplace-schemas';
 import type { OwnerConfirmedInstallContent } from '../installer/metadata.js';
 import type { InstallationRecord } from '../installed-scanner.js';
 import { Slots } from '../../../lib/concurrency/slots.js';
@@ -397,7 +397,7 @@ export class UpdateFlow {
               : { ...declared, schedules: [] }
           )
         ),
-        installedLibraries(record.package.installPath),
+        installedLibraries(record.package.installPath, this.deps.verifyInstall ?? verifyInstall),
       ]);
       return {
         ...planned,
@@ -494,9 +494,13 @@ export class UpdateFlow {
  * makes every library of the new version New.
  *
  * @param installPath - The installation's root.
+ * @param verify - The integrity check to run on it.
  */
-async function installedLibraries(installPath: string): Promise<NpmDependency[] | undefined> {
-  const integrity = await verifyInstall(installPath).catch(() => undefined);
+async function installedLibraries(
+  installPath: string,
+  verify: (root: string) => Promise<InstallIntegrity>
+): Promise<NpmDependency[] | undefined> {
+  const integrity = await verify(installPath).catch(() => undefined);
   return vouchesForFile(integrity, EFFECT_BEARING_PATHS.npmManifest)
     ? readNpmDependencies(installPath)
     : undefined;

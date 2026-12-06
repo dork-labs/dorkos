@@ -14,9 +14,9 @@ import type { InstallerLike, UpdateFlowDeps } from '../update-types.js';
 import { scanInstallationRecords } from '../../installed-scanner.js';
 import type { InstallRequest, PermissionPreview } from '../../types.js';
 
-// The installed copy's integrity decides whether its package.json is trusted.
-const verifyInstall = vi.hoisted(() => vi.fn());
-vi.mock('../../lib/integrity/verify-install.js', () => ({ verifyInstall }));
+// The installed copy's integrity decides whether its package.json is trusted;
+// the flow is handed this fake through its deps.
+const verifyInstall = vi.fn();
 
 const dirs: string[] = [];
 const CLEAN = { status: 'clean', customized: [] };
@@ -104,6 +104,7 @@ async function setup(preview: PermissionPreview, installedPackageJson?: unknown)
       lookupCommitSha: vi.fn(async () => 'a'.repeat(40)),
     },
     logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
+    verifyInstall,
   };
   const plan = await new UpdateFlow(deps).planInstallations({
     installations: await scanInstallationRecords(dorkHome, { agents: [] }),

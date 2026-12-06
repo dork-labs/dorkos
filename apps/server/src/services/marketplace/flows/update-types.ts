@@ -7,6 +7,7 @@
  */
 import type { MarketplaceJson, PackageType, VersionSource } from '@dorkos/marketplace';
 import type { Logger } from '@dorkos/shared/logger';
+import type { InstallIntegrity } from '@dorkos/shared/marketplace-schemas';
 import type {
   InstallRequest,
   InstallResult,
@@ -222,4 +223,6 @@ export interface UpdateFlowDeps {
   logger: Logger;
   /** Clock for the memo TTL; defaults to `Date.now`. */
   now?: () => number;
+  /** Integrity check of an install root; defaults to the real `verifyInstall`. */
+  verifyInstall?: (root: string) => Promise<InstallIntegrity>;
 }

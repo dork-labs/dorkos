@@ -14,8 +14,8 @@ import {
   type InstalledUpdatesDeps,
 } from '../update-installed.js';
 
-const verifyInstall = vi.hoisted(() => vi.fn());
-vi.mock('../../lib/integrity/verify-install.js', () => ({ verifyInstall }));
+// Handed to the door through its deps.
+const verifyInstall = vi.fn();
 
 let installedDisclosed: typeof NOTHING | null = null;
 
@@ -67,6 +67,7 @@ describe('applyApprovedUpdates: npm libraries (DOR-2393)', () => {
         applyPlan: vi.fn(async () => ({ checks: [] })),
       } as unknown as InstalledUpdatesDeps['updateFlow'],
       onPluginsChanged: vi.fn(),
+      verifyInstall,
     };
   });
 
