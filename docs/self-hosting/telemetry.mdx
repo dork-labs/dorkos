@@ -8,7 +8,7 @@ import { Callout } from 'fumadocs-ui/components/callout';
 Today DorkOS sends us no usage data unless you turn it on. If you choose to help, you can share a little anonymous data so we can see roughly how many people run it. It is anonymous, not personal: no prompts, no code, no file paths, no chat content, ever. This page shows the exact data, word for word, and how to switch it on or off.
 
 <Callout type="info">
-  Today the three anonymous channels (a daily heartbeat, marketplace install counts, and a few named
+  Today the three anonymous channels (a daily ping, marketplace install counts, and a few named
   feature-usage events) are off until you turn them on, on every build. DorkOS prints a first-run
   notice explaining what it could share. Crash reporting is separate and also stays off until you
   turn it on. You can change any of this anytime.
@@ -23,14 +23,14 @@ Today DorkOS sends us no usage data unless you turn it on. If you choose to help
 
 ## The short version
 
-- Three anonymous channels are available, all off by default today: a daily heartbeat, marketplace install counts, and a few named feature-usage events.
+- Three anonymous channels are available, all off by default today: a daily ping, marketplace install counts, and a few named feature-usage events.
 - On first run, DorkOS shows a notice explaining them. Today, if you do nothing, no usage data is sent.
 - It is anonymous. No prompts, no code, no file paths, no chat content, ever.
-- Turn it on any time in the Privacy & Data settings tab, or with `dorkos telemetry enable --channel <name>` one channel at a time, and back off the same way. A bare `dorkos telemetry enable` turns on every channel it knows, crash reports included. `DO_NOT_TRACK=1` keeps every channel off no matter what the settings say. A few other requests are not telemetry and keep going; [the list is below](#what-the-kill-switches-do-not-stop).
+- Turn it on any time in the Privacy & Data settings tab, or with `dorkos telemetry enable --channel <name>` one channel at a time, and back off the same way. A bare `dorkos telemetry enable` turns on every channel it knows, crash reports included. `DO_NOT_TRACK=1` keeps every channel off no matter what the settings say. A few other requests are not telemetry; [the list is below](#requests-that-are-not-telemetry), with how to stop each one.
 - The full payload is documented here and enforced in code and tests.
 - The public version of this page lives at [dorkos.ai/telemetry](https://dorkos.ai/telemetry).
 
-## What the heartbeat sends
+## What the daily ping sends
 
 DorkOS sends one small message to dorkos.ai about once a day. This is how we can even roughly count how many people actively run DorkOS. Here is the whole payload:
 
@@ -81,11 +81,11 @@ Four events ship today:
 | `first_run_completed` | Once per install, the first time it can after setup ends. | The install tag, if your install command carried one (see below): `installRef`, `utmSource`, `utmCampaign`. Otherwise nothing.     |
 | `instance_active`     | At most once a day while DorkOS runs.                     | Nothing beyond the envelope.                                                                                                       |
 
-Each event is wrapped in the same anonymous envelope as everything else: your random `instanceId`, a timestamp, and your DorkOS version. Like the heartbeat, it never includes your prompts, your code, file paths, your hostname or username, or anything from your chats.
+Each event is wrapped in the same anonymous envelope as everything else: your random `instanceId`, a timestamp, and your DorkOS version. Like the daily ping, it never includes your prompts, your code, file paths, your hostname or username, or anything from your chats.
 
 Each usage event also asks our analytics tool (PostHog) not to build a profile from it. The one exception: you linked this install to a DorkOS account and chose to link your usage data to it (below).
 
-Like the heartbeat and install counts, this channel is off until you turn it on. Two things still hold once you do: nothing sends until after DorkOS has shown you the first-run notice, and you can turn it back off three ways, the same as every other channel:
+Like the daily ping and install counts, this channel is off until you turn it on. Two things still hold once you do: nothing sends until after DorkOS has shown you the first-run notice, and you can turn it back off three ways, the same as every other channel:
 
 - Flip `telemetry.usage` to `false` in `~/.dork/config.json` (or use the **Privacy & Data** tab, or `dorkos telemetry disable --channel usage`).
 - Set `DO_NOT_TRACK=1` or `DORKOS_TELEMETRY_DISABLED=1` to silence this and every other channel at once.
@@ -144,7 +144,7 @@ Turning the checkbox off takes effect from the next event DorkOS sends: usage ev
 
 Every time an agent finishes a turn, DorkOS knows a few plain facts about it: which model ran, how many tokens it used, how long it took, and what it cost. You can choose to share a short summary of those facts with us, so we can see how the different runtimes compare. Like crash reports, this is **off until you turn it on**.
 
-- It goes to dorkos.ai, which passes it to PostHog, the analytics service we use. Feature-usage events take the same path. The heartbeat and install counts stay in our own database.
+- It goes to dorkos.ai, which passes it to PostHog, the analytics service we use. Feature-usage events take the same path. The daily ping and install counts stay in our own database.
 - Each turn sends one small summary: the model, the runtime (Claude Code, Codex, OpenCode, or DorkOS's own engine), the input and output token counts, the turn's time, and its cost.
 - It carries **no** prompt, **no** code, **no** file path, and **nothing** you or the agent said. It is counts and a model name, full stop.
 
@@ -182,20 +182,82 @@ export DORKOS_TELEMETRY_DISABLED=1
 
 Either one on its own is enough. When a kill switch is set, no channel sends anything even if its config flag is `true`. Either one also:
 
-- stops the update checks, both the one the `dorkos` command runs at start and the server's, which asks when it starts, then at most once an hour while it runs (sooner after a failed check);
-- is passed on to the agents: DorkOS passes `DO_NOT_TRACK=1`, `DISABLE_TELEMETRY=1`, and `DISABLE_ERROR_REPORTING=1` on to every Claude Code, Codex, and OpenCode agent it starts. What each of those programs does with them is up to that program.
+- stops the update checks: the one the `dorkos` command runs at start, the server's, which asks when it starts, then at most once an hour while it runs (sooner after a failed check), and the desktop app's;
+- is passed on to the agents: DorkOS passes `DO_NOT_TRACK=1`, `DISABLE_TELEMETRY=1`, and `DISABLE_ERROR_REPORTING=1` on to every Claude Code, Codex, and OpenCode agent it starts, and to every terminal it opens, so `claude` run there by hand gets them too. What each of those programs does with them is up to that program.
 
 On the Mac app, DorkOS reads these variables from your login shell, so setting them in your shell profile works there too. On Windows, set them as a user or system environment variable.
 
-### What the kill switches do not stop
+### Requests that are not telemetry
 
-These requests are not telemetry. The kill switches leave them alone, so here is each one, what it sends, and how to stop it. Feedback you send by pressing Send is one of them, on purpose: the switches stop tracking, not a message you chose to send.
+These requests are not telemetry, so here is each one, what it sends, and how to stop it. The kill switches leave all but the desktop updater alone. Feedback you send by pressing Send is one of them, on purpose: the switches stop tracking, not a message you chose to send.
 
-- **The desktop app's updater.** Asks GitHub for a newer version when the Mac or Windows app opens and every 4 hours after, only in the downloaded app. It has no switch: use the `dorkos` command instead of the desktop app.
+- **The desktop app's updater.** Asks GitHub for a newer version when the Mac or Windows app opens and every 4 hours after, only in the downloaded app. To stop it, set `DORKOS_UPDATE_CHECK_DISABLED=1`. `DO_NOT_TRACK=1` and `DORKOS_TELEMETRY_DISABLED=1` stop it too. On the Mac the app reads them from your login shell. **Check for Updates** in the app menu still asks when you choose it.
 - **A font you pick.** The default font (Inter) ships with the app. If you pick another font in settings, other than **System default**, your browser loads it from Google Fonts each time the app opens. To stop it, keep Inter or pick **System default**.
-- **The linked-device check-in.** While this computer is linked to a DorkOS account, it tells DorkOS Cloud every 15 minutes that it is still online, with the computer's name, its platform, and the DorkOS version. To stop it, unlink the computer from your account.
-- **Feedback.** Only what you send when you press Send (see [Feedback](#feedback-only-when-you-press-send)). To stop it, don't press Send.
+- **The linked-device check-in.** While this computer is linked to a DorkOS account, it tells DorkOS Cloud every 15 minutes that it is still online, with its platform and the DorkOS version. The name you chose for it goes only when you link. To stop it, unlink the computer from your account.
+- **Feedback.** Only what you send when you press Send, with this install's random `instanceId` (see [Feedback](#feedback-only-when-you-press-send)). To stop it, don't press Send.
 - **The agents' own AI service.** Your prompts, code, and chats go to the AI service each agent uses, under that service's terms. You choose which service each agent uses.
+
+## Send it to your own PostHog, or nowhere
+
+If you run DorkOS for yourself or your company, you can decide where usage data goes. The channels above still decide **what** is sent, and nothing is sent until someone turns a channel on. These variables only decide **where** it goes:
+
+| `DORKOS_TELEMETRY_SINK` | Where usage data goes                                                   |
+| ----------------------- | ----------------------------------------------------------------------- |
+| `dorkos` (the default)  | dorkos.ai, as described on this page                                    |
+| `posthog`               | Straight from your server to your own PostHog project, and nowhere else |
+| `none`                  | Nowhere                                                                 |
+
+To use your own PostHog, set all three:
+
+```bash
+export DORKOS_TELEMETRY_SINK=posthog
+export DORKOS_POSTHOG_HOST=https://eu.i.posthog.com   # or https://us.i.posthog.com, or your own PostHog
+export DORKOS_POSTHOG_KEY=your-project-key
+```
+
+- If the host or the key is missing, or the host has a path or a login in it, DorkOS sends nothing and writes one warning to its log when it starts. It never falls back to dorkos.ai.
+- An unknown value for `DORKOS_TELEMETRY_SINK` also sends nothing, with a warning.
+- A plain `http://` host on another machine works, as a self-hosted PostHog often is, but DorkOS warns in its log that the data and key cross the network unencrypted.
+- Crash reports from a `dorkos` command running on its own (not the server) go to dorkos.ai only when the sink is `dorkos` or unset. With `posthog`, `none` or any other value, they are not sent at all.
+- Your PostHog gets the same events and properties dorkos.ai would: `heartbeat_sent`, `package_installed`, the feature-usage events, and crash reports and AI run summaries if those are on. The daily ping and install events carry `$process_person_profile: false`, so PostHog builds no person from them. Each event carries `$lib: dorkos-server` and `$geoip_disable: true`, so PostHog does not look up a location from your server's IP address.
+- DorkOS sends straight to PostHog's `/batch/` address. It follows no redirects and gives up on a request after 3 seconds.
+- `DORKOS_TELEMETRY_DEBUG=1` prints each request instead of sending it, with your project key hidden.
+- `DO_NOT_TRACK=1` and `DORKOS_TELEMETRY_DISABLED=1` still stop everything, wherever it would go.
+- [Feedback](#feedback-only-when-you-press-send) is not usage data and is not moved: it still comes to us, and only when someone presses Send.
+
+### Keep the default off on your builds
+
+`DORKOS_TELEMETRY_DEFAULT=off` keeps every channel off until a person turns it on. Today that is already how every build behaves. Once the builds we publish start sharing by default ([below](#coming-soon-new-defaults-for-the-builds-we-publish)), this variable keeps a server or an image you run as it is today. Only `off` does anything; any other value is ignored, with a warning in the log.
+
+### Traces to your own PostHog
+
+[Traces](/docs/self-hosting/observability) are separate from usage data and never reach us. To send them to your PostHog, point the standard OpenTelemetry variables at it:
+
+```bash
+export OTEL_EXPORTER_OTLP_ENDPOINT=https://eu.i.posthog.com/i
+export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer your-project-key"
+```
+
+DorkOS sends spans only. It sends no OpenTelemetry metrics today, so PostHog's `/i/v1/metrics` address gets nothing from it. Sending AI run summaries to PostHog's AI address (`/i/v0/ai/otel`) is not built yet. `OTEL_SDK_DISABLED=true` turns all tracing off. To send usage events as OpenTelemetry logs, add an OTLP destination (below).
+
+### Add your own destinations
+
+The owner can also add up to five places of their own that receive the same consented usage data, beside dorkos.ai or instead of it. Each place is one of:
+
+- **PostHog**: a PostHog address with no path (`https://eu.i.posthog.com`, or your own) and its project key.
+- **OTLP logs**: an OpenTelemetry endpoint and any headers it needs. Each event is one log record, sent to `<endpoint>/v1/logs`. To send events to PostHog's logs this way, use `https://eu.i.posthog.com/i` as the endpoint and `Authorization: Bearer your-project-key` as a header, so they land at `/i/v1/logs`.
+- **DorkOS format**: another ingest that takes what dorkos.ai takes, at the same paths under the address you give.
+
+How it works today:
+
+- Open Settings, then **Privacy & Data**, and expand **Advanced sharing** at the bottom. It lists your places, each with an on/off switch, **Send test event**, **Rename** and **Remove**, plus **Add destination** and the **Also send to DorkOS** switch. A setting that an environment variable decides shows locked, naming the variable. The same changes are on the server's HTTP API: `GET`, `POST`, `PATCH` and `DELETE` on `/api/telemetry-destinations`, `POST /api/telemetry-destinations/{id}/test-events` to send one test event, and `PUT /api/telemetry-destinations/built-in` to stop or restart sending to dorkos.ai. Only the owner can make these changes, at this computer or over their own encrypted connection. Agents can't see or change any of it, and only the owner can read these changes in the audit log.
+- Once an owner account exists, adding a place, giving one a new address or key, turning one back on, and turning dorkos.ai back on each ask you to confirm it's you. Removing, renaming and turning off happen at once.
+- With no owner account and login off, DorkOS can't tell people apart at this computer. Then any program on this computer that doesn't present itself as an agent can make these changes, the same as for other owner-only settings. Create an owner account to close that gap.
+- Keys and header values are kept in DorkOS's encrypted store. They are never shown again, only whether a key is set and which header names there are.
+- An address must be `http` or `https`, with no login, query or fragment. Cloud metadata addresses are refused. On a shared hub, this machine and private networks are refused too. A plain `http` address on another machine works, with a warning that the data crosses the network unencrypted.
+- DorkOS checks the address as written. A name that later points somewhere else (DNS rebinding) is not caught; only add places you control.
+- `DORKOS_TELEMETRY_SINK`, when set, decides the built-in destination and the dorkos.ai choice does nothing. `none` stops only the built-in destination, so your own places still receive. `DO_NOT_TRACK=1` stops everything, and `OTEL_SDK_DISABLED=true` stops OTLP places.
+- A test sends one event with no usage data in it to that place only, and says whether it arrived and how long it took, never what the place answered. The event does carry this install's anonymous id, like every event. A test works even when the place is turned off. One test per place every 5 seconds.
 
 ## See and change it from the command line
 
@@ -205,7 +267,7 @@ These requests are not telemetry. The kill switches leave them alone, so here is
 dorkos telemetry status                     # show each channel and any env override
 dorkos telemetry enable                      # turn on all channels, crash reports included
 dorkos telemetry disable                     # turn off all channels
-dorkos telemetry enable --channel heartbeat  # turn on just one (install | heartbeat | errors | usage)
+dorkos telemetry enable --channel heartbeat  # turn on just one: install | heartbeat (the daily ping) | errors | usage
 dorkos telemetry disable --channel errors    # turn off just one
 ```
 
@@ -213,7 +275,7 @@ dorkos telemetry disable --channel errors    # turn off just one
 
 ## Preview the exact payload before it sends
 
-Set `DORKOS_TELEMETRY_DEBUG=1` and DorkOS prints the exact JSON payloads for the heartbeat, install, and feature-usage channels to your terminal (stderr) **instead of sending them**. Nothing goes over the network in debug mode, so you can read, word for word, what would leave your machine:
+Set `DORKOS_TELEMETRY_DEBUG=1` and DorkOS prints the exact JSON payloads for the daily ping, install, and feature-usage channels to your terminal (stderr) **instead of sending them**. Nothing goes over the network in debug mode, so you can read, word for word, what would leave your machine:
 
 ```bash
 DORKOS_TELEMETRY_DEBUG=1 dorkos
@@ -256,7 +318,7 @@ We plan to change the default for the builds we publish. This is not in any rele
 | The official Docker image                                                  | Off until you say yes | On, after the same notice in the container log. Sending starts on the next start |
 | Built from source: a git checkout, a fork, or an image built from the code | Off until you say yes | Off until you say yes, as today                                                  |
 
-- The change covers the three anonymous counts and the account link: the heartbeat, install counts, feature-usage events, and linking them to your DorkOS account. Crash reports and AI run summaries stay off until you turn them on.
+- The change covers the three anonymous counts and the account link: the daily ping, install counts, feature-usage events, and linking them to your DorkOS account. Crash reports and AI run summaries stay off until you turn them on.
 - In the EU, the EEA, the UK and Switzerland, the card will ask rather than tell. It will have two equal buttons, and nothing sends until you press one. DorkOS will guess your region from the language and time zone settings on your computer and in your browser, never from your IP address. If it cannot tell, you get the choice too.
 - If this install is linked to a DorkOS account, your counts will be linked to that account while sharing is on, with no second switch. The card will say so. The link uses a random account id, never your name or email. If your settings already have account linking off (the default today), it stays off, and the card shows it unchecked. Unlinking stops new links, but it does not undo an earlier one until a way to forget this install exists.
 - A choice you already made is kept. If you said no, you stay off. An upgrade never changes your answer. If you never answered, you will see the new notice or card first; outside the EU, EEA, UK and Switzerland, sharing then starts.
@@ -265,8 +327,10 @@ We plan to change the default for the builds we publish. This is not in any rele
 
 **If you run DorkOS in Docker or on a server.** A server with no browser open decides its region from its own settings. Most containers report a time zone like `UTC`, which does not name a region, so most Docker installs will wait for a choice: nothing sends until someone presses a button in the app, turns a channel on in the **Privacy & Data** tab, or runs `dorkos telemetry enable --channel <name>` (a bare `dorkos telemetry enable` also turns on crash reports). An image that installs DorkOS from npm counts as npm. A `dorkos start` with no terminal (no TTY), such as a background service or most images built on npm, sends nothing until a later start in a terminal prints the notice, or the card shows in the app. The official Docker image keeps its own rule: the notice in the container log counts. To keep a server or an image you ship quiet, set `DO_NOT_TRACK=1`.
 
+**How DorkOS knows a build is one we publish.** Our release jobs add a small stamp file to what they ship, naming its channel: npm, the desktop apps, or the Docker image. A build made any other way, including `pnpm build`, `npm pack` or a local `docker build`, has no stamp, so it stays off. The new default needs the stamp and the kind of install to agree. A stamp alone, or `DORKOS_DISTRIBUTION` alone, never turns it on. Until the new default is in a release, a stamp does nothing.
+
 Why the change: with everything off by default, only a handful of installs report. We cannot tell how many people use DorkOS each week, or whether they get to a first reply from an agent. Builds from source stay off, because the people who build from source often read the code before they trust it, and forks and test setups would muddy the counts.
 
 ## When this changes
 
-DorkOS moves fast. If what the heartbeat sends ever changes, we update this page and the public [dorkos.ai/telemetry](https://dorkos.ai/telemetry) page before the change ships. No quiet edits.
+DorkOS moves fast. If what the daily ping sends ever changes, we update this page and the public [dorkos.ai/telemetry](https://dorkos.ai/telemetry) page before the change ships. No quiet edits.

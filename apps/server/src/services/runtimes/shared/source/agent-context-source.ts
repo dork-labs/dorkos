@@ -54,8 +54,6 @@ export interface ContextEnvFacts {
   osVersion: string;
   /** `process.version`. */
   node: string;
-  /** `os.hostname()`. */
-  hostname: string;
 }
 
 /** Every fact the shared append reads, behind one interface. */
@@ -98,6 +96,5 @@ export const diskContextSource: AgentContextSource = {
     platform: os.platform(),
     osVersion: os.release(),
     node: process.version,
-    hostname: os.hostname(),
   }),
 };

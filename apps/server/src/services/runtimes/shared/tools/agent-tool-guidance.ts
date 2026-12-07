@@ -2,6 +2,7 @@ import { RELAY_MESSAGE_TOOL_NAMES, RELAY_TRACE_TOOL_NAMES } from '@dorkos/shared
 import {
   BINDING_TOOL_NAMES,
   dorkosToolNameFor,
+  HOME_SKILL_TOOL_NAME,
   MESH_AGENT_TOOL_NAMES,
   RELAY_SETTINGS_TOOL_NAMES,
   TASKS_AGENT_TOOL_NAMES,
@@ -12,6 +13,7 @@ const empty: ReadonlySet<string> = new Set();
 
 /** DorkOS tool names eligible for prompt guidance, subject to the current turn's actual tool list. */
 export const AGENT_PROMPT_TOOL_NAMES = [
+  HOME_SKILL_TOOL_NAME,
   ...RELAY_TRACE_TOOL_NAMES,
   ...RELAY_MESSAGE_TOOL_NAMES,
   ...RELAY_SETTINGS_TOOL_NAMES,
@@ -107,7 +109,14 @@ export function renderAgentToolGuidance(
       .filter(([name]) => listed.has(name))
       .map(([name, action]) => `${action} with ${dorkosToolNameFor(runtime, name)}.`);
   }
+  const homeSkillGuidance =
+    runtime === 'codex' && listed.has(HOME_SKILL_TOOL_NAME)
+      ? 'For approved skills installed in your Home, list and read them with ' +
+        dorkosToolNameFor(runtime, HOME_SKILL_TOOL_NAME) +
+        '. If a skill names a package resource, use the selector beside that reference.'
+      : '';
   return [
+    homeSkillGuidance,
     renderGroup('delivery_diagnostics', runtime, diagnostics),
     renderGroup('relay_messaging', runtime, messaging),
     renderGroup('chat_connections', runtime, actions(settingsGuidance)),

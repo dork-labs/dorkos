@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "DorkOS API",
-    "version": "0.144.1",
+    "version": "0.146.0",
     "description": "The DorkOS server's HTTP and SSE API: sessions, agents, rooms, connections and the rest of the app, served on this computer. From this computer, an operation that takes the sign-in cookie or a personal API key needs neither while \"Ask for a password on this computer too\" is off, which is how DorkOS installs (`dorkos auth enable` turns it on). A request from another device always needs one. A call that another computer relays here is refused, and on a hub the owner signs in with their DorkOS account."
   },
   "servers": [
@@ -208,6 +208,8 @@
           "unknown_capability",
           "conflict",
           "session_locked",
+          "session_start_pending",
+          "session_start_changed",
           "app_version_changed",
           "needs_approval",
           "precondition_failed",
@@ -234,6 +236,8 @@
           "connection_not_ready",
           "room_session_moved",
           "desk_not_own",
+          "marketplace_needs_relay",
+          "marketplace_not_started",
           "package_command_unavailable",
           "protected_folder",
           "queued_message_not_found",
@@ -12972,6 +12976,7 @@
           "restart_continued",
           "restart_waited_on_you",
           "restart_chain_cap",
+          "extension_stop_pending",
           null
         ]
       },
@@ -18935,6 +18940,261 @@
               }
             }
           }
+        ]
+      },
+      "TelemetrySinkView": {
+        "type": "object",
+        "properties": {
+          "builtIn": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string",
+                "enum": [
+                  "dorkos",
+                  "posthog",
+                  "none"
+                ],
+                "description": "The built-in destination: dorkos.ai, the PostHog in the environment, or none."
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "env",
+                  "config"
+                ]
+              },
+              "envVar": {
+                "type": "string",
+                "enum": [
+                  "DORKOS_TELEMETRY_SINK"
+                ]
+              }
+            },
+            "required": [
+              "value",
+              "source"
+            ]
+          },
+          "defaultOverride": {
+            "type": "boolean",
+            "description": "True when DORKOS_TELEMETRY_DEFAULT=off keeps the per-build default off."
+          },
+          "killSwitch": {
+            "type": "boolean",
+            "description": "True when DO_NOT_TRACK or DORKOS_TELEMETRY_DISABLED stops everything."
+          },
+          "envPosthog": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "host": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "keySet": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "host",
+              "keySet"
+            ],
+            "description": "The PostHog the environment names, when the sink is posthog."
+          },
+          "destinations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TelemetryDestinationView"
+            }
+          }
+        },
+        "required": [
+          "builtIn",
+          "defaultOverride",
+          "killSwitch",
+          "envPosthog",
+          "destinations"
+        ]
+      },
+      "TelemetryDestinationView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "dorkos",
+              "posthog",
+              "otlp"
+            ]
+          },
+          "address": {
+            "type": "string",
+            "description": "Where it sends: its url, host or endpoint."
+          },
+          "keySet": {
+            "type": "boolean",
+            "description": "Whether its project key is in the credential store now."
+          },
+          "headerNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of its headers; values are never sent back."
+          },
+          "unencrypted": {
+            "type": "boolean",
+            "description": "True for a plain http address on another computer."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "enabled",
+          "format",
+          "address",
+          "unencrypted"
+        ]
+      },
+      "TelemetryDestinationAddInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "A name to tell it apart in Settings."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether it receives data. Default on."
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "dorkos",
+              "posthog",
+              "otlp"
+            ],
+            "description": "dorkos (a DorkOS-format ingest), posthog or otlp (OTLP/HTTP logs)."
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "description": "dorkos format: the base address of a DorkOS-format ingest."
+          },
+          "host": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "description": "posthog format: the PostHog address, with no path."
+          },
+          "projectKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "pattern": "^[^\\r\\n]*$",
+            "description": "posthog format: the project key. Never sent back."
+          },
+          "endpoint": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "description": "otlp format: the OTLP/HTTP base address; logs go to `<endpoint>/v1/logs`."
+          },
+          "headers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "pattern": "^[A-Za-z0-9!#$%&'*+.^_`|~-]+$",
+                  "description": "The header name, sent as written."
+                },
+                "value": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096,
+                  "pattern": "^[^\\r\\n]*$",
+                  "description": "The header value. Never sent back."
+                }
+              },
+              "required": [
+                "name",
+                "value"
+              ]
+            },
+            "maxItems": 10,
+            "description": "otlp format: headers sent with each request, such as a key."
+          }
+        },
+        "required": [
+          "format"
+        ]
+      },
+      "TelemetryDestinationTestResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "integer",
+            "description": "The HTTP status, if any."
+          },
+          "latencyMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "http-status",
+              "redirect",
+              "timeout",
+              "network",
+              "address",
+              "secret"
+            ],
+            "description": "Why it failed."
+          }
+        },
+        "required": [
+          "ok",
+          "latencyMs"
+        ]
+      },
+      "TelemetryBuiltInInput": {
+        "type": "object",
+        "properties": {
+          "alsoSendToDorkos": {
+            "type": "boolean",
+            "description": "Whether consented usage data also goes to dorkos.ai."
+          }
+        },
+        "required": [
+          "alsoSendToDorkos"
         ]
       },
       "ConnectorGrantExclusionChange": {
@@ -25454,11 +25714,43 @@
               },
               "linkAnalyticsToAccount": {
                 "type": "boolean",
-                "description": "Whether linking this install to a DorkOS account also merges its anonymous usage history onto the account person (Tier 2, opt-in, default false; set in the account-link flow)"
+                "description": "The stored answer on joining this install to its DorkOS account: true, false (an explicit no), or absent (nothing stored; a no while the per-build default is off)"
               },
               "aiMetadata": {
                 "type": "boolean",
                 "description": "Whether the AI-run metadata bridge is on (Tier 2, opt-in, default false): per-turn model/token/timing/cost, never content"
+              },
+              "channelDefault": {
+                "type": "string",
+                "enum": [
+                  "off",
+                  "choice",
+                  "inform"
+                ],
+                "description": "This build's per-build sharing default (ADR 261122-133041): `off` (always, while the switch is off) shows today's card; `inform` and `choice` pick the first-run card's variant"
+              },
+              "channelNotice": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "string"
+                  },
+                  "informed": {
+                    "type": "boolean"
+                  },
+                  "cardShown": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "version",
+                  "informed",
+                  "cardShown"
+                ],
+                "description": "The server-written record that the per-build notice or card was shown, or null"
               }
             },
             "required": [
@@ -44413,6 +44705,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "`session_start_pending`: this person’s original mini-app run has no readable chat yet. The response includes its runId, startState and optional startTitle.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "operationId": "sessions.get",
@@ -52425,6 +52727,10 @@
                     "confirmationToken": {
                       "type": "string"
                     },
+                    "approvalId": {
+                      "type": "string",
+                      "description": "The waiting card, which the agent may withdraw once it no longer needs it."
+                    },
                     "preview": {
                       "type": "object",
                       "properties": {
@@ -52902,6 +53208,7 @@
                   "required": [
                     "status",
                     "confirmationToken",
+                    "approvalId",
                     "preview",
                     "message"
                   ]
@@ -53614,6 +53921,9 @@
                           },
                           "note": {
                             "type": "string"
+                          },
+                          "needsDorkosVersion": {
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -54030,6 +54340,9 @@
                             ]
                           },
                           "note": {
+                            "type": "string"
+                          },
+                          "needsDorkosVersion": {
                             "type": "string"
                           },
                           "installPath": {
@@ -54692,6 +55005,10 @@
                     "confirmationToken": {
                       "type": "string"
                     },
+                    "approvalId": {
+                      "type": "string",
+                      "description": "The waiting card, which the agent may withdraw once it no longer needs it."
+                    },
                     "updates": {
                       "type": "array",
                       "items": {}
@@ -54703,6 +55020,7 @@
                   "required": [
                     "status",
                     "confirmationToken",
+                    "approvalId",
                     "updates",
                     "message"
                   ]
@@ -54910,6 +55228,9 @@
                             ]
                           },
                           "note": {
+                            "type": "string"
+                          },
+                          "needsDorkosVersion": {
                             "type": "string"
                           },
                           "installPath": {
@@ -57001,6 +57322,10 @@
                         "expiresAt": {
                           "type": "string",
                           "description": "ISO timestamp after which the code is dead."
+                        },
+                        "deviceName": {
+                          "type": "string",
+                          "description": "The name the account will call this computer once the code is approved."
                         }
                       },
                       "required": [
@@ -57013,6 +57338,10 @@
                     "approvedCode": {
                       "type": "string",
                       "description": "The code whose approval made this link. Present only while linked by it, never after a relink that did not replace the link."
+                    },
+                    "suggestedDeviceName": {
+                      "type": "string",
+                      "description": "The name a link started now with no name would send. Present only while `idle` or `expired`, and only to the owner of this DorkOS."
                     }
                   },
                   "required": [
@@ -57149,6 +57478,10 @@
                         "expiresAt": {
                           "type": "string",
                           "description": "ISO timestamp after which the code is dead."
+                        },
+                        "deviceName": {
+                          "type": "string",
+                          "description": "The name the account will call this computer once the code is approved."
                         }
                       },
                       "required": [
@@ -57161,6 +57494,10 @@
                     "approvedCode": {
                       "type": "string",
                       "description": "The code whose approval made this link. Present only while linked by it, never after a relink that did not replace the link."
+                    },
+                    "suggestedDeviceName": {
+                      "type": "string",
+                      "description": "The name a link started now with no name would send. Present only while `idle` or `expired`, and only to the owner of this DorkOS."
                     }
                   },
                   "required": [
@@ -94492,6 +94829,925 @@
         "x-stability": "preview"
       }
     },
+    "/api/telemetry-destinations": {
+      "get": {
+        "operationId": "telemetry.list_destinations",
+        "x-stability": "preview",
+        "tags": [
+          "Telemetry"
+        ],
+        "summary": "See where usage data goes",
+        "description": "**Preview.** This operation may change in any release.\n\nWhere consented usage data goes on this server: the built-in destination and what sets it, the kill switch, the default override and the owner’s own destinations. Never a key or a header value. Only a person.",
+        "responses": {
+          "200": {
+            "description": "See where usage data goes result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelemetrySinkView"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "telemetry.add_destination",
+        "x-stability": "preview",
+        "tags": [
+          "Telemetry"
+        ],
+        "summary": "Add a place usage data goes",
+        "description": "**Preview.** This operation may change in any release.\n\nAdd a DorkOS-format ingest, a PostHog project or an OTLP logs endpoint that receives consented usage data, with any key it needs. Held until the owner confirms it’s them, at this computer. Keys never come back out.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TelemetryDestinationAddInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Add a place usage data goes result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelemetryDestinationView"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the held action is for this request only.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpRequired"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/telemetry-destinations/{id}": {
+      "patch": {
+        "operationId": "telemetry.update_destination",
+        "x-stability": "preview",
+        "tags": [
+          "Telemetry"
+        ],
+        "summary": "Change a place usage data goes",
+        "description": "**Preview.** This operation may change in any release.\n\nRename a destination, turn it on or off, or change its address or keys. A change that sends more or somewhere new is held until the owner confirms it’s them; renaming and turning off run at once. Its format stays.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^td_[a-z0-9]{8,32}$",
+              "description": "Its id."
+            },
+            "required": true,
+            "description": "Its id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "url": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2048,
+                    "description": "A new address (dorkos format)."
+                  },
+                  "host": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2048,
+                    "description": "A new address (posthog format)."
+                  },
+                  "endpoint": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2048,
+                    "description": "A new address (otlp format)."
+                  },
+                  "projectKey": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096,
+                    "pattern": "^[^\\r\\n]*$",
+                    "description": "A new project key (posthog format). Never sent back."
+                  },
+                  "headers": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "pattern": "^[A-Za-z0-9!#$%&'*+.^_`|~-]+$",
+                          "description": "The header name, sent as written."
+                        },
+                        "value": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 4096,
+                          "pattern": "^[^\\r\\n]*$",
+                          "description": "The header value. Never sent back."
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "value"
+                      ]
+                    },
+                    "maxItems": 10,
+                    "description": "All its headers, replacing the old ones (otlp format)."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Change a place usage data goes result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelemetryDestinationView"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the held action is for this request only.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpRequired"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "telemetry.remove_destination",
+        "x-stability": "preview",
+        "tags": [
+          "Telemetry"
+        ],
+        "summary": "Remove a place usage data goes",
+        "description": "**Preview.** This operation may change in any release.\n\nRemove a destination and delete every key saved for it. Nothing more is sent there.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^td_[a-z0-9]{8,32}$",
+              "description": "Its id."
+            },
+            "required": true,
+            "description": "Its id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Remove a place usage data goes result"
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/telemetry-destinations/{id}/test-events": {
+      "post": {
+        "operationId": "telemetry.test_destination",
+        "x-stability": "preview",
+        "tags": [
+          "Telemetry"
+        ],
+        "summary": "Test a place usage data goes",
+        "description": "**Preview.** This operation may change in any release.\n\nSend one test event, with no data in it, to one saved destination and say whether it arrived: the status and the time it took, never what the destination answered. Refused while telemetry is turned off on this computer; one test per destination every 5 seconds.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^td_[a-z0-9]{8,32}$",
+              "description": "Its id."
+            },
+            "required": true,
+            "description": "Its id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Test a place usage data goes result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelemetryDestinationTestResult"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/telemetry-destinations/built-in": {
+      "put": {
+        "operationId": "telemetry.set_built_in_destination",
+        "x-stability": "preview",
+        "tags": [
+          "Telemetry"
+        ],
+        "summary": "Choose whether usage data also goes to dorkos.ai",
+        "description": "**Preview.** This operation may change in any release.\n\nWhether consented usage data also goes to dorkos.ai beside the owner’s own destinations. Turning it back on is held until the owner confirms it’s them. Refused while DORKOS_TELEMETRY_SINK on this computer decides it.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TelemetryBuiltInInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Choose whether usage data also goes to dorkos.ai result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelemetrySinkView"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the held action is for this request only.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpRequired"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/programs": {
       "post": {
         "operationId": "program.create",
@@ -121962,7 +123218,7 @@
           "Runs"
         ],
         "summary": "List a chat’s runs",
-        "description": "**Preview.** This operation may change in any release.\n\nA chat’s runs, from its run record: the live run, the runs waiting behind it with their place and why they wait, and, while nothing is live, the run that ended last, with how it ended and the line a person sees (`restart_stopped`: DorkOS restarted during that reply and nothing continues it). Oldest first; page with `limit` and the returned `nextCursor`. Statuses only, never what was said.",
+        "description": "**Preview.** This operation may change in any release.\n\nA chat’s runs, from its run record: the live run, the runs waiting behind it with their place and why they wait, and, while nothing is live, the run that ended last, with how it ended and the line a person sees (`restart_stopped`: DorkOS restarted during that reply and nothing continues it). An earlier Stop may still await confirmation. Oldest first; page with `limit` and the returned `nextCursor`. Statuses only, never what was said.",
         "parameters": [
           {
             "schema": {
@@ -124501,7 +125757,7 @@
           "Sessions"
         ],
         "summary": "Stop a chat",
-        "description": "**Preview.** This operation may change in any release.\n\nStop the chat’s running turn and take every message waiting on it off its queue. The messages come back in `cancelledQueued`, head first, so nothing typed is lost. The receipt says how the stop ended; `not-running` means nothing was running.",
+        "description": "**Preview.** This operation may change in any release.\n\nStop the chat’s running turn and take every message waiting on it off its queue. The messages come back in `cancelledQueued`, head first, so nothing typed is lost. With `expectedRunId`, stop only that extension start and leave the queue intact.",
         "parameters": [
           {
             "schema": {
@@ -124514,6 +125770,22 @@
             "in": "path"
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedRunId": {
+                    "type": "string",
+                    "format": "ulid",
+                    "description": "Stop only this original extension start."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Stop a chat result",
@@ -124530,6 +125802,13 @@
                       "items": {
                         "$ref": "#/components/schemas/QueuedMessage"
                       }
+                    },
+                    "pendingConfirmation": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ],
+                      "description": "The Stop is saved and still needs confirmation. The compatibility receipt names no adapter."
                     }
                   },
                   "required": [
@@ -124591,7 +125870,7 @@
             }
           },
           "409": {
-            "description": "The capability refused because of the state it met, such as `conflict`",
+            "description": "`session_start_changed`: the selected original is no longer available to stop",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -127068,7 +128347,22 @@
           "Cloud"
         ],
         "summary": "Link this computer to a DorkOS account",
-        "description": "**Preview.** This operation may change in any release.\n\nAsks the DorkOS account service for a device code and starts waiting for the owner to approve it; poll `GET /api/cloud/account-link` for the outcome. Only the owner, in the DorkOS app at this computer, after confirming it’s them. A hub is linked by DorkOS Cloud.",
+        "description": "**Preview.** This operation may change in any release.\n\nAsks the DorkOS account service for a device code and starts waiting for the owner to approve it; poll `GET /api/cloud/account-link` for the outcome. The account calls this computer by `deviceName`, never by its host name. Only the owner, in the DorkOS app at this computer, after confirming it’s them. A hub is linked by DorkOS Cloud.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "deviceName": {
+                    "type": "string",
+                    "description": "What the account calls this computer. Tidied and cut to 64 characters; a blank name is refused. With none, the name it was last linked under, unless that is its host name, else a name for its kind of computer (`Mac 4F2`). The host name is never sent."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Link this computer to a DorkOS account result",
@@ -127092,6 +128386,10 @@
                     "expiresAt": {
                       "type": "string",
                       "description": "ISO timestamp after which the code is dead."
+                    },
+                    "deviceName": {
+                      "type": "string",
+                      "description": "The name the account will call this computer once the code is approved."
                     }
                   },
                   "required": [

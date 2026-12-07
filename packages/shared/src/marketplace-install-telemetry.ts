@@ -25,7 +25,14 @@ import { z } from 'zod';
  * replaces a longer one with a placeholder rather than have the event refused.
  */
 export const MAX_INSTALL_NAME_LEN = 64;
-const MAX_ERROR_CODE_LEN = 64;
+
+/**
+ * What an install event's `errorCode` may be: an error class name, a letter
+ * then up to 63 letters, digits or underscores. The sender sends
+ * `UnknownError` for anything else, so an error message never leaves.
+ */
+export const INSTALL_ERROR_CODE_PATTERN = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+
 const MAX_VERSION_LEN = 32;
 
 /**
@@ -77,14 +84,14 @@ export type InstallTelemetrySourceType = (typeof INSTALL_TELEMETRY_SOURCE_TYPES)
 
 /**
  * The package types an install event may carry: the same five as
- * `PackageTypeSchema` in `@dorkos/marketplace`, in the same order. They are
- * listed here rather than imported because `@dorkos/marketplace` depends on this
- * package (through `@dorkos/extension-api`), so importing it back would make a
- * cycle. Two guards keep the copies equal: the server's reporter assigns a
- * marketplace `PackageType` to this type, so a new marketplace type fails to
- * compile until it is added here, and the reporter's test compares the two
- * lists. Before DOR-4988 this list lacked `shape`, so every shape install was
- * refused.
+ * `PackageTypeSchema` in `@dorkos/marketplace`, in the same order, then
+ * `unknown` for an install that failed before its type was known (DOR-5052;
+ * before that such an install reported `plugin`). The five are listed here
+ * rather than imported because `@dorkos/marketplace` depends on this package
+ * (through `@dorkos/extension-api`), so importing it back would make a cycle.
+ * The server's reporter assigns a marketplace `PackageType` to this type, so a
+ * new marketplace type fails to compile until it is added here. Before
+ * DOR-4988 this list lacked `shape`, so every shape install was refused.
  */
 export const INSTALL_TELEMETRY_PACKAGE_TYPES = [
   'agent',
@@ -92,6 +99,7 @@ export const INSTALL_TELEMETRY_PACKAGE_TYPES = [
   'skill-pack',
   'adapter',
   'shape',
+  'unknown',
 ] as const;
 
 /** One of {@link INSTALL_TELEMETRY_PACKAGE_TYPES}. */
@@ -99,16 +107,18 @@ export type InstallTelemetryPackageType = (typeof INSTALL_TELEMETRY_PACKAGE_TYPE
 
 /**
  * One install telemetry event as it travels on the wire. `installId` is the
- * anonymous per-machine id, never a user id.
+ * anonymous per-machine id, never a user id. Strict: a field not listed here is
+ * refused, not dropped quietly (DOR-5001), and the server's reporter parses its
+ * payload against this schema before it sends.
  */
-export const InstallTelemetryEventSchema = z.object({
+export const InstallTelemetryEventSchema = z.strictObject({
   packageName: z.string().min(1).max(MAX_INSTALL_NAME_LEN),
   marketplace: z.string().min(1).max(MAX_INSTALL_NAME_LEN),
   type: z.enum(INSTALL_TELEMETRY_PACKAGE_TYPES),
   outcome: z.enum(['success', 'failure', 'cancelled']),
   durationMs: z.number().int().min(0).max(MAX_INSTALL_DURATION_MS),
-  errorCode: z.string().max(MAX_ERROR_CODE_LEN).optional(),
-  installId: z.string().uuid(),
+  errorCode: z.string().regex(INSTALL_ERROR_CODE_PATTERN).max(64).optional(),
+  installId: z.string().uuid().max(64),
   dorkosVersion: z.string().min(1).max(MAX_VERSION_LEN),
   sourceType: z.enum(INSTALL_TELEMETRY_SOURCE_TYPES),
 });

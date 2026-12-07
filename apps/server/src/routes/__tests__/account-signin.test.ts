@@ -31,7 +31,7 @@ vi.mock('../../services/core/auth/install-owner.js', () => ({
 vi.mock('../../services/core/config-manager.js', () => ({
   configManager: { get: () => ({ enabled: false }) },
 }));
-vi.mock('../../services/observability/index.js', () => ({ noteSigninRepaired: vi.fn() }));
+vi.mock('../../services/telemetry/index.js', () => ({ noteSigninRepaired: vi.fn() }));
 
 const ACCOUNT = '11111111-1111-4111-8111-111111111111';
 const ORG = '33333333-3333-4333-8333-333333333333';

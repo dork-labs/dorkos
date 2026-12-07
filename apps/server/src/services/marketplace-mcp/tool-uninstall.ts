@@ -22,13 +22,14 @@ import { z } from 'zod';
 import { PACKAGE_TEXT_MAX_BYTES, readTextFileWithin } from '@dorkos/shared/bounded-read';
 import { PackageNameSchema } from '@dorkos/marketplace';
 
-import { PackageNotInstalledError } from '../marketplace/flows/uninstall/support.js';
 import { type UninstallResult } from '../marketplace/flows/uninstall/support.js';
 import { BoundaryError, validateBoundary } from '../../lib/boundary.js';
 import { locateInstallRoot } from '../marketplace/lib/locate-install.js';
 
 import type { MarketplaceMcpDeps } from './marketplace-mcp-tools.js';
 import type { MarketplaceConfirmationContext } from './confirmation-provider.js';
+import { WITHDRAW_PENDING_HINT } from './confirmation-provider.js';
+import { toolErrorText, toolProblem } from './tool-errors.js';
 
 /**
  * Zod input schema for `marketplace_uninstall`. Exported as a property bag
@@ -86,7 +87,7 @@ function jsonContent(data: unknown, isError = false) {
 function errorContent(err: unknown, code: string, extras: Record<string, unknown> = {}) {
   return jsonContent(
     {
-      error: err instanceof Error ? err.message : String(err),
+      error: toolErrorText(err),
       code,
       ...extras,
     },
@@ -114,7 +115,7 @@ export function createUninstallHandler(deps: MarketplaceMcpDeps) {
     //    is called directly. `projectPath` has no other check on this path at
     //    all: the HTTP route confines it and, until now, the tool did not.
     if (!PackageNameSchema.safeParse(args.name).success) {
-      return errorContent(new Error(`Invalid package name: ${args.name}`), 'INVALID_NAME');
+      return errorContent(`Invalid package name: ${args.name}`, 'INVALID_NAME');
     }
     //    Confining `projectPath` returns its canonical path, which is what the
     //    uninstall flow receives, as with the HTTP route's `confineProjectPath`.
@@ -129,7 +130,7 @@ export function createUninstallHandler(deps: MarketplaceMcpDeps) {
       } catch (err) {
         if (err instanceof BoundaryError) {
           return errorContent(
-            new Error('Access denied: projectPath outside directory boundary'),
+            'That project is outside the folders DorkOS may use.',
             'OUTSIDE_BOUNDARY'
           );
         }
@@ -155,6 +156,7 @@ export function createUninstallHandler(deps: MarketplaceMcpDeps) {
       ...(installedType === 'agent' && { packageType: 'agent' }),
       ...(args.projectPath !== undefined && { projectPath: args.projectPath }),
       ...(context?.requestedBy ? { requestedBy: context.requestedBy } : {}),
+      ...(context?.requestedByPath ? { requestedByPath: context.requestedByPath } : {}),
     };
     // `uninstall` is a destructive capability, so the tier gate in front of this
     // handler may already have spent an approval a person granted for these exact
@@ -170,9 +172,10 @@ export function createUninstallHandler(deps: MarketplaceMcpDeps) {
       return jsonContent({
         status: 'requires_confirmation',
         confirmationToken: confirmation.token,
+        approvalId: confirmation.approvalId,
         // A `reason` means this card replaced an approval that no longer covered
         // the uninstall; see the same branch in `tool-install.ts`.
-        message: `${confirmation.reason ? `${confirmation.reason} ` : ''}User must confirm uninstall before proceeding. Re-call this tool with the confirmationToken once the user has approved.`,
+        message: `${confirmation.reason ? `${confirmation.reason} ` : ''}User must confirm uninstall before proceeding. Re-call this tool with the confirmationToken once the user has approved. ${WITHDRAW_PENDING_HINT}`,
       });
     }
     if (confirmation.status === 'declined') {
@@ -191,10 +194,11 @@ export function createUninstallHandler(deps: MarketplaceMcpDeps) {
         projectPath,
       });
     } catch (err) {
-      if (err instanceof PackageNotInstalledError) {
-        return errorContent(err, 'NOT_INSTALLED');
-      }
-      return errorContent(err, 'UNINSTALL_FAILED');
+      const problem = toolProblem(err);
+      return errorContent(
+        problem,
+        problem.code === 'not_found' ? 'NOT_INSTALLED' : 'UNINSTALL_FAILED'
+      );
     }
 
     // 3. Clean up after the package, exactly as the HTTP uninstall route does:

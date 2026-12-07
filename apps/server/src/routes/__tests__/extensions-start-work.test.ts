@@ -36,7 +36,16 @@ import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { StartTurnInput } from '@dorkos/shared/turn-port';
-import { createRunRecord, type RunRecord } from '../../services/runs/index.js';
+import {
+  createRunRecord,
+  type RunRecord,
+  type RunRecordOptions,
+} from '../../services/runs/index.js';
+import {
+  extensionComputer,
+  extensionHome,
+} from '../../services/runs/__tests__/extension-start-computer.fixture.js';
+import { RunAnnouncer } from '../../services/runs/run-view.js';
 import type { ProjectInfo } from '@dorkos/extension-api/server';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
@@ -77,10 +86,9 @@ let statusOf: Record<string, string>;
 /** The folder whose agent is paused, when one is (what the pause service would say). */
 let pausedFolder: string | undefined;
 
-beforeEach(() => {
-  db = createTestDb();
-  pausedFolder = undefined;
+function usePort(opts: Pick<RunRecordOptions, 'computer' | 'extensionStarts'> = {}) {
   record = createRunRecord(db, {
+    ...opts,
     epoch: '01BOOTEPOCHROUTESTART00000',
     admission: {
       admission: {
@@ -95,6 +103,12 @@ beforeEach(() => {
     launches.push(input);
     return start(input, opts);
   });
+}
+
+beforeEach(() => {
+  db = createTestDb();
+  pausedFolder = undefined;
+  usePort();
   state.authEnabled = false;
   signedInUser = undefined;
   statusOf = { hello: 'compiled', off: 'disabled' };
@@ -152,6 +166,61 @@ afterEach(() => {
 });
 
 describe('POST /api/extensions/:id/start-work', () => {
+  it('reserves only a verified local start in the queued run transaction', async () => {
+    const desk = createTestDb();
+    onTestFinished(() => {
+      desk.$client.close();
+    });
+    usePort({ computer: () => local.face, extensionStarts: () => source });
+    const { source, destination, computers, place } = extensionHome(db, desk, record);
+    const local = extensionComputer(desk, destination, place);
+    const linked = computers.createLinked({
+      name: 'Another desk',
+      kind: 'added',
+      made: 'linked',
+      channelComputerId: 'sample-channel',
+      cloudComputerId: null,
+      linkedBy: null,
+    });
+    const post = () => request(server).post('/api/extensions/hello/start-work').send(BODY);
+    for (const here of [
+      undefined,
+      { ...place, spaceId: linked.id },
+      { ...place, computerId: linked.id },
+      { ...place, computerId: place.spaceId },
+    ]) {
+      local.setPlace(here);
+      expect((await post()).status).toBe(500);
+      const id = launches.at(-1)!.sessionId;
+      expect(store.get(id)).toBeNull();
+      expect(record.port.list(id)).toEqual([]);
+    }
+    expect(db.$client.prepare('SELECT COUNT(*) FROM extension_start_intents').pluck().get()).toBe(
+      0
+    );
+    expect(db.$client.prepare('SELECT COUNT(*) FROM turn_effects').pluck().get()).toBe(0);
+    local.setPlace(place);
+    const res = await post();
+    expect(res.status).toBe(200);
+    const sessionId = res.body.sessionId;
+    const run = record.port.list(sessionId)[0]!;
+    expect(source.get(run.id)).toMatchObject({
+      ...place,
+      sessionId,
+      runId: run.id,
+      attempt: 1,
+      state: 'reserved',
+      extensionId: 'hello',
+    });
+    expect(store.get(sessionId)?.extensionId).toBe('hello');
+    expect(record.effects.openStartOf(run.id)).toBeDefined();
+    expect(local.dispatched).toEqual([]);
+    await record.worker.runOnce();
+    expect(source.get(run.id)?.state).toBe('consumed');
+    expect(destination.outcome(source.get(run.id)!)).toBe('consumed');
+    expect(local.dispatched).toEqual([sessionId]);
+  });
+
   it('starts one chat for a person and answers its id', async () => {
     const announced = vi.fn((start: { sessionId: string }) => {
       const [run] = record.port.list(start.sessionId);
@@ -183,25 +252,54 @@ describe('POST /api/extensions/:id/start-work', () => {
     });
   });
 
-  it('reuses a keyed extension start without a second starter announcement', async () => {
+  it('records the queued run with its starter once, even after a keyed retry', async () => {
     const res = await request(server).post('/api/extensions/hello/start-work').send(BODY);
     expect(res.status).toBe(200);
     const sessionId = crypto.randomUUID();
     const starter = { ...store.get(res.body.sessionId)!, sessionId, kind: 'extension' } as const;
     const sourceRef = `start-work:${sessionId}`;
     const input = { ...launches[0]!, sessionId, sourceRef, startKey: sourceRef };
+    let recorded = 0;
     const announced = vi.fn();
     onTestFinished(onSessionStartRecorded(announced));
     const enqueue = () =>
       store.enqueueExtension(
         starter,
-        (recordExtensionStarter) => record.port.start(input, { recordExtensionStarter }).runId
+        (save) =>
+          record.port.start(input, {
+            recordExtensionStarter(id, runId, attempt) {
+              recorded++;
+              expect(db.$client.inTransaction).toBe(true);
+              expect(record.store.get(runId)).toMatchObject({
+                sessionId: id,
+                attempt,
+                status: 'queued',
+              });
+              save(id);
+            },
+          }).runId
       );
 
     const runId = enqueue();
     expect(enqueue()).toBe(runId);
+    expect(recorded).toBe(1);
     expect(record.port.list(sessionId)).toHaveLength(1);
     expect(announced).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not announce a run when writing its starter fails', async () => {
+    db.$client.exec(`
+      CREATE TEMP TRIGGER refuse_starter BEFORE INSERT ON session_started_by
+      BEGIN SELECT RAISE(ABORT, 'Fixture starter failure'); END
+    `);
+    const changed = vi.spyOn(RunAnnouncer.prototype, 'changed');
+    onTestFinished(() => changed.mockRestore());
+    const res = await request(server).post('/api/extensions/hello/start-work').send(BODY);
+    expect(res.status).toBe(500);
+    const { sessionId } = launches[0]!;
+    expect(record.port.list(sessionId)).toEqual([]);
+    expect(store.get(sessionId)).toBeNull();
+    expect(changed).not.toHaveBeenCalled();
   });
 
   it.each(['insert', 'commit'])('keeps no work if the outbox %s fails', async (phase) => {

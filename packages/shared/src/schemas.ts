@@ -748,23 +748,9 @@ export const SessionSchema = z
      * fallback for a room this reader cannot see.
      */
     originRoomId: z.string().optional(),
-    /**
-     * Which Claude Code account this session belongs to — the absolute Claude
-     * config directory its transcript lives under (`~/.claude`, `~/.claude2`,
-     * …). Derived from disk on every read and never stored: a session's
-     * transcript exists under exactly one account, and that is also the only
-     * account that can resume it (spec `claude-code-accounts` D3). ABSENT means
-     * the account is unknown — the unmarked default — so runtimes with no
-     * account concept (codex, opencode) need no changes and neither does a
-     * single-account machine's history. Best-effort, never a security boundary;
-     * a client turns it into a human label by matching it against the
-     * registered accounts in `GET /api/config`.
-     */
+    /** Best-effort account location, such as the Claude Code transcript's config directory. */
     account: z.string().optional(),
-    /**
-     * The account registry id (`runtimes.claudeCode.accounts[].id`) matching
-     * {@link Session.account}. ABSENT for an unregistered or unknown account.
-     */
+    /** Registered account or named profile ID, when known. */
     accountId: z.string().optional(),
     /**
      * The session's live status in this server process: its lifecycle and any
@@ -1376,6 +1362,22 @@ export const QueuedMessageSchema = z
 /** One message waiting on a session's queue. See {@link QueuedMessageSchema}. */
 export type QueuedMessage = z.infer<typeof QueuedMessageSchema>;
 
+/** A composer Stop, with the words it took off the queue. */
+export const InterruptSessionResponseSchema = z.object({
+  receipt: InterruptReceiptSchema,
+  cancelledQueued: z.array(QueuedMessageSchema),
+  /** The source kept the request and has no answer from the computer yet. */
+  pendingConfirmation: z
+    .literal(true)
+    .optional()
+    .describe(
+      'The Stop is saved and still needs confirmation. The compatibility receipt names no adapter.'
+    ),
+});
+
+/** The composer Stop response. */
+export type InterruptSessionResponse = z.infer<typeof InterruptSessionResponseSchema>;
+
 /** Opaque identity for the current installed command in one workspace. */
 export const PackageCommandReferenceSchema = z.string().regex(/^[a-f0-9]{64}$/u);
 
@@ -1455,16 +1457,12 @@ export const SendMessageRequestSchema = z
      */
     runtime: z.string().optional(),
     /**
-     * Which Claude Code account this session should run and BILL on — a
-     * registry id (`runtimes.claudeCode.accounts[].id`), never a path.
+     * A Claude Code account registry ID can select the account for the first
+     * launch. When no registered account is selected, the existing account
+     * ladder applies (ADR 260821-205323).
      *
-     * A launch hint, on the same lifecycle as `runtime` above: honored only on
-     * the message that CREATES the session, and only for the claude-code
-     * runtime. A later send, another runtime, or an id that is not registered is
-     * ignored with a logged warning — after launch the account is a fact on disk
-     * (ADR 260801-204127) and nothing can move it. Absent means "resolve the
-     * ladder": the agent's own account, else the server default, else the
-     * environment (ADR 260821-205323).
+     * A person's explicit `doe:<id>` picks a named DorkOS profile. A subsequent
+     * message can omit the hint or name the same profile.
      */
     account: z.string().min(1).optional(),
     /**
@@ -5492,12 +5490,24 @@ export const ServerConfigSchema = z
         }),
         linkAnalyticsToAccount: z.boolean().optional().openapi({
           description:
-            'Whether linking this install to a DorkOS account also merges its anonymous usage history onto the account person (Tier 2, opt-in, default false; set in the account-link flow)',
+            'The stored answer on joining this install to its DorkOS account: true, false (an explicit no), or absent (nothing stored; a no while the per-build default is off)',
         }),
         aiMetadata: z.boolean().optional().openapi({
           description:
             'Whether the AI-run metadata bridge is on (Tier 2, opt-in, default false): per-turn model/token/timing/cost, never content',
         }),
+        channelDefault: z.enum(['off', 'choice', 'inform']).optional().openapi({
+          description:
+            "This build's per-build sharing default (ADR 261122-133041): `off` (always, while the switch is off) shows today's card; `inform` and `choice` pick the first-run card's variant",
+        }),
+        channelNotice: z
+          .object({ version: z.string(), informed: z.boolean(), cardShown: z.boolean() })
+          .nullable()
+          .optional()
+          .openapi({
+            description:
+              'The server-written record that the per-build notice or card was shown, or null',
+          }),
       })
       .optional()
       .openapi({ description: 'Telemetry consent state (shared per-channel namespace)' }),

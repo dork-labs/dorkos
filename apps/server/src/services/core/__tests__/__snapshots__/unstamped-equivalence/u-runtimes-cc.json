@@ -33,6 +33,7 @@
       "offer": "none"
     },
     "instanceName": null,
+    "instanceNameChosen": false,
     "instanceToken": null,
     "linkedAccountLabel": null,
     "previousLinkProof": null,
@@ -258,11 +259,15 @@
   },
   "telemetry": {
     "aiMetadata": false,
+    "channelNotice": null,
+    "destinations": {
+      "alsoSendToDorkos": true,
+      "list": []
+    },
     "errorReporting": false,
     "heartbeat": false,
     "install": false,
     "lastPromptedVersion": null,
-    "linkAnalyticsToAccount": false,
     "usage": false,
     "userHasDecided": false
   },

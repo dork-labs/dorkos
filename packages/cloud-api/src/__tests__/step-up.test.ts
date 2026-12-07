@@ -230,6 +230,25 @@ describe('encoding and decoding a statement', () => {
     expect(new Date('2026-10-19T10:00:00Z').toISOString()).toBe('2026-10-19T10:00:00.000Z');
   });
 
+  it('signs the agent name when there is one, and still reads a statement without it', () => {
+    const named = encodeStepUpStatement(approval({ agentName: 'Scout' }));
+    expect(text(named)).toContain('"agentName":"Scout"');
+    expect(decodeStepUpStatement(named)).toMatchObject({ agentName: 'Scout' });
+    const older = decodeStepUpStatement(encodeStepUpStatement(approval()));
+    expect(older).not.toHaveProperty('agentName');
+  });
+
+  it('holds the agent name to the computer name rule', () => {
+    for (const agentName of ['', ' Scout', 'Scout\n', 'Sc‮out', 'x'.repeat(65)]) {
+      expect(StepUpStatementV1Schema.safeParse(approval({ agentName })).success, agentName).toBe(
+        false
+      );
+    }
+    expect(StepUpStatementV1Schema.safeParse(approval({ agentName: 'x'.repeat(64) })).success).toBe(
+      true
+    );
+  });
+
   it('refuses an expiry that is not after the issue time', () => {
     expect(
       StepUpStatementV1Schema.safeParse(approval({ expiresAt: '2026-10-19T10:00:00.000Z' })).success
@@ -371,6 +390,8 @@ describe('messages between the pages', () => {
     { type: 'dorkos.stepup.cancel', challengeId: 'c1', reason: 'dismissed' },
     { type: 'dorkos.stepup.cancel', challengeId: 'c1', reason: 'expired' },
     { type: 'dorkos.stepup.cancel', challengeId: 'c1', reason: 'not-allowed' },
+    { type: 'dorkos.stepup.done', challengeId: 'c1', ok: true },
+    { type: 'dorkos.stepup.done', challengeId: 'c1', ok: false },
   ];
 
   it('parses every kind', () => {
@@ -394,6 +415,13 @@ describe('messages between the pages', () => {
     expect(StepUpMessageSchema.safeParse({ type: 'dorkos.stepup.approve' }).success).toBe(false);
     expect(StepUpMessageSchema.safeParse({ ...every[1], v: 2 }).success).toBe(false);
     expect(StepUpMessageSchema.safeParse({ ...every[3], reason: 'timeout' }).success).toBe(false);
+  });
+
+  it('takes done only with a challenge id and a real boolean', () => {
+    const done = every[6]!;
+    expect(StepUpMessageSchema.safeParse({ ...done, ok: 'true' }).success).toBe(false);
+    expect(StepUpMessageSchema.safeParse({ ...done, ok: undefined }).success).toBe(false);
+    expect(StepUpMessageSchema.safeParse({ ...done, challengeId: 'c/1' }).success).toBe(false);
   });
 
   it('refuses a result whose assertion is for another challenge', () => {

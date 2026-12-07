@@ -185,7 +185,7 @@ export async function getRecentLogExcerpt(
   // marks where the cut actually happened.
   //
   // Deliberately the opposite of the head slice in
-  // `services/core/feedback-reporter.ts` (DURABLE_DIAGNOSTICS_MAX_LEN), which
+  // `services/telemetry/reporters/feedback-reporter.ts` (DURABLE_DIAGNOSTICS_MAX_LEN), which
   // is correct there: that one emits the environment lines first precisely so
   // a head slice preserves them.
   //

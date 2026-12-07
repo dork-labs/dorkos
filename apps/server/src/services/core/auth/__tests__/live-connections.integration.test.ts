@@ -25,8 +25,8 @@ import { createDb, runMigrations, session, user, type Db } from '@dorkos/db';
 
 // Every audit row, kept here: one device sign-out must write exactly one.
 const audited = vi.hoisted(() => [] as { action: string }[]);
-vi.mock('../../../audit/audit-trail.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../audit/audit-trail.js')>()),
+vi.mock('../../../record/audit/audit-trail.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../record/audit/audit-trail.js')>()),
   // Any account lookup answers a stand-in actor.
   auditTrail: () => ({
     accounts: new Proxy({}, { get: () => (id?: string) => ({ type: 'account', id }) }),

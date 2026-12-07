@@ -12,9 +12,10 @@ import {
   sameDisclosedEffects,
 } from '../preview/disclosed-effects.js';
 import type { InstallRequest, InstallResult } from '../types.js';
-import { DisclosureChangedError } from './errors.js';
+import { DisclosureChangedError, InvalidPackageError } from './errors.js';
 import type { InstallDispatcher } from './install-dispatch.js';
 import type { InstallerDeps } from './marketplace-installer.js';
+import { recordableContentHash, type OwnerConfirmedInstallContent } from './metadata.js';
 import { assertInstallable, type PackageStager } from './staging.js';
 
 /** Applies updates, on the installer's dependencies and its staging and install steps. */
@@ -37,9 +38,14 @@ export class InstallUpdater {
    * @param req - The install request being applied as an update.
    * @param resolved - The already-resolved package source, so the round trip
    *   and the lock above agree on the canonical package name.
+   * @param confirmedContent - The new content identity held by the owner's confirmation, if any.
    * @internal
    */
-  async applyUpdate(req: InstallRequest, resolved: ResolvedPackageSource): Promise<InstallResult> {
+  async applyUpdate(
+    req: InstallRequest,
+    resolved: ResolvedPackageSource,
+    confirmedContent?: OwnerConfirmedInstallContent
+  ): Promise<InstallResult> {
     // Capture whether this package is the currently-applied Shape BEFORE the
     // uninstall half runs, so the post-install re-apply below knows to fire.
     const wasActiveShape =
@@ -50,11 +56,21 @@ export class InstallUpdater {
     // version in place, and nothing can land between the check and the install.
     const staged = await this.stager.stageAndValidate(resolved, req);
 
+    // The new version must still be the package being updated. Its manifest
+    // name picks the folder it installs into, so a source that ships a version
+    // named after another installed package would land in that package's place,
+    // and its approvals would move to code nobody approved.
+    if (staged.manifest.name !== resolved.packageName) {
+      throw new InvalidPackageError([
+        `This update of "${resolved.packageName}" is a package named "${staged.manifest.name}", so it was not installed. "${resolved.packageName}" is unchanged.`,
+      ]);
+    }
+
     // Every refusal that depends only on the new version's content runs here,
     // before the uninstall, so a version that can never install leaves the old
     // one installed rather than removed (DOR-2245 delta review). The install
     // half runs the same checks again; they pass the second time by definition.
-    await assertInstallable(staged);
+    await assertInstallable(staged, this.deps.dorkosVersion);
 
     // An approved update: check what the new version declares against what
     // the person approved, still before the uninstall, so a refusal leaves the
@@ -72,6 +88,29 @@ export class InstallUpdater {
       }
     }
 
+    if (
+      req.approvedContentHash !== undefined &&
+      (await recordableContentHash(staged.packagePath)).contentHash !== req.approvedContentHash
+    ) {
+      throw new DisclosureChangedError('the files you were shown', 'different files');
+    }
+
+    // The extensions the new version still carries. For an update a person
+    // approved by its files, plan now, while the old files are whole, which of
+    // their approvals the update may move to the new ones (DOR-4987): the
+    // update card's yes then covers the new code too, instead of a second ask
+    // in Activity.
+    const retainedExtensionIds = await discoverExtensionIds(staged.packagePath);
+    const approvalCarry =
+      req.approvedContentHash !== undefined && staged.manifest.type === 'plugin'
+        ? await this.deps.pluginFlow.planApprovalCarry(
+            staged.manifest,
+            req.projectPath,
+            retainedExtensionIds,
+            { packagePath: staged.packagePath, contentHash: req.approvedContentHash }
+          )
+        : undefined;
+
     // 2. Uninstall as the first half of a replace (DOR-2245): only the
     //    package's own files leave, in place and journaled; the person's files
     //    and the pruned installed-files record stay in the root. `replacing`
@@ -85,7 +124,7 @@ export class InstallUpdater {
       purge: false,
       projectPath: req.projectPath,
       replacing: true,
-      retainedExtensionIds: await discoverExtensionIds(staged.packagePath),
+      retainedExtensionIds,
       ...(req.installRoot !== undefined && { installRoot: req.installRoot }),
     });
 
@@ -99,7 +138,12 @@ export class InstallUpdater {
     //    `ui.shapes.active` still points at it; the next apply 404s honestly
     //    and the switcher offers a re-install, where an auto-clear would
     //    silently discard the person's place.
-    const installResult = await this.dispatcher.installStaged({ ...req, force: true }, staged);
+    const installResult = await this.dispatcher.installStaged(
+      // Only the plan made here, never one the request arrived with.
+      { ...req, force: true, approvalCarry },
+      staged,
+      confirmedContent
+    );
 
     // 4. If the updated package is the currently-applied Shape, re-apply it so
     //    the app picks up the new version's extensions, schedules, and

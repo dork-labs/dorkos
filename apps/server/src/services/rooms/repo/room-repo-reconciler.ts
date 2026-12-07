@@ -50,7 +50,7 @@
  *
  * @module server/services/rooms/repo/room-repo-reconciler
  */
-import { outsideAuditScope } from '../../audit/audit-context.js';
+import { outsideAuditScope } from '../../record/audit/audit-context.js';
 import { logger } from '../../../lib/logger.js';
 import type { RoomRepoStore } from './room-repo-store.js';
 import type { RoomWorktreeManager } from './room-worktree-manager.js';

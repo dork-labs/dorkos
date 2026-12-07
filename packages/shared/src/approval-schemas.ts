@@ -598,8 +598,8 @@ export const PendingApprovalSchema = z
      * not just a display label.
      *
      * Not the same question as `requestedBy`, and the difference is a trap worth
-     * naming: `requestedBy` is a display LABEL, and the marketplace confirmation
-     * flow sets it on approvals that carry no agent path at all.
+     * naming: `requestedBy` is a display LABEL, and some raise paths (a
+     * template or workspace card) set it with no agent path behind it.
      *
      * Required rather than optional on purpose. An absent boolean reads as `false`
      * by accident, which would be right today and silently wrong the first time a

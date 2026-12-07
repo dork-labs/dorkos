@@ -8,7 +8,7 @@ import type { OpenConfigAndDatabaseResult } from './config-and-database.js';
  *
  * @module startup/steps/mcp-tasks-skills
  */
-import { createPluginReloadActivityWriter } from '../../services/activity/plugin-reload-activity.js';
+import { createPluginReloadActivityWriter } from '../../services/record/activity/plugin-reload-activity.js';
 import {
   createRepoConfigActivityWriter,
   setRepoConfigActivity,

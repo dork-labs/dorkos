@@ -111,7 +111,7 @@ import { TaskStore } from '../task-store.js';
 import type { TaskSchedulerService } from '../task-scheduler-service.js';
 import { getTasksTools } from '../agent-tools/task-tool-definitions.js';
 import type { AgentToolDeps } from '../../core/agent-tool-kit/agent-tool-kit.js';
-import { ActivityService } from '../../activity/activity-service.js';
+import { ActivityService } from '../../record/activity/activity-service.js';
 import { activityEvents } from '@dorkos/db';
 import type { Task } from '@dorkos/shared/schemas';
 

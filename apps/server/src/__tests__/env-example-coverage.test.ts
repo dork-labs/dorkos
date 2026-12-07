@@ -45,6 +45,10 @@ const repoRoot = join(import.meta.dirname, '..', '..', '..', '..');
  */
 const UNDOCUMENTED_ON_PURPOSE: Record<string, string> = {
   HOME: 'the operating system sets it; DorkOS only reads it',
+  LC_ALL: 'the operating system sets the locale; DorkOS only reads it as a region signal',
+  LC_MESSAGES: 'the operating system sets the locale; DorkOS only reads it as a region signal',
+  LANG: 'the operating system sets the locale; DorkOS only reads it as a region signal',
+  DORKOS_SYSTEM_LOCALE: 'set by the desktop app for its own server, never by a person',
   NODE_ENV: 'set by the way the server is started, not by a person editing .env',
   GITHUB_TOKEN: 'the standard GitHub convention, already in the environment of anyone who uses gh',
   CLIENT_DIST_PATH: 'set by the CLI and the desktop shell to point at their own bundled client',

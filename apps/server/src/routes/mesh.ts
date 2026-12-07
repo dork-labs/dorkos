@@ -28,7 +28,7 @@ import { Hono, type Context } from 'hono';
 import type { MeshCore } from '@dorkos/mesh';
 import { projectComputerPlacement } from './computer-placement.js';
 import { HeartbeatRequestSchema } from '@dorkos/shared/mesh-schemas';
-import type { ActivityService } from '../services/activity/activity-service.js';
+import type { ActivityService } from '../services/record/activity/activity-service.js';
 import {
   refuseAgentExecutionWrites,
   refuseAgentSelfFilesFromNetwork,

@@ -4,12 +4,19 @@ import { parseDorkReference } from '@dorkos/shared/dork-ref';
 import type { TurnStartRequest } from '@dorkos/shared/turn-port';
 import type { RoomSessionPlacePort } from '../../workspace/room-session-place.js';
 import type { DispatchSessionMessageOpts } from '../launch/launch-session.js';
+import type { TodoLaunchSource } from '../launch/resolve-chat-place.js';
 import { turnPortClientId } from './client-id.js';
 
 type MessageLaunch = Pick<
   DispatchSessionMessageOpts,
   'clientId' | 'freshDmBirth' | 'chatBirthSource'
 >;
+
+/** Private local reader. A run's wire fields alone never identify a fresh chat. */
+export type TodoLaunchReader = (
+  request: TurnStartRequest,
+  agentPath: string
+) => TodoLaunchSource | undefined;
 
 /**
  * Resolve a message's lock and first-bind receipt together. Only the actual
@@ -18,13 +25,23 @@ type MessageLaunch = Pick<
 export function chatMessageLaunchOf(
   request: TurnStartRequest,
   agentPath: string | undefined,
-  place: RoomSessionPlacePort | undefined
+  place: RoomSessionPlacePort | undefined,
+  todoLaunch?: TodoLaunchReader
 ): MessageLaunch | undefined {
   const chat = request.newDirectChat;
   if (chat && (request.origin.kind !== 'chat-message' || request.attempt !== 1)) {
     throw new Error('Only a chat message’s first attempt opens a direct chat');
   }
   if (request.origin.kind !== 'chat-message') return;
+  if (
+    !chat &&
+    request.askedByRef === undefined &&
+    agentPath &&
+    !place?.directSeat?.(request.sessionId)
+  ) {
+    const todo = todoLaunch?.(request, agentPath);
+    if (todo) return { clientId: turnPortClientId(request.runId), chatBirthSource: todo };
+  }
   const sender = parseDorkReference(request.askedByRef);
   if (sender.ok && sender.value.kind === 'todo')
     return directTodoLaunchOf(request, agentPath, place);

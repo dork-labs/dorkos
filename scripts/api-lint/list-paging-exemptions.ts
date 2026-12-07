@@ -351,6 +351,11 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
   ),
   e('/api/debug/refusals', 'small-fixed', 'Incident read: the last 256 refusals at most.'),
   e(
+    '/api/telemetry-destinations',
+    'small-fixed',
+    'Where usage data goes: at most five destinations, one view.'
+  ),
+  e(
     '/api/debug/phantom-cancellations',
     'small-fixed',
     'Counters since boot and the last 64 cancelled batches at most.'

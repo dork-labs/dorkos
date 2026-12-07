@@ -21,8 +21,8 @@ An `L` reference names a passing case in a JSON receipt under `contributing/capa
 | Runtime | yes | partial | unverified | planned | no | n/a |
 | --- | --- | --- | --- | --- | --- | --- |
 | claude-code | 48 | 2 | 2 | 0 | 0 | 2 |
-| codex | 39 | 2 | 3 | 2 | 7 | 1 |
-| opencode | 35 | 2 | 2 | 3 | 9 | 3 |
+| codex | 39 | 5 | 0 | 2 | 7 | 1 |
+| opencode | 36 | 3 | 0 | 3 | 9 | 3 |
 | doe | 40 | 0 | 0 | 2 | 11 | 1 |
 | test-mode | 28 | 0 | 10 | 0 | 0 | 16 |
 
@@ -32,8 +32,8 @@ An `L` reference names a passing case in a JSON receipt under `contributing/capa
 | --- | --- | --- | --- | --- | --- | --- |
 | RT-SES-01 | Track and look up sessions | yes (U) | yes (U) | yes (U) | yes (U) | yes (U) |
 | RT-SES-02 | List a project’s sessions | yes (U) | yes (U) | yes (U) | yes (U) | yes (U) |
-| RT-SES-03 | Resume a conversation | yes (U) | unverified | unverified | yes (U) | unverified |
-| RT-SES-04 | One id for the whole conversation | yes (U) | unverified | partial (U) | yes (U) | unverified |
+| RT-SES-03 | Resume a conversation | yes (U) | partial | partial | yes (U) | unverified |
+| RT-SES-04 | One id for the whole conversation | yes (U) | partial | yes (U) | yes (U) | unverified |
 | RT-SES-05 | Settings follow the session | yes (U) | yes (U) | yes (U) | yes (U) | yes (U) |
 | RT-SES-06 | Find a session’s folder without a disk scan | yes (U) | n/a | n/a | yes (U) | n/a |
 | RT-SES-07 | Fork a session | yes (U) | no | yes (U) | no | unverified |
@@ -42,7 +42,7 @@ An `L` reference names a passing case in a JSON receipt under `contributing/capa
 - **RT-SES-02** Listing a project returns the sessions started inside it, including its subfolders, and never a lookalike sibling folder’s.
 - **RT-SES-03** A later message continues the same conversation with its history, including after the server restarts. _(flag `supportsResume`)_
 - **RT-SES-04** The id DorkOS hands out for a new session is the id it is stored, listed and messaged under for its whole life (DOR-2712).
-  - opencode. U [re-lists the same OpenCode session under its ORIGINAL DorkOS id after a restart](../../apps/server/src/services/runtimes/opencode/__tests__/session-map.test.ts)
+  - opencode. U [re-lists the same OpenCode session under its ORIGINAL DorkOS id after a restart](../../apps/server/src/services/runtimes/opencode/__tests__/session-map.test.ts), U [finishes a timed-out cold list through the registry stream once, sharing the owned project read](../../apps/server/src/services/runtimes/opencode/__tests__/cold-session-list.test.ts)
 - **RT-SES-05** A session whose backend renames it keeps the mode, model and effort the person chose.
 - **RT-SES-06** The runtime answers which folder a live session works in from memory, and never throws. _(conformance C10)_
 - **RT-SES-07** A conversation can be copied into a new session that continues on its own.
@@ -53,8 +53,8 @@ An `L` reference names a passing case in a JSON receipt under `contributing/capa
 | --- | --- | --- | --- | --- | --- | --- |
 | RT-STR-01 | A well-formed turn stream | yes (U) | yes (U) | yes (U) | yes (U) | yes (U) |
 | RT-STR-02 | A failed turn says so | yes (U) | yes (U) | yes (U) | yes (U) | yes (U) |
-| RT-STR-03 | Never repeat the person’s message back | yes (U) | yes (U) | yes (U) | yes (U) | yes (U) |
-| RT-STR-04 | Read a conversation’s history | yes (U) | yes (U) | yes (U) | yes (U) | yes (U) |
+| RT-STR-03 | Never repeat the person’s message back | yes (U) | yes (U) | yes (U, L) | yes (U) | yes (U) |
+| RT-STR-04 | Read a conversation’s history | yes (U) | yes (U) | yes (U, L) | yes (U) | yes (U) |
 | RT-STR-05 | History DorkOS keeps | n/a | yes (U) | yes (U) | yes (U) | yes (U) |
 | RT-STR-06 | Honest live status | yes (U) | yes (U) | yes (U) | yes (U) | yes (U) |
 | RT-STR-07 | A gap-free event stream | yes (U) | yes (U) | yes (U) | yes (U) | yes (U) |
@@ -63,7 +63,9 @@ An `L` reference names a passing case in a JSON receipt under `contributing/capa
 - **RT-STR-01** A turn yields only well-formed stream events and always ends with exactly one `done`.
 - **RT-STR-02** A turn that fails yields a typed `error` event before its `done`, never silence.
 - **RT-STR-03** The agent’s output never echoes the trigger or any context DorkOS wrapped around it.
+  - opencode. L [RT-STR-03](../../contributing/capabilities/runtime-evidence/opencode-1.19.3-ollama-2026-12-04.json)
 - **RT-STR-04** After a turn completes, the session’s history reads back as messages, never a throw.
+  - opencode. L [RT-STR-04](../../contributing/capabilities/runtime-evidence/opencode-1.19.3-ollama-2026-12-04.json)
 - **RT-STR-05** A runtime whose backend keeps no readable transcript has DorkOS record the turn, so it survives a server restart. _(flag `logBackedHistory`)_
 - **RT-STR-06** A session reports a running turn while it runs and idle the moment it ends, and a session that never ran reports idle.
 - **RT-STR-07** The durable event stream names the counter it numbers events with, so a reconnect replays from the right place.
@@ -184,7 +186,7 @@ An `L` reference names a passing case in a JSON receipt under `contributing/capa
 
 | ID | Capability | claude-code | codex | opencode | doe | test-mode |
 | --- | --- | --- | --- | --- | --- | --- |
-| RT-MEDIA-01 | Attach images to a message | unverified | unverified | unverified | no | n/a |
+| RT-MEDIA-01 | Attach images to a message | unverified | partial | partial | no | n/a |
 | RT-MEDIA-02 | Show pictures returned by tools | yes (U) | yes (U) | yes (U) | no | n/a |
 
 - **RT-MEDIA-01** Images the person attaches reach the agent with the message.
@@ -307,16 +309,17 @@ Every cell that is not `yes`, `no` or `n/a`, planned work first.
 | RT-GRD-02 | codex | planned | DOR-3598 | Its own `.codex/` and `.agents/` setup is not held below Full. |
 | RT-GRD-02 | opencode | planned | DOR-3598 | Its own `opencode.json` and `.agents/` setup is not held below Full. |
 | RT-GRD-02 | doe | planned | DOR-3598 | An agent home in the data folder is closed to its file tools; an agent in a project folder, and its shell, are not held. |
-| RT-SES-04 | opencode | partial |  | A fresh mapper re-lists the original DorkOS id from the same database. Sending after a restart remains unverified. |
+| RT-SES-03 | codex | partial |  | In an [offline Linux ARM64 test](../../apps/e2e/codex-native/host-restart.ts), the resumed Codex turn receives the earlier messages after the DorkOS server restarts. Live models remain unverified. |
+| RT-SES-03 | opencode | partial |  | Offline checks cover an [OpenCode restart](../../apps/server/src/services/runtimes/opencode/__tests__/package-grants.binary.test.ts) and a [graceful DorkOS restart on Linux x64](../../apps/e2e/README.md#native-opencode-restart-test). Only the resumed chat sent its earlier exchange to the scripted model. Resume with a live model remains unverified. |
+| RT-SES-04 | codex | partial |  | In an [offline Linux ARM64 test](../../apps/e2e/codex-native/host-restart.ts), reopening the chat and sending another message preserves the DorkOS chat ID and Codex thread ID. Session listing remains unverified. |
 | RT-MCP-02 | claude-code | partial |  | The SDK factory builds options for enabled stdio servers from the agent’s manifest. A tool call remains unverified. |
 | RT-MCP-02 | codex | partial |  | Managed HTTP server settings reach app-server. SSE servers are excluded. |
 | RT-MCP-02 | opencode | partial |  | Enabled stdio and HTTP servers register before the prompt. SSE is excluded. |
 | RT-LIFE-03 | claude-code | partial | DOR-2717 | Helpers, shells and session timers report back on a warm session; async hooks and durable timers do not. |
 | RT-LIFE-03 | codex | partial | DOR-2717 | Background commands wake the chat; a helper agent that outlives its turn is tracked but not yet proven against Codex. |
-| RT-SES-03 | codex | unverified |  | Resumes its thread by id; no test pins a resumed turn seeing earlier history. |
-| RT-SES-03 | opencode | unverified |  | Resumes its session by id; no test pins a resumed turn seeing earlier history. |
+| RT-MEDIA-01 | codex | partial |  | In an [offline Linux ARM64 test](../../apps/e2e/codex-native/image-input.ts), the uploaded PNG reached a scripted local model with its original pixels. Delivery to a live model remains unverified. |
+| RT-MEDIA-01 | opencode | partial |  | In an [offline Linux x64 test](../../apps/e2e/opencode-native/image-input.ts), OpenCode read the uploaded PNG from its saved path and sent the original pixels to a scripted local model. Live models and other image formats remain unverified. |
 | RT-SES-03 | test-mode | unverified |  | test-mode is a scripted fixture with no backend behind it. |
-| RT-SES-04 | codex | unverified |  | DorkOS keeps its own id and maps the thread to it; no test pins the round trip. |
 | RT-SES-04 | test-mode | unverified |  | test-mode is a scripted fixture with no backend behind it. |
 | RT-SES-07 | test-mode | unverified |  | test-mode is a scripted fixture with no backend behind it. |
 | RT-TOOL-01 | test-mode | unverified |  | test-mode is a scripted fixture with no backend behind it. |
@@ -324,8 +327,6 @@ Every cell that is not `yes`, `no` or `n/a`, planned work first.
 | RT-PLG-02 | test-mode | unverified |  | test-mode is a scripted fixture with no backend behind it. |
 | RT-PLG-03 | test-mode | unverified |  | test-mode is a scripted fixture with no backend behind it. |
 | RT-MEDIA-01 | claude-code | unverified |  | The composer sends the saved file path. How the agent receives the image needs a test. |
-| RT-MEDIA-01 | codex | unverified |  | The composer sends the saved file path. How the agent receives the image needs a test. |
-| RT-MEDIA-01 | opencode | unverified |  | The composer sends the saved file path. How the agent receives the image needs a test. |
 | RT-ROOM-01 | test-mode | unverified |  | The browser room cases check delivery after the scripted turn. |
 | RT-TASK-01 | test-mode | unverified |  | The named task cases cover the four product runtimes. |
 | RT-RELAY-01 | test-mode | unverified |  | The target-manifest delivery cases do not register Test Mode. |

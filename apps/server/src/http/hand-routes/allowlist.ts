@@ -58,7 +58,13 @@ export type HandRouteCategory =
    * its person bar. NOT a hand route for good: these leave this list when it
    * lands. The architect's ruling.
    */
-  | 'person-bar-differs';
+  | 'person-bar-differs'
+  /**
+   * A record only a person's own app window may write, which no agent call may
+   * reach. Every capability can be called by its id, so it stays a hand route
+   * for good: the first-run sharing card's report (ADR 261122-133041).
+   */
+  | 'person-window-only';
 
 /**
  * The categories a route the API document leaves out may have, each with one
@@ -127,6 +133,14 @@ const keptOutHandshake = (step: Handshake): HandRouteAllowlistEntry => ({
 const CATALOG_MEMBER_VIEW =
   'The live list of what can be called; its member view differs on the mount';
 
+/** A `GET` event stream (SSE), with its reason. */
+const stream = (path: string, reason: string): HandRouteAllowlistEntry => ({
+  method: 'GET',
+  path,
+  category: 'stream',
+  reason,
+});
+
 /** A `GET` health or docs route, with its reason. */
 const healthDocs = (path: string, reason: string): HandRouteAllowlistEntry => ({
   method: 'GET',
@@ -136,43 +150,29 @@ const healthDocs = (path: string, reason: string): HandRouteAllowlistEntry => ({
 });
 
 export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
+  // A person's own window only: no capability, so no agent door (DOR-4999).
+  {
+    method: 'POST',
+    path: '/api/sharing-card/shown',
+    category: 'person-window-only',
+    reason: "The first-run sharing card's render report; routes/telemetry-card.ts holds its bars.",
+  },
   // Streams: a response that stays open and sends events as they happen.
-  {
-    method: 'GET',
-    path: '/api/events',
-    category: 'stream',
-    reason: 'The global event stream (SSE).',
-  },
-  {
-    method: 'GET',
-    path: '/api/sessions/:id/events',
-    category: 'stream',
-    reason: "A chat's durable event stream (SSE, Last-Event-ID replay).",
-  },
-  {
-    method: 'GET',
-    path: '/api/rooms/:id/events',
-    category: 'stream',
-    reason: "A room's live event stream (SSE).",
-  },
-  {
-    method: 'GET',
-    path: '/api/communities/:ref/rooms/:roomId/events',
-    category: 'stream',
-    reason: "A remote space room's live event stream (SSE).",
-  },
-  {
-    method: 'GET',
-    path: '/api/extensions/:id/rooms/:roomId/threads/:entryId/events',
-    category: 'stream',
-    reason: "An app's thread event stream (SSE).",
-  },
-  {
-    method: 'GET',
-    path: '/api/hub/computers/:computerId/sessions/:sessionId/events',
-    category: 'stream',
-    reason: "A linked computer's chat stream, relayed by the hub (SSE).",
-  },
+  stream('/api/events', 'The global event stream (SSE).'),
+  stream('/api/sessions/:id/events', "A chat's durable event stream (SSE, Last-Event-ID replay)."),
+  stream('/api/rooms/:id/events', "A room's live event stream (SSE)."),
+  stream(
+    '/api/communities/:ref/rooms/:roomId/events',
+    "A remote space room's live event stream (SSE)."
+  ),
+  stream(
+    '/api/extensions/:id/rooms/:roomId/threads/:entryId/events',
+    "An app's thread event stream (SSE)."
+  ),
+  stream(
+    '/api/hub/computers/:computerId/sessions/:sessionId/events',
+    "A linked computer's chat stream, relayed by the hub (SSE)."
+  ),
   {
     method: 'POST',
     path: '/api/discovery/scans',

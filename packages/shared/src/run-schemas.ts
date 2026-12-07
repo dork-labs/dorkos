@@ -70,11 +70,10 @@ export const WaitReasonSchema = z
 export type WaitReason = z.infer<typeof WaitReasonSchema>;
 
 /**
- * The one line a person sees about a run's ending (spec §7.4), by its case.
- * The app holds the words; the server says which case is true. Each is what
- * recovery decided for a run that ended `process_died` or `shutdown` in a
- * boot that is gone (§7.3), or, before it decided, what the record already
- * proves.
+ * The one line a person sees about a run, by its case.
+ * The app holds the words and the server reads which case is true. Restart
+ * lines describe recovery of a run that ended as `process_died` or
+ * `shutdown` in a boot that is gone (§7.3).
  *
  * - `restart_stopped`: nothing continues it; the runtime cannot pick a turn
  *   back up, or recovery has not decided yet. "DorkOS restarted during this
@@ -86,6 +85,8 @@ export type WaitReason = z.infer<typeof WaitReasonSchema>;
  * - `restart_chain_cap`: it had already been picked back up three times.
  *   "DorkOS restarted during this reply again. It stopped; send a message to
  *   retry."
+ * - `extension_stop_pending`: the original extension start's Stop is saved
+ *   and still needs confirmation from its computer.
  *
  * A restored draft's line ("This message may not have been seen") is the
  * queue row's, not the run's. A client one version behind reads a value it
@@ -93,7 +94,13 @@ export type WaitReason = z.infer<typeof WaitReasonSchema>;
  * unreadable frame.
  */
 export const RunNoticeSchema = z
-  .enum(['restart_stopped', 'restart_continued', 'restart_waited_on_you', 'restart_chain_cap'])
+  .enum([
+    'restart_stopped',
+    'restart_continued',
+    'restart_waited_on_you',
+    'restart_chain_cap',
+    'extension_stop_pending',
+  ])
   .openapi('RunNotice');
 
 /** A run's line. See {@link RunNoticeSchema}. */
@@ -189,7 +196,7 @@ export const ChatRunSchema = z
     waitingOnPerson: z.boolean(),
     /** How it ended, as observed; `null` until then. */
     ending: RunEndingSchema.nullable(),
-    /** The line a person sees about its ending, or `null` when there is none. */
+    /** The line a person sees about this run, or `null` when there is none. */
     notice: RunNoticeSchema.nullable(),
     /** The `seq` of its `turn_start` on the chat's stream, once it started. */
     runtimeTurnRef: z.number().int().nonnegative().nullable(),
@@ -209,8 +216,9 @@ export type ChatRun = z.infer<typeof ChatRunSchema>;
 
 /**
  * A page of a chat's runs (`GET /api/sessions/{sessionId}/runs`): its live run, its
- * waiting runs and, while nothing is live, the run that ended last, oldest
- * first. The same list `run_update` and the session snapshot carry.
+ * waiting runs, an earlier run whose Stop is waiting for confirmation and,
+ * while nothing is live, the run that ended last, oldest first. The same
+ * list `run_update` and the session snapshot carry.
  */
 export const ChatRunsPageSchema = z
   .object({

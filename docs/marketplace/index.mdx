@@ -354,7 +354,8 @@ A source's name can use letters, numbers, dots, dashes and underscores, and star
 number.
 
 A source address is either an `https://` link to a git repository, or a folder on this machine
-written as `file:///path/to/folder`. Nothing else works: DorkOS reads a marketplace's listing over
+written as `file:///path/to/folder`. A folder must be inside the folders DorkOS may use, and its
+files must be real files, not links; your personal marketplace always works. Nothing else works: DorkOS reads a marketplace's listing over
 the web, so SSH-style addresses like `git@github.com:org/repo` have no listing to read. Anything
 else is turned down when you add it, with a note saying so, which also keeps out the exotic
 addresses git accepts that run a command instead of fetching a repository.
@@ -387,10 +388,10 @@ password, and refusing keys here would lock you out of your own terminal.
 
 DorkOS can report anonymous install events to dorkos.ai to power the public install counts and ranking on the marketplace browse page. Today this is **opt-in**: the channel is off by default, and DorkOS reports nothing until you turn it on in the Privacy & Data settings tab or with `dorkos telemetry enable --channel install`. The builds we publish will turn it on by default after telling you first; see [what changes next](/docs/self-hosting/telemetry#coming-soon-new-defaults-for-the-builds-we-publish).
 
-When telemetry is on, each successful install sends a single event containing:
+When telemetry is on, each install attempt sends a single event containing:
 
 - The package name and marketplace source. Names from any marketplace other than the public ones DorkOS ships with, and from direct links, are sent as a one-way hash, never as written
-- The package type (`agent`, `plugin`, `skill-pack`, `adapter`, `shape`)
+- The package type (`agent`, `plugin`, `skill-pack`, `adapter`, `shape`), or `unknown` when the install failed before DorkOS could tell
 - The outcome (`success`, `failure`, `cancelled`) and duration
 - A random per-install UUID, not tied to you or your machine
 - The DorkOS version, for compatibility analytics

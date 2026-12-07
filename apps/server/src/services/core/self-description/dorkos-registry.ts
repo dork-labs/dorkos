@@ -31,7 +31,7 @@ import {
   type CapabilityRegistry,
 } from '../capabilities/index.js';
 import { operatorDomain } from '../operator/operator-capabilities.js';
-import { operatorActivityDomain } from '../../activity/activity-capability.js';
+import { operatorActivityDomain } from '../../record/activity/activity-capability.js';
 import { marketplaceDomain } from '../../marketplace-mcp/marketplace-capabilities.js';
 import { marketplaceReadsDomain } from '../../marketplace/doors/marketplace-read-capabilities.js';
 import { marketplaceDoorsDomain } from '../../marketplace/doors/marketplace-door-capabilities.js';
@@ -53,6 +53,7 @@ import { workQueueDomain } from '../../work-queue/work-queue-capabilities.js';
 import { workQueuePersonDomain } from '../../work-queue/work-queue-person-capabilities.js';
 import { meshDomain } from '../../mesh/doors/mesh-capabilities.js';
 import { globalMcpPersonDomain } from '../../mesh/global-mcp/global-mcp-person-capabilities.js';
+import { telemetryDestinationDomain } from '../../telemetry/sink/destination-capabilities.js';
 import { programDomain } from '../auth/programs/program-capabilities.js';
 import { CONNECTION_OWNER_DOOR_DOMAINS } from '../../connectors/owner-access/owner-door-domains.js';
 import { extensionPersonDomain } from '../../extensions/http-capabilities/extension-person-capabilities.js';
@@ -60,7 +61,7 @@ import { extensionListDomain } from '../../extensions/http-capabilities/extensio
 import { notificationReadDomain } from '../../notifications/reads/notification-read-capabilities.js';
 import { pushDoorDomain } from '../../notifications/doors/push-door-capabilities.js';
 import { continueOptionsDomain } from '../../core/runtime-doors/continue-options-capability.js';
-import { clientErrorDomain } from '../telemetry/client-error-capability.js';
+import { clientErrorDomain } from '../../telemetry/reporters/client-error-capability.js';
 import { workbenchPortCheckDomain } from '../runtime-doors/port-check-capability.js';
 import { terminalCloseDomain } from '../runtime-doors/terminal-close-capability.js';
 import { profileDoorDomain } from '../../identity/doors/profile-capabilities.js';
@@ -85,7 +86,7 @@ import { claimFeedDomain } from '../../relay/claim-feed/claim-feed-capabilities.
 import { meshAgentToolsDomain } from '../../mesh/agent-tools/mesh-agent-capabilities.js';
 import { extensionBuilderToolsDomain } from '../../extensions/builder-tools/builder-tool-capabilities.js';
 import { relayMessageAgentToolsDomain } from '../../relay/agent-tools/relay-message-capabilities.js';
-import { chatStartSpinOffToolsDomain } from '../operator/agent-tools/start-spin-off-capability.js';
+import { spinOffDomains } from '../operator/agent-tools/managed-start-capabilities.js';
 import {
   agentsCreateAgentToolsDomain,
   runtimesAccountToolsDomain,
@@ -96,7 +97,7 @@ import {
   type CapabilityService,
 } from '../capabilities/declarations/requires.js';
 import { createSessionReadsDomain } from '../../session/reads/session-read-capabilities.js';
-import { auditTrail } from '../../audit/audit-trail.js';
+import { auditTrail } from '../../record/audit/audit-trail.js';
 import { runtimeRegistry } from '../runtime-registry.js';
 import { runtimeReadsDomain } from '../runtime-doors/runtime-read-capabilities.js';
 import { computerReadsDomains } from '../runtime-doors/computer-read-capabilities.js';
@@ -120,8 +121,8 @@ import { capabilitiesDomain } from './capabilities-domain.js';
 import { instructionsDomain } from '../../runtimes/context-preview/instructions-capability.js';
 import { permissionsDomain } from '../permissions/permission-capabilities.js';
 import { permissionViewsDomain } from '../permissions/agent-permission-views.js';
-import { auditDomain, readerFor } from '../../audit/audit-capabilities.js';
-import { readableSessionIds } from '../../audit/session-visibility.js';
+import { auditDomain, readerFor } from '../../record/audit/audit-capabilities.js';
+import { readableSessionIds } from '../../record/audit/session-visibility.js';
 import { chatTitleOf } from '../../conversations/chat-messages/chat-message-wiring.js';
 import { chatHoldsOutsideText } from '../turn-power/chat-outside-words.js';
 import { markCallerTurnOutsider } from '../capabilities/mark-caller-turn.js';
@@ -134,6 +135,7 @@ import { directoryDomain } from '../directory/directory-capabilities.js';
 import { diffDomain } from '../../diff/diff-capabilities.js';
 import { workspacesDomain } from '../../workspace/workspace-capabilities.js';
 import { templatesDomain } from '../agent-templates/template-catalog.js';
+import { homeSkillDomain } from '../runtime-doors/home-skill-capability.js';
 import { harnessStatusDomain } from '../runtime-doors/harness-status-capability.js';
 import { shapeListDomain } from '../../shapes/shape-list-capability.js';
 import { sessionRelayDomain } from '../session-relay-doors/session-relay-capabilities.js';
@@ -181,7 +183,7 @@ const cloudReadDomain = createCloudReadDomain({
 
 /** The DorkOS account's held writes (DOR-4978), handed the link manager's start here. */
 const cloudAccountDomain = createCloudAccountDomain({
-  startLink: () => getCloudLinkManager().startLink(),
+  startLink: (options) => getCloudLinkManager().startLink(options),
 });
 
 /**
@@ -261,6 +263,8 @@ export function composeDorkOsCapabilityRegistry(
   if (deps.mcpDeps) domains.push(mcpDomain);
   // The MCP servers a person adds for every agent, on `/api/mcp-servers` (DOR-4978).
   if (deps.globalMcpPersonDeps) domains.push(globalMcpPersonDomain);
+  // Where usage data goes, on `/api/telemetry-destinations` (DOR-5000).
+  if (deps.telemetryDestinationDeps) domains.push(telemetryDestinationDomain);
   // The owner's programs, on `/api/programs` (DOR-5313).
   if (deps.programDeps) domains.push(programDomain);
   // The owner's connection doors, on `/api/connectors` behind the account-decision bar (DOR-4978).
@@ -370,7 +374,7 @@ export function composeDorkOsCapabilityRegistry(
   // only while the service it needs runs (`requires`).
   domains.push(relayMessageAgentToolsDomain);
   // Unconditional too (C9b): `session_start`, which refuses with nothing wired.
-  domains.push(chatStartSpinOffToolsDomain);
+  domains.push(...spinOffDomains(Boolean(deps.preparedStarts)));
   // The app's simplest chat reads (DOR-4978); each folds in the session read guard.
   domains.push(sessionReadsDomain);
   // The app's runtime setup reads and this computer's own reads (DOR-4978); they say so
@@ -403,6 +407,7 @@ export function composeDorkOsCapabilityRegistry(
   if (deps.templateDeps) domains.push(templatesDomain);
   // A project's agent-file sharing, wherever the harness routes are mounted (DOR-4978).
   if (deps.harnessStatusDeps) domains.push(harnessStatusDomain);
+  if (deps.homeSkillTool) domains.push(homeSkillDomain);
   // The installed Shapes, where the marketplace mounted the Shape routes (DOR-4978).
   if (deps.shapeListDeps) domains.push(shapeListDomain);
 
@@ -461,7 +466,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     agentsCreateAgentToolsDomain,
     extensionBuilderToolsDomain,
     relayMessageAgentToolsDomain,
-    chatStartSpinOffToolsDomain,
+    ...spinOffDomains(true),
     marketplaceDomain,
     marketplaceReadsDomain,
     marketplaceDoorsDomain,
@@ -470,6 +475,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     connectorHoldDomain,
     mcpDomain,
     globalMcpPersonDomain,
+    telemetryDestinationDomain,
     programDomain,
     ...CONNECTION_OWNER_DOOR_DOMAINS,
     extensionPersonDomain,
@@ -536,6 +542,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     defaultAgentDomain,
     templatesDomain,
     harnessStatusDomain,
+    homeSkillDomain,
     shapeListDomain,
     clientErrorDomain,
     workbenchPortCheckDomain,
@@ -551,6 +558,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     mcpDeps: {} as CapabilityDeps['mcpDeps'],
     globalMcpPersonDeps: {} as CapabilityDeps['globalMcpPersonDeps'],
     programDeps: {} as CapabilityDeps['programDeps'],
+    telemetryDestinationDeps: {} as CapabilityDeps['telemetryDestinationDeps'],
     connectionOwnerDeps: {} as CapabilityDeps['connectionOwnerDeps'],
     connectionAccessDeps: {} as CapabilityDeps['connectionAccessDeps'],
     providerKeyDeps: {} as CapabilityDeps['providerKeyDeps'],
@@ -588,6 +596,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     linkDeps: {} as CapabilityDeps['linkDeps'],
     templateDeps: {} as CapabilityDeps['templateDeps'],
     harnessStatusDeps: {} as CapabilityDeps['harnessStatusDeps'],
+    homeSkillTool: async () => undefined,
     shapeListDeps: {} as CapabilityDeps['shapeListDeps'],
   };
   // Every service runs for the documentation projection, so the docs list every capability.

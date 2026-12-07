@@ -49,7 +49,7 @@
     "@dorkos/db": "workspace:*",
     "@dorkos/eslint-config": "workspace:*",
     "@dorkos/test-utils": "workspace:*",
-    "@playwright/test": "1.65.0-alpha-2026-10-30",
+    "@playwright/test": "1.65.2",
     "@tailwindcss/vite": "^4.3.3",
     "@types/node": "^24",
     "@types/pg": "^8.23.1",
@@ -64,7 +64,7 @@
     "smtp-server": "3.19.16",
     "tsx": "4.23.15",
     "typescript": "^5.9.3",
-    "vite": "^6.4.4",
+    "vite": "^6.4.5",
     "vitest": "^4.1.11",
     "yauzl": "3.4.0"
   }

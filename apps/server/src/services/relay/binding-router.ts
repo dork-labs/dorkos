@@ -35,8 +35,8 @@ import { isDispatchId, newDispatchId } from '../../lib/identity/dispatch-id.js';
 import { logError, logger } from '../../lib/logger.js';
 import { currentDispatchId, runInDispatch } from '../../lib/dispatch-context.js';
 import { BindingSessions, describeSession, type PrepareRelayBirth } from './binding-session-map.js';
-import { recordDispatchEnd, recordDispatchStart } from '../observability/dispatch-buffers.js';
-import { logRefusal, type Refusal } from '../observability/refusals.js';
+import { recordDispatchEnd, recordDispatchStart } from '../telemetry/dispatch-buffers.js';
+import { logRefusal, type Refusal } from '../telemetry/refusals.js';
 import { sameInboundBinding, type BindingStore } from './binding-store.js';
 import type { AdapterMeshCoreLike } from './adapter-manager.js';
 import { parseHumanSubject } from './human-subject.js';
@@ -79,7 +79,7 @@ export interface AgentSessionCreator {
    * @param agentPath - The binding's agent's home, as Mesh lists it. The chat
    *   records this as its agent, and its manifest is read from here, never from
    *   `cwd` (DOR-5055).
-   * @param prepareBirth - Owner of a genuinely new sticky chat when durable storage is wired.
+   * @param prepareBirth - Owner of a genuinely new Relay chat when durable storage is wired.
    */
   createSession(
     cwd: string,
@@ -1075,12 +1075,9 @@ export class BindingRouter {
     const handoff = chatId && this.sessions.handoff(binding.id, chatId);
     if (handoff) await handoff;
     const key = this.sessionKeyFor(binding, chatId, envelope);
-    if (key)
-      return this.sessions.getOrCreate(key, generation, assertCurrent, (prepareBirth) =>
-        this.createNewSession(binding, prepareBirth)
-      );
-    assertCurrent();
-    return this.createNewSession(binding);
+    return this.sessions.getOrCreate(key, generation, assertCurrent, (prepareBirth) =>
+      this.createNewSession(binding, prepareBirth)
+    );
   }
 
   /**

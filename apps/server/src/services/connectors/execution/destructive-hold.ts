@@ -33,7 +33,7 @@
 import { ulid } from 'ulidx';
 import { DESTRUCTIVE_HOLD_MS } from '@dorkos/shared/connector-hold-schemas';
 import type { WebPushPayload } from '@dorkos/shared/notification-schemas';
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 import type {
   HeldActionEnding,
   HeldActionOutcome,

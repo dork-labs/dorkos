@@ -75,7 +75,7 @@ import { installContinueService } from '../continue-service.js';
 import {
   recordAccountSignin,
   resetAccountSignins,
-} from '../../../observability/account-signin-state.js';
+} from '../../../telemetry/account-signin-state.js';
 
 const NOW = new Date('2026-09-27T12:00:00.000Z');
 const SINCE = '2026-09-27T11:59:00.000Z';

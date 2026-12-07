@@ -135,6 +135,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'local_browser.screenshot': 'outside',
   'local_browser.act': 'outside',
   // ── Text a third party wrote ───────────────────────────────────────────────
+  'harness.home_skill': (returned) =>
+    (returned as { status?: unknown } | null)?.status === 'available',
   'marketplace.search': 'outside',
   'marketplace.get': 'outside',
   'marketplace.recommend': 'outside',
@@ -359,6 +361,14 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'program.list': 'local',
   'program.update': 'local',
   'program.revoke': 'local',
+  // Where a person's usage data goes (DOR-5000): agents are refused, and each returns the
+  // owner's own settings, keys never.
+  'telemetry.list_destinations': 'local',
+  'telemetry.add_destination': 'local',
+  'telemetry.update_destination': 'local',
+  'telemetry.remove_destination': 'local',
+  'telemetry.test_destination': 'local',
+  'telemetry.set_built_in_destination': 'local',
   'rooms.post': 'local',
   'rooms.react': 'local',
   'rooms.merge': 'local',
@@ -539,6 +549,12 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'runtimes.read_account_usage_breakdown': 'self',
   accounts_probe: 'local',
   session_start: 'local',
+  // Prepared spin-offs return host-generated lease and run facts.
+  'runtime-control.capabilities': 'local',
+  'runtime-control.prepare': 'local',
+  'runtime-control.release': 'local',
+  'runtime-control.cancel': 'local',
+  'runtime-control.status': 'local',
   tasks_list: 'local',
   tasks_create: 'local',
   tasks_update: 'local',

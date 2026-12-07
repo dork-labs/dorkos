@@ -63,6 +63,35 @@ afterEach(() => {
 });
 
 describe('the line about how the last run ended', () => {
+  it('keeps the original Stop pending until the run update confirms it', () => {
+    const original: ChatRun = {
+      ...DIED,
+      status: 'queued',
+      ending: null,
+      runtimeTurnRef: null,
+      startedAt: null,
+      endedAt: null,
+      notice: 'extension_stop_pending',
+    };
+    const newer: ChatRun = {
+      ...original,
+      id: '01RUNNEXT00000000000000000',
+      chatSeq: 2,
+      notice: null,
+    };
+    act(() => useSessionStreamStore.getState().applySnapshot(SID, snapshotWith([original, newer])));
+    render(<SessionRunNotice sessionId={SID} />);
+    expect(screen.getByRole('status').textContent).toBe(
+      'Stop requested. Waiting for the computer to confirm.'
+    );
+    act(() =>
+      useSessionStreamStore
+        .getState()
+        .applyEvent(SID, { type: 'run_update', seq: 3, runs: [newer] })
+    );
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
   it('says DorkOS restarted, from the run record, and goes once a newer run is sent', () => {
     act(() => useSessionStreamStore.getState().applySnapshot(SID, snapshotWith([DIED])));
     render(<SessionRunNotice sessionId={SID} />);

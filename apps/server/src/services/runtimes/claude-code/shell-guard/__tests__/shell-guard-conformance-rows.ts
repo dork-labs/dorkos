@@ -176,6 +176,27 @@ const BODIES: ConformanceRow[] = [
   row('env -S', "env -S 'rm x'", 'unmodelled-form'),
 ];
 
+/** A default whose value is a loop's variable, and a `$(…)` that only prints a name. */
+const DEFAULTS: ConformanceRow[] = [
+  row(
+    'a default holding a loop variable',
+    ({ agent }) => `for d in ${agent}/.claude; do echo x > \${NOPE:-$d}/settings.json; done`,
+    'unknown-name'
+  ),
+  row(
+    'a quoted default holding a loop variable',
+    ({ agent }) => `for d in ${agent}/.claude; do echo x > "\${NOPE:-$d}"/settings.json; done`,
+    'unknown-name'
+  ),
+  row(
+    'an empty name’s default holding a loop variable',
+    ({ agent }) => `E=; for d in ${agent}/.claude; do echo x > \${E:-$d}/settings.json; done`,
+    'exact',
+    { today: 'writes' }
+  ),
+  row('a $(echo …) naming the file', 'echo x > $(echo agent.json)', 'substitution'),
+];
+
 /** M6: names the shell owns, even when the launch's environment holds them. */
 const SHELL_OWNED: ConformanceRow[] = [
   row('$OLDPWD', 'echo x > $OLDPWD/a', 'unknown-name'),
@@ -333,5 +354,6 @@ export const CONFORMANCE_ROWS: readonly ConformanceRow[] = [
   ...QUALIFIERS,
   ...BODIES,
   ...SHELL_OWNED,
+  ...DEFAULTS,
   ...OUTPUTS,
 ];

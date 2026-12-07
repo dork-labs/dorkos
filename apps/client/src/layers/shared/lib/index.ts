@@ -504,6 +504,7 @@ export {
   errorFromReading,
   readResponseError,
   responseError,
+  responseErrorDetails,
   type ResponseError,
   type ResponseErrorReading,
 } from './response-error';

@@ -31,6 +31,8 @@ guard=${GUARD:-$repo_root/.claude/hooks/merge-guard.mjs}
 
 payload_dir=$(mktemp -d -t merge-guard-payload.XXXXXX)
 export MERGE_GUARD_FIXTURE_PAYLOAD=$payload_dir/payload.json
+# The payload's cwd, so a written path and a run path resolve against a known folder.
+export MERGE_GUARD_FIXTURE_CWD=/work/repo
 trap 'rm -rf "$payload_dir"' EXIT
 
 pass=0
@@ -56,6 +58,7 @@ verdict() {
         process.env.MERGE_GUARD_FIXTURE_PAYLOAD,
         JSON.stringify({
           tool_name: "Bash",
+          cwd: process.env.MERGE_GUARD_FIXTURE_CWD,
           tool_input: { command: process.env.MERGE_GUARD_FIXTURE_COMMAND },
         })
       );
@@ -271,6 +274,26 @@ case_check 'a script written by echo and run on the same line' block \
   "echo 'gh pr merge 12 --admin' > /tmp/m.sh && bash /tmp/m.sh"
 case_check 'a script written by tee and run on the same line' block \
   "echo 'gh pr merge 12 --admin' | tee ./m.sh && sh m.sh"
+# Paths are compared after resolving each against the tracked folder (payload cwd plus
+# every `cd` before it), so a different spelling of the same file is still caught.
+case_check 'a heredoc script run after cd into its folder' block \
+  $'cat > /tmp/m.sh <<\'EOF\'\ngh pr merge 12 --admin\nEOF\ncd /tmp && bash m.sh'
+case_check 'a script written by echo, then cd and run by name' block \
+  "echo 'gh pr merge 12 --admin' > /tmp/m.sh && cd /tmp && bash m.sh"
+case_check 'a script written by name after cd, then run by absolute path' block \
+  "cd /tmp && echo 'gh pr merge 12 --admin' > m.sh && bash /tmp/m.sh"
+case_check 'a script written under the payload cwd, then run by name' block \
+  "echo 'gh pr merge 12 --admin' > /work/repo/m.sh && bash m.sh"
+case_check 'a script written by tee, then cd and sh by name' block \
+  "echo 'gh pr merge 12 --admin' | tee /tmp/m.sh && cd /tmp && sh m.sh"
+case_check 'a script written, then run after a cd the guard cannot resolve' block \
+  "echo 'gh pr merge 12 --admin' > /tmp/m.sh && cd \$D && bash m.sh"
+case_check 'a script written, then run through ../ from another folder' block \
+  "echo 'gh pr merge 12 --admin' > /tmp/m.sh && cd /tmp/sub && bash ../m.sh"
+case_check 'a heredoc written to a notes file, another script run after cd stays allowed' allow \
+  $'cat > /tmp/m.md <<\'EOF\'\ngh pr merge 12 --admin\nEOF\ncd /other && bash m.sh'
+case_check 'a script written in one folder, the same name run in another stays allowed' allow \
+  $'cat > /tmp/m.sh <<\'EOF\'\ngh pr merge 12 --admin\nEOF\ncd /other && bash m.sh'
 case_check 'sh -lc runs its argument' block "sh -lc 'gh pr merge 12 --admin'"
 case_check 'eval runs its argument' block "eval 'gh pr merge 12 --admin'"
 # shellcheck disable=SC2016 # the $( ) is text for the guard to read

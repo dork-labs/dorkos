@@ -13,8 +13,8 @@ import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { createTestDb } from '@dorkos/test-utils/db';
 
-vi.mock('../../../audit/audit-trail.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../audit/audit-trail.js')>()),
+vi.mock('../../../record/audit/audit-trail.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../record/audit/audit-trail.js')>()),
   recordAudit: vi.fn(),
 }));
 
@@ -43,7 +43,7 @@ vi.mock('../../scheduled-run-power.js', async (importOriginal) => {
 import { TaskStore } from '../../task-store.js';
 import { taskToolsByName } from './gated-task-tools.js';
 import type { AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
-import { recordAudit } from '../../../audit/audit-trail.js';
+import { recordAudit } from '../../../record/audit/audit-trail.js';
 import { recordTurnLevels } from '../../../core/turn-power/turn-levels.js';
 import {
   noteChatTurnStarted,

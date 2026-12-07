@@ -28,8 +28,145 @@
  *
  * @module services/runs/run-stops
  */
-import { InterruptReceiptSchema } from '@dorkos/shared/schemas';
-import type { RunStopRequest, RunStore } from './run-store.js';
+import { LIVE_TURN_RUN_STATUSES } from '@dorkos/db';
+import { InterruptReceiptSchema, type InterruptSessionResponse } from '@dorkos/shared/schemas';
+import type { RunEndingDetail, RunStopRequest, RunStore, TurnRun } from './run-store.js';
+import type { SpaceTurnPortDeps } from './turn-port.js';
+
+/** The source's first withdrawal decision, including the Stop caller when known. */
+export interface StartWithdrawal {
+  why: string;
+  by?: RunStopRequest['by'];
+  detail?: RunEndingDetail;
+}
+
+/** Only legacy starts return undefined. A pending retirement must never fall through. */
+export function withdrawExtensionStart(
+  store: RunStore,
+  run: TurnRun,
+  withdrawal: StartWithdrawal
+): boolean | undefined {
+  const owner = store.startOwner(run);
+  if (owner === 'unowned') return false;
+  return owner?.source.withdraw(run, withdrawal);
+}
+
+/** Read the verified owner of a first extension start, including after a chat rekey. */
+export function originalStartOwner(store: RunStore, run: TurnRun) {
+  if (run.openedBy !== 'caller' || run.attempt !== 1 || run.continuesRunId !== null)
+    return undefined;
+  const owner = store.startOwner(run);
+  if (owner && owner !== 'unowned' && owner.original.attempt !== run.attempt) return 'unowned';
+  return owner;
+}
+
+function awaitingConfirmation(intent: { state: string; pendingStopAt: string | null }) {
+  return intent.state === 'retiring' || intent.pendingStopAt !== null;
+}
+
+/** Whether the original extension run is waiting for its computer's Stop confirmation. */
+export function hasPendingExtensionStop(store: RunStore, run: TurnRun): boolean {
+  const owner = originalStartOwner(store, run);
+  return Boolean(owner && owner !== 'unowned' && awaitingConfirmation(owner.original));
+}
+
+type ComposerStartStop = Omit<InterruptSessionResponse, 'cancelledQueued'>;
+
+const denied: ComposerStartStop = { receipt: { outcome: 'failed', runtime: 'unknown' } };
+// The compatibility receipt names no adapter. The envelope says what the source retained.
+const waiting: ComposerStartStop = {
+  receipt: { outcome: 'unconfirmed', runtime: 'unknown' },
+  pendingConfirmation: true,
+};
+
+/** Read the real destination's saved Stop after its exact original request has settled. */
+export function confirmedExtensionStop(
+  run: TurnRun,
+  intent: { state: string; retirementReason: string | null; pendingStopAt: string | null }
+): ComposerStartStop | undefined {
+  if (
+    intent.state !== 'consumed' ||
+    intent.retirementReason === null ||
+    intent.pendingStopAt !== null
+  )
+    return undefined;
+  if (run.ending !== 'stopped' || run.runtime === null) return undefined;
+  const requests = run.endingDetail.stopRequests ?? [];
+  for (let index = requests.length - 1; index >= 0; index--) {
+    const request = requests[index]!;
+    if (request.via === 'stop' && (request.outcome === 'acked' || request.outcome === 'closed')) {
+      return { receipt: { outcome: request.outcome, runtime: run.runtime } };
+    }
+  }
+  return undefined;
+}
+
+type OriginalOwner = Exclude<ReturnType<typeof originalStartOwner>, 'unowned' | undefined>;
+
+function stopOriginal(
+  store: RunStore,
+  run: TurnRun,
+  owner: OriginalOwner
+): ComposerStartStop | undefined {
+  const confirmed = confirmedExtensionStop(run, owner.original);
+  if (confirmed) return confirmed;
+  if (owner.source.withdraw(run, { why: 'stopped' })) {
+    return { receipt: { outcome: 'not-running', reason: 'no-open-turn', runtime: 'unknown' } };
+  }
+  const intent = owner.source.get(run.id);
+  if (!intent || !awaitingConfirmation(intent)) return undefined;
+  store.noteChatChanged(run.sessionId);
+  return waiting;
+}
+
+/** Stop only the exact original extension run shown on the pending chat page. */
+export function stopExpectedExtensionStart(store: RunStore, chatId: string, runId: string) {
+  const run = store.getForChat(runId, chatId);
+  if (!run) return undefined;
+  const owner = originalStartOwner(store, run);
+  if (!owner || owner === 'unowned') return undefined;
+  if (owner.original.state === 'revoked' || owner.original.state === 'withdrawn') return undefined;
+  return stopOriginal(store, run, owner);
+}
+
+/** Capture an exact original run before clearing its chat's queue or making a runtime call. */
+export function prepareComposerStartStop(
+  store: RunStore,
+  chatId: string
+): (() => ComposerStartStop) | undefined {
+  const { open, lastEnded } = store.shownRunsOf(chatId);
+  const live = open.find((run) => run.status !== 'queued');
+  const candidates = live ? [live] : open;
+  const originals = candidates.flatMap((run) => {
+    const owner = originalStartOwner(store, run);
+    return owner ? [{ run, owner }] : [];
+  });
+  const selected = originals[0];
+  if (!selected) {
+    if (!live && lastEnded && hasPendingExtensionStop(store, lastEnded)) return () => waiting;
+    return undefined;
+  }
+  const { run, owner } = selected;
+  if (originals.length !== 1 || owner === 'unowned') return () => denied;
+  return () => stopOriginal(store, run, owner) ?? denied;
+}
+
+/** Withdraw queued work without contacting an unverified computer for a saved start. */
+export function withdrawRun(deps: SpaceTurnPortDeps, runId: string, why: string): boolean {
+  const run = deps.runs.get(runId);
+  if (run?.status !== 'queued') return false;
+  const retired = withdrawExtensionStart(deps.runs, run, { why });
+  if (retired !== undefined) return retired;
+  const computer = deps.computer?.();
+  if (run.queueMessageId !== null) {
+    computer?.removeQueued(run.sessionId, run.queueMessageId);
+  } else {
+    // Disarm a waiting plan. An in-flight handover sees the cancelled run.
+    computer?.withdraw(run.id);
+    deps.starts?.()?.cancel(run.id, why);
+  }
+  return deps.runs.get(runId)?.status === 'cancelled';
+}
 
 /** The request {@link writeStopRequest} wrote, for its receipt to find it again. */
 export interface StopRequestRef {
@@ -48,19 +185,21 @@ export interface StopRequestRef {
  * a turn that has started, since a pause lifts and the run then runs as asked.
  *
  * @param store - The run store.
- * @param chatKey - The chat, by the id its queue rows are kept under.
+ * @param target - A chat's queue key, or one exact run. A run-specific request
+ *   must not retire other runs or reach a successor turn during chat lookup.
  * @param request - Who asked, and through which door.
  * @returns The request as written, for {@link writeStopReceipt}; `undefined`
  *   when no turn of the chat is `started` or `running` (or `starting`, for a Stop).
  */
 export function writeStopRequest(
   store: RunStore,
-  chatKey: string,
+  target: string | { runId: string },
   request: Pick<RunStopRequest, 'by' | 'via'>
 ): StopRequestRef | undefined {
   return store.transaction(() => {
-    const live = store.liveRunOf(chatKey);
-    if (!live || (live.status === 'starting' && request.via !== 'stop')) return undefined;
+    const live = typeof target === 'string' ? store.liveRunOf(target) : store.get(target.runId);
+    if (!live || !LIVE_TURN_RUN_STATUSES.some((status) => status === live.status)) return undefined;
+    if (live.status === 'starting' && request.via !== 'stop') return undefined;
     const at = store.stamp();
     const stopRequests = [
       ...(live.endingDetail.stopRequests ?? []),

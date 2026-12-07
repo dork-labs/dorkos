@@ -41,9 +41,9 @@ const capabilities: LocalBrowserCapabilities = {
   newWindow: true,
   defaultMode: 'embedded',
   platform: 'darwin',
-  managedChromiumVersion: '157.0.8103.15',
+  managedChromiumVersion: '159.0.8154.6',
   unavailableReasons: {},
-  playwrightVersion: '1.65.0-alpha-2026-10-30',
+  playwrightVersion: '1.65.2',
 };
 const WINDOW = { x: 0, y: 0, width: 1200, height: 800 };
 const PAGE = { x: 700, y: 200, width: 480, height: 500 };

@@ -85,7 +85,7 @@
  *
  * @module services/marketplace/dev-links/dev-link-watcher
  */
-import { outsideAuditScope } from '../../audit/audit-context.js';
+import { outsideAuditScope } from '../../record/audit/audit-context.js';
 import {
   DevLinkReloadActionSchema,
   type DevLinkRecord,

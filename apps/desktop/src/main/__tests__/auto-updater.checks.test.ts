@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { ProgressInfo, UpdateDownloadedEvent, UpdateInfo } from 'electron-updater';
 import {
+  clearUpdateCheckSwitches,
   getAutoUpdaterMock,
   getElectronMock,
   getMainLog,
@@ -10,6 +11,8 @@ import {
 vi.mock('electron', () => import('./electron-mock'));
 vi.mock('electron-updater', () => import('./electron-updater-mock'));
 vi.mock('electron-log', () => import('./electron-log-mock'));
+// The background checks read the login shell's switches; never run a real shell.
+vi.mock('node:child_process', () => import('./child-process-mock'));
 
 const FOUR_HOURS_MS = 4 * 60 * 60 * 1000;
 
@@ -18,11 +21,13 @@ describe('setupAutoUpdater / checkForUpdatesInteractive (C1/C2)', () => {
 
   beforeEach(() => {
     vi.resetModules();
+    clearUpdateCheckSwitches();
     setIntervalSpy = vi.spyOn(global, 'setInterval');
   });
 
   afterEach(() => {
     setIntervalSpy.mockRestore();
+    vi.unstubAllEnvs();
   });
 
   it('no-ops entirely when !app.isPackaged: no autoUpdater calls, no interval', async () => {

@@ -600,7 +600,7 @@ runtimeConformance(
     // real-binary history round-trips are covered by integration smokes.
     approvalTurn: (runtime, id, content, probes) =>
       claudeApprovalTurn(mockedQuery, runtime, id, content, probes),
-    expectHistory: false,
+    catalogFixture: (dir) => composedRuntime(dir, dir),
     // No `sessionListSilentReason`: the seeded transcript above is on disk
     // before any test runs, so the fleet-wide watcher MUST report it and
     // silence is a failure. That is the harness default now — the runtime that

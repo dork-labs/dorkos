@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { activityEvents, auditEvents, type Db } from '@dorkos/db';
 import { noopLogger } from '@dorkos/shared/logger';
-import { ActivityService } from '../../../activity/activity-service.js';
+import { ActivityService } from '../../../record/activity/activity-service.js';
 import {
   composeRegistry,
   defineCapability,
@@ -17,9 +17,9 @@ import {
 } from '../../capabilities/index.js';
 import { createCapabilityAttributionObserver } from '../capability-attribution.js';
 import type { AgentIdentity } from '../agent-identity-service.js';
-import { wireAuditTrail } from '../../../audit/wire-audit-trail.js';
-import { recordAudit, resetAuditTrail } from '../../../audit/audit-trail.js';
-import { runWithAuditActor } from '../../../audit/audit-context.js';
+import { wireAuditTrail } from '../../../record/audit/wire-audit-trail.js';
+import { recordAudit, resetAuditTrail } from '../../../record/audit/audit-trail.js';
+import { runWithAuditActor } from '../../../record/audit/audit-context.js';
 import { personBarPassed } from '../../capabilities/context/owner-authority.js';
 import { PROGRAM_ACTOR_LABEL, personBarActivityActor } from '@dorkos/shared/activity-schemas';
 

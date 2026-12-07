@@ -16,17 +16,17 @@ describe('config changes in the audit log', () => {
   let db: Db;
   let write: typeof import('../config-write.js');
   let configManager: import('../../config-manager.js').ConfigManager;
-  let runWithAuditActor: typeof import('../../../audit/audit-context.js').runWithAuditActor;
+  let runWithAuditActor: typeof import('../../../record/audit/audit-context.js').runWithAuditActor;
 
   beforeEach(async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dorkos-config-audit-'));
     process.env.DORK_HOME = tmpDir;
     configManager = (await import('../../config-manager.js')).initConfigManager(tmpDir);
     write = await import('../config-write.js');
-    ({ runWithAuditActor } = await import('../../../audit/audit-context.js'));
-    const { AuditLog } = await import('../../../audit/audit-log.js');
-    const { AccountIds } = await import('../../../audit/account-ids.js');
-    const { initAuditTrail } = await import('../../../audit/audit-trail.js');
+    ({ runWithAuditActor } = await import('../../../record/audit/audit-context.js'));
+    const { AuditLog } = await import('../../../record/audit/audit-log.js');
+    const { AccountIds } = await import('../../../record/audit/account-ids.js');
+    const { initAuditTrail } = await import('../../../record/audit/audit-trail.js');
     db = createTestDb();
     initAuditTrail({
       log: new AuditLog(db),
@@ -87,6 +87,50 @@ describe('config changes in the audit log', () => {
       action: 'config.changed',
       summary: expect.stringContaining('through the task scheduler'),
     });
+  });
+
+  it('keeps where usage data goes out of every row an agent can read', async () => {
+    const { AuditLog } = await import('../../../record/audit/audit-log.js');
+    const telemetry = configManager.get('telemetry');
+    const destination = {
+      id: 'td_0123456789abcdef',
+      name: 'Made-up name',
+      enabled: true,
+      format: 'otlp' as const,
+      endpoint: 'https://otel.made-up.test/secret-path',
+      headers: [
+        {
+          name: 'x-made-up-header',
+          valueRef: 'file:telemetry-destination:td_0123456789abcdef:header-0',
+        },
+      ],
+    };
+    const added = {
+      ...telemetry,
+      destinations: { alsoSendToDorkos: false, list: [destination] },
+    };
+    const renamed = {
+      ...added,
+      destinations: { alsoSendToDorkos: false, list: [{ ...destination, name: 'Other name' }] },
+    };
+    write.logConfigWrite('where usage data goes', 'telemetry', telemetry, added);
+    write.logConfigWrite('where usage data goes', 'telemetry', added, renamed);
+    write.logConfigWrite('where usage data goes', 'telemetry', renamed, telemetry);
+
+    expect(rows()).toHaveLength(3);
+    const stored = JSON.stringify(rows());
+    for (const shown of [
+      'otel.made-up.test',
+      'secret-path',
+      'x-made-up-header',
+      'file:',
+      'Made-up name',
+      'Other name',
+    ]) {
+      expect(stored).not.toContain(shown);
+    }
+    const agent = { kind: 'agent' as const, accountId: '01AGENTMADEUP' };
+    expect(new AuditLog(db).query({ limit: 50 }, agent).events).toEqual([]);
   });
 
   it('records nothing when nothing changed', () => {

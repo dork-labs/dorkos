@@ -1,24 +1,39 @@
 import { siteUrl } from '@dorkos/shared/links';
 import { FieldCard, FieldCardContent, MoreDetails, SwitchSettingRow } from '@/layers/shared/ui';
-import { useConfig, useUpdateConfig, TelemetryPayloadDisclosure } from '@/layers/entities/config';
+import { useConfig, useUpdateConfig, TelemetryChannelSample } from '@/layers/entities/config';
+import { useTelemetrySinkView } from '../model/use-telemetry-destinations';
+import { AdvancedTelemetrySection } from './privacy/AdvancedTelemetrySection';
 
 /**
  * Privacy & Data settings tab. Live per-channel control over the first-party
- * outbound telemetry channels, plus an example of each channel's message, made
- * up, so the user can read what each one sends. Every toggle also records the shared
+ * outbound telemetry channels. Each switch has its own "See what's sent" sample, a
+ * made-up example of that channel's message, so the user can read what each one
+ * sends before turning it on (DOR-4999). Every toggle also records the shared
  * `telemetry.userHasDecided` gate, so flipping any switch here counts as an
  * explicit choice and the first-run consent notice never reappears.
  *
  * Post Tier 1 flip (ADR 260713-143958): the three anonymous channels (install
- * counts, daily heartbeat, feature-usage events) are OFF until you turn them on, gated on a
+ * counts, daily ping, feature-usage events) are OFF until you turn them on, gated on a
  * first-run notice before anything sends, and anonymous by construction. Crash
  * reports stay opt-in. The full contract lives at https://dorkos.ai/telemetry.
+ *
+ * Advanced sharing (DOR-5000) holds where shared data goes: dorkos.ai, the owner's own
+ * destinations, or both. Once it isn't dorkos.ai alone, no row here names dorkos.ai.
  */
 export function PrivacyTab() {
   const { data: config } = useConfig();
   const updateConfig = useUpdateConfig();
 
   const telemetry = config?.telemetry;
+  const sink = useTelemetrySinkView().data;
+  // Where a crash report goes: dorkos.ai alone, the places under Advanced sharing, or nowhere.
+  const placesOn = sink?.destinations.filter((destination) => destination.enabled).length ?? 0;
+  const goesTo =
+    sink === undefined || (placesOn === 0 && sink.builtIn.value === 'dorkos')
+      ? 'dorkos'
+      : placesOn === 0 && sink.builtIn.value === 'none'
+        ? 'nowhere'
+        : 'places';
 
   /** Patch one channel and record that the user has made a telemetry choice. */
   const setChannel = (
@@ -56,45 +71,66 @@ export function PrivacyTab() {
 
       <FieldCard>
         <FieldCardContent>
-          <SwitchSettingRow
-            label="Share anonymous install counts"
-            description="Counts marketplace installs, to rank packages and spot broken ones."
-            checked={telemetry?.install ?? false}
-            onCheckedChange={(v) => setChannel('install', v)}
-            disabled={updateConfig.isPending}
-          />
-          <SwitchSettingRow
-            label="Share an anonymous daily heartbeat"
-            description="One anonymous ping a day, to count active installs. Exact payload below."
-            checked={telemetry?.heartbeat ?? false}
-            onCheckedChange={(v) => setChannel('heartbeat', v)}
-            disabled={updateConfig.isPending}
-          />
-          <SwitchSettingRow
-            label="Share anonymous feature-usage events"
-            description="Counts events like app start and finished setup, plus any install tag."
-            checked={telemetry?.usage ?? false}
-            onCheckedChange={(v) => setChannel('usage', v)}
-            disabled={updateConfig.isPending}
-          />
-          <SwitchSettingRow
-            label="Share AI run metadata"
-            description="Model, tokens, time and cost per turn. Never your prompts, code or chats."
-            checked={telemetry?.aiMetadata ?? false}
-            onCheckedChange={(v) => setChannel('aiMetadata', v)}
-            disabled={updateConfig.isPending}
-          />
-          <SwitchSettingRow
-            label="Share crash reports"
-            description="A scrubbed report to dorkos.ai when something breaks. No error messages, paths or code."
-            checked={telemetry?.errorReporting ?? false}
-            onCheckedChange={(v) => setChannel('errorReporting', v)}
-            disabled={updateConfig.isPending}
-          />
+          <div className="space-y-2">
+            <SwitchSettingRow
+              label="Share anonymous install counts"
+              description="Counts marketplace installs, to rank packages and spot broken ones."
+              checked={telemetry?.install ?? false}
+              onCheckedChange={(v) => setChannel('install', v)}
+              disabled={updateConfig.isPending}
+            />
+            <TelemetryChannelSample channel="install" />
+          </div>
+          <div className="space-y-2">
+            <SwitchSettingRow
+              label="Share an anonymous daily ping"
+              description="One anonymous ping a day, to count active installs."
+              checked={telemetry?.heartbeat ?? false}
+              onCheckedChange={(v) => setChannel('heartbeat', v)}
+              disabled={updateConfig.isPending}
+            />
+            <TelemetryChannelSample channel="heartbeat" />
+          </div>
+          <div className="space-y-2">
+            <SwitchSettingRow
+              label="Share anonymous feature-usage events"
+              description="Counts events like app start and finished setup, plus any install tag."
+              checked={telemetry?.usage ?? false}
+              onCheckedChange={(v) => setChannel('usage', v)}
+              disabled={updateConfig.isPending}
+            />
+            <TelemetryChannelSample channel="usage" />
+          </div>
+          <div className="space-y-2">
+            <SwitchSettingRow
+              label="Share AI run metadata"
+              description="Model, tokens, time and cost per turn. Never your prompts, code or chats."
+              checked={telemetry?.aiMetadata ?? false}
+              onCheckedChange={(v) => setChannel('aiMetadata', v)}
+              disabled={updateConfig.isPending}
+            />
+            <TelemetryChannelSample channel="aiMetadata" />
+          </div>
+          <div className="space-y-2">
+            <SwitchSettingRow
+              label="Share crash reports"
+              description={
+                goesTo === 'dorkos'
+                  ? 'A scrubbed report to dorkos.ai when something breaks. No error messages or full file paths.'
+                  : goesTo === 'places'
+                    ? 'A scrubbed report to places under Advanced sharing. No error messages or full file paths.'
+                    : 'Nothing is sent now. Add a place under Advanced sharing.'
+              }
+              checked={telemetry?.errorReporting ?? false}
+              onCheckedChange={(v) => setChannel('errorReporting', v)}
+              disabled={updateConfig.isPending}
+            />
+            <TelemetryChannelSample channel="errorReporting" />
+          </div>
         </FieldCardContent>
       </FieldCard>
 
-      <TelemetryPayloadDisclosure />
+      <AdvancedTelemetrySection />
     </div>
   );
 }

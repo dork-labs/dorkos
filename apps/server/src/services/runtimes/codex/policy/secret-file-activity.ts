@@ -14,7 +14,7 @@
  *
  * @module services/runtimes/codex/policy/secret-file-activity
  */
-import type { ActivityService } from '../../../activity/activity-service.js';
+import type { ActivityService } from '../../../record/activity/activity-service.js';
 
 /** How many chats' last renders are remembered. */
 export const MAX_REMEMBERED_CHATS = 500;

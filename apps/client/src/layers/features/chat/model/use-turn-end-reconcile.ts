@@ -17,6 +17,7 @@ import { useEffect, useRef } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import type { useTransport } from '@/layers/shared/model';
 import {
+  sessionKeys,
   useSessionStreamStore,
   type SessionScopedCwd,
   type SessionStreamState,
@@ -31,7 +32,7 @@ interface UseTurnEndReconcileParams {
   /** Where this session's own transcript lives — see `useSessionScopedCwd`. */
   sessionCwd: SessionScopedCwd;
   streamState: SessionStreamState;
-  /** Used to re-sync canonical task state (`['tasks']`) after the turn settles. */
+  /** Refresh settled tasks and any saved model change. */
   queryClient: QueryClient;
   /** Called once per settled turn (e.g. notification sound). */
   onStreamingDone?: () => void;
@@ -77,7 +78,7 @@ export function useTurnEndReconcile({
   // The snapshot itself carries fresh history, so skipping the reload is safe;
   // a RESUME reconnect sends no snapshot, so a turn_end replayed from the gap
   // still settles normally (its reload IS needed there).
-  const prevHydrationGenRef = useRef<Map<string, number>>(new Map());
+  const historyRef = useRef(new Map<string, { generation: number; appliedSeq: number }>());
 
   // Per session: the id of the optimistic user message the CURRENT turn owns,
   // recorded at the turn's →streaming edge. The settle reload uses it to avoid
@@ -111,10 +112,10 @@ export function useTurnEndReconcile({
       chimeSpentRef.current.set(sessionId, false);
     }
 
-    const prevGen = prevHydrationGenRef.current.get(sessionId);
-    prevHydrationGenRef.current.set(sessionId, hydrationGeneration);
-    if (prevGen !== hydrationGeneration) {
+    const checkpoint = historyRef.current.get(sessionId);
+    if (!checkpoint || checkpoint.generation !== hydrationGeneration) {
       // Snapshot hydration (or first observation): re-baseline without firing.
+      historyRef.current.set(sessionId, { generation: hydrationGeneration, appliedSeq: 0 });
       prevLifecycleRef.current.set(sessionId, lifecycle);
       if (lifecycle === 'streaming') {
         // The snapshot caught a turn mid-flight — adopt its optimistic message
@@ -144,14 +145,21 @@ export function useTurnEndReconcile({
     if (!settled) return;
 
     const reloadId = sessionId;
+    const settledSeq = useSessionStreamStore.getState().getSession(reloadId).lastAppliedSeq;
     const ownedOptimisticId = turnOptimisticIdRef.current.get(reloadId) ?? null;
 
     // Capture the settling turn's answered approvals NOW, before the await: a
     // new turn starting while the reload is in flight replaces `inProgressTurn`
     // and would take this turn's answers with it.
-    const settledReceipts = collectApprovalReceipts(
-      projectInProgressTurn(useSessionStreamStore.getState().getSession(reloadId).inProgressTurn)
+    const parts = projectInProgressTurn(
+      useSessionStreamStore.getState().getSession(reloadId).inProgressTurn
     );
+    const settledReceipts = collectApprovalReceipts(parts);
+    // A notice can precede a failed save or describe a one-turn selection.
+    // Ask for the saved choice only when this turn carried a notice.
+    if (parts.some((part) => part.type === 'model_substituted')) {
+      void queryClient.invalidateQueries({ queryKey: sessionKeys.bySession(reloadId) });
+    }
 
     void readTurnHistory(
       transport,
@@ -164,9 +172,20 @@ export function useTurnEndReconcile({
         // entry — only fold history into the session it was requested for.
         const store = useSessionStreamStore.getState();
         const fresh = store.getSession(reloadId);
-        // If a NEW turn started while this reload was in flight, the reload
-        // predates it: folding it must not wipe the new turn's streamed events…
-        const newTurnStreaming = fresh.status?.lifecycle === 'streaming';
+        // A snapshot or a later successful reload already owns this history.
+        // A failed wake-up reload still leaves the parent's answer useful.
+        if (
+          fresh.hydrationGeneration !== checkpoint.generation ||
+          settledSeq < checkpoint.appliedSeq
+        ) {
+          return;
+        }
+        // The newer window can already have ended while its history is pending.
+        const keepWindow =
+          fresh.status?.lifecycle === 'streaming' ||
+          fresh.inProgressTurn.some(
+            (event) => event.type === 'turn_start' && event.seq > settledSeq
+          );
         // Canonical history is runtime-owned, so its record of a DorkOS
         // permission prompt is whatever the server overlaid back onto it — and
         // a turn's answers are only durable once the turn ENDS, while this
@@ -179,10 +198,10 @@ export function useTurnEndReconcile({
           ...settledReceipts,
         ]);
         store.setHistoryMessages(reloadId, applyApprovalReceipts(history, carried), {
-          preserveInProgressTurn: newTurnStreaming,
+          preserveInProgressTurn: keepWindow,
         });
-        // …nor clear an optimistic message belonging to the newer send. Only
-        // clear the one the settled turn owned (now in the reloaded history).
+        checkpoint.appliedSeq = settledSeq;
+        // Clear only the optimistic message the settled turn owned.
         const current = fresh.optimisticUserMessage;
         if (current === null || current.id === ownedOptimisticId) {
           store.setOptimisticUserMessage(reloadId, null);

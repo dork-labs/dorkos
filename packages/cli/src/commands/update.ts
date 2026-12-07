@@ -36,6 +36,7 @@ import {
   type PrintableCheck,
 } from '../lib/installation-label.js';
 import {
+  isMarketplaceOff,
   isOlderServer,
   OLDER_SERVER_MESSAGE,
   resolveProjectFlag,
@@ -135,6 +136,12 @@ async function checkOne(name: string, args: UpdateArgs): Promise<number> {
     // Anything but an answer from the server (it could not be reached at all)
     // is rethrown to the caller's single catch.
     if (!(err instanceof ApiError)) throw err;
+    // The whole marketplace is off (Relay off, or it failed to start), so this
+    // is no package's own failure: say why once and exit 1 (DOR-4777).
+    if (isMarketplaceOff(err)) {
+      console.error(`Error: ${err.message}`);
+      return 1;
+    }
     renderUpdateChecks([couldNotCheck(name, err.message)], false);
     return err.status === 404 ? 1 : 0;
   }
@@ -319,7 +326,8 @@ function couldNotCheck(packageName: string, reason: string): UpdateCheckResult {
 }
 
 /**
- * Print one line per check, then a summary that counts all three outcomes.
+ * Print one line per check, then a summary that counts every outcome, an
+ * update held for a newer DorkOS apart from the up-to-date ones.
  * The summary never claims everything is up to date while any package could
  * not be checked.
  */
@@ -332,6 +340,9 @@ function renderUpdateChecks(checks: PrintableCheck[], apply: boolean): void {
     }
     if (check.status === 'update-available') {
       console.log(formatUpdateLine(check));
+    } else if (check.needsDorkosVersion !== undefined) {
+      // Current for this DorkOS: the newer version needs a newer one (DOR-4254).
+      console.log(`${label}  needs DorkOS ${check.needsDorkosVersion} to update`);
     } else {
       const installed = formatVersion(check.installedVersion, check.installedVersionSource);
       console.log(`${label}  up to date (${installed})`);
@@ -341,10 +352,12 @@ function renderUpdateChecks(checks: PrintableCheck[], apply: boolean): void {
   }
 
   const updates = checks.filter((c) => c.status === 'update-available').length;
-  const current = checks.filter((c) => c.status === 'current').length;
+  const held = checks.filter((c) => c.needsDorkosVersion !== undefined).length;
+  const current = checks.filter((c) => c.status === 'current').length - held;
   const unknown = checks.filter((c) => c.status === 'unknown').length;
   const parts = [
     updates > 0 && `${updates} ${updates === 1 ? 'update' : 'updates'} available`,
+    held > 0 && `${held} ${held === 1 ? 'needs' : 'need'} a newer DorkOS`,
     current > 0 && `${current} up to date`,
     unknown > 0 && `${unknown} could not be checked`,
   ].filter(Boolean);

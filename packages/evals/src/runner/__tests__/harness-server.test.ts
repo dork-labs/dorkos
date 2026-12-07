@@ -212,13 +212,14 @@ describe('startChildProcessServer (isolation seam)', () => {
     });
 
     await expect(boot).rejects.toMatchObject({ name: 'AbortError' });
+    expect(fake.spec()?.signal).toBe(controller.signal);
     expect(fake.killed()).toBe(true);
   });
 
   it.each([false, true])(
     'joins a pending boot before sandbox cleanup (stop failed: %s)',
     async (stopFailed) => {
-      const home = (sandbox = await createSandbox());
+      const home = (sandbox = await createSandbox({ retainOnFailure: false }));
       const fake = fakeLaunched(await startHealthyServer());
       let stopping: Promise<void> | undefined;
       let stops = 0;
@@ -245,13 +246,37 @@ describe('startChildProcessServer (isolation seam)', () => {
           },
         })
       );
-      await expect(owner.ready).rejects.toThrow(stopFailed ? 'Stop unconfirmed' : /aborted/i);
+      await expect(owner.ready).rejects.toThrow(/aborted/i);
+      if (stopFailed) await expect(owner.ready).rejects.toThrow('Stop unconfirmed');
       await Promise.all([stopping, owner.finish(true)]);
       expect(stops).toBe(1);
       expect(sandboxPresentAtStop).toBe(true);
       expect(existsSync(home.dorkHome)).toBe(stopFailed);
     }
   );
+
+  it('retains a failed boot with both errors if shutdown is unconfirmed', async () => {
+    const home = (sandbox = await createSandbox({ retainOnFailure: false }));
+    const stopError = new Error('Stop unconfirmed');
+    const fake = fakeLaunched('http://127.0.0.1:1', {
+      onKill() {
+        throw stopError;
+      },
+    });
+    const owner = ownEvalServer(home, (signal) =>
+      startChildProcessServer({
+        dorkHome: home.dorkHome,
+        launcher: fake.launcher,
+        readyTimeoutMs: 0,
+        signal,
+      })
+    );
+    await expect(owner.ready).rejects.toMatchObject({
+      errors: [expect.objectContaining({ message: expect.stringContaining('healthy') }), stopError],
+    });
+    await expect(owner.finish(true)).resolves.toBe(true);
+    expect(existsSync(home.dorkHome)).toBe(true);
+  });
 
   it('passes an explicit model through as ANTHROPIC_MODEL', async () => {
     const baseUrl = await startHealthyServer();
@@ -294,8 +319,12 @@ describe('startChildProcessServer (isolation seam)', () => {
 
   it('rejects — and kills the launch — when the server exits before becoming healthy', async () => {
     const baseUrl = await closedBaseUrl();
+    const exit: ServerExit = { code: 1, signal: null, stderr: '' };
     const fake = fakeLaunched(baseUrl, {
-      exited: Promise.resolve({ code: 1, signal: null, stderr: 'boom: boot crashed' }),
+      exited: Promise.resolve(exit),
+      onKill() {
+        exit.stderr = 'last line';
+      },
     });
 
     await expect(
@@ -305,7 +334,7 @@ describe('startChildProcessServer (isolation seam)', () => {
         launcher: fake.launcher,
         readyTimeoutMs: 3_000,
       })
-    ).rejects.toThrow(/exited before becoming healthy/);
+    ).rejects.toThrow(/exited before becoming healthy .*\nlast line/);
     // A failed boot must still tear the launch down — no leaked process/port.
     expect(fake.killed()).toBe(true);
   });

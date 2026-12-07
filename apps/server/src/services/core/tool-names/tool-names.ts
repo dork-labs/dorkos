@@ -35,6 +35,9 @@ export { MESH_AGENT_TOOL_NAMES } from './agent-directory.js';
  */
 export const DORKOS_MCP_SERVER_NAME = DORKOS_TOOL_SERVER_NAME;
 
+/** The in-session Codex tool for reading approved installed Home skills. */
+export const HOME_SKILL_TOOL_NAME = 'read_home_skill';
+
 /**
  * What Codex puts in front of a `dorkos` MCP tool name.
  *

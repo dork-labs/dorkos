@@ -1010,3 +1010,33 @@ export function seedAgentsUseMainSignInOff(store: {
   if ('agentsUseMainSignIn' in runtimes) return;
   store.set('runtimes', { ...runtimes, agentsUseMainSignIn: false });
 }
+
+/**
+ * Migration body: write `telemetry.channelNotice: null` where the stored
+ * `telemetry` section lacks it (DOR-4999, ADR 261122-133041).
+ *
+ * `null` means the notice or card for the per-build default was never shown,
+ * which is true of every install before this key: only the server writes a
+ * record, after it shows one. No other telemetry value is read or changed, so
+ * an explicit answer (`userHasDecided` and the stored channels) survives as
+ * it was. A nested leaf inside a section every config already carries, and
+ * conf's pre-migration merge is shallow, so this body is the only thing that
+ * writes it. A value already written is kept, and running it twice changes
+ * nothing.
+ *
+ * @internal Exported for testing only.
+ * @param store - The `conf` store instance (provides `get`/`set`).
+ */
+export function seedTelemetryChannelNotice(store: {
+  get: (key: string) => unknown;
+  set: (key: string, value: unknown) => void;
+}): void {
+  const telemetry = store.get('telemetry');
+  if (telemetry === null || typeof telemetry !== 'object' || Array.isArray(telemetry)) return;
+  if ('channelNotice' in telemetry) return;
+  store.set('telemetry', { ...telemetry, channelNotice: null });
+}
+
+// Later helpers live in `v0-147-onward.ts` (this file is full); re-exported so
+// `config-manager.ts` keeps one re-export per range.
+export * from './v0-147-onward.js';

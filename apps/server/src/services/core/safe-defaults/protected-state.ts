@@ -83,6 +83,12 @@ import { UserConfigSchema } from '@dorkos/shared/config-schema';
 import type { UserConfig } from '@dorkos/shared/config-schema';
 import { logger } from '../../../lib/logger.js';
 import { TRUSTED_CARRYOVERS } from './trusted-carryovers.js';
+import {
+  PROTECTIVE_TELEMETRY_VALUE,
+  StoredTelemetrySchema,
+  TELEMETRY_CARRYOVERS,
+  TELEMETRY_CHANNELS,
+} from './telemetry-protections.js';
 
 /**
  * How a stored value is compared against the fresh default to decide which one
@@ -184,13 +190,17 @@ export interface ProtectiveCarryover {
  *    protects, not that it is the tightest a person might want, so recovery
  *    still has to preserve what they set.
  *
- * No telemetry channel appears in either kind. They default OFF since ADR
- * 260727-182651, so a wipe lands on the protective value unaided. The case that
+ * Only one telemetry leaf appears: the account link, whose default is no
+ * stored value (DOR-4999 part 2), which on an official build follows usage. A
+ * stored `false` is a person's no, and a wipe must not turn it back into
+ * "follows usage". The channels default OFF since ADR 260727-182651, so a wipe
+ * lands on the protective value unaided. The case that
  * still needs handling is the opposite one — someone who chose to keep sharing —
  * and that travels as a whole decision through
  * {@link salvageTelemetryDecision}, not as a per-leaf comparison.
  */
 export const PROTECTIVE_CARRYOVERS: readonly ProtectiveCarryover[] = [
+  ...TELEMETRY_CARRYOVERS,
   {
     path: 'auth.enabled',
     direction: 'boolean',
@@ -438,60 +448,6 @@ export const PROTECTIVE_CARRYOVERS: readonly ProtectiveCarryover[] = [
   },
 ] as const;
 
-/**
- * The value every telemetry channel takes to protect the person: OFF.
- *
- * Stated once for all of them, because the clamp in
- * {@link salvageTelemetryDecision} has to know which side protects. It is also
- * what an unmentioned channel falls back to: a person's answer is only ever as
- * wide as the question they were asked, so a channel absent from the stored file
- * comes back OFF rather than at its schema default — the same reasoning
- * `backfillTelemetryUsageChannel` applies on the upgrade path.
- *
- * A future channel that did NOT protect by being off could not be clamped by
- * this code and would need its own rule.
- */
-const PROTECTIVE_TELEMETRY_VALUE = false;
-
-/**
- * Every telemetry channel, as the clamp and the whole-decision carryover
- * enumerate them.
- *
- * A channel added to the schema but missed here would keep its own default
- * through a wipe instead of being clamped, so `applyProtectedState` merges onto
- * the fresh section rather than replacing it — that way the miss costs the
- * clamp, never the whole block's validity.
- */
-const TELEMETRY_CHANNELS = [
-  'install',
-  'heartbeat',
-  'errorReporting',
-  'usage',
-  'linkAnalyticsToAccount',
-  'aiMetadata',
-] as const;
-
-/**
- * The stored telemetry block, read defensively. Every field is optional because
- * the source file failed validation and may be from any prior schema, and every
- * field carries `.catch(undefined)` so an unreadable value is dropped ON ITS OWN
- * rather than taking the whole decision down with it — a single hand-edited
- * channel must not cost the person the rest of their answer. A dropped field
- * then falls to the protective OFF, never to the schema's permissive default.
- */
-const StoredTelemetrySchema = z
-  .object({
-    userHasDecided: z.boolean().optional().catch(undefined),
-    install: z.boolean().optional().catch(undefined),
-    heartbeat: z.boolean().optional().catch(undefined),
-    errorReporting: z.boolean().optional().catch(undefined),
-    lastPromptedVersion: z.string().nullable().optional().catch(undefined),
-    usage: z.boolean().optional().catch(undefined),
-    linkAnalyticsToAccount: z.boolean().optional().catch(undefined),
-    aiMetadata: z.boolean().optional().catch(undefined),
-  })
-  .loose();
-
 /** The subset of a stored config this module knows how to carry across a wipe. */
 export interface SalvagedProtections {
   /**
@@ -620,7 +576,10 @@ export function salvageTelemetryDecision(
   const channels = {} as Record<(typeof TELEMETRY_CHANNELS)[number], boolean>;
   for (const channel of TELEMETRY_CHANNELS) {
     // A channel the file does not mention was never covered by their answer, so
-    // it takes the protective value rather than the schema default.
+    // it takes the protective value rather than the schema default. On purpose
+    // this includes `linkAnalyticsToAccount`, which a new install no longer
+    // stores (ADR 261122-133041): after a wipe, a missing link becomes a STORED
+    // no, so the build's default can never turn it on later.
     const chosen = telemetry[channel] ?? PROTECTIVE_TELEMETRY_VALUE;
     const freshValue = fresh.data[channel] ?? PROTECTIVE_TELEMETRY_VALUE;
     const value = chosen === PROTECTIVE_TELEMETRY_VALUE ? chosen : freshValue;
@@ -636,6 +595,15 @@ export function salvageTelemetryDecision(
     ...channels,
     userHasDecided: true,
     lastPromptedVersion: telemetry.lastPromptedVersion ?? null,
+    // Never carried: it matters only to an install that never answered, and a
+    // record of a notice must never outlive the file that held it.
+    channelNotice: null,
+    // The owner's own destinations are not carried (sending to fewer places is
+    // the protective side); a choice not to send to dorkos.ai is (DOR-5000).
+    destinations: {
+      alsoSendToDorkos: telemetry.destinations?.alsoSendToDorkos !== false,
+      list: [],
+    },
   };
 }
 

@@ -8,8 +8,8 @@ import {
   initSessionVisibility,
   resetSessionVisibility,
   type SessionVisibility,
-} from '../../../../audit/session-visibility.js';
-import { OWNER_READER, type AuditReader } from '../../../../audit/visibility.js';
+} from '../../../../record/audit/session-visibility.js';
+import { OWNER_READER, type AuditReader } from '../../../../record/audit/visibility.js';
 import {
   listRunningChats,
   runningChatsHandOutsideWords,

@@ -31,8 +31,8 @@ import type {
 } from '@dorkos/shared/running-chats';
 import type { SessionStatus } from '@dorkos/shared/session-stream';
 import type { MeshCore } from '@dorkos/mesh';
-import { readableSessionIds } from '../../../audit/session-visibility.js';
-import type { AuditReader } from '../../../audit/visibility.js';
+import { readableSessionIds } from '../../../record/audit/session-visibility.js';
+import type { AuditReader } from '../../../record/audit/visibility.js';
 import { runtimeRegistry } from '../../../core/runtime-registry.js';
 import { chatTitleOf } from '../chat-message-wiring.js';
 import { chatStateOf } from '../chat-read.js';

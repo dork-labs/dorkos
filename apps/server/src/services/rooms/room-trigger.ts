@@ -122,7 +122,7 @@
  * @module server/services/rooms/room-trigger
  */
 import { waitForRoomRelease } from './room-trigger/release-wait.js';
-import { outsideAuditScope } from '../audit/audit-context.js';
+import { outsideAuditScope } from '../record/audit/audit-context.js';
 import { ROOM_LIVE_BEAT_MS } from '@dorkos/shared/room-schemas';
 import type {
   AuthorKind,

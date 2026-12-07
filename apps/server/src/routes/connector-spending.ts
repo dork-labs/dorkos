@@ -26,8 +26,8 @@ import { limitMoney, money } from '../services/connectors/spending/spend-copy.js
 import { spendingSummary } from '../services/connectors/spending/spending-summary.js';
 import { problemRefusalUnlessOwner, type AccountOwnerWording } from './cloud-owner-bar.js';
 import { holdForStepUp } from './step-up-guard.js';
-import type { ActivityService } from '../services/activity/activity-service.js';
-import { readActivityActor } from '../services/activity/activity-actor.js';
+import type { ActivityService } from '../services/record/activity/activity-service.js';
+import { readActivityActor } from '../services/record/activity/activity-actor.js';
 import type { RequestFacts } from '../http/request-facts.js';
 
 /** What the spending routes read. */

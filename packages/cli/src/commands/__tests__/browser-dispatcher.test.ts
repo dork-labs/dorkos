@@ -16,8 +16,8 @@ const fixture = vi.hoisted(() => ({
 const readiness = { state: 'unavailable', cause: 'VERIFICATION_UNAVAILABLE' };
 const missing = {
   schemaVersion: 1,
-  pinnedPackageVersion: '1.65.0-alpha-2026-10-30',
-  chromiumRevision: '1252',
+  pinnedPackageVersion: '1.65.2',
+  chromiumRevision: '1255',
   platform: 'darwin',
   arch: 'arm64',
   observation: 'files-only',

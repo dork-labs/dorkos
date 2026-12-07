@@ -26,7 +26,7 @@
  * Together the three tests form defense in depth around the privacy
  * contract documented in `contributing/marketplace-telemetry.md`.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import os from 'node:os';
 
 const { mockReadFile, mockWriteFile, mockMkdir } = vi.hoisted(() => ({
@@ -52,6 +52,7 @@ import {
   type InstallEvent,
 } from '../telemetry-hook.js';
 import { registerDorkosCommunityTelemetry } from '../telemetry-reporter.js';
+import { createTelemetryDispatch } from '../../../telemetry/sink/telemetry-dispatch.js';
 
 const DORK_HOME = '/tmp/test-dork-home-privacy';
 const DORKOS_VERSION = '9.9.9-privacy-test';
@@ -81,7 +82,6 @@ const sampleEvent: InstallEvent = {
 
 describe('telemetry-privacy (end-to-end)', () => {
   let fetchSpy: ReturnType<typeof vi.fn>;
-  let originalFetch: typeof globalThis.fetch | undefined;
 
   beforeEach(() => {
     _resetTelemetryReporter();
@@ -94,19 +94,26 @@ describe('telemetry-privacy (end-to-end)', () => {
     mockReadFile.mockRejectedValue(Object.assign(new Error('ENOENT'), { code: 'ENOENT' }));
 
     fetchSpy = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
-    originalFetch = globalThis.fetch;
-    vi.stubGlobal('fetch', fetchSpy);
   });
 
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    if (originalFetch) {
-      globalThis.fetch = originalFetch;
-    }
-  });
+  /** The real dispatcher and the DorkOS wire format, with only `fetch` faked. */
+  function deliver() {
+    return createTelemetryDispatch({
+      readEnv: () => ({}),
+      readConsent: () => true,
+      fetchImpl: fetchSpy as unknown as typeof fetch,
+    });
+  }
 
   it('only sends allow-listed keys in the JSON body', async () => {
-    registerDorkosCommunityTelemetry(true, DORK_HOME, DORKOS_VERSION);
+    registerDorkosCommunityTelemetry({
+      consent: true,
+      isConsentLive: () => true,
+      dorkHome: DORK_HOME,
+      dorkosVersion: DORKOS_VERSION,
+      debug: false,
+      deliver: deliver(),
+    });
     await reportInstallEvent(sampleEvent);
 
     expect(fetchSpy).toHaveBeenCalledTimes(1);
@@ -138,7 +145,14 @@ describe('telemetry-privacy (end-to-end)', () => {
     const username = os.userInfo().username;
     const cwd = process.cwd();
 
-    registerDorkosCommunityTelemetry(true, DORK_HOME, DORKOS_VERSION);
+    registerDorkosCommunityTelemetry({
+      consent: true,
+      isConsentLive: () => true,
+      dorkHome: DORK_HOME,
+      dorkosVersion: DORKOS_VERSION,
+      debug: false,
+      deliver: deliver(),
+    });
     await reportInstallEvent(sampleEvent);
 
     expect(fetchSpy).toHaveBeenCalledTimes(1);
@@ -157,7 +171,14 @@ describe('telemetry-privacy (end-to-end)', () => {
   });
 
   it('makes zero fetch calls when consent is false', async () => {
-    registerDorkosCommunityTelemetry(false, DORK_HOME, DORKOS_VERSION);
+    registerDorkosCommunityTelemetry({
+      consent: false,
+      isConsentLive: () => true,
+      dorkHome: DORK_HOME,
+      dorkosVersion: DORKOS_VERSION,
+      debug: false,
+      deliver: deliver(),
+    });
     await reportInstallEvent(sampleEvent);
 
     expect(fetchSpy).not.toHaveBeenCalled();

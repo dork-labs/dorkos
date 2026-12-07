@@ -13,12 +13,13 @@ import { loopbackHold } from '../agent-tool-reach/loopback-hold.js';
 import { offeredAgentToolsReader } from '../agent-tool-reach/offered-agent-tools-reader.js';
 import type { ServerPrincipalProof } from '../../services/core/connections-lease/index.js';
 import { initAgentRaiseCards } from '../../services/core/approvals/agent-raise/agent-raise-cards.js';
+import { wirePreparedStarts } from './capability-wiring/prepared-starts.js';
 import { mcpCapabilityDepsOf } from './capability-wiring/mcp-capability-deps.js';
 import { routeDoorDeps } from './capability-wiring/route-door-deps.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { composeDorkOsCapabilityRegistry } from '../../services/core/self-description/dorkos-registry.js';
 import { logger } from '../../lib/logger.js';
-import { auditCapabilityDeps } from '../../services/audit/index.js';
+import { auditCapabilityDeps } from '../../services/record/audit/index.js';
 import { createDorkLinkLookups } from '../../services/core/links/link-lookups.js';
 import { callerViewer } from '../../services/rooms/service/room-caller-author.js';
 import { sessionExists } from '../../services/session/launch/session-exists.js';
@@ -33,7 +34,7 @@ import { eventFanOut } from '../../services/core/event-fan-out.js';
 import { bindReadOnlyMcpToolRegistry } from '../../services/core/external-mcp/tool-security.js';
 import { movedToolTierOf } from '../../services/core/capabilities/declarations/gate-action.js';
 import { bindMovedToolTiers } from '../../services/runtimes/claude-code/messaging/classifier-context.js';
-import { bindDorkosToolNames } from '../../services/audit/record-tool-use.js';
+import { bindDorkosToolNames } from '../../services/record/audit/record-tool-use.js';
 import { initApprovalSubjectResolvers } from '../../services/core/approvals/index.js';
 import { initCapabilityTierGate } from '../../services/core/capabilities/index.js';
 import { onTrustStopChange } from '../../services/core/operator/config-write.js';
@@ -79,6 +80,8 @@ import type { WireSessionServicesResult } from './session-services.js';
 import type { WireMcpTasksAndSkillsResult } from './mcp-tasks-skills.js';
 import type { ServerRefs } from '../server-refs.js';
 import { globalMcpPersonDepsFor } from '../../services/mesh/global-mcp/global-mcp-person-capabilities.js';
+import { telemetryDestinationDepsFor } from './capability-wiring/telemetry-destination-deps.js';
+import type { StartTelemetryExtensionsAndRuntimesResult } from './telemetry-extensions-runtimes.js';
 import { wirePrograms } from '../programs.js';
 import {
   connectionOwnerDepsFor,
@@ -86,7 +89,7 @@ import {
 } from '../../services/connectors/resources/owner-capabilities.js';
 import { enrichTopology } from '../../routes/mesh-topology.js';
 import { sessionRelayDoorDeps } from '../../routes/session-relay.js';
-import { captureClientError } from '../../services/core/error-reporter.js';
+import { captureClientError } from '../../services/telemetry/reporters/error-reporter.js';
 import { probeLoopbackPort } from '../../services/workbench-serve/index.js';
 import { isPersonalComputer } from '../../services/core/server-role/role-checks.js';
 import { readStateDoorDeps } from '../../routes/read-cursors.js';
@@ -124,6 +127,7 @@ export interface ComposeCapabilitiesInput extends ConnectionOwnerServices {
   workQueue: WireSessionServicesResult['workQueue'];
   workClaims: WireSessionServicesResult['workClaims'];
   programClaims: WireSessionServicesResult['programClaims'];
+  telemetryDestinations: StartTelemetryExtensionsAndRuntimesResult['telemetryDestinations'];
   activityService: WireCoreStoresResult['activityService'];
   roomStore: WireRoomsResult['roomStore'];
   approvalService: WireConnectorEventsAndApprovalsResult['approvalService'];
@@ -170,6 +174,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
     workQueue,
     workClaims,
     programClaims,
+    telemetryDestinations,
     activityService,
     roomStore,
     approvalService,
@@ -229,7 +234,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       // The default agent's writer, on `/api/config/agents/defaultAgent` on every server (DOR-4978).
       defaultAgentDeps: { write: writeDefaultAgent },
       ...(refs.mcpToolDeps && { operatorDeps: refs.mcpToolDeps }),
-      ...(connectorRuntimePrincipals && nativeToolTurns(connectorRuntimePrincipals)),
+      preparedStarts: wirePreparedStarts(refs, db),
+      ...(connectorRuntimePrincipals && nativeToolTurns(connectorRuntimePrincipals, refs)),
       ...(refs.marketplaceMcpDeps && { marketplaceDeps: refs.marketplaceMcpDeps }),
       // Ordinary MCP surfaces expose only provider-neutral discovery. Private
       // account management stays in owner routes, while exact operation calls
@@ -264,6 +270,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       ...(mcpDeps && { mcpDeps }),
       // The MCP servers a person adds for every agent, on their REST paths (DOR-4978).
       ...globalMcpPersonDepsFor(deps, () => refs.meshCore),
+      // Where usage data goes, on `/api/telemetry-destinations` (DOR-5000).
+      ...telemetryDestinationDepsFor(telemetryDestinations),
       // The owner's programs (DOR-5313); building them sweeps and says the carried-over notice.
       // A revoke ends the program's claims at once (DOR-5463). The same hook, through the real
       // `program.revoke` and `wirePrograms`: `conversations/claims/__tests__/program-claim-doors.test.ts`.
@@ -636,8 +644,6 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
   // Registry-wide rather than default-only: a relay-aware runtime needs the
   // relay whether or not it happens to be `runtimes.default`.
   if (refs.relayCore) {
-    for (const runtime of runtimeRegistry.listRuntimes()) {
-      runtime.setRelay?.(refs.relayCore);
-    }
+    for (const runtime of runtimeRegistry.listRuntimes()) runtime.setRelay?.(refs.relayCore);
   }
 }

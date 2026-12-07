@@ -39,19 +39,12 @@ const FRESH_TELEMETRY = {
   usage: false,
   linkAnalyticsToAccount: false,
   aiMetadata: false,
+  channelNotice: null,
+  destinations: { alsoSendToDorkos: true, list: [] },
 };
 
 /** A telemetry block as it stands for someone who answered "no" to everything. */
-const OPTED_OUT = {
-  userHasDecided: true,
-  install: false,
-  heartbeat: false,
-  errorReporting: false,
-  lastPromptedVersion: '0.57.0',
-  usage: false,
-  linkAnalyticsToAccount: false,
-  aiMetadata: false,
-};
+const OPTED_OUT = { ...FRESH_TELEMETRY, userHasDecided: true, lastPromptedVersion: '0.57.0' };
 
 describe('salvageTelemetryDecision', () => {
   it('carries an explicit opt-out back verbatim', () => {
@@ -106,16 +99,8 @@ describe('salvageTelemetryDecision', () => {
       { telemetry: { userHasDecided: true } },
       FRESH_TELEMETRY
     );
-    expect(salvaged).toEqual({
-      userHasDecided: true,
-      install: false,
-      heartbeat: false,
-      errorReporting: false,
-      lastPromptedVersion: null,
-      usage: false,
-      linkAnalyticsToAccount: false,
-      aiMetadata: false,
-    });
+    // Every channel off, as a fresh config has them, with the decision carried.
+    expect(salvaged).toEqual({ ...FRESH_TELEMETRY, userHasDecided: true });
   });
 
   it('drops a garbage block rather than carrying it into a fresh file', () => {
@@ -160,7 +145,8 @@ describe('salvageProtectedState', () => {
     const sharing = { ...OPTED_OUT, install: true, heartbeat: true, usage: true };
     const salvaged = salvageProtectedState({ telemetry: sharing }, fresh);
     expect(salvaged.telemetry).toBeUndefined();
-    expect(salvaged.leaves).toEqual({});
+    // Only their stored no to linking survives, the protective side (DOR-4999).
+    expect(salvaged.leaves).toEqual({ 'telemetry.linkAnalyticsToAccount': false });
   });
 
   it('never carries a value more permissive than a fresh install', () => {
@@ -799,6 +785,7 @@ describe('ConfigManager recovery keeps protections (real conf + Ajv)', () => {
     expect(telemetry.heartbeat).toBe(false);
     expect(telemetry.usage).toBe(false);
     expect(telemetry.errorReporting).toBe(false);
+    // The stored "no" to linking is carried: absent would follow usage (DOR-4999).
     expect(telemetry.linkAnalyticsToAccount).toBe(false);
     expect(telemetry.aiMetadata).toBe(false);
     // The notice is armed again, so they get asked rather than silently opted out.

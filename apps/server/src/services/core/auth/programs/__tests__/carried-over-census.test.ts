@@ -26,7 +26,8 @@
  *   signed-in session, which a key is not;
  * - past the person bar, the handler: each such capability is invoked through
  *   the real registry with a program's pass, and a handler that refuses a
- *   program (`PERSON_ONLY`) keeps it out.
+ *   program (`PERSON_ONLY`) keeps it out. The prepared-chat handler likewise
+ *   requires a verified agent binding, which a program key cannot supply.
  *
  * What is left is what the key reaches, pinned in
  * `carried-over-reach.snapshot.json`; joining it is a reviewed edit there.
@@ -47,11 +48,13 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import { user as userTable } from '@dorkos/db';
 import { noopLogger } from '@dorkos/shared/logger';
 
+import type { PreparedStartOwner } from '../../../../conversations/chat-messages/spin-off/prepared-start-owner.js';
 import type { RequestFacts } from '../../../../../http/request-facts.js';
 import { assessPerson } from '../../../../../lib/http/person-bar.js';
 import { configManager, initConfigManager } from '../../../config-manager.js';
 import { initAuth } from '../../index.js';
 import {
+  CapabilityToolError,
   composeRegistry,
   personCaller,
   type CapabilityDefinition,
@@ -68,6 +71,7 @@ import { directoryDomain } from '../../../directory/directory-capabilities.js';
 import { spaceComputersDomain } from '../../../../space-computers/space-computer-capabilities.js';
 import { conformancePersonDoorDeps } from '../../../capabilities/__tests__/capability-conformance-person-doors.js';
 import { conformanceSampleInputs } from '../../../capabilities/__tests__/capability-conformance-samples.js';
+import { telemetryDestinationDomain } from '../../../../telemetry/sink/destination-capabilities.js';
 import { programDomain } from '../program-capabilities.js';
 
 /** The domains that hold every person-barred capability, with stand-in deps. */
@@ -76,6 +80,7 @@ const BARRED_DOMAINS = [
   extensionPersonDomain,
   directoryDomain,
   spaceComputersDomain,
+  telemetryDestinationDomain,
 ];
 
 const SNAPSHOT = new URL('./carried-over-reach.snapshot.json', import.meta.url);
@@ -151,6 +156,22 @@ async function verdictOf(
     }
   }
   if (capability.confirmFirst && capability.confirmFirst.when === undefined) return 'held';
+  if (capability.id.startsWith('runtime-control.')) {
+    // Present dependencies so a missing owner cannot hide a missing caller check.
+    const deps = { logger: noopLogger, registry: barred, preparedStarts: {} as PreparedStartOwner };
+    const input = capability.input.parse(SAMPLES[capability.id] ?? {});
+    try {
+      await capability.invoke(deps, input, {
+        caller: { kind: 'program', accountId: OWNER, keyId: 'fixture-key' },
+      });
+    } catch (error) {
+      const payload = error instanceof CapabilityToolError ? error.payload : undefined;
+      if ((payload as { code?: string } | undefined)?.code === 'AGENT_IDENTITY_UNVERIFIED')
+        return 'handler';
+      throw error;
+    }
+    return 'reached';
+  }
   if (http.callerBar !== 'person') return 'reached';
   if (assessPerson(keyFacts(http.method), http.personCopy!) !== null) return 'person-bar';
   try {

@@ -9,7 +9,7 @@
  */
 import type { Db } from '@dorkos/db';
 import { logger } from '../../../lib/logger.js';
-import type { RecordAuditInput } from '../../audit/audit-trail.js';
+import type { RecordAuditInput } from '../../record/audit/audit-trail.js';
 import type { CapabilityDeps } from '../../core/capabilities/capability-definition.js';
 import { ProgramClaimService } from './program-claim-service.js';
 

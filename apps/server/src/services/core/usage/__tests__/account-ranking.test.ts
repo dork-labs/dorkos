@@ -20,7 +20,7 @@ import {
 import {
   recordAccountSignin,
   resetAccountSignins,
-} from '../../../observability/account-signin-state.js';
+} from '../../../telemetry/account-signin-state.js';
 import {
   ADVISOR_TIMEOUT_MS,
   __resetAccountAdvisorForTests,

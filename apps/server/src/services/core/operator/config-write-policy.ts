@@ -700,6 +700,28 @@ export const CONFIG_WRITE_POLICY = {
   'telemetry.usage': 'operator-only',
   'telemetry.linkAnalyticsToAccount': 'operator-only',
   'telemetry.aiMetadata': 'operator-only',
+  // The record that the per-build default's notice or card was shown (ADR
+  // 261122-133041). Only the server writes it; `refuseDedicatedConfigPaths`
+  // refuses it to every config door, people included, so this is the second
+  // guard, not the only one.
+  'telemetry.channelNotice.version': 'operator-only',
+  'telemetry.channelNotice.informed': 'operator-only',
+  'telemetry.channelNotice.cardShown': 'operator-only',
+  // Where usage data goes and the keys for it (DOR-5000). Only the destination
+  // doors on `/api/telemetry-destinations` write it, and `refuseDedicatedConfigPaths` refuses
+  // it to every config door, so this is the second guard. Every field,
+  // the name included, is the owner's alone.
+  'telemetry.destinations.alsoSendToDorkos': 'operator-only',
+  'telemetry.destinations.list[].name': 'operator-only',
+  'telemetry.destinations.list[].id': 'operator-only',
+  'telemetry.destinations.list[].enabled': 'operator-only',
+  'telemetry.destinations.list[].format': 'operator-only',
+  'telemetry.destinations.list[].url': 'operator-only',
+  'telemetry.destinations.list[].host': 'operator-only',
+  'telemetry.destinations.list[].projectKeyRef': 'operator-only',
+  'telemetry.destinations.list[].endpoint': 'operator-only',
+  'telemetry.destinations.list[].headers[].name': 'operator-only',
+  'telemetry.destinations.list[].headers[].valueRef': 'operator-only',
 
   'workspace.enabled': 'agent-writable',
   // Where worktrees are created, resolved without a boundary check.
@@ -869,8 +891,7 @@ export const CONFIG_WRITE_POLICY = {
   'runtimes.maxAgentChats': 'operator-only',
   // An agent would be granting itself the person's own sign-in (DOR-5190).
   'runtimes.agentsUseMainSignIn': 'operator-only',
-  // The machine-wide load gate every agent's heavy shell jobs wait behind
-  // (DOR-4209). Every leaf is the person's: an agent that could switch it off,
+  // The machine load gate (DOR-4209) is the person's. An agent that could switch it off,
   // raise the limit, add slots, shorten the hard cap or take a command off the
   // heavy list would be letting its own job past the wait.
   'runtimes.loadGate.enabled': 'operator-only',
@@ -885,6 +906,7 @@ export const CONFIG_WRITE_POLICY = {
   'runtimes.codex.defaultEffort': 'agent-writable',
   'runtimes.doe.enabled': 'agent-writable',
   'runtimes.doe.defaultModel': 'agent-writable',
+  'runtimes.doe.profiles': 'operator-only',
   'runtimes.doe.inference.source': 'operator-only',
   'runtimes.doe.inference.provider': 'operator-only',
   'runtimes.doe.inference.protocol': 'operator-only',
@@ -948,6 +970,7 @@ export const CONFIG_WRITE_POLICY = {
   // The credential and the identity of the account link.
   'cloud.instanceToken': 'operator-only',
   'cloud.instanceName': 'operator-only',
+  'cloud.instanceNameChosen': 'operator-only',
   'cloud.linkedAccountLabel': 'operator-only',
   // Decides which earlier link (and its connected apps) the next link asks to
   // continue. Machine-managed by the link flow; an agent writing it could aim

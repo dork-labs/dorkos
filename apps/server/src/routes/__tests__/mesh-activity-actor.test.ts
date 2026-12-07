@@ -92,7 +92,7 @@ import type { MeshCore } from '@dorkos/mesh';
 import { createMeshRoutes } from '../mesh.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { meshDomain } from '../../services/mesh/doors/mesh-capabilities.js';
-import type { ActivityService } from '../../services/activity/activity-service.js';
+import type { ActivityService } from '../../services/record/activity/activity-service.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 
 const fixtureTarget = swappableServer();

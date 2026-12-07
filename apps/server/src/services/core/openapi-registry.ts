@@ -331,6 +331,7 @@ const UpdateCheckResultSchema = z.object({
   installedVersionSource: z.enum(['package', 'index', 'commit']).optional(),
   latestVersionSource: z.enum(['package', 'index', 'commit']).optional(),
   note: z.string().optional(),
+  needsDorkosVersion: z.string().optional(),
 });
 
 /**
@@ -665,6 +666,10 @@ registry.registerPath({
       content: { 'application/json': { schema: SessionSchema } },
     },
     404: problemResponse('Session not found'),
+    409: problemResponse(
+      '`session_start_pending`: this person’s original mini-app run has no readable chat yet. ' +
+        'The response includes its runId, startState and optional startTitle.'
+    ),
   },
 });
 
@@ -2104,6 +2109,11 @@ registry.registerPath({
           schema: z.object({
             status: z.literal('requires_confirmation'),
             confirmationToken: z.string(),
+            approvalId: z
+              .string()
+              .describe(
+                'The waiting card, which the agent may withdraw once it no longer needs it.'
+              ),
             preview: LocalPermissionPreviewSchema,
             message: z.string(),
           }),
@@ -2302,6 +2312,11 @@ registry.registerPath({
           schema: z.object({
             status: z.literal('requires_confirmation'),
             confirmationToken: z.string(),
+            approvalId: z
+              .string()
+              .describe(
+                'The waiting card, which the agent may withdraw once it no longer needs it.'
+              ),
             updates: z.array(z.unknown()),
             message: z.string(),
           }),
@@ -2545,6 +2560,9 @@ const StartLinkResultSchema = z.object({
     description: 'The approval page with the code already filled in, when the service sent one.',
   }),
   expiresAt: z.string().openapi({ description: 'ISO timestamp after which the code is dead.' }),
+  deviceName: z.string().optional().openapi({
+    description: 'The name the account will call this computer once the code is approved.',
+  }),
 });
 
 const CloudLinkStatusSchema = z.object({
@@ -2562,6 +2580,10 @@ const CloudLinkStatusSchema = z.object({
   approvedCode: z.string().optional().openapi({
     description:
       'The code whose approval made this link. Present only while linked by it, never after a relink that did not replace the link.',
+  }),
+  suggestedDeviceName: z.string().optional().openapi({
+    description:
+      'The name a link started now with no name would send. Present only while `idle` or `expired`, and only to the owner of this DorkOS.',
   }),
 });
 

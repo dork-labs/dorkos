@@ -51,7 +51,7 @@ import { withRunTurn } from './turn-deps.js';
 import { watchPersonWaits } from './person-wait.js';
 import { isOwnersCleanSend } from './owner-send.js';
 import { withKeptCeiling } from './carried-limits.js';
-import { feedRun, handBackRun, launchVerdictOf, runStopAsked } from './run-feed.js';
+import { checkRunSend, feedRun, handBackRun, launchVerdictOf } from './run-feed.js';
 import { forgetLine, lineCrossed, markLaunchDead } from '../turn-port/protected-line.js';
 import type { DispatcherRunFeed } from '../turn-port/facts.js';
 import { forgetHeldRuns, holdRun, releaseRun } from '../turn-port/facts.js';
@@ -263,12 +263,9 @@ export function launchDispatch(
   // exit releases it through `clearIfOurs`, the settle only after its run ended.
   if (plan.runId !== undefined) holdRun(plan.runId);
   try {
-    // A rowless run's saved stop is read last before its runtime (DOR-5562).
-    const runId = plan.runId;
-    const rowless = !getMessageQueueStore()?.get(messageId);
     started = triggerTurn({
       sessionId: plan.sessionId,
-      ...(runId !== undefined && rowless ? { stopAsked: () => runStopAsked(runId) } : {}),
+      ...checkRunSend(plan, !getMessageQueueStore()?.get(messageId)),
       ...(turn.turnStarter !== undefined ? { turnStarter: turn.turnStarter } : {}),
       clientId,
       // The ROW's words, not the ones the plan was built with: a message that

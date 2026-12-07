@@ -105,7 +105,7 @@ vi.mock('../../../../../lib/boundary.js', () => ({
     return p;
   }),
 }));
-vi.mock('../../../../core/usage-reporter.js', () => ({ reportUsageEvent: vi.fn() }));
+vi.mock('../../../../telemetry/reporters/usage-reporter.js', () => ({ reportUsageEvent: vi.fn() }));
 vi.mock('../../../../workspace/room-session-place.js', () => ({
   resolveSessionCwdWithRoom: vi.fn(async (opts: { cwd?: string }) => ({
     rung: 'explicit',
@@ -123,8 +123,8 @@ vi.mock('../../../../session/projector-persistence.js', async (importOriginal) =
   ...(await importOriginal<object>()),
   persistenceModeFor: vi.fn(() => 'none'),
 }));
-vi.mock('../../../../observability/dispatch-buffers.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../../observability/dispatch-buffers.js')>()),
+vi.mock('../../../../telemetry/dispatch-buffers.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../../telemetry/dispatch-buffers.js')>()),
   recordDispatchStart: vi.fn(),
   recordDispatchEnd: vi.fn(),
 }));
@@ -200,7 +200,7 @@ import { setWorkClaims } from '../../../../conversations/claims/work-claim-curre
 import {
   initSessionVisibility,
   resetSessionVisibility,
-} from '../../../../audit/session-visibility.js';
+} from '../../../../record/audit/session-visibility.js';
 import { SessionStore } from '../../sessions/session-store.js';
 import { createSessionStartHandler } from '../../../../../startup/agent-tool-reach/session-start.js';
 import { installSpinOffPort } from './session-tools-port.fixture.js';

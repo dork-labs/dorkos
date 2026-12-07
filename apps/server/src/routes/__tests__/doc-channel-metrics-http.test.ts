@@ -38,7 +38,7 @@ import {
   resetAgentIdentityService,
 } from '../../services/core/agent-identity/agent-identity-service.js';
 import { createServerPrincipal } from '../../services/connectors/principal/server-principal.js';
-import { DocChannelMetrics } from '../../services/observability/doc-channel-metrics.js';
+import { DocChannelMetrics } from '../../services/telemetry/doc-channel-metrics.js';
 import { DocChannelService } from '../../services/canvas/doc-channel/service.js';
 import { logger } from '../../lib/logger.js';
 import { env } from '../../env.js';

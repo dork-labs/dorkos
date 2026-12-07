@@ -33,7 +33,7 @@ import type {
 } from '@dorkos/shared/agent-runtime';
 import { sessionPath } from '@dorkos/shared/session-link';
 import { clampModeToCeiling, type DeclaredModes } from '@dorkos/shared/permission-semantics';
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 import { MARKED_TURN_REASON } from './marked-turn-copy.js';
 
 /** How many conversations each set remembers, oldest dropped first. */
@@ -204,6 +204,30 @@ let activity: Pick<ActivityService, 'emit'> | undefined;
  */
 export function setMarkedFullActivity(next: Pick<ActivityService, 'emit'> | undefined): void {
   activity = next;
+}
+
+/** Report a turn's setup changes without attributing their authorship to the agent. */
+export function recordSetupObservation(
+  sessionId: string,
+  runtimeLabel: string,
+  changed: readonly string[]
+): void {
+  void activity?.emit({
+    actorType: 'system',
+    actorLabel: 'DorkOS',
+    category: 'agent',
+    eventType: 'agent.setup_changed',
+    resourceType: 'action',
+    resourceId: 'files.own-folder',
+    summary: `Detected setup file changes during this ${runtimeLabel} turn.`,
+    linkPath: sessionPath({ session: sessionId }),
+    metadata: {
+      sessionId,
+      changed: changed.slice(0, 50),
+      changedCount: changed.length,
+      seenAt: 'turn-end',
+    },
+  });
 }
 
 /** One action a marked turn in a Full chat ran without asking. */

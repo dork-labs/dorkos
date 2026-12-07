@@ -83,12 +83,12 @@ export default function PrivacyPolicyPage() {
           <p className="text-warm-gray leading-relaxed">
             Optional usage telemetry is separate from the information needed to run hosted features.
             The settings below control telemetry. They do not disable account access or a
-            notification you enabled. If you choose to help, the app can share a small daily
-            heartbeat and anonymous marketplace install counts so we can see roughly how many people
-            run DorkOS. It sends a random install id, the DorkOS version, your platform and chip
-            type, which runtimes you have on, whether the tunnel and cloud link are enabled, and
-            rough counts. It never sends your prompts, code, file paths, hostname, username, or
-            session content as telemetry.
+            notification you enabled. If you choose to help, the app can share a small daily ping
+            and anonymous marketplace install counts so we can see roughly how many people run
+            DorkOS. It sends a random install id, the DorkOS version, your platform and chip type,
+            which runtimes you have on, whether the tunnel and cloud link are enabled, and rough
+            counts. It never sends your prompts, code, file paths, hostname, username, or session
+            content as telemetry.
           </p>
           <p className="text-warm-gray leading-relaxed">
             If you also turn on feature-usage data, the app tells us when it starts, when you start
@@ -101,7 +101,7 @@ export default function PrivacyPolicyPage() {
             Crash reports and AI run summaries (the model, token counts, time, and cost of each
             agent turn) are separate choices, each off until you turn it on. Feature-usage events,
             crash reports, and AI run summaries go to dorkos.ai, which passes them to PostHog, our
-            analytics service. The heartbeat and install counts stay in our own database. Every
+            analytics service. The daily ping and install counts stay in our own database. Every
             channel carries the same random install id.
           </p>
           <p className="text-warm-gray leading-relaxed">
@@ -124,15 +124,15 @@ export default function PrivacyPolicyPage() {
           </p>
           <p className="text-warm-gray leading-relaxed">
             Coming soon, not yet in any release: the Mac app, the Windows alpha, npm and the
-            official Docker image will share the heartbeat, install counts and feature-usage data by
-            default, after telling you first. Builds from source stay off. In the EU, the EEA, the
-            UK and Switzerland, the app will ask first, and nothing sends until you choose. If this
-            install is linked to a DorkOS account, that data will be linked to your account while
-            sharing is on. If your settings already have account linking off (the default today), it
-            stays off, and the card shows it unchecked. A choice you already made is kept. If you
-            never answered, you will see the new notice or card first; outside the EU, EEA, UK and
-            Switzerland, sharing then starts. The off switches above always win. Crash reports and
-            AI run summaries stay off until you turn them on. The{' '}
+            official Docker image will share the daily ping, install counts and feature-usage data
+            by default, after telling you first. Builds from source stay off. In the EU, the EEA,
+            the UK and Switzerland, the app will ask first, and nothing sends until you choose. If
+            this install is linked to a DorkOS account, that data will be linked to your account
+            while sharing is on. If your settings already have account linking off (the default
+            today), it stays off, and the card shows it unchecked. A choice you already made is
+            kept. If you never answered, you will see the new notice or card first; outside the EU,
+            EEA, UK and Switzerland, sharing then starts. The off switches above always win. Crash
+            reports and AI run summaries stay off until you turn them on. The{' '}
             <Link
               href="/telemetry#coming-soon"
               className="text-charcoal hover:text-brand-orange underline"

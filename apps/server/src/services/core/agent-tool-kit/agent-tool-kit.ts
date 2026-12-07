@@ -34,7 +34,7 @@ import type { NotifyDmDeps } from '../../relay/notify-dm.js';
 import type { MeshCore } from '@dorkos/mesh';
 import type { ExtensionManager } from '../../extensions/extension-manager.js';
 import type { RuntimeRegistry } from '../runtime-registry.js';
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 import type { ApprovalService } from '../approvals/index.js';
 import type { CapabilityHandlerContext } from '../capabilities/registry.js';
 

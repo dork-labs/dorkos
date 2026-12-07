@@ -77,7 +77,9 @@ import {
   markSlotlessApprovals,
   seedAgentsMayPickOff,
   seedAgentsUseMainSignInOff,
+  seedTelemetryChannelNotice,
 } from './v0-90-onward.js';
+import { seedTelemetryDestinations } from './v0-147-onward.js';
 
 /**
  * Append-only `conf` migration chain keyed by app version. See
@@ -1219,4 +1221,19 @@ export const CONFIG_MIGRATIONS = {
   // section lacks it, and touches nothing else (DOR-5190). Absent already reads
   // as off; this puts the choice on disk. See `seedAgentsUseMainSignInOff`.
   '0.145.0': seedAgentsUseMainSignInOff,
+  // v0.144.1 is the newest tag and 0.145.0 is taken, so this opens 0.146.0.
+  // Frozen from merge; anything further opens `'0.147.0'`.
+  //
+  // Writes `telemetry.channelNotice: null` where the stored `telemetry`
+  // section lacks it, and touches nothing else (DOR-4999). See
+  // `seedTelemetryChannelNotice`.
+  '0.146.0': seedTelemetryChannelNotice,
+  // v0.144.1 is the newest tag and 0.146.0 is taken, so this opens 0.147.0.
+  // Frozen from merge; anything further opens `'0.148.0'`.
+  //
+  // Writes `telemetry.destinations: { alsoSendToDorkos: true, list: [] }`
+  // where the stored `telemetry` section lacks it, and touches nothing else
+  // (DOR-5000): a block already there, whatever it holds, is kept. See
+  // `seedTelemetryDestinations`.
+  '0.147.0': seedTelemetryDestinations,
 } as const;

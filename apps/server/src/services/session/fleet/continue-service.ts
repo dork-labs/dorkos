@@ -35,7 +35,7 @@ import {
 } from '@dorkos/shared/account-usage';
 import { creditsCanBeHad } from '../../core/cloud/credits-availability.js';
 import { logger } from '../../../lib/logger.js';
-import type { ActivityService } from '../../activity/activity-service.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { accountAdvisorOwner, invokeAdvisor } from '../../core/usage/account-advisor.js';
 import {

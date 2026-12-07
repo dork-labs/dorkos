@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { currentAuditActor, runWithAuditActor } from '../../audit/audit-context.js';
+import { currentAuditActor, runWithAuditActor } from '../../record/audit/audit-context.js';
 import { TASK_DIRECTORY_CATCH_UP_MS, TaskWatchCatchUp } from '../watch/task-watch-catch-up.js';
 
 function held() {

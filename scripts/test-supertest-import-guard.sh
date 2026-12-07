@@ -74,7 +74,7 @@ check 'sibling test accepts the facade' "$sibling" \
 echo '--- every owner-directory test block keeps the facade boundary ---'
 owner_dirs=(
   src/services/terminal
-  src/services/observability
+  src/services/telemetry
   src/services/runtimes/claude-code
   src/services/runtimes/codex
   src/services/runtimes/opencode
@@ -96,9 +96,9 @@ check 'terminal keeps node-pty allowance' src/services/terminal/__tests__/probe.
   "import pty from 'node-pty'; void pty;" allowed
 check 'terminal keeps cross-owner Codex ban' src/services/terminal/__tests__/probe.test.ts \
   "import { Codex } from '@openai/codex-sdk'; void Codex;" banned
-check 'observability keeps OpenTelemetry allowance' src/services/observability/__tests__/probe.test.ts \
+check 'telemetry keeps OpenTelemetry allowance' src/services/telemetry/__tests__/probe.test.ts \
   "import { trace } from '@opentelemetry/api'; void trace;" allowed
-check 'observability keeps cross-owner Claude ban' src/services/observability/__tests__/probe.test.ts \
+check 'telemetry keeps cross-owner Claude ban' src/services/telemetry/__tests__/probe.test.ts \
   "import { query } from '@anthropic-ai/claude-agent-sdk'; void query;" banned
 check 'claude-code keeps own SDK allowance' src/services/runtimes/claude-code/__tests__/probe.test.ts \
   "import { query } from '@anthropic-ai/claude-agent-sdk'; void query;" allowed
