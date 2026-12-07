@@ -76,6 +76,7 @@ export default defineConfig({
     './src/schema/work-queue/work-queue.ts',
     './src/schema/heartbeats/heartbeats.ts',
     './src/schema/remote/remote-commands.ts',
+    './src/schema/remote/hub-sessions-end.ts',
     './src/schema/runs/turn-runs.ts',
     './src/schema/runs/turn-effects.ts',
     './src/schema/runs/turn-run-bindings.ts',

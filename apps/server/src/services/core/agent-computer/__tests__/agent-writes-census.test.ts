@@ -245,7 +245,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'POST /api/hub/computers/:computerId/sessions/:sessionId/interrupt',
       'POST /api/hub/computers/:computerId/sessions/:sessionId/messages',
       'POST /api/hub/computers/link-code',
-      'POST /api/hub/link',
+      ...['link', 'relay-challenges', 'relay-secrets'].map((p) => `POST /api/hub/${p}`),
     ],
   ],
   [

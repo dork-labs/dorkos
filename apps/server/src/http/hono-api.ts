@@ -85,7 +85,7 @@ import { createFileRoutes } from '../routes/files.js';
 import { createHarnessRoutes, type HarnessRouterDeps } from '../routes/harness.js';
 import { createHealthRoutes, type HealthRouteDeps } from '../routes/health.js';
 import { createHubComputerRoutes } from '../routes/hub-computers.js';
-import { createHubLinkRoutes, hubLinkBodyRule } from '../routes/hub-link.js';
+import { createHubLinkingRoutes, hubLinkBodyRule } from '../routes/hub-link.js';
 import { createMarketplaceRoutes, type MarketplaceRouteDeps } from '../routes/marketplace.js';
 import { mountMarketplaceOff, type MarketplaceOff } from '../routes/marketplace-off.js';
 import { createMcpRoutes, type McpServerFactory } from '../routes/mcp.js';
@@ -552,8 +552,8 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   }
   // A hub's owner chatting with their linked computers; the `/api` 404 elsewhere.
   app.route('/api/hub/computers', createHubComputerRoutes());
-  // A computer redeeming its owner's link code; the `/api` 404 elsewhere.
-  app.route('/api/hub/link', createHubLinkRoutes());
+  // A computer linking with its owner's code, or re-keying; the `/api` 404 elsewhere.
+  app.route('/api/hub', createHubLinkingRoutes());
   // A Mac home's link and dial paths: served only on its pipes' own listeners, 404 here (W6).
   for (const macHomePath of MAC_HOME_PATHS) app.route(macHomePath, createMacHomePathsRoutes());
   // This computer's own switch for chatting from the web; the `/api` 404 on a hub.

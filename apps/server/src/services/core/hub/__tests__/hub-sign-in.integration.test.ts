@@ -16,7 +16,7 @@ const role = vi.hoisted(() => ({ value: 'hub' as 'computer' | 'hub' }));
 vi.mock('../../../../lib/server-role.js', () => ({ currentServerRole: () => role.value }));
 
 const { initAuth, verifyRequestAuth } = await import('../../auth/index.js');
-const { withRegistrationCaller } = await import('../../auth/registration-policy.js');
+const { callHubAuth, hubSignIn } = await import('./hub-sign-in-flow.js');
 const { initConfigManager } = await import('../../config-manager.js');
 const runner = await import('../hub-assignment-runner.js');
 const serving = await import('../hub-serving.js');
@@ -58,50 +58,12 @@ const RIGHT_CLIENT = () => ({
 
 /** One request to Better Auth, as the front door hands it on. */
 function call(route: string, init: { method?: string; cookie?: string; body?: unknown } = {}) {
-  return auth.handler(
-    new Request(`${ADDRESS}/api/auth/${route}`, {
-      method: init.method ?? 'GET',
-      redirect: 'manual',
-      headers: {
-        origin: ADDRESS,
-        ...(init.cookie ? { cookie: init.cookie } : {}),
-        ...(init.body ? { 'content-type': 'application/json' } : {}),
-      },
-      ...(init.body ? { body: JSON.stringify(init.body) } : {}),
-    })
-  );
-}
-
-/** The cookies a browser keeps from a response: the last one set under each name wins. */
-function cookiesOf(response: Response): string {
-  const kept = new Map<string, string>();
-  for (const value of response.headers.getSetCookie()) {
-    const pair = value.split(';')[0]!;
-    const name = pair.slice(0, pair.indexOf('='));
-    if (pair.endsWith('=')) kept.delete(name);
-    else kept.set(name, pair);
-  }
-  return [...kept.values()].join('; ');
+  return callHubAuth(auth, ADDRESS, route, init);
 }
 
 /** Drive a whole sign-in as a browser would; returns the callback's answer. */
-async function signIn(
-  extraCookie = ''
-): Promise<{ start: Response; back?: Response; cookie: string }> {
-  const start = await call('sign-in/social', {
-    method: 'POST',
-    body: { provider: 'dorkos', callbackURL: '/', errorCallbackURL: '/signed-out' },
-  });
-  if (start.status !== 200) return { start, cookie: '' };
-  const { url } = (await start.json()) as { url: string };
-  const authorize = await fetch(url, { redirect: 'manual' });
-  const location = new URL(authorize.headers.get('location')!);
-  const sent = [cookiesOf(start), extraCookie].filter(Boolean).join('; ');
-  // Inside the request's class, as `http/better-auth.ts` runs the handler.
-  const back = await withRegistrationCaller({ kind: 'hub', route: 'hub' }, () =>
-    auth.handler(new Request(location.href, { redirect: 'manual', headers: { cookie: sent } }))
-  );
-  return { start, back, cookie: cookiesOf(back) };
+function signIn(extraCookie = '') {
+  return hubSignIn(auth, ADDRESS, { extraCookie });
 }
 
 beforeAll(async () => {

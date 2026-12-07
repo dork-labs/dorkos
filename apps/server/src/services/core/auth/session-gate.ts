@@ -43,6 +43,11 @@
  *   redeeming the one-time link code its owner minted (`routes/hub-link.ts`,
  *   step B3). The computer never signs in to the hub; the code is its
  *   credential. A trailing slash or any sibling under `/api/hub/` stays gated.
+ * - **`/api/hub/relay-challenges` and `/api/hub/relay-secrets`, on a hub
+ *   only, and only those exact paths** — a linked computer re-keying after the
+ *   hub signed everyone out (`hub-relay/computer-rekey.ts`). Its credential is
+ *   a signature by the key the hub pinned when it linked, over a single-use
+ *   challenge.
  * - **`/api/session-relay/passkeys/registrations`, on a computer only, and only that
  *   exact path** — a new approvals passkey posted by the loopback return page
  *   (`routes/session-relay-passkeys.ts`, B4c). The system browser that page

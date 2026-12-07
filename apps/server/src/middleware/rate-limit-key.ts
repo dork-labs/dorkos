@@ -21,6 +21,7 @@
 import { isIPv6 } from 'node:net';
 import { Address6 } from 'ip-address';
 import { env } from '../env.js';
+import { currentServerRole } from '../lib/server-role.js';
 import type { RequestFacts } from '../http/request-facts.js';
 
 /**
@@ -87,9 +88,12 @@ export function rateLimitKey(
  * (`ingress-mark.ts`) are therefore keyed by the rightmost `X-Forwarded-For`
  * entry. Only the in-process ngrok agent reaches those listeners, and ngrok's
  * edge adds the address it saw last, so that entry is the edge-observed client
- * and a caller's own `X-Forwarded-For` only ever lands to its left. Every other
- * request (the main listener, the network) keeps {@link rateLimitKey}, so no new
- * header is trusted on a direct connection.
+ * and a caller's own `X-Forwarded-For` only ever lands to its left. A hub is
+ * keyed the same way: it admits nothing but the health check unless the
+ * request carries its front door's proof (`hub/hub-serving.ts`), so its peer
+ * is always that front door, and the front door adds the client it saw last.
+ * Every other request (the main listener, the network) keeps
+ * {@link rateLimitKey}, so no new header is trusted on a direct connection.
  *
  * @param request - The facts of the request being counted (`honoRequestFacts`).
  * @returns The bucket key.
@@ -97,7 +101,11 @@ export function rateLimitKey(
 export function edgeClientRateLimitKey(
   request: Pick<RequestFacts, 'peerAddress' | 'forwardedAddress' | 'ingress'>
 ): string {
-  if (request.ingress === 'own-tunnel' || request.ingress === 'managed') {
+  if (
+    request.ingress === 'own-tunnel' ||
+    request.ingress === 'managed' ||
+    currentServerRole() === 'hub'
+  ) {
     return addressKey(request.forwardedAddress);
   }
   return rateLimitKey(request);

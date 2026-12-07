@@ -518,6 +518,7 @@ export const AGENT_ID_STORES: Readonly<Record<string, AgentIdStore>> = {
   'risk-ledger.json': notKeyed('mini app step-up risk, by extension'),
   'room-repo.json': notKeyed('a room repository'),
   'schema-snapshot.json': notKeyed('a schema snapshot'),
+  'secret-writes.json': notKeyed("a hub's ledger of saved secrets, by kind"),
   'seed.json': notKeyed('OpenCode guest archive digest and file fingerprints'),
   'ServerNotification.json': notKeyed('a protocol schema'),
   'ServerRequest.json': notKeyed('a protocol schema'),

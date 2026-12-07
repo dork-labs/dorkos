@@ -601,6 +601,8 @@
     "POST /api/hub/computers/:computerId/sessions/:sessionId/messages",
     "POST /api/hub/computers/link-code",
     "POST /api/hub/link",
+    "POST /api/hub/relay-challenges",
+    "POST /api/hub/relay-secrets",
     "POST /api/lan-access",
     "POST /api/local-browser/disconnect",
     "POST /api/local-browser/handoff/hand-back",

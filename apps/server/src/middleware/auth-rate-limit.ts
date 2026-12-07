@@ -1,6 +1,7 @@
 import type { Context, MiddlewareHandler } from 'hono';
 import { problemBody } from '@dorkos/http-kit';
 import { PROBLEM_CONTENT_TYPE } from '@dorkos/shared/problem';
+import { RELAY_REKEY_CHALLENGE_PATH, RELAY_REKEY_PATH } from '@dorkos/shared/wire/rekey';
 import { recordSignInRateLimited } from '../services/core/auth/auth-audit.js';
 import { createAccountRateLimiter, honoRateLimit } from '../http/rate-limiter.js';
 import { honoRequestFacts, type RequestFactsEnv } from '../http/request-facts.js';
@@ -66,13 +67,17 @@ function isCredentialAttempt(method: string, path: string): boolean {
 
 /**
  * The endpoints that try a credential: the two password ones, a network
- * device's one-time code, and the owner's passkey (DOR-4744, DOR-3647).
+ * device's one-time code, the owner's passkey (DOR-4744, DOR-3647), and a
+ * linked computer's re-key with its pinned key after a hub signed everyone
+ * out (`services/core/hub-relay/computer-rekey.ts`), both of its steps.
  */
 const CREDENTIAL_PATHS: ReadonlySet<string> = new Set([
   '/api/auth/sign-in/email',
   '/api/auth/sign-up/email',
   '/api/network-sign-in/finish',
   '/api/owner-sign-in/passkey/finish',
+  RELAY_REKEY_CHALLENGE_PATH,
+  RELAY_REKEY_PATH,
 ]);
 
 /** What a refused attempt is answered with: one problem document. */

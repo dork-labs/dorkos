@@ -357,6 +357,14 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     reason: "A chat connection's webhook.",
     keptOut: 'callback',
   },
+  // A linked computer re-keying with its hub, signed by its pinned key, in the wire's own
+  // shape (`@dorkos/shared/wire/rekey`); open on a hub only, documented in the API.
+  ...(['/api/hub/relay-challenges', '/api/hub/relay-secrets'] as const).map((path) => ({
+    method: 'POST' as const,
+    path,
+    category: 'callback' as const,
+    reason: "A linked computer's signed re-key with its hub.",
+  })),
 
   // Sign-in handshakes: steps that end by setting a session cookie. Security's ruling R15
   // (DOR-4978) added the owner's passkey challenge and resuming chat from the web. The

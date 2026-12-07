@@ -45,11 +45,16 @@
  * answers. A v2 request gets a v2 answer, which also signs the role, the pipe
  * and the path to dial (`@dorkos/shared/wire/link`); a v1 request, v1's.
  *
+ * Beside it, mounted together by {@link createHubLinkingRoutes} and under the
+ * same body cap, a computer the hub's sign-out marked re-keys with its pinned
+ * key (`routes/hub-rekey.ts`).
+ *
  * @module routes/hub-link
  */
 import bodyParser from 'body-parser';
 import { Hono, type Context } from 'hono';
 import { RELAY_LINK_MAX_BODY_BYTES, RELAY_LINK_PATH } from '@dorkos/shared/session-relay-link';
+import { RELAY_REKEY_CHALLENGE_PATH, RELAY_REKEY_PATH } from '@dorkos/shared/wire/rekey';
 import { RELAY_LINK_NOT_A_REQUEST } from '@dorkos/shared/wire/link';
 import type { ApiEnv } from '../http/api-chain.js';
 import type { BodyRule } from '@dorkos/http-kit';
@@ -75,6 +80,7 @@ import {
   type SpaceComputerStore,
 } from '../services/space-computers/index.js';
 import { resolveDorkHome } from '../lib/dork-home.js';
+import { createHubRekeyRoutes } from './hub-rekey.js';
 import { apiNotFound } from '../http/unclaimed.js';
 
 /** What the route reads and writes, injectable for tests. */
@@ -92,7 +98,9 @@ export function linkWithRecord(
   const storeOf = where.store ?? spaceComputerStore;
   return async (input, redeemed) => {
     const dorkHome = where.dorkHome ?? resolveDorkHome();
-    if (redeemed.role !== 'agent-computer') return linkComputer(input, dorkHome);
+    if (redeemed.role !== 'agent-computer') {
+      return linkComputer(input, dorkHome, redeemed.stillGood);
+    }
     const store = storeOf();
     if (!store) throw new ComputerRecordsNotReadyError();
     return linkFromCode(store, redeemed, {
@@ -101,7 +109,7 @@ export function linkWithRecord(
       computerName: input.computerName ?? input.computerId,
       rows: () => readLinkedComputersChecked(dorkHome),
       writeRow: async (hostId) => {
-        await linkComputer({ ...input, hostId }, dorkHome);
+        await linkComputer({ ...input, hostId }, dorkHome, redeemed.stillGood);
       },
     });
   };
@@ -132,12 +140,15 @@ const liveDeps: HubLinkRouteDeps = {
   readable: () => readLinkedComputersChecked().ok,
 };
 
+/** The paths the link body rule caps: the link, and the two re-key steps. */
+const CAPPED_PATHS = new Set([RELAY_LINK_PATH, RELAY_REKEY_CHALLENGE_PATH, RELAY_REKEY_PATH]);
+
 /**
  * The body parser for the link path alone: a small cap, since a link request
  * is a few hundred bytes and the path is open to anyone before the code.
  */
 export const hubLinkBodyRule: BodyRule = {
-  matches: (method, path) => method === 'POST' && path.toLowerCase() === RELAY_LINK_PATH,
+  matches: (method, path) => method === 'POST' && CAPPED_PATHS.has(path.toLowerCase()),
   parse: bodyParser.json({ limit: RELAY_LINK_MAX_BODY_BYTES }),
   answerFailure: (error) => {
     const tooLarge = (error as { type?: unknown }).type === 'entity.too.large';
@@ -178,5 +189,17 @@ export function createHubLinkRoutes(deps: HubLinkRouteDeps = liveDeps): Hono<Api
     return c.json(answer.body);
   });
 
+  return router;
+}
+
+/**
+ * What a computer reaches on a hub without signing in, mounted at `/api/hub`:
+ * linking with a code (`/link`) and re-keying after a sign-out
+ * (`/relay-challenges`, `/relay-secrets`).
+ */
+export function createHubLinkingRoutes(): Hono<ApiEnv> {
+  const router = new Hono<ApiEnv>();
+  router.route('/link', createHubLinkRoutes());
+  router.route('/', createHubRekeyRoutes());
   return router;
 }

@@ -16,6 +16,7 @@ import {
   RELAY_LINK_PATH,
   SESSION_RELAY_PASSKEY_REGISTRATION_PATH,
 } from '@dorkos/shared/session-relay-link';
+import { RELAY_REKEY_CHALLENGE_PATH, RELAY_REKEY_PATH } from '@dorkos/shared/wire/rekey';
 import type { ServerRole } from '../../../lib/server-role.js';
 
 /**
@@ -101,6 +102,8 @@ export function isGateExemptPath(path: string, exactPath: string, role: ServerRo
     MEDIA_TICKET_PATH.test(exactPath) ||
     // A computer redeeming a link code, on a hub only (the session gate's module doc).
     (path === RELAY_LINK_PATH && role === 'hub') ||
+    // A computer re-keying with its pinned key, on a hub only (the session gate's module doc).
+    ((path === RELAY_REKEY_CHALLENGE_PATH || path === RELAY_REKEY_PATH) && role === 'hub') ||
     // A new approvals passkey coming back to this computer (the session gate's module doc).
     (path === SESSION_RELAY_PASSKEY_REGISTRATION_PATH && role !== 'hub')
   );

@@ -20,6 +20,14 @@
  *   never serves a new owner from the old owner's data.
  * - **not_found after an owner was pinned** — the assignment ended; it stops
  *   serving for good.
+ * - **a raised sign-out counter** (`sessionsEndEpoch` above the one applied)
+ *   — before it offers the assignment, serves or confirms, the hub stops
+ *   serving, waits for the requests it already admitted to finish
+ *   (`hub-in-flight.ts`), and signs everyone out (`hub-sessions-end.ts`).
+ *   If either fails or the wait runs out, it
+ *   keeps refusing with the counter unapplied and runs it all again on the
+ *   next read. The confirmation then carries the applied counter and the
+ *   secrets saved since the exposure began.
  *
  * A failed request changes nothing: a hub that was serving keeps serving, and
  * one that was not keeps refusing. The owner is
@@ -35,6 +43,7 @@ import {
   HubAssignmentSchema,
   V1_ROUTES,
   type HubAssignmentConfirmRequest,
+  type HubSecretSettingWritten,
 } from '@dork-labs/cloud-api';
 
 import { CloudApiProblemError } from '@dork-labs/cloud-api/client';
@@ -42,6 +51,8 @@ import { z } from 'zod';
 
 import { logger } from '../../../lib/logger.js';
 import { offerHubAssignment, setHubServingState, type LiveHubAssignment } from './hub-serving.js';
+import type { AppliedHubSessionsEnd, HubSessionsEndRequest } from './hub-sessions-end.js';
+import { drainHubRequests, hubRequestsInFlight } from './hub-in-flight.js';
 
 /** The owner a hub pinned when it first confirmed an assignment. */
 export interface PinnedHubOwner {
@@ -71,9 +82,16 @@ export interface HubAssignmentSyncDeps {
   readAssignment: () => Promise<unknown>;
   /**
    * Confirm the assignment the hub now serves with, and report the public
-   * half of the hub's signing key.
+   * half of the hub's signing key and, once it has signed everyone out, the
+   * counter it applied and the secrets saved since.
    */
-  confirm: (assignmentId: string, signingPublicKey: string) => Promise<void>;
+  confirm: (
+    assignmentId: string,
+    signingPublicKey: string,
+    sessionsEnd?: HubSessionsEndConfirmFields
+  ) => Promise<void>;
+  /** Signing everyone out when the service asks (`hub-sessions-end.ts`). */
+  sessionsEnd: HubSessionsEndDeps;
   /**
    * The public half of the hub's signing key (`hub-signing-key.ts`), making
    * the pair only when `mayCreate`; `null` when there is none and it may not.
@@ -94,6 +112,24 @@ export interface HubAssignmentSyncDeps {
   writePin: (pin: PinnedHubOwner) => void;
   /** The current time. */
   now?: () => Date;
+}
+
+/** What the confirmation carries once the hub has signed everyone out. */
+export interface HubSessionsEndConfirmFields {
+  /** The highest counter applied. */
+  sessionsEndEpoch: number;
+  /** The secrets saved since the exposure began, by kind and provider only. */
+  secretSettingsWrittenSince: HubSecretSettingWritten[];
+}
+
+/** What a sync needs to sign everyone out. */
+export interface HubSessionsEndDeps {
+  /** The counter applied so far, and the secrets listed when it was. */
+  applied: () => AppliedHubSessionsEnd;
+  /** Sign everyone out; throws, leaving the counter unapplied, on any failure. */
+  apply: (request: HubSessionsEndRequest) => Promise<void>;
+  /** How long to wait for requests in flight to finish; `hub-in-flight.ts`'s by default. */
+  drainTimeoutMs?: number;
 }
 
 /** The file a hub pins its owner in, under the data directory. */
@@ -268,11 +304,17 @@ export async function syncHubAssignment(deps: HubAssignmentSyncDeps): Promise<Hu
   }
   await deps.linkOwner(assignment.ownerAccountId);
 
+  const sessionsEnd = await applySessionsEnd(deps.sessionsEnd, assignment);
+  if (sessionsEnd === 'failed') {
+    setHubServingState({ state: 'starting' });
+    return { kind: 'unchanged', reason: 'failed' };
+  }
+
   // The front door may switch to the new proof and address the moment Cloud
   // records the confirmation, before its answer arrives here.
   offerHubAssignment(assignment);
   try {
-    await deps.confirm(assignment.assignmentId, signingPublicKey);
+    await deps.confirm(assignment.assignmentId, signingPublicKey, sessionsEnd ?? undefined);
   } catch (err) {
     if (err instanceof CloudApiProblemError && err.problem.code === 'precondition_failed') {
       // Cloud holds a different signing key for this hub: it is not the key
@@ -287,6 +329,48 @@ export async function syncHubAssignment(deps: HubAssignmentSyncDeps): Promise<Hu
   }
   setHubServingState({ state: 'serving', assignment });
   return { kind: 'serving', assignmentId: assignment.assignmentId };
+}
+
+/**
+ * Sign everyone out when the assignment's counter is above the one applied,
+ * stopping serving first so nothing is answered mid-way, and read what the
+ * confirmation carries. `'failed'` when any of it failed: the hub refuses,
+ * and the next read tries again.
+ */
+async function applySessionsEnd(
+  deps: HubSessionsEndDeps,
+  assignment: LiveHubAssignment
+): Promise<HubSessionsEndConfirmFields | null | 'failed'> {
+  try {
+    let applied = deps.applied();
+    const requested = assignment.sessionsEndEpoch ?? 0;
+    if (requested > applied.epoch) {
+      setHubServingState({ state: 'starting' });
+      // Nothing new is admitted now; let what was admitted finish writing first.
+      if (!(await drainHubRequests(deps.drainTimeoutMs))) {
+        throw new Error(
+          `${hubRequestsInFlight()} requests still in flight; trying again on the next read.`
+        );
+      }
+      const request = {
+        epoch: requested,
+        exposureSince: assignment.sessionsEndExposureSince ?? null,
+        assignmentId: assignment.assignmentId,
+      };
+      await deps.apply(request);
+      applied = deps.applied();
+    }
+    if (applied.epoch === 0) return null;
+    return {
+      sessionsEndEpoch: applied.epoch,
+      secretSettingsWrittenSince: applied.secretsListed,
+    };
+  } catch (err) {
+    logger.error('[Hub] Signing everyone out failed; this hub refuses until it succeeds', {
+      error: err instanceof Error ? err.message : 'unknown',
+    });
+    return 'failed';
+  }
 }
 
 /**
@@ -306,9 +390,13 @@ export function cloudHubCalls(
 ): Pick<HubAssignmentSyncDeps, 'readAssignment' | 'confirm'> {
   return {
     readAssignment: async () => (client ? client.get(V1_ROUTES.hubAssignment, z.unknown()) : null),
-    confirm: async (assignmentId, signingPublicKey) => {
+    confirm: async (assignmentId, signingPublicKey, sessionsEnd) => {
       if (!client) throw new Error('This hub holds no DorkOS Cloud credential.');
-      const body: HubAssignmentConfirmRequest = { assignmentId, signingPublicKey };
+      const body: HubAssignmentConfirmRequest = {
+        assignmentId,
+        signingPublicKey,
+        ...(sessionsEnd ?? {}),
+      };
       await client.post(V1_ROUTES.hubAssignmentConfirm, HubAssignmentConfirmResponseSchema, {
         body,
       });
