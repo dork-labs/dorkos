@@ -65,6 +65,8 @@ Missing any of these means **don't file it yet**: ask the one person who knows, 
 
 **One parent, not ten children.** Small follow-ups from one review or one PR go in **one** issue with a checklist, not one issue each.
 
+**A step ticket points at its spec; it never copies it.** When a spec's build table names a step (a T-, Y-, Z- or W-step, or any other), its ticket holds only: the title, a link to the spec section, "Needs first" (the step's Needs column), "Done when", the size and the owner. Read everything else from the spec. Copied paragraphs drift from the spec the day either one changes. When you touch an older step ticket that carries the spec's text, cut it down to this shape.
+
 ## After triage
 
 - **Must:** its project, Todo, worked this week, once the coordinator confirms it.
