@@ -8034,7 +8034,7 @@
       "affects": [
         "meta/ROADMAP.md",
         "contributing/prioritization.md",
-        "specs/everything-is-a-space/**",
+        "specs/archive/everything-is-a-space/**",
         "specs/server-merge/**"
       ]
     },

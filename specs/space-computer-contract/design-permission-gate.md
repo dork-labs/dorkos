@@ -1,6 +1,6 @@
 # Design note: the permission gate across the wire
 
-**For:** the architect, Security, Dorian · **Status:** design note for ADR [`261207-140706`](../../decisions/261207-140706-the-permission-gate-across-the-wire.md); Security's questions answered by an independent security read, 2026-11-24, and read again by Security, 2026-11-24; the operator's four questions answered, 2026-11-25; one more Security answer, on background work, 2026-11-25 · **Builds on:** ADR `261124-150516` (two sides, one contract), `specs/everything-is-a-space/design-agent-computers.md` §2 and §3 · **Tickets:** DOR-5165 (this note), DOR-5166 (the build), epic DOR-5152
+**For:** the architect, Security, Dorian · **Status:** design note for ADR [`261207-140706`](../../decisions/261207-140706-the-permission-gate-across-the-wire.md); Security's questions answered by an independent security read, 2026-11-24, and read again by Security, 2026-11-24; the operator's four questions answered, 2026-11-25; one more Security answer, on background work, 2026-11-25 · **Builds on:** ADR `261124-150516` (two sides, one contract), `specs/archive/everything-is-a-space/design-agent-computers.md` §2 and §3 · **Tickets:** DOR-5165 (this note), DOR-5166 (the build), epic DOR-5152
 
 Every claim about today's code names a file in this repository at the commit this note was written on. Line numbers are approximate and move with the code.
 

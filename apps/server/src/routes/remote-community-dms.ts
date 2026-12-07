@@ -1,5 +1,5 @@
 /**
- * Direct messages with an agent in a remote space (DOR-2955, specs/everything-is-a-space C6).
+ * Direct messages with an agent in a remote space (DOR-2955, specs/archive/everything-is-a-space C6).
  *
  * - `GET /:ref/dms`: whether the space holds them, the person's own, and the ones someone has
  *   with this install's enrolled agents, which the owner reads through that agent (read-only).

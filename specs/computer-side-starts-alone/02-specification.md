@@ -737,6 +737,6 @@ Settled since the first draft, and no longer open: front-door imports (I1), the 
 - `meta/ROADMAP.md` items 5 to 8, 14 and 16.
 - `specs/turns-survive-restarts/02-specification.md` §3, §4.7, §8 (the model for this spec, and the turn port it builds on).
 - `specs/space-computer-contract/design-permission-gate.md` §2, §3, §4, §6, §10, §11, §12.
-- `specs/everything-is-a-space/design-agent-computers.md` §2, §3, §5.
+- `specs/archive/everything-is-a-space/design-agent-computers.md` §2, §3, §5.
 - `packages/shared/src/session-relay-agent-computer.ts`, `packages/shared/src/turn-port.ts`, `packages/cloud-api/src/hubs.ts`.
 - `research/20261124_architecture-direction-review.md`.

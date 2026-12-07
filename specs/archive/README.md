@@ -68,6 +68,16 @@ grep -rn "specs/<slug>" . --include='*.md' --include='*.mdx' --include='*.json' 
 
 Re-point the surviving references at `specs/archive/<slug>/...`.
 
+### Archiving one file of a live spec
+
+Sometimes one document in a spec is superseded while the rest still holds. Move
+only that file to `specs/archive/<slug>/`, give it a "Superseded" banner under
+its title, and keep the spec's manifest entry (set it to `superseded` if its
+plan is retired). `server-merge` is the example: its `02-specification.md` is
+archived, while `01-ideation.md` and `03-agents-as-members.md` stay live. The
+`archive` subcommand refuses such a slug later, because `specs/archive/<slug>/`
+already exists; finish it with `git mv` and the `remove` subcommand.
+
 ## Recovering an archived spec
 
 Reverse the move and re-add the manifest entry:

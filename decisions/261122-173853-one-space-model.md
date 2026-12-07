@@ -25,8 +25,8 @@ Accepted (operator decision, 2026-11-22: "go with changes", on the adversarial r
 **Amends** (each stays Accepted):
 
 - [261018-124422](261018-124422-one-program-before-launch.md): its step 7 placement stands and is now the only placement. Its neutral note "a Mac hosting spaces (step 9, PGlite) stays after launch" gains a gate (a PGlite measurement on a real Mac) and a second use: the private space moves onto the same store. Everything else stands.
-- Spec [`server-merge`](../specs/server-merge/02-specification.md) decision **D8** ("the space store's model becomes the one model after launch") is confirmed and given an order and an end state.
-- **D2** stands in form (two stores, no layer over both) and is amended in substance: the machine store holds execution-bound state (workspaces, runtime transcripts and sign-ins, processes); the space store holds space data, agents included. The hub role already keeps agents with no runtime (`apps/server/src/startup/runtimes.ts:93-101`; `specs/everything-is-a-space/design-agent-computers.md:17-25`).
+- Spec [`server-merge`](../specs/archive/server-merge/02-specification.md) decision **D8** ("the space store's model becomes the one model after launch") is confirmed and given an order and an end state.
+- **D2** stands in form (two stores, no layer over both) and is amended in substance: the machine store holds execution-bound state (workspaces, runtime transcripts and sign-ins, processes); the space store holds space data, agents included. The hub role already keeps agents with no runtime (`apps/server/src/startup/runtimes.ts:93-101`; `specs/archive/everything-is-a-space/design-agent-computers.md:17-25`).
 - **D4** and port rule 4 stand as a port rule and a hosting policy; see Decision.
 
 **Retired, never adopted:**

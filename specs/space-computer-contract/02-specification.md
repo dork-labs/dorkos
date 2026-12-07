@@ -12,7 +12,7 @@ status: specified
 **Carries out:** ADR [`261124-150516`](../../decisions/261124-150516-space-side-and-computer-side-one-contract-two-entries.md) for the wire. **Builds on:** ADRs `261125-113808` (each agent has one home), `261124-194115` (a Mac is the home of its private space), `261015-042933` (hubs, space servers and agent computers), `261122-173853` (one space model), `261124-150517` (turns survive restarts).
 **Parts of this folder:** [01-ideation.md](01-ideation.md); [design-permission-gate.md](design-permission-gate.md) (called "the gate note" here). **Earlier steps:** step 5, [`turns-survive-restarts/02-specification.md`](../turns-survive-restarts/02-specification.md), whose build steps are named T1 to T20 here; step 6, [`computer-side-starts-alone/02-specification.md`](../computer-side-starts-alone/02-specification.md), whose build steps are C1 to C23 and whose ports are P1 to P6.
 **Code read at:** `ba50ef6a4f`, the base of this branch. Every `path:line` below was checked there. The files this spec names did not change between that commit and main at `dbc65bdd03`, except `services/core/agent-computer/agent-writes.ts`, which this spec cites without a line.
-**Amends:** step 5's spec, step 6's spec, the gate note, `specs/everything-is-a-space/design-agent-computers.md`, ADR-0255 and ADR `260823-021312`. Each amendment is listed in full in §17; the architect makes the edits.
+**Amends:** step 5's spec, step 6's spec, the gate note, `specs/archive/everything-is-a-space/design-agent-computers.md`, ADR-0255 and ADR `260823-021312`. Each amendment is listed in full in §17; the architect makes the edits.
 
 "§n" is a section of this spec. Paths are under `apps/server/src/` unless they start with `apps/`, `packages/`, `scripts/`, `specs/`, `.github/` or `tools/`. Folder names for new code are working names; the server-boundaries epic (DOR-4921) settles the final ones, and a rename then is a move with no other change.
 
@@ -1065,7 +1065,7 @@ This spec changes what these records say. The architect makes each edit; each ta
 
 The gate note's §2 table, its §4 rule for standing changes and its §10 Must row for the hub-owned refusal stand, with the three-bucket rule of item 11 added; this spec's §5.3 applies them over the wire.
 
-### 17.4 `specs/everything-is-a-space/design-agent-computers.md`
+### 17.4 `specs/archive/everything-is-a-space/design-agent-computers.md`
 
 1. **§1** (W5, W18): an agent's placement is the home's `space_computer_agents` record, not `worksOn` in `.dork/agent.json`: where an agent runs is the person's decision, and an agent can write its own folder. `DirectoryAgent.worksOn` is projected from it for cloud computers only.
 2. **§2, "Staying connected"** (W4): an agent computer never closes its connection for idleness.
@@ -1114,7 +1114,7 @@ Decided by the rulings and no longer open: one channel, extended (§4); the home
 - `specs/space-computer-contract/design-permission-gate.md` §2 to §6, §10, §12.
 - `specs/computer-side-starts-alone/02-specification.md` §3 (I7), §5, §6, §7.
 - `specs/turns-survive-restarts/02-specification.md` §3, §4.3 to §4.5, §7.
-- `specs/everything-is-a-space/design-agent-computers.md` §1 to §3.
+- `specs/archive/everything-is-a-space/design-agent-computers.md` §1 to §3.
 - `contributing/architecture-target.md` §2, §4.
 - `packages/shared/src/session-relay.ts`, `packages/shared/src/session-relay-agent-computer.ts`, `packages/shared/src/turn-port.ts`, `packages/shared/src/agent-runtime.ts`.
 - `packages/cloud-api/src/agent-computers.ts`, `packages/cloud-api/src/directory.ts`.

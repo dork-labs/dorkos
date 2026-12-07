@@ -1,5 +1,5 @@
 /**
- * The card limit (DOR-2956, `specs/everything-is-a-space` C7): how much a month the turns that
+ * The card limit (DOR-2956, `specs/archive/everything-is-a-space` C7): how much a month the turns that
  * teammates start in one space may cost this install's owner, and what they cost so far.
  *
  * The owner sets a monthly limit per connection, in US dollars, or none (the default, which is
