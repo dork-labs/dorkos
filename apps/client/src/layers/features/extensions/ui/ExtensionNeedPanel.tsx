@@ -26,6 +26,7 @@ import {
   permissionViewFromApproval,
   permissionViewFromRecord,
   approvedSetOf,
+  pausedTitle,
   useAddedSinceSeen,
   versionChange,
   VersionArrowText,
@@ -132,7 +133,10 @@ export function ExtensionNeedPanel({
       pending ? `Noticed ${formatRelativeTime(pending.since).toLowerCase()}` : null,
     ].filter((part): part is string => part !== null);
     return panel(
-      `${name}’s files changed since you allowed it. Its screens are paused until you look.`,
+      pausedTitle(name, {
+        added: pending?.added ?? null,
+        updatedFrom: pending?.updatedFrom ?? null,
+      }),
       <>
         {changed.length > 0 && (
           <p

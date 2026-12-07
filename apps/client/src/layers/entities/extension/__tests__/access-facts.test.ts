@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   approvalChangeLine,
+  pausedTitle,
   extensionAccessFacts,
   isChangedSinceAllowed,
 } from '../lib/access-facts';
@@ -44,6 +45,29 @@ describe('extensionAccessFacts', () => {
       label: 'Network',
       value: 'Reaches nothing on the internet',
     });
+  });
+});
+
+describe('pausedTitle', () => {
+  // Purpose: an update says it was updated; only a change with no new version keeps the files sentence.
+  it.each([
+    [
+      { added: null, updatedFrom: '1.0.0' },
+      'Flow was updated. Its screens are paused until you look.',
+    ],
+    [
+      {
+        added: { net: ['a.example'], run: [], agents: false, runtime: false },
+        updatedFrom: '1.0.0',
+      },
+      'Flow was updated and wants more. Its screens are paused until you look.',
+    ],
+    [
+      { added: null, updatedFrom: null },
+      'Flow’s files changed since you allowed it. Its screens are paused until you look.',
+    ],
+  ])('titles %j', (approval, title) => {
+    expect(pausedTitle('Flow', approval)).toBe(title);
   });
 });
 

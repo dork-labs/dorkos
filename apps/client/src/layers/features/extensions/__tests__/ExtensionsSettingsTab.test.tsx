@@ -923,9 +923,7 @@ describe('screens paused (DOR-3068)', () => {
     openRow('ledger');
 
     const panel = screen.getByTestId('extension-screens-paused-ledger');
-    expect(panel).toHaveTextContent(
-      'Ledger’s files changed since you allowed it. Its screens are paused until you look.'
-    );
+    expect(panel).toHaveTextContent('Ledger was updated. Its screens are paused until you look.');
     await waitFor(() =>
       expect(screen.getByTestId('extension-changed-ledger')).toHaveTextContent(
         'v2.2.1 →to v2.3.0 · client.js · Noticed'

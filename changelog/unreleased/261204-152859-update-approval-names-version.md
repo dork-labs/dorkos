@@ -3,6 +3,7 @@ covers:
   - "fix(extensions): an updated mini app's approval says it's an update from the earlier version (DOR-4984)"
   - "fix(extensions): an update's row names only a newer version of the approved copy, within the row's length (DOR-4984)"
   - "fix(extensions): an update's approval shows its versions one way, v1.2.0 → v1.3.0 (DOR-4984)"
+  - 'fix(extensions): a paused update with no new power says it was updated (DOR-4984)'
 ---
 
 ### Changed

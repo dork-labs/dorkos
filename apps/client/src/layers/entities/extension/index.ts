@@ -56,6 +56,7 @@ export {
   approvalChangeLine,
   extensionAccessFacts,
   isChangedSinceAllowed,
+  pausedTitle,
   versionChange,
   versionLabel,
   type ExtensionAccessFact,

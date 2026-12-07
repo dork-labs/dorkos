@@ -19,6 +19,7 @@ import {
   approvedSetOf,
   extensionConsentCopy,
   isChangedSinceAllowed,
+  pausedTitle,
   permissionViewFromApproval,
   useAddedSinceSeen,
   useAllowsNotConfirmed,
@@ -152,9 +153,7 @@ function wordsOf(approval: PendingExtensionApproval) {
   if (isChangedSinceAllowed(approval)) {
     return {
       changed: true,
-      title: approval.added
-        ? `${approval.name} was updated and wants more. Its screens are paused until you look.`
-        : `${approval.name}’s files changed since you allowed it. Its screens are paused until you look.`,
+      title: pausedTitle(approval.name, approval),
       why: approvalChangeLine(approval),
       approveLabel: 'Allow the new version',
       rejectLabel: 'Keep paused',

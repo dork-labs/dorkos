@@ -100,6 +100,25 @@ export function versionChange(from: string, to: string): string {
 }
 
 /**
+ * The title of a copy whose screens are paused until the person looks. One
+ * that also wants more says so (DOR-4531); an update says it was updated
+ * (designer, DOR-4984); a copy that changed with no new version keeps
+ * Security's files sentence.
+ *
+ * @param name - The app's name.
+ * @param approval - The waiting copy.
+ */
+export function pausedTitle(
+  name: string,
+  approval: Pick<PendingExtensionApproval, 'added' | 'updatedFrom'>
+): string {
+  const paused = 'Its screens are paused until you look.';
+  if (approval.added) return `${name} was updated and wants more. ${paused}`;
+  if (approval.updatedFrom) return `${name} was updated. ${paused}`;
+  return `${name}’s files changed since you allowed it. ${paused}`;
+}
+
+/**
  * What changed and when, as one line: "v2.2.1 → v2.3.0 · client.js,
  * extension.json · Noticed 2h ago".
  *
