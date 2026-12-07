@@ -178,6 +178,9 @@ describe.skipIf(BINARY === null)('registered Relay delivery on native OpenCode',
       })
     );
     (await import('../../../core/config-manager.js')).initConfigManager(dorkHome);
+    // Boot loads the permission gate before any turn; an agent's defaults are
+    // refused until it has (T17c, fail closed).
+    await import('../../../core/capabilities/permission-enforcement.js');
     const fixture = await import('../../../relay/__tests__/relay-port-harness.js');
     uninstallPort = fixture.uninstallRelayPort;
     port = await fixture.installRelayPort({ boundary: root });
