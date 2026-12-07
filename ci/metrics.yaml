@@ -87,6 +87,15 @@ tracked:
       main-red-alarm), over 7 days, from `gh run list -e schedule`
       (ledger 261206-030000). Read by hand; not computed by the daily
       collector.
+  - id: tracked.dependabot-npm-shards-finished
+    unit: count
+    definition: >-
+      On one weekly Dependabot npm round, the number of npm version-update jobs
+      (one per npm entry in .github/dependabot.yml) that finish without being
+      cancelled and open or refresh their group pull request. Read by hand from
+      the dependabot-updates runs (`gh run list -w "Dependabot Updates"`) and
+      the open Dependabot PRs (ledger 261207-170538); not computed by the daily
+      collector.
   - id: tracked.escaped
     unit: count
     definition: Fix PRs citing a regression from a PR merged at most 7 days earlier (a prose match, too gameable to score).
