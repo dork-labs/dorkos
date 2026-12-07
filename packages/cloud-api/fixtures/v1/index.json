@@ -143,6 +143,8 @@
     "hubs/assignment.json": "HubAssignmentSchema",
     "hubs/assignment-private-space-home.json": "HubAssignmentSchema",
     "hubs/assignment-confirm-request.json": "HubAssignmentConfirmRequestSchema",
+    "hubs/assignment-confirm-request-sessions-end.json": "HubAssignmentConfirmRequestSchema",
+    "hubs/assignment-sessions-end.json": "HubAssignmentSchema",
     "hubs/assignment-confirm.json": "HubAssignmentConfirmResponseSchema",
     "hubs/computers.json": "CloudComputerListResponseSchema",
     "hubs/computer-create-request.json": "CloudComputerCreateRequestSchema",
