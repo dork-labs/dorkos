@@ -36,6 +36,18 @@ export function mapHistoryMessages(history: readonly HistoryMessage[]): readonly
   return mapped;
 }
 
+/**
+ * Find the first assistant message after the last person's message.
+ * A live tool call can overlap this stretch of history. A matching tool call
+ * ID before it may belong to an earlier turn that reused the same number.
+ * @param messages - Mapped history, in order.
+ */
+export function trailingAssistantRun(messages: readonly ChatMessage[]): number {
+  let start = messages.length;
+  while (start > 0 && messages[start - 1].role === 'assistant') start -= 1;
+  return start;
+}
+
 /** Map a server `HistoryMessage` to the client `ChatMessage` format. */
 export function mapHistoryMessage(m: HistoryMessage): ChatMessage {
   const parts: MessagePart[] = m.parts ? [...m.parts] : [];
