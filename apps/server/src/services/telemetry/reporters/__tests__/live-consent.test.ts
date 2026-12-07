@@ -4,8 +4,10 @@
  * Each sender starts with consent on, as at boot. Then the person turns the
  * channel off, and the next send must not reach the telemetry dispatcher: no
  * restart needed. The same case with consent still on proves each scenario
- * really sends, and a consent reader that throws counts as no. (The
- * dispatcher asks consent again on its own; its tests cover that lock.)
+ * really sends, and a consent reader that throws counts as no. Every path
+ * that hands the dispatcher a payload is here, crash reports' three included
+ * (DOR-5052). The dispatcher asks consent again on its own; its tests cover
+ * that lock, the same switch-off case included.
  *
  * The fakes: a dispatcher double each sender is handed, and a throwaway data
  * folder for the anonymous install id.
@@ -26,7 +28,12 @@ import {
   reportAiTurn,
   shutdownAiMetadataReporter,
 } from '../ai-metadata-reporter.js';
-import { captureServerError, registerServerErrorReporting } from '../error-reporter.js';
+import {
+  captureClientError,
+  captureServerError,
+  flushServerError,
+  registerServerErrorReporting,
+} from '../error-reporter.js';
 import { maybeSendHeartbeat } from '../heartbeat-reporter.js';
 import {
   flushUsageEvents,
@@ -111,17 +118,18 @@ const senders: Sender[] = [
   },
   {
     name: 'crash reports',
-    start: (live) =>
-      registerServerErrorReporting({
-        consent: true,
-        isConsentLive: live,
-        version: VERSION,
-        environment: 'test',
-        cwd: dorkHome,
-        dorkHome,
-        deliver: deliverMock,
-      }),
+    start: (live) => registerCrashReports(live),
     send: () => captureServerError(new Error('made-up failure')),
+  },
+  {
+    name: 'browser crash reports',
+    start: (live) => registerCrashReports(live),
+    send: () => captureClientError({ name: 'TypeError', stack: 'TypeError: made-up' }),
+  },
+  {
+    name: 'crash report on a fatal error',
+    start: (live) => registerCrashReports(live),
+    send: () => flushServerError(new Error('made-up fatal failure')),
   },
   {
     name: 'AI run summaries',
@@ -141,6 +149,19 @@ const senders: Sender[] = [
 ];
 
 let heartbeatLive: () => boolean = () => true;
+
+/** Crash reports, on at boot, whichever capture sends them. */
+function registerCrashReports(live: () => boolean): void {
+  registerServerErrorReporting({
+    consent: true,
+    isConsentLive: live,
+    version: VERSION,
+    environment: 'test',
+    cwd: dorkHome,
+    dorkHome,
+    deliver: deliverMock,
+  });
+}
 
 beforeEach(() => {
   dorkHome = mkdtempSync(path.join(os.tmpdir(), 'dorkos-live-consent-'));

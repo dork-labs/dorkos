@@ -36,6 +36,19 @@ export {
 export const TELEMETRY_DISABLE_ENV_VARS = ['DO_NOT_TRACK', 'DORKOS_TELEMETRY_DISABLED'] as const;
 
 /**
+ * What a child process DorkOS starts is told when telemetry is off: the
+ * cross-tool convention, and Claude Code's own names for its telemetry and its
+ * crash reports. Every agent runtime child gets them, and so does a person's
+ * terminal, where they may run `claude` themselves (DOR-5052). What each
+ * program does with them is up to that program.
+ */
+export const TELEMETRY_OFF_CHILD_ENV: Readonly<Record<string, string>> = {
+  DO_NOT_TRACK: '1',
+  DISABLE_TELEMETRY: '1',
+  DISABLE_ERROR_REPORTING: '1',
+};
+
+/**
  * Environment variable that switches the payload senders into debug mode: they
  * print the exact JSON payload to stderr instead of sending it over the network.
  */

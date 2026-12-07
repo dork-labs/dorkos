@@ -63,7 +63,7 @@ A settings file you wrote by hand starts normally unless it includes retired set
     },
     DORKOS_UPDATE_CHECK_DISABLED: {
       description:
-        'Set to `1` or `true` to stop DorkOS asking npm for a newer version, both when the `dorkos` command starts and in the running server. `DO_NOT_TRACK` and `DORKOS_TELEMETRY_DISABLED` stop the checks too.',
+        'Set to `1` or `true` to stop DorkOS asking npm for a newer version, both when the `dorkos` command starts and in the running server, and to stop the desktop app asking GitHub when it opens and every 4 hours. `DO_NOT_TRACK` and `DORKOS_TELEMETRY_DISABLED` stop the checks too.',
       type: 'boolean',
       default: 'unset',
     },
@@ -1533,11 +1533,11 @@ Today DorkOS sends us no usage data unless you turn it on. The builds we publish
 <Callout type="info">
   Two environment variables turn every telemetry channel off no matter what these settings say:
   `DO_NOT_TRACK` and `DORKOS_TELEMETRY_DISABLED`. Set either to `1` and every telemetry channel and
-  the update checks stay off. A few other requests keep going; see [what they do not
-  stop](/docs/self-hosting/telemetry#what-the-kill-switches-do-not-stop). Feedback you send by
-  pressing Send still goes, by design. `dorkos telemetry status` shows each channel and any
-  override; `DORKOS_TELEMETRY_DEBUG=1` prints the exact payload to your terminal instead of sending
-  it. See the [telemetry page](/docs/self-hosting/telemetry).
+  the update checks stay off. A few other requests are not telemetry; see [the
+  list](/docs/self-hosting/telemetry#requests-that-are-not-telemetry). Feedback you send by pressing
+  Send still goes, by design. `dorkos telemetry status` shows each channel and any override;
+  `DORKOS_TELEMETRY_DEBUG=1` prints the exact payload to your terminal instead of sending it. See
+  the [telemetry page](/docs/self-hosting/telemetry).
 </Callout>
 
 ### Experiments

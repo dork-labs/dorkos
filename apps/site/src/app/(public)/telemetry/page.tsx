@@ -418,15 +418,17 @@ export default function TelemetryPage() {
 
         <section className="space-y-4">
           <h2 className="text-charcoal font-mono text-xl font-semibold">
-            What the off switches do not stop
+            Requests that are not telemetry
           </h2>
           <p className="text-warm-gray leading-relaxed">
-            A few requests are not telemetry, so the environment variables leave them alone:
+            A few requests are not telemetry. Here is each one and how to stop it:
           </p>
           <ul className="text-warm-gray ml-5 list-disc space-y-1.5 leading-relaxed">
             <li>
-              The Mac and Windows apps ask GitHub for updates when they open and every 4 hours. This
-              has no switch; the <span className="font-mono">dorkos</span> command does not do it.
+              The Mac and Windows apps ask GitHub for updates when they open and every 4 hours. Set{' '}
+              <span className="font-mono">DORKOS_UPDATE_CHECK_DISABLED=1</span> to stop it;{' '}
+              <span className="font-mono">DO_NOT_TRACK=1</span> stops it too. Check for Updates in
+              the app menu still asks when you choose it.
             </li>
             <li>
               A font you pick in settings, other than the default Inter or System default, loads

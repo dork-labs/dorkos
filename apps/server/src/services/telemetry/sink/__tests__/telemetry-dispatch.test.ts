@@ -185,6 +185,16 @@ describe('what is let out', () => {
     expect(sent().map((request) => request.url)).toEqual([siteUrl('/api/telemetry/heartbeat')]);
   });
 
+  it('sends nothing once a channel is turned off, without a restart', async () => {
+    let on = true;
+    const { deliver } = dispatch({}, { readConsent: () => on });
+    await deliver('events', [usageEvent]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    on = false;
+    await deliver('events', [usageEvent]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('answers each channel from its own live reader in the startup wiring', () => {
     const asked: string[] = [];
     const reader = (name: string) => () => {

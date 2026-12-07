@@ -137,3 +137,15 @@ describe('TelemetryChoiceMoment', () => {
     await waitFor(() => expect(transport.updateConfig).toHaveBeenCalledWith(OFF));
   });
 });
+
+describe('the payload links (DOR-5052)', () => {
+  it('gives See what’s sent and Full contract at least the 24px target floor', () => {
+    renderCard(<TelemetryChoiceMoment linkTurnedOff={false} />);
+    expect(screen.getByRole('button', { name: /See what’s sent/ })).toHaveClass('min-h-6');
+    expect(screen.getByRole('link', { name: 'Full contract' })).toHaveClass(
+      'inline-flex',
+      'min-h-6',
+      'items-center'
+    );
+  });
+});

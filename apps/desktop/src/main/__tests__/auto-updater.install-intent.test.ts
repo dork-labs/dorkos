@@ -5,6 +5,8 @@ import { getAutoUpdaterMock, getElectronMock, getUpdaterLog } from './auto-updat
 vi.mock('electron', () => import('./electron-mock'));
 vi.mock('electron-updater', () => import('./electron-updater-mock'));
 vi.mock('electron-log', () => import('./electron-log-mock'));
+// The background checks read the login shell's switches; never run a real shell.
+vi.mock('node:child_process', () => import('./child-process-mock'));
 /**
  * The honesty half of the updater overhaul (spec `desktop-updater-overhaul`
  * D1–D3, DOR-1454).
