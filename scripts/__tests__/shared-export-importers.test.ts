@@ -52,8 +52,6 @@ const SERVER_ONLY_KEYS: Record<string, string> = {
     "A contract, so it stays in shared for good: the link messages and the bytes both ends sign, which name a linked computer's role, pipe and dial path (spec space-computer-contract §4.2 and §4.7, DOR-5286). The home and the computer both live in the server today; the contract is what lets them run on two machines.",
   'space-computers':
     "The computer record's public shapes (spec space-computer-contract §8, DOR-5168): the views `/api/space-computers` answers with, which the app's sidebar grouped by computer reads (item 13), and the closed list of what a link code makes a computer. Only the server reads them until item 13 lands.",
-  'telemetry-destinations':
-    "The owner's telemetry destinations: the schema and the views `/api/telemetry-destinations` answers with (DOR-5000). The Settings → Privacy & Data section that reads them is DOR-5000's next part; only the server reads them until it lands.",
   'connector-agent-allowance-schemas':
     "Which agents change an app without asking (DOR-5645): the Connections page's per-agent row reads these shapes. Only the server reads them until that row lands.",
   'room-session-copy':

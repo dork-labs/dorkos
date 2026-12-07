@@ -1,20 +1,25 @@
 import { vi } from 'vitest';
 import { BUILTIN_MEMORY_PROVIDER_ID } from '@dorkos/shared/memory-provider';
 import type { Transport } from '@dorkos/shared/transport';
+import { telemetryDestinationTransportMocks } from './mock-telemetry-destinations.js';
 
 /**
  * The mock transport's system status reads, and the choices that go with them:
- * the shell check, and the load gate's waiting line (empty by default).
+ * the shell check, the load gate's waiting line (empty by default), and where
+ * usage data goes (dorkos.ai only, by default).
  */
-export function systemStatusTransportMocks(): Pick<
-  Transport,
-  | 'getMemoryProviderStatus'
-  | 'getShellCheckStatus'
-  | 'continueWithoutShellCheck'
-  | 'getLoadGateWaitingLine'
-  | 'actOnLoadGateJob'
-  | 'reportTelemetryCardShown'
-> {
+export function systemStatusTransportMocks(): ReturnType<
+  typeof telemetryDestinationTransportMocks
+> &
+  Pick<
+    Transport,
+    | 'getMemoryProviderStatus'
+    | 'getShellCheckStatus'
+    | 'continueWithoutShellCheck'
+    | 'getLoadGateWaitingLine'
+    | 'actOnLoadGateJob'
+    | 'reportTelemetryCardShown'
+  > {
   return {
     getMemoryProviderStatus: vi.fn().mockResolvedValue({
       configuredId: BUILTIN_MEMORY_PROVIDER_ID,
@@ -31,5 +36,6 @@ export function systemStatusTransportMocks(): Pick<
     getLoadGateWaitingLine: vi.fn().mockResolvedValue({ jobs: [] }),
     actOnLoadGateJob: vi.fn().mockResolvedValue({ jobs: [] }),
     reportTelemetryCardShown: vi.fn().mockResolvedValue(null),
+    ...telemetryDestinationTransportMocks(),
   };
 }

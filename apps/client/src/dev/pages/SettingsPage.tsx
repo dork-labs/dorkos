@@ -3,6 +3,7 @@ import { SETTINGS_SECTIONS } from '../playground-registry';
 import { SettingsShowcases } from '../showcases/SettingsShowcases';
 import { RemoteAccessShowcases } from '../showcases/RemoteAccessShowcases';
 import { ProgramsShowcases } from '../showcases/ProgramsShowcases';
+import { PrivacyAdvancedShowcases } from '../showcases/PrivacyAdvancedShowcases';
 import { TeamBoardShowcases } from '../showcases/TeamBoardShowcases';
 import { KeepAwakeShowcases } from '../showcases/KeepAwakeShowcases';
 import { CompanyCertificatesShowcases } from '../showcases/CompanyCertificatesShowcases';
@@ -24,6 +25,7 @@ export function SettingsPage() {
       <SettingsShowcases />
       <RemoteAccessShowcases />
       <ProgramsShowcases />
+      <PrivacyAdvancedShowcases />
       <TeamBoardShowcases />
       <KeepAwakeShowcases />
       <CompanyCertificatesShowcases />
