@@ -13,6 +13,7 @@ import {
   seededIds,
   spacePath,
   startIsolationWorld,
+  type Caller,
   type IsolationWorld,
 } from './fixture.js';
 import { buildFingerprinter, changedTables, send, type Fingerprinter } from './probe.js';
@@ -73,16 +74,26 @@ describe('lookups by id without the space', () => {
     expect(changedTables(before, await prints.take())).toEqual([]);
   });
 
-  it('refuses a thread of another space, and shows nothing of it', async () => {
-    // Purpose: fails if A's caller can read any entry of a B or C thread through A's channel.
+  it('answers a thread of another space exactly as one that does not exist', async () => {
+    // Purpose: fails if A's caller can read any entry of a B or C thread through A's channel, or
+    // tell a real entry id of another space from a made-up one by the answer.
     const { A, aChannel, B, C, callers } = world;
     const path = (thread: string) =>
       `${spacePath(A)}/channels/${aChannel}/entries?thread=${thread}`;
+    const bodyOf = async (thread: string, caller: Caller) => {
+      const res = await world.h.call(path(thread), {
+        cookie: caller.cookie,
+        bearer: caller.bearer,
+      });
+      expect(res.status).toBe(404);
+      return res.text();
+    };
     for (const caller of [callers.member, callers.agent]) {
-      for (const root of [B.ids.entry!, C.ids.entry!, randomUUID()]) {
-        const res = await send(world, 'GET', path(root), caller);
-        expect(res.status).toBe(404);
-        expectNothingOf(res.text.replace(root, ''));
+      const missing = await bodyOf(randomUUID(), caller);
+      for (const root of [B.ids.entry!, B.ids.reply!, C.ids.entry!]) {
+        const foreign = await bodyOf(root, caller);
+        expect(foreign).toBe(missing);
+        expectNothingOf(foreign);
       }
     }
   });

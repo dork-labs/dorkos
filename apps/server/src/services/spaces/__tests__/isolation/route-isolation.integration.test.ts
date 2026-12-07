@@ -13,6 +13,14 @@
  * `token-routes.integration.test.ts`.
  *
  * A JSON report goes to CENSUS_REPORT when that is set.
+ *
+ * How to see it fail: in `data.ts`, `lockChannel`, change both channel queries from
+ *   `WHERE c.id=$1::uuid AND c.community_id=$2 FOR`
+ * to
+ *   `WHERE c.id=$1::uuid AND (c.community_id=$2::uuid OR true) FOR`
+ * so a channel is locked by id alone. `expect(findings).toEqual([])` then fails with a finding
+ * for `PATCH /api/v1/communities/:communityId/channels/:id` (variant 1: an edit in A's path with
+ * B's channel id lands in B).
  */
 import { writeFile } from 'node:fs/promises';
 import { afterAll, beforeAll, expect, it } from 'vitest';
