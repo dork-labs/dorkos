@@ -31,6 +31,7 @@ import {
 import { cn, formatRelativeTime, useRenderSlot } from '@/layers/shared/lib';
 import { SETTINGS_RELINK_SECTION, useSettingsDeepLink } from '@/layers/shared/model';
 import { DEVICE_NAME_MAX_LENGTH, normalizeDeviceName } from '@dorkos/shared/device-name';
+import { resolveAccountLinkConsent } from '@dorkos/shared/telemetry-consent';
 import {
   useCloudLink,
   useCloudStatus,
@@ -231,16 +232,15 @@ function IdleState({
   const deviceName = typedName ?? suggestedName ?? '';
   const chosenName = normalizeDeviceName(deviceName);
   const updateConfig = useUpdateConfig();
-  const persisted = config?.telemetry?.linkAnalyticsToAccount ?? false;
-  // The box follows the persisted flag until the operator touches it, so a
-  // re-linking operator sees their prior choice pre-selected, and a config that
-  // loads (or changes elsewhere) afterwards wins again — which is what the
-  // effect this replaces did, without the extra render.
-  //
+  // The link in force (ADR 261122-133041): a stored answer, else what this build's
+  // default says (kill switches stay the server's, applied at link time). The box follows it
+  // until the operator touches it; a config that changes afterwards wins again.
   // The tick is stamped against a GENERATION rather than the persisted value
   // itself. A flag has two values, so it comes back to the one a tick was made
   // over almost immediately, and a stamp made of the value cannot tell that new
   // reading from the old one — the stale tick would then win over the change.
+  const telemetry = config?.telemetry;
+  const persisted = resolveAccountLinkConsent(telemetry, {}, telemetry?.channelDefault);
   const persistedReading = useRenderSlot({ value: persisted, generation: 0 });
   if (persistedReading.read().value !== persisted) {
     persistedReading.write({
@@ -251,29 +251,29 @@ function IdleState({
   const persistedGeneration = persistedReading.read().generation;
 
   const [ticked, setTicked] = useState<{ generation: number; value: boolean } | null>(null);
-  const linkAnalytics =
-    ticked !== null && ticked.generation === persistedGeneration ? ticked.value : persisted;
+  const touched = ticked !== null && ticked.generation === persistedGeneration;
+  const linkAnalytics = touched ? ticked.value : persisted;
   const setLinkAnalytics = (value: boolean) =>
     setTicked({ generation: persistedGeneration, value });
 
   const [consentError, setConsentError] = useState<string | null>(null);
 
-  // Persist the choice BEFORE starting the handshake: the descriptor is built
-  // server-side at link time, so the flag must be on disk first. Fail CLOSED on
-  // a write failure — never start the link. Proceeding would act on the stale
-  // persisted flag in both directions: an opt-in would silently skip the merge,
-  // and (worse) an unchecked box over a previously-persisted `true` would send
-  // the id against an explicit withdrawal.
+  // Persist a choice the operator made BEFORE starting the handshake: the descriptor
+  // is built server-side at link time, so the flag must be on disk first. An untouched
+  // box writes nothing, so "not stored" keeps following the build default instead of
+  // becoming an explicit no. Fail CLOSED on a write failure — never start the link;
+  // an unchecked box over a stored `true` would otherwise send the id after a withdrawal.
   const handleLink = useCallback(async () => {
     setConsentError(null);
     try {
-      await updateConfig.mutateAsync({ telemetry: { linkAnalyticsToAccount: linkAnalytics } });
+      if (touched)
+        await updateConfig.mutateAsync({ telemetry: { linkAnalyticsToAccount: linkAnalytics } });
     } catch {
       setConsentError('Couldn’t save your choice. Try again.');
       return;
     }
     await start(typedName === null || chosenName === null ? {} : { deviceName: chosenName });
-  }, [updateConfig, linkAnalytics, start, typedName, chosenName]);
+  }, [updateConfig, touched, linkAnalytics, start, typedName, chosenName]);
 
   const busy = starting || updateConfig.isPending;
 

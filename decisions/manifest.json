@@ -7990,7 +7990,7 @@
       "id": "261122-133041",
       "slug": "telemetry-defaults-follow-the-build-channel",
       "title": "Telemetry defaults follow the build channel, and each turn is captured once for three outputs",
-      "status": "proposed",
+      "status": "accepted",
       "created": "2026-11-22",
       "extractedFrom": null,
       "specSlug": null,
