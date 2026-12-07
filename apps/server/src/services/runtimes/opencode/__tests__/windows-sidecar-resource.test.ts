@@ -1,5 +1,4 @@
 import { createRequire } from 'node:module';
-import { windowsHostOwnerResolver } from '@dorkos/server/windows-owner';
 import { createHash } from 'node:crypto';
 import {
   mkdir,
@@ -15,7 +14,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { windowsOwnerResolver } from '../../../../startup/runtimes/opencode-sidecar.js';
+// Relative on purpose: a self-import through the export map is TS2209 without `rootDir`.
+// The first test still proves `@dorkos/server/windows-owner` resolves to this file.
+import {
+  windowsHostOwnerResolver,
+  windowsOwnerResolver,
+} from '../../../../startup/runtimes/opencode-sidecar.js';
 import { resolveWindowsSidecarOwner } from '../sidecar-owner/windows-resource.js';
 
 const digest = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');

@@ -22,20 +22,19 @@ it('gives concurrent evals distinct homes and removes only after their own confi
     const ordinary = join(dorkHome, 'runtime-child-bundles');
     await mkdir(ordinary);
     await writeFile(join(ordinary, 'preserve'), 'ordinary server');
-    const homes: string[] = [];
-    const joins: (() => void)[] = [];
-    let stops = 0;
+    // The two boots race, so key each join by its home rather than by boot order.
+    const joins = new Map<string, () => void>();
+    const stopped: string[] = [];
     const boot = async (home: string) => {
       expect(dirname(home)).toBe(dorkHome);
       expect(home).not.toBe(ordinary);
-      homes.push(home);
       await writeFile(join(home, 'generated-receipt'), 'synthetic');
-      const joined = new Promise<void>((resolve) => joins.push(resolve));
+      const joined = new Promise<void>((resolve) => joins.set(home, resolve));
       return {
         baseUrl: 'http://127.0.0.1:1',
         exited: Promise.resolve({ code: 72, signal: null, stderr: '' }),
         kill() {
-          stops++;
+          stopped.push(home);
           return joined;
         },
       };
@@ -44,19 +43,21 @@ it('gives concurrent evals distinct homes and removes only after their own confi
       withWindowsEvalArtifactHome(dorkHome, boot),
       withWindowsEvalArtifactHome(dorkHome, boot),
     ]);
-    expect(new Set(homes).size).toBe(2);
+    expect(joins.size).toBe(2);
     const first = a.kill();
     expect(a.kill()).toBe(first);
-    expect(await readFile(join(homes[0]!, 'generated-receipt'), 'utf8')).toBe('synthetic');
-    joins[0]!();
+    const homeA = stopped[0]!;
+    const homeB = [...joins.keys()].find((home) => home !== homeA)!;
+    expect(await readFile(join(homeA, 'generated-receipt'), 'utf8')).toBe('synthetic');
+    joins.get(homeA)!();
     await first;
-    await expect(readFile(join(homes[0]!, 'generated-receipt'))).rejects.toMatchObject({
+    await expect(readFile(join(homeA, 'generated-receipt'))).rejects.toMatchObject({
       code: 'ENOENT',
     });
-    expect(await readFile(join(homes[1]!, 'generated-receipt'), 'utf8')).toBe('synthetic');
-    joins[1]!();
+    expect(await readFile(join(homeB, 'generated-receipt'), 'utf8')).toBe('synthetic');
+    joins.get(homeB)!();
     await b.kill();
-    expect(stops).toBe(2);
+    expect(stopped).toEqual([homeA, homeB]);
     expect(await readFile(join(ordinary, 'preserve'), 'utf8')).toBe('ordinary server');
   } finally {
     await rm(root, { recursive: true, force: true });
