@@ -514,6 +514,7 @@ export const AGENT_ID_STORES: Readonly<Record<string, AgentIdStore>> = {
   'prefs.json': notKeyed('mini app preferences, by extension'),
   'presets.json': notKeyed('task presets'),
   'project-installs.json': notKeyed('package installs, by project'),
+  'rekey-pending.json': notKeyed('a session relay re-key in flight, by device'),
   'remote-settings.json': notKeyed("a runtime's remote settings"),
   'risk-ledger.json': notKeyed('mini app step-up risk, by extension'),
   'room-repo.json': notKeyed('a room repository'),
