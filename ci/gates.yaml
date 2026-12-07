@@ -305,7 +305,7 @@ gates:
   # --- queue-reentry.yml ---
   - id: wf.queue-reentry.sweep
     source: .github/workflows/queue-reentry.yml
-    purpose: Never gates a merge. After the merge queue itself takes a PR out, turns auto-merge back on once its head is green and mergeable (at most twice per head, never after a person's dequeue, a hold or a repeat failure), and asks the author once per head to merge main when it conflicts; also tells the author, once per head, of any PR with auto-merge on that conflicts with main, since GitHub then runs no checks or review on it (DOR-5098).
+    purpose: Never gates a merge. After the merge queue itself takes a PR out, turns auto-merge back on once its head is green and mergeable (at most twice per head, never after a person's dequeue, a hold or a repeat failure), and asks the author once per head to merge main when it conflicts; also tells the author, once per head, of any PR with auto-merge on that conflicts with main, since GitHub then runs no checks or review on it (DOR-5098); and enqueues, once per head, a PR GitHub left out of the queue with auto-merge on for 30+ minutes and every required check green, unless someone other than the merge-tail app turned auto-merge off or dequeued it since (DOR-5633).
 
   # --- security-verdict.yml ---
   - id: wf.required-workflows-on-label.rerun

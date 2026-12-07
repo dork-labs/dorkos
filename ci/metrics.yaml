@@ -235,6 +235,16 @@ tracked:
       nothing telling their author. Read by hand with
       `scripts/queue-reentry.sh sweep --dry-run` (each `COMMENT conflicting`
       line is one); not computed by the daily collector. Lower is better.
+  - id: tracked.stuck-green
+    unit: count
+    definition: >-
+      Open pull requests into main with auto-merge on, every required check
+      green on the head, not in the merge queue and not held, that have waited
+      that way more than 45 minutes, at the reading. GitHub sometimes never
+      queues such a pull request (#4968; seven on 2026-12-05..07). Read by hand
+      with `scripts/queue-reentry.sh sweep --dry-run` and the PR timelines (an
+      `ENQUEUE` line, or `SKIP already-nudged` while it is still out of the
+      queue, is one); not computed by the daily collector. Lower is better.
   - id: tracked.desktop-release-wall-clock
     unit: minutes
     definition: >-
