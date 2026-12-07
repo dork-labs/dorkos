@@ -25,16 +25,20 @@ const DORKOS_INGEST_PATHS: Readonly<Record<TelemetryKind, string>> = {
 };
 
 /**
- * The requests that carry `items` to dorkos.ai.
+ * The requests that carry `items` to dorkos.ai, or to an owner's own
+ * DorkOS-format ingest at the same paths under its base address.
  *
  * @param kind - Which ingest they go to.
  * @param items - Payloads that passed their registry check and consent.
+ * @param baseUrl - An owner's ingest (no trailing slash); dorkos.ai when absent.
  */
 export function encodeDorkosRequests(
   kind: TelemetryKind,
-  items: readonly CheckedTelemetry[]
+  items: readonly CheckedTelemetry[],
+  baseUrl?: string
 ): EncodedTelemetryRequest[] {
-  const url = siteUrl(DORKOS_INGEST_PATHS[kind]);
+  const path = DORKOS_INGEST_PATHS[kind];
+  const url = baseUrl === undefined ? siteUrl(path) : `${baseUrl}${path}`;
   const request = (value: unknown): EncodedTelemetryRequest => {
     const body = JSON.stringify(value);
     return { url, headers: JSON_HEADERS, body, printable: JSON.stringify(value, null, 2) };

@@ -59,13 +59,19 @@ export const StoredTelemetrySchema = z
     usage: z.boolean().optional().catch(undefined),
     linkAnalyticsToAccount: z.boolean().optional().catch(undefined),
     aiMetadata: z.boolean().optional().catch(undefined),
+    destinations: z
+      .object({ alsoSendToDorkos: z.boolean().optional().catch(undefined) })
+      .loose()
+      .optional()
+      .catch(undefined),
   })
   .loose();
 
 /**
- * The telemetry entries of `PROTECTIVE_CARRYOVERS`. Only the account link: no
- * stored value follows usage on an official build (ADR 261122-133041), so a
- * stored `false`, a person's no, must survive a wipe.
+ * The telemetry entries of `PROTECTIVE_CARRYOVERS`: the account link (no
+ * stored value follows usage on an official build, ADR 261122-133041, so a
+ * stored `false`, a person's no, must survive a wipe), and the owner's choice
+ * not to send to dorkos.ai (DOR-5000).
  */
 export const TELEMETRY_CARRYOVERS: readonly ProtectiveCarryover[] = [
   {
@@ -74,5 +80,12 @@ export const TELEMETRY_CARRYOVERS: readonly ProtectiveCarryover[] = [
     protectiveValue: false,
     reason:
       'No stored value follows usage on an official build (ADR 261122-133041). A stored no must survive a wipe, or recovery could link an install whose owner said no.',
+  },
+  {
+    path: 'telemetry.destinations.alsoSendToDorkos',
+    direction: 'boolean',
+    protectiveValue: false,
+    reason:
+      'The fresh default sends consented data to dorkos.ai. An owner who chose not to must not start sending there after a wipe (DOR-5000).',
   },
 ];

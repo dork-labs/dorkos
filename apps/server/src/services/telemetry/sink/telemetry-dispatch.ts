@@ -15,10 +15,13 @@
  * 3. each payload's consent channel is read live through the reader the
  *    startup step installs ({@link setTelemetryConsentReader}). No reader, or a
  *    reader that throws, counts as no;
- * 4. the destinations in force are resolved (`destinations.ts`), each payload
- *    is encoded for each one, and every request is sent at once with a 3 s
- *    timeout and redirects refused (`redirect: 'manual'`), so a destination
- *    can never forward a payload or a key somewhere else.
+ * 4. the destinations in force are resolved (`destinations.ts`): the built-in
+ *    one, and the owner's own from the source the startup step installs
+ *    ({@link setTelemetryDestinationSource}), secrets read at send time and a
+ *    store that cannot be read failing closed. Each payload is encoded for
+ *    each one, and every request is sent at once with a 3 s timeout and
+ *    redirects refused (`redirect: 'manual'`), so a destination can never
+ *    forward a payload or a key somewhere else.
  *
  * Errors are swallowed: telemetry must never fail what a person is doing.
  * Debug mode (`DORKOS_TELEMETRY_DEBUG`) prints each request instead of sending
@@ -36,6 +39,7 @@ import {
   findTelemetryEntry,
   formatTelemetryDrop,
   isTelemetryIngestEventName,
+  TELEMETRY_OWNER_TEST_CHANNEL,
   type TelemetryChannel,
   type TelemetryRegistryName,
 } from '@dorkos/shared/telemetry-registry';
@@ -43,8 +47,14 @@ import {
 import { env } from '../../../env.js';
 import { logger } from '../../../lib/logger.js';
 import type { TelemetrySinkEnv } from './sink-env.js';
-import { resolveBuiltInDestinations, type TelemetryDestination } from './destinations.js';
+import {
+  resolveBuiltInDestinations,
+  resolveDestinations,
+  type ConfiguredDestinations,
+  type TelemetryDestination,
+} from './destinations.js';
 import { encodeDorkosRequests } from './formats/dorkos.js';
+import { encodeOtlpRequests } from './formats/otlp.js';
 import { encodePosthogRequests } from './formats/posthog.js';
 import type {
   CheckedTelemetry,
@@ -123,7 +133,7 @@ function warnOnce(message: string): void {
  * @param warn - Where the warning goes; the log, once per process, by default.
  */
 export function checkTelemetrySinkAtBoot(
-  readEnv: () => TelemetryEnv & TelemetrySinkEnv = () => env,
+  readEnv: () => TelemetryDispatchEnv = () => env,
   warn: (message: string) => void = warnOnce
 ): void {
   const environment = readEnv();
@@ -132,12 +142,40 @@ export function checkTelemetrySinkAtBoot(
   if (warning) warn(warning);
 }
 
+/** Reads the owner's destinations for one send, secrets resolved. */
+export type TelemetryDestinationSource = () => Promise<ConfiguredDestinations>;
+
+let installedDestinationSource: TelemetryDestinationSource | null = null;
+
+/**
+ * Install where the owner's own destinations are read from: the destination
+ * store, once boot has built it. Until then only the built-in destination is
+ * in force, as before owners could add any.
+ *
+ * @param source - Reads the owner's destinations; `null` removes it.
+ */
+export function setTelemetryDestinationSource(source: TelemetryDestinationSource | null): void {
+  installedDestinationSource = source;
+}
+
+/** No owner destinations, and dorkos.ai as the built-in one: before the store is wired. */
+const NO_OWN_DESTINATIONS: ConfiguredDestinations = { alsoSendToDorkos: true, list: [] };
+
+/** A store that could not be read sends to nothing it would have chosen: fail closed. */
+const UNREADABLE_DESTINATIONS: ConfiguredDestinations = { alsoSendToDorkos: false, list: [] };
+
+/** The env the dispatcher reads: the kill switches, debug mode, the sink and OTLP's switch. */
+export type TelemetryDispatchEnv = TelemetryEnv &
+  TelemetrySinkEnv & { readonly OTEL_SDK_DISABLED?: unknown };
+
 /** What {@link createTelemetryDispatch} reads besides its arguments; tests replace them. */
 export interface TelemetryDispatchDeps {
   /** The kill switches, debug mode and sink variables, read on every delivery. */
-  readonly readEnv?: () => TelemetryEnv & TelemetrySinkEnv;
+  readonly readEnv?: () => TelemetryDispatchEnv;
   /** Live channel consent; the installed reader by default. */
   readonly readConsent?: TelemetryConsentReader;
+  /** The owner's destinations; the installed source by default. */
+  readonly readDestinations?: TelemetryDestinationSource;
   /** `fetch`; the global by default. */
   readonly fetchImpl?: typeof fetch;
   /** The clock, for timestamps on payloads that carry none. */
@@ -168,8 +206,16 @@ function askConsent(reader: TelemetryConsentReader, channel: TelemetryChannel): 
   }
 }
 
-/** The requests that carry `items` to one destination. */
-function encodeFor(
+/**
+ * The requests that carry `items` to one destination, in its format. The test
+ * send uses it too, so a test goes out exactly as real data would.
+ *
+ * @param destination - Where they go.
+ * @param kind - The shape of the payloads.
+ * @param items - Payloads that passed their registry check.
+ * @param now - The send time.
+ */
+export function encodeForDestination(
   destination: TelemetryDestination,
   kind: TelemetryKind,
   items: readonly CheckedTelemetry[],
@@ -177,9 +223,11 @@ function encodeFor(
 ): EncodedTelemetryRequest[] {
   switch (destination.format) {
     case 'dorkos':
-      return encodeDorkosRequests(kind, items);
+      return encodeDorkosRequests(kind, items, destination.baseUrl);
     case 'posthog':
       return encodePosthogRequests(destination, items, now);
+    case 'otlp':
+      return encodeOtlpRequests(destination, items, now);
   }
 }
 
@@ -193,6 +241,9 @@ export function createTelemetryDispatch(deps: TelemetryDispatchDeps = {}): Deliv
   const readEnv = deps.readEnv ?? (() => env);
   const readConsent: TelemetryConsentReader =
     deps.readConsent ?? ((channel) => installedConsentReader?.(channel) === true);
+  const readDestinations: TelemetryDestinationSource =
+    deps.readDestinations ??
+    (() => (installedDestinationSource ?? (async () => NO_OWN_DESTINATIONS))());
   const now = deps.now ?? (() => new Date());
   const timeoutMs = deps.timeoutMs ?? TELEMETRY_SEND_TIMEOUT_MS;
   const warn = deps.warn ?? warnOnce;
@@ -234,20 +285,40 @@ export function createTelemetryDispatch(deps: TelemetryDispatchDeps = {}): Deliv
         }
         const checked = checkTelemetryPayload(name, payload, debug ? printDrop(name) : undefined);
         const channel = findTelemetryEntry(name)?.channel;
-        if (checked === null || channel === undefined) continue;
+        // The owner's test event never travels here: only its Test button sends it.
+        if (checked === null || channel === undefined || channel === TELEMETRY_OWNER_TEST_CHANNEL)
+          continue;
         if (!consent.has(channel)) consent.set(channel, askConsent(readConsent, channel));
         if (!consent.get(channel)) continue;
         items.push({ name, payload: checked } as CheckedTelemetry);
       }
       if (items.length === 0) return;
 
-      const { destinations, warning } = resolveBuiltInDestinations(environment);
+      let configured: ConfiguredDestinations;
+      try {
+        configured = await readDestinations();
+      } catch {
+        configured = UNREADABLE_DESTINATIONS;
+      }
+      const { destinations, warning } = resolveDestinations(environment, configured);
       if (warning && !warned.has(warning)) {
         warned.add(warning);
         warn(warning);
       }
       const sentAt = now();
-      const requests = destinations.flatMap((d) => encodeFor(d, kind, items, sentAt));
+      // One destination that cannot encode these payloads drops only itself, said once.
+      const requests = destinations.flatMap((d) => {
+        try {
+          return encodeForDestination(d, kind, items, sentAt);
+        } catch {
+          const message = `The telemetry destination ${d.id} could not encode a send, so it was skipped.`;
+          if (!warned.has(message)) {
+            warned.add(message);
+            warn(message);
+          }
+          return [];
+        }
+      });
 
       if (debug) {
         if (requests.length === 0)

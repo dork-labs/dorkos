@@ -40,6 +40,7 @@ const FRESH_TELEMETRY = {
   linkAnalyticsToAccount: false,
   aiMetadata: false,
   channelNotice: null,
+  destinations: { alsoSendToDorkos: true, list: [] },
 };
 
 /** A telemetry block as it stands for someone who answered "no" to everything. */
@@ -98,17 +99,8 @@ describe('salvageTelemetryDecision', () => {
       { telemetry: { userHasDecided: true } },
       FRESH_TELEMETRY
     );
-    expect(salvaged).toEqual({
-      userHasDecided: true,
-      install: false,
-      heartbeat: false,
-      errorReporting: false,
-      lastPromptedVersion: null,
-      usage: false,
-      linkAnalyticsToAccount: false,
-      aiMetadata: false,
-      channelNotice: null,
-    });
+    // Every channel off, as a fresh config has them, with the decision carried.
+    expect(salvaged).toEqual({ ...FRESH_TELEMETRY, userHasDecided: true });
   });
 
   it('drops a garbage block rather than carrying it into a fresh file', () => {

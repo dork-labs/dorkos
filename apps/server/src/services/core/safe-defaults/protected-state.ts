@@ -598,6 +598,12 @@ export function salvageTelemetryDecision(
     // Never carried: it matters only to an install that never answered, and a
     // record of a notice must never outlive the file that held it.
     channelNotice: null,
+    // The owner's own destinations are not carried (sending to fewer places is
+    // the protective side); a choice not to send to dorkos.ai is (DOR-5000).
+    destinations: {
+      alsoSendToDorkos: telemetry.destinations?.alsoSendToDorkos !== false,
+      list: [],
+    },
   };
 }
 

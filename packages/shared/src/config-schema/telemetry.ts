@@ -9,6 +9,8 @@
  */
 import { z } from 'zod';
 
+import { TelemetryDestinationsConfigSchema } from '../telemetry-destinations.js';
+
 /**
  * Shared consent namespace for everything DorkOS can send to dorkos.ai, split
  * into two tiers (ADR 260713-143958):
@@ -135,6 +137,15 @@ export const TelemetryConfigSchema = z
       })
       .nullable()
       .default(null),
+    /**
+     * Where consented telemetry goes besides the channels above deciding what
+     * (DOR-5000): whether dorkos.ai stays a destination, and up to five of the
+     * owner's own (a DorkOS-format ingest, a PostHog project, or an OTLP logs
+     * endpoint). Secrets are stored by reference only, in the encrypted store.
+     * Written only through `/api/telemetry-destinations`, behind the front-door
+     * bar; no config door writes it.
+     */
+    destinations: TelemetryDestinationsConfigSchema,
   })
   .default(() => ({
     userHasDecided: false,
@@ -145,4 +156,5 @@ export const TelemetryConfigSchema = z
     usage: false,
     aiMetadata: false,
     channelNotice: null,
+    destinations: { alsoSendToDorkos: true, list: [] },
   }));

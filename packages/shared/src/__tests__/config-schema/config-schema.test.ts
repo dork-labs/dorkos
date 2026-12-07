@@ -231,6 +231,7 @@ describe('UserConfigSchema telemetry', () => {
     usage: false,
     aiMetadata: false,
     channelNotice: null,
+    destinations: { alsoSendToDorkos: true, list: [] },
   };
 
   it('telemetry defaults every channel off when omitted', () => {
