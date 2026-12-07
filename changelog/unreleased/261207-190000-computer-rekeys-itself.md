@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(server): a linked computer re-keys with its hub on its own after a sign-out'
+  - 'fix(server): list the re-key client in the network census'
 ---
 
 ### Added
