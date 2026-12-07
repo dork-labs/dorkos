@@ -59,7 +59,7 @@
     "@dorkos/relay": "workspace:*",
     "@dorkos/typescript-config": "workspace:*",
     "@hono/node-server": "^2.1.6",
-    "@tanstack/react-query": "^5.104.0",
+    "@tanstack/react-query": "^5.107.1",
     "@types/react": "^19.3.0",
     "@types/supertest": "^7.2.1",
     "react": "^19.3.0",
