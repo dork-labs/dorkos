@@ -21,6 +21,10 @@ name: release-window-refresh
 # attempt and starts nothing here, so the refresh cannot loop on a check that
 # keeps failing.
 #
+# When it finishes, queue-reentry.yml queues armed, green PRs that GitHub left
+# outside the merge queue while the window was closed (DOR-5661): a re-run
+# that passes does not always move them, and a PR already green gets no run.
+#
 # Not a required check. Its only write is re-running workflow runs; it checks
 # out main's copy of its script.
 

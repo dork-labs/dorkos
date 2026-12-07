@@ -235,6 +235,15 @@ tracked:
       nothing telling their author. Read by hand with
       `scripts/queue-reentry.sh sweep --dry-run` (each `COMMENT conflicting`
       line is one); not computed by the daily collector. Lower is better.
+  - id: tracked.window-lift-stranded
+    unit: count
+    definition: >-
+      Per release, the open pull requests into main that are armed (auto-merge
+      on), mergeable (CLEAN), not held and green on every required check, yet
+      still outside the merge queue 10 minutes after the release's version
+      reached npm (the release window lifting). Read by hand once per release
+      from the pull requests' timelines (AddedToMergeQueueEvent) and their
+      required checks; not computed by the daily collector. Lower is better.
   - id: tracked.desktop-release-wall-clock
     unit: minutes
     definition: >-

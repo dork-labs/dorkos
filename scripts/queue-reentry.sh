@@ -68,8 +68,8 @@
 #
 # Environment: GH (default gh), REPO (owner/name, required for sweep),
 # REQUIRED_CHECKS (default ci/required-checks.json beside this script),
-# REQUIRED_WORKFLOW_RUNS_LIB (the directory of required-workflow-runs.jq,
-# default .github/scripts beside this script),
+# REQUIRED_WORKFLOW_RUNS_LIB (the directory of required-workflow-runs.jq and
+# required-check-state.jq, default .github/scripts beside this script),
 # REPEAT_GUARD (default scripts/queue-repeat-guard.sh beside this script),
 # REENTRY_ACTOR (the GitHub App login whose auto-merge turns count as
 # re-entries; default dorkos-merge-tail), REENTRY_RETRY_DELAY (seconds between
@@ -133,9 +133,9 @@ DETAIL_QUERY='query($owner:String!,$name:String!,$number:Int!){
             checkRuns(first:50, filterBy:{conclusions:[FAILURE,TIMED_OUT,STARTUP_FAILURE]}){
               nodes{ name } } } } } } } }
       commits(last:1){ nodes{ commit{ oid
-        checkSuites(first:50){ nodes{ createdAt } }
+        checkSuites(first:50){ nodes{ createdAt workflowRun{ event workflow{ databaseId } } } }
         statusCheckRollup{ contexts(first:100){ totalCount nodes{ __typename
-          ... on CheckRun{ name status conclusion startedAt checkSuite{ workflowRun{ workflow{ databaseId } } } }
+          ... on CheckRun{ name status conclusion startedAt checkSuite{ createdAt workflowRun{ event workflow{ databaseId } } } }
           ... on StatusContext{ context state createdAt } } } } } } } } } }'
 
 # The part of the rule the cheap list read can already answer, shared with the
@@ -254,31 +254,14 @@ verdict() {
 
   local v
   v=$(jq -r -L "$rw_lib" --argjson hold "$HOLD_LABELS" --argjson req "$required" \
-         --arg actor "$actor" --argjson max "$MAX_REENTRIES" 'include "required-workflow-runs";'"$HELD_DEF"'
+         --arg actor "$actor" --argjson max "$MAX_REENTRIES" 'include "required-check-state";'"$HELD_DEF"'
     def bare: sub("\\[bot\\]$"; "");
     def head: (.commits.nodes[0].commit? // null);
     def since: ([head.checkSuites.nodes[]?.createdAt | strings] | min);
-    # Per required name, the newest run (a run not started yet is newest). A
-    # workflow organization ruleset 28474099 can require counts by workflow id
-    # only: its ruleset copy when that ran on this head, else its own.
+    # Per required name, as the queue reads it (required-check-state.jq).
     def state_of($pr; $name):
-      [$pr | head.statusCheckRollup.contexts.nodes[]? | select(type == "object")]
-      | (if required_workflows[$name] | not then .
-         else map(select(.name? == $name)) | counted($name; .checkSuite.workflowRun.workflow.databaseId?) end)
-      | [.[]
-       | if .__typename == "StatusContext" then
-           select(.context == $name)
-           | {at: (.createdAt // ""),
-              s: ({"SUCCESS": "pass", "PENDING": "pending", "EXPECTED": "pending"}[.state // ""]
-                  // "fail")}
-         else
-           select(.name == $name)
-           | {at: (.startedAt // "9999"),
-              s: (if (.status // "") != "COMPLETED" then "pending"
-                  elif ((.conclusion // "") | IN("SUCCESS", "NEUTRAL", "SKIPPED")) then "pass"
-                  else "fail" end)}
-         end]
-      | sort_by(.at) | last | (.s // "missing");
+      [$pr | head.statusCheckRollup.contexts.nodes[]?]
+      | required_state($name; [$pr | head.checkSuites.nodes[]?]);
 
     if (.labels.nodes | type) != "array"                    then "SKIP labels-unreadable"
     elif held($hold)                                        then "SKIP held"

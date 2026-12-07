@@ -19,7 +19,8 @@
 #
 # Load it with `jq -L .github/scripts 'include "required-workflow-runs"; ...'`.
 # Used by .github/workflows/security-verdict.yml,
-# scripts/release-window-check.sh (rerun-list), scripts/queue-reentry.sh and
+# scripts/release-window-check.sh (rerun-list), required-check-state.jq
+# (queue-reentry.sh, release-window-enqueue.sh) and
 # scripts/release-gate.sh (which reads main's copy through the API).
 # Fixtures: scripts/test-required-workflow-runs.sh.
 

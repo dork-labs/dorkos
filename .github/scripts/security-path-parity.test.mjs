@@ -146,6 +146,8 @@ const additions = [
   ['scripts/security-findings.sh', 'scripts/test-security-findings.sh'],
   // queue-reentry turns auto-merge back on with a write token (#4273), like queue-repeat-guard.
   ['scripts/queue-reentry.sh', 'scripts/test-queue-reentry.sh'],
+  // release-window-enqueue queues armed PRs with the same token (DOR-5661).
+  ['scripts/release-window-enqueue.sh', 'scripts/test-release-window-enqueue.sh'],
   // queue-supersede cancels queue runs with an actions: write token (DOR-5579).
   ['scripts/queue-supersede.sh', 'scripts/test-queue-supersede.sh'],
   // The daily release's driver, the scripts it sources, its tag and branch checks (DOR-5574),

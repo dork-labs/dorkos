@@ -134,6 +134,10 @@ verdict_of '.commits.nodes[0].commit.statusCheckRollup.contexts.nodes += [
               {__typename: "CheckRun", name: "not-held", status: "COMPLETED", conclusion: "FAILURE", startedAt: "2026-11-24T11:00:00Z"} + wf($rw["not-held"].repo)]'
 check 'a newer failed run of a check that passed before: failing' 'SKIP failing-checks' "$out"
 
+verdict_of '.commits.nodes[0].commit.checkSuites.nodes += [{createdAt: "2026-11-24T11:00:00Z", workflowRun: {event: "pull_request", workflow: {databaseId: 99}}}]
+            | (.commits.nodes[0].commit.statusCheckRollup.contexts.nodes[] | select(.name == "lint")) += {checkSuite: {createdAt: "2026-11-24T10:00:00Z", workflowRun: {event: "pull_request", workflow: {databaseId: 99}}}}'
+check "a newer run of lint's workflow with no lint job: not green (#4054)" 'SKIP checks-pending' "$out"
+
 # pr-gates counts by workflow id: the ruleset's copy when it ran, else the
 # repository's own, never another workflow's run of that name or a status.
 PG='(.commits.nodes[0].commit.statusCheckRollup.contexts.nodes[] | select(.name == "pr-gates"))'
@@ -342,7 +346,9 @@ case "$1 $2" in
       echo '{"data":{}}'
     elif [[ -n "$number" ]]; then
       echo "DETAIL $number" >>"$GH_LOG"
-      [[ "$args" == *"... on CheckRun{"*"checkSuite{ workflowRun{ workflow{ databaseId } } }"* ]] && echo "DETAIL-WORKFLOW-IDS" >>"$GH_LOG"
+      # Each check run's workflow id, event and suite time, and each suite's,
+      # so a newer empty run of the same workflow is seen (required-check-state.jq).
+      [[ "$args" == *"checkSuites(first:50){ nodes{ createdAt workflowRun{ event workflow{ databaseId } } } }"*"... on CheckRun{"*"checkSuite{ createdAt workflowRun{ event workflow{ databaseId } } }"* ]] && echo "DETAIL-WORKFLOW-IDS" >>"$GH_LOG"
       jq '{data: {repository: {pullRequest: .}}}' "$FIX/pr-$number.json"
     else
       echo "LIST" >>"$GH_LOG"

@@ -33,24 +33,40 @@ name: queue-reentry
 # request is checked out or run, so a pull request cannot change what judges
 # it. The checkout pins the default branch so a dispatch from a branch does too.
 #
-# Never gates a merge and never goes red: every failure is a `::warning::`,
-# and anything that cannot be read means "do nothing".
+# QUEUES WHAT THE RELEASE WINDOW LEFT OUT (DOR-5661). GitHub moves an armed
+# PR into the queue only when a required check completes. While
+# `release-window` holds, a PR can go green on everything else and wait; when
+# the window lifts nothing completes on its head, and it stays out (seven PRs
+# after 0.146.0). A second step queues every open PR that is armed, not queued,
+# not held, mergeable and green on every required check
+# (scripts/release-window-enqueue.sh, fixtures
+# scripts/test-release-window-enqueue.sh). So the sweep also runs when
+# release-window-refresh.yml finishes (after a release publishes, or by hand
+# once MERGE_FREEZE is cleared) and when a `release-window` run passes (the
+# refresh's re-run of a PR's check). Ledger:
+# ci/ledger/261207-120000-release-window-lift-enqueue.md.
+#
+# Never gates a merge. The re-entry step never goes red: every failure is a
+# `::warning::`, and anything that cannot be read means "do nothing". The
+# enqueue step goes red only when GitHub refuses to queue a PR it found green,
+# with GitHub's error and the PR's number, after trying all the others.
 #
 # WHOSE KEY: the `dorkos-merge-tail` GitHub App, as in queue-repeat-guard.yml.
 # Turning auto-merge on is the app's pull-requests and contents write; it has
 # no Administration permission. Its own auto-merge events are how the script
-# counts re-entries, so it is told the app's login (`app-slug`).
+# counts re-entries, so it is told the app's login (`app-slug`). Queuing a PR
+# (`enqueuePullRequest`) is the same pull-requests and contents write.
 
 on:
   schedule:
     - cron: '*/10 * * * *'
   workflow_run:
-    workflows: [test, pr-gates]
+    workflows: [test, pr-gates, release-window, release-window-refresh]
     types: [completed]
   workflow_dispatch:
     inputs:
       dry_run:
-        description: 'Print the verdict for every ejected or conflicting PR without changing anything'
+        description: 'Print the verdict for every ejected, conflicting or armed PR without changing anything'
         type: boolean
         default: false
 
@@ -63,11 +79,14 @@ env:
 jobs:
   sweep:
     # A merge-group run finishing is when an ejection happens; a pull-request
-    # run matters only when it went green. Anything else skips, without a runner.
+    # run matters only when it went green; a refresh, when it ran (the window
+    # may have opened). Anything else skips, without a runner.
     if: >-
       github.event_name != 'workflow_run' ||
       github.event.workflow_run.event == 'merge_group' ||
       (github.event.workflow_run.event == 'pull_request' &&
+       github.event.workflow_run.conclusion == 'success') ||
+      (github.event.workflow_run.name == 'release-window-refresh' &&
        github.event.workflow_run.conclusion == 'success')
     # One sweep at a time, so two cannot both comment; a burst of finished runs
     # collapses into the one waiting behind the running sweep.
@@ -78,8 +97,8 @@ jobs:
     # The merge-tail App key lives only in `automation`, which deploys main
     # only (DOR-4030). A schedule or workflow_run run is main's copy on main, so it enters.
     environment: automation
-    # One list read, then a few reads per ejected or conflicting PR.
-    timeout-minutes: 5
+    # Per step, one list read, then a few reads or one write per PR it acts on.
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         continue-on-error: true
@@ -90,8 +109,10 @@ jobs:
             scripts/queue-reentry.sh
             scripts/queue-repeat-guard.sh
             scripts/should-arm-automerge.sh
+            scripts/release-window-enqueue.sh
             ci/required-checks.json
             .github/scripts/required-workflow-runs.jq
+            .github/scripts/required-check-state.jq
           sparse-checkout-cone-mode: false
 
       - name: Mint the merge-tail app token
@@ -103,7 +124,7 @@ jobs:
           private-key: ${{ secrets.MERGE_TAIL_APP_PRIVATE_KEY }}
           # The same scoped-down set queue-repeat-guard.yml mints, all grants
           # the app already holds: checks to read the head's check runs, pull
-          # requests to comment and turn auto-merge on, contents for the merge.
+          # requests to comment, turn auto-merge on and queue, contents for the merge.
           permission-checks: read
           permission-contents: write
           permission-pull-requests: write
@@ -123,3 +144,17 @@ jobs:
           [[ "$DRY_RUN" == true ]] && args=(--dry-run)
           bash scripts/queue-reentry.sh sweep "${args[@]}" \
             || echo "::warning::queue-reentry: the sweep stopped early"
+
+      - name: Queue armed, green pull requests the release window left out
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          REPO: ${{ github.repository }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          # Not -e: the sweep's own exit code is the step's, red only on a refusal.
+          set +e -uo pipefail
+          [[ -n "$GH_TOKEN" ]] || { echo "::warning::release-window-enqueue: no app token; nothing swept"; exit 0; }
+          [[ -f scripts/release-window-enqueue.sh ]] || { echo "::warning::release-window-enqueue: main has no scripts/release-window-enqueue.sh"; exit 0; }
+          args=()
+          [[ "$DRY_RUN" == true ]] && args=(--dry-run)
+          bash scripts/release-window-enqueue.sh sweep "${args[@]}"
