@@ -71,6 +71,8 @@ export function newApprovalRow(
     subjectKind: input.subject?.kind ?? null,
     subjectId: input.subject ? renderRequesterLabel(input.subject.id) : null,
     subjectLabel: input.subject ? renderRequesterLabel(input.subject.label) : null,
+    // Already capped and swept where it was named (`namedSubject`).
+    subjectPlace: input.subject?.place ?? null,
     otherArguments: input.otherArguments ? storableSummary(input.otherArguments) : null,
     serviceAction: input.serviceAction ? storableServiceAction(input.serviceAction) : null,
     ...storableMarketplaceCard(input.marketplace),

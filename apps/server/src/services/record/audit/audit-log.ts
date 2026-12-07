@@ -12,10 +12,10 @@
  *
  * `hash = sha256(prev_hash + canonicalJson(columns))`, lowercase hex, where
  * `columns` is every stored column of the row except `hash`, keyed by its SQL
- * column name, with SQL NULL as JSON `null` ({@link hashInput}), but for the two
- * columns added after rows existed, `actor_program_id` and `member` (spec
- * `member-checks` §7.2): each is keyed only when it is set, so every row from
- * before a column existed hashes as it did when it was written. The first row
+ * column name, with SQL NULL as JSON `null` ({@link hashInput}), but for the three
+ * columns added after rows existed, `actor_program_id`, `member` (spec
+ * `member-checks` §7.2) and `approver` (DOR-5626): each is keyed only when it is
+ * set, so every row from before a column existed hashes as it did when it was written. The first row
  * links to {@link GENESIS_HASH}. That sentence plus `canonical-json.ts` is all a
  * verifier anywhere needs.
  *
@@ -56,6 +56,7 @@ import { AUDIT_VERIFY_MAX_ROWS } from '@dorkos/shared/audit-schemas';
 import type {
   AuditGetResult,
   AuditActor,
+  AuditApprover,
   AuditChange,
   AuditEvent,
   AuditLinks,
@@ -102,6 +103,7 @@ function toAuditEvent(row: AuditRow): AuditEvent {
   const change = parse<AuditChange[]>(row.change);
   const links = parse<AuditLinks>(row.links);
   const participants = parse<string[]>(row.participants);
+  const approver = parse<AuditApprover>(row.approver);
   return {
     seq: row.seq,
     id: row.id,
@@ -131,6 +133,7 @@ function toAuditEvent(row: AuditRow): AuditEvent {
     visibility: row.visibility,
     ...(participants ? { participants } : {}),
     ...(row.member !== null ? { member: row.member } : {}),
+    ...(approver ? { approver } : {}),
     prevHash: row.prevHash,
     hash: row.hash,
   };
