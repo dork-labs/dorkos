@@ -285,7 +285,7 @@ The verdicts apply during Phase 6.4 compilation. No `covers:` bookkeeping is nee
 
 ### Present the plan
 
-Present the release plan compactly: current → new version, bump type and reasoning, the changelog/commit signals, the changes to be released, the curation outcome (kept/dropped/folded counts **plus the dropped bullets themselves**, so a wrong drop is visible before it happens), and the mechanical steps ahead (files modified: `VERSION`, `packages/cli/package.json`, root `package.json`, `apps/desktop/package.json`, `CHANGELOG.md`, `docs/changelog.mdx`, blog post; `changelog/unreleased/` fragments deleted; media freshness check + `apps/site/public/product/archive/vX.Y.Z/` written for the embedded shots; plus `changelog/archive/` + `docs/changelog-archive.mdx` if any version ages past the 10-version cap; git commit `chore(release): vX.Y.Z` on a `release/vX.Y.Z` worktree branch → PR → merge queue; **then tag the merged squash SHA, publish npm, and create the draft GitHub Release** — a patch/minor run carries all the way through these without another stop).
+Present the release plan compactly: current → new version, bump type and reasoning, the changelog/commit signals, the changes to be released, the curation outcome (kept/dropped/folded counts **plus the dropped bullets themselves**, so a wrong drop is visible before it happens), and the mechanical steps ahead (files modified: `VERSION`, `packages/cli/package.json`, root `package.json`, `apps/desktop/package.json`, `CHANGELOG.md`, `docs/changelog.mdx`, blog post; `changelog/unreleased/` fragments deleted; media freshness check + `apps/site/public/product/archive/vX.Y.Z/` written for the embedded shots; plus `changelog/archive/` + `docs/changelog-archive.mdx` if any version ages past the 10-version cap; git commit `chore(release): vX.Y.Z` on a `release-commit/vX.Y.Z` worktree branch → PR → merge queue; **then tag the merged squash SHA, publish npm, and create the draft GitHub Release** — a patch/minor run carries all the way through these without another stop).
 
 Also note: since DOR-4030, pushing the `vX.Y.Z` tag publishes only the Community image and its signed manifest (`publish-community.yml`, which holds no release secret). Everything else that publishes (the desktop apps, the GHCR Docker images and their Docker Hub mirror, the Homebrew tap) runs only when started by hand **on `main`** with `tag: vX.Y.Z`, and each step that holds a release secret runs in an environment that deploys only `main` and needs no approval (Phase 6.11b). The "Desktop Release" workflow (`.github/workflows/desktop-release.yml`) then builds the macOS (signed + notarized) and Windows apps from that tag's checked commit, attaches their installers + `latest*.yml` to the **draft** release created in Phase 6.11, and publishes that draft. It is a separate workflow, so a desktop build failure can never unwind the product release created here (npm + changelog are already published). Publishing the GitHub Release is gated on macOS only: its `publish` job runs only once `build-macos` and its install-verification pass, so a macOS failure deliberately holds the release as a draft. The Windows alpha is non-gating (`continue-on-error`) and can never block it.
 
@@ -513,12 +513,24 @@ The user can edit this post before the release commit.
 
 ### 6.8: Commit on a release branch in its own worktree, land via PR
 
-The release commit goes on `release/vX.Y.Z` in a dedicated worktree (`main` is
-push-protected; the shared main checkout never switches branches):
+The release commit goes on `release-commit/vX.Y.Z` in a dedicated worktree (`main` is
+push-protected; the shared main checkout never switches branches). Don't name it
+`release/vX.Y.Z`: branches under `release/*` have their own ruleset (the
+release-branch path in 6.10), which refuses pushes outside a PR.
+
+`scripts/release/release-commit.ts` builds the whole release commit for you: the
+version bump in `VERSION` and every `package.json`, the openapi version, the
+compiled changelog in `CHANGELOG.md` and `docs/changelog.mdx`, the archive roll and
+the fragment deletions. Run it with the base checked out, then apply its output
+(`--out <dir>` writes `tree/` and `plan.json`; copy `tree/` over the worktree and
+`git rm` the paths `plan.json` marks `D`). Hand edits on top (the blog post, a
+one-line note) are fine.
 
 ```bash
-git worktree add .claude/worktrees/release-vX.Y.Z -b release/vX.Y.Z origin/main
-# copy/apply the edits from 6.2–6.7 into the worktree, then:
+git worktree add .claude/worktrees/release-vX.Y.Z -b release-commit/vX.Y.Z origin/main
+node scripts/release/release-commit.ts --repo .claude/worktrees/release-vX.Y.Z \
+  --previous <last version> --date YYYY-MM-DD [--version X.Y.Z] --out <empty dir outside the checkout>
+# apply the plan (and any 6.6–6.7 edits) into the worktree, then:
 cd .claude/worktrees/release-vX.Y.Z && pnpm install   # or the pre-push hook dies on missing dotenv
 
 # Stage all version-related changes. If Check 6 scaffolded a config migration,
@@ -531,12 +543,12 @@ git commit -m "$(cat <<'EOF'
 chore(release): vX.Y.Z
 EOF
 )"
-git push -u origin release/vX.Y.Z
+git push -u origin release-commit/vX.Y.Z
 
 # Verify BEFORE opening: open-pr.sh turns on auto-merge at open, and the
 # version-bump PR has no CI test run (`tests: false`), so nothing else would
 # wait for this proof.
-pnpm heavy pnpm verify    # release row first; must pass at this exact head
+pnpm heavy pnpm check verify    # release row first; must pass at this exact head
 # If the release pins a commit, set the freeze now (see "Pinned commit" below).
 
 printf 'Release vX.Y.Z\n' > "$TMPDIR/release-body.md"
@@ -544,7 +556,14 @@ scripts/open-pr.sh --title "chore(release): vX.Y.Z" --body-file "$TMPDIR/release
 # open-pr.sh turns on auto-merge at open; nobody arms it (contributing/ci.md, "Merging")
 ```
 
-Post the `pnpm verify` result on the PR. No PM waiver.
+Post the `pnpm check verify` result on the PR. No PM waiver.
+
+Agent shells inject `safe.bareRepository=explicit` through the `GIT_CONFIG_*`
+variables, and the script suites that build a bare test repo (for example
+`scripts/test-auto-revert.sh`) then fail locally but never in CI. Rerun the same
+command with those variables unset for that one command only, and keep both logs:
+`env -u GIT_CONFIG_COUNT -u GIT_CONFIG_KEY_0 -u GIT_CONFIG_VALUE_0 … pnpm heavy pnpm check verify`
+(unset every `KEY_n`/`VALUE_n` pair `GIT_CONFIG_COUNT` names).
 
 **Do NOT tag yet** — the queue squashes, so the tag must go on the merged SHA.
 Two traps while the PR is in flight: blog images must use **relative** paths
@@ -606,6 +625,12 @@ After the queue lands the PR:
 git -C <main-checkout> pull --ff-only
 pnpm release:tag X.Y.Z <merged-squash-sha>
 ```
+
+On this hand path the gate's P is the **merged squash**, not the base you cut
+from. When the range is too long for the gate to read every merge, it needs
+Security's signed `RELEASE-OK` for `X.Y.Z` at that squash. So ask Security for
+it right after the merge, while `main` is still frozen and the squash differs
+from the signed base by release files only.
 
 `release:tag` tags only a commit the ship gate passes. The gate is
 `scripts/release-gate.sh`, the same one the daily release and Release Publish use, and it
