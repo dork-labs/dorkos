@@ -1,0 +1,64 @@
+---
+id: 261207-140705
+title: Where things live and run
+status: accepted
+created: 2026-12-07
+spec: null
+superseded-by: null
+amends: [261006-235238, 261015-042933, 261122-173853, 261124-194115, 261125-113808]
+---
+
+# 261207-140705. Where things live and run
+
+## Status
+
+Accepted (2026-12-07, from the architecture review of that day). It decides nothing new. It gathers, in one place, the decided rules about where a person's data lives and where agents run, and lists the sentences in older records that no longer hold. Each older record stays Accepted for its reasons and history; for the current rule, read this one. These are decisions, not a list of what is built: `meta/ROADMAP.md` says what is built.
+
+## Context
+
+The model was decided over five records in seven weeks, each amending the ones before. A reader now has to apply a chain of amendments to learn one rule, and several specs, guides and tickets still copy wording those amendments retired: "a hub is a one-tenant space server", "two hubs are peers that do not sync", "a teammate gets the stranger tier", "a team space can take agents with it". ADR `261124-150515` solved the same problem for dates with one list of retired clauses.
+
+## Decision
+
+These are the rules. Where another document disagrees, this record wins.
+
+1. **One program, one release.** It runs as a space side, a computer side, or both (ADR `261124-150516`). A Mac runs both. A person's DorkOS in the cloud (the hub, an internal word) runs the space side only. An agent computer runs the computer side only, sealed, with no account secrets. The space server, which holds shared spaces, is its own entry of the same program.
+2. **Two kinds of state.** Space data (members, agents, conversations, rules, memory, schedules, connections, settings, documents, mini apps) belongs to a space. Execution state (workspaces and worktrees, the runtimes' own transcripts and sign-ins, running processes) stays on the computer that runs turns (ADR `261122-173853`).
+3. **Two stores, one contract, one suite.** The private space lives on the machine store (SQLite), on a Mac or on a hub. Hosted spaces live on the space store (Postgres). Each kind of space data is one contract, both stores implement it, and one conformance suite checks they agree. A Mac that hosts spaces for other people runs the space store on full Postgres. PGlite is not adopted (ADR `261122-173853`, amendment of 2026-12-02).
+4. **A hub runs the one program in hub role: the space side for one person, on the machine store.** It runs no agents and holds no hosting supplier credentials. It is reached at its own address, through one front door (ADR `261015-042933` rule 3).
+5. **Your own computer is your home.** When a person has a computer running DorkOS, it is the home of their private space. When they have none, their DorkOS in the cloud is the home. When they have one, their DorkOS in the cloud is a way in and keeps no copy. There is one home at a time, a move is a deliberate move of the whole space, and what lives on a home that is off shows as away (ADR `261124-194115`).
+6. **Each agent has one home.** An agent that runs on your own computer lives there. An agent that runs on a cloud agent computer lives in your DorkOS in the cloud, and keeps working while your Mac is off. An agent is never copied and never moves back and forth; moving one is a deliberate move of the whole agent (ADR `261125-113808`).
+7. **Shared hosts hold no keys to you.** A shared host never holds a member's credentials or a key to a member's computer. DorkOS's own shared hosts register no runtime, so they run no member's agent. Servers connect only by pairing. The private space is locked by structure: no invite or join routes, no shareable address, only its owner as a member.
+8. **Team spaces.** Working with others means starting a team space. It can take rooms and docs with it; agents join it as themselves and are never copied (spec `team-spaces-on-cloud` N5; ADR `261125-113808` rule 4). The contract names a team space as a kind of hosted space (`kind: 'team'` in `packages/cloud-api`). Where team spaces are hosted is pending a decision; this record is amended when it is made.
+9. **Reaching a teammate's agent.** A teammate reaches another person's agent only through the space conversation. A mention runs that agent on its own home, at the level its owner set, with the teammate mark and the outsider mark. A big action comes to the owner as a card that names the teammate and the space, expires, and never offers "Always allow" (spec `team-spaces-on-cloud` §2, N3 and N4).
+10. **Your Mac from the web** goes through a session relay that carries chats only, and the Mac decides what it shares (ADR `261015-042933` rules 4 and 5).
+11. **The two sides talk over one contract**, and the permission gate across it follows ADR `261207-140706`.
+12. **Published pages live on DorkOS Publish**, a service of its own. A person's DorkOS in the cloud holds none (ADR `261125-183122`, amendment of 2026-11-30).
+
+### Retired sentences
+
+| Record          | Retired sentence                                                                                                                                                                   | Read instead                                                                                                                    |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `261006-235238` | Status, the 2026-11-22 amendment line: "after launch the private space becomes a tenant on the space store, domain by domain, agents last. A hub is a one-tenant space server"     | Rules 3 and 4                                                                                                                   |
+| `261015-042933` | Status, the 2026-11-22 amendment line: "A hub is a one-tenant space server, and the private space becomes a tenant on the space store after launch, domain by domain, agents last" | Rules 3 and 4                                                                                                                   |
+| `261015-042933` | Rule 2: "Working with others means starting a team space, which can take rooms, docs and agents with it"                                                                           | Rule 8                                                                                                                          |
+| `261015-042933` | Rule 6: "A teammate gets the stranger tier plus **"ask the owner"**"                                                                                                               | Rule 9                                                                                                                          |
+| `261015-042933` | Negative: "Two hubs (Mac and cloud) are peers that do not sync" (retired by `261124-194115`)                                                                                       | Rule 5                                                                                                                          |
+| `261015-042933` | Neutral: "A Mac as a team space's home (PGlite) stays after launch"                                                                                                                | Rule 3: a Mac that hosts spaces runs full Postgres                                                                              |
+| `261015-042933` | The roles table's "Where" for the space server                                                                                                                                     | Pending, not retired: amended when the hosting decision in rule 8 is made                                                       |
+| `261122-173853` | Decision: "A hub is a one-tenant space server, and the private space is a tenant"                                                                                                  | Rule 4                                                                                                                          |
+| `261122-173853` | Title and Decision: "the private space becomes a tenant after launch", "running on PGlite on the Mac" (retired 2026-12-02 in that record)                                          | Rule 3                                                                                                                          |
+| `261124-194115` | Decision: "When the home is off, the space is away" (amended by `261125-113808`)                                                                                                   | Rule 5: what lives on that home is away; an agent in the cloud is still reachable                                               |
+| `261125-113808` | Heading: "Still open, for the contract's design (roadmap item 8, DOR-5163 to DOR-5170)"                                                                                            | Those questions are not on the contract. They belong to the design item "two homes working together" (amendment in that record) |
+
+## Consequences
+
+### Positive
+
+- One page answers "where does this live, and where does it run". Specs, guides and tickets point here instead of copying the rule.
+- The older records keep their history, and nobody has to apply a chain of amendments to read the current rule.
+
+### Negative
+
+- This record must change whenever one of the rules does, or it becomes one more stale copy.
+- Rule 8 is incomplete until the hosts decision is made.

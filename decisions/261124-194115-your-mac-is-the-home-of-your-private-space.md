@@ -10,6 +10,8 @@ amends: [261015-042933]
 
 # 261124-194115. If you have a computer of your own, it is the home of your private space; your DorkOS in the cloud is home only when you have none
 
+> **Current rules:** ADR [261207-140705](261207-140705-where-things-live-and-run.md) holds the rules that stand today for where things live and run, and lists the sentences here that are retired.
+
 ## Status
 
 Accepted (operator decision, 2026-11-24: asked which holds a person's private space when they have both a Mac and a DorkOS in the cloud, he answered "The mac should be your home", which was option A as put to him: the Mac is home if you have one, and the cloud is home only for people who use DorkOS on the web alone). The rules below about copies, moving the home and a home that is off are the architect's reading of that answer.

@@ -86,7 +86,7 @@ The map is `contributing/architecture.md` and `contributing/system-architecture.
 
 ## Where the system is going
 
-Decided, and not built unless `meta/ROADMAP.md` lists it as built. Target shape: `contributing/architecture-target.md`, which also defines the words used here (space side, computer side, turn port, run record, outbox, wake, playbook). Order: `meta/ROADMAP.md`.
+Decided, and not built unless `meta/ROADMAP.md` lists it as built. Target shape: `contributing/architecture-target.md`, which also defines the words used here (space side, computer side, turn port, run record, outbox, wake, playbook). Order: `meta/ROADMAP.md`. The current rules for where things live and run are in one record: ADR `261207-140705`.
 
 - **Two sides, one contract** (ADR `261124-150516`). One program, one release. The space side holds space data; the computer side runs turns. One contract joins them: start, stream and stop a turn, answer an ask, call a DorkOS tool, sync an agent, report status. A Mac runs both; an agent computer runs only the computer side.
 - **Turns survive restarts** (ADR `261124-150517`): a run record, follow-up work saved with the turn, capped recovery.
