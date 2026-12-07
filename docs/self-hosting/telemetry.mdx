@@ -26,7 +26,7 @@ Today DorkOS sends us no usage data unless you turn it on. If you choose to help
 - Three anonymous channels are available, all off by default today: a daily ping, marketplace install counts, and a few named feature-usage events.
 - On first run, DorkOS shows a notice explaining them. Today, if you do nothing, no usage data is sent.
 - It is anonymous. No prompts, no code, no file paths, no chat content, ever.
-- Turn it on any time in the Privacy & Data settings tab, or with `dorkos telemetry enable --channel <name>` one channel at a time, and back off the same way. A bare `dorkos telemetry enable` turns on every channel it knows, crash reports included. `DO_NOT_TRACK=1` keeps every channel off no matter what the settings say. A few other requests are not telemetry and keep going; [the list is below](#what-the-kill-switches-do-not-stop).
+- Turn it on any time in the Privacy & Data settings tab, or with `dorkos telemetry enable --channel <name>` one channel at a time, and back off the same way. A bare `dorkos telemetry enable` turns on every channel it knows, crash reports included. `DO_NOT_TRACK=1` keeps every channel off no matter what the settings say. A few other requests are not telemetry; [the list is below](#requests-that-are-not-telemetry), with how to stop each one.
 - The full payload is documented here and enforced in code and tests.
 - The public version of this page lives at [dorkos.ai/telemetry](https://dorkos.ai/telemetry).
 
@@ -182,16 +182,16 @@ export DORKOS_TELEMETRY_DISABLED=1
 
 Either one on its own is enough. When a kill switch is set, no channel sends anything even if its config flag is `true`. Either one also:
 
-- stops the update checks, both the one the `dorkos` command runs at start and the server's, which asks when it starts, then at most once an hour while it runs (sooner after a failed check);
-- is passed on to the agents: DorkOS passes `DO_NOT_TRACK=1`, `DISABLE_TELEMETRY=1`, and `DISABLE_ERROR_REPORTING=1` on to every Claude Code, Codex, and OpenCode agent it starts. What each of those programs does with them is up to that program.
+- stops the update checks: the one the `dorkos` command runs at start, the server's, which asks when it starts, then at most once an hour while it runs (sooner after a failed check), and the desktop app's;
+- is passed on to the agents: DorkOS passes `DO_NOT_TRACK=1`, `DISABLE_TELEMETRY=1`, and `DISABLE_ERROR_REPORTING=1` on to every Claude Code, Codex, and OpenCode agent it starts, and to every terminal it opens, so `claude` run there by hand gets them too. What each of those programs does with them is up to that program.
 
 On the Mac app, DorkOS reads these variables from your login shell, so setting them in your shell profile works there too. On Windows, set them as a user or system environment variable.
 
-### What the kill switches do not stop
+### Requests that are not telemetry
 
-These requests are not telemetry. The kill switches leave them alone, so here is each one, what it sends, and how to stop it. Feedback you send by pressing Send is one of them, on purpose: the switches stop tracking, not a message you chose to send.
+These requests are not telemetry, so here is each one, what it sends, and how to stop it. The kill switches leave all but the desktop updater alone. Feedback you send by pressing Send is one of them, on purpose: the switches stop tracking, not a message you chose to send.
 
-- **The desktop app's updater.** Asks GitHub for a newer version when the Mac or Windows app opens and every 4 hours after, only in the downloaded app. It has no switch: use the `dorkos` command instead of the desktop app.
+- **The desktop app's updater.** Asks GitHub for a newer version when the Mac or Windows app opens and every 4 hours after, only in the downloaded app. To stop it, set `DORKOS_UPDATE_CHECK_DISABLED=1`. `DO_NOT_TRACK=1` and `DORKOS_TELEMETRY_DISABLED=1` stop it too. On the Mac the app reads them from your login shell. **Check for Updates** in the app menu still asks when you choose it.
 - **A font you pick.** The default font (Inter) ships with the app. If you pick another font in settings, other than **System default**, your browser loads it from Google Fonts each time the app opens. To stop it, keep Inter or pick **System default**.
 - **The linked-device check-in.** While this computer is linked to a DorkOS account, it tells DorkOS Cloud every 15 minutes that it is still online, with its platform and the DorkOS version. The name you chose for it goes only when you link. To stop it, unlink the computer from your account.
 - **Feedback.** Only what you send when you press Send, with this install's random `instanceId` (see [Feedback](#feedback-only-when-you-press-send)). To stop it, don't press Send.

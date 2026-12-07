@@ -110,7 +110,7 @@
     },
     "apps/server/src/services/terminal/terminal-manager.ts": {
       "kind": "forwarded",
-      "reason": "node-pty's spawn, given buildTerminalEnv(): childEnvironment('project-work').",
+      "reason": "node-pty's spawn, given buildTerminalEnv(): childEnvironment('project-work'), plus the three telemetry-off names when a kill switch is on.",
       "starts": ["pty.spawn env: env"]
     },
     "packages/browser/src/runtime/darwin-journal-worker.ts": {

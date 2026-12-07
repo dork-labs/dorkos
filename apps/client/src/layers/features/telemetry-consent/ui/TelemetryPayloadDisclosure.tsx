@@ -23,7 +23,7 @@ export function TelemetryPayloadDisclosure() {
           href={siteUrl('/telemetry')}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-muted-foreground hover:text-foreground text-xs font-medium underline underline-offset-2"
+          className="text-muted-foreground hover:text-foreground inline-flex min-h-6 items-center text-xs font-medium underline underline-offset-2"
         >
           Full contract
         </a>
