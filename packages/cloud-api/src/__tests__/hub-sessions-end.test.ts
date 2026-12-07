@@ -47,6 +47,17 @@ describe('sign everyone out: the assignment', () => {
     for (const field of NEW_ASSIGNMENT_FIELDS) expect(field in older, field).toBe(false);
   });
 
+  it('stays a non-strict object, so an older hub reading it drops what it does not know', () => {
+    const base = fixture('hubs/assignment-sessions-end.json');
+    const read = HubAssignmentSchema.parse({ ...base, aFieldFromLater: true });
+    expect('aFieldFromLater' in read).toBe(false);
+    const confirm = HubAssignmentConfirmRequestSchema.parse({
+      assignmentId: 'asg_0001',
+      aFieldFromLater: true,
+    });
+    expect('aFieldFromLater' in confirm).toBe(false);
+  });
+
   it('is ignored by a hub that predates it', () => {
     const read = olderAssigned.parse(fixture('hubs/assignment-sessions-end.json'));
     for (const field of NEW_ASSIGNMENT_FIELDS) expect(field in read, field).toBe(false);

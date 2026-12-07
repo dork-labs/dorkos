@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { TimestampSchema, UNRECOGNISED } from './primitives.js';
+import { TimestampSchema, tolerantEnum } from './primitives.js';
 
 /*
  * The service asking a hub to sign everyone out.
@@ -16,6 +16,27 @@ import { TimestampSchema, UNRECOGNISED } from './primitives.js';
  * and lists the kinds of secret the owner saved since `sessionsEndExposureSince`
  * (never a value, never a free-text name), so the owner can be told what to
  * rotate. An absent counter asks nothing.
+ *
+ * **When only one field comes.** A raised counter with no
+ * `sessionsEndExposureSince` means the exposure may have started at any time:
+ * the hub drops every linked computer (the owner links them again) and lists
+ * every secret it holds. A `sessionsEndExposureSince` without a raised counter
+ * asks nothing. A kind or provider a newer hub sends that this release does not
+ * know reads as unrecognised, and its text is dropped.
+ *
+ * **Which pair a stored secret is sent as.**
+ * - A model key: `provider-key` with `anthropic`, `openai` or `openrouter`; a
+ *   key for a model address the owner typed: `provider-key` with
+ *   `custom-endpoint`.
+ * - A connector's key: `connector-token` with `composio` or `nango`.
+ * - A chat app's bot or app token: `bot-token` with `telegram` or `slack`; its
+ *   signing or webhook secret: `webhook-secret` with `telegram`, `slack` or
+ *   `webhook`; a connector's event secret: `webhook-secret` with `composio`.
+ * - An MCP server's header, setting or sign-in client: `mcp-secret` with `mcp`.
+ * - A telemetry key: `telemetry-key` with `posthog` or `otlp`.
+ * - A mini app's secret: `extension-secret` with `extension`.
+ * - The tunnel's token: `access-token` with `tunnel`; DorkOS's own MCP key and
+ *   cloud link token: `access-token` with `dorkos`.
  *
  * Use: an operator's response to a suspected credential leak, and later "sign
  * out everywhere".
@@ -76,30 +97,14 @@ export const HubSecretSettingProviderSchema = z
 export type HubSecretSettingProvider = z.infer<typeof HubSecretSettingProviderSchema>;
 
 /**
- * A known member, or {@link UNRECOGNISED} for a value a newer hub added. The
- * unknown value is dropped, never kept, so no free text reaches the service's
- * records or the owner's mail; a value longer than a name part fails.
- */
-function cappedTolerantEnum<T extends z.ZodEnum>(known: T) {
-  return z.union([
-    known,
-    z
-      .string()
-      .max(NAME_PART_MAX)
-      .transform((): typeof UNRECOGNISED => UNRECOGNISED)
-      .describe('A value this release does not know. It reads as unrecognised.'),
-  ]);
-}
-
-/**
  * One secret the owner saved through the hub since the exposure began: its
  * kind, who it is for, and when. Never its value and never its name. Anyone
  * showing it renders it as plain text, never as a link.
  */
 export const HubSecretSettingWrittenSchema = z
   .object({
-    kind: cappedTolerantEnum(HubSecretSettingKindSchema),
-    provider: cappedTolerantEnum(HubSecretSettingProviderSchema),
+    kind: tolerantEnum(HubSecretSettingKindSchema, { maxLength: NAME_PART_MAX }),
+    provider: tolerantEnum(HubSecretSettingProviderSchema, { maxLength: NAME_PART_MAX }),
     writtenAt: TimestampSchema.describe('When the owner saved it.'),
   })
   .describe('A secret the owner saved since the exposure began: kind, provider and time only.');

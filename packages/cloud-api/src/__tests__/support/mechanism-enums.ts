@@ -11,7 +11,7 @@ export const MECHANISM_ENUMS: Record<string, string> = {
   HubSecretSettingKindSchema:
     'the kinds of secret a hub can list after signing everyone out; defined by the protocol',
   HubSecretSettingProviderSchema:
-    'who a listed secret is for, a fixed list so no typed name crosses the wire; not a purchase',
+    'who a listed secret is for: services the app already names for the owner`s own keys, so no typed name crosses the wire; not what anyone bought or what Cloud routes to',
   ProblemCodeSchema: 'failure codes describe the protocol, not what anybody bought',
   PublishAbilitySchema: 'what a DorkOS Publish key may do; abilities the protocol defines',
   PublishAbilityReadSchema: 'the same abilities, read tolerantly; an unknown one grants nothing',
