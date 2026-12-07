@@ -7,21 +7,23 @@ status: specified
 
 # Everything is a space: the build plan
 
+> **Superseded.** Live specs: [your-dorkos-on-the-web](../../your-dorkos-on-the-web/02-specification.md) (roadmap item 13), [cloud-agent-computers](../../cloud-agent-computers/02-specification.md) (14), [team-spaces-on-cloud](../../team-spaces-on-cloud/02-specification.md) (15), [space-computer-contract](../../space-computer-contract/02-specification.md) (8), [member-checks](../../member-checks/02-specification.md) (12). Decisions: ADR [261207-140705](../../../decisions/261207-140705-where-things-live-and-run.md) (where things live and run). Kept for history; nothing below is the current plan.
+
 **Status:** Specified. Planning only; no code lands from this document.
 **Author:** Claude, for Dorian Collier
 **Date:** 2026-10-15
 **Linear:** DOR-2932 (umbrella, parent DOR-2735), project "Everything is a space"; one ticket per step below
-**Carries out:** ADR [261015-042933](../../decisions/261015-042933-everything-is-a-space-hubs-space-servers-and-agent-computers.md)
+**Carries out:** ADR [261015-042933](../../../decisions/261015-042933-everything-is-a-space-hubs-space-servers-and-agent-computers.md)
 **Ideation:** [01-ideation.md](01-ideation.md) (the agreed design and Dorian's decisions; read it first)
 
 > **Changed 2026-11-24 by ADR `261124-150515` (sequence, not dates).** The dates, the launch and the "before launch / after launch" split in this document are retired. What it decided to build, and the order where one step needs another, stand. The live order is `meta/ROADMAP.md`.
 > ADR `261124-150516` changes steps A7 and A8: the agent computer runs the computer side only, not the whole server in a sealed role. The contract they carry stands, and a Mac will use it too.
 
-> **Changed 2026-11-22 by ADR [`261122-173853`](../../decisions/261122-173853-one-space-model.md) (one space model).** P4 is the launch answer, not the end state: after launch the private space becomes a tenant on the space store (PGlite once it passes its gates), domain by domain, agents last, and a hub is a one-tenant space server. A space holds its members' data; only execution state (workspaces, runtime transcripts and sign-ins, running processes) stays on the computer that runs turns. P1's "no runtimes" on a hub is a hosting policy read from the role setting; the wall that stays is that a shared host never holds a member's credentials or a key to a member's computer. B8's "older rooms stay on the Mac" holds until the rooms domain moves.
+> **Changed 2026-11-22 by ADR [`261122-173853`](../../../decisions/261122-173853-one-space-model.md) (one space model).** P4 is the launch answer, not the end state: after launch the private space becomes a tenant on the space store (PGlite once it passes its gates), domain by domain, agents last, and a hub is a one-tenant space server. A space holds its members' data; only execution state (workspaces, runtime transcripts and sign-ins, running processes) stays on the computer that runs turns. P1's "no runtimes" on a hub is a hosting policy read from the role setting; the wall that stays is that a shared host never holds a member's credentials or a key to a member's computer. B8's "older rooms stay on the Mac" holds until the rooms domain moves.
 
-> **Changed 2026-11-24 by ADR [`261124-194115`](../../decisions/261124-194115-your-mac-is-the-home-of-your-private-space.md) (your Mac is home).** P4 holds only for a person with no computer of their own. For a person with a Mac, the Mac is the home of their private space and the cloud hub is a way in. Steps B7 and B10 (the sidebar and search) and every step that has the cloud hub own "Private" must be re-read against that record before they are built.
+> **Changed 2026-11-24 by ADR [`261124-194115`](../../../decisions/261124-194115-your-mac-is-the-home-of-your-private-space.md) (your Mac is home).** P4 holds only for a person with no computer of their own. For a person with a Mac, the Mac is the home of their private space and the cloud hub is a way in. Steps B7 and B10 (the sidebar and search) and every step that has the cloud hub own "Private" must be re-read against that record before they are built.
 
-> **Changed 2026-11-25 by ADR [`261125-113808`](../../decisions/261125-113808-an-agent-that-runs-in-the-cloud-has-its-home-in-the-cloud.md) (each agent has one home).** For a person with a Mac, the cloud hub is a way in and is also the home of the agents they run on cloud agent computers, as `design-agent-computers.md` sections 0 and 1 describe. It holds no copy of an agent that lives on the Mac.
+> **Changed 2026-11-25 by ADR [`261125-113808`](../../../decisions/261125-113808-an-agent-that-runs-in-the-cloud-has-its-home-in-the-cloud.md) (each agent has one home).** For a person with a Mac, the cloud hub is a way in and is also the home of the agents they run on cloud agent computers, as `design-agent-computers.md` sections 0 and 1 describe. It holds no copy of an agent that lives on the Mac.
 
 ## Overview
 
@@ -33,7 +35,7 @@ The design is decided (ideation §2, ADR 261015-042933). This document turns it 
 - the whole path works end to end by about **December 22 to January 5**: sign up on the web, land in your own DorkOS, chat with a cloud agent and with your Mac's agents, and work with a teammate in a team space;
 - hardening follows, and launch is **early February 2027** (about February 2 to 9).
 
-**Changed 2026-10-15** (ADR [261015-125850](../../decisions/261015-125850-this-computer-and-other-devices.md), which amends ADR 0320; plan [`plans/2026-10-accounts-and-devices.md`](../../plans/2026-10-accounts-and-devices.md)): the login groundwork lands before launch. Requests are classified as this computer, other device, relayed or hub; this computer is trusted by default and other devices always sign in, with sessions bound to the route that made them. That adds steps F0, F1, F3, F4, F5 and D (below) plus the S1 dead-end fix (DOR-2964) ahead of the chats. Dorian accepted the slip that follows ("Let's go with A for the slip"): about 2 weeks (range 1 to 3), so end to end moves from about December 11 and launch from late January (January 19 to 26) to early February 2027. The Community Space soft launch stays December 8.
+**Changed 2026-10-15** (ADR [261015-125850](../../../decisions/261015-125850-this-computer-and-other-devices.md), which amends ADR 0320; plan [`plans/2026-10-accounts-and-devices.md`](../../../plans/2026-10-accounts-and-devices.md)): the login groundwork lands before launch. Requests are classified as this computer, other device, relayed or hub; this computer is trusted by default and other devices always sign in, with sessions bound to the route that made them. That adds steps F0, F1, F3, F4, F5 and D (below) plus the S1 dead-end fix (DOR-2964) ahead of the chats. Dorian accepted the slip that follows ("Let's go with A for the slip"): about 2 weeks (range 1 to 3), so end to end moves from about December 11 and launch from late January (January 19 to 26) to early February 2027. The Community Space soft launch stays December 8.
 
 DorkOS Cloud builds its half in four chats of its own (the hub fleet and front door, the agent-computer fleet, team spaces, billing). This spec names each place the app waits on Cloud, but Cloud's plan lives in Cloud's own repo. Cloud also owns, with no app step: the front door and warm pool, the redirect to your own DorkOS (only through dorkos.ai, only if you already have one), archiving a free one unused for six months, the model gateway token, the step-up passkey popup, and the Public Suffix List entries.
 
@@ -237,7 +239,7 @@ The server-merge spec ([`specs/server-merge`](../server-merge/02-specification.m
 
 ## Demo-claim gate
 
-Nothing here may be claimed in public until it ships and passes its tests. Until then, public copy says the hosted space, team spaces and cloud agents are coming. When they ship, the PR that ships each one moves it in [`meta/ROADMAP.md`](../../meta/ROADMAP.md), and says: cloud agents run on OpenCode; chatting with your Mac's agents from the web passes through your own DorkOS in the cloud; DorkOS can technically read cloud agents' data.
+Nothing here may be claimed in public until it ships and passes its tests. Until then, public copy says the hosted space, team spaces and cloud agents are coming. When they ship, the PR that ships each one moves it in [`meta/ROADMAP.md`](../../../meta/ROADMAP.md), and says: cloud agents run on OpenCode; chatting with your Mac's agents from the web passes through your own DorkOS in the cloud; DorkOS can technically read cloud agents' data.
 
 ## Related ADRs
 
@@ -246,8 +248,8 @@ Nothing here may be claimed in public until it ships and passes its tests. Until
 ## References
 
 - [01-ideation.md](01-ideation.md)
-- [`specs/server-merge/02-specification.md`](../server-merge/02-specification.md)
-- [`specs/agent-computer-mvp/02-specification.md`](../agent-computer-mvp/02-specification.md)
-- [`specs/managed-remote-app-consumer/02-specification.md`](../managed-remote-app-consumer/02-specification.md)
-- [`specs/official-community-space/02-specification.md`](../official-community-space/02-specification.md)
+- [`specs/archive/server-merge/02-specification.md`](../server-merge/02-specification.md)
+- [`specs/agent-computer-mvp/02-specification.md`](../../agent-computer-mvp/02-specification.md)
+- [`specs/managed-remote-app-consumer/02-specification.md`](../../managed-remote-app-consumer/02-specification.md)
+- [`specs/official-community-space/02-specification.md`](../../official-community-space/02-specification.md)
 - `apps/server/src/services/core/auth/session-gate.ts`, `exposure-guard.ts`; `apps/server/src/services/communities/remote/remote-community-adapter.ts`; `apps/server/src/services/mesh/ensure-dorkbot.ts`; `packages/cloud-api/src/`

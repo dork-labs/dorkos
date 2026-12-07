@@ -1321,5 +1321,5 @@ Decided by the architect on 2026-11-28, with the option not taken:
 
 - `contributing/architecture-target.md` §2, §4, §5 and the words table.
 - `meta/ROADMAP.md` item 5.
-- `specs/everything-is-a-space/design-agent-computers.md` §2 to §4.
+- `specs/archive/everything-is-a-space/design-agent-computers.md` §2 to §4.
 - `research/20261124_architecture-direction-review.md`; the architect's traces in `.temp/coord/architect/` of the main checkout (`trace-computer-side.md` §2, §5, §7; `trace-orchestration-strategies.md` §A, §E; `review-t3code.md`; `nov23-problems-designs.md` §3).

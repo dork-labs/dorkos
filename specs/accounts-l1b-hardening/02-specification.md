@@ -12,7 +12,7 @@ parent: everything-is-a-space
 **Author:** Claude, for Dorian Collier
 **Date:** 2026-11-19 (state checked against `origin/main` on 2026-11-18)
 **Milestone:** M4 "L1b hardening and the rest of launch", due **January 29, 2027**, in the Linear project "Your DorkOS account, devices and private space (Feb launch)"
-**Parent spec:** [`everything-is-a-space`](../everything-is-a-space/02-specification.md) (cited as "the parent"; read its step table first). Its ideation: [`01-ideation.md`](../everything-is-a-space/01-ideation.md).
+**Parent spec:** [`everything-is-a-space`](../archive/everything-is-a-space/02-specification.md) (cited as "the parent"; read its step table first). Its ideation: [`01-ideation.md`](../archive/everything-is-a-space/01-ideation.md).
 **Decisions it carries out:** ADR `261015-042933` (the design) and ADR `261015-125850` (this computer and other devices). Plan: [`plans/2026-10-accounts-and-devices.md`](../../plans/2026-10-accounts-and-devices.md).
 
 > **Changed 2026-11-24 by ADR `261124-150515` (sequence, not dates).** The dates, the launch and the "before launch / after launch" split in this document are retired, milestone due dates included. What it decided to build, and the order where one step needs another, stand. The live order is `meta/ROADMAP.md`.

@@ -33,7 +33,7 @@ Everything else in it stands. A person's own computer is still the home of their
 **Builds on:**
 
 - [261124-150516](261124-150516-space-side-and-computer-side-one-contract-two-entries.md): the space side holds an agent's data and serves its tools, and the computer side runs its turns.
-- `specs/everything-is-a-space/design-agent-computers.md`, sections 0 and 1, which already put a cloud agent's identity, rules, memory, schedules and chat list on the person's DorkOS in the cloud. ADR `261124-194115` put that in doubt for a person with a Mac. This record confirms it.
+- `specs/archive/everything-is-a-space/design-agent-computers.md`, sections 0 and 1, which already put a cloud agent's identity, rules, memory, schedules and chat list on the person's DorkOS in the cloud. ADR `261124-194115` put that in doubt for a person with a Mac. This record confirms it.
 
 ## Context
 

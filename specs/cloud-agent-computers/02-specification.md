@@ -395,7 +395,7 @@ Every decision here about what a cloud computer holds, who may start or stop it,
 
 ## 10. The verdicts
 
-Every older step for agent computers: the design note's nine parts (`specs/everything-is-a-space/design-agent-computers.md:118-128`, "DAC"), the parent's A7 to A11 (`specs/everything-is-a-space/02-specification.md:94-98`), L1a's steps 2, 3 and 11 and its fallbacks, L1b's steps 3 and 4, and what item 13 moved here (Y13s §7.2 to §7.4). "Stands" means it is built as written, read with §3. "Changes" means it is built only with the new text named. "Taken over" means a named step of step 8 builds it. "Dropped" means it is not built. "Built" is at `c15bf6aa51`.
+Every older step for agent computers: the design note's nine parts (`specs/archive/everything-is-a-space/design-agent-computers.md:118-128`, "DAC"), the parent's A7 to A11 (`specs/archive/everything-is-a-space/02-specification.md:94-98`), L1a's steps 2, 3 and 11 and its fallbacks, L1b's steps 3 and 4, and what item 13 moved here (Y13s §7.2 to §7.4). "Stands" means it is built as written, read with §3. "Changes" means it is built only with the new text named. "Taken over" means a named step of step 8 builds it. "Dropped" means it is not built. "Built" is at `c15bf6aa51`.
 
 | Step                                                                              | Linear   | Verdict                                                                                                                                                                                                                                                                              | Built                    | New text, or who builds it                                                                                                                                                                       |
 | --------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -535,7 +535,7 @@ This spec changes what these records say. The architect makes each edit, except 
 
 ### 14.1 A banner on each older plan
 
-After the last banner of each of `specs/everything-is-a-space/02-specification.md`, `specs/everything-is-a-space/design-agent-computers.md`, `specs/accounts-l1a-end-to-end/02-specification.md` and `specs/accounts-l1b-hardening/02-specification.md` (below item 13's re-baseline banner, Y13s §11.1, where it has landed):
+After the last banner of each of `specs/archive/everything-is-a-space/02-specification.md`, `specs/archive/everything-is-a-space/design-agent-computers.md`, `specs/accounts-l1a-end-to-end/02-specification.md` and `specs/accounts-l1b-hardening/02-specification.md` (below item 13's re-baseline banner, Y13s §11.1, where it has landed):
 
 > **Specified for roadmap item 14 by spec [`cloud-agent-computers`](../cloud-agent-computers/02-specification.md).** Every step here for agent computers (A7 to A11, the design note's nine parts, L1a's steps 2, 3 and 11, L1b's steps 3 and 4) has a verdict there (§10). Where this document and that spec differ, that spec wins. Its §14.2 lists each sentence here that no longer holds, with its replacement.
 
@@ -604,5 +604,5 @@ Decided and no longer open: one contract (H4); starts for work only (H1); waits,
 - `meta/ROADMAP.md` items 4, 8, 13 and 14; `meta/PRINCIPLES.md` (DorkOS first, claim only what works).
 - `specs/space-computer-contract/02-specification.md` §3, §4.2, §4.3, §5.2, §5.3, §5.5, §5.6, §6.2, §6.4, §6.5, §7, §8, §9, §13, §14, and `design-permission-gate.md`.
 - `specs/computer-side-starts-alone/02-specification.md` §7; `specs/turns-survive-restarts/02-specification.md` §4.4, §7.3; `specs/send-to-an-agent/02-specification.md` §14; `specs/your-dorkos-on-the-web/02-specification.md` §5.2, §5.4, §7, §8.
-- `specs/everything-is-a-space/design-agent-computers.md`; `specs/accounts-l1a-end-to-end/02-specification.md` steps 2, 3, 11; `specs/accounts-l1b-hardening/02-specification.md` steps 3, 4.
+- `specs/archive/everything-is-a-space/design-agent-computers.md`; `specs/accounts-l1a-end-to-end/02-specification.md` steps 2, 3, 11; `specs/accounts-l1b-hardening/02-specification.md` steps 3, 4.
 - `packages/cloud-api/src/agent-computers.ts`, `hub-assignment.ts`, `hub-wake.ts`, `wake-pass.ts`, `inference.ts`, `billing.ts`, `routes.ts`, `problem.ts`.

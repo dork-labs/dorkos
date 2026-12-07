@@ -1,6 +1,6 @@
 /**
  * What only the hub may do to an agent computer, in one table (DOR-2940,
- * `specs/everything-is-a-space/design-agent-computers.md`).
+ * `specs/archive/everything-is-a-space/design-agent-computers.md`).
  *
  * An agent computer runs a hub's agents. Who those agents are, what they may
  * do, what is installed and what is scheduled are the hub's to decide, so an

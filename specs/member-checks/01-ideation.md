@@ -9,7 +9,7 @@ status: specified
 
 **Slug:** member-checks
 **Linear:** DOR-5150
-**Decision:** server-merge decision D8 ([`server-merge/02-specification.md`](../server-merge/02-specification.md)), confirmed and ordered by ADR [`261122-173853`](../../decisions/261122-173853-one-space-model.md); its form is ADR [`261123-170830`](../../decisions/261123-170830-http-api-is-a-projection-of-capabilities.md) ("member checks become the capability's visibility rule, run once by the registry before `invoke`").
+**Decision:** server-merge decision D8 ([`server-merge/02-specification.md`](../archive/server-merge/02-specification.md)), confirmed and ordered by ADR [`261122-173853`](../../decisions/261122-173853-one-space-model.md); its form is ADR [`261123-170830`](../../decisions/261123-170830-http-api-is-a-projection-of-capabilities.md) ("member checks become the capability's visibility rule, run once by the registry before `invoke`").
 **Roadmap:** `meta/ROADMAP.md` item 12. Needs nothing above it. Shares one builder with item 10's `context.caller` (spec [`send-to-an-agent`](../send-to-an-agent/02-specification.md) §6.2) and respects item 6's wall (spec [`computer-side-starts-alone`](../computer-side-starts-alone/02-specification.md)). Unlocks 13, 15, 16 and equal accounts.
 **Status:** specified. The plan is [02-specification.md](02-specification.md).
 
