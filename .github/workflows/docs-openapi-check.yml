@@ -104,6 +104,7 @@ jobs:
           sparse-checkout: |
             scripts/attest-pr-check.sh
             scripts/queue-repeat-guard.sh
+            scripts/scripts-test-scope.sh
           sparse-checkout-cone-mode: false
       - name: Did openapi-fresh already pass on this PR's head?
         id: attest
@@ -111,6 +112,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           HEAD_REF: ${{ github.event.merge_group.head_ref }}
+          BASE_SHA: ${{ github.event.merge_group.base_sha }}
         # The checkout above is main's, and main has no attest script until the
         # PR that adds it lands (that PR's own queue entry exited 127 on
         # 2026-11-24). A missing script runs the real check: never toward skipping.
@@ -121,7 +123,11 @@ jobs:
             echo "::notice::scripts/attest-pr-check.sh is not on main yet, so the real check runs."
             exit 0
           fi
-          bash scripts/attest-pr-check.sh openapi-fresh "$HEAD_REF" >> "$GITHUB_OUTPUT"
+          # Reused only when main changed nothing in openapi-fresh's scope since
+          # the PR head was tested (DOR-5535's rule, as `fixtures` has it): two
+          # PRs that each regenerate docs/api can merge clean and leave a stale
+          # spec, and a reused pass would never see it.
+          bash scripts/attest-pr-check.sh openapi-fresh "$HEAD_REF" "$BASE_SHA" openapi >> "$GITHUB_OUTPUT"
 
   # THE ONE PRODUCER of the `openapi-fresh` context, on both events. Do not
   # rename it, and do not split it into two same-named jobs under mutually
@@ -164,7 +170,9 @@ jobs:
       # request does when it can reach the generated artifacts — the inputs to
       # both generators, the generators themselves, their committed output, and
       # this workflow so an edit to the gate exercises it. That list is the ONE
-      # copy of the workflow-level `paths:` filter this file used to carry.
+      # copy of the workflow-level `paths:` filter this file used to carry, and
+      # lives in scripts/scripts-test-scope.sh's `openapi` mode, which the
+      # merge-queue attest above reads too (from main's copy there).
       #
       # `--no-renames` is load-bearing: with rename detection on, moving a file
       # OUT of docs/api reports only the destination path, so the very change
@@ -185,13 +193,13 @@ jobs:
             echo 'run=true' >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # The diff is captured first (so a git failure trips `set -e` instead
-          # of being swallowed inside a pipeline) and matched WITHOUT `grep -q`:
-          # -q exits on the first match, and under `pipefail` the resulting
-          # EPIPE on the writer would score the whole pipeline as failed — i.e.
-          # as "nothing matched" — on exactly the large diffs that do match.
+          # The diff is captured first, so a git failure trips `set -e` instead
+          # of being swallowed inside a pipeline. The scope script drains its
+          # stdin before matching (its header says why). No verdict (exit 2)
+          # regenerates: never toward skipping.
           changed=$(git diff --no-renames --name-only "$BASE"...HEAD)
-          if printf '%s\n' "$changed" | grep -E '^(apps/server/src/|packages/shared/src/|docs/api/|packages/api-client/scripts/|packages/api-client/package\.json$|packages/api-client/src/generated/|scripts/export-openapi\.ts$|apps/site/scripts/generate-api-docs\.ts$|\.github/workflows/docs-openapi-check\.yml$)' > /dev/null; then
+          reach=$(printf '%s\n' "$changed" | bash scripts/scripts-test-scope.sh openapi) || reach=true
+          if [ "$reach" != false ]; then
             echo 'this change can reach the generated API docs — regenerating'
             echo 'run=true' >> "$GITHUB_OUTPUT"
           else
