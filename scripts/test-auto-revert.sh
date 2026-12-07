@@ -185,6 +185,8 @@ case "$*" in
 esac
 EOF2
 chmod +x "$tmp/gh2"
+# Reads of the bare origin name it with --git-dir, never `git -C`: agent shells set
+# safe.bareRepository=explicit, which refuses to discover a bare repo (DOR-3456).
 gitrepo() {
   rm -rf "$tmp/origin.git" "$tmp/wc"
   git init -q --bare -b main "$tmp/origin.git"
@@ -213,8 +215,8 @@ check 'main moved past it, not ANYWHERE: no revert' 0 "$rc"
 check 'and nothing opened' 0 "$(grep -c 'pr create' "$GH_LOG")"
 rv "$CUL" 1
 check 'ANYWHERE: a merge main moved past is reverted' 0 "$rc"
-check 'the revert branch is pushed' yes "$(git -C "$tmp/origin.git" rev-parse -q --verify "refs/heads/auto-revert/${CUL:0:12}" >/dev/null && echo yes || echo no)"
-subj=$(git -C "$tmp/origin.git" log -1 --format=%s "auto-revert/${CUL:0:12}")
+check 'the revert branch is pushed' yes "$(git --git-dir="$tmp/origin.git" rev-parse -q --verify "refs/heads/auto-revert/${CUL:0:12}" >/dev/null && echo yes || echo no)"
+subj=$(git --git-dir="$tmp/origin.git" log -1 --format=%s "auto-revert/${CUL:0:12}")
 check 'the branch holds a revert of it' yes "$(grep -q '^Revert "feat: the culprit' <<<"$subj" && echo yes || echo no)"
 check 'a PR is opened with auto-merge' 1 "$(grep -c 'pr merge https://example.invalid/pull/900 --repo made-up/repo --auto' "$GH_LOG")"
 # The label never decides whether the PR opens: it is added after, and created when missing.
@@ -227,10 +229,10 @@ check 'the author is told' 1 "$(grep -c 'issues/12/comments' "$GH_LOG")"
 # attempt), which names the same culprit again. The branch is named from the
 # culprit, not the probe, so the second call opens and pushes nothing.
 git -C "$tmp/wc" switch -q main
-before=$(git -C "$tmp/origin.git" rev-parse "refs/heads/auto-revert/${CUL:0:12}")
+before=$(git --git-dir="$tmp/origin.git" rev-parse "refs/heads/auto-revert/${CUL:0:12}")
 rv "$CUL" 1
 check 'a revert branch already there: not twice' 0 "$(grep -c 'pr create' "$GH_LOG")"
-check 'probe attempt 2, same culprit: nothing pushed' "$before" "$(git -C "$tmp/origin.git" rev-parse "refs/heads/auto-revert/${CUL:0:12}")"
+check 'probe attempt 2, same culprit: nothing pushed' "$before" "$(git --git-dir="$tmp/origin.git" rev-parse "refs/heads/auto-revert/${CUL:0:12}")"
 gitrepo
 rv "$(sha_of 'release')" 1
 check 'never the release commit' 0 "$(grep -c 'pr create' "$GH_LOG")"
@@ -247,7 +249,7 @@ gitrepo
 (cd "$tmp/wc" && echo b2 >b && git commit -qam 'feat: touches b (#15)' && git push -q origin main)
 rv "$CUL" 1
 check 'a revert that does not apply cleanly: exit 1' 1 "$rc"
-check 'and nothing pushed' no "$(git -C "$tmp/origin.git" rev-parse -q --verify "refs/heads/auto-revert/${CUL:0:12}" >/dev/null && echo yes || echo no)"
+check 'and nothing pushed' no "$(git --git-dir="$tmp/origin.git" rev-parse -q --verify "refs/heads/auto-revert/${CUL:0:12}" >/dev/null && echo yes || echo no)"
 "$SCRIPT" revert abc 12 wf url >/dev/null 2>&1
 check 'a bad sha is a usage error' 2 "$?"
 
