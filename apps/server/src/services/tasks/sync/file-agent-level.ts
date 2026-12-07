@@ -3,7 +3,7 @@
  * gates (DOR-3425). Read here because it takes a file read and the gates are
  * synchronous, the same split `packageOwnershipInRoot` makes.
  *
- * Read through `resolveAgentLaunchLevel`, the function a new chat launches at
+ * Read through `launchFacts`, the computer read a new chat launches at
  * and the run-time bound reads (`agent-level-bound.ts`), so the mode a sync
  * writes and the level a run is held to come from one answer, and an agent's own
  * file cannot rise past what a person set.
