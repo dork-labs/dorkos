@@ -98,6 +98,12 @@ const SERVER_ONLY_KEYS: Record<string, string> = {
     'The asks port between the space side and the computer side (C14, DOR-5459); both sides live in the server today.',
   'folder-allows-card':
     'The asks port between the space side and the computer side (C14, DOR-5459); both sides live in the server today.',
+  'turn-launch-facts':
+    "The computer face's launch reads between the space side and the computer side (spec turns-survive-restarts §3.4.1, T17c, DOR-5233); both sides live in the server today.",
+  'agent-execution-defaults':
+    'Space data a computer face reads beside its launch facts (spec turns-survive-restarts §3.4.1, T17c, DOR-5233); both sides live in the server today.',
+  'verify-chat-agent':
+    "A check both the space side and the computer side run on a chat's claimed agent (spec turns-survive-restarts §3.4.1, T17c, DOR-5233); both sides live in the server today.",
 };
 
 /**
