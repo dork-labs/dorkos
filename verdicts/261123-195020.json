@@ -3,7 +3,7 @@
  "id": "261123-195020",
  "verdict": "pending",
  "reason": "The after-window runs to 2026-12-07T22:29:09Z; the verdict is computed on 2026-12-08.",
- "computed_at": "2026-12-06T14:18:06.620Z",
+ "computed_at": "2026-12-07T16:49:08.841Z",
  "hypothesis_hash": "c41d156b41662e72",
  "metric": "tracked.canary-minutes",
  "anchor": "2026-11-23T22:29:09Z",
@@ -25,8 +25,8 @@
  "after": {
   "from": "2026-11-23T22:29:09Z",
   "to": "2026-12-07T22:29:09Z",
-  "n": 11,
-  "value": 531
+  "n": 13,
+  "value": 485.5
  },
  "confounders": [
   "261122-032540",
@@ -64,7 +64,8 @@
   "261201-155411",
   "261202-131705",
   "261202-222129",
-  "261205-120639"
+  "261205-120639",
+  "261207-065932"
  ],
  "slo": null
 }

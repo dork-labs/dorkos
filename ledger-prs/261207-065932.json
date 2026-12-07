@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261207-065932",
+ "file": "ci/ledger/261207-065932-server-typecheck-own-heap.md",
+ "pr": 5325,
+ "merged_at": "2026-12-07T14:19:11Z",
+ "sha": "ce5e5e1827fc983288621003281bd2a3f350cc0a",
+ "resolved_at": "2026-12-07T16:49:08.841Z"
+}

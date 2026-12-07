@@ -1,9 +1,9 @@
 {
  "schema": 1,
  "id": "261122-043318",
- "verdict": "pending",
- "reason": "The after-window runs to 2026-12-06T09:36:38Z; the verdict is computed on 2026-12-07.",
- "computed_at": "2026-12-06T14:18:06.620Z",
+ "verdict": "inconclusive",
+ "reason": "Confounded: 261122-032540, 261123-195020, 261123-220533, 261124-003000, 261124-003748, 261124-121336, 261124-125357, 261124-140450, 261125-025648, 261125-065516, 261125-191359, 261125-233242, 261126-024020, 261126-032354, 261126-033340, 261126-045353, 261126-090338, 261128-184355, 261201-003214, 261201-034525, 261202-131705, 261202-222129, 261205-120639 changed the same gate inside the after-window (2026-11-22T09:36:38Z to 2026-12-06T09:36:38Z), so the movement cannot be attributed to this change alone.",
+ "computed_at": "2026-12-07T16:49:08.841Z",
  "hypothesis_hash": "7b05b9d81774dc85",
  "metric": "gate.wf.typecheck.typecheck.duration_p90",
  "anchor": "2026-11-22T09:36:38Z",
@@ -25,7 +25,7 @@
  "after": {
   "from": "2026-11-22T09:36:38Z",
   "to": "2026-12-06T09:36:38Z",
-  "n": 2426,
+  "n": 2489,
   "value": 12.2
  },
  "confounders": [

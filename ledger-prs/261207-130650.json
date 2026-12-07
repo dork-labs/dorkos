@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261207-130650",
+ "file": "ci/ledger/261207-130650-queue-reentry-stuck-green.md",
+ "pr": 5328,
+ "merged_at": "2026-12-07T14:43:37Z",
+ "sha": "ddd1197a5853ee630a9737230f665b38a2d315f0",
+ "resolved_at": "2026-12-07T16:49:08.841Z"
+}

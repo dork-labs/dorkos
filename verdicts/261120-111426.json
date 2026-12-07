@@ -3,7 +3,7 @@
  "id": "261120-111426",
  "verdict": "pending",
  "reason": "Waiting: 5 of 15 after-window days not collected (2026-11-24, 11-25, 11-29 to 12-01); backfill reaches them first.",
- "computed_at": "2026-12-06T14:18:06.620Z",
+ "computed_at": "2026-12-07T16:49:08.841Z",
  "hypothesis_hash": "e111696a50d798c6",
  "metric": "gate.wf.cli-smoke-test.codex-docker-sandbox.failure_rate",
  "anchor": "2026-11-20T20:40:21Z",
@@ -33,7 +33,7 @@
   "id": "main-green",
   "stat": "red_episodes",
   "before": 28,
-  "after": 55,
+  "after": 64,
   "movement": "worse"
  }
 }

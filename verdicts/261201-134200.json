@@ -3,7 +3,7 @@
  "id": "261201-134200",
  "verdict": "pending",
  "reason": "The after-window runs to 2026-12-15T15:45:03Z; the verdict is computed on 2026-12-16.",
- "computed_at": "2026-12-06T14:18:06.620Z",
+ "computed_at": "2026-12-07T16:49:08.841Z",
  "hypothesis_hash": "58a23043254be213",
  "metric": "gate.wf.pr-gates.pr-gates.failure_rate@pull_request",
  "anchor": "2026-12-01T15:45:03Z",
@@ -25,14 +25,16 @@
  "after": {
   "from": "2026-12-01T15:45:03Z",
   "to": "2026-12-15T15:45:03Z",
-  "n": 784,
-  "value": 0.5383
+  "n": 893,
+  "value": 0.542
  },
  "confounders": [
   "261201-161111",
+  "261206-030000",
   "261206-033947",
   "261206-035422",
-  "261206-055315"
+  "261206-055315",
+  "261207-130650"
  ],
  "slo": null
 }

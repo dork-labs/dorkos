@@ -1,0 +1,3205 @@
+{
+ "schema": 1,
+ "date": "2026-12-01",
+ "collected_at": "2026-12-07T16:49:08.841Z",
+ "complete": false,
+ "partial_day": false,
+ "truncated": false,
+ "healthy": false,
+ "health": {
+  "ok": false,
+  "failures": [
+   "Ruleset 19893973 has drifted from ci/: required in ci/required-checks.json but not in the ruleset: policy. Either the ruleset was edited by hand (put it back) or ci/required-checks.json and ci/config.yaml need a ledgered PR that matches it.",
+   "The local export from clone clone-71ebf1f648 is 5 days old (last 2026-12-02) and no clone exported in the last 3 days; local-commit and local-push are going stale. Approve or re-run the ci-local-export scheduled skill on that machine (Schedules page, Full autonomy)."
+  ],
+  "warnings": [
+   "Required workflow live comparison failed: Command failed: gh api orgs/dork-labs/rulesets?per_page=100&page=1\ngh: Resource not accessible by integration (HTTP 403)\n. Org rule and bypass-list read access is required; no extra credential is requested or installed by CI.",
+   "Secret environments: not checked that CSC_LINK, CSC_KEY_PASSWORD, APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, HOMEBREW_TAP_TOKEN, DOCKERHUB_TOKEN, DOCKERHUB_USERNAME, MERGE_TAIL_APP_CLIENT_ID, MERGE_TAIL_APP_PRIVATE_KEY, NEON_API_KEY stay out of repository level. That needs Secrets: read, which the collector is not given; Security owns this check (DOR-4030). The environment settings are checked on their own.",
+   "Late: the request budget ran out after 0 of 350 head SHAs; the next run resumes this day where it stopped.",
+   "Late: the request budget ran out before the merged PRs were read; the next run resumes this day."
+  ],
+  "api_calls": 286,
+  "api_budget": 700,
+  "runs": {
+   "windows": [
+    {
+     "created": "2026-12-01T00:00:00Z..2026-12-01T00:22:29Z",
+     "total_count": 485,
+     "fetched": 485
+    },
+    {
+     "created": "2026-12-01T00:22:30Z..2026-12-01T00:44:59Z",
+     "total_count": 591,
+     "fetched": 591
+    },
+    {
+     "created": "2026-12-01T00:45:00Z..2026-12-01T01:07:29Z",
+     "total_count": 507,
+     "fetched": 507
+    },
+    {
+     "created": "2026-12-01T01:07:30Z..2026-12-01T01:29:59Z",
+     "total_count": 497,
+     "fetched": 497
+    },
+    {
+     "created": "2026-12-01T01:30:00Z..2026-12-01T01:52:29Z",
+     "total_count": 704,
+     "fetched": 704
+    },
+    {
+     "created": "2026-12-01T01:52:30Z..2026-12-01T02:14:59Z",
+     "total_count": 414,
+     "fetched": 414
+    },
+    {
+     "created": "2026-12-01T02:15:00Z..2026-12-01T02:37:29Z",
+     "total_count": 541,
+     "fetched": 541
+    },
+    {
+     "created": "2026-12-01T02:37:30Z..2026-12-01T02:59:59Z",
+     "total_count": 471,
+     "fetched": 471
+    },
+    {
+     "created": "2026-12-01T03:00:00Z..2026-12-01T03:44:59Z",
+     "total_count": 813,
+     "fetched": 813
+    },
+    {
+     "created": "2026-12-01T03:45:00Z..2026-12-01T04:29:59Z",
+     "total_count": 636,
+     "fetched": 636
+    },
+    {
+     "created": "2026-12-01T04:30:00Z..2026-12-01T05:14:59Z",
+     "total_count": 976,
+     "fetched": 976
+    },
+    {
+     "created": "2026-12-01T05:15:00Z..2026-12-01T05:59:59Z",
+     "total_count": 632,
+     "fetched": 632
+    },
+    {
+     "created": "2026-12-01T06:00:00Z..2026-12-01T06:44:59Z",
+     "total_count": 761,
+     "fetched": 761
+    },
+    {
+     "created": "2026-12-01T06:45:00Z..2026-12-01T07:29:59Z",
+     "total_count": 333,
+     "fetched": 333
+    },
+    {
+     "created": "2026-12-01T07:30:00Z..2026-12-01T08:59:59Z",
+     "total_count": 760,
+     "fetched": 760
+    },
+    {
+     "created": "2026-12-01T09:00:00Z..2026-12-01T11:59:59Z",
+     "total_count": 705,
+     "fetched": 705
+    },
+    {
+     "created": "2026-12-01T12:00:00Z..2026-12-01T13:29:59Z",
+     "total_count": 879,
+     "fetched": 879
+    },
+    {
+     "created": "2026-12-01T13:30:00Z..2026-12-01T14:14:59Z",
+     "total_count": 966,
+     "fetched": 966
+    },
+    {
+     "created": "2026-12-01T14:15:00Z..2026-12-01T14:37:29Z",
+     "total_count": 831,
+     "fetched": 831
+    },
+    {
+     "created": "2026-12-01T14:37:30Z..2026-12-01T14:59:59Z",
+     "total_count": 768,
+     "fetched": 768
+    },
+    {
+     "created": "2026-12-01T15:00:00Z..2026-12-01T15:44:59Z",
+     "total_count": 929,
+     "fetched": 929
+    },
+    {
+     "created": "2026-12-01T15:45:00Z..2026-12-01T16:07:29Z",
+     "total_count": 866,
+     "fetched": 866
+    },
+    {
+     "created": "2026-12-01T16:07:30Z..2026-12-01T16:29:59Z",
+     "total_count": 583,
+     "fetched": 583
+    },
+    {
+     "created": "2026-12-01T16:30:00Z..2026-12-01T17:14:59Z",
+     "total_count": 630,
+     "fetched": 630
+    },
+    {
+     "created": "2026-12-01T17:15:00Z..2026-12-01T17:59:59Z",
+     "total_count": 906,
+     "fetched": 906
+    },
+    {
+     "created": "2026-12-01T18:00:00Z..2026-12-01T18:44:59Z",
+     "total_count": 803,
+     "fetched": 803
+    },
+    {
+     "created": "2026-12-01T18:45:00Z..2026-12-01T19:29:59Z",
+     "total_count": 499,
+     "fetched": 499
+    },
+    {
+     "created": "2026-12-01T19:30:00Z..2026-12-01T20:59:59Z",
+     "total_count": 458,
+     "fetched": 458
+    },
+    {
+     "created": "2026-12-01T21:00:00Z..2026-12-01T21:44:59Z",
+     "total_count": 618,
+     "fetched": 618
+    },
+    {
+     "created": "2026-12-01T21:45:00Z..2026-12-01T22:07:29Z",
+     "total_count": 874,
+     "fetched": 874
+    },
+    {
+     "created": "2026-12-01T22:07:30Z..2026-12-01T22:29:59Z",
+     "total_count": 651,
+     "fetched": 651
+    },
+    {
+     "created": "2026-12-01T22:30:00Z..2026-12-01T22:52:29Z",
+     "total_count": 530,
+     "fetched": 530
+    },
+    {
+     "created": "2026-12-01T22:52:30Z..2026-12-01T23:14:59Z",
+     "total_count": 550,
+     "fetched": 550
+    },
+    {
+     "created": "2026-12-01T23:15:00Z..2026-12-01T23:37:29Z",
+     "total_count": 605,
+     "fetched": 605
+    },
+    {
+     "created": "2026-12-01T23:37:30Z..2026-12-01T23:59:59Z",
+     "total_count": 424,
+     "fetched": 424
+    }
+   ],
+   "total_count": 23196,
+   "fetched": 23196
+  },
+  "shas": {
+   "total": 350,
+   "done": 0
+  },
+  "min_n": {},
+  "series_gaps": [],
+  "local_exports": {
+   "clone-040654d45a": {
+    "last": "2026-10-26",
+    "age_days": 42,
+    "state": "retired"
+   },
+   "clone-2c3dde293a": {
+    "last": "2026-10-25",
+    "age_days": 43,
+    "state": "retired"
+   },
+   "clone-71ebf1f648": {
+    "last": "2026-12-02",
+    "age_days": 5,
+    "state": "stale"
+   },
+   "clone-b07d4e241e": {
+    "last": "2026-10-31",
+    "age_days": 37,
+    "state": "retired"
+   },
+   "clone-f76554a380": {
+    "last": "2026-11-17",
+    "age_days": 20,
+    "state": "retired"
+   }
+  },
+  "ruleset": {
+   "id": 19893973,
+   "ok": false,
+   "problems": [
+    "required in ci/required-checks.json but not in the ruleset: policy"
+   ]
+  },
+  "data_rulesets": [
+   {
+    "id": 23704437,
+    "ok": true,
+    "problems": []
+   },
+   {
+    "id": 23705388,
+    "ok": true,
+    "problems": []
+   }
+  ]
+ },
+ "shas_done": [],
+ "gates": {},
+ "series": {
+  "pr_feedback_min": [],
+  "queue_build_min": [],
+  "queue_wait_min": [],
+  "queue_wait_ejected_min": [],
+  "lead_time_min": [],
+  "review_recovery_min": []
+ },
+ "counts": {
+  "merged_prs": 0,
+  "queue_builds": 148,
+  "queue_builds_green": 109,
+  "queue_builds_cancelled": 19,
+  "ejections_failed_checks": 0,
+  "wasted_ejections": 0,
+  "review_shas": 173,
+  "review_first_ok": 164,
+  "review_cancelled": 0,
+  "review_runs": 179,
+  "test_executions": 0,
+  "test_flaky": 0,
+  "flaky_builds_sampled": 0,
+  "job_minutes": 0,
+  "canary_minutes": 0
+ },
+ "flaky_tests": [],
+ "flaky_builds": [],
+ "real_catches": {},
+ "ejections_caused": {},
+ "queue_builds": [
+  {
+   "sha": "7b7d0085b771",
+   "pr": 4792,
+   "created_at": "2026-12-01T00:03:32Z",
+   "outcome": "red",
+   "failed_gates": []
+  },
+  {
+   "sha": "98045897e184",
+   "pr": 4828,
+   "created_at": "2026-12-01T00:10:21Z",
+   "outcome": "red",
+   "failed_gates": []
+  },
+  {
+   "sha": "f872d2047154",
+   "pr": 4792,
+   "created_at": "2026-12-01T00:14:57Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "6b14d4d7a600",
+   "pr": 4828,
+   "created_at": "2026-12-01T00:14:58Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "2058a8ee487a",
+   "pr": 4815,
+   "created_at": "2026-12-01T00:21:00Z",
+   "outcome": "red",
+   "failed_gates": []
+  },
+  {
+   "sha": "463afbfaaa9b",
+   "pr": 4831,
+   "created_at": "2026-12-01T00:23:33Z",
+   "outcome": "cancelled",
+   "failed_gates": []
+  },
+  {
+   "sha": "7d93f7468ea8",
+   "pr": 4789,
+   "created_at": "2026-12-01T00:27:05Z",
+   "outcome": "red",
+   "failed_gates": []
+  },
+  {
+   "sha": "b3aae6d25d42",
+   "pr": 4831,
+   "created_at": "2026-12-01T00:35:57Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "5c68f1d8cc0b",
+   "pr": 4789,
+   "created_at": "2026-12-01T00:35:58Z",
+   "outcome": "red",
+   "failed_gates": []
+  },
+  {
+   "sha": "d415409dcb5a",
+   "pr": 4815,
+   "created_at": "2026-12-01T00:46:37Z",
+   "outcome": "red",
+   "failed_gates": []
+  },
+  {
+   "sha": "af0e0b9d0bc8",
+   "pr": 4791,
+   "created_at": "2026-12-01T00:57:51Z",
+   "outcome": "red",
+   "failed_gates": []
+  },
+  {
+   "sha": "e8a6b8a2b02e",
+   "pr": 4815,
+   "created_at": "2026-12-01T00:58:27Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "e80c710f6926",
+   "pr": 4791,
+   "created_at": "2026-12-01T00:58:28Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "94aa6b4cf081",
+   "pr": 4835,
+   "created_at": "2026-12-01T00:58:57Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "4d9b5f4ed1e8",
+   "pr": 4829,
+   "created_at": "2026-12-01T01:02:23Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "959e84b7c9a1",
+   "pr": 4841,
+   "created_at": "2026-12-01T01:12:23Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "571af1a84dce",
+   "pr": 4839,
+   "created_at": "2026-12-01T01:22:28Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "0f5fccf4b81e",
+   "pr": 4313,
+   "created_at": "2026-12-01T01:27:35Z",
+   "outcome": "red",
+   "failed_gates": []
+  },
+  {
+   "sha": "466f63b4bbfd",
+   "pr": 4805,
+   "created_at": "2026-12-01T01:30:19Z",
+   "outcome": "red",
+   "failed_gates": []
+  },
+  {
+   "sha": "f5837095f66c",
+   "pr": 4805,
+   "created_at": "2026-12-01T01:40:33Z",
+   "outcome": "red",
+   "failed_gates": []
+  },
+  {
+   "sha": "9a22b0b20509",
+   "pr": 4313,
+   "created_at": "2026-12-01T01:40:56Z",
+   "outcome": "red",
+   "failed_gates": []
+  },
+  {
+   "sha": "6ad075ff78a8",
+   "pr": 4811,
+   "created_at": "2026-12-01T02:00:14Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "fd68752e4617",
+   "pr": 4750,
+   "created_at": "2026-12-01T02:05:27Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "c0b73f0f68d4",
+   "pr": 4800,
+   "created_at": "2026-12-01T02:09:43Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "860de6fc5dfe",
+   "pr": 4810,
+   "created_at": "2026-12-01T02:09:44Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "357a42d3a54c",
+   "pr": 4840,
+   "created_at": "2026-12-01T02:10:31Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "1c73c85bec7e",
+   "pr": 4846,
+   "created_at": "2026-12-01T02:19:15Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "dedc10652ffd",
+   "pr": 4847,
+   "created_at": "2026-12-01T02:25:03Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "dbea2f522e21",
+   "pr": 4704,
+   "created_at": "2026-12-01T03:03:29Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "fdfcccd50161",
+   "pr": 4851,
+   "created_at": "2026-12-01T03:07:04Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "a04de9dade50",
+   "pr": 4849,
+   "created_at": "2026-12-01T03:11:18Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "f10bbbf665de",
+   "pr": 4789,
+   "created_at": "2026-12-01T03:18:34Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "d30192b88868",
+   "pr": 4850,
+   "created_at": "2026-12-01T03:44:16Z",
+   "outcome": "red",
+   "failed_gates": []
+  },
+  {
+   "sha": "a54a6288eb70",
+   "pr": 4853,
+   "created_at": "2026-12-01T03:57:58Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "bde040b285a7",
+   "pr": 4850,
+   "created_at": "2026-12-01T03:58:16Z",
+   "outcome": "red",
+   "failed_gates": []
+  },
+  {
+   "sha": "cd60c705967f",
+   "pr": 4852,
+   "created_at": "2026-12-01T04:01:56Z",
+   "outcome": "cancelled",
+   "failed_gates": []
+  },
+  {
+   "sha": "26c7e430face",
+   "pr": 4854,
+   "created_at": "2026-12-01T04:11:58Z",
+   "outcome": "cancelled",
+   "failed_gates": []
+  },
+  {
+   "sha": "e905743e9407",
+   "pr": 4852,
+   "created_at": "2026-12-01T04:16:47Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "06cc8ddb2b4e",
+   "pr": 4854,
+   "created_at": "2026-12-01T04:16:48Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "f09b482db079",
+   "pr": 4850,
+   "created_at": "2026-12-01T04:36:17Z",
+   "outcome": "cancelled",
+   "failed_gates": []
+  },
+  {
+   "sha": "7ccf286c3f8d",
+   "pr": 4850,
+   "created_at": "2026-12-01T04:38:56Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "3586c10d5def",
+   "pr": 4859,
+   "created_at": "2026-12-01T04:47:37Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "ab28d3ffae51",
+   "pr": 4860,
+   "created_at": "2026-12-01T04:56:19Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "0bf1d6030a7f",
+   "pr": 4861,
+   "created_at": "2026-12-01T05:04:26Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "b408d5c14715",
+   "pr": 4862,
+   "created_at": "2026-12-01T05:09:17Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "13350e791ca0",
+   "pr": 4863,
+   "created_at": "2026-12-01T05:12:19Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "5dbf2c2b6f57",
+   "pr": 4834,
+   "created_at": "2026-12-01T05:28:19Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "db5374e51c17",
+   "pr": 4864,
+   "created_at": "2026-12-01T05:47:57Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "24717e2b9454",
+   "pr": 4868,
+   "created_at": "2026-12-01T06:07:35Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "0e7eb36b1f35",
+   "pr": 4869,
+   "created_at": "2026-12-01T06:16:00Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "9a0dd57c12cd",
+   "pr": 4871,
+   "created_at": "2026-12-01T06:19:41Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "2a23f2566dc8",
+   "pr": 4870,
+   "created_at": "2026-12-01T06:27:23Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "5e65d84d0e0f",
+   "pr": 4872,
+   "created_at": "2026-12-01T06:31:59Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "0db13e46b1dc",
+   "pr": 4790,
+   "created_at": "2026-12-01T06:32:52Z",
+   "outcome": "red",
+   "failed_gates": []
+  },
+  {
+   "sha": "96139e0f9350",
+   "pr": 4790,
+   "created_at": "2026-12-01T07:08:03Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "1c792323014c",
+   "pr": 4805,
+   "created_at": "2026-12-01T07:13:16Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "01a0251ab9aa",
+   "pr": 4825,
+   "created_at": "2026-12-01T07:59:16Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "3a78e73d1eda",
+   "pr": 4876,
+   "created_at": "2026-12-01T08:35:00Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "917668d45757",
+   "pr": 4877,
+   "created_at": "2026-12-01T08:45:28Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "2e74f27e407b",
+   "pr": 4826,
+   "created_at": "2026-12-01T08:48:04Z",
+   "outcome": "red",
+   "failed_gates": []
+  },
+  {
+   "sha": "e6be811144b2",
+   "pr": 4826,
+   "created_at": "2026-12-01T09:10:51Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "49a42dce22b2",
+   "pr": 4879,
+   "created_at": "2026-12-01T09:52:56Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "784ea3c1224a",
+   "pr": 4878,
+   "created_at": "2026-12-01T10:01:13Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "54ee7116b23d",
+   "pr": 4796,
+   "created_at": "2026-12-01T11:00:30Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "88a862dd8efb",
+   "pr": 4855,
+   "created_at": "2026-12-01T12:22:47Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "7766a775be18",
+   "pr": 4833,
+   "created_at": "2026-12-01T12:24:08Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "eb4eca69c5f8",
+   "pr": 4896,
+   "created_at": "2026-12-01T14:04:14Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "a210f5bdffc5",
+   "pr": 4898,
+   "created_at": "2026-12-01T14:20:34Z",
+   "outcome": "cancelled",
+   "failed_gates": []
+  },
+  {
+   "sha": "99709b8e7b2c",
+   "pr": 4898,
+   "created_at": "2026-12-01T14:23:14Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "8c62be41b735",
+   "pr": 4896,
+   "created_at": "2026-12-01T14:23:22Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "8255e6a3830d",
+   "pr": 4883,
+   "created_at": "2026-12-01T14:28:15Z",
+   "outcome": "red",
+   "failed_gates": []
+  },
+  {
+   "sha": "60cdb1c411ca",
+   "pr": 4880,
+   "created_at": "2026-12-01T14:28:16Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "9d362df6d15c",
+   "pr": 4890,
+   "created_at": "2026-12-01T14:28:38Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "5af878e64843",
+   "pr": 4882,
+   "created_at": "2026-12-01T14:44:14Z",
+   "outcome": "cancelled",
+   "failed_gates": []
+  },
+  {
+   "sha": "f1754213edd0",
+   "pr": 4885,
+   "created_at": "2026-12-01T14:44:45Z",
+   "outcome": "cancelled",
+   "failed_gates": []
+  },
+  {
+   "sha": "7946da766778",
+   "pr": 4899,
+   "created_at": "2026-12-01T14:47:00Z",
+   "outcome": "cancelled",
+   "failed_gates": []
+  },
+  {
+   "sha": "0dcea3dccdbb",
+   "pr": 4880,
+   "created_at": "2026-12-01T14:47:23Z",
+   "outcome": "red",
+   "failed_gates": []
+  },
+  {
+   "sha": "ea26106287ff",
+   "pr": 4890,
+   "created_at": "2026-12-01T14:47:24Z",
+   "outcome": "cancelled",
+   "failed_gates": []
+  },
+  {
+   "sha": "8438f21e86fa",
+   "pr": 4882,
+   "created_at": "2026-12-01T14:47:25Z",
+   "outcome": "cancelled",
+   "failed_gates": []
+  },
+  {
+   "sha": "9d5cd7820d32",
+   "pr": 4885,
+   "created_at": "2026-12-01T14:47:27Z",
+   "outcome": "cancelled",
+   "failed_gates": []
+  },
+  {
+   "sha": "ead3f1a58ec8",
+   "pr": 4899,
+   "created_at": "2026-12-01T14:47:28Z",
+   "outcome": "cancelled",
+   "failed_gates": []
+  },
+  {
+   "sha": "cff60cf6ab13",
+   "pr": 4890,
+   "created_at": "2026-12-01T15:04:39Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "ca3a0a711f02",
+   "pr": 4882,
+   "created_at": "2026-12-01T15:04:39Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "a61d622ac4cd",
+   "pr": 4885,
+   "created_at": "2026-12-01T15:04:40Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "01d0ae5497bc",
+   "pr": 4899,
+   "created_at": "2026-12-01T15:04:41Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "118d046ea2c7",
+   "pr": 4901,
+   "created_at": "2026-12-01T15:04:42Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "718caecc9981",
+   "pr": 4904,
+   "created_at": "2026-12-01T15:24:10Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "ce4809a116a0",
+   "pr": 4902,
+   "created_at": "2026-12-01T15:24:11Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "b5e8b7b5062e",
+   "pr": 4883,
+   "created_at": "2026-12-01T15:24:42Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "bbd04592b7e6",
+   "pr": 4903,
+   "created_at": "2026-12-01T15:26:02Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "b5cc6a9e0f9b",
+   "pr": 4880,
+   "created_at": "2026-12-01T15:27:04Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "2e255b44851f",
+   "pr": 4884,
+   "created_at": "2026-12-01T15:44:34Z",
+   "outcome": "red",
+   "failed_gates": []
+  },
+  {
+   "sha": "9201814cf96a",
+   "pr": 4908,
+   "created_at": "2026-12-01T15:45:07Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "bbb82700b86b",
+   "pr": 4906,
+   "created_at": "2026-12-01T15:45:09Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "c18b47d9d52a",
+   "pr": 4900,
+   "created_at": "2026-12-01T15:46:54Z",
+   "outcome": "cancelled",
+   "failed_gates": []
+  },
+  {
+   "sha": "783369451556",
+   "pr": 4908,
+   "created_at": "2026-12-01T16:06:43Z",
+   "outcome": "red",
+   "failed_gates": []
+  },
+  {
+   "sha": "dd06db483b54",
+   "pr": 4906,
+   "created_at": "2026-12-01T16:06:44Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "efc065d03bb6",
+   "pr": 4900,
+   "created_at": "2026-12-01T16:06:46Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "94fc1caf9192",
+   "pr": 4884,
+   "created_at": "2026-12-01T16:07:34Z",
+   "outcome": "cancelled",
+   "failed_gates": []
+  },
+  {
+   "sha": "f3b57a773d99",
+   "pr": 4914,
+   "created_at": "2026-12-01T16:17:29Z",
+   "outcome": "cancelled",
+   "failed_gates": []
+  },
+  {
+   "sha": "f312c3b941a2",
+   "pr": 4913,
+   "created_at": "2026-12-01T16:28:07Z",
+   "outcome": "cancelled",
+   "failed_gates": []
+  },
+  {
+   "sha": "dae8995587b0",
+   "pr": 4906,
+   "created_at": "2026-12-01T16:29:20Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "bf4fe8b2c666",
+   "pr": 4900,
+   "created_at": "2026-12-01T16:29:21Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "107aa167798a",
+   "pr": 4884,
+   "created_at": "2026-12-01T16:29:22Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "4168f1b38355",
+   "pr": 4914,
+   "created_at": "2026-12-01T16:29:24Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "ecb4b3643795",
+   "pr": 4913,
+   "created_at": "2026-12-01T16:29:25Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "66c6ded4526a",
+   "pr": 4908,
+   "created_at": "2026-12-01T16:48:03Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "9c7cad032a66",
+   "pr": 4916,
+   "created_at": "2026-12-01T16:48:05Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "46c8d0a9ccff",
+   "pr": 4912,
+   "created_at": "2026-12-01T16:49:25Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "f59e06dc723e",
+   "pr": 4919,
+   "created_at": "2026-12-01T17:34:03Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "e002fcc49008",
+   "pr": 4921,
+   "created_at": "2026-12-01T17:42:54Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "c0798ba9f623",
+   "pr": 4918,
+   "created_at": "2026-12-01T17:50:40Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "6ac9be94da4f",
+   "pr": 4798,
+   "created_at": "2026-12-01T17:51:18Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "28d609d3036f",
+   "pr": 4922,
+   "created_at": "2026-12-01T18:03:09Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "44afe4fd77b7",
+   "pr": 4923,
+   "created_at": "2026-12-01T18:07:06Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "ca2426c23fc0",
+   "pr": 4886,
+   "created_at": "2026-12-01T18:10:23Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "e9b6a4dec229",
+   "pr": 4925,
+   "created_at": "2026-12-01T18:43:13Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "c04c777a1988",
+   "pr": 4926,
+   "created_at": "2026-12-01T18:44:34Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "feaa420d899d",
+   "pr": 4917,
+   "created_at": "2026-12-01T19:03:34Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "3916d7f26e5c",
+   "pr": 4929,
+   "created_at": "2026-12-01T19:32:54Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "02434369d88a",
+   "pr": 4928,
+   "created_at": "2026-12-01T19:34:22Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "db3602ed48d0",
+   "pr": 4934,
+   "created_at": "2026-12-01T21:03:18Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "fde99a8c2578",
+   "pr": 4935,
+   "created_at": "2026-12-01T21:18:19Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "32523cbbec1c",
+   "pr": 4936,
+   "created_at": "2026-12-01T21:23:51Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "c7ada23fe921",
+   "pr": 4897,
+   "created_at": "2026-12-01T21:29:04Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "ed386fea1fa6",
+   "pr": 4937,
+   "created_at": "2026-12-01T21:39:28Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "cab090eea0e8",
+   "pr": 4927,
+   "created_at": "2026-12-01T21:46:55Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "811b9729c5f3",
+   "pr": 4767,
+   "created_at": "2026-12-01T22:02:43Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "1301c8db860e",
+   "pr": 4848,
+   "created_at": "2026-12-01T22:03:47Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "09cb2a794189",
+   "pr": 4945,
+   "created_at": "2026-12-01T22:13:31Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "d0feac6ffff8",
+   "pr": 4313,
+   "created_at": "2026-12-01T22:18:55Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "79f8c4357974",
+   "pr": 4939,
+   "created_at": "2026-12-01T22:22:12Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "2f8d83e3480f",
+   "pr": 4947,
+   "created_at": "2026-12-01T22:32:28Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "a6b43dfb20fb",
+   "pr": 4946,
+   "created_at": "2026-12-01T22:39:35Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "e3e46dfdb0d1",
+   "pr": 4891,
+   "created_at": "2026-12-01T22:50:00Z",
+   "outcome": "cancelled",
+   "failed_gates": []
+  },
+  {
+   "sha": "c0f69bca9c35",
+   "pr": 4948,
+   "created_at": "2026-12-01T22:53:57Z",
+   "outcome": "cancelled",
+   "failed_gates": []
+  },
+  {
+   "sha": "1957fed73132",
+   "pr": 4951,
+   "created_at": "2026-12-01T23:01:24Z",
+   "outcome": "cancelled",
+   "failed_gates": []
+  },
+  {
+   "sha": "74e1b1c8c3ad",
+   "pr": 4948,
+   "created_at": "2026-12-01T23:03:37Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "f628bcdeb52b",
+   "pr": 4891,
+   "created_at": "2026-12-01T23:03:39Z",
+   "outcome": "red",
+   "failed_gates": []
+  },
+  {
+   "sha": "63d2bc00798f",
+   "pr": 4951,
+   "created_at": "2026-12-01T23:03:42Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "16215e1412e1",
+   "pr": 4951,
+   "created_at": "2026-12-01T23:24:17Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "662cab51152e",
+   "pr": 4881,
+   "created_at": "2026-12-01T23:24:18Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "ba9c8f9797bc",
+   "pr": 4950,
+   "created_at": "2026-12-01T23:24:47Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "2f931baff061",
+   "pr": 4938,
+   "created_at": "2026-12-01T23:25:08Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "b59a1073f11c",
+   "pr": 4895,
+   "created_at": "2026-12-01T23:30:57Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "40d00367235d",
+   "pr": 4477,
+   "created_at": "2026-12-01T23:45:35Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "70ec24304d33",
+   "pr": 4954,
+   "created_at": "2026-12-01T23:47:51Z",
+   "outcome": "green",
+   "failed_gates": []
+  },
+  {
+   "sha": "253ae764d776",
+   "pr": 4907,
+   "created_at": "2026-12-01T23:49:55Z",
+   "outcome": "green",
+   "failed_gates": []
+  }
+ ],
+ "main": [
+  {
+   "sha": "fdb67790bdd3",
+   "at": "2026-12-01T00:10:41Z",
+   "done": "2026-12-01T00:21:42Z",
+   "red": false,
+   "workflows": {
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false
+   }
+  },
+  {
+   "sha": "8ae9a747bebe",
+   "at": "2026-12-01T00:14:55Z",
+   "done": "2026-12-01T00:36:20Z",
+   "red": true,
+   "workflows": {
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": true
+   }
+  },
+  {
+   "sha": "f872d2047154",
+   "at": "2026-12-01T00:34:40Z",
+   "done": "2026-12-01T01:03:18Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false
+   }
+  },
+  {
+   "sha": "6b14d4d7a600",
+   "at": "2026-12-01T00:35:55Z",
+   "done": "2026-12-01T00:58:26Z",
+   "red": false,
+   "workflows": {
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "b3aae6d25d42",
+   "at": "2026-12-01T00:58:25Z",
+   "done": "2026-12-01T01:25:49Z",
+   "red": true,
+   "workflows": {
+    "browser-test.yml": true,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "site-build.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "e8a6b8a2b02e",
+   "at": "2026-12-01T01:19:52Z",
+   "done": "2026-12-01T01:43:22Z",
+   "red": false,
+   "workflows": {
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "e80c710f6926",
+   "at": "2026-12-01T01:20:27Z",
+   "done": "2026-12-01T01:38:01Z",
+   "red": false,
+   "workflows": {
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "site-build.yml": false
+   }
+  },
+  {
+   "sha": "94aa6b4cf081",
+   "at": "2026-12-01T01:21:32Z",
+   "done": "2026-12-01T01:34:12Z",
+   "red": false,
+   "workflows": {
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false
+   }
+  },
+  {
+   "sha": "4d9b5f4ed1e8",
+   "at": "2026-12-01T01:25:01Z",
+   "done": "2026-12-01T01:51:05Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false
+   }
+  },
+  {
+   "sha": "959e84b7c9a1",
+   "at": "2026-12-01T01:34:52Z",
+   "done": "2026-12-01T02:13:07Z",
+   "red": false,
+   "workflows": {
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "571af1a84dce",
+   "at": "2026-12-01T01:40:30Z",
+   "done": "2026-12-01T02:15:30Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "6ad075ff78a8",
+   "at": "2026-12-01T02:19:14Z",
+   "done": "2026-12-01T02:46:03Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "fd68752e4617",
+   "at": "2026-12-01T02:25:03Z",
+   "done": "2026-12-01T02:37:41Z",
+   "red": false,
+   "workflows": {
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "site-build.yml": false
+   }
+  },
+  {
+   "sha": "c0b73f0f68d4",
+   "at": "2026-12-01T02:30:50Z",
+   "done": "2026-12-01T02:44:18Z",
+   "red": false,
+   "workflows": {
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false
+   }
+  },
+  {
+   "sha": "860de6fc5dfe",
+   "at": "2026-12-01T02:31:14Z",
+   "done": "2026-12-01T02:44:02Z",
+   "red": false,
+   "workflows": {
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false
+   }
+  },
+  {
+   "sha": "357a42d3a54c",
+   "at": "2026-12-01T02:31:56Z",
+   "done": "2026-12-01T03:06:31Z",
+   "red": false,
+   "workflows": {
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "site-build.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "1c73c85bec7e",
+   "at": "2026-12-01T02:41:33Z",
+   "done": "2026-12-01T03:08:30Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false
+   }
+  },
+  {
+   "sha": "dedc10652ffd",
+   "at": "2026-12-01T02:47:27Z",
+   "done": "2026-12-01T03:33:49Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "dbea2f522e21",
+   "at": "2026-12-01T03:25:08Z",
+   "done": "2026-12-01T03:58:24Z",
+   "red": false,
+   "workflows": {
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "site-build.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "fdfcccd50161",
+   "at": "2026-12-01T03:29:01Z",
+   "done": "2026-12-01T03:55:45Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false
+   }
+  },
+  {
+   "sha": "a04de9dade50",
+   "at": "2026-12-01T03:32:10Z",
+   "done": "2026-12-01T03:44:36Z",
+   "red": false,
+   "workflows": {
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false
+   }
+  },
+  {
+   "sha": "f10bbbf665de",
+   "at": "2026-12-01T03:41:49Z",
+   "done": "2026-12-01T04:28:59Z",
+   "red": true,
+   "workflows": {
+    "browser-test.yml": true,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "a54a6288eb70",
+   "at": "2026-12-01T04:16:44Z",
+   "done": "2026-12-01T04:56:09Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "e905743e9407",
+   "at": "2026-12-01T04:34:34Z",
+   "done": "2026-12-01T04:49:32Z",
+   "red": false,
+   "workflows": {
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "06cc8ddb2b4e",
+   "at": "2026-12-01T04:35:42Z",
+   "done": "2026-12-01T05:06:23Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "7ccf286c3f8d",
+   "at": "2026-12-01T05:02:30Z",
+   "done": "2026-12-01T05:30:44Z",
+   "red": true,
+   "workflows": {
+    "browser-test.yml": true,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "site-build.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "3586c10d5def",
+   "at": "2026-12-01T05:08:27Z",
+   "done": "2026-12-01T05:21:48Z",
+   "red": false,
+   "workflows": {
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false
+   }
+  },
+  {
+   "sha": "ab28d3ffae51",
+   "at": "2026-12-01T05:18:29Z",
+   "done": "2026-12-01T05:40:36Z",
+   "red": false,
+   "workflows": {
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "b408d5c14715",
+   "at": "2026-12-01T05:24:41Z",
+   "done": "2026-12-01T05:47:43Z",
+   "red": false,
+   "workflows": {
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false
+   }
+  },
+  {
+   "sha": "13350e791ca0",
+   "at": "2026-12-01T05:29:40Z",
+   "done": "2026-12-01T06:09:05Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "5dbf2c2b6f57",
+   "at": "2026-12-01T05:49:57Z",
+   "done": "2026-12-01T06:39:36Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "site-build.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "db5374e51c17",
+   "at": "2026-12-01T06:04:56Z",
+   "done": "2026-12-01T06:31:56Z",
+   "red": false,
+   "workflows": {
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "24717e2b9454",
+   "at": "2026-12-01T06:19:25Z",
+   "done": "2026-12-01T06:50:16Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "9a0dd57c12cd",
+   "at": "2026-12-01T06:34:34Z",
+   "done": "2026-12-01T07:09:51Z",
+   "red": true,
+   "workflows": {
+    "browser-test.yml": true,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false
+   }
+  },
+  {
+   "sha": "2a23f2566dc8",
+   "at": "2026-12-01T06:47:27Z",
+   "done": "2026-12-01T07:11:25Z",
+   "red": false,
+   "workflows": {
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "site-build.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "5e65d84d0e0f",
+   "at": "2026-12-01T06:54:55Z",
+   "done": "2026-12-01T07:35:01Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "96139e0f9350",
+   "at": "2026-12-01T07:29:45Z",
+   "done": "2026-12-01T07:59:25Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "site-build.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "1c792323014c",
+   "at": "2026-12-01T07:35:19Z",
+   "done": "2026-12-01T08:24:14Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "site-build.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "01a0251ab9aa",
+   "at": "2026-12-01T08:20:20Z",
+   "done": "2026-12-01T08:49:30Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "site-build.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "3a78e73d1eda",
+   "at": "2026-12-01T08:54:55Z",
+   "done": "2026-12-01T09:20:49Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "917668d45757",
+   "at": "2026-12-01T08:59:52Z",
+   "done": "2026-12-01T09:46:20Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "e6be811144b2",
+   "at": "2026-12-01T09:29:24Z",
+   "done": "2026-12-01T10:09:43Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "49a42dce22b2",
+   "at": "2026-12-01T10:12:18Z",
+   "done": "2026-12-01T10:40:31Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "784ea3c1224a",
+   "at": "2026-12-01T10:23:12Z",
+   "done": "2026-12-01T11:04:05Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "site-build.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "54ee7116b23d",
+   "at": "2026-12-01T11:22:03Z",
+   "done": "2026-12-01T11:50:17Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "site-build.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "88a862dd8efb",
+   "at": "2026-12-01T12:42:06Z",
+   "done": "2026-12-01T13:06:24Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "7766a775be18",
+   "at": "2026-12-01T12:44:08Z",
+   "done": "2026-12-01T13:30:22Z",
+   "red": true,
+   "workflows": {
+    "browser-test.yml": true,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": true
+   }
+  },
+  {
+   "sha": "99709b8e7b2c",
+   "at": "2026-12-01T14:43:37Z",
+   "done": "2026-12-01T15:14:11Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "8c62be41b735",
+   "at": "2026-12-01T14:44:42Z",
+   "done": "2026-12-01T15:44:45Z",
+   "red": true,
+   "workflows": {
+    "browser-test.yml": true,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "cff60cf6ab13",
+   "at": "2026-12-01T15:24:07Z",
+   "done": "2026-12-01T15:42:45Z",
+   "red": false,
+   "workflows": {
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "a61d622ac4cd",
+   "at": "2026-12-01T15:24:39Z",
+   "done": "2026-12-01T16:10:30Z",
+   "red": false,
+   "workflows": {
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false
+   }
+  },
+  {
+   "sha": "118d046ea2c7",
+   "at": "2026-12-01T15:26:39Z",
+   "done": "2026-12-01T16:00:45Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "718caecc9981",
+   "at": "2026-12-01T15:44:18Z",
+   "done": "2026-12-01T15:54:50Z",
+   "red": false,
+   "workflows": {
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false
+   }
+  },
+  {
+   "sha": "b5e8b7b5062e",
+   "at": "2026-12-01T15:45:05Z",
+   "done": "2026-12-01T15:57:17Z",
+   "red": false,
+   "workflows": {
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false
+   }
+  },
+  {
+   "sha": "bbd04592b7e6",
+   "at": "2026-12-01T15:46:52Z",
+   "done": "2026-12-01T16:02:51Z",
+   "red": false,
+   "workflows": {
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "site-build.yml": false
+   }
+  },
+  {
+   "sha": "b5cc6a9e0f9b",
+   "at": "2026-12-01T15:47:47Z",
+   "done": "2026-12-01T16:36:53Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "dae8995587b0",
+   "at": "2026-12-01T16:47:58Z",
+   "done": "2026-12-01T16:59:52Z",
+   "red": false,
+   "workflows": {
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false
+   }
+  },
+  {
+   "sha": "107aa167798a",
+   "at": "2026-12-01T16:49:23Z",
+   "done": "2026-12-01T17:18:47Z",
+   "red": false,
+   "workflows": {
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false
+   }
+  },
+  {
+   "sha": "ecb4b3643795",
+   "at": "2026-12-01T16:50:37Z",
+   "done": "2026-12-01T17:24:08Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "9c7cad032a66",
+   "at": "2026-12-01T17:09:42Z",
+   "done": "2026-12-01T17:23:44Z",
+   "red": false,
+   "workflows": {
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "site-build.yml": false
+   }
+  },
+  {
+   "sha": "46c8d0a9ccff",
+   "at": "2026-12-01T17:10:01Z",
+   "done": "2026-12-01T17:48:34Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "site-build.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "f59e06dc723e",
+   "at": "2026-12-01T17:54:03Z",
+   "done": "2026-12-01T18:18:23Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "e002fcc49008",
+   "at": "2026-12-01T18:02:21Z",
+   "done": "2026-12-01T18:28:33Z",
+   "red": false,
+   "workflows": {
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "c0798ba9f623",
+   "at": "2026-12-01T18:12:14Z",
+   "done": "2026-12-01T18:36:02Z",
+   "red": false,
+   "workflows": {
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "site-build.yml": false
+   }
+  },
+  {
+   "sha": "6ac9be94da4f",
+   "at": "2026-12-01T18:13:52Z",
+   "done": "2026-12-01T18:42:03Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "site-build.yml": false
+   }
+  },
+  {
+   "sha": "28d609d3036f",
+   "at": "2026-12-01T18:27:50Z",
+   "done": "2026-12-01T18:48:24Z",
+   "red": false,
+   "workflows": {
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "site-build.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "44afe4fd77b7",
+   "at": "2026-12-01T18:28:55Z",
+   "done": "2026-12-01T18:40:37Z",
+   "red": false,
+   "workflows": {
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false
+   }
+  },
+  {
+   "sha": "ca2426c23fc0",
+   "at": "2026-12-01T18:32:02Z",
+   "done": "2026-12-01T19:06:27Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "e9b6a4dec229",
+   "at": "2026-12-01T19:00:51Z",
+   "done": "2026-12-01T19:14:50Z",
+   "red": false,
+   "workflows": {
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false
+   }
+  },
+  {
+   "sha": "c04c777a1988",
+   "at": "2026-12-01T19:03:59Z",
+   "done": "2026-12-01T19:29:47Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "feaa420d899d",
+   "at": "2026-12-01T19:21:03Z",
+   "done": "2026-12-01T19:55:09Z",
+   "red": true,
+   "workflows": {
+    "browser-test.yml": true,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "3916d7f26e5c",
+   "at": "2026-12-01T19:54:34Z",
+   "done": "2026-12-01T20:25:13Z",
+   "red": true,
+   "workflows": {
+    "browser-test.yml": true,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "site-build.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "02434369d88a",
+   "at": "2026-12-01T19:56:17Z",
+   "done": "2026-12-01T20:44:27Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "db3602ed48d0",
+   "at": "2026-12-01T21:25:05Z",
+   "done": "2026-12-01T21:52:05Z",
+   "red": true,
+   "workflows": {
+    "browser-test.yml": true,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "site-build.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "fde99a8c2578",
+   "at": "2026-12-01T21:40:22Z",
+   "done": "2026-12-01T22:07:48Z",
+   "red": false,
+   "workflows": {
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "32523cbbec1c",
+   "at": "2026-12-01T21:47:52Z",
+   "done": "2026-12-01T21:57:29Z",
+   "red": false,
+   "workflows": {
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false
+   }
+  },
+  {
+   "sha": "c7ada23fe921",
+   "at": "2026-12-01T21:50:15Z",
+   "done": "2026-12-01T22:28:41Z",
+   "red": true,
+   "workflows": {
+    "browser-test.yml": true,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false
+   }
+  },
+  {
+   "sha": "ed386fea1fa6",
+   "at": "2026-12-01T22:00:23Z",
+   "done": "2026-12-01T22:20:28Z",
+   "red": false,
+   "workflows": {
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "cab090eea0e8",
+   "at": "2026-12-01T22:12:45Z",
+   "done": "2026-12-01T22:42:35Z",
+   "red": true,
+   "workflows": {
+    "browser-test.yml": true,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "site-build.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "811b9729c5f3",
+   "at": "2026-12-01T22:22:48Z",
+   "done": "2026-12-01T22:32:15Z",
+   "red": false,
+   "workflows": {
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false
+   }
+  },
+  {
+   "sha": "1301c8db860e",
+   "at": "2026-12-01T22:26:12Z",
+   "done": "2026-12-01T22:55:49Z",
+   "red": false,
+   "workflows": {
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false
+   }
+  },
+  {
+   "sha": "09cb2a794189",
+   "at": "2026-12-01T22:34:52Z",
+   "done": "2026-12-01T22:54:40Z",
+   "red": false,
+   "workflows": {
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "d0feac6ffff8",
+   "at": "2026-12-01T22:40:21Z",
+   "done": "2026-12-01T23:26:27Z",
+   "red": false,
+   "workflows": {
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "site-build.yml": false
+   }
+  },
+  {
+   "sha": "79f8c4357974",
+   "at": "2026-12-01T22:41:11Z",
+   "done": "2026-12-01T23:10:21Z",
+   "red": true,
+   "workflows": {
+    "browser-test.yml": true,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "2f8d83e3480f",
+   "at": "2026-12-01T22:55:06Z",
+   "done": "2026-12-01T23:08:15Z",
+   "red": false,
+   "workflows": {
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false
+   }
+  },
+  {
+   "sha": "a6b43dfb20fb",
+   "at": "2026-12-01T23:00:32Z",
+   "done": "2026-12-01T23:58:39Z",
+   "red": true,
+   "workflows": {
+    "browser-test.yml": true,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "74e1b1c8c3ad",
+   "at": "2026-12-01T23:23:19Z",
+   "done": "2026-12-01T23:57:44Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  },
+  {
+   "sha": "2f931baff061",
+   "at": "2026-12-01T23:46:07Z",
+   "done": "2026-12-02T00:01:21Z",
+   "red": false,
+   "workflows": {
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "site-build.yml": false
+   }
+  },
+  {
+   "sha": "b59a1073f11c",
+   "at": "2026-12-01T23:52:49Z",
+   "done": "2026-12-02T00:24:22Z",
+   "red": false,
+   "workflows": {
+    "browser-test.yml": false,
+    "build-cache.yml": false,
+    "cli-smoke-test.yml": false,
+    "codex-binary-macos.yml": false,
+    "credential-free-build.yml": false,
+    "db-check.yml": false,
+    "desktop-smoke.yml": false,
+    "docs-openapi-check.yml": false,
+    "harness-windows.yml": false,
+    "lint.yml": false,
+    "release-window-refresh.yml": false,
+    "scripts-test.yml": false,
+    "test.yml": false
+   }
+  }
+ ],
+ "canary": [
+  {
+   "workflow": "typecheck.yml",
+   "sha": "b5cc6a9e0f9b",
+   "event": "schedule",
+   "started": "2026-12-01T16:22:19Z",
+   "done": "2026-12-01T16:34:47Z",
+   "red": false
+  },
+  {
+   "workflow": "lint.yml",
+   "sha": "b5cc6a9e0f9b",
+   "event": "schedule",
+   "started": "2026-12-01T16:25:01Z",
+   "done": "2026-12-01T16:35:45Z",
+   "red": false
+  },
+  {
+   "workflow": "test.yml",
+   "sha": "b5cc6a9e0f9b",
+   "event": "schedule",
+   "started": "2026-12-01T16:37:56Z",
+   "done": "2026-12-01T16:55:14Z",
+   "red": false
+  },
+  {
+   "workflow": "browser-test.yml",
+   "sha": "b5cc6a9e0f9b",
+   "event": "schedule",
+   "started": "2026-12-01T16:35:29Z",
+   "done": "2026-12-01T16:59:18Z",
+   "red": false
+  }
+ ],
+ "releases": [],
+ "cache": {
+  "bytes": 10189225189,
+  "count": 18
+ },
+ "timeouts": {
+  "wf.after-merge-alert.alert": 5,
+  "wf.app-frame-browser.gesture-spec": 30,
+  "wf.auto-revert.decide": 5,
+  "wf.auto-revert.revert": 10,
+  "wf.browser-native-release-artifact.build-darwin": 56,
+  "wf.browser-native-release-artifact.build-windows-owner": 20,
+  "wf.browser-native-release-artifact.verify-linux-handoff": 56,
+  "wf.browser-test.text-only-scope": 5,
+  "wf.browser-test.browser-smoke": 35,
+  "wf.browser-test.browser-shard": 37.5,
+  "wf.browser-test.first-run": 25,
+  "wf.browser-test.browser-test": 10,
+  "wf.build-cache.test-builds": 20,
+  "wf.build-cache.browser-builds": 20,
+  "wf.build-cache.prune": 10,
+  "wf.cache-cleanup.cache-cleanup": 10,
+  "wf.changelog-fragment-check.fragment-present": 10,
+  "wf.changelog-fragment-check.no-fragment-under-skip-label": 10,
+  "wf.ci-steward.collect": 36,
+  "wf.claude-code-review.review": 45,
+  "wf.claude.claude": 30,
+  "wf.cli-smoke-test.build-tarball": 15,
+  "wf.cli-smoke-test.smoke-test-bare": 10,
+  "wf.cli-smoke-test.smoke-test-docker": 15,
+  "wf.cli-smoke-test.integration-test": 10,
+  "wf.cli-smoke-test.codex-docker-sandbox": 15,
+  "wf.cli-smoke-test.hub-smoke-test": 10,
+  "wf.codeql.analyze": 90,
+  "wf.codex-binary-macos.scope": 5,
+  "wf.codex-binary-macos.attest": 3,
+  "wf.codex-binary-macos.codex-binary-macos": 30,
+  "wf.codex-binary-macos.codex-sandbox-macos": 3,
+  "wf.community-two-desktop.journey": 60,
+  "wf.coverage-unique.cover": 120,
+  "wf.coverage-unique.combine": 15,
+  "wf.credential-free-build.attest": 3,
+  "wf.credential-free-build.credential-free-build": 110,
+  "wf.daily-release.due": 5,
+  "wf.daily-release.plan": 15,
+  "wf.daily-release.hold": 5,
+  "wf.daily-release.cut": 15,
+  "wf.daily-release.advance": 20,
+  "wf.daily-release.rehearse": 20,
+  "wf.daily-release.slot-done": 5,
+  "wf.daily-sweep.due": 5,
+  "wf.daily-sweep.sweep": 15,
+  "wf.db-check.db-check": 10,
+  "wf.dependabot-lockfile-repair.repair-lockfile": 5,
+  "wf.desktop-release.tag-is-on-main": 10,
+  "wf.desktop-release.build-macos": 56,
+  "wf.desktop-release.build-windows": 39,
+  "wf.desktop-release.publish": 60,
+  "wf.desktop-renderer.renderer-defines": 20,
+  "wf.desktop-smoke.packaged-runtime": 30,
+  "wf.docs-openapi-check.attest": 3,
+  "wf.docs-openapi-check.openapi-fresh": 10,
+  "wf.evals.structural": 20,
+  "wf.evals.credentialed": 45,
+  "wf.harness-windows.harness-windows": 30,
+  "wf.hold-reason.hold-reason": 5,
+  "wf.lint.attest": 3,
+  "wf.lint.lint": 15,
+  "wf.mac-browser-reading.read": 25,
+  "wf.main-red-alarm.poll": 5,
+  "wf.mutation-pilot.shared": 300,
+  "wf.neon-preview-sweep.sweep": 5,
+  "wf.not-held.not-held": 5,
+  "wf.operating-skills-version-check.version-outranks-base": 10,
+  "wf.pr-gates.pr-gates": 5,
+  "wf.publish-community.tag-is-on-main": 10,
+  "wf.publish-community.build-and-publish": 75,
+  "wf.publish-docker.tag-is-on-main": 10,
+  "wf.publish-docker.build-and-push": 75,
+  "wf.publish-docker.build-and-push-hub": 75,
+  "wf.publish-docker.mirror-docker-hub": 15,
+  "wf.queue-reentry.sweep": 5,
+  "wf.queue-repeat-guard.door": 5,
+  "wf.queue-supersede.sweep": 5,
+  "wf.red-budget.measure": 5,
+  "wf.release-branch-contents.release-branch-contents": 10,
+  "wf.release-publish.prove": 10,
+  "wf.release-publish.prepare": 45,
+  "wf.release-publish.gate": 10,
+  "wf.release-publish.smoke": 25,
+  "wf.release-publish.publish": 20,
+  "wf.release-publish.record": 5,
+  "wf.release-watch.due": 5,
+  "wf.release-watch.npx": 20,
+  "wf.release-watch.surfaces": 20,
+  "wf.release-watch.report": 5,
+  "wf.release-window-refresh.refresh": 10,
+  "wf.release-window.release-window": 5,
+  "wf.required-workflows-on-label-pr.rerun": 5,
+  "wf.required-workflows-on-label.rerun": 5,
+  "wf.review-redispatch.redispatch": 10,
+  "wf.rolling-bisect.find": 5,
+  "wf.rolling-bisect.next": 285,
+  "wf.rolling-bisect.report": 5,
+  "wf.rolling-bisect.revert": 10,
+  "wf.scripts-test.attest": 3,
+  "wf.scripts-test.fixtures": 10,
+  "wf.scripts-test.harness": 13,
+  "wf.security-approve-tests.acl": 10,
+  "wf.security-gate.security-gate": 5,
+  "wf.security-review-initialize.initialize": 5,
+  "wf.security-review-initialize.merge-group": 5,
+  "wf.security-verdict.security-verdict": 5,
+  "wf.site-build.site-build": 30,
+  "wf.test.community-pg": 25,
+  "wf.test.community-packaged": 30,
+  "wf.test.test-shard-count": 10,
+  "wf.test.test-shard": 45,
+  "wf.test.test-binary": 20,
+  "wf.test.codex-sandbox": 20,
+  "wf.test.test": 10,
+  "wf.typecheck.typecheck": 20,
+  "wf.typecheck.policy": 15,
+  "wf.update-homebrew.tag-is-on-main": 10,
+  "wf.update-homebrew.update-formula": 92,
+  "wf.windows-custody-witness.x64-producer": 20,
+  "wf.windows-custody-witness.native-arm64": 12,
+  "wf.windows-custody-witness.stock-vitest": 25,
+  "wf.windows-custody-witness.eval-x64": 25,
+  "wf.windows-custody-witness.desktop-x64": 39,
+  "wf.windows-custody-witness.cli-pack": 39,
+  "wf.windows-custody-witness.cli-exit": 20,
+  "wf.windows-ordinary-smoke-witness.producer": 20,
+  "wf.windows-ordinary-smoke-witness.native": 25
+ },
+ "desktop_release_runs": [],
+ "release_contents": []
+}
