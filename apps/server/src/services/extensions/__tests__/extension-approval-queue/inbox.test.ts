@@ -106,9 +106,7 @@ describe('an extension waiting to run asks in the inbox', () => {
       // An update says so, naming both versions (DOR-4984).
       updatedFrom: '1.0.0',
     });
-    expect(approvals[0].why).toBe(
-      'Updated from 1.0.0 to 1.1.0. Changed: extension.json. It runs as you.'
-    );
+    expect(approvals[0].why).toBe('v1.0.0 → v1.1.0. Changed: extension.json. It runs as you.');
     expect(approvalArrivals()).toHaveLength(arrivalsBefore + 1);
 
     // A yes to a card that showed other files is refused, and changes nothing.

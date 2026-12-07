@@ -58,9 +58,7 @@ describe('approvalChangeLine', () => {
       changedFiles: ['a.js', 'b.js', 'c.js', 'd.js', 'e.js'],
       since,
     });
-    expect(line).toMatch(
-      /^Version 1\.0\.0 → 1\.1\.0 · a\.js, b\.js, c\.js and 2 more files · Noticed /
-    );
+    expect(line).toMatch(/^v1\.0\.0 → v1\.1\.0 · a\.js, b\.js, c\.js and 2 more files · Noticed /);
   });
 
   it('says only when, if neither the version nor the files are known', () => {

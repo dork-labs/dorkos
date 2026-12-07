@@ -78,7 +78,29 @@ export function isChangedSinceAllowed(
 }
 
 /**
- * What changed and when, as one line: "Version 2.2.1 → 2.3.0 · client.js,
+ * A version as a person reads it: `v1.2.0`. The `v` is added only before a
+ * digit, since some manifests already carry one, as the Marketplace's
+ * `formatCheckVersion` reads it.
+ *
+ * @param version - The manifest version.
+ */
+export function versionLabel(version: string): string {
+  return /^\d/.test(version) ? `v${version}` : version;
+}
+
+/**
+ * A version change, one way everywhere (designer, DOR-4984): "v1.2.0 →
+ * v1.3.0". {@link VersionArrowText} reads its arrow out as "to".
+ *
+ * @param from - The earlier version.
+ * @param to - The version now.
+ */
+export function versionChange(from: string, to: string): string {
+  return `${versionLabel(from)} → ${versionLabel(to)}`;
+}
+
+/**
+ * What changed and when, as one line: "v2.2.1 → v2.3.0 · client.js,
  * extension.json · Noticed 2h ago".
  *
  * @param approval - The waiting copy.
@@ -89,7 +111,7 @@ export function approvalChangeLine(
   const files = approval.changedFiles ?? [];
   const rest = files.length - NAMED_CHANGED_FILES;
   return [
-    approval.updatedFrom ? `Version ${approval.updatedFrom} → ${approval.version}` : null,
+    approval.updatedFrom ? versionChange(approval.updatedFrom, approval.version) : null,
     files.length > 0
       ? files.slice(0, NAMED_CHANGED_FILES).join(', ') + (rest > 0 ? ` and ${rest} more files` : '')
       : null,

@@ -4,7 +4,11 @@
  */
 import { describe, it, expect } from 'vitest';
 import type { ExtensionRecord } from '@dorkos/extension-api';
-import { alsoWantsSentence, approvedVersionBefore } from '../update-approval-words.js';
+import {
+  alsoWantsSentence,
+  approvedVersionBefore,
+  updatedSentence,
+} from '../update-approval-words.js';
 
 const COPY = '/home/me/.dork/plugins/atlas/.dork/extensions/atlas';
 
@@ -70,5 +74,13 @@ describe('what an update newly wants', () => {
       'It now also wants to connect to a.example, b.example, c.example, and 1 more, run rg, message your agents, and show a status bar item.'
     );
     expect(alsoWantsSentence({ net: [], run: [], agents: false, runtime: false })).toBeNull();
+  });
+});
+
+describe('the versions an update names', () => {
+  // Purpose: one form everywhere, "v1.2.0 → v1.3.0", never a second v (designer, DOR-4984).
+  it('writes both versions with one v each', () => {
+    expect(updatedSentence('1.2.0', '1.3.0')).toBe('v1.2.0 → v1.3.0.');
+    expect(updatedSentence('v1.2.0', 'v1.3.0')).toBe('v1.2.0 → v1.3.0.');
   });
 });

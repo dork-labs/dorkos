@@ -56,8 +56,11 @@ export {
   approvalChangeLine,
   extensionAccessFacts,
   isChangedSinceAllowed,
+  versionChange,
+  versionLabel,
   type ExtensionAccessFact,
 } from './lib/access-facts';
+export { VersionArrowText, type VersionArrowTextProps } from './ui/VersionArrowText';
 export {
   ExtensionAccessFacts,
   ExtensionPermissionLines,

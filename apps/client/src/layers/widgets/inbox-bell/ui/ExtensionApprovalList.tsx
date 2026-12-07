@@ -23,6 +23,8 @@ import {
   useAddedSinceSeen,
   useAllowsNotConfirmed,
   useExtensionApprovalActions,
+  versionChange,
+  VersionArrowText,
   type ApproveExtensionInput,
   type ExtensionAnswerInput,
 } from '@/layers/entities/extension';
@@ -142,7 +144,7 @@ function wordsOf(approval: PendingExtensionApproval) {
       title: from
         ? `${approval.name} was updated and wants to show in new places.`
         : `${approval.name} wants to show in new places.`,
-      why: `${from ? `Version ${from} → ${approval.version}. ` : ''}It keeps working meanwhile. ${line.charAt(0).toUpperCase()}${line.slice(1)}.`,
+      why: `${from ? `${versionChange(from, approval.version)}. ` : ''}It keeps working meanwhile. ${line.charAt(0).toUpperCase()}${line.slice(1)}.`,
       approveLabel: 'Allow',
       rejectLabel: 'Not now',
     };
@@ -252,7 +254,7 @@ export function ExtensionApprovalList({
                 title={words.title}
                 requestCode={approval.requestCode}
                 answerContext={answerContext}
-                why={words.why}
+                why={<VersionArrowText text={words.why} />}
                 {...(notConfirmed[approval.id] === approval.version
                   ? { answerNotice: ALLOW_NOT_CONFIRMED_COPY }
                   : {})}

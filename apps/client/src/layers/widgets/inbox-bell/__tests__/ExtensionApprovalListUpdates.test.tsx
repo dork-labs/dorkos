@@ -7,7 +7,7 @@
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { ReactNode } from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { PendingExtensionApproval } from '@dorkos/shared/extension-approval-schemas';
@@ -29,7 +29,7 @@ const ATLAS: PendingExtensionApproval = {
   runsInServer: false,
   adds: 'It adds an Atlas tab and ⌘K commands',
   since: '2026-12-04T12:00:00.000Z',
-  why: 'Updated from 1.0.0 to 1.1.0. It now also wants to show ⌘K commands. It runs as you.',
+  why: 'v1.0.0 → v1.1.0. It now also wants to show ⌘K commands. It runs as you.',
   permissions: null,
   added: { net: [], run: [], agents: false, runtime: false, slots: ['command-palette.items'] },
   agentTools: [],
@@ -62,9 +62,13 @@ describe('an updated mini app in Activity', () => {
     expect(
       screen.getByText('Atlas was updated and wants to show in new places.')
     ).toBeInTheDocument();
-    expect(
-      screen.getByText('Version 1.0.0 → 1.1.0. It keeps working meanwhile. Adds ⌘K commands.')
-    ).toBeInTheDocument();
+    const why = screen.getByText(/It keeps working meanwhile\. Adds ⌘K commands\./);
+    expect(why).toHaveTextContent(
+      'v1.0.0 →to v1.1.0. It keeps working meanwhile. Adds ⌘K commands.'
+    );
+    // The arrow is read out as "to", as on the Marketplace's Installed rows.
+    expect(within(why).getByText('→')).toHaveAttribute('aria-hidden');
+    expect(within(why).getByText('to')).toHaveClass('sr-only');
   });
 
   // Purpose: an app that was not updated keeps its own words.
@@ -76,7 +80,14 @@ describe('an updated mini app in Activity', () => {
 
   // Purpose: a row in the shared places card names the update too.
   it('names the versions on a shared places card row', () => {
-    expect(placesReaskLine(ATLAS)).toBe('updated from 1.0.0 to 1.1.0, adds ⌘K commands');
+    expect(placesReaskLine(ATLAS)).toBe('v1.0.0 → v1.1.0, adds ⌘K commands');
     expect(placesReaskLine({ ...ATLAS, updatedFrom: null })).toBe('adds ⌘K commands');
+  });
+
+  // Purpose: a version that already starts with "v" is not given a second one.
+  it('adds a v only before a digit', () => {
+    expect(placesReaskLine({ ...ATLAS, updatedFrom: 'v1.0.0', version: 'v1.1.0' })).toBe(
+      'v1.0.0 → v1.1.0, adds ⌘K commands'
+    );
   });
 });

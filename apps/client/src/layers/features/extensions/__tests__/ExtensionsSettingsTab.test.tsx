@@ -928,7 +928,7 @@ describe('screens paused (DOR-3068)', () => {
     );
     await waitFor(() =>
       expect(screen.getByTestId('extension-changed-ledger')).toHaveTextContent(
-        'Version 2.2.1 → 2.3.0 · client.js · Noticed'
+        'v2.2.1 →to v2.3.0 · client.js · Noticed'
       )
     );
     expect(within(panel).getByRole('button', { name: 'Keep paused' })).toBeInTheDocument();

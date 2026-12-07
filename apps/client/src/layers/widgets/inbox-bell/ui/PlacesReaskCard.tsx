@@ -10,7 +10,7 @@ import { useId, useState } from 'react';
 import { Check, Puzzle } from 'lucide-react';
 import type { ApprovalAnswerContext } from '@dorkos/shared/step-up';
 import { ApprovalAnswerNote, Button, Spinner } from '@/layers/shared/ui';
-import { ALLOW_NOT_CONFIRMED_COPY } from '@/layers/entities/extension';
+import { ALLOW_NOT_CONFIRMED_COPY, VersionArrowText } from '@/layers/entities/extension';
 import { PLACES_GROUP_VISIBLE, placesReaskLine, reaskKeyOf } from '../lib/places-reask';
 import type { PlacesGroupRow } from '../model/use-places-reask-group';
 
@@ -63,11 +63,13 @@ function PlacesRow({
         <bdi className="text-foreground font-medium">{approval.name}</bdi>
         <span className="text-muted-foreground">
           {' · '}
-          {answer === 'allowed'
-            ? 'Allowed'
-            : answer === 'not-now'
-              ? 'Not now'
-              : placesReaskLine(approval)}
+          {answer === 'allowed' ? (
+            'Allowed'
+          ) : answer === 'not-now' ? (
+            'Not now'
+          ) : (
+            <VersionArrowText text={placesReaskLine(approval)} />
+          )}
         </span>
         {answer === 'allowed' && (
           <Check aria-hidden className="text-status-success-fg ml-1 inline size-3" />

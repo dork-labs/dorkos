@@ -80,7 +80,7 @@ describe('an updated mini app asks as an update', () => {
       updatedFrom: '1.0.0',
       placesOnly: false,
       added: expect.objectContaining({ net: ['api.other.example'] }),
-      why: 'Updated from 1.0.0 to 1.1.0. It now also wants to connect to api.other.example. It runs as you.',
+      why: 'v1.0.0 → v1.1.0. It now also wants to connect to api.other.example. It runs as you.',
     });
     expect(approvalArrivals().at(-1)).toMatchObject({
       title: 'Allow the Flow update?',
@@ -114,7 +114,7 @@ describe('an updated mini app asks as an update', () => {
       version: '1.1.0',
       updatedFrom: '1.0.0',
       placesOnly: true,
-      why: 'Updated from 1.0.0 to 1.1.0. It now also wants to show ⌘K commands. It runs as you.',
+      why: 'v1.0.0 → v1.1.0. It now also wants to show ⌘K commands. It runs as you.',
     });
 
     await approve();
@@ -182,9 +182,7 @@ describe('an updated mini app asks as an update', () => {
     await carryPin();
 
     const why = String((await pending())[0]?.why);
-    expect(why.startsWith('Updated from 1.0.0 to 1.1.0. It now also wants to connect to')).toBe(
-      true
-    );
+    expect(why.startsWith('v1.0.0 → v1.1.0. It now also wants to connect to')).toBe(true);
     expect(why.length).toBeLessThanOrEqual(APPROVAL_WHY_MAX_LENGTH);
     expect(why.endsWith('It runs as you.')).toBe(true);
   });

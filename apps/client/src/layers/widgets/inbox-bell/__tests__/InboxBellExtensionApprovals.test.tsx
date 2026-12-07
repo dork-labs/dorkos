@@ -251,9 +251,7 @@ describe('InboxBell — an extension waiting to be turned on', () => {
 
     const title = await screen.findByText(PAUSED_TITLE);
     const row = title.closest('[data-slot="inbox-decision-row"]') as HTMLElement;
-    expect(
-      within(row).getByText(/^Version 1\.2\.0 → 1\.3\.0 · index\.ts · Noticed /)
-    ).toBeInTheDocument();
+    expect(row).toHaveTextContent(/v1\.2\.0 →to v1\.3\.0 · index\.ts · Noticed /);
     expect(screen.queryByText(/was updated from/)).not.toBeInTheDocument();
     expect(
       within(row)

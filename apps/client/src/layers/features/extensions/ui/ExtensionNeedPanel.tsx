@@ -27,6 +27,8 @@ import {
   permissionViewFromRecord,
   approvedSetOf,
   useAddedSinceSeen,
+  versionChange,
+  VersionArrowText,
 } from '@/layers/entities/extension';
 import type { ExtensionRowNeed } from '../lib/extension-row-state';
 
@@ -120,9 +122,7 @@ export function ExtensionNeedPanel({
 
   if (need === 'screens-paused') {
     const changed = [
-      pending?.updatedFrom
-        ? `Version ${pending.updatedFrom} → ${extension.manifest.version}`
-        : null,
+      pending?.updatedFrom ? versionChange(pending.updatedFrom, extension.manifest.version) : null,
       pending?.changedFiles && pending.changedFiles.length > 0
         ? pending.changedFiles.slice(0, 3).join(', ') +
           (pending.changedFiles.length > 3
@@ -139,7 +139,7 @@ export function ExtensionNeedPanel({
             className="text-muted-foreground text-sm"
             data-testid={`extension-changed-${extension.id}`}
           >
-            {changed.join(' · ')}
+            <VersionArrowText text={changed.join(' · ')} />
           </p>
         )}
         <div className="flex flex-wrap gap-2">

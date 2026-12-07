@@ -326,7 +326,7 @@ describe('a plugin-carried extension approval across the plugin lifecycle', () =
         expect.objectContaining({
           id: 'flow',
           updatedFrom: '1.0.0',
-          why: 'Updated from 1.0.0 to 2.0.0. It now also wants to connect to example.org. It runs as you.',
+          why: 'v1.0.0 → v2.0.0. It now also wants to connect to example.org. It runs as you.',
         }),
       ]);
     });

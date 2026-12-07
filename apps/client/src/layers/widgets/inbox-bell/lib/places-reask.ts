@@ -5,6 +5,7 @@
  * @module widgets/inbox-bell/lib/places-reask
  */
 import { contributionWords } from '@dorkos/extension-api';
+import { versionChange } from '@/layers/entities/extension';
 import type { PendingExtensionApproval } from '@dorkos/shared/extension-approval-schemas';
 
 /** The fewest places-only re-asks that share one card; one alone keeps its own card. */
@@ -51,14 +52,14 @@ export function newPlacesLine(approval: PendingExtensionApproval): string {
 
 /**
  * A grouped row's line: the new places, after the versions when the app was
- * updated (DOR-4984): "updated from 1.0.0 to 1.1.0, adds a page".
+ * updated (DOR-4984): "v1.0.0 → v1.1.0, adds a page".
  *
  * @param approval - A places-only re-ask.
  */
 export function placesReaskLine(approval: PendingExtensionApproval): string {
   const line = newPlacesLine(approval);
   return approval.updatedFrom
-    ? `updated from ${approval.updatedFrom} to ${approval.version}, ${line}`
+    ? `${versionChange(approval.updatedFrom, approval.version)}, ${line}`
     : line;
 }
 

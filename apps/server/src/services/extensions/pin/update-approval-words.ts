@@ -4,8 +4,8 @@
  *
  * Before this, an update whose files an approved update had already carried
  * (DOR-4987) but which asked to reach more read like a brand-new app: "Turn on
- * Flow? You installed the flow plugin from …". The row now says "Updated from
- * 1.2.0 to 1.3.0. It now also wants to connect to api.example.com."
+ * Flow? You installed the flow plugin from …". The row now says "v1.2.0 →
+ * v1.3.0. It now also wants to connect to api.example.com."
  *
  * @module services/extensions/pin/update-approval-words
  */
@@ -137,11 +137,23 @@ export function alsoWantsSentence(added: ExtensionApprovalAdditions | null): str
 }
 
 /**
- * The opening of an update's row: "Updated from 1.2.0 to 1.3.0."
+ * A version as a person reads it: `v1.2.0`. The `v` is added only before a
+ * digit, since some manifests already carry one; the Marketplace's own rows
+ * read the same way.
+ *
+ * @param version - The manifest version.
+ */
+export function versionLabel(version: string): string {
+  return /^\d/.test(version) ? `v${version}` : version;
+}
+
+/**
+ * The opening of an update's row: "v1.2.0 → v1.3.0." The title already says
+ * it is an update, so the line does not say it again (designer, DOR-4984).
  *
  * @param from - The version the person last allowed, capped.
  * @param to - The version on disk now.
  */
 export function updatedSentence(from: string, to: string): string {
-  return `Updated from ${from} to ${cappedVersion(to)}.`;
+  return `${versionLabel(from)} → ${versionLabel(cappedVersion(to))}.`;
 }
