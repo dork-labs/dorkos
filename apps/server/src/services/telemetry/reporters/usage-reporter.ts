@@ -2,9 +2,9 @@
  * Anonymous feature-usage reporter (DOR-315, ADR 260713-143958 Phase 3).
  *
  * Buffers curated product-usage events (from the shared registry in
- * `@dorkos/shared/telemetry-events`) and flushes them in small batches to the
- * owned ingest at https://dorkos.ai/api/telemetry/events — the shared path
- * supported clients use (Transport → server → owned ingest).
+ * `@dorkos/shared/telemetry-events`) and flushes them in small batches through
+ * the telemetry dispatcher (`services/telemetry/sink`), which sends them to
+ * dorkos.ai or wherever the operator pointed telemetry.
  *
  * Consent, exactly like the heartbeat and install channels:
  *   - `config.telemetry.usage` must be on (defaults `false`, opt-in), AND
@@ -17,8 +17,8 @@
  * boolean this module treats as the final word; `registerUsageReporter` is a
  * complete no-op (no timer, no id read, no network) when `enabled` is false.
  *
- * In debug mode (`DORKOS_TELEMETRY_DEBUG`), each flush prints the exact batch to
- * stderr and sends nothing, so a power user can audit the wire format.
+ * Debug mode (`DORKOS_TELEMETRY_DEBUG`) lives in the dispatcher, which prints
+ * each batch instead of sending it.
  *
  * Errors are swallowed everywhere — telemetry must never surface to the user or
  * destabilize the server.
@@ -26,7 +26,6 @@
  * @module services/telemetry/reporters/usage-reporter
  */
 
-import { siteUrl } from '@dorkos/shared/links';
 import {
   TelemetryEventInputSchema,
   type TelemetryEvent,
@@ -36,9 +35,8 @@ import { checkTelemetryPayload } from '@dorkos/shared/telemetry-registry';
 
 import { getOrCreateInstanceId } from '../../../lib/instance-id.js';
 import { logger } from '../../../lib/logger.js';
-
-/** Where usage-event batches are delivered. */
-export const USAGE_ENDPOINT = siteUrl('/api/telemetry/events');
+import { deliverTelemetry } from '../sink/telemetry-dispatch.js';
+import type { DeliverTelemetry } from '../sink/telemetry-kinds.js';
 
 /** Default gap between automatic flushes (60s). */
 export const USAGE_FLUSH_INTERVAL_MS = 60_000;
@@ -86,30 +84,21 @@ export interface UsageReporterOptions {
    * it (DOR-4989). Defaults to always-false.
    */
   isAnalyticsLinkedToAccount?: () => boolean;
-  /**
-   * Debug mode (`DORKOS_TELEMETRY_DEBUG`): print each batch to stderr instead of
-   * sending it over the network.
-   */
-  debug: boolean;
   /** Resolved dorkHome path (for the anonymous instance id). */
   dorkHome: string;
   /** Current DorkOS version, stamped into every event's envelope. */
   dorkosVersion: string;
   /** Override the flush interval (tests). Defaults to {@link USAGE_FLUSH_INTERVAL_MS}. */
   flushIntervalMs?: number;
-  /** Override the ingest endpoint (tests). Defaults to {@link USAGE_ENDPOINT}. */
-  endpoint?: string;
-  /** Override `fetch` (tests). Defaults to the global. */
-  fetchImpl?: typeof fetch;
+  /** Where batches go (tests). Defaults to {@link deliverTelemetry}. */
+  deliver?: DeliverTelemetry;
 }
 
 /** Live reporter state; `null` when not registered or consent is off. */
 interface ReporterState {
-  debug: boolean;
   dorkHome: string;
   dorkosVersion: string;
-  endpoint: string;
-  fetchImpl: typeof fetch;
+  deliver: DeliverTelemetry;
   queue: QueuedEvent[];
   timer: NodeJS.Timeout | null;
   /** Cached anonymous instance id, resolved lazily on the first flush. */
@@ -144,11 +133,9 @@ export function registerUsageReporter(options: UsageReporterOptions): void {
   }
 
   state = {
-    debug: options.debug,
     dorkHome: options.dorkHome,
     dorkosVersion: options.dorkosVersion,
-    endpoint: options.endpoint ?? USAGE_ENDPOINT,
-    fetchImpl: options.fetchImpl ?? fetch,
+    deliver: options.deliver ?? deliverTelemetry,
     queue: [],
     timer: null,
     instanceId: null,
@@ -225,8 +212,7 @@ export function reportUsageEvent(input: TelemetryEventInput): void {
 
 /**
  * Flush queued events now: drain up to {@link USAGE_BATCH_MAX} into one batch
- * and deliver it. In debug mode the batch is printed to stderr and not sent.
- * No-op when unregistered, already flushing, or the queue is empty. Errors are
+ * and hand it to the dispatcher. No-op when unregistered, already flushing, or the queue is empty. Errors are
  * swallowed; on a send failure the drained events are dropped (best-effort — we
  * do not re-queue, to avoid an unbounded retry backlog).
  *
@@ -276,21 +262,7 @@ export async function flushUsageEvents(): Promise<void> {
     }
     if (events.length === 0) return;
 
-    const body = JSON.stringify({ events });
-
-    if (s.debug) {
-      process.stderr.write(
-        `[Telemetry] DORKOS_TELEMETRY_DEBUG: usage batch NOT sent. Would POST to ${s.endpoint}:\n` +
-          `${JSON.stringify({ events }, null, 2)}\n`
-      );
-      return;
-    }
-
-    await s.fetchImpl(s.endpoint, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body,
-    });
+    await s.deliver('events', events);
   } catch {
     // Telemetry must never fail user operations.
   } finally {

@@ -53,6 +53,7 @@ import { workQueueDomain } from '../../work-queue/work-queue-capabilities.js';
 import { workQueuePersonDomain } from '../../work-queue/work-queue-person-capabilities.js';
 import { meshDomain } from '../../mesh/doors/mesh-capabilities.js';
 import { globalMcpPersonDomain } from '../../mesh/global-mcp/global-mcp-person-capabilities.js';
+import { telemetryDestinationDomain } from '../../telemetry/sink/destination-capabilities.js';
 import { programDomain } from '../auth/programs/program-capabilities.js';
 import { CONNECTION_OWNER_DOOR_DOMAINS } from '../../connectors/owner-access/owner-door-domains.js';
 import { extensionPersonDomain } from '../../extensions/http-capabilities/extension-person-capabilities.js';
@@ -262,6 +263,8 @@ export function composeDorkOsCapabilityRegistry(
   if (deps.mcpDeps) domains.push(mcpDomain);
   // The MCP servers a person adds for every agent, on `/api/mcp-servers` (DOR-4978).
   if (deps.globalMcpPersonDeps) domains.push(globalMcpPersonDomain);
+  // Where usage data goes, on `/api/telemetry-destinations` (DOR-5000).
+  if (deps.telemetryDestinationDeps) domains.push(telemetryDestinationDomain);
   // The owner's programs, on `/api/programs` (DOR-5313).
   if (deps.programDeps) domains.push(programDomain);
   // The owner's connection doors, on `/api/connectors` behind the account-decision bar (DOR-4978).
@@ -472,6 +475,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     connectorHoldDomain,
     mcpDomain,
     globalMcpPersonDomain,
+    telemetryDestinationDomain,
     programDomain,
     ...CONNECTION_OWNER_DOOR_DOMAINS,
     extensionPersonDomain,
@@ -554,6 +558,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     mcpDeps: {} as CapabilityDeps['mcpDeps'],
     globalMcpPersonDeps: {} as CapabilityDeps['globalMcpPersonDeps'],
     programDeps: {} as CapabilityDeps['programDeps'],
+    telemetryDestinationDeps: {} as CapabilityDeps['telemetryDestinationDeps'],
     connectionOwnerDeps: {} as CapabilityDeps['connectionOwnerDeps'],
     connectionAccessDeps: {} as CapabilityDeps['connectionAccessDeps'],
     providerKeyDeps: {} as CapabilityDeps['providerKeyDeps'],

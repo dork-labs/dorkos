@@ -165,10 +165,19 @@ export const RemoteHistoryMessageSchema = HistoryMessageSchema.pick({
   messageType: true,
   commandName: true,
   commandArgs: true,
-}).extend({
-  toolCalls: RemoteToolCallsSchema.optional(),
-  parts: RemotePartsSchema.optional(),
-});
+})
+  .extend({
+    toolCalls: RemoteToolCallsSchema.optional(),
+    parts: RemotePartsSchema.optional(),
+  })
+  // A user message from a computer never carries a local-only type. Set to
+  // `undefined` rather than deleted so the output type keeps `messageType`.
+  .transform((message) =>
+    message.role === 'user' &&
+    (message.messageType === 'local_command_output' || message.messageType === 'compaction')
+      ? { ...message, messageType: undefined }
+      : message
+  );
 
 /** See {@link RemoteHistoryMessageSchema}. */
 export type RemoteHistoryMessage = z.infer<typeof RemoteHistoryMessageSchema>;

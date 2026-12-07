@@ -2,13 +2,20 @@
 # Fixture suite: .github/workflows/required-workflows-on-label.yml re-runs the
 # required workflows' runs on a pull request's head when a label they read
 # changes (DOR-5242 follow-up). The step's run block is taken from the workflow
-# and run against a stub gh, so the rows test the shipped text.
+# and run against a stub gh, so the rows test the shipped text. With no
+# argument it also runs every row on the `pull_request` fallback twin,
+# required-workflows-on-label-pr.yml (Dec 6, ledger 261206-020000).
 #
-#   bash scripts/test-required-workflows-on-label.sh
+#   bash scripts/test-required-workflows-on-label.sh [workflow file]
 set -uo pipefail
 
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-wf=$repo_root/.github/workflows/required-workflows-on-label.yml
+wf=${1:-$repo_root/.github/workflows/required-workflows-on-label.yml}
+case "$(basename "$wf")" in
+  required-workflows-on-label.yml) trigger=pull_request_target group=required-workflows-on-label ;;
+  required-workflows-on-label-pr.yml) trigger=pull_request group=required-workflows-on-label-pr ;;
+  *) echo "unknown workflow file: $wf" >&2; exit 2 ;;
+esac
 module=$repo_root/.github/scripts/required-workflow-runs.jq
 pass=0 fail=0
 check() { # name, expected, actual
@@ -22,7 +29,8 @@ text=$(cat "$wf")
 # shellcheck disable=SC2016 # literal workflow text
 {
   # P4: the trigger and the label list, compared exactly.
-  check 'only pull_request_target labeled/unlabeled' 1 "$(count '^    types: \[labeled, unlabeled\]$' "$text")"
+  check "only $trigger labeled/unlabeled" '1 1' \
+    "$(count "^  $trigger:\$" "$text") $(count '^    types: \[labeled, unlabeled\]$' "$text")"
   check 'no other trigger' 1 "$(count '^  [a-z_]+:$' "$(sed -n '/^on:/,/^permissions:/p' <<<"$text")")"
   check 'the label list is fixed and exact' 1 \
     "$(count "^    if: contains\(fromJSON\('\[\"hold\", \"requeue-ok\", \"security-reviewed\"\]'\), github\.event\.label\.name\)$" "$text")"
@@ -45,7 +53,7 @@ text=$(cat "$wf")
   # its `if`, and a skipped job never joins a job-level group, so the first
   # run is not cancelled. A workflow-level group would cancel it.
   check 'concurrency per PR, cancel in progress, at the job' 2 \
-    "$(count '^      group: required-workflows-on-label-\$\{\{ github\.event\.pull_request\.number \}\}$|^      cancel-in-progress: true$' "$text")"
+    "$(count "^      group: $group-\\\$\\{\\{ github\\.event\\.pull_request\\.number \\}\\}\$"'|^      cancel-in-progress: true$' "$text")"
   check 'two labels back to back: no workflow-level concurrency' 0 "$(count '^concurrency:' "$text")"
   check '... the job holds it, after its label if' 'if concurrency' \
     "$(awk '/^  rerun:$/ {j = 1; next} j && /^    (if|concurrency):/ {sub(/:.*/, ""); gsub(/ /, ""); printf "%s ", $0} j && /^    runs-on:/ {exit}' "$wf" | sed 's/ $//')"
@@ -114,5 +122,8 @@ runs "$(run 21 436948046 completed 2026-12-01T10:00:00Z)"
 run_step
 check 'a non-numeric id: nothing re-run' '0|' "$rc|$(reruns)"
 
-echo "required-workflows-on-label fixtures: $pass passed, $fail failed"
+echo "$(basename "$wf" .yml) fixtures: $pass passed, $fail failed"
+if [ $# -eq 0 ]; then
+  bash "$0" "$repo_root/.github/workflows/required-workflows-on-label-pr.yml" || fail=$((fail + 1))
+fi
 [ "$fail" -eq 0 ]

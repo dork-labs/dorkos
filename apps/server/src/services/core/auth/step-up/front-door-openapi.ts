@@ -39,6 +39,10 @@ export const HELD_WRITES = new Set([
   'put /api/mcp-servers/{name}',
   // Letting more agents run one of them holds mid-write (`routes/mcp-servers.ts`).
   'patch /api/mcp-servers/{name}',
+  // Adding a place usage data goes, sending to one more widely, and dorkos.ai again (DOR-5000).
+  'post /api/telemetry-destinations',
+  'patch /api/telemetry-destinations/{id}',
+  'put /api/telemetry-destinations/built-in',
   // Making a program, and giving one more (DOR-5313).
   'post /api/programs',
   'patch /api/programs/{programId}',

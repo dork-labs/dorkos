@@ -7,7 +7,7 @@
  */
 import { resolveAccountLinkConsent } from '@dorkos/shared/telemetry-consent';
 import { resolveDorkHome } from '../../../lib/dork-home.js';
-import { channelDefaultFacts } from '../../../lib/distribution/channel-default.js';
+import { channelDefaultHere } from '../../../lib/distribution/channel-default.js';
 import { env } from '../../../env.js';
 import { configManager } from '../config-manager.js';
 import { resolveLinkTelemetryInstanceId } from './link-telemetry.js';
@@ -28,7 +28,7 @@ export function resolveConfiguredLinkTelemetryInstanceId(): Promise<string | und
     linkAnalyticsToAccount: resolveAccountLinkConsent(
       configManager.get('telemetry'),
       killSwitches,
-      channelDefaultFacts()
+      channelDefaultHere()
     ),
     dorkHome: resolveDorkHome(),
     env: killSwitches,

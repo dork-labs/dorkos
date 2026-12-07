@@ -41,7 +41,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** What the check found, in the words a release report needs. */
 export interface ChromiumAge {
-  /** The pinned fallback Chromium, for example `157.0.8103.15`. */
+  /** The pinned fallback Chromium, for example `159.0.8154.6`. */
   pinned: string;
   /** The newest milestone on the stable channel. */
   stableMilestone: number;

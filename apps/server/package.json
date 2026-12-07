@@ -28,7 +28,7 @@
     "census:update": "UPDATE_ROUTE_CENSUS=1 vitest run src/http/__tests__/route-census.test.ts",
     "migrate:claude-memory": "tsx src/scripts/migrate-claude-memory.ts",
     "shell-guard:dry-run": "TSX_DISABLE_CACHE=1 tsx src/scripts/shell-guard-dry-run.ts",
-    "typecheck": "tsc --noEmit && tsc -p tsconfig.spaces.json",
+    "typecheck": "node --max-old-space-size=8192 node_modules/typescript/bin/tsc --noEmit && node --max-old-space-size=8192 node_modules/typescript/bin/tsc -p tsconfig.spaces.json",
     "lint": "eslint ."
   },
   "dependencies": {
@@ -88,7 +88,7 @@
     "micromark-extension-frontmatter": "2.0.0",
     "micromark-extension-gfm-task-list-item": "2.1.0",
     "node-pty": "^1.1.0",
-    "playwright-core": "1.65.0-alpha-2026-10-30",
+    "playwright-core": "1.65.2",
     "semver": "^7.8.5",
     "send": "^1.1.0",
     "serve-static": "^2.2.0",

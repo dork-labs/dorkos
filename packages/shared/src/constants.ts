@@ -2,6 +2,20 @@
 export const DEFAULT_PORT = 4242;
 
 /**
+ * The problem codes every `/api/marketplace` call answers with, as a 503 whose
+ * `detail` is one sentence to show, while the marketplace is not running on this computer
+ * (DOR-4777): Relay was turned off, or something it needs failed to start.
+ * The server's stand-in (`routes/marketplace-off.ts`) sends them and the CLI
+ * reads them, so neither keeps its own copy.
+ */
+export const MARKETPLACE_OFF_CODES = {
+  /** Relay (agent messaging) is turned off. */
+  NEEDS_RELAY: 'marketplace_needs_relay',
+  /** Relay was on, but extensions or Relay failed to start. */
+  NOT_STARTED: 'marketplace_not_started',
+} as const;
+
+/**
  * SDK-internal tool names used by the Claude Agent SDK.
  * These are used for identifying special tool behaviours during transcript parsing.
  */

@@ -169,7 +169,7 @@ describe('TokenConfirmationProvider', () => {
       if (issued.status !== 'pending') throw new Error('expected pending');
 
       const resolved = await provider.resolveToken(issued.token, buildRequest());
-      expect(resolved).toEqual({ status: 'pending', token: issued.token });
+      expect(resolved).toEqual(issued); // same token, same card
     });
 
     it('returns approved once the approval is granted, then consumes it (single-use)', async () => {

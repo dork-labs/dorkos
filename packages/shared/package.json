@@ -197,6 +197,10 @@
       "types": "./src/project-environment.ts",
       "default": "./dist/project-environment.js"
     },
+    "./telemetry-card": {
+      "types": "./src/telemetry-card.ts",
+      "default": "./dist/telemetry-card.js"
+    },
     "./telemetry-consent": {
       "types": "./src/telemetry-consent.ts",
       "default": "./dist/telemetry-consent.js"
@@ -208,6 +212,10 @@
     "./telemetry-payloads": {
       "types": "./src/telemetry-payloads.ts",
       "default": "./dist/telemetry-payloads.js"
+    },
+    "./telemetry-destinations": {
+      "types": "./src/telemetry-destinations.ts",
+      "default": "./dist/telemetry-destinations.js"
     },
     "./telemetry-registry": {
       "types": "./src/telemetry-registry.ts",

@@ -1,7 +1,7 @@
 {
   "name": "@dorkos/monorepo",
   "private": true,
-  "version": "0.144.1",
+  "version": "0.146.0",
   "type": "module",
   "packageManager": "pnpm@10.34.9",
   "scripts": {
@@ -104,7 +104,7 @@
     "tsx": "4.23.15",
     "turbo": "2.10.13",
     "typescript": "^5.9.3",
-    "vite": "7.3.7",
+    "vite": "6.4.5",
     "vitest": "^4.1.11"
   },
   "pnpm": {

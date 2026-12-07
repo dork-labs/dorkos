@@ -84,14 +84,14 @@ export type InstallTelemetrySourceType = (typeof INSTALL_TELEMETRY_SOURCE_TYPES)
 
 /**
  * The package types an install event may carry: the same five as
- * `PackageTypeSchema` in `@dorkos/marketplace`, in the same order. They are
- * listed here rather than imported because `@dorkos/marketplace` depends on this
- * package (through `@dorkos/extension-api`), so importing it back would make a
- * cycle. Two guards keep the copies equal: the server's reporter assigns a
- * marketplace `PackageType` to this type, so a new marketplace type fails to
- * compile until it is added here, and the reporter's test compares the two
- * lists. Before DOR-4988 this list lacked `shape`, so every shape install was
- * refused.
+ * `PackageTypeSchema` in `@dorkos/marketplace`, in the same order, then
+ * `unknown` for an install that failed before its type was known (DOR-5052;
+ * before that such an install reported `plugin`). The five are listed here
+ * rather than imported because `@dorkos/marketplace` depends on this package
+ * (through `@dorkos/extension-api`), so importing it back would make a cycle.
+ * The server's reporter assigns a marketplace `PackageType` to this type, so a
+ * new marketplace type fails to compile until it is added here. Before
+ * DOR-4988 this list lacked `shape`, so every shape install was refused.
  */
 export const INSTALL_TELEMETRY_PACKAGE_TYPES = [
   'agent',
@@ -99,6 +99,7 @@ export const INSTALL_TELEMETRY_PACKAGE_TYPES = [
   'skill-pack',
   'adapter',
   'shape',
+  'unknown',
 ] as const;
 
 /** One of {@link INSTALL_TELEMETRY_PACKAGE_TYPES}. */

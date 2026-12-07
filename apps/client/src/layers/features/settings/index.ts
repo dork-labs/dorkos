@@ -15,6 +15,10 @@ export { ServerRestartOverlay } from './ui/ServerRestartOverlay';
 export { SleepSettings } from './ui/tools/SleepSettings';
 // Shown on its own in the Dev Playground: it draws only inside the desktop app.
 export { NetworkSection } from './ui/network/NetworkSection';
+// Shown in the Dev Playground with its Advanced section in every state (DOR-5000).
+export { PrivacyTab } from './ui/PrivacyTab';
+export { AdvancedTelemetrySection } from './ui/privacy/AdvancedTelemetrySection';
+export { AddDestinationForm } from './ui/privacy/AddDestinationForm';
 export { TerminalCommandTab } from './ui/terminal-command/TerminalCommandTab';
 
 // The Runtimes tab, in the pieces the dev playground renders. Every one of them

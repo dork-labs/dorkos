@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SHARING_CARD_KEY_MINT } from '../server-card-key';
 
 const cleanup = vi.hoisted(() => ({
   computer: vi.fn<() => Promise<void>>(),
@@ -89,8 +90,15 @@ beforeEach(async () => {
   signals.on('SIGTERM', () => {
     completed = shutdown();
   });
+  // The mint the desktop app's server leaves on a global (`server-card-key.ts`).
+  (globalThis as Record<symbol, unknown>)[SHARING_CARD_KEY_MINT] = () => 'made-up-card-key';
   await import('../server-entry');
-  await vi.waitFor(() => expect(port.postMessage).toHaveBeenCalledWith({ type: 'ready' }));
+  await vi.waitFor(() =>
+    expect(port.postMessage).toHaveBeenCalledWith({
+      type: 'ready',
+      sharingCardKey: 'made-up-card-key',
+    })
+  );
 });
 
 afterEach(() => {
@@ -98,6 +106,12 @@ afterEach(() => {
   else Reflect.deleteProperty(process, 'parentPort');
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+describe('the sharing-card key at ready', () => {
+  it('rides the ready message, and the mint’s global is gone after it', () => {
+    expect(SHARING_CARD_KEY_MINT in globalThis).toBe(false);
+  });
 });
 
 describe('desktop shutdown IPC joins the server runtime cleanup', () => {

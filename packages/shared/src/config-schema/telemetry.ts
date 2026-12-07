@@ -9,6 +9,8 @@
  */
 import { z } from 'zod';
 
+import { TelemetryDestinationsConfigSchema } from '../telemetry-destinations.js';
+
 /**
  * Shared consent namespace for everything DorkOS can send to dorkos.ai, split
  * into two tiers (ADR 260713-143958):
@@ -90,21 +92,22 @@ export const TelemetryConfigSchema = z
      */
     usage: z.boolean().default(false),
     /**
-     * Tier 2 channel (opt-in): when linking this install to a DorkOS account,
-     * also include the anonymous per-install telemetry `instanceId` in the
-     * device-link descriptor, so the cloud can merge this install's anonymous
-     * usage history onto the signed-in account person (DOR-320, ADR
-     * 260713-143958 Phase 4). Defaults `false` and turns on only by an explicit
-     * choice in the account-link flow (never the first-run consent dialog); the env
-     * kill switches (`DO_NOT_TRACK` / `DORKOS_TELEMETRY_DISABLED`) suppress it
-     * too. The app treats this flag as the sole opt-in signal: the id is
-     * threaded into the link descriptor ONLY when this is `true`, and its
-     * presence there is what the site reads to alias the anonymous history (see
-     * the app-side `cloud-link-client.ts` and the site's
-     * `aliasInstanceToAccount`). The alias fires at link time, so opting in
-     * after already linking only takes effect on a future re-link.
+     * Whether this install's anonymous id may be tied to its DorkOS account
+     * (DOR-320; ADR 261122-133041 "Account link"). Read only through
+     * `resolveAccountLinkConsent` in `@dorkos/shared/telemetry-consent`:
+     *
+     * - `true` is a yes and `false` an explicit no. Every install from before
+     *   DOR-4999 part 2 stored `false` (the old seeded default), and an old
+     *   default cannot be told from a deliberate no, so it stays a no.
+     * - No stored value (new installs: nothing is seeded) is a no while the
+     *   per-build default is off, and on an official build follows the usage
+     *   channel.
+     *
+     * The env kill switches (`DO_NOT_TRACK` / `DORKOS_TELEMETRY_DISABLED`)
+     * turn it off. The alias fires at link time, so opting in after already
+     * linking takes effect on a future re-link.
      */
-    linkAnalyticsToAccount: z.boolean().default(false),
+    linkAnalyticsToAccount: z.boolean().optional(),
     /**
      * Tier 2 channel (opt-in): bridge anonymous AI-run METADATA to DorkOS's
      * own ingest at dorkos.ai (which forwards to PostHog's LLM analytics) — one
@@ -134,6 +137,15 @@ export const TelemetryConfigSchema = z
       })
       .nullable()
       .default(null),
+    /**
+     * Where consented telemetry goes besides the channels above deciding what
+     * (DOR-5000): whether dorkos.ai stays a destination, and up to five of the
+     * owner's own (a DorkOS-format ingest, a PostHog project, or an OTLP logs
+     * endpoint). Secrets are stored by reference only, in the encrypted store.
+     * Written only through `/api/telemetry-destinations`, behind the front-door
+     * bar; no config door writes it.
+     */
+    destinations: TelemetryDestinationsConfigSchema,
   })
   .default(() => ({
     userHasDecided: false,
@@ -142,7 +154,7 @@ export const TelemetryConfigSchema = z
     errorReporting: false,
     lastPromptedVersion: null,
     usage: false,
-    linkAnalyticsToAccount: false,
     aiMetadata: false,
     channelNotice: null,
+    destinations: { alsoSendToDorkos: true, list: [] },
   }));

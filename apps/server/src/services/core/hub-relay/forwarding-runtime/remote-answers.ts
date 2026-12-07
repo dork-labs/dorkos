@@ -75,9 +75,12 @@ export function homeSession(session: RemoteSession, source: RemoteSource): Sessi
  * @param source - Whose it is.
  */
 export function homeMessage(message: RemoteHistoryMessage, source: RemoteSource): HistoryMessage {
-  return message.role === 'user'
-    ? { ...message, promptSource: { kind: 'external', label: source.label } }
-    : { ...message };
+  if (message.role !== 'user') return { ...message };
+  if (message.messageType === 'local_command_output' || message.messageType === 'compaction') {
+    const { messageType: _messageType, ...rest } = message;
+    return { ...rest, promptSource: { kind: 'external', label: source.label } };
+  }
+  return { ...message, promptSource: { kind: 'external', label: source.label } };
 }
 
 /**

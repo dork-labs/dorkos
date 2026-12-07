@@ -11,14 +11,27 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { InstallTelemetryEventSchema } from '@dorkos/shared/marketplace-install-telemetry';
-import { TelemetryEventBatchSchema } from '@dorkos/shared/telemetry-events';
+import { buildExceptionEvent } from '@dorkos/shared/error-report';
 import {
+  AiGenerationEventSchema,
+  ExceptionEventSchema,
+  TelemetryEventBatchSchema,
+} from '@dorkos/shared/telemetry-events';
+import {
+  AI_METADATA_PAYLOAD_EXAMPLE,
+  ERROR_REPORT_PAYLOAD_EXAMPLE,
   HEARTBEAT_PAYLOAD_EXAMPLE,
   INSTALL_PAYLOAD_EXAMPLE,
   USAGE_PAYLOAD_EXAMPLE,
 } from '@dorkos/shared/telemetry-payloads';
 
 import { buildPayload } from '../../../marketplace/telemetry/telemetry-reporter.js';
+import {
+  flushAiMetadata,
+  registerAiMetadataReporter,
+  reportAiTurn,
+  shutdownAiMetadataReporter,
+} from '../ai-metadata-reporter.js';
 import { buildHeartbeatPayload } from '../heartbeat-reporter.js';
 import {
   flushUsageEvents,
@@ -26,6 +39,7 @@ import {
   reportUsageEvent,
   shutdownUsageReporter,
 } from '../usage-reporter.js';
+import { createTelemetryDispatch } from '../../sink/telemetry-dispatch.js';
 
 /**
  * Every key path in a JSON value, sorted: `counts.agents`, `events[].properties.os`.
@@ -94,10 +108,14 @@ describe('consent preview examples match the real senders', () => {
     registerUsageReporter({
       enabled: true,
       isConsentLive: () => true,
-      debug: false,
       dorkHome,
       dorkosVersion: '9.9.9',
-      fetchImpl: fetchImpl as unknown as typeof fetch,
+      // The real dispatcher and the DorkOS wire format, with only `fetch` faked.
+      deliver: createTelemetryDispatch({
+        readEnv: () => ({}),
+        readConsent: () => true,
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      }),
     });
     const [example] = USAGE_PAYLOAD_EXAMPLE.events;
     expect(example?.event).toBe('app_started');
@@ -113,5 +131,65 @@ describe('consent preview examples match the real senders', () => {
     const sent: unknown = JSON.parse(init.body as string);
     expect(keyPaths(USAGE_PAYLOAD_EXAMPLE)).toEqual(keyPaths(sent));
     expect(TelemetryEventBatchSchema.safeParse(USAGE_PAYLOAD_EXAMPLE).success).toBe(true);
+  });
+
+  // Privacy & Data shows a sample under all five switches (DOR-4999), so the
+  // two separate opt-ins are held to their senders the same way.
+  it('the crash report example has exactly the fields a crash report sends', () => {
+    const error = new TypeError('a message that is never sent');
+    error.stack = 'TypeError: x\n    at loadAgents (/srv/dorkos/dist/server/index.js:812:14)';
+    const sent = {
+      events: [
+        buildExceptionEvent({
+          error,
+          release: 'dorkos@9.9.9',
+          environment: 'production',
+          surface: 'server',
+          os: 'linux-x64',
+          cwd: '/srv/dorkos',
+          distinctId: 'e4c1a8f2-2b7d-4c3e-9a1f-5d6b7c8e9f01',
+          dorkosVersion: '9.9.9',
+        }),
+      ],
+    };
+
+    expect(keyPaths(ERROR_REPORT_PAYLOAD_EXAMPLE)).toEqual(keyPaths(sent));
+    for (const event of ERROR_REPORT_PAYLOAD_EXAMPLE.events) {
+      expect(ExceptionEventSchema.safeParse(event).success).toBe(true);
+    }
+  });
+
+  it('the AI run summary example has exactly the fields a finished turn sends', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+    registerAiMetadataReporter({
+      enabled: true,
+      isConsentLive: () => true,
+      dorkHome,
+      dorkosVersion: '9.9.9',
+      deliver: createTelemetryDispatch({
+        readEnv: () => ({}),
+        readConsent: () => true,
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      }),
+    });
+
+    reportAiTurn({
+      runtime: 'codex',
+      model: 'gpt-5',
+      inputTokens: 10,
+      outputTokens: 2,
+      latencyMs: 900,
+      costUsd: 0.01,
+    });
+    await flushAiMetadata();
+    await shutdownAiMetadataReporter();
+
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    const [, init] = fetchImpl.mock.calls[0] as [string, RequestInit];
+    const sent: unknown = JSON.parse(init.body as string);
+    expect(keyPaths(AI_METADATA_PAYLOAD_EXAMPLE)).toEqual(keyPaths(sent));
+    for (const event of AI_METADATA_PAYLOAD_EXAMPLE.events) {
+      expect(AiGenerationEventSchema.safeParse(event).success).toBe(true);
+    }
   });
 });

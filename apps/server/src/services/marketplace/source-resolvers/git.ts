@@ -16,6 +16,7 @@
 import path from 'node:path';
 import { sourceKeyOf, type GitSourceDescriptor } from '@dorkos/marketplace';
 import type { FetchedPackage, FetchPackageOptions, FetcherDeps } from '../package-fetcher.js';
+import { assertPackageInTree } from '../lib/package-paths.js';
 
 /**
  * Fetch a git source's tree through the cache and return the package's
@@ -41,5 +42,8 @@ export async function gitResolver(
     subpath: key.subpath,
     force: opts.force,
   });
-  return key.subpath === '' ? fetched : { ...fetched, path: path.join(fetched.path, key.subpath) };
+  if (key.subpath === '') return fetched;
+  const packagePath = path.join(fetched.path, key.subpath);
+  await assertPackageInTree(fetched.path, packagePath);
+  return { ...fetched, path: packagePath };
 }

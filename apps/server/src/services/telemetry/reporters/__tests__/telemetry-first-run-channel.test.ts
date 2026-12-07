@@ -4,10 +4,7 @@
  * that nothing sends until a later boot, and never without a person seeing it.
  */
 import { describe, it, expect, vi } from 'vitest';
-import {
-  resolveTier1ChannelConsent,
-  type ChannelDefaultFacts,
-} from '@dorkos/shared/telemetry-consent';
+import { resolveTier1ChannelConsent } from '@dorkos/shared/telemetry-consent';
 import {
   decideTier1Boot,
   formatChannelTelemetryNotice,
@@ -17,12 +14,6 @@ import {
 } from '../telemetry-first-run.js';
 
 const VERSION = '0.146.0';
-const FACTS: ChannelDefaultFacts = {
-  installKind: 'npm',
-  stamps: ['npm'],
-  serverNeedsChoice: false,
-  active: true,
-};
 const TTY: Tier1BootChannel = {
   channelDefault: 'inform',
   noticeReachesPerson: true,
@@ -36,9 +27,10 @@ type Snapshot = {
 };
 
 /** One boot: decide, report whether usage may send, then apply the writes. */
-function boot(snapshot: Snapshot, channel: Tier1BootChannel, facts = FACTS) {
+function boot(snapshot: Snapshot, channel: Tier1BootChannel) {
   const decision = decideTier1Boot(snapshot, VERSION, channel);
-  const sends = resolveTier1ChannelConsent(snapshot, 'usage', {}, facts) && decision.sendGate;
+  const sends =
+    resolveTier1ChannelConsent(snapshot, 'usage', {}, channel.channelDefault) && decision.sendGate;
   const next: Snapshot = {
     ...snapshot,
     ...(decision.lastPromptedVersionToWrite !== null && {
@@ -109,11 +101,10 @@ describe('decideTier1Boot with the per-build default', () => {
       noticeReachesPerson: true,
       killSwitch: false,
     };
-    const gatedFacts = { ...FACTS, serverNeedsChoice: true };
-    const first = boot(FRESH, gated, gatedFacts);
+    const first = boot(FRESH, gated);
     expect(first.decision.notice).toBe('channel-choice');
     expect(first.decision.channelNoticeToWrite).toMatchObject({ informed: false });
-    expect(boot(first.next, gated, gatedFacts).sends).toBe(false);
+    expect(boot(first.next, gated).sends).toBe(false);
   });
 
   it('with a kill switch on, prints today’s notice and records nothing', () => {

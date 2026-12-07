@@ -43,6 +43,16 @@ import { startInstallFunnel } from '../../services/telemetry/reporters/install-f
 import { startUsageChannel } from '../../services/telemetry/reporters/usage-channel.js';
 import { registerServerErrorReporting } from '../../services/telemetry/reporters/error-reporter.js';
 import { registerAiMetadataReporter } from '../../services/telemetry/reporters/ai-metadata-reporter.js';
+import {
+  checkTelemetrySinkAtBoot,
+  deliverTelemetry,
+  setTelemetryConsentReader,
+  setTelemetryDestinationSource,
+  telemetryConsentReader,
+} from '../../services/telemetry/sink/telemetry-dispatch.js';
+import { isHub } from './capability-wiring/telemetry-destination-deps.js';
+import { TelemetryDestinationStore } from '../../services/telemetry/sink/destination-store.js';
+import { credentialStore } from '../../services/core/credential-provider.js';
 import type { CoreExtensionInfo } from '../../services/extensions/extension-enable-resolution.js';
 import { ensureCoreExtensions } from '../../services/core-extensions/ensure-core-extensions.js';
 import { warnRedundantEnabledEntries } from '../../services/core-extensions/warn-redundant-enabled.js';
@@ -124,7 +134,7 @@ export async function startTelemetryExtensionsAndRuntimes(
   // Env kill switches (DOR-312) fold into every channel's consent: DO_NOT_TRACK
   // or DORKOS_TELEMETRY_DISABLED force all outbound telemetry off regardless of
   // config (precedence: env > config). `DORKOS_TELEMETRY_DEBUG` makes the
-  // payload senders print to stderr instead of sending. Parsing lives in the
+  // telemetry dispatcher print to stderr instead of sending. Parsing lives in the
   // shared helper so the CLI and server agree. Read from the parsed `env` (the
   // sole place process.env is touched on the server).
   const telemetryEnv = {
@@ -150,8 +160,9 @@ export async function startTelemetryExtensionsAndRuntimes(
   // or card recorded on THIS boot stands in for an answer from the next boot.
   const telemetryConfig = configManager.get('telemetry');
   const channelFacts = channelDefaultFacts();
+  const channelDefault = resolveChannelDefault(channelFacts);
   const tier1Boot = decideTier1Boot(telemetryConfig, SERVER_VERSION, {
-    channelDefault: resolveChannelDefault(channelFacts),
+    channelDefault,
     noticeReachesPerson: noticeReachesPerson(
       channelFacts.installKind,
       process.stdout.isTTY === true
@@ -160,12 +171,13 @@ export async function startTelemetryExtensionsAndRuntimes(
   });
   const tier1SendGate = tier1Boot.sendGate;
 
-  // Register the dorkos.ai marketplace install reporter. No-op unless
+  // Register the marketplace install reporter. No-op unless
   // `config.telemetry.install` is on (default false), no env kill switch is set,
-  // AND the Tier 1 notice gate is open. The reporter forwards `InstallEvent`s
-  // emitted by the marketplace install pipeline to
-  // https://dorkos.ai/api/telemetry/install with a stable per-machine install ID
-  // stored in dorkHome. Privacy contract: https://dorkos.ai/marketplace/privacy
+  // AND the Tier 1 notice gate is open. The reporter hands `InstallEvent`s
+  // emitted by the marketplace install pipeline, with a stable per-machine
+  // install ID stored in dorkHome, to the telemetry dispatcher, which sends them
+  // where DORKOS_TELEMETRY_SINK says (dorkos.ai by default; DOR-5000).
+  // Privacy contract: https://dorkos.ai/marketplace/privacy
   // `installOn` re-reads the setting before each send, so turning install
   // telemetry off mid-run stops it at once (DOR-4406). It reads the per-build
   // default too; read here, before the notice below records anything, it is
@@ -175,7 +187,7 @@ export async function startTelemetryExtensionsAndRuntimes(
       configManager.get('telemetry'),
       'install',
       telemetryEnv,
-      channelFacts
+      channelDefault
     );
   const installConsent = installOn() && tier1SendGate;
   registerDorkosCommunityTelemetry({
@@ -184,6 +196,7 @@ export async function startTelemetryExtensionsAndRuntimes(
     dorkHome,
     dorkosVersion: SERVER_VERSION,
     debug: telemetryDebug,
+    deliver: deliverTelemetry,
   });
   if (installConsent) {
     logger.info('[Telemetry] Marketplace install reporter registered (Tier 1, anonymous)');
@@ -198,10 +211,10 @@ export async function startTelemetryExtensionsAndRuntimes(
       configManager.get('telemetry'),
       'heartbeat',
       telemetryEnv,
-      channelFacts
+      channelDefault
     );
   const heartbeatConsent =
-    resolveTier1ChannelConsent(telemetryConfig, 'heartbeat', telemetryEnv, channelFacts) &&
+    resolveTier1ChannelConsent(telemetryConfig, 'heartbeat', telemetryEnv, channelDefault) &&
     tier1SendGate;
 
   // First-run notice: print the plain-language disclosure and record
@@ -236,8 +249,8 @@ export async function startTelemetryExtensionsAndRuntimes(
   // heartbeat senders use, never re-read after the notice writes
   // `lastPromptedVersion`, so a never-prompted install sends nothing this boot.
   // No-op (no timer, no network) unless all three hold, until the person's own
-  // answer turns usage on (see `startUsageChannel` below). Curated events flow
-  // through the owned ingest at https://dorkos.ai/api/telemetry/events.
+  // answer turns usage on (see `startUsageChannel` below). Curated events go
+  // through the telemetry dispatcher (dorkos.ai by default; DOR-5000).
   // `?? false`, matching the install and heartbeat gates above and below. A
   // config block that is present but missing this key is not a person saying
   // yes to it, and absence is never read as consent.
@@ -250,9 +263,14 @@ export async function startTelemetryExtensionsAndRuntimes(
   const usageOn = () =>
     resolveTier1ChannelConsent(configManager.get('telemetry'), 'usage', telemetryEnv);
   const usageLive = () =>
-    resolveTier1ChannelConsent(configManager.get('telemetry'), 'usage', telemetryEnv, channelFacts);
+    resolveTier1ChannelConsent(
+      configManager.get('telemetry'),
+      'usage',
+      telemetryEnv,
+      channelDefault
+    );
   const usageConsent =
-    resolveTier1ChannelConsent(telemetryConfig, 'usage', telemetryEnv, channelFacts) &&
+    resolveTier1ChannelConsent(telemetryConfig, 'usage', telemetryEnv, channelDefault) &&
     tier1SendGate;
   // Usage events stay anonymous in PostHog (`$process_person_profile: false`)
   // unless this computer is linked to an account AND the person opted into
@@ -263,7 +281,7 @@ export async function startTelemetryExtensionsAndRuntimes(
       linkAnalyticsToAccount: resolveAccountLinkConsent(
         configManager.get('telemetry'),
         telemetryEnv,
-        channelFacts
+        channelDefault
       ),
       env: telemetryEnv,
       getLinkManager: getCloudLinkManager,
@@ -280,7 +298,6 @@ export async function startTelemetryExtensionsAndRuntimes(
         enabled: true,
         isConsentLive: usageLive,
         isAnalyticsLinkedToAccount: analyticsLinkedToAccount,
-        debug: telemetryDebug,
         dorkHome,
         dorkosVersion: SERVER_VERSION,
       });
@@ -294,10 +311,10 @@ export async function startTelemetryExtensionsAndRuntimes(
   // Opt-in error reporting (DOR-293, consolidated in DOR-318). A SEPARATE
   // explicit opt-in (Tier 2) from the anonymous-data channels: fires only when
   // `telemetry.errorReporting` is true AND no kill switch is set. Crash reports
-  // map to a PostHog `$exception` event and POST to the OWNED ingest
-  // (https://dorkos.ai/api/telemetry/events) — no third-party egress, no
-  // `SENTRY_DSN`. Off → the process handlers below (and `POST /api/errors`) send
-  // nothing. Scrubbing + message omission live in the shared error-report core.
+  // map to a PostHog `$exception` event and go through the telemetry dispatcher
+  // (dorkos.ai by default) — no `SENTRY_DSN`. Off → the process handlers below
+  // (and `POST /api/errors`) send nothing. Scrubbing + message omission live in
+  // the shared error-report core.
   // Re-read before each report, so turning it off mid-run stops it at once (DOR-4406).
   const errorReportingOn = () =>
     resolveTelemetryConsent(configManager.get('telemetry')?.errorReporting ?? false, telemetryEnv);
@@ -308,7 +325,6 @@ export async function startTelemetryExtensionsAndRuntimes(
     environment: env.NODE_ENV,
     cwd: process.cwd(),
     dorkHome,
-    debug: telemetryDebug,
   });
 
   // Opt-in AI-run metadata bridge (DOR-319, ADR 260713-143958 Phase 7). A
@@ -317,7 +333,7 @@ export async function startTelemetryExtensionsAndRuntimes(
   // notice gate does NOT apply — turning it on IS the explicit consent. When on,
   // this installs the observability bridge so the runtime-wrap seam (registered
   // BELOW — hence this must run first) emits one `$ai_generation` metadata event
-  // per completed turn to the owned ingest. Off → the bridge stays uninstalled
+  // per completed turn to the telemetry dispatcher. Off → the bridge stays uninstalled
   // and no turn is ever harvested for it. Metadata only: model, tokens, timing,
   // cost — never prompts, code, paths, or content.
   // Re-read on every report and flush, so turning it off mid-run stops it at once (DOR-4406).
@@ -326,10 +342,34 @@ export async function startTelemetryExtensionsAndRuntimes(
   registerAiMetadataReporter({
     enabled: aiMetadataOn(),
     isConsentLive: aiMetadataOn,
-    debug: telemetryDebug,
     dorkHome,
     dorkosVersion: SERVER_VERSION,
   });
+
+  // The telemetry dispatcher asks each payload's own channel, live, right before
+  // anything leaves (DOR-5000): a second lock behind each sender's own check.
+  // Until this runs, the dispatcher sends nothing.
+  setTelemetryConsentReader(
+    telemetryConsentReader({ heartbeatOn, installOn, usageLive, errorReportingOn, aiMetadataOn })
+  );
+  // Say a sink setting that sends nowhere, or unencrypted, in the log now, not
+  // only after the first consented event.
+  checkTelemetrySinkAtBoot();
+  // The owner's own destinations, and whether dorkos.ai stays one, read before
+  // every send from here on (DOR-5000). The capability step serves its doors.
+  // It writes `telemetry.destinations` alone, and only for the destination doors.
+  const telemetryDestinations = new TelemetryDestinationStore({
+    read: () => configManager.get('telemetry').destinations,
+    write: (destinations) => {
+      const before = configManager.get('telemetry');
+      configManager.set('telemetry', { ...before, destinations });
+      logConfigWrite('where usage data goes', 'telemetry', before, configManager.get('telemetry'));
+    },
+    secrets: credentialStore,
+    hub: isHub,
+    warn: (message) => logger.warn(`[Telemetry] ${message}`),
+  });
+  setTelemetryDestinationSource(() => telemetryDestinations.configured());
 
   // Stage the bundled core extensions on disk before the discovery pipeline
   // runs, and capture their tier metadata (default-on/off, disableability) to
@@ -394,7 +434,13 @@ export async function startTelemetryExtensionsAndRuntimes(
     .catch((err: unknown) =>
       logger.warn('[DorkOS] could not resume extension messages', { err: String(err) })
     );
-  return { resolvedBoundary, telemetryDebug, heartbeatConsent, heartbeatOn };
+  return {
+    resolvedBoundary,
+    telemetryDebug,
+    heartbeatConsent,
+    heartbeatOn,
+    telemetryDestinations,
+  };
 }
 
 /** What {@link startTelemetryExtensionsAndRuntimes} hands the steps after it. */

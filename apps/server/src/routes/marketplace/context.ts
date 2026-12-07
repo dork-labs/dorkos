@@ -15,7 +15,10 @@ import {
 } from '../../services/marketplace/consent/global-plugin-consent.js';
 import { packageContentHash } from '../../services/marketplace/lib/content-hash.js';
 import { disclosesAnything, type DisclosedEffects } from '@dorkos/shared/marketplace-schemas';
-import type { ConfirmationRequest } from '../../services/marketplace-mcp/confirmation-provider.js';
+import {
+  WITHDRAW_PENDING_HINT,
+  type ConfirmationRequest,
+} from '../../services/marketplace-mcp/confirmation-provider.js';
 import { computeTargetDir } from '../../services/marketplace/flows/install-agent.js';
 import type {
   ApprovableUpdate,
@@ -333,7 +336,11 @@ export function createRouteContext(deps: MarketplaceRouteDeps) {
           source: request.source ?? request.marketplace,
         }),
       },
-      ...(identity && { requestedBy: identity.displayName || identity.agentPath }),
+      ...(identity && {
+        requestedBy: identity.displayName || identity.agentPath,
+        // So the agent that raised the card can take it back (DOR-4965).
+        requestedByPath: identity.agentPath,
+      }),
     };
     const answer = token
       ? await confirmationProvider.resolveToken(token, confirmation)
@@ -344,6 +351,7 @@ export function createRouteContext(deps: MarketplaceRouteDeps) {
           {
             status: 'requires_confirmation',
             confirmationToken: answer.token,
+            approvalId: answer.approvalId,
             preview: staged.preview,
             message:
               `${answer.reason ? `${answer.reason} ` : ''}A person must approve this install in ` +
@@ -351,7 +359,8 @@ export function createRouteContext(deps: MarketplaceRouteDeps) {
               (agentPackage
                 ? 'it adds an agent whose sessions run what the package brings. '
                 : 'it runs things on its own in every session, or replaces a package that does. ') +
-              'Send the same request again with this confirmationToken once they have.',
+              'Send the same request again with this confirmationToken once they have. ' +
+              WITHDRAW_PENDING_HINT,
           },
           202
         ),
@@ -377,18 +386,21 @@ export function createRouteContext(deps: MarketplaceRouteDeps) {
    * asked with: the same confirmation `marketplace_update` raises, over the
    * same provider, so a card and its binding mean one thing on both surfaces.
    *
+   * @param updates - The reinstalls the person is asked about.
+   * @param token - The token a retry presents, when it has one.
+   * @param requester - The asking agent's card label and verified home, when known.
    * @returns `undefined` when the person approved, else the refusal.
    */
   const askAboutUpdates = async (
     updates: ApprovableUpdate[],
     token: string | undefined,
-    requestedBy: string | undefined
+    requester: { requestedBy: string; requestedByPath: string } | undefined
   ): Promise<UpdateRefusal | undefined> => {
     const request: ConfirmationRequest = {
       packageName: [...new Set(updates.map((u) => u.packageName))].join(', '),
       operation: 'update',
       updates,
-      ...(requestedBy ? { requestedBy } : {}),
+      ...requester,
     };
     const confirmation = token
       ? await confirmationProvider.resolveToken(token, request)
@@ -400,6 +412,7 @@ export function createRouteContext(deps: MarketplaceRouteDeps) {
     return {
       kind: 'pending',
       token: confirmation.token,
+      approvalId: confirmation.approvalId,
       updates,
       ...(confirmation.reason ? { reason: confirmation.reason } : {}),
     };

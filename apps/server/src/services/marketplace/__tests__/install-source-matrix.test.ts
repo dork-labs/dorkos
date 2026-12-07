@@ -14,6 +14,7 @@
  * @vitest-environment node
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { initBoundary } from '../../../lib/boundary.js';
 import type { PluginSource } from '@dorkos/marketplace';
 import type { Logger } from '@dorkos/shared/logger';
 import { PackageFetcher } from '../package-fetcher.js';
@@ -81,7 +82,9 @@ describe('install source matrix — fetchPackage dispatch', () => {
   let logger: Logger;
   let fetcher: PackageFetcher;
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    // A relative-path package is read only inside the boundary (DOR-2138).
+    await initBoundary('/tmp');
     cache = createFakeCache();
     git = createFakeGit();
     logger = createFakeLogger();
@@ -98,7 +101,7 @@ describe('install source matrix — fetchPackage dispatch', () => {
 
     expect(result.commitSha).toBe('relative-path');
     expect(result.fromCache).toBe(true);
-    expect(result.path).toBe('/tmp/mp/code-reviewer');
+    expect(result.path).toMatch(/\/tmp\/mp\/code-reviewer$/); // its real path
     expect(git.lookup).not.toHaveBeenCalled();
     expect(git.fetch).not.toHaveBeenCalled();
   });

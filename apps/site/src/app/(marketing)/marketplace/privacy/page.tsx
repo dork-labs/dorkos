@@ -105,7 +105,10 @@ export default function MarketplacePrivacyPage() {
               package name. What you typed is never sent, and the marketplace is sent only if it is
               one you added.
             </li>
-            <li>The package type (agent, plugin, skill-pack, adapter, shape).</li>
+            <li>
+              The package type (agent, plugin, skill-pack, adapter, shape), or unknown when the
+              install failed before DorkOS could tell.
+            </li>
             <li>
               The kind of source the package came from (GitHub, a URL, a git subfolder, npm, a
               folder in the marketplace, or a folder on your computer), never the address or path.

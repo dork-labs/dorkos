@@ -460,13 +460,6 @@
     "class": "consent"
   },
   {
-    "file": "apps/server/src/services/marketplace/telemetry/telemetry-reporter.ts",
-    "destination": "dorkos.ai install events",
-    "class": "consent",
-    "gatedBy": ["apps/server/src/startup/steps/telemetry-extensions-runtimes.ts"],
-    "telemetryIngest": ["/api/telemetry/install"]
-  },
-  {
     "file": "apps/server/src/services/marketplace/telemetry/updated-at.ts",
     "destination": "dorkos.ai package update times",
     "class": "consent"
@@ -675,20 +668,6 @@
     "offSwitch": "Leave OTEL_EXPORTER_OTLP_ENDPOINT unset, or OTEL_SDK_DISABLED=true"
   },
   {
-    "file": "apps/server/src/services/telemetry/reporters/ai-metadata-reporter.ts",
-    "destination": "dorkos.ai telemetry events",
-    "class": "consent",
-    "gatedBy": ["apps/server/src/startup/steps/telemetry-extensions-runtimes.ts"],
-    "telemetryIngest": ["/api/telemetry/events"]
-  },
-  {
-    "file": "apps/server/src/services/telemetry/reporters/error-reporter.ts",
-    "destination": "dorkos.ai telemetry events",
-    "class": "consent",
-    "gatedBy": ["apps/server/src/startup/steps/telemetry-extensions-runtimes.ts"],
-    "telemetryIngest": ["/api/telemetry/events"]
-  },
-  {
     "file": "apps/server/src/services/telemetry/reporters/feedback-reporter.ts",
     "destination": "dorkos.ai feedback",
     "class": "feature",
@@ -697,18 +676,36 @@
     "telemetryIngest": ["/api/telemetry/events"]
   },
   {
-    "file": "apps/server/src/services/telemetry/reporters/heartbeat-reporter.ts",
-    "destination": "dorkos.ai telemetry heartbeat",
-    "class": "consent",
-    "gatedBy": ["apps/server/src/startup/steps/telemetry-extensions-runtimes.ts"],
-    "telemetryIngest": ["/api/telemetry/heartbeat"]
+    "file": "apps/server/src/services/telemetry/sink/destination-test.ts",
+    "destination": "A telemetry destination the owner added",
+    "class": "feature",
+    "reason": "Sends one empty test event to a destination the owner added, only when they press Test.",
+    "offSwitch": "Do not press Test; DO_NOT_TRACK or DORKOS_TELEMETRY_DISABLED refuses it"
   },
   {
-    "file": "apps/server/src/services/telemetry/reporters/usage-reporter.ts",
-    "destination": "dorkos.ai telemetry events",
+    "file": "apps/server/src/services/telemetry/sink/formats/dorkos.ts",
+    "destination": "dorkos.ai telemetry (heartbeat, install and events ingests)",
     "class": "consent",
-    "gatedBy": ["apps/server/src/startup/steps/telemetry-extensions-runtimes.ts"],
-    "telemetryIngest": ["/api/telemetry/events"]
+    "gatedBy": ["apps/server/src/services/telemetry/sink/telemetry-dispatch.ts"],
+    "telemetryIngest": [
+      "/api/telemetry/events",
+      "/api/telemetry/heartbeat",
+      "/api/telemetry/install"
+    ]
+  },
+  {
+    "file": "apps/server/src/services/telemetry/sink/telemetry-dispatch.ts",
+    "destination": "dorkos.ai telemetry, the operator's own PostHog (DORKOS_TELEMETRY_SINK), or destinations the owner added",
+    "class": "consent",
+    "gatedBy": [
+      "apps/server/src/services/telemetry/sink/telemetry-dispatch.ts",
+      "apps/server/src/startup/steps/telemetry-extensions-runtimes.ts"
+    ],
+    "telemetryIngest": [
+      "/api/telemetry/events",
+      "/api/telemetry/heartbeat",
+      "/api/telemetry/install"
+    ]
   },
   {
     "file": "apps/server/src/services/workbench-serve/devtools-shim.ts",
@@ -744,12 +741,6 @@
     "class": "feature",
     "reason": "Lists connector tools from the listener this server runs.",
     "offSwitch": "Never leaves the computer"
-  },
-  {
-    "file": "apps/server/src/startup/steps/telemetry-extensions-runtimes.ts",
-    "destination": "dorkos.ai telemetry (starts the install, usage, crash and AI run reporters)",
-    "class": "consent",
-    "telemetryIngest": ["/api/telemetry/events", "/api/telemetry/install"]
   },
   {
     "file": "packages/api-client/src/client.ts",
@@ -957,10 +948,7 @@
     "file": "packages/shared/src/error-report.ts",
     "destination": "dorkos.ai telemetry events",
     "class": "consent",
-    "gatedBy": [
-      "apps/server/src/startup/steps/telemetry-extensions-runtimes.ts",
-      "packages/cli/src/lib/error-reporter.ts"
-    ],
+    "gatedBy": ["packages/cli/src/lib/error-reporter.ts"],
     "telemetryIngest": ["/api/telemetry/events"]
   }
 ]

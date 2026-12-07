@@ -66,6 +66,7 @@ jobs:
             scripts/queue-repeat-guard.sh
             ci/required-checks.json
             ci/security/allowed_signers
+            ci/security/signoff.sh
           sparse-checkout-cone-mode: false
 
       - name: Check the sign-off gates at the head

@@ -80,6 +80,8 @@ import type { WireSessionServicesResult } from './session-services.js';
 import type { WireMcpTasksAndSkillsResult } from './mcp-tasks-skills.js';
 import type { ServerRefs } from '../server-refs.js';
 import { globalMcpPersonDepsFor } from '../../services/mesh/global-mcp/global-mcp-person-capabilities.js';
+import { telemetryDestinationDepsFor } from './capability-wiring/telemetry-destination-deps.js';
+import type { StartTelemetryExtensionsAndRuntimesResult } from './telemetry-extensions-runtimes.js';
 import { wirePrograms } from '../programs.js';
 import {
   connectionOwnerDepsFor,
@@ -125,6 +127,7 @@ export interface ComposeCapabilitiesInput extends ConnectionOwnerServices {
   workQueue: WireSessionServicesResult['workQueue'];
   workClaims: WireSessionServicesResult['workClaims'];
   programClaims: WireSessionServicesResult['programClaims'];
+  telemetryDestinations: StartTelemetryExtensionsAndRuntimesResult['telemetryDestinations'];
   activityService: WireCoreStoresResult['activityService'];
   roomStore: WireRoomsResult['roomStore'];
   approvalService: WireConnectorEventsAndApprovalsResult['approvalService'];
@@ -171,6 +174,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
     workQueue,
     workClaims,
     programClaims,
+    telemetryDestinations,
     activityService,
     roomStore,
     approvalService,
@@ -266,6 +270,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       ...(mcpDeps && { mcpDeps }),
       // The MCP servers a person adds for every agent, on their REST paths (DOR-4978).
       ...globalMcpPersonDepsFor(deps, () => refs.meshCore),
+      // Where usage data goes, on `/api/telemetry-destinations` (DOR-5000).
+      ...telemetryDestinationDepsFor(telemetryDestinations),
       // The owner's programs (DOR-5313); building them sweeps and says the carried-over notice.
       // A revoke ends the program's claims at once (DOR-5463). The same hook, through the real
       // `program.revoke` and `wirePrograms`: `conversations/claims/__tests__/program-claim-doors.test.ts`.

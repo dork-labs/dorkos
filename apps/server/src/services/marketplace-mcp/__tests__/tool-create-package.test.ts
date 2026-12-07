@@ -4,11 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Logger } from '@dorkos/shared/logger';
 
-import {
-  ensurePersonalMarketplace,
-  personalMarketplaceRoot,
-  PERSONAL_MARKETPLACE_NAME,
-} from '../personal-marketplace.js';
+import { ensurePersonalMarketplace, PERSONAL_MARKETPLACE_NAME } from '../personal-marketplace.js';
+import { personalMarketplaceRoot } from '../../../lib/dork-home.js';
 import { TokenConfirmationProvider } from '../confirmation-provider.js';
 import type { ConfirmationProvider, ConfirmationResult } from '../confirmation-provider.js';
 import { createTestDb } from '@dorkos/test-utils/db';

@@ -48,6 +48,43 @@
 # nothing beyond the one paginated list query except, per such pull request,
 # its comments.
 #
+# Third, the sweep queues a pull request GitHub left out of the queue (DOR-5633).
+# Sometimes GitHub never enqueues a pull request whose auto-merge is on and
+# whose required checks are all green, and nothing re-triggers it: #4968 sat 9
+# hours on 2026-12-02 (merge state BLOCKED, every required check green), and
+# #5237 #5238 #5241 #5242 #5251 #5254 #5258 were green from 2026-12-05 ~06:35Z
+# and were queued only when a person turned auto-merge off and on on 12-07.
+# For each open pull request into main, auto-merge on and not in the queue:
+#   - a draft, from a fork, or held                  -> nothing
+#   - auto-merge on for less than STUCK_MINUTES      -> nothing; GitHub may
+#     still queue it
+#   - not MERGEABLE, or merge state not CLEAN, BLOCKED, HAS_HOOKS or UNSTABLE
+#                                                    -> nothing
+#   - auto-merge turned off or a queue removal since auto-merge was turned on,
+#     by anyone but the merge-tail app (agents act as people; an unreadable
+#     actor counts as a person)                      -> nothing
+#   - a required check (ci/required-checks.json, plus any check GitHub marks
+#     required for this pull request) failing, pending or missing on the head,
+#     or green only on an older run of a workflow whose newest run on the head
+#     has no result yet (#4054)                      -> nothing; a later sweep
+#     looks again. A failing check that is not required does not count.
+#   - the last required check finished less than STUCK_SETTLE_MINUTES ago
+#                                                    -> nothing; GitHub usually
+#     queues it by itself within a minute
+#   - this head already has the enqueue note         -> nothing: one try a head
+#   - otherwise                                      -> enqueuePullRequest,
+#     pinned to the head it judged (never a jump), then one note on the pull
+#     request carrying the per-head marker `<!-- queue-reentry enqueue
+#     head=<sha> -->`, whether the call worked or not
+# Before each try it logs who turned auto-merge on, when, and the head (also to
+# the job summary). At most STUCK_MAX_PER_SWEEP tries a sweep, oldest auto-merge
+# first; the rest are logged as "deferred: #a #b" for the next sweep. A refused
+# call prints exactly this line, for the digest and alarm to grep:
+#   ::warning title=queue-reentry::stuck-green enqueue failed #<n> head=<sha>
+# followed by GitHub's error on the next line. A refused call on a pull request
+# GitHub has queued meanwhile is not a refusal: no warning and no note. It reads one light query per
+# pull request the list read cannot rule out, plus its comments before a try.
+#
 # Anything that cannot be read means "do nothing". `sweep` never fails: every
 # problem is a `::warning::`, so nobody has a red run to chase.
 #
@@ -59,9 +96,15 @@
 #       <pr.json> is one node of LIST_QUERY below. Prints COMMENT when it waits
 #       on auto-merge but conflicts with main, else SKIP <reason>. Exit 2 when
 #       it is not JSON.
-#   scripts/queue-reentry.sh comment <head-sha> [ejected|conflicting]
+#   scripts/queue-reentry.sh stuck-verdict <pr.json> [<comments.txt>]
+#       <pr.json> is the pullRequest object from STUCK_QUERY below; <comments.txt>
+#       the bodies of its comments, when read. Prints ENQUEUE when GitHub left
+#       it out of the queue with every required check green, else SKIP
+#       <reason>. Exit 2 when it is not JSON.
+#   scripts/queue-reentry.sh comment <head-sha> [ejected|conflicting|enqueued|enqueue-failed]
 #       prints the note left on a conflicting pull request the queue took out
-#       (ejected, the default) or one that waits on auto-merge (conflicting)
+#       (ejected, the default), one that waits on auto-merge (conflicting), or
+#       one the sweep queued (enqueued) or tried to (enqueue-failed)
 #   scripts/queue-reentry.sh sweep [--dry-run]
 #       reads every open pull request, decides and acts (prints, never writes,
 #       with --dry-run)
@@ -73,7 +116,10 @@
 # REPEAT_GUARD (default scripts/queue-repeat-guard.sh beside this script),
 # REENTRY_ACTOR (the GitHub App login whose auto-merge turns count as
 # re-entries; default dorkos-merge-tail), REENTRY_RETRY_DELAY (seconds between
-# reads while GitHub is still computing mergeability; default 5).
+# reads while GitHub is still computing mergeability; default 5),
+# STUCK_MINUTES (default 30), STUCK_SETTLE_MINUTES (default 10),
+# STUCK_MAX_PER_SWEEP (default 5): whole numbers, else the default and a
+# warning; QUEUE_REENTRY_NOW (epoch seconds, for fixtures; default the clock).
 #
 # Fixtures: scripts/test-queue-reentry.sh.
 
@@ -93,9 +139,27 @@ actor=${actor%\[bot\]}
 # ejected for different reasons.
 MAX_REENTRIES=2
 MARKER_PREFIX='<!-- queue-reentry head='
+# Its own marker, so a head the sweep queued can still get the merge-main note
+# if it later conflicts.
+ENQUEUE_MARKER_PREFIX='<!-- queue-reentry enqueue head='
+
+# Whole-number settings; anything else falls back to the default, and the
+# sweep says so.
+bad_env=
+int_env() { # name, default
+  local v=${!1:-$2}
+  if [[ "$v" =~ ^[0-9]+$ ]]; then echo "$((10#$v))"; else echo "$2"; fi
+}
+for _v in STUCK_MINUTES STUCK_SETTLE_MINUTES STUCK_MAX_PER_SWEEP QUEUE_REENTRY_NOW; do
+  [[ -z "${!_v:-}" || "${!_v}" =~ ^[0-9]+$ ]] || bad_env+=" $_v"
+done
+stuck_minutes=$(int_env STUCK_MINUTES 30)
+settle_minutes=$(int_env STUCK_SETTLE_MINUTES 10)
+max_enqueues=$(int_env STUCK_MAX_PER_SWEEP 5)
+now=$(int_env QUEUE_REENTRY_NOW "$(date +%s)")
 
 usage() {
-  echo "usage: $0 verdict <pr.json> | conflict-verdict <pr.json> | comment <head-sha> [ejected|conflicting] | sweep [--dry-run]" >&2
+  echo "usage: $0 verdict <pr.json> | conflict-verdict <pr.json> | stuck-verdict <pr.json> [<comments.txt>] | comment <head-sha> [ejected|conflicting|enqueued|enqueue-failed] | sweep [--dry-run]" >&2
   exit 2
 }
 
@@ -111,8 +175,8 @@ LIST_QUERY='query($owner:String!,$name:String!,$endCursor:String){
   repository(owner:$owner,name:$name){
     pullRequests(states:OPEN, first:50, after:$endCursor){
       pageInfo{ hasNextPage endCursor }
-      nodes{ number state isDraft isCrossRepository baseRefName mergeable headRefOid
-        autoMergeRequest{ enabledAt } mergeQueueEntry{ state }
+      nodes{ number state isDraft isCrossRepository baseRefName mergeable mergeStateStatus headRefOid
+        isInMergeQueue autoMergeRequest{ enabledAt } mergeQueueEntry{ state }
         labels(first:100){ nodes{ name } }
         events: timelineItems(last:30, itemTypes:['"$EVENT_TYPES"']){ '"$EVENT_FIELDS"' } } } } }'
 
@@ -133,10 +197,28 @@ DETAIL_QUERY='query($owner:String!,$name:String!,$number:Int!){
             checkRuns(first:50, filterBy:{conclusions:[FAILURE,TIMED_OUT,STARTUP_FAILURE]}){
               nodes{ name } } } } } } } }
       commits(last:1){ nodes{ commit{ oid
-        checkSuites(first:50){ nodes{ createdAt } }
+        checkSuites(first:50){ nodes{ createdAt workflowRun{ event workflow{ databaseId } } } }
         statusCheckRollup{ contexts(first:100){ totalCount nodes{ __typename
-          ... on CheckRun{ name status conclusion startedAt checkSuite{ workflowRun{ workflow{ databaseId } } } }
+          ... on CheckRun{ name status conclusion startedAt
+            checkSuite{ createdAt workflowRun{ event workflow{ databaseId } } } }
           ... on StatusContext{ context state createdAt } } } } } } } } } }'
+
+# What the stuck-green path reads for one pull request the list could not rule
+# out: the list's fields, who armed it, and the head's checks with GitHub's own
+# view of which are required. No removal history, so it stays cheap.
+STUCK_QUERY='query($owner:String!,$name:String!,$number:Int!){
+  repository(owner:$owner,name:$name){
+    pullRequest(number:$number){
+      id number state isDraft isCrossRepository baseRefName mergeable mergeStateStatus headRefOid
+      isInMergeQueue autoMergeRequest{ enabledAt enabledBy{ login } } mergeQueueEntry{ state }
+      labels(first:100){ nodes{ name } }
+      events: timelineItems(last:100, itemTypes:['"$EVENT_TYPES"']){ '"$EVENT_FIELDS"' }
+      commits(last:1){ nodes{ commit{ oid
+        checkSuites(last:100){ totalCount nodes{ createdAt workflowRun{ event workflow{ databaseId } } } }
+        statusCheckRollup{ contexts(first:100){ totalCount nodes{ __typename
+          ... on CheckRun{ name status conclusion startedAt completedAt isRequired(pullRequestNumber:$number)
+            checkSuite{ createdAt workflowRun{ event workflow{ databaseId } } } }
+          ... on StatusContext{ context state createdAt isRequired(pullRequestNumber:$number) } } } } } } } } } }'
 
 # The part of the rule the cheap list read can already answer, shared with the
 # verdict so the two cannot disagree: open, into main, not a draft, from a
@@ -190,7 +272,98 @@ HELD_DEF='
     | any($hold[]; . as $h | $l | index($h));
 '
 
-# A pull request waiting on auto-merge that conflicts with main gets no checks
+# How a required check stands on the head, shared by the ejection and the
+# stuck-green paths so they cannot disagree. Needs `include
+# "required-workflow-runs";` before it.
+CHECKS_DEF='
+  def head: (.commits.nodes[0].commit? // null);
+  # Per required name, the newest run (a run not started yet is newest). A
+  # workflow organization ruleset 28474099 can require counts by workflow id
+  # only: its ruleset copy when that ran on this head, else its own. A green
+  # check run whose workflow has a NEWER check suite on the same head for the
+  # same event is not green: GitHub reads the newest run, and when that is
+  # still going or ran no job of this name it reports the check expected
+  # (#4054, 2026-11-20). Gives {at, s: pass|pending|fail, done: when it
+  # finished}, or null when none.
+  def run_of($pr; $name):
+    [$pr | head.checkSuites.nodes[]? | select(type == "object")] as $suites
+    | [$pr | head.statusCheckRollup.contexts.nodes[]? | select(type == "object")]
+    | (if required_workflows[$name] | not then .
+       else map(select(.name? == $name)) | counted($name; .checkSuite.workflowRun.workflow.databaseId?) end)
+    | [.[]
+     | if .__typename == "StatusContext" then
+         select(.context == $name)
+         | {at: (.createdAt // ""), done: .createdAt,
+            s: ({"SUCCESS": "pass", "PENDING": "pending", "EXPECTED": "pending"}[.state // ""]
+                // "fail")}
+       else
+         select(.name == $name)
+         | (.checkSuite.workflowRun.workflow.databaseId? // null) as $wf
+         | (.checkSuite.workflowRun.event? // null) as $event
+         | (.checkSuite.createdAt? // null) as $made
+         | {at: (.startedAt // "9999"), done: .completedAt,
+            s: (if (.status // "") != "COMPLETED" then "pending"
+                elif ((.conclusion // "") | IN("SUCCESS", "NEUTRAL", "SKIPPED")) | not then "fail"
+                elif $wf != null and $made != null
+                     and any($suites[]; .workflowRun.workflow.databaseId? == $wf
+                                        and .workflowRun.event? == $event
+                                        and (.createdAt // "") > $made)
+                                                      then "pending"
+                else "pass" end)}
+       end]
+    | sort_by(.at) | last;
+  def state_of($pr; $name): (run_of($pr; $name).s // "missing");
+  def checks_readable:
+    (head.statusCheckRollup.contexts | type) == "object"
+    and ((head.statusCheckRollup.contexts.nodes | type) == "array")
+    and (head.statusCheckRollup.contexts.totalCount
+         <= (head.statusCheckRollup.contexts.nodes | length))
+    # When the read says how many check suites there are, it read them all.
+    and ((head.checkSuites.totalCount // 0) <= ([head.checkSuites.nodes[]?] | length));
+'
+
+# The stuck-green rule the list read can already answer, shared by the sweep's
+# list filter and stuck-verdict. Prints "eligible" or why not.
+STUCK_DEF=$HELD_DEF'
+  def bare: sub("\\[bot\\]$"; "");
+  def stuck_pre($hold; $now; $stuck; $app):
+    if (.state // "") != "OPEN"                       then "not-open"
+    elif (.isDraft | type) != "boolean"               then "draft-unknown"
+    elif .isDraft                                     then "draft"
+    elif (.baseRefName // "") != "main"               then "base-not-main"
+    elif (.isCrossRepository | type) != "boolean"     then "origin-unknown"
+    elif .isCrossRepository                           then "from-fork"
+    elif (has("autoMergeRequest") | not)              then "auto-merge-unknown"
+    elif .autoMergeRequest == null                    then "auto-merge-off"
+    elif (has("mergeQueueEntry") | not)
+         or ((.isInMergeQueue | type) != "boolean")   then "queue-entry-unknown"
+    elif .mergeQueueEntry != null or .isInMergeQueue  then "queued"
+    elif (.labels.nodes | type) != "array"            then "labels-unreadable"
+    elif held($hold)                                  then "held"
+    elif .mergeable == "CONFLICTING"                  then "conflicting"
+    elif .mergeable != "MERGEABLE"                    then "mergeability-unknown"
+    elif ((.mergeStateStatus // "")
+          | IN("CLEAN", "BLOCKED", "HAS_HOOKS", "UNSTABLE") | not)
+         then "merge-state-\(.mergeStateStatus // "unknown" | ascii_downcase)"
+    elif ((.headRefOid // "") | test("^[0-9a-f]{40}$") | not)
+                                                      then "head-unknown"
+    else (try (.autoMergeRequest.enabledAt | fromdateiso8601) catch null) as $t
+      | if $t == null                                 then "auto-merge-time-unknown"
+        elif ($now - $t) < ($stuck * 60)              then "auto-merge-recent"
+        elif (.events.nodes | type) != "array"        then "history-unknown"
+        # Turned off or taken out of the queue since it was armed, by anyone
+        # but the merge-tail app: theirs to decide. No actor reads as a person.
+        elif (.autoMergeRequest.enabledAt as $en
+              | any(.events.nodes[];
+                    (.__typename == "AutoMergeDisabledEvent"
+                     or .__typename == "RemovedFromMergeQueueEvent")
+                    and ((.createdAt // "9999") >= $en)
+                    and (((.actor.login // "") | bare) != $app)))
+                                                      then "changed-by-hand-since"
+        else "eligible" end
+    end;
+'
+
 # and no review. Read from one LIST_QUERY node; prints "conflicting" or why not.
 CONFLICT_DEF=$HELD_DEF'
   def conflict_check($hold):
@@ -224,6 +397,81 @@ conflict_verdict() {
   esac
 }
 
+# Sets `required` to the required check names, or prints the SKIP and fails.
+load_required() {
+  required=$(jq -c '[.contexts[]? | strings]' "$required_file" 2>/dev/null) || required=
+  if [[ -z "$required" || "$required" == "[]" ]]; then
+    echo "SKIP required-checks-unknown"
+    return 1
+  fi
+  # The module must load and name every id as a positive integer.
+  if ! jq -en -L "$rw_lib" 'include "required-workflow-runs"; required_workflows
+      | type == "object" and length > 0 and all(.[]; type == "object"
+        and ([.repo, .ruleset] | all(type == "number" and . > 0 and . == floor)))' >/dev/null 2>&1; then
+    echo "SKIP required-workflows-unknown"
+    return 1
+  fi
+}
+
+# stuck-verdict <pr.json> [<comments.txt>]: prints ENQUEUE | SKIP <reason>.
+stuck_verdict() {
+  local src=$1 comments=${2:-} pre required v head
+  if ! jq -e 'type == "object"' "$src" >/dev/null 2>&1; then
+    echo "SKIP unreadable-payload"
+    return 2
+  fi
+  pre=$(jq -r --argjson hold "$HOLD_LABELS" --argjson now "$now" --argjson stuck "$stuck_minutes" \
+          --arg app "$actor" "$STUCK_DEF"' stuck_pre($hold; $now; $stuck; $app)' "$src" 2>/dev/null) || pre=
+  if [[ "$pre" != eligible ]]; then
+    echo "SKIP ${pre:-unreadable-payload}"
+    return 0
+  fi
+  load_required || return 0
+
+  # Every required check green on the head: the names in ci/required-checks.json
+  # and any check GitHub marks required here, each read as the ejection path
+  # reads it. Then the last of them finished long enough ago that GitHub has
+  # had its chance to queue it.
+  v=$(jq -r -L "$rw_lib" --argjson req "$required" --argjson now "$now" \
+         --argjson settle "$settle_minutes" 'include "required-workflow-runs";'"$CHECKS_DEF"'
+    . as $pr
+    | if head == null or head.oid != .headRefOid           then "SKIP head-unknown"
+      elif checks_readable | not                           then "SKIP checks-unreadable"
+      else
+        ($req + [head.statusCheckRollup.contexts.nodes[]
+                 | select(type == "object" and .isRequired == true)
+                 | (.name // .context) | strings] | unique) as $names
+        | [$names[] | state_of($pr; .)] as $states
+        | if any($states[]; . == "fail")                   then "SKIP failing-checks"
+          elif any($states[]; . == "pending")              then "SKIP checks-pending"
+          elif any($states[]; . != "pass")                 then "SKIP checks-missing"
+          else [$names[] | run_of($pr; .).done] as $done
+            | if any($done[]; type != "string")            then "SKIP checks-time-unknown"
+              else (try ($done | map(fromdateiso8601) | max) catch null) as $last
+                | if $last == null                         then "SKIP checks-time-unknown"
+                  elif ($now - $last) < ($settle * 60)     then "SKIP checks-just-green"
+                  else "ENQUEUE" end
+              end
+          end
+      end' "$src" 2>/dev/null) || v=
+  if [[ -z "$v" ]]; then
+    echo "SKIP unreadable-payload"
+    return 0
+  fi
+  if [[ "$v" == ENQUEUE && -n "$comments" ]]; then
+    head=$(jq -r '.headRefOid' "$src")
+    if [[ ! -r "$comments" ]]; then
+      echo "SKIP comments-unreadable"
+      return 0
+    fi
+    if grep -qF -- "${ENQUEUE_MARKER_PREFIX}${head} -->" "$comments"; then
+      echo "SKIP already-nudged"
+      return 0
+    fi
+  fi
+  echo "$v"
+}
+
 # verdict <pr.json>: prints ENABLE | COMMENT | SKIP <reason>.
 verdict() {
   local src=$1 pre required guard_in guard_out
@@ -238,47 +486,14 @@ verdict() {
     return 0
   fi
 
-  required=$(jq -c '[.contexts[]? | strings]' "$required_file" 2>/dev/null) || required=
-  if [[ -z "$required" || "$required" == "[]" ]]; then
-    echo "SKIP required-checks-unknown"
-    return 0
-  fi
-
-  # The module must load and name every id as a positive integer.
-  if ! jq -en -L "$rw_lib" 'include "required-workflow-runs"; required_workflows
-      | type == "object" and length > 0 and all(.[]; type == "object"
-        and ([.repo, .ruleset] | all(type == "number" and . > 0 and . == floor)))' >/dev/null 2>&1; then
-    echo "SKIP required-workflows-unknown"
-    return 0
-  fi
+  load_required || return 0
 
   local v
   v=$(jq -r -L "$rw_lib" --argjson hold "$HOLD_LABELS" --argjson req "$required" \
          --arg actor "$actor" --argjson max "$MAX_REENTRIES" 'include "required-workflow-runs";'"$HELD_DEF"'
+'"$CHECKS_DEF"'
     def bare: sub("\\[bot\\]$"; "");
-    def head: (.commits.nodes[0].commit? // null);
     def since: ([head.checkSuites.nodes[]?.createdAt | strings] | min);
-    # Per required name, the newest run (a run not started yet is newest). A
-    # workflow organization ruleset 28474099 can require counts by workflow id
-    # only: its ruleset copy when that ran on this head, else its own.
-    def state_of($pr; $name):
-      [$pr | head.statusCheckRollup.contexts.nodes[]? | select(type == "object")]
-      | (if required_workflows[$name] | not then .
-         else map(select(.name? == $name)) | counted($name; .checkSuite.workflowRun.workflow.databaseId?) end)
-      | [.[]
-       | if .__typename == "StatusContext" then
-           select(.context == $name)
-           | {at: (.createdAt // ""),
-              s: ({"SUCCESS": "pass", "PENDING": "pending", "EXPECTED": "pending"}[.state // ""]
-                  // "fail")}
-         else
-           select(.name == $name)
-           | {at: (.startedAt // "9999"),
-              s: (if (.status // "") != "COMPLETED" then "pending"
-                  elif ((.conclusion // "") | IN("SUCCESS", "NEUTRAL", "SKIPPED")) then "pass"
-                  else "fail" end)}
-         end]
-      | sort_by(.at) | last | (.s // "missing");
 
     if (.labels.nodes | type) != "array"                    then "SKIP labels-unreadable"
     elif held($hold)                                        then "SKIP held"
@@ -336,6 +551,20 @@ verdict() {
 
 comment() {
   local head=$1 kind=${2:-ejected}
+  if [[ "$kind" == enqueued || "$kind" == enqueue-failed ]]; then
+    if [[ "$kind" == enqueued ]]; then
+      echo "**GitHub had not put this pull request in the merge queue, though auto-merge was on and every required check was green, so the queue-reentry sweep put it in.**"
+      echo
+      echo "Nothing to do. It was queued at head \`${head:0:10}\`; a new push takes it out as usual."
+    else
+      echo "**This pull request has auto-merge on and every required check green, but GitHub has not put it in the merge queue, and the queue-reentry sweep could not either.**"
+      echo
+      echo "Turn auto-merge off and on again (\`gh pr merge --disable-auto <n>\`, then \`gh pr merge --auto <n>\`) to queue it. The sweep tries once per head."
+    fi
+    echo
+    echo "${ENQUEUE_MARKER_PREFIX}${head} -->"
+    return 0
+  fi
   if [[ "$kind" == conflicting ]]; then
     echo "**This pull request no longer merges with \`main\`, so GitHub runs no checks or review on it.**"
     echo
@@ -385,6 +614,7 @@ sweep() {
   [[ "$delay" =~ ^[0-9]+$ ]] || delay=5
   work=$(mktemp -d)
   trap 'rm -rf "$work"' EXIT
+  [[ -z "$bad_env" ]] || warn "not whole numbers, so the defaults are used:$bad_env"
 
   if ! jq -e '[.contexts[]? | strings] | length > 0' "$required_file" >/dev/null 2>&1; then
     warn "could not read the required checks from $required_file; nothing swept"
@@ -409,7 +639,7 @@ sweep() {
   candidates=$(grep -c . "$work/candidates.txt")
   echo "Open pull requests: $open; last taken out by the queue with auto-merge off: $candidates"
 
-  local pr try v head enabled=0 commented=0
+  local pr try v head enabled=0 commented=0 enqueued=0
   while read -r pr; do
     [[ "$pr" =~ ^[0-9]+$ ]] || continue
     v=
@@ -470,7 +700,93 @@ sweep() {
     notify "$pr" "$head" conflicting
   done <"$work/conflicts.txt"
 
-  echo "Auto-merge back on: $enabled; asked to merge main: $commented"
+  enqueue_stuck
+
+  echo "Auto-merge back on: $enabled; asked to merge main: $commented; put in the queue: $enqueued"
+}
+
+# The stuck-green path: auto-merge on, every required check green, and GitHub
+# never queued it. Uses dry, work, owner, name and warn from sweep; counts
+# successful calls in enqueued.
+enqueue_stuck() {
+  local pr v head at by tried=0 deferred=()
+  enqueued=0
+  # Oldest auto-merge first, so a capped sweep serves the longest wait.
+  jq -s -r --argjson hold "$HOLD_LABELS" --argjson now "$now" --argjson stuck "$stuck_minutes" \
+       --arg app "$actor" "$STUCK_DEF"'
+    [.[].data.repository.pullRequests.nodes[]
+     | select(stuck_pre($hold; $now; $stuck; $app) == "eligible")]
+    | sort_by(.autoMergeRequest.enabledAt, .number) | .[].number' \
+    "$work/list.json" >"$work/stuck.txt" 2>/dev/null || :
+  echo "Auto-merge on for ${stuck_minutes}+ minutes, mergeable and not queued: $(grep -c . "$work/stuck.txt")"
+
+  while read -r pr; do
+    [[ "$pr" =~ ^[0-9]+$ ]] || continue
+    rm -f "$work/pr.json" "$work/comments.txt"
+    if ! "$GH" api graphql -F owner="$owner" -F name="$name" -F number="$pr" \
+           -f query="$STUCK_QUERY" >"$work/detail.json" 2>"$work/err.txt" \
+       || ! jq -e '.data.repository.pullRequest | type == "object"' "$work/detail.json" >/dev/null 2>&1; then
+      warn "PR #$pr: could not read the pull request: $(cat "$work/err.txt" "$work/detail.json" 2>/dev/null | tr '\n' ' ' | cut -c1-200)"
+      continue
+    fi
+    jq '.data.repository.pullRequest' "$work/detail.json" >"$work/pr.json"
+    v=$(stuck_verdict "$work/pr.json")
+    if [[ "$v" != ENQUEUE ]]; then
+      echo "PR #$pr -> $v"
+      continue
+    fi
+    head=$(jq -r '.headRefOid' "$work/pr.json")
+    if ! "$GH" api --paginate "repos/$REPO/issues/$pr/comments?per_page=100" --jq '.[].body' \
+           >"$work/comments.txt" 2>/dev/null; then
+      warn "PR #$pr: left out of the queue with every required check green, but its comments could not be read; not queueing"
+      continue
+    fi
+    v=$(stuck_verdict "$work/pr.json" "$work/comments.txt")
+    if [[ "$v" != ENQUEUE ]]; then
+      echo "PR #$pr -> $v"
+      continue
+    fi
+    if ((tried >= max_enqueues)); then
+      deferred+=("#$pr")
+      continue
+    fi
+    tried=$((tried + 1))
+    at=$(jq -r '.autoMergeRequest.enabledAt // "?"' "$work/pr.json")
+    by=$(jq -r '.autoMergeRequest.enabledBy.login // "?"' "$work/pr.json")
+    local line="PR #$pr -> ENQUEUE: auto-merge armed by $by at $at, head $head"
+    if [[ $dry == 1 ]]; then
+      echo "$line (dry run: not queued)"
+      continue
+    fi
+    echo "$line"
+    [[ -n "${GITHUB_STEP_SUMMARY:-}" ]] && echo "- $line" >>"$GITHUB_STEP_SUMMARY"
+    local kind=enqueued
+    if "$GH" api graphql -f id="$(jq -r '.id' "$work/pr.json")" -f head="$head" \
+         -f query='mutation($id:ID!,$head:GitObjectID!){
+           enqueuePullRequest(input:{pullRequestId:$id, expectedHeadOid:$head}){
+             clientMutationId } }' >/dev/null 2>"$work/err.txt"; then
+      enqueued=$((enqueued + 1))
+      echo "PR #$pr -> ENQUEUE: put in the merge queue at ${head:0:10}"
+    elif "$GH" api graphql -F owner="$owner" -F name="$name" -F number="$pr" \
+           -f query='query($owner:String!,$name:String!,$number:Int!){ repository(owner:$owner,name:$name){
+             pullRequest(number:$number){ isInMergeQueue } } }' 2>/dev/null \
+         | jq -e '.data.repository.pullRequest.isInMergeQueue == true' >/dev/null 2>&1; then
+      # GitHub queued it by itself since it was read: not a refusal, no note.
+      echo "PR #$pr -> already in the queue (GitHub queued it since it was read)"
+      continue
+    else
+      kind=enqueue-failed
+      echo "::warning title=queue-reentry::stuck-green enqueue failed #$pr head=$head"
+      echo "PR #$pr: $(tr '\n' ' ' <"$work/err.txt" | cut -c1-200)"
+    fi
+    # One try a head, worked or not: the note carries the marker.
+    comment "$head" "$kind" >"$work/comment.md"
+    "$GH" pr comment "$pr" --repo "$REPO" --body-file "$work/comment.md" >/dev/null 2>"$work/err.txt" \
+      || warn "PR #$pr: could not leave the enqueue note: $(tr '\n' ' ' <"$work/err.txt" | cut -c1-200)"
+  done <"$work/stuck.txt"
+  if ((${#deferred[@]} > 0)); then
+    echo "Stuck-green: $max_enqueues a sweep; deferred: ${deferred[*]}"
+  fi
 }
 
 cmd=${1:-}
@@ -484,9 +800,13 @@ case "$cmd" in
     [[ -n "${1:-}" ]] || usage
     conflict_verdict "$1"
     ;;
+  stuck-verdict)
+    [[ -n "${1:-}" ]] || usage
+    stuck_verdict "$1" "${2:-}"
+    ;;
   comment)
     [[ -n "${1:-}" ]] || usage
-    [[ "${2:-ejected}" == ejected || "${2:-}" == conflicting ]] || usage
+    case "${2:-ejected}" in ejected | conflicting | enqueued | enqueue-failed) ;; *) usage ;; esac
     comment "$1" "${2:-ejected}"
     ;;
   sweep) sweep "${1:-}" ;;

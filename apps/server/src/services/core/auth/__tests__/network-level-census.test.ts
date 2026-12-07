@@ -120,6 +120,10 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
       'POST /api/extensions/:id/decisions/:decisionId/action',
       'PUT /api/connectors/sessions/:sessionId/connections/:connectionId',
     ],
+  // DOR-4999. Not a read-ish mark: once the switch CHANNEL_DEFAULTS_ACTIVE is
+  // on, this record decides whether an informed install starts sending.
+  'The first-run sharing card: records that a person saw it, which gates sending once the per-build default is on; counts only with a signed-in session or the desktop app’s key':
+    ['POST /api/sharing-card/shown'],
   'Read-ish marks: read cursors, dismissals, views and previews that change no power': [
     'PUT /api/read-cursors/:kind/:id',
     'PUT /api/extensions/:id/rooms/:roomId/threads/:entryId/read-cursor',
@@ -208,6 +212,13 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
       'PATCH /api/space-computers/:hostId',
       // Continuing a chat on another runtime (DOR-5552): `act`, no network mode, so refused.
       'POST /api/sessions/:sessionId/continue-on-runtime',
+      // Where usage data goes (DOR-5000): `act`, no network mode, so refused, and
+      // each door also takes the front-door bar itself.
+      'POST /api/telemetry-destinations',
+      'PATCH /api/telemetry-destinations/:id',
+      'DELETE /api/telemetry-destinations/:id',
+      'POST /api/telemetry-destinations/:id/test-events',
+      'PUT /api/telemetry-destinations/built-in',
     ],
   'Work and agents at the chat level: tasks, to-dos, agent settings': [
     'DELETE /api/tasks/:id',

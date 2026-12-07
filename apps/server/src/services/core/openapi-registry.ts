@@ -331,6 +331,7 @@ const UpdateCheckResultSchema = z.object({
   installedVersionSource: z.enum(['package', 'index', 'commit']).optional(),
   latestVersionSource: z.enum(['package', 'index', 'commit']).optional(),
   note: z.string().optional(),
+  needsDorkosVersion: z.string().optional(),
 });
 
 /**
@@ -2108,6 +2109,11 @@ registry.registerPath({
           schema: z.object({
             status: z.literal('requires_confirmation'),
             confirmationToken: z.string(),
+            approvalId: z
+              .string()
+              .describe(
+                'The waiting card, which the agent may withdraw once it no longer needs it.'
+              ),
             preview: LocalPermissionPreviewSchema,
             message: z.string(),
           }),
@@ -2306,6 +2312,11 @@ registry.registerPath({
           schema: z.object({
             status: z.literal('requires_confirmation'),
             confirmationToken: z.string(),
+            approvalId: z
+              .string()
+              .describe(
+                'The waiting card, which the agent may withdraw once it no longer needs it.'
+              ),
             updates: z.array(z.unknown()),
             message: z.string(),
           }),

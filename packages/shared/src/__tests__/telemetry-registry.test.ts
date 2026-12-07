@@ -23,6 +23,9 @@ import {
   checkTelemetryPayload,
   telemetryDropCounts,
   telemetryEntryFields,
+  TelemetryDestinationTestEventSchema,
+  isTelemetryIngestEventName,
+  findTelemetryEntry,
 } from '../telemetry-registry.js';
 
 /** The longest string a registry field may carry without a `length` exemption. */
@@ -161,6 +164,7 @@ describe('the telemetry registry', () => {
       instance_active: TelemetryEventSchema.options[3],
       $exception: ExceptionEventSchema,
       $ai_generation: AiGenerationEventSchema,
+      telemetry_destination_test: TelemetryDestinationTestEventSchema,
     };
     expect(TELEMETRY_REGISTRY.map((entry) => [entry.name, entry.schema])).toEqual(
       TELEMETRY_REGISTRY.map((entry) => [entry.name, expected[entry.name]])
@@ -359,6 +363,12 @@ describe('checkTelemetryPayload (the send-side check)', () => {
     const payload = { ...HEARTBEAT_PAYLOAD_EXAMPLE, cwd: '/Users/sam/projects' };
     expect(checkTelemetryPayload('heartbeat_sent', payload)).toBeNull();
     expect(telemetryDropCounts().heartbeat_sent).toBe(before + 1);
+  });
+
+  it('keeps the owner’s test event out of the ingest and off every consent channel', () => {
+    expect(isTelemetryIngestEventName('telemetry_destination_test')).toBe(false);
+    expect(findTelemetryEntry('telemetry_destination_test')?.channel).toBe('owner-test');
+    expect(TELEMETRY_CHANNELS).not.toContain('owner-test');
   });
 
   it('refuses and counts a name the registry does not list', () => {

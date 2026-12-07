@@ -131,6 +131,7 @@ import { currentServerRole } from '../../lib/server-role.js';
 import { requireRecordSink } from '../../services/session/turn-port/index.js';
 import { RoomTurnAnswers } from '../../services/rooms/turn-answers/turn-answers.js';
 import { setStoredUsageLimitReader } from '../../services/rooms/notices/usage-limit.js';
+import { exposeDesktopCardKeyMint } from '../../services/telemetry/desktop-card-key.js';
 
 /** What {@link wireCoreStores} reads from the startup steps before it. */
 export interface WireCoreStoresInput {
@@ -445,6 +446,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
     ownerId: ownerAccountId,
     asksOnThisComputer: () => readGatePosture().askOnThisComputer,
   });
+  // Its per-launch sharing-card key, the same way (`services/telemetry/desktop-card-key.ts`).
+  exposeDesktopCardKeyMint();
   setRemoteCommunityDb(db);
 
   // One-time migration: fold a pre-auth global `mcp.apiKey` into an owner-owned

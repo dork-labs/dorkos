@@ -56,6 +56,18 @@ describe('MarketplacePackageManifestSchema — valid manifests', () => {
     }
   });
 
+  it.each(['../../tmp/x', 'a/b', 'Slack', ''])(
+    'refuses an adapterType that is not a slug: %j (DOR-2642)',
+    (adapterType) => {
+      const result = MarketplacePackageManifestSchema.safeParse({
+        ...baseFields,
+        type: 'adapter',
+        adapterType,
+      });
+      expect(result.success).toBe(false);
+    }
+  );
+
   it('accepts a minimal adapter manifest with adapterType', () => {
     const result = MarketplacePackageManifestSchema.parse({
       ...baseFields,

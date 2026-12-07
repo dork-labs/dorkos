@@ -1,5 +1,7 @@
 /**
- * Marketplace telemetry reporter — forwards install events to dorkos.ai.
+ * Marketplace telemetry reporter — hands install events to the telemetry
+ * dispatcher (`services/telemetry/sink`), which sends them to dorkos.ai or
+ * wherever the operator pointed telemetry.
  *
  * Registered once at server startup for the Tier 1 install channel
  * (`config.telemetry.install`, anonymous, opt-in, default false; ADR
@@ -12,7 +14,6 @@
  */
 
 import { createHash } from 'node:crypto';
-import { siteUrl } from '@dorkos/shared/links';
 import {
   HASHED_INSTALL_NAME_HEX_LENGTH,
   HASHED_INSTALL_NAME_PREFIX,
@@ -22,6 +23,7 @@ import {
 } from '@dorkos/shared/marketplace-install-telemetry';
 import { checkTelemetryPayload, formatTelemetryDrop } from '@dorkos/shared/telemetry-registry';
 import { getOrCreateInstanceId } from '../../../lib/instance-id.js';
+import type { DeliverTelemetry } from '../../telemetry/sink/telemetry-kinds.js';
 import {
   DIRECT_SOURCE_LABEL,
   LOCAL_PACKAGE_LABEL,
@@ -32,8 +34,6 @@ import {
   type InstallEvent,
   type TelemetryReporter,
 } from './telemetry-hook.js';
-
-const TELEMETRY_ENDPOINT = siteUrl('/api/telemetry/install');
 
 /** Sent in place of a package or marketplace name longer than the site accepts. */
 export const TOO_LONG_NAME_LABEL = '<too-long>';
@@ -133,26 +133,31 @@ export interface DorkosCommunityTelemetryOptions {
   dorkHome: string;
   /** The current DorkOS version string. */
   dorkosVersion: string;
-  /** When true, print each payload to stderr instead of sending it. */
+  /** When true, print the failing field paths of a payload the registry refuses. */
   debug: boolean;
+  /**
+   * Where events go: the telemetry dispatcher (`deliverTelemetry`), which the
+   * startup step passes in, or a double in tests.
+   */
+  deliver: DeliverTelemetry;
 }
 
 /**
- * Register the dorkos.ai telemetry reporter for the lifetime of the server.
+ * Register the install telemetry reporter for the lifetime of the server.
  *
  * No-op when `consent` is false; each event re-checks `isConsentLive` right
  * before it is sent. Reads or generates a stable install ID stored in dorkHome
  * — this is per-machine, not per-user, and never sent with PII.
  *
- * In debug mode (`DORKOS_TELEMETRY_DEBUG`), each install event's exact payload
- * is printed to stderr and the network call is skipped, so a power user can
- * audit the wire format for themselves. A payload that fails the telemetry
- * registry's check is not sent; debug mode prints its failing field paths.
+ * In debug mode (`DORKOS_TELEMETRY_DEBUG`), the dispatcher prints each install
+ * event instead of sending it. A payload that fails the telemetry registry's
+ * check is not sent; debug mode prints its failing field paths.
  *
  * @param options - Consent, identity, and debug inputs.
  */
 export function registerDorkosCommunityTelemetry(options: DorkosCommunityTelemetryOptions): void {
   const { consent, isConsentLive, dorkHome, dorkosVersion, debug } = options;
+  const { deliver } = options;
   if (!consent) return;
 
   const reporter: TelemetryReporter = async (event) => {
@@ -173,18 +178,7 @@ export function registerDorkosCommunityTelemetry(options: DorkosCommunityTelemet
     if (!checked) return;
     // Read right before the send: a person may have said no since boot.
     if (!readLiveConsent(isConsentLive)) return;
-    if (debug) {
-      process.stderr.write(
-        `[Telemetry] DORKOS_TELEMETRY_DEBUG: install event NOT sent. Would POST to ${TELEMETRY_ENDPOINT}:\n` +
-          `${JSON.stringify(checked, null, 2)}\n`
-      );
-      return;
-    }
-    await fetch(TELEMETRY_ENDPOINT, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(checked),
-    });
+    await deliver('install', [checked]);
   };
 
   registerTelemetryReporter(reporter);

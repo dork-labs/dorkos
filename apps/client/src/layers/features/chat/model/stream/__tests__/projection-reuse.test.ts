@@ -4,7 +4,7 @@
  * inputs gets the very same list back.
  */
 import { describe, it, expect } from 'vitest';
-import type { HistoryMessage } from '@dorkos/shared/types';
+import type { BackgroundTaskPart, HistoryMessage } from '@dorkos/shared/types';
 import type { SessionStreamState } from '@/layers/entities/session';
 import { projectSessionMessages } from '../project-session-turn';
 import { selectRenderedMessages } from '../derive-rendered-state';
@@ -24,6 +24,74 @@ function stream(overrides: Partial<SessionStreamState> = {}): SessionStreamState
     ...overrides,
   } as unknown as SessionStreamState;
 }
+
+describe('helper cards across completed turns', () => {
+  const helper = {
+    type: 'background_task',
+    taskId: 'helper-1',
+    taskType: 'agent',
+    startedAt: 100,
+    status: 'running',
+    description: '/root/worker',
+  } satisfies BackgroundTaskPart;
+
+  const parent = {
+    id: 'parent',
+    role: 'assistant',
+    content: 'Parent reply',
+    parts: [helper, { type: 'text', text: 'Parent reply' }],
+  } satisfies HistoryMessage;
+
+  const completion = {
+    seq: 12,
+    type: 'subagent_update',
+    taskId: helper.taskId,
+    status: 'complete',
+    summary: 'Checked the report',
+  } as const;
+
+  it('updates the original card, retains both replies and leaves the history snapshot untouched', () => {
+    const messages = projectSessionMessages(
+      [parent],
+      [
+        { seq: 11, type: 'turn_start', origin: 'runtime' },
+        completion,
+        { seq: 13, type: 'text_delta', text: 'Wake reply' },
+      ]
+    );
+
+    expect(messages.map((message) => message.content)).toEqual(['Parent reply', 'Wake reply']);
+    expect(messages[0].id).toBe(parent.id);
+    expect(
+      messages.flatMap((message) => message.parts).filter((p) => p.type === 'background_task')
+    ).toEqual([{ ...helper, status: 'complete', summary: completion.summary }]);
+    expect(parent.parts[0]).toMatchObject({ status: 'running' });
+  });
+
+  it('leaves a completed card in history when a replay repeats its ending or the id starts again', () => {
+    const finished = { ...helper, status: 'complete' } satisfies BackgroundTaskPart;
+    const completed = { ...parent, parts: [finished, parent.parts[1]] };
+    expect(projectSessionMessages([completed], [completion])).toHaveLength(1);
+
+    const messages = projectSessionMessages(
+      [completed],
+      [
+        {
+          seq: 13,
+          type: 'subagent_update',
+          taskId: helper.taskId,
+          taskType: 'agent',
+          status: 'running',
+          startedAt: 200,
+        },
+      ]
+    );
+    expect(messages.map((message) => message.parts[0])).toMatchObject([
+      finished,
+      { taskId: helper.taskId, status: 'running', startedAt: 200 },
+    ]);
+  });
+});
 
 describe('projection reuse', () => {
   it('keeps every history message the same object across events', () => {

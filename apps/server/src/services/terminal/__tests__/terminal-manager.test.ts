@@ -97,6 +97,32 @@ describe('TerminalManager', () => {
     vi.unstubAllEnvs();
   });
 
+  // DOR-5052: a person who runs `claude` in a DorkOS terminal gets what every
+  // runtime child gets when telemetry is off, not `DO_NOT_TRACK` alone.
+  it.each([
+    ['DO_NOT_TRACK', '1'],
+    ['DORKOS_TELEMETRY_DISABLED', 'true'],
+  ])('tells the shell all three telemetry-off names when %s=%s', async (name, value) => {
+    vi.stubEnv(name, value);
+    vi.stubEnv('DISABLE_TELEMETRY', '0');
+    await manager.create({ cwd: boundary });
+    expect(lastSpawnOpts.env).toMatchObject({
+      DO_NOT_TRACK: '1',
+      DISABLE_TELEMETRY: '1',
+      DISABLE_ERROR_REPORTING: '1',
+    });
+    vi.unstubAllEnvs();
+  });
+
+  it('adds no telemetry-off names when no switch is on', async () => {
+    vi.stubEnv('DO_NOT_TRACK', undefined);
+    vi.stubEnv('DORKOS_TELEMETRY_DISABLED', undefined);
+    vi.stubEnv('DISABLE_ERROR_REPORTING', undefined);
+    await manager.create({ cwd: boundary });
+    expect(lastSpawnOpts.env).not.toHaveProperty('DISABLE_ERROR_REPORTING');
+    vi.unstubAllEnvs();
+  });
+
   it('rejects a cwd that escapes the boundary before spawning anything', async () => {
     // Purpose: a terminal is a shell in the worktree — path escape must be
     // refused with a BoundaryError and no PTY spawned.

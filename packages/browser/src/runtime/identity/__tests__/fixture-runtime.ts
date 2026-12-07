@@ -63,7 +63,7 @@ const runtimeSchema = z
   .object({
     executablePath: z.string(),
     executableSHA256: z.string().regex(/^[a-f0-9]{64}$/),
-    observedVersion: z.literal('157.0.8103.15'),
+    observedVersion: z.literal('159.0.8154.6'),
   })
   .strict();
 export async function verifiedFixtureRuntime(input: string) {

@@ -1,12 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '../fixtures';
 import { ChatPage } from '../pages/ChatPage';
-import { HELPER_LABEL, PARENT_REPLY, PROVIDER_URL } from './lane';
+import { HELPER_LABEL, PARENT_REPLY, PROVIDER_URL, WAKE_REPLY } from './lane';
 
-test('keeps one native Codex helper in its parent chat through reload [DOR-2519]', async ({
-  page,
-  request,
-}) => {
+const parentFirst = process.env.CODEX_FIXTURE_LATE_HELPER === '1';
+const title = parentFirst
+  ? 'keeps a native Codex helper after its parent finishes and wakes the same chat [DOR-2519]'
+  : 'keeps one native Codex helper in its parent chat through reload [DOR-2519]';
+
+test(title, async ({ page, request }) => {
   const status = async () => {
     const response = await request.get(`${PROVIDER_URL}/fixture/status`);
     expect(response.ok()).toBe(true);
@@ -37,7 +39,8 @@ test('keeps one native Codex helper in its parent chat through reload [DOR-2519]
   const chat = new ChatPage(page);
   await chat.goto(sessionId);
   await expect(chat.turnRunning).toBeVisible();
-  expect((await request.post(`${PROVIDER_URL}/fixture/spawn`)).status()).toBe(204);
+  const spawn = parentFirst ? 'spawn-parent-first' : 'spawn';
+  expect((await request.post(`${PROVIDER_URL}/fixture/${spawn}`)).status()).toBe(204);
 
   const transcript = chat.messageList.getByTestId('transcript-feed');
   const blocks = transcript.getByTestId('subagent-block');
@@ -58,11 +61,28 @@ test('keeps one native Codex helper in its parent chat through reload [DOR-2519]
 
   // Record the running UI before waiting on the independently scheduled model request.
   await expect.poll(status).toMatchObject({
-    waitIssued: true,
+    waitIssued: !parentFirst,
     childRequests: 1,
     helperHeld: true,
     released: false,
   });
+  if (parentFirst) {
+    await expect.poll(status).toMatchObject({ parentReplyHeld: true, helperId: taskId });
+    expect((await request.post(`${PROVIDER_URL}/fixture/finish-parent`)).status()).toBe(204);
+    await expect(parentReply).toBeVisible();
+    await chat.waitForTurnToEnd();
+    await expect(blocks).toHaveCount(1);
+    await expect(blocks).toHaveAttribute('data-task-id', taskId);
+    await expect(blocks).toHaveAttribute('data-status', 'running');
+    await expect(taskBar).toBeVisible();
+    expect(await status()).toMatchObject({
+      parentRequests: 2,
+      childRequests: 1,
+      helperHeld: true,
+      released: false,
+    });
+    console.info('Parent turn ended while the same helper was running');
+  }
   expect((await request.post(`${PROVIDER_URL}/fixture/release`)).status()).toBe(204);
   await chat.waitForTurnToEnd();
   const expectCompleted = async () => {
@@ -72,20 +92,35 @@ test('keeps one native Codex helper in its parent chat through reload [DOR-2519]
     await expect(blocks).toHaveAttribute('data-task-id', taskId);
     await expect(blocks).toHaveAttribute('data-status', 'complete');
     await expect(blocks).toContainText(HELPER_LABEL);
+    if (parentFirst) {
+      const originalReply = transcript.getByRole('article').filter({ hasText: PARENT_REPLY });
+      await expect(originalReply.getByTestId('subagent-block')).toHaveAttribute(
+        'data-task-id',
+        taskId
+      );
+    }
     await expect(page.getByRole('status', { name: /background tasks? running/i })).toHaveCount(0);
   };
   await expectCompleted();
+  if (parentFirst) {
+    await expect.poll(status).toMatchObject({ wakeReceived: true });
+    await expect(transcript.getByText(WAKE_REPLY, { exact: true })).toBeVisible();
+    await chat.waitForTurnToEnd();
+    console.info('Late helper completion reached the original chat');
+  }
 
   // Read the same parent transcript again without the original live stream.
   const parentUrl = page.url();
   await page.reload();
   await expect(page).toHaveURL(parentUrl);
   await expectCompleted();
+  if (parentFirst) await expect(transcript.getByText(WAKE_REPLY, { exact: true })).toBeVisible();
   expect(await status()).toMatchObject({
     parentRequests: 3,
     childRequests: 1,
     helperHeld: false,
     parentReplyHeld: false,
     released: true,
+    wakeReceived: parentFirst,
   });
 });

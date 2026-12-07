@@ -80,12 +80,14 @@ import {
   type ExtensionDecisionsRouterDeps,
 } from '../routes/extension-decisions.js';
 import feedbackRoutes, { feedbackBodyRule } from '../routes/feedback.js';
+import { createTelemetryCardRoutes } from '../routes/telemetry-card.js';
 import { createFileRoutes } from '../routes/files.js';
 import { createHarnessRoutes, type HarnessRouterDeps } from '../routes/harness.js';
 import { createHealthRoutes, type HealthRouteDeps } from '../routes/health.js';
 import { createHubComputerRoutes } from '../routes/hub-computers.js';
 import { createHubLinkRoutes, hubLinkBodyRule } from '../routes/hub-link.js';
 import { createMarketplaceRoutes, type MarketplaceRouteDeps } from '../routes/marketplace.js';
+import { mountMarketplaceOff, type MarketplaceOff } from '../routes/marketplace-off.js';
 import { createMcpRoutes, type McpServerFactory } from '../routes/mcp.js';
 import mcpConfigRoutes from '../routes/mcp-config.js';
 import { createMcpOAuthRoutes } from '../routes/mcp-oauth.js';
@@ -181,6 +183,12 @@ export interface ComposedGroupDeps {
    * (`startup/marketplace.ts`).
    */
   marketplace?: MarketplaceRouteDeps;
+  /**
+   * Why the marketplace did not start, which every `/api/marketplace` call
+   * then answers with (`routes/marketplace-off.ts`). Ignored while
+   * {@link marketplace} is set.
+   */
+  marketplaceOff?: MarketplaceOff;
   /** The Inbox (`/api/notifications`). */
   notifications?: NotificationService;
   /** Web push devices and their key, for the `/api/push` doors on the mount. */
@@ -347,6 +355,10 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
       }
     },
   });
+  // With the marketplace off, every `/api/marketplace` call says why, the
+  // mount's reads included, so it goes first (DOR-4777). Only in the real
+  // group's absence, so it can never shadow a real route.
+  if (!deps.marketplace && deps.marketplaceOff) mountMarketplaceOff(app, deps.marketplaceOff);
   // Every capability's own REST path, before any hand group so none can shadow
   // one (`assertNoCapabilityRouteCollisions` below proves it); each request
   // reads the registry boot handed over (ADR 261123-170830).
@@ -408,6 +420,8 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
     )
   );
   app.route('/api/feedback', feedbackRoutes);
+  // The first-run sharing card says it rendered (ADR 261122-133041).
+  app.route('/api/sharing-card', createTelemetryCardRoutes());
   app.route(
     '/api/canvas/docs',
     createCanvasDocEventRoutes(

@@ -54,6 +54,7 @@ describe('initCliErrorReporting — consent + env gate', () => {
     delete process.env.DO_NOT_TRACK;
     delete process.env.DORKOS_TELEMETRY_DISABLED;
     delete process.env.DORKOS_TELEMETRY_DEBUG;
+    delete process.env.DORKOS_TELEMETRY_SINK;
     process.env.NODE_ENV = savedEnv.NODE_ENV;
     vi.restoreAllMocks();
   });
@@ -72,6 +73,18 @@ describe('initCliErrorReporting — consent + env gate', () => {
   it('returns a reporter when opted in and no kill switch is set (no DSN needed)', () => {
     const dorkHome = makeDorkHome({ telemetry: { errorReporting: true } });
     expect(initCliErrorReporting({ dorkHome, version: '0.46.0' })).not.toBeNull();
+  });
+
+  it('reports only while the telemetry sink is unset or dorkos, and fails closed otherwise', () => {
+    const dorkHome = makeDorkHome({ telemetry: { errorReporting: true } });
+    for (const sink of ['dorkos', ' DorkOS ']) {
+      process.env.DORKOS_TELEMETRY_SINK = sink;
+      expect(initCliErrorReporting({ dorkHome, version: '0.46.0' }), sink).not.toBeNull();
+    }
+    for (const sink of ['none', 'posthog', 'posthgo']) {
+      process.env.DORKOS_TELEMETRY_SINK = sink;
+      expect(initCliErrorReporting({ dorkHome, version: '0.46.0' }), sink).toBeNull();
+    }
   });
 
   it('capture sends a scrubbed $exception batch to the owned ingest', async () => {
