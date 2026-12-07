@@ -111,6 +111,7 @@ describe.skipIf(BINARY === null)('registered Relay delivery on native OpenCode',
   let custody: ReturnType<typeof createPinnedManagerCustody> | undefined;
   let port: RelayPort | undefined;
   let uninstallPort: (() => void) | undefined;
+  let uninstallReads: (() => void) | undefined;
   let sessionMap: OpenCodeSessionMap;
   let traceStore: TraceStore;
   let defaultRuntime: InstanceType<(typeof import('@dorkos/test-utils'))['FakeAgentRuntime']>;
@@ -190,6 +191,10 @@ describe.skipIf(BINARY === null)('registered Relay delivery on native OpenCode',
     const registered = JSON.parse(await fs.readFile(manifest, 'utf8')) as object;
     await fs.writeFile(manifest, JSON.stringify({ ...registered, runtime: 'opencode' }));
     registry = (await import('../../../core/runtime-registry.js')).runtimeRegistry;
+    // The relay asks the computer which runtime an agent runs on (T17c), as boot wires it.
+    const reads = await import('../../../runs/__tests__/computer-reads.fixture.js');
+    reads.installReads(reads.realComputerReads());
+    uninstallReads = () => reads.installReads(undefined);
 
     const { OpenCodeServerManager } = await import('../server-manager.js');
     const { OpenCodeRuntime } = await import('../opencode-runtime.js');
@@ -240,6 +245,7 @@ describe.skipIf(BINARY === null)('registered Relay delivery on native OpenCode',
     const proof = custody?.report();
     owner.abort();
     uninstallPort?.();
+    uninstallReads?.();
     port?.db.$client.close();
     vi.unstubAllEnvs();
     const failures = [
