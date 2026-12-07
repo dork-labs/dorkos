@@ -263,6 +263,9 @@ gates:
   - id: wf.publish-community.tag-is-on-main
     source: .github/workflows/publish-community.yml
     purpose: On a v* tag push, refuses to publish the Community image and manifest unless the tag is exactly vX.Y.Z and main's tag-is-on-main.sh accepts its commit.
+  - id: wf.publish-community.community-pg-green
+    source: .github/workflows/publish-community.yml
+    purpose: On a v* tag push, refuses to publish the Community image unless test.yml's community-pg job (the space server's Postgres suite and route isolation census) passed in a push or canary run on main at the tagged commit. Never waits.
   - id: wf.publish-community.build-and-publish
     source: .github/workflows/publish-community.yml
     purpose: On a v* tag push, publishes and attests the immutable Community image and its strict version-to-digest release manifest.
