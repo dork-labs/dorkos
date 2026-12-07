@@ -1,5 +1,5 @@
 /**
- * The shared fixture for the space isolation census (CLD-578): one host with three invite-only
+ * The shared fixture for the space isolation census: one host with three invite-only
  * spaces, the shape production runs. Space A is the attacker's: its callers are a person, the
  * space's owner, a paired app and an agent, all members of A only. Spaces B and C belong to other
  * people and are full of marked data; B has a short name, C has none. Every test in this folder
@@ -44,7 +44,12 @@ export interface Tenant {
   letter: 'b' | 'c';
   id: string;
   name: string;
-  /** A string in every text the space holds; it must never reach an A caller. */
+  /**
+   * A string in the space's name and short name only. A public card of the space (by its id or
+   * short name) may show it; nothing else may.
+   */
+  nameMarker: string;
+  /** A string in every other text the space holds (people, channels, posts, files). */
   marker: string;
   /** The space's short name, when it has one. */
   shortName: string | null;
@@ -72,6 +77,8 @@ export interface IsolationWorld {
   issuer: FakeIssuer;
   operatorCookie: string;
   A: string;
+  /** A's owner's membership, to check the owner caller still holds the role. */
+  ownerMemberId: string;
   aChannel: string;
   B: Tenant;
   C: Tenant;
@@ -160,8 +167,9 @@ async function seedTenant(
   operatorCookie: string,
   unseeded: string[]
 ): Promise<Tenant> {
-  const marker = `leakmark-${letter}-${randomBytes(4).toString('hex')}`;
-  const name = `${marker} space`;
+  const nameMarker = `spacename-${letter}-${randomBytes(4).toString('hex')}`;
+  const marker = `leakbody-${letter}-${randomBytes(4).toString('hex')}`;
+  const name = `${nameMarker} space`;
   const pending = await createPendingCommunity(h, operatorCookie, name);
   const id = pending.communityId;
   const base = spacePath(id);
@@ -188,12 +196,12 @@ async function seedTenant(
         await h.call(`/api/v1/host/communities/${id}/short-name`, {
           method: 'PUT',
           cookie: operatorCookie,
-          body: { shortName: marker },
+          body: { shortName: nameMarker },
         }),
         200,
         'short name'
       );
-      return marker;
+      return nameMarker;
     }).then((value) => value ?? null);
   }
 
@@ -326,6 +334,7 @@ async function seedTenant(
     letter,
     id,
     name,
+    nameMarker,
     marker,
     shortName,
     ids,
@@ -381,6 +390,7 @@ export async function startIsolationWorld(
     issuer,
     operatorCookie: host.cookie,
     A,
+    ownerMemberId: owner.memberId,
     aChannel,
     B,
     C,
@@ -397,6 +407,13 @@ export async function startIsolationWorld(
       await issuer.close();
     },
   };
+}
+
+/** Every secret B's or C's side was given; none may reach an A caller it did not send. */
+export function otherSecrets(world: IsolationWorld): string[] {
+  return [world.B, world.C].flatMap((t) =>
+    Object.values(t.secrets).filter((value): value is string => Boolean(value))
+  );
 }
 
 /** Every id seeded in B or C; a row or response naming one after an A call is a finding. */

@@ -1,5 +1,5 @@
 /**
- * The background workers against three spaces (CLD-578). No worker takes a space: each claims
+ * The background workers against three spaces. No worker takes a space: each claims
  * the next due item on the whole host. So each test makes only an item of space A due, runs the
  * worker as the server's own tick would, and checks that B and C kept every row and every file.
  * Space deletion runs last, because it removes A.
@@ -35,7 +35,8 @@ beforeAll(async () => {
   world = await startIsolationWorld('isolation_workers', {
     env: { COMMUNITY_EVIDENCE_DRIVER: 'filesystem', COMMUNITY_EVIDENCE_PATH: evidenceDirectory },
   });
-  prints = await buildFingerprinter(world, []);
+  expect(world.unseeded).toEqual([]);
+  prints = await buildFingerprinter(world);
 }, 300_000);
 
 afterAll(async () => {
@@ -107,7 +108,7 @@ describe('workers acting on space A', () => {
       [[B.id, C.id]]
     );
     // That pause is B's and C's own change, made before the baseline below.
-    prints = await buildFingerprinter(world, []);
+    prints = await buildFingerprinter(world);
     const started = await h.call(`${spacePath(A)}/me/export`, {
       cookie: callers.member.cookie,
       body: {},
@@ -134,7 +135,7 @@ describe('workers acting on space A', () => {
     const opened = await openArchive(Buffer.from(await archive.arrayBuffer()));
     const text = [...opened.files.values()].map((bytes) => bytes.toString('utf8')).join('\n');
     expect(text.length).toBeGreaterThan(0);
-    for (const needle of [B.marker, C.marker, ...seededIds(world)])
+    for (const needle of [B.marker, C.marker, B.nameMarker, C.nameMarker, ...seededIds(world)])
       expect(text).not.toContain(needle);
   });
 
@@ -205,7 +206,7 @@ describe('workers acting on space A', () => {
          next_attempt_at=now()+interval '30 days' WHERE community_id = ANY($1::uuid[])`,
       [[B.id, C.id]]
     );
-    prints = await buildFingerprinter(world, []);
+    prints = await buildFingerprinter(world);
     await leavesOthersAlone(async () => {
       for (let i = 0; i < 10; i++) {
         const { claimed } = await sweepErasures(h.pool, { now: hoursFromNow(80) });

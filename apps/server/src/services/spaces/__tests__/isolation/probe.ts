@@ -3,12 +3,13 @@
  * live streams read for a moment), keeping A's callers working as destructive routes end them,
  * and a fingerprint of everything B and C own, so a write that lands in B or C is seen.
  */
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { responseCookies } from '../bootstrap-test-helper.js';
 import { TENANCY_PASSWORD, admit, pairInstall } from '../tenancy-test-harness.js';
 import { enrollAgent, seededIds, spacePath, type Caller, type IsolationWorld } from './fixture.js';
 
-const REQUEST_MS = 5_000;
+/** Long enough for a loaded CI runner; a call that still times out fails the census. */
+const REQUEST_MS = 15_000;
 const STREAM_MS = 750;
 
 /** What one request carries besides its path: a JSON body, raw bytes, and extra headers. */
@@ -97,7 +98,14 @@ export async function send(
 async function healthy(world: IsolationWorld, caller: Caller): Promise<boolean> {
   if (caller.name === 'none') return true;
   const path = `${spacePath(world.A)}/channels/${world.aChannel}/entries`;
-  return (await send(world, 'GET', path, caller)).status === 200;
+  if ((await send(world, 'GET', path, caller)).status !== 200) return false;
+  // A signed-in owner who lost the role would probe owner-only routes as nobody in particular.
+  if (caller.name !== 'a-owner') return true;
+  const role = await world.h.pool.query<{ role: string }>(
+    'SELECT role FROM members WHERE id=$1 AND community_id=$2 AND active',
+    [world.ownerMemberId, world.A]
+  );
+  return role.rows[0]?.role === 'owner';
 }
 
 async function signIn(world: IsolationWorld, email: string): Promise<string | undefined> {
@@ -174,6 +182,13 @@ export async function ensure(
   return ok;
 }
 
+async function blobHash(world: IsolationWorld, key: string): Promise<string> {
+  const read = await world.h.blobStore.get(key);
+  const hash = createHash('sha256');
+  for await (const chunk of read.body) hash.update(chunk as Buffer);
+  return hash.digest('hex');
+}
+
 /** Everything B and C own, hashed per table, so any write that reaches them shows. */
 export interface Fingerprinter {
   take(): Promise<Map<string, string>>;
@@ -189,10 +204,7 @@ const part = (table: string, where: string, label = table) =>
  * edit: every table with a `community_id` in B or C; every row anywhere whose `*_id` column names
  * an id seeded in B or C; the accounts and sessions of B's and C's people; and B's and C's blobs.
  */
-export async function buildFingerprinter(
-  world: IsolationWorld,
-  notes: string[]
-): Promise<Fingerprinter> {
+export async function buildFingerprinter(world: IsolationWorld): Promise<Fingerprinter> {
   const { h, B, C } = world;
   const scope = [B.id, C.id];
   const ids = seededIds(world);
@@ -256,21 +268,15 @@ export async function buildFingerprinter(
         map.set(r.t, r.h);
       for (const r of (await h.pool.query<{ t: string; h: string }>(refSql, [ids])).rows)
         map.set(r.t, r.h);
+      // Each B or C file by key, whether it is there, and a hash of its bytes, so a file
+      // overwritten under its own key shows too. A store that cannot list fails the census.
       const keys = await h.pool.query<{ k: string }>(blobKeySql, [scope]);
-      try {
-        const present = new Set((await h.blobStore.listNamespace()).keys);
-        map.set(
-          'blob-store',
-          keys.rows
-            .map((r) => `${r.k}:${present.has(r.k)}`)
-            .sort()
-            .join(',')
-        );
-      } catch (error) {
-        if (!notes.includes('blob-store not listable')) {
-          notes.push('blob-store not listable', String(error).slice(0, 120));
-        }
+      const present = new Set((await h.blobStore.listNamespace()).keys);
+      const files: string[] = [];
+      for (const { k } of keys.rows) {
+        files.push(`${k}:${present.has(k) ? await blobHash(world, k) : 'absent'}`);
       }
+      map.set('blob-store', files.sort().join(','));
       return map;
     },
   };

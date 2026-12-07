@@ -29,7 +29,9 @@ export const ISOLATION_CLASSES = {
     "Describes the server itself, the same for every space and every caller (its feature list, the host's terms links). No space data.",
   health: 'Liveness and readiness, with no space data.',
   'user-content': 'A signed download link; the signature is the secret.',
-  mount: 'Middleware and catch-all mounts. Their routes are each filed on their own.',
+  mount: 'Middleware and refusals that answer nothing of their own (limits, guards, a 404).',
+  'auth-handler':
+    "The sign-in library's catch-all. The census calls each route it answers (read from the library itself) as an account route.",
 } as const;
 
 /** One isolation class. */

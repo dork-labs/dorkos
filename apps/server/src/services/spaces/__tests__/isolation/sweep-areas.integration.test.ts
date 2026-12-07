@@ -1,15 +1,20 @@
 /**
- * Targeted rows for the places a read of the code could not settle alone (CLD-578): lookups by
- * id without the space (a reply's parent, a thread's root, an upload's pre-check, the files of a
- * list of entries), the space router mounted under `/communities/:communityId`, a live stream
- * while another space posts, and a signed file link. The census covers each route as a whole;
- * these pin the exact case.
+ * Targeted checks beside the census, each on one case: a reply's parent, a thread's root, an
+ * upload's pre-check and the files of a list of entries stay in the caller's space; the space
+ * router under `/communities/:communityId` takes its space from the path; a live stream carries
+ * only its own space; and file links are only for the caller's space.
  */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { attachmentsForEntries } from '../../routes/community/attachments.js';
 import { expectStatus } from '../tenancy-test-harness.js';
-import { seededIds, spacePath, startIsolationWorld, type IsolationWorld } from './fixture.js';
+import {
+  otherSecrets,
+  seededIds,
+  spacePath,
+  startIsolationWorld,
+  type IsolationWorld,
+} from './fixture.js';
 import { buildFingerprinter, changedTables, send, type Fingerprinter } from './probe.js';
 
 let world: IsolationWorld;
@@ -17,7 +22,8 @@ let prints: Fingerprinter;
 
 beforeAll(async () => {
   world = await startIsolationWorld('isolation_sweep');
-  prints = await buildFingerprinter(world, []);
+  expect(world.unseeded).toEqual([]);
+  prints = await buildFingerprinter(world);
 }, 300_000);
 
 afterAll(async () => {
@@ -25,8 +31,13 @@ afterAll(async () => {
 });
 
 function expectNothingOf(text: string) {
-  for (const marker of [world.B.marker, world.C.marker]) expect(text).not.toContain(marker);
-  for (const id of seededIds(world)) expect(text).not.toContain(id);
+  for (const t of [world.B, world.C]) {
+    expect(text).not.toContain(t.marker);
+    expect(text).not.toContain(t.nameMarker);
+  }
+  for (const needle of [...seededIds(world), ...otherSecrets(world)]) {
+    expect(text).not.toContain(needle);
+  }
 }
 
 async function entryCount(communityId: string) {
@@ -92,7 +103,7 @@ describe('lookups by id without the space', () => {
           raw: bytes,
           headers: {
             'content-type': 'text/plain',
-            // B's own upload's idempotency key, so the pre-check would find B's row if unscoped.
+            // The same key B's own upload used: the pre-check must look only in the caller's space.
             'idempotency-key': `${B.marker}-file`,
             'x-file-name': 'census.txt',
             'x-file-size': String(Buffer.byteLength(bytes)),
@@ -162,32 +173,34 @@ describe('live streams', () => {
         seen += decoder.decode(part.value, { stream: true });
       }
     })();
-    for (const t of [B, C]) {
-      await expectStatus(
-        await h.call(`${spacePath(t.id)}/channels/${t.ids.channel}/entries`, {
-          cookie: t.people.memberCookie,
-          body: { text: `${t.marker} live text`, idempotencyKey: randomUUID() },
+    const post = async (communityId: string, channelId: string, cookie: string, text: string) =>
+      expectStatus(
+        await h.call(`${spacePath(communityId)}/channels/${channelId}/entries`, {
+          cookie,
+          body: { text, idempotencyKey: randomUUID() },
         }),
         201,
-        'post in other space'
+        'post'
       );
+    const arrives = async (text: string) => {
+      for (let i = 0; i < 50 && !seen.includes(text); i++) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      expect(seen).toContain(text);
+    };
+    // A's first post arriving proves the stream is listening before B and C post; A's second
+    // arriving proves it still was after they had.
+    const first = `census-own-${randomUUID()}`;
+    await post(A, aChannel, callers.owner.cookie!, first);
+    await arrives(first);
+    for (const t of [B, C]) {
+      await post(t.id, t.ids.channel!, t.people.memberCookie, `${t.marker} live text`);
     }
-    // A's own post is the proof the stream was live while B and C posted.
-    const mine = `census-own-${randomUUID()}`;
-    await expectStatus(
-      await h.call(`${spacePath(A)}/channels/${aChannel}/entries`, {
-        cookie: callers.owner.cookie,
-        body: { text: mine, idempotencyKey: randomUUID() },
-      }),
-      201,
-      'post in A'
-    );
-    for (let i = 0; i < 50 && !seen.includes(mine); i++) {
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
+    const second = `census-own-${randomUUID()}`;
+    await post(A, aChannel, callers.owner.cookie!, second);
+    await arrives(second);
     controller.abort();
     await reading;
-    expect(seen).toContain(mine);
     expectNothingOf(seen);
   });
 });

@@ -342,9 +342,9 @@ export const TOKEN_ROUTES = new Set([
 ]);
 
 /**
- * Routes that end something, run last and in this order (least harmful first). Cancelling B's
- * pending pairing with its real verifier goes first, so every other pairing route meets it still
- * pending; the rest can end A's own callers.
+ * Routes that end something, run after every other write and in this order (least harmful
+ * first). Cancelling B's pending pairing with its real verifier leads, so every other pairing
+ * route meets it still pending; the rest can end A's own callers.
  */
 export const DESTRUCTIVE_LAST = [
   'POST /pairings/cancel',

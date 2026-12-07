@@ -1,7 +1,6 @@
 /**
- * The eleven routes the census can only reach with a generic body, driven with real tokens
- * (CLD-578): mailed links (reset, confirmation, sign-in), import uploads, and the first-install
- * secret. Each runs as A's caller holding a real token of its own, or B's real token where the
+ * The eleven routes the census can only reach with a generic body, driven with real tokens:
+ * mailed links (reset, confirmation, sign-in), import uploads, and the first-install secret. Each runs as A's caller holding a real token of its own, or B's real token where the
  * route's promise is "only for the account the link was mailed to", and checks that B's and C's
  * spaces are unchanged and that nothing of theirs comes back.
  */
@@ -23,7 +22,13 @@ import {
 } from '../import-fixture.js';
 import { startSmtpFake, type SmtpFake } from '../smtp-fake.js';
 import { startTenancyHarness, TENANCY_PASSWORD } from '../tenancy-test-harness.js';
-import { CENSUS_LIMITS, seededIds, startIsolationWorld, type IsolationWorld } from './fixture.js';
+import {
+  CENSUS_LIMITS,
+  otherSecrets,
+  seededIds,
+  startIsolationWorld,
+  type IsolationWorld,
+} from './fixture.js';
 import { buildFingerprinter, changedTables, digestSpaces, type Fingerprinter } from './probe.js';
 
 const PUBLIC_URL = 'http://localhost:6481';
@@ -41,6 +46,8 @@ beforeAll(async () => {
   const seeded = await startIsolationWorld('isolation_tokens');
   const mailed = await startTenancyHarness('isolation_tokens_mail', {
     sharesDatabaseOf: seeded.h,
+    // The seeded files live in the first server's folder; check those, not a new empty one.
+    blobStore: seeded.h.blobStore,
     env: {
       ...CENSUS_LIMITS,
       COMMUNITY_SMTP_URL: `smtp://127.0.0.1:${smtp.port}`,
@@ -48,6 +55,7 @@ beforeAll(async () => {
     },
     noticeComposers: emailLinkComposers(composerConfig),
   });
+  expect(seeded.unseeded).toEqual([]);
   world = {
     ...seeded,
     h: mailed,
@@ -56,7 +64,7 @@ beforeAll(async () => {
       await seeded.close();
     },
   };
-  prints = await buildFingerprinter(world, []);
+  prints = await buildFingerprinter(world);
 }, 300_000);
 
 afterAll(async () => {
@@ -122,8 +130,13 @@ async function unchanged<T>(step: () => Promise<T>): Promise<T> {
 }
 
 function expectNoOtherData(text: string) {
-  for (const marker of [world.B.marker, world.C.marker]) expect(text).not.toContain(marker);
-  for (const id of seededIds(world)) expect(text).not.toContain(id);
+  for (const t of [world.B, world.C]) {
+    expect(text).not.toContain(t.marker);
+    expect(text).not.toContain(t.nameMarker);
+  }
+  for (const needle of [...seededIds(world), ...otherSecrets(world)]) {
+    expect(text).not.toContain(needle);
+  }
 }
 
 describe('first install', () => {

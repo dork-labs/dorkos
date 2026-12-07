@@ -1,5 +1,5 @@
 /**
- * An owner replacement claimed in one space, with two other spaces on the host (CLD-578). The
+ * An owner replacement claimed in one space, with two other spaces on the host. The
  * claim and the timeline worker look a request up by its token or run host-wide; this checks that
  * replacing A's owner, end to end, leaves B and C exactly as they were.
  */

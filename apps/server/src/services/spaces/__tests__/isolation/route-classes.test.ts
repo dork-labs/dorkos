@@ -1,5 +1,5 @@
 /**
- * Every route the space server serves is filed under an isolation class (CLD-578). The census in
+ * Every route the space server serves is filed under an isolation class. The census in
  * `route-isolation.integration.test.ts` holds each route to its class against real Postgres; this
  * file needs no database, so a route added without a class fails the ordinary unit suite first.
  */
