@@ -10,10 +10,10 @@
 | Entry           | A way to start the program with one side, or both, switched on.                                                                                  |
 | Role            | Today's word for which kind of server this is (a person's computer, a hub, an agent computer). It becomes "which entries are on".                |
 | Headless DorkOS | The computer side run alone, with no screen and no space data: what an agent computer runs.                                                      |
-| Turn port       | The one door every space-side caller uses to start and watch a turn (DOR-5157). Not built.                                                       |
-| Run record      | A small record DorkOS keeps per turn: status, attempt, the runtime chat it maps to (DOR-5159). Not built.                                        |
-| Outbox          | Follow-up work saved in the same write as the turn, then carried out by a worker (DOR-5160). Not built.                                          |
-| Wake            | The one durable way to wake a chat or an agent when something outside happens (epic DOR-5154). Not built.                                        |
+| Turn port       | The one door every space-side caller uses to start and watch a turn (DOR-5157). Built.                                                           |
+| Run record      | A small record DorkOS keeps per turn: status, attempt, the runtime chat it maps to (DOR-5159). Built.                                            |
+| Outbox          | Follow-up work saved in the same write as the turn, then carried out by a worker (DOR-5160). Built.                                              |
+| Wake            | The one durable way to wake a chat or an agent when something happens. Built for DorkOS's own events; not for outside ones (epic DOR-5154).      |
 | Playbook        | A setting of a space that says how its agents work together (epic DOR-5156). Not built.                                                          |
 | Kernel          | One of four small groups of server code that features build on and that import no feature.                                                       |
 | Hub             | The code's word for a person's own DorkOS in the cloud. The app says "Private".                                                                  |
@@ -37,8 +37,11 @@ DorkOS stays one program with one release. Inside it, a **space side** holds a s
 | ------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | The runtime port                      | `packages/shared/src/agent-runtime.ts`                                                           |
 | The contract's built chat operations  | `packages/shared/src/session-relay.ts`, `apps/server/src/services/core/session-relay/`           |
+| The wire's other built operations     | `packages/shared/src/wire/`                                                                      |
 | The contract's schema-only operations | `packages/shared/src/session-relay-agent-computer.ts`                                            |
-| The hub's end of the wire             | `apps/server/src/services/core/hub-relay/`                                                       |
+| The home's end of the wire            | `apps/server/src/services/core/hub-relay/`, `apps/server/src/services/core/mac-home/`            |
+| The turn port and the run record      | `apps/server/src/services/runs/`, `apps/server/src/services/session/turn-port/`                  |
+| The side map and the computer wall    | `apps/server/eslint-rules/sides.json`, `apps/server/eslint-rules/computer-wall.js`               |
 | Roles today                           | `apps/server/src/lib/server-role.ts`, `apps/server/src/services/core/server-role/role-checks.ts` |
 | The space store and its entry         | `apps/server/src/services/spaces/`, `apps/server/src/services/spaces/main.ts`                    |
 | The capability registry               | `apps/server/src/services/core/capabilities/registry.ts`                                         |
@@ -80,12 +83,12 @@ A Mac can also be the home other computers attach to, with no cloud.
 ```mermaid
 flowchart TB
   accTitle: The target shape: a space side and a computer side, one contract, two entries
-  accDescr: The target of ADR 261124-150516, not today's deployment. A Mac runs both sides. A cloud home runs the space side only. An agent computer runs the computer side only. A space server keeps its own entry. Solid boxes exist in some form today; dashed boxes and edges are planned. Today a Mac calls its runtimes directly, and only five chat operations of the wire are built, behind a flag.
+  accDescr: The target of ADR 261124-150516, not today's deployment. A Mac runs both sides. A cloud home runs the space side only. An agent computer runs the computer side only. A space server keeps its own entry. Solid boxes exist in some form today; dashed boxes and edges are planned. Today a Mac starts turns in-process through the turn port. Over the wire, the chat operations, agent sync, status reports and chat reads are built; turns and tool calls are not.
 
   subgraph mac["A Mac · both entries"]
     macSpace["<b>Space side</b><br/><span class='d'>Your private space · agents, chats, rules</span>"]
     macComp["<b>Computer side</b><br/><span class='d'>Runs turns · runtimes, workspaces, browser</span>"]
-    macSpace -.->|"one contract<br/><span class='d'>in-process, planned</span>"| macComp
+    macSpace -.->|"one contract<br/><span class='d'>in-process, partly built</span>"| macComp
   end
 
   subgraph home["A cloud home · space side only"]
@@ -118,19 +121,21 @@ flowchart TB
 
 **How we get there.** Seam by seam, each behind a check that only tightens; no rewrite. The steps are the [build order](#12-build-order) below.
 
-**Decided by.** ADR `261124-150516` (two sides, one contract, two entries; amends `261015-042933`, whose three roles stand as three ways to run the one program, and `261122-173853`, whose "a role setting read once" becomes "which entries are on"), ADR `261122-173853` (the two kinds of state), ADR `261018-124422` (one program, one package).
+**Decided by.** ADR `261207-140705` ("Where things live and run": the current rules in one place, and the sentences of older records they retire), ADR `261124-150516` (two sides, one contract, two entries; amends `261015-042933`, whose three roles stand as three ways to run the one program, and `261122-173853`, whose "a role setting read once" becomes "which entries are on"), ADR `261122-173853` (the two kinds of state), ADR `261018-124422` (one program, one package).
 
-**Which one is home.** If a person has a computer of their own running DorkOS, it is the home of their private space, and their DorkOS in the cloud is a way in: it shows the space from anywhere, lists their computers and is where team spaces meet them. The cloud is the home only for a person with no computer (ADR `261124-194115`). Each agent has one home. An agent that runs on a cloud agent computer has its home in the person's DorkOS in the cloud, so it keeps working while the Mac is off, and a person may choose the cloud as an agent's home for good. An agent does not move back and forth, and the cloud holds no copy of an agent that lives on the person's computer (ADR `261125-113808`). Open, for the design of the contract over the wire (roadmap item 8, DOR-5163 to DOR-5170): what an agent in the cloud may do on the person's Mac, which sign-ins and connections it can use, and how the app on a Mac reaches it.
+**Which one is home.** A person's own computer is the home of their private space; their DorkOS in the cloud is the home only when they have no computer. Each agent has one home and is never copied. The rules are ADR `261207-140705` (rules 5 and 6). What an agent in the cloud may do on the person's Mac, which sign-ins and connections it can use, and how the app on a Mac reaches it are not part of the contract over the wire: they belong to the design item "two homes working together" (ADR `261125-113808`, amended 2026-12-07).
 
 ## 2. The contract between the two sides
 
 **Today.** The contract was designed for cloud agent computers and is only partly built.
 
-| Operation                                                                                  | State                                                                                                                                                                                         |
-| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `chats.list`, `session.stream`, `session.send`, `session.interrupt`, `interaction.respond` | Built and tested at both ends, behind the `sessionRelay.enabled` experiment (default off): `packages/shared/src/session-relay.ts`, `services/core/session-relay/`, `services/core/hub-relay/` |
-| `agents.sync`, `turn.start`, `tools.list`, `tools.call`, `computer.status`                 | Schema only, in `packages/shared/src/session-relay-agent-computer.ts`. No file under `apps/` imports it                                                                                       |
-| The forwarding runtime on the space side                                                   | Not built                                                                                                                                                                                     |
+| Operation                                                                                    | State                                                                                                                                                                                             |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `chats.list`, `session.stream`, `session.send`, `session.interrupt`, `interaction.respond`   | Built and tested at both ends, behind the `sessionRelay.enabled` experiment (default off): `packages/shared/src/session-relay.ts`, `services/core/session-relay/`, `services/core/hub-relay/`     |
+| `agents.sync` (put and remove), `computer.status`, the chat reads, `call.cancel`             | Built at both ends (on a Mac, behind the `remoteComputers.enabled` experiment): `packages/shared/src/wire/`, `services/core/hub-relay/agent-sync/` and `computer-status/` (steps W7, W8, W11 PR1) |
+| The computer record; a Mac as a home                                                         | Built: `services/space-computers/` (W5), `services/core/mac-home/` (W6)                                                                                                                           |
+| The forwarding runtime on the space side                                                     | Built for reads (`services/core/hub-relay/forwarding-runtime/`, W8). It refuses to start, steer or stop a turn (`REMOTE_TURNS_USE_TURN_PORT`) until W15                                           |
+| The rules copy (W10), `tools.list` and `tools.call` (W12), records (W14), turns (W15 to W17) | Not built. `turn.start` and the tool calls exist as schema only, in `packages/shared/src/session-relay-agent-computer.ts`                                                                         |
 
 A Mac never uses any of it for its own runtimes: even a relayed request resolves the runtime in-process (`services/core/session-relay/live-deps.ts`).
 
@@ -141,20 +146,20 @@ A Mac never uses any of it for its own runtimes: even a relayed request resolves
 
 **How we get there.**
 
-1. One turn port inside the process ([Turns](#5-turns)), so the space side already calls "start, stream, stop" through one door.
-2. The DorkOS tool server out of the Claude Code runtime, behind the `tools.list` and `tools.call` shape (DOR-4926, under server boundaries DOR-4921).
-3. Build the schema-only operations over the channel that already carries the chat operations.
-4. The forwarding runtime on the space side, so a cloud home or a Mac drives a remote computer like a local one (the agent-computer issues DOR-2935, DOR-2939 and DOR-2940).
+1. Built: one turn port inside the process ([Turns](#5-turns)), so the space side calls "start, stream, stop" through one door.
+2. The DorkOS tool server out of the Claude Code runtime, behind the `tools.list` and `tools.call` shape (DOR-4926, under server boundaries DOR-4921). The tools port every runtime's DorkOS tools go through is built (`services/tools-port/`).
+3. The rest of the operations over the channel that already carries the chat operations, in the steps of `specs/space-computer-contract/`: the rules copy (W10), tool calls (W12), records (W14), then turns (W15 to W17).
+4. The forwarding runtime drives a remote computer's turns like a local one's once W15 binds chats to computers (the agent-computer issues DOR-2935, DOR-2939 and DOR-2940).
 
-**Open: the permission gate across the wire.** The gate belongs on the space side, but a runtime checks tools beside its own process and reads an agent's level in-process today (about 36 imports of the turn-power code and 33 of the agent-identity code from `services/runtimes`). Across a wire the computer needs a signed, read-only copy of the agent's rules, refreshed by `agents.sync`, with the space side still deciding anything that changes state. The architect writes a design note before step 3; Security reads it; the operator decides.
+**The permission gate across the wire** is decided: ADR `261207-140706`. Its design note is `specs/space-computer-contract/design-permission-gate.md`.
 
-**Decided by.** ADR `261124-150516` (it amends `261123-170832` for the computer-to-computer wire only: that wire negotiates, while the HTTP API keeps "breaking changes land at once"); the operation set comes from `specs/everything-is-a-space/design-agent-computers.md`.
+**Decided by.** ADR `261124-150516` (it amends `261123-170832` for the computer-to-computer wire only: that wire negotiates, while the HTTP API keeps "breaking changes land at once"), ADR `261207-140706` (the permission gate). The operations are specified in `specs/space-computer-contract/02-specification.md`.
 
 ## 3. The space side
 
-**Today.** Space data lives in two systems. The Mac's rooms (`services/rooms`, SQLite, synchronous) serve one owner and run turns. The space store (`services/spaces`, Postgres) serves many people with roles, invites and erasure, and runs no turns. `CommunityAdapter` (`packages/shared/src/community-adapter.ts`) is how the app reads any space. An import wall keeps `rooms` and `spaces` apart (`apps/server/eslint-rules/space-boundary.js`). Owner checks are Mac-wide (`readOwnerAccount`, `isInstallOwner` in `services/core/auth/`).
+**Today.** Space data lives in two systems. The Mac's rooms (`services/rooms`, SQLite, synchronous) serve one owner and run turns. The space store (`services/spaces`, Postgres) serves many people with roles, invites and erasure, and runs no turns. `CommunityAdapter` (`packages/shared/src/community-adapter.ts`) is how the app reads any space. An import wall keeps `services/spaces` apart from the whole rest of the server, both ways: the space code imports only itself and what the space image installs, and nothing else in the server imports it (`apps/server/eslint-rules/space-boundary.js`). Owner checks are Mac-wide (`readOwnerAccount`, `isInstallOwner` in `services/core/auth/`).
 
-**Target.** One model for a space: the space store's. A hub is a one-tenant space server. The private space on a Mac stays on the Mac's store (amended 2026-12-02: PGlite is not adopted); the one model is held by one contract for each kind of space data, with both stores behind it and one conformance suite both pass. Anything a private space offers, every space offers. Member checks ("may this member do this in this space") replace owner checks, and become the capability registry's visibility rule.
+**Target.** One model for a space: the space store's. A hub runs the one program in hub role: the space side for one person, on the machine store (ADR `261122-173853`, amendment of 2026-12-02). The private space on a Mac stays on the Mac's store (amended 2026-12-02: PGlite is not adopted); the one model is held by one contract for each kind of space data, with both stores behind it and one conformance suite both pass. Anything a private space offers, every space offers. Member checks ("may this member do this in this space") replace owner checks, and become the capability registry's visibility rule.
 
 The server's domains regroup under the two sides. The four kernels from the November 21 report stand, with one rule: **a kernel imports no feature domain.**
 
@@ -165,9 +170,12 @@ The server's domains regroup under the two sides. The four kernels from the Nove
 | Plumbing         | `access/` kernel (sign-in, the session gate, caller identity), `config/` kernel, `remote-access/`, `telemetry/`, the HTTP chain and OpenAPI                                                                                                                                                                                                                                               |
 | Split by the cut | `conversations/chat-messages` and `private-messages` go to the space side; the mini app isolation host, marketplace file writes and mesh's folder scan stay on the computer side; `search` indexes both                                                                                                                                                                                   |
 
-**Open:** the grouping in this table is the architect's proposal, from the November 21 report's kernels and the computer-side trace; no record decides it. The server-boundaries epic (DOR-4921) settles the names, and the operator decides.
+Which side each folder under `services/` is on today is recorded in `apps/server/eslint-rules/sides.json` (computer, space, kernel or front door; DOR-5158). **Open:** this table's target names and kernels, which today's folders do not have yet. The server-boundaries epic (DOR-4921) settles them, and the operator decides.
 
-Three import walls hold it: the existing `rooms` and `spaces` wall; a `services/*` boundary rule with an allowlist that may only shrink; and a computer-entry wall that refuses any space-side import.
+The walls that hold it:
+
+- **Built:** the space server's wall (`space-boundary.js`); the `services/*` import boundary, whose list of allowed pairs may only shrink (`import-boundary.js`, DOR-4924); the computer wall, which counts each computer-side file's imports from the space side against a baseline that may only fall (`computer-wall.js`, DOR-5158); and the turn port's ratchet (`turn-port-boundary.js`). All four are under `apps/server/eslint-rules/`.
+- **Not built:** the computer entry and its import-graph test, which refuses any space-side import (DOR-5158).
 
 **How we get there** (ADR `261122-173853`'s order, with "after launch" removed):
 
@@ -185,7 +193,7 @@ Beside the order: the gates G1 to G4 (one wire schema, table placement, conforma
 
 ## 4. The computer side
 
-**Today.** Runtimes sit behind `AgentRuntime` (`packages/shared/src/agent-runtime.ts`) with a shared conformance suite: Claude Code, Codex, OpenCode and Doe in `services/runtimes/`. Every runtime process is a plain child of the server; Doe runs inside it. The local sealed computer (`computer-local`, a Lima VM, default off, `services/computers/`) runs plain OpenCode in the guest, reached by a host-side OpenCode client (`services/runtimes/opencode/computer/`) and a tool bridge back (`startup/computer-mcp-bridge.ts`). It does not yet pass conformance (DOR-4902).
+**Today.** Runtimes sit behind `AgentRuntime` (`packages/shared/src/agent-runtime.ts`) with a shared conformance suite: Claude Code, Codex, OpenCode and Doe in `services/runtimes/`. Every runtime process is a plain child of the server; Doe runs inside it. The local sealed computer (`computer-local`, a Lima VM, default off, `services/computers/`) runs plain OpenCode in the guest, reached by a host-side OpenCode client (`services/runtimes/opencode/computer/`) and a tool bridge back (`startup/computer-mcp-bridge.ts`). It passes the shared conformance suite (`services/runtimes/opencode/computer/__tests__/conformance.test.ts`, DOR-4902) but is not on the contract yet (DOR-5167).
 
 **Target.** The computer side is: runtimes, turn dispatch and streams, workspaces and worktrees, the terminal, the agent's browser, keep-awake, harness projection, the tool bridge client, a relay dialer and a small store with the run record. A **headless computer side** leaves out rooms, schedules, connections, mini app records, search, audit, sign-in pages and the client files. It is about 100,000 lines with OpenCode only, or about 175,000 with every runtime, out of about 750,000 in `apps/server/src`.
 
@@ -195,11 +203,11 @@ Beside the order: the gates G1 to G4 (one wire schema, table placement, conforma
 
 **How we get there.**
 
-1. A computer entry that boots alone, held by a lint wall and a test that it imports nothing from the space side (DOR-5158).
+1. A computer entry that boots alone, held by a lint wall and a test that it imports nothing from the space side (DOR-5158). The lint wall is built ([the space side](#3-the-space-side)); the entry and its test are not.
 2. The spike: can the computer side run as its own long-lived process on a Mac, runtime by runtime? OpenCode (a sidecar) and Codex (one app-server) look easy; Claude Code depends on owning its child process; Doe runs in-process.
 3. The agent computer becomes the computer entry, with an image target (DOR-2935, DOR-2939, DOR-2940).
-4. The computer record and "add a machine"; then the account directory, one sidebar grouped by computer, linking a Mac, and the self-hosted wake channel (DOR-2949, DOR-2950, DOR-2951, DOR-2961). Today each of those assumes a cloud home; under the target a Mac can be the home.
-5. `computer-local` moves onto the contract and passes conformance (DOR-4902).
+4. The computer record (built, `services/space-computers/`) and "add a machine" (not built); then the account directory, one sidebar grouped by computer, linking a Mac, and the self-hosted wake channel (DOR-2949, DOR-2950, DOR-2951, DOR-2961). Today each of those assumes a cloud home; under the target a Mac can be the home.
+5. `computer-local` moves onto the contract (DOR-5167). It already passes conformance (DOR-4902).
 6. The parked browser engine goes, so `browser/` names the shipped browser (DOR-4284).
 
 **Open:** whether the computer side runs as its own process on a Mac. The spike decides; recovery ships either way.
@@ -208,7 +216,7 @@ Beside the order: the gates G1 to G4 (one wire schema, table placement, conforma
 
 ## 5. Turns
 
-**Today.** Space-side code calls `services/session` directly in about 156 import lines; about 100 of them are rooms, tasks, heartbeats, canvas and mini apps starting and watching turns (for example `services/rooms/room-turn-runner.ts`, `services/tasks/scheduled-run-power.ts`). A restart loses the running turn. What survives is data: queued messages (`services/session/message-queue-store.ts`), the event log, held dispatches. Open asks expire at boot (`services/session/expire-orphaned-asks.ts`); open beats and task runs are marked failed (`services/heartbeats/beat-runner.ts`, `services/tasks/crash-recovery.ts`). Follow-up work (a hand-off, a report to a parent chat, a due wake) lives in memory, and each lost case has been fixed by hand (DOR-3816, DOR-5087, DOR-3231, DOR-4626, DOR-4148).
+**Today.** The turn port, the run record, the outbox and recovery are built (`services/runs/`: `turn-port.ts`, `effects/worker.ts`, `recovery/run-recovery.ts`; wired in `startup/steps/after-listen.ts`). Rooms (through `services/rooms/turn-door/`), tasks, heartbeats, chats and mini apps start turns through the port; its computer face is `services/session/turn-port/computer-turn-port.ts`, and a ratchet keeps the rest of the space side off turn code (`turn-port-boundary.js`). A restart no longer loses a running turn unseen: at boot, recovery decides each run once. A run continues where its runtime can resume, up to the cap, or ends with nothing replayed; a room turn that already answered ends `quiet` (DOR-5537). The own-process spike is not done.
 
 **Target.**
 
@@ -219,7 +227,7 @@ Beside the order: the gates G1 to G4 (one wire schema, table placement, conforma
 - **Recovery with caps.** Work tied to a dead process is dropped, never replayed. A turn continues only where its runtime can resume, at most three times in a row. A turn a person stopped, or one waiting on a person, never continues. The agent is told what background work died.
 - **The own-process test.** The spike in [the computer side](#4-the-computer-side) may make restarts rarer. It never removes them, so everything above ships either way.
 
-**How we get there.** The turn port first, one caller at a time, with the run record and the outbox behind it; then the recovery rule; then the spike. Each lands behind the existing turn path (epic DOR-5153: the turn port DOR-5157, the run record DOR-5159, the outbox DOR-5160, recovery DOR-5161, the spike DOR-5162). A transport-independent session lock (DOR-2346) serves the one-writer rule.
+**How we get there.** Built, in this order: the turn port, one caller at a time, with the run record and the outbox behind it; then the recovery rule (epic DOR-5153: the turn port DOR-5157, the run record DOR-5159, the outbox DOR-5160, recovery DOR-5161). Left: the spike (DOR-5162). The session lock is transport-independent (DOR-2346) and serves the one-writer rule.
 
 **Open:** the cap values (three tries, what counts as safe) are judgment calls to tune from real use; the turns owner adjusts them.
 
@@ -265,7 +273,7 @@ Beside the order: the gates G1 to G4 (one wire schema, table placement, conforma
 
 ## 8. Mini apps and the core test
 
-**Today.** `apps/server/src/services` has 38 domains and grows by one per idea. A mini app can already run its server half as its own limited process (`services/extensions/isolation/`), on a timer, with network access, and can start a turn (`services/extensions/agent-send/agent-send.ts`). A connected app's events reach one chat per subscription (`services/connectors/events/delivery-service.ts`). Heartbeat wakes take internal facts only (`services/heartbeats/event-wakes.ts`).
+**Today.** `apps/server/src/services` has 42 domains and grows by one per idea. A mini app can already run its server half as its own limited process (`services/extensions/isolation/`), on a timer, with network access, and can start a turn (`services/extensions/agent-send/agent-send.ts`). A connected app's events reach one chat per subscription (`services/connectors/events/delivery-service.ts`). Heartbeat wakes take internal facts only (`services/heartbeats/event-wakes.ts`). DorkOS's own events (an approval's answer, a finished sign-in, a to-do) wake a chat through the outbox (`services/runs/effects/wakes.ts`); nothing outside DorkOS can yet.
 
 **Target.** A feature goes in the core only if at least one is true:
 
@@ -284,7 +292,7 @@ If all three are false, it is a mini app, or a schedule with a skill. Watchers (
 5. A watcher an agent built needs a person to approve its exact files before it may use a connection.
 6. The Relay webhook publishes to a subject nothing acts on.
 
-Then the wake (the closest issue is DOR-3563, "a chat can wait on an outside condition and be woken"), then a first-party pull request watcher. Related author-API work: `ctx.relay` (DOR-2682), the per-mini-app database (DOR-2684), publishing `packages/extension-api` (DOR-3544).
+Then the wake (epic DOR-5154, spec `specs/one-wake-and-watchers/`; DOR-3563, "a chat can wait on an outside condition and be woken"), then a first-party pull request watcher. Related author-API work: `ctx.relay` (DOR-2682), the per-mini-app database (DOR-2684), publishing `packages/extension-api` (DOR-3544).
 
 **Open:** gap 4 needs a Security ruling, because today strangers never wake a beat and an approved subscription still counts as outside words.
 
@@ -356,10 +364,10 @@ One ordered list, by what each step needs and unlocks. No dates. Steps 1 to 19 a
 
 **Next, in this order.**
 
-5. **Turns survive restarts** ([Turns](#5-turns)): the turn port, the run record, follow-up work saved with the turn, recovery with caps (epic DOR-5153; the turn port is DOR-5157). Needs 1 and 2. Unlocks updates at any time; hand-offs, reports and wakes that cannot be lost; honest status on every device.
+5. **Turns survive restarts** ([Turns](#5-turns)): the turn port, the run record, follow-up work saved with the turn, recovery with caps (epic DOR-5153; the turn port is DOR-5157). Built, all but the spike, which is step 7. Needs 1 and 2. Unlocks updates at any time; hand-offs, reports and wakes that cannot be lost; honest status on every device.
 6. **A computer side that starts alone**: the DorkOS tool server leaves the Claude Code runtime (DOR-4926), and a computer entry boots with a lint wall (DOR-5158; epic DOR-5152). Needs 5, because the turn port is the seam.
 7. **The own-process test**, runtime by runtime. Needs 6. If it holds, updating the rest of DorkOS stops ending turns.
-8. **The contract over the wire**: the permission-gate design note, then the wire operations, the computer record and adding a machine; `computer-local` converges (DOR-2935, DOR-2939, DOR-2940, DOR-4902). Needs 6. Unlocks 13 and 14.
+8. **The contract over the wire**: the wire operations, the computer record and adding a machine; `computer-local` converges (DOR-2935, DOR-2939, DOR-2940, DOR-5167). Built so far: agent sync, status, chat reads, the computer record and a Mac as a home ([the contract](#2-the-contract-between-the-two-sides)); the permission gate is decided (ADR `261207-140706`). Needs 6. Unlocks 13 and 14.
 9. **One wake, and watchers as mini apps**: the author-API gaps, the wake (DOR-3563), then a first-party pull request watcher. Needs 5. Beside 6 to 8.
 10. **Send to an agent**: one capability and its projections (epic DOR-5155; spec first). Needs 1 and 2. Beside 6 to 9.
 11. **The Community Space opens**, when its checks pass. Its own track, beside 5 to 10. Opening it ends the freeze on the space code.
@@ -439,15 +447,14 @@ If you see one of these stated as the plan, it is out of date.
 
 ## Open questions
 
-| Question                                                                        | Who decides                                                     |
-| ------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| The permission gate across the wire                                             | The architect's design note, Security's read, then the operator |
-| Whether the computer side runs as its own process on a Mac                      | The own-process spike                                           |
-| The send capability's shapes                                                    | A spec, then the operator                                       |
-| Whether an owner-approved subscription may wake a beat                          | Security                                                        |
-| Internal folder names: "space" or "community"                                   | The operator (DOR-4957)                                         |
-| Server domains as packages, or a lint ratchet only                              | The operator, once the ratchet shows the cost                   |
-| Recovery cap values                                                             | The turns owner, from real use                                  |
-| The playbook's rule kinds, and how space, room and agent levels combine         | A spec, then the operator (ADR `261124-152801`)                 |
-| The server's domain grouping under the two sides                                | DOR-4921, then the operator                                     |
-| Who owns a published page, and what a published mini app's sealed box may reach | A spec, then the operator (ADR `261125-183122`)                 |
+| Question                                                                        | Who decides                                     |
+| ------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Whether the computer side runs as its own process on a Mac                      | The own-process spike                           |
+| The send capability's shapes                                                    | A spec, then the operator                       |
+| Whether an owner-approved subscription may wake a beat                          | Security                                        |
+| Internal folder names: "space" or "community"                                   | The operator (DOR-4957)                         |
+| Server domains as packages, or a lint ratchet only                              | The operator, once the ratchet shows the cost   |
+| Recovery cap values                                                             | The turns owner, from real use                  |
+| The playbook's rule kinds, and how space, room and agent levels combine         | A spec, then the operator (ADR `261124-152801`) |
+| The target names and kernels for the server's domains under the two sides       | DOR-4921, then the operator                     |
+| Who owns a published page, and what a published mini app's sealed box may reach | A spec, then the operator (ADR `261125-183122`) |

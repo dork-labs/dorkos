@@ -21,6 +21,8 @@ Accepted (operator decision, 2026-11-24, on the architect's review of Herdr, Buz
 - [261123-170832](261123-170832-api-stability-without-deprecation-periods.md): "breaking changes land at once with every caller fixed" stands for the HTTP API and its streams. It does not cover the contract between two computers, where the caller is another machine on another version: that wire negotiates, as below.
 - [261012-211000](261012-211000-local-agent-computer.md): the local sealed computer stands as built, with its sealing rules. It forwards OpenCode's own protocol for now and moves onto the contract below.
 
+**Amended by** [261207-140706](261207-140706-the-permission-gate-across-the-wire.md) (2026-12-07): see the note under the Decision.
+
 **Builds on:** [261018-124422](261018-124422-one-program-before-launch.md) (one package, one release, one entry per role), [261006-235238](261006-235238-one-dorkos-server-in-every-size.md) (only one place runs an agent at a time), ADR-0089 (each runtime SDK stays inside its adapter: the model for the computer entry's lint wall) and ADR-0213 with [261005-105209](261005-105209-isolated-extension-server-halves-run-as-a-permission-model-subprocess.md) (a mini app's server half may run as its own limited process: the trust-level split this record names).
 
 ## Context
@@ -40,6 +42,8 @@ We will give the two kinds of state two sides in the code, with one contract bet
 - **How we get there.** Seam by seam, each behind a check that only tightens: one turn port that every space-side caller uses; the DorkOS tool server out of the Claude Code runtime; a computer entry that starts with no space-side code, held by a lint wall; then the wire. No rewrite.
 
 One question stays open and gets its own design note before the wire is built: the permission gate. It belongs on the space side, but a runtime checks tools beside its own process and reads an agent's level in-process today. Across a wire the computer needs a signed, read-only copy of the agent's rules, with the space side still deciding anything that changes state.
+
+**Settled since, by ADR [261207-140706](261207-140706-the-permission-gate-across-the-wire.md)** (the operator's picks of 2026-11-25, signed by Security): the gate is no longer open. A decision is split by authority, not by effect, which retires "the space side still deciding anything that changes state" above. The signed copy travels by `rules.put` under a lease, and `agents.sync` is never read for trust.
 
 ## Consequences
 
