@@ -195,7 +195,7 @@ describe('before any second factor works remotely', () => {
 
   it('a passkey for the computer’s network name or its network address works from away', () => {
     // Other devices reach both, so only the loopback names mean "this computer only".
-    for (const rpId of ['dc-mbp-m4-2.lan', '192.168.1.42', 'studio.local']) {
+    for (const rpId of ['sams-macbook.lan', '192.168.1.42', 'studio.local']) {
       expect(
         worksFromOtherDevices({ kind: 'passkey', rpId } as Parameters<
           typeof worksFromOtherDevices

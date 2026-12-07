@@ -35,7 +35,7 @@ describe('readLanAddresses', () => {
 
 describe('toLocalName', () => {
   it('turns a computer name into its lower-case .local name', () => {
-    expect(toLocalName('DC-MBP-M4-2')).toBe('dc-mbp-m4-2.local');
+    expect(toLocalName('SAMS-MACBOOK')).toBe('sams-macbook.local');
     expect(toLocalName('Studio.local')).toBe('studio.local');
   });
 
