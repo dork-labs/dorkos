@@ -16,10 +16,10 @@ interface TelemetryAccountLinkLineProps {
 export function TelemetryAccountLinkLine({ turnedOff, variant }: TelemetryAccountLinkLineProps) {
   const Icon = turnedOff ? Link2Off : Link2;
   const text = turnedOff
-    ? 'Not joined to your DorkOS account. You turned that off.'
+    ? 'Not tied to your DorkOS account. You turned that off.'
     : variant === 'inform'
-      ? 'If you link a DorkOS account, this data is joined to it.'
-      : 'If you share and link a DorkOS account, this data is joined to it.';
+      ? 'If you link a DorkOS account, this data is tied to it.'
+      : 'If you share and link a DorkOS account, this data is tied to it.';
   return (
     <p className="text-muted-foreground flex items-start gap-2 text-xs">
       <Icon className="mt-0.5 size-(--size-icon-xs) shrink-0" aria-hidden />

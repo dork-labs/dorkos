@@ -56,16 +56,24 @@ export function TelemetryChoiceMoment({ linkTurnedOff }: TelemetryChoiceMomentPr
         <DialogTitle>Share anonymous usage data?</DialogTitle>
         <DialogDescription>
           A daily ping, package installs and feature use. Never your prompts, code or files.
+          {/* Announced with the dialog. The host's DialogContent is shared by
+              every moment, so the sentence joins the description here rather
+              than through an extra aria-describedby id. */}{' '}
+          <span className="sr-only">Nothing is sent until you choose.</span>
         </DialogDescription>
       </DialogHeader>
 
-      <p className="text-muted-foreground text-xs">Nothing is sent until you choose.</p>
+      {/* The visible copy of the sentence above; hidden from screen readers so
+          it is not read twice. */}
+      <p aria-hidden className="text-muted-foreground text-xs">
+        Nothing is sent until you choose.
+      </p>
       <TelemetryAccountLinkLine turnedOff={linkTurnedOff} variant="choice" />
       <TelemetryPayloadDisclosure />
 
       <DialogFooter className="gap-2 sm:items-center sm:justify-between">
         {updateConfig.isError ? (
-          <p role="alert" className="text-destructive text-xs">
+          <p role="alert" className="text-status-warning-fg text-xs">
             Couldn’t save your choice. Try again.
           </p>
         ) : (

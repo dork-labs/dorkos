@@ -52,7 +52,7 @@ describe('TelemetryInformMoment', () => {
     const transport = renderCard(<TelemetryInformMoment onClose={vi.fn()} linkTurnedOff={false} />);
     expect(screen.getByText('DorkOS shares anonymous usage data')).toBeInTheDocument();
     expect(
-      screen.getByText('If you link a DorkOS account, this data is joined to it.')
+      screen.getByText('If you link a DorkOS account, this data is tied to it.')
     ).toBeInTheDocument();
     await waitFor(() => expect(transport.reportTelemetryCardShown).toHaveBeenCalledTimes(1));
   });
@@ -62,6 +62,16 @@ describe('TelemetryInformMoment', () => {
     const transport = renderCard(<TelemetryInformMoment onClose={onClose} linkTurnedOff={false} />);
     fireEvent.click(screen.getByRole('button', { name: 'Turn off sharing' }));
     await waitFor(() => expect(transport.updateConfig).toHaveBeenCalledWith(OFF));
+  });
+
+  it('shows a failed turn-off as a notice, not an error', async () => {
+    const transport = renderCard(<TelemetryInformMoment onClose={vi.fn()} linkTurnedOff={false} />);
+    vi.mocked(transport.updateConfig).mockRejectedValue(new Error('500'));
+    fireEvent.click(screen.getByRole('button', { name: 'Turn off sharing' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Couldn’t turn it off. Try again.');
+    expect(alert).toHaveClass('text-status-warning-fg');
+    expect(alert).not.toHaveClass('text-destructive');
   });
 
   it('closes on "Got it" without writing anything', () => {
@@ -75,7 +85,7 @@ describe('TelemetryInformMoment', () => {
   it('shows a stored no to linking as off', () => {
     renderCard(<TelemetryInformMoment onClose={vi.fn()} linkTurnedOff />);
     expect(
-      screen.getByText('Not joined to your DorkOS account. You turned that off.')
+      screen.getByText('Not tied to your DorkOS account. You turned that off.')
     ).toBeInTheDocument();
   });
 
@@ -91,11 +101,28 @@ describe('TelemetryChoiceMoment', () => {
   it('asks with two equal buttons and says nothing is sent until then', async () => {
     const transport = renderCard(<TelemetryChoiceMoment linkTurnedOff={false} />);
     expect(screen.getByText('Share anonymous usage data?')).toBeInTheDocument();
-    expect(screen.getByText('Nothing is sent until you choose.')).toBeInTheDocument();
+    expect(screen.getByText('Nothing is sent until you choose.', { selector: 'p' })).toBeVisible();
     const decline = screen.getByRole('button', { name: 'Don’t share' });
     const share = screen.getByRole('button', { name: 'Share' });
     expect(decline.className).toBe(share.className);
     await waitFor(() => expect(transport.reportTelemetryCardShown).toHaveBeenCalledTimes(1));
+  });
+
+  it('announces that nothing is sent with the dialog itself', () => {
+    renderCard(<TelemetryChoiceMoment linkTurnedOff={false} />);
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription(
+      /Never your prompts, code or files\. Nothing is sent until you choose\.$/
+    );
+  });
+
+  it('shows a failed save as a notice, not an error', async () => {
+    const transport = renderCard(<TelemetryChoiceMoment linkTurnedOff={false} />);
+    vi.mocked(transport.updateConfig).mockRejectedValue(new Error('500'));
+    fireEvent.click(screen.getByRole('button', { name: 'Share' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Couldn’t save your choice. Try again.');
+    expect(alert).toHaveClass('text-status-warning-fg');
+    expect(alert).not.toHaveClass('text-destructive');
   });
 
   it('shares the three channels, or declines with the account link off too', async () => {
