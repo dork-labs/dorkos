@@ -57,7 +57,7 @@
     "@dorkos/skills": "workspace:*",
     "@hono/node-server": "^2.1.6",
     "@modelcontextprotocol/sdk": "1.32.0",
-    "@ngrok/ngrok": "^1.7.0",
+    "@ngrok/ngrok": "^1.8.0",
     "@noble/curves": "^2.4.0",
     "@openai/codex": "0.163.0",
     "@openai/codex-sdk": "~0.163.0",

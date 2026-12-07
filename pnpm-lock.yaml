@@ -502,8 +502,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/shared
       '@ngrok/ngrok':
-        specifier: ^1.7.0
-        version: 1.7.0
+        specifier: ^1.8.0
+        version: 1.8.0
       '@openai/codex':
         specifier: 0.163.0
         version: 0.163.0
@@ -630,11 +630,11 @@ importers:
         specifier: 0.28.2
         version: 0.28.2
       '@ngrok/ngrok-darwin-arm64':
-        specifier: 1.7.0
-        version: 1.7.0
+        specifier: 1.8.0
+        version: 1.8.0
       '@ngrok/ngrok-win32-x64-msvc':
-        specifier: 1.7.0
-        version: 1.7.0
+        specifier: 1.8.0
+        version: 1.8.0
       '@openai/codex-darwin-arm64':
         specifier: npm:@openai/codex@0.163.0-darwin-arm64
         version: '@openai/codex@0.163.0-darwin-arm64'
@@ -768,8 +768,8 @@ importers:
         specifier: 1.32.0
         version: 1.32.0(@cfworker/json-schema@4.1.1)(zod@4.6.7)
       '@ngrok/ngrok':
-        specifier: ^1.7.0
-        version: 1.7.0
+        specifier: ^1.8.0
+        version: 1.8.0
       '@noble/curves':
         specifier: ^2.4.0
         version: 2.4.0
@@ -1426,8 +1426,8 @@ importers:
         specifier: 1.32.0
         version: 1.32.0(@cfworker/json-schema@4.1.1)(zod@4.6.7)
       '@ngrok/ngrok':
-        specifier: ^1.7.0
-        version: 1.7.0
+        specifier: ^1.8.0
+        version: 1.8.0
       '@openai/codex':
         specifier: 0.163.0
         version: 0.163.0
@@ -4476,89 +4476,89 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@ngrok/ngrok-android-arm64@1.7.0':
-    resolution: {integrity: sha512-8tco3ID6noSaNy+CMS7ewqPoIkIM6XO5COCzsUp3Wv3XEbMSyn65RN6cflX2JdqLfUCHcMyD0ahr9IEiHwqmbQ==}
+  '@ngrok/ngrok-android-arm64@1.8.0':
+    resolution: {integrity: sha512-A6RBN6u5aurJOZr83kJubp3NMBQTlh1n18gETX86AOC9Ym76tAS7/DotONDcK3TVq07MdJ/HlXvEXv2PmpHpeA==}
     engines: {node: '>= 10'}
     cpu: [arm64]
     os: [android]
 
-  '@ngrok/ngrok-darwin-arm64@1.7.0':
-    resolution: {integrity: sha512-+dmJSOzSO+MNDVrPOca2yYDP1W3KfP4qOlAkarIeFRIfqonQwq3QCBmcR7HAlZocLsSqEwyG6KP4RRvAuT0WGQ==}
+  '@ngrok/ngrok-darwin-arm64@1.8.0':
+    resolution: {integrity: sha512-GysV47h9LdfXNEElSSCJgsBD+8Y2jzb+xwVj+aP/V2qru52lcc4za0GEFMWLIi2ue8yzXN2Qarrei6p02fO7Jw==}
     engines: {node: '>= 10'}
     cpu: [arm64]
     os: [darwin]
 
-  '@ngrok/ngrok-darwin-universal@1.7.0':
-    resolution: {integrity: sha512-fDEfewyE2pWGFBhOSwQZObeHUkc65U1l+3HIgSOe094TMHsqmyJD0KTCgW9KSn0VP4OvDZbAISi1T3nvqgZYhQ==}
+  '@ngrok/ngrok-darwin-universal@1.8.0':
+    resolution: {integrity: sha512-gnGSxHCD4VX3SbfbCV5RriWaUUR7Vtda3dsD3St3zN0XMeewKPoCZOtN3/C1rBDLQTNnAzmejmn0J+csejW4Kw==}
     engines: {node: '>= 10'}
     os: [darwin]
 
-  '@ngrok/ngrok-darwin-x64@1.7.0':
-    resolution: {integrity: sha512-+fwMi5uHd9G8BS42MMa9ye6exI5lwTcjUO6Ut497Vu0qgLONdVRenRqnEePV+Q3KtQR7NjqkMnomVfkr9MBjtw==}
+  '@ngrok/ngrok-darwin-x64@1.8.0':
+    resolution: {integrity: sha512-rgNQwr4X5jJef7PmIJkaqdsYm0sbIUj92HOXOuKUl+CTtGLLKL4BlhOjoVUxnVSP17y4mQeffgvowkBC/1D+dA==}
     engines: {node: '>= 10'}
     cpu: [x64]
     os: [darwin]
 
-  '@ngrok/ngrok-freebsd-x64@1.7.0':
-    resolution: {integrity: sha512-2OGgbrjy3yLRrqAz5N6hlUKIWIXSpR5RjQa2chtZMsSbszQ6c9dI+uVQfOKAeo05tHMUgrYAZ7FocC+ig0dzdQ==}
+  '@ngrok/ngrok-freebsd-x64@1.8.0':
+    resolution: {integrity: sha512-AS2N0Guk6DExIwwRszfO9yx0UB+7HMr8UPhSOqkBARL4FnzFd7ytvsx00OycriOZGuR5jNzU+OFzZ68+q+E+kA==}
     engines: {node: '>= 10'}
     cpu: [x64]
     os: [freebsd]
 
-  '@ngrok/ngrok-linux-arm-gnueabihf@1.7.0':
-    resolution: {integrity: sha512-SN9YIfEQiR9xN90QVNvdgvAemqMLoFVSeTWZs779145hQMhvF9Qd9rnWi6J+2uNNK10OczdV1oc/nq1es7u/3g==}
+  '@ngrok/ngrok-linux-arm-gnueabihf@1.8.0':
+    resolution: {integrity: sha512-KHWdtjtaAC5kn+wQGxpQ2LJZJFuSDYOdmXmCfGR6Hkj4JsjHvpOXoFLhrivZAG2JCMFibd9/e3uysE+CG4dB4w==}
     engines: {node: '>= 10'}
     cpu: [arm]
     os: [linux]
 
-  '@ngrok/ngrok-linux-arm64-gnu@1.7.0':
-    resolution: {integrity: sha512-KDMgzPKFU2kbpVSaA2RZBBia5IPdJEe063YlyVFnSMJmPYWCUnMwdybBsucXfV9u1Lw/ZjKTKotIlbTWGn3HGw==}
+  '@ngrok/ngrok-linux-arm64-gnu@1.8.0':
+    resolution: {integrity: sha512-HqZ/zEaPCYy1my8fNnsZvhhP1WKrr/Ad1i2mn9nDeDJ3ZHoup5X932XVDwOLiszYD4mmaK3M8OqlM4V+R4N08Q==}
     engines: {node: '>= 10'}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@ngrok/ngrok-linux-arm64-musl@1.7.0':
-    resolution: {integrity: sha512-e66vUdVrBlQ0lT9ZdamB4U604zt5Gualt8/WVcUGzbu8s5LajWd6g/mzZCUjK4UepjvMpfgmCp1/+rX7Rk8d5A==}
+  '@ngrok/ngrok-linux-arm64-musl@1.8.0':
+    resolution: {integrity: sha512-vx40RViSNBPkXyooqOcRnwUIoFdcGeSrGUSryFhAshyruNSx5qqerhCKSUXan9IF5+Zf5nDVpUhpxLL9sBv/NQ==}
     engines: {node: '>= 10'}
     cpu: [arm64]
     os: [linux]
     libc: [musl]
 
-  '@ngrok/ngrok-linux-x64-gnu@1.7.0':
-    resolution: {integrity: sha512-M6gF0DyOEFqXLfWxObfL3bxYZ4+PnKBHuyLVaqNfFN9Y5utY2mdPOn5422Ppbk4XoIK5/YkuhRqPJl/9FivKEw==}
+  '@ngrok/ngrok-linux-x64-gnu@1.8.0':
+    resolution: {integrity: sha512-LnHl+R6OLfqnTepaIY6Oj8TT6Moz8zKxM6rC3/uNbn8F7X0ybPZ9wCUGIznBodBRvxQXt/dkW5yQ9HcTVppQ1Q==}
     engines: {node: '>= 10'}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@ngrok/ngrok-linux-x64-musl@1.7.0':
-    resolution: {integrity: sha512-4Ijm0dKeoyzZTMaYxR2EiNjtlK81ebflg/WYIO1XtleFrVy4UJEGnxtxEidYoT4BfCqi4uvXiK2Mx216xXKvog==}
+  '@ngrok/ngrok-linux-x64-musl@1.8.0':
+    resolution: {integrity: sha512-UkQ1EdQ01jdDW7mXsa9f87sy1XFwVnPl81PXOjb/aq3ChJ/PiKrouX9mFvaFWWvlkROYzC9AmEB4/3yeCd1sTQ==}
     engines: {node: '>= 10'}
     cpu: [x64]
     os: [linux]
     libc: [musl]
 
-  '@ngrok/ngrok-win32-arm64-msvc@1.7.0':
-    resolution: {integrity: sha512-u7qyWIJI2/YG1HTBnHwUR1+Z2tyGfAsUAItJK/+N1G0FeWJhIWQvSIFJHlaPy4oW1Dc8mSDBX9qvVsiQgLaRFg==}
+  '@ngrok/ngrok-win32-arm64-msvc@1.8.0':
+    resolution: {integrity: sha512-16+bvhLL/QHTkGqHMzkB7K76CbYltDdDXq/Z6A5j8n8714TuUtOsOQY3eFim/weiwlhoOAbbMJRG+T5OTnqm1Q==}
     engines: {node: '>= 10'}
     cpu: [arm64]
     os: [win32]
 
-  '@ngrok/ngrok-win32-ia32-msvc@1.7.0':
-    resolution: {integrity: sha512-/UdYUsLNv/Q8j9YJsyIfq/jLCoD8WP+NidouucTUzSoDtmOsXBBT3itLrmPiZTEdEgKiFYLuC1Zon8XQQvbVLA==}
+  '@ngrok/ngrok-win32-ia32-msvc@1.8.0':
+    resolution: {integrity: sha512-/0BPDP2/B1xqAt/6Q9W+D7zdzqGjEYKd9hN1Dhxq4BpGirYo/Gvhf0TPTwpWurCGzuBTsxMrVn8m5m4MMH1Zhg==}
     engines: {node: '>= 10'}
     cpu: [ia32]
     os: [win32]
 
-  '@ngrok/ngrok-win32-x64-msvc@1.7.0':
-    resolution: {integrity: sha512-UFJg/duEWzZlLkEs61Gz6/5nYhGaKI62I8dvUGdBR3NCtIMagehnFaFxmnXZldyHmCM8U0aCIFNpWRaKcrQkoA==}
+  '@ngrok/ngrok-win32-x64-msvc@1.8.0':
+    resolution: {integrity: sha512-baucMQgqwDKtKGHZsWMBzMGIHS38GIZepGddhG1wLV/2jG8J8sheLtdbtIZX4dO0PttSLaB2TUu3U2dcn9ODpA==}
     engines: {node: '>= 10'}
     cpu: [x64]
     os: [win32]
 
-  '@ngrok/ngrok@1.7.0':
-    resolution: {integrity: sha512-P06o9TpxrJbiRbHQkiwy/rUrlXRupc+Z8KT4MiJfmcdWxvIdzjCaJOdnNkcOTs6DMyzIOefG5tvk/HLdtjqr0g==}
+  '@ngrok/ngrok@1.8.0':
+    resolution: {integrity: sha512-kV3CZ3YVEh+gRl6uw/VdCrczCZ2F5agiWiGKnETxj72pem2dKu5XmECfGSohNEhi49pqnzLOIcw54+qjDHOMag==}
     engines: {node: '>= 10'}
 
   '@noble/ciphers@2.2.0':
@@ -15942,60 +15942,60 @@ snapshots:
   '@next/swc-win32-x64-msvc@16.4.6':
     optional: true
 
-  '@ngrok/ngrok-android-arm64@1.7.0':
+  '@ngrok/ngrok-android-arm64@1.8.0':
     optional: true
 
-  '@ngrok/ngrok-darwin-arm64@1.7.0':
+  '@ngrok/ngrok-darwin-arm64@1.8.0':
     optional: true
 
-  '@ngrok/ngrok-darwin-universal@1.7.0':
+  '@ngrok/ngrok-darwin-universal@1.8.0':
     optional: true
 
-  '@ngrok/ngrok-darwin-x64@1.7.0':
+  '@ngrok/ngrok-darwin-x64@1.8.0':
     optional: true
 
-  '@ngrok/ngrok-freebsd-x64@1.7.0':
+  '@ngrok/ngrok-freebsd-x64@1.8.0':
     optional: true
 
-  '@ngrok/ngrok-linux-arm-gnueabihf@1.7.0':
+  '@ngrok/ngrok-linux-arm-gnueabihf@1.8.0':
     optional: true
 
-  '@ngrok/ngrok-linux-arm64-gnu@1.7.0':
+  '@ngrok/ngrok-linux-arm64-gnu@1.8.0':
     optional: true
 
-  '@ngrok/ngrok-linux-arm64-musl@1.7.0':
+  '@ngrok/ngrok-linux-arm64-musl@1.8.0':
     optional: true
 
-  '@ngrok/ngrok-linux-x64-gnu@1.7.0':
+  '@ngrok/ngrok-linux-x64-gnu@1.8.0':
     optional: true
 
-  '@ngrok/ngrok-linux-x64-musl@1.7.0':
+  '@ngrok/ngrok-linux-x64-musl@1.8.0':
     optional: true
 
-  '@ngrok/ngrok-win32-arm64-msvc@1.7.0':
+  '@ngrok/ngrok-win32-arm64-msvc@1.8.0':
     optional: true
 
-  '@ngrok/ngrok-win32-ia32-msvc@1.7.0':
+  '@ngrok/ngrok-win32-ia32-msvc@1.8.0':
     optional: true
 
-  '@ngrok/ngrok-win32-x64-msvc@1.7.0':
+  '@ngrok/ngrok-win32-x64-msvc@1.8.0':
     optional: true
 
-  '@ngrok/ngrok@1.7.0':
+  '@ngrok/ngrok@1.8.0':
     optionalDependencies:
-      '@ngrok/ngrok-android-arm64': 1.7.0
-      '@ngrok/ngrok-darwin-arm64': 1.7.0
-      '@ngrok/ngrok-darwin-universal': 1.7.0
-      '@ngrok/ngrok-darwin-x64': 1.7.0
-      '@ngrok/ngrok-freebsd-x64': 1.7.0
-      '@ngrok/ngrok-linux-arm-gnueabihf': 1.7.0
-      '@ngrok/ngrok-linux-arm64-gnu': 1.7.0
-      '@ngrok/ngrok-linux-arm64-musl': 1.7.0
-      '@ngrok/ngrok-linux-x64-gnu': 1.7.0
-      '@ngrok/ngrok-linux-x64-musl': 1.7.0
-      '@ngrok/ngrok-win32-arm64-msvc': 1.7.0
-      '@ngrok/ngrok-win32-ia32-msvc': 1.7.0
-      '@ngrok/ngrok-win32-x64-msvc': 1.7.0
+      '@ngrok/ngrok-android-arm64': 1.8.0
+      '@ngrok/ngrok-darwin-arm64': 1.8.0
+      '@ngrok/ngrok-darwin-universal': 1.8.0
+      '@ngrok/ngrok-darwin-x64': 1.8.0
+      '@ngrok/ngrok-freebsd-x64': 1.8.0
+      '@ngrok/ngrok-linux-arm-gnueabihf': 1.8.0
+      '@ngrok/ngrok-linux-arm64-gnu': 1.8.0
+      '@ngrok/ngrok-linux-arm64-musl': 1.8.0
+      '@ngrok/ngrok-linux-x64-gnu': 1.8.0
+      '@ngrok/ngrok-linux-x64-musl': 1.8.0
+      '@ngrok/ngrok-win32-arm64-msvc': 1.8.0
+      '@ngrok/ngrok-win32-ia32-msvc': 1.8.0
+      '@ngrok/ngrok-win32-x64-msvc': 1.8.0
 
   '@noble/ciphers@2.2.0': {}
 

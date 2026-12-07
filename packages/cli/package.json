@@ -67,7 +67,7 @@
     "@composio/core": "0.21.0",
     "@inquirer/prompts": "^8.7.2",
     "@modelcontextprotocol/sdk": "1.32.0",
-    "@ngrok/ngrok": "^1.7.0",
+    "@ngrok/ngrok": "^1.8.0",
     "@openai/codex": "0.163.0",
     "@openai/codex-sdk": "~0.163.0",
     "@opencode-ai/sdk": "^1.19.3",
