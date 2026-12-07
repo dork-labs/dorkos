@@ -1,6 +1,9 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { createTestDb } from '@dorkos/test-utils/db';
+import { RuntimeRegistry } from '../../../core/runtime-registry.js';
+import { protocolFixture } from '../../../../../../../packages/doe/src/__tests__/protocol-fixture.js';
 import type { DoeInferenceConfig } from '@dorkos/shared/config-schema';
-import { makeRuntime, drain, model, projectDir } from './runtime-fixture.js';
+import { makeRuntime, drain, collect, model, projectDir } from './runtime-fixture.js';
 
 /** Whether credits are chosen, and every agent the payer rule was asked about. */
 const credits = vi.hoisted(() => ({
@@ -122,6 +125,115 @@ describe('a DorkOS chat with nothing configured', () => {
     expect(resolveModel).toHaveBeenCalledWith(expect.objectContaining({ model: 'picked' }));
     expect(runtime.sessions.get('swap')?.session.model).toBe('picked');
   });
+
+  it.each(['choice', 'resolution'])(
+    'keeps a newer saved model during first %s and sends only the retry',
+    async (stage) => {
+      const wire = await protocolFixture('openai-completions');
+      const db = createTestDb();
+      const settings = new RuntimeRegistry();
+      settings.setDb(db);
+      const id = 'first-choice';
+      const available = { value: 'newer', displayName: 'Newer', description: 'Also available' };
+      auto.list.push(available);
+      let reached!: () => void;
+      let release!: () => void;
+      const entered = new Promise<void>((resolve) => {
+        reached = resolve;
+      });
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      async function pause(at: string) {
+        if (stage === at) {
+          reached();
+          await held;
+        }
+      }
+      const runtime = makeRuntime({
+        engineFactory: undefined, // Use the actual Doe engine and only script its remote edges.
+        inference: () => null,
+        chooseCreditsInference: async ([requested]) => {
+          await pause('choice');
+          return requested === 'newer'
+            ? { inference: { ...picked, model: requested } }
+            : { inference: picked, replaced: { from: 'gone', fromName: 'Gone', toName: 'Picked' } };
+        },
+        resolveModel: async (config) => {
+          await pause('resolution');
+          return { ...model, endpoint: wire.endpoint, id: config.model };
+        },
+      });
+      runtime.setSessionSettings(settings);
+      runtime.ensureSession(id, { cwd: projectDir, permissionMode: 'default' });
+      let first: ReturnType<typeof drain> | undefined;
+      try {
+        await runtime.updateSession(id, { model: 'gone' });
+        first = drain(runtime, id);
+        await Promise.race([
+          entered,
+          first.then(() => {
+            throw new Error('Missed the model wait');
+          }),
+        ]);
+        // Both the picker and PATCH's session catalog must stay unfrozen.
+        expect(await runtime.autoCreditsModels(id)).toEqual(auto.list);
+        expect(await runtime.getSupportedModels(id)).toContainEqual(available);
+        await runtime.updateSession(id, { model: 'newer' });
+        release();
+        const stale = await first;
+        expect((await settings.getSessionSettings(id))?.model).toBe('newer');
+        expect(runtime.sessions.get(id)?.session.model).toBe('newer');
+        expect(runtime.sessions.get(id)?.inference).toBeUndefined();
+        expect(wire.requests()).toBe(0);
+        expect(stale.some((event) => event.type === 'model_substituted')).toBe(false);
+        expect(stale).toContainEqual(
+          expect.objectContaining({
+            type: 'error',
+            data: expect.objectContaining({
+              message: 'Your model changed. Send your message again.',
+            }),
+          })
+        );
+        const retry = await drain(runtime, id);
+        expect(retry.some((event) => event.type === 'error')).toBe(false);
+        expect(wire.bodies.map((body) => body.model)).toEqual(['newer']);
+      } finally {
+        release();
+        await first?.catch(() => {});
+        auto.list.pop();
+        await wire.close();
+        db.$client.close();
+      }
+    }
+  );
+
+  it.each(['temporary', 'saved'])(
+    'keeps a one-turn model (%s) out of saved settings',
+    async (requested) => {
+      const resolveModel = vi.fn(async (_config: DoeInferenceConfig) => model);
+      const runtime = makeRuntime({
+        inference: () => null,
+        resolveModel,
+        chooseCreditsInference: async () => {
+          expect(
+            await runtime.updateSession('temp', { permissionMode: 'acceptEdits' })
+          ).toMatchObject({ updated: true, permissionModePendingUntilNextTurn: true });
+          return { inference: picked };
+        },
+      });
+      runtime.ensureSession('temp', { cwd: projectDir, permissionMode: 'default' });
+      await runtime.updateSession('temp', { model: 'saved' });
+      const events = await collect(runtime.sendMessage('temp', 'Hello', { model: requested }));
+      expect(events.some((event) => event.type === 'error')).toBe(false);
+      expect(runtime.sessions.get('temp')?.session).toMatchObject({
+        model: 'saved',
+        permissionMode: 'acceptEdits',
+      });
+      await collect(runtime.sendMessage('temp', 'Continue'));
+      expect(resolveModel.mock.calls.map(([config]) => config.model)).toEqual(['picked', 'saved']);
+    }
+  );
 
   it('carries the catalog id forward for a variant id, so later turns resolve', async () => {
     const resolveModel = vi.fn(async (_config: DoeInferenceConfig) => model);
