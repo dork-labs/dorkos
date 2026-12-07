@@ -39,7 +39,7 @@ const HOLD_WORDS: Record<WorkQueueHold, string> = {
   load: 'Waiting: this computer is too busy.',
   accounts: 'Waiting: every account is near its limit.',
   'signed-out': 'Waiting: every account with usage left is signed out.',
-  'chat-waiting': 'Waiting: this computer has no room to start its next chat yet.',
+  'chat-waiting': 'Waiting: the next chat starts when one running now finishes.',
   permission: 'Waiting: this agent must ask before starting chats.',
   'agent-paused': 'Waiting: this agent is paused.',
   'agent-missing': 'Waiting: this agent is not registered.',
