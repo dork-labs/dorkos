@@ -156,7 +156,11 @@ describe('what the computer decides', () => {
 describe('the crash reports row', () => {
   it('stops naming dorkos.ai once there is a destination', async () => {
     renderIt(transportWith([createMockTelemetrySinkView({ destinations: THREE })]), <PrivacyTab />);
-    expect(await screen.findByText(/to the places under Advanced sharing/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        /to places under Advanced sharing\. No error messages or full file paths\./
+      )
+    ).toBeInTheDocument();
     expect(screen.queryByText(/report to dorkos\.ai/)).not.toBeInTheDocument();
   });
 

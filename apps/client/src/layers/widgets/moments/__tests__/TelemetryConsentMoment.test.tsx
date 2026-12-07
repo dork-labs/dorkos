@@ -64,7 +64,15 @@ describe('TelemetryConsentMoment', () => {
     expect(screen.getByRole('button', { name: /share anonymously/i })).toBeInTheDocument();
   });
 
-  it('reveals the heartbeat payload verbatim after clicking "See what’s sent"', async () => {
+  it('weighs the two answers equally: same style, same size', () => {
+    // A filled "yes" beside an outline "no" leans on the answer (DOR-4999).
+    renderMoment();
+    const decline = screen.getByRole('button', { name: /don’t share/i });
+    const share = screen.getByRole('button', { name: /share anonymously/i });
+    expect(decline.className).toBe(share.className);
+  });
+
+  it('reveals the daily ping payload verbatim after clicking "See what’s sent"', async () => {
     const user = userEvent.setup();
     renderMoment();
 
@@ -136,7 +144,11 @@ describe('TelemetryConsentMoment', () => {
 
     renderMoment();
 
-    expect(screen.getByRole('alert')).toHaveTextContent(/couldn.t save your choice/i);
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(/couldn.t save your choice/i);
+    // A recoverable notice, not a failure: the amber notice tone, never red.
+    expect(alert).toHaveClass('text-status-warning-fg');
+    expect(alert).not.toHaveClass('text-destructive');
     // Still answerable — the failure is a prompt to retry, not a dead end.
     expect(screen.getByRole('button', { name: /don’t share/i })).toBeEnabled();
     expect(screen.getByRole('button', { name: /share anonymously/i })).toBeEnabled();

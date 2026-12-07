@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import type { ConfigStore } from '../../../config-commands.js';
 import {
+  HELP_TEXT,
   runTelemetryStatus,
   runTelemetryEnable,
   runTelemetryDisable,
@@ -160,7 +161,7 @@ describe('runTelemetryStatus', () => {
       'Telemetry status',
       '',
       '  Install events    off (config: false)',
-      '  Daily heartbeat   off (config: false)',
+      '  Daily ping        off (config: false)',
       '  Crash reports     off (config: false)',
       '  Feature usage     off (config: false)',
       '',
@@ -209,9 +210,7 @@ describe('runTelemetryStatus', () => {
     });
     const deps = makeDeps(store);
     runTelemetryStatus(deps);
-    const rows = deps.lines.filter((line) =>
-      /Install events|Daily heartbeat|Feature usage/.test(line)
-    );
+    const rows = deps.lines.filter((line) => /Install events|Daily ping|Feature usage/.test(line));
     expect(rows).toHaveLength(3);
     for (const row of rows) expect(row).toMatch(/\soff \(off until you choose\)$/);
   });
@@ -262,5 +261,18 @@ describe('a first answer never switches on what nobody said yes to', () => {
     });
     runTelemetryEnable(makeDeps(store), 'errors');
     expect(store.telemetry).toMatchObject({ install: true, heartbeat: true, usage: true });
+  });
+});
+
+describe('the words a person reads', () => {
+  it('calls the heartbeat channel the daily ping, except where a command takes its name', () => {
+    // "heartbeat" is the channel's name on the command line; prose says "daily
+    // ping" everywhere (DOR-4999).
+    expect(HELP_TEXT).toContain('daily ping');
+    const prose = HELP_TEXT.replaceAll('--channel heartbeat', '').replace(
+      'heartbeat (the daily ping)',
+      ''
+    );
+    expect(prose).not.toMatch(/heartbeat/i);
   });
 });

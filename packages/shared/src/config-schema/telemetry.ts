@@ -92,7 +92,7 @@ export const TelemetryConfigSchema = z
      */
     usage: z.boolean().default(false),
     /**
-     * Whether this install's anonymous id may be joined to its DorkOS account
+     * Whether this install's anonymous id may be tied to its DorkOS account
      * (DOR-320; ADR 261122-133041 "Account link"). Read only through
      * `resolveAccountLinkConsent` in `@dorkos/shared/telemetry-consent`:
      *

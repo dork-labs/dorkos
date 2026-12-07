@@ -48,7 +48,7 @@ export const TELEMETRY_CHANNELS: readonly TelemetryChannel[] = [
 /** Maps a channel name to its `telemetry.*` config key and a display label. */
 const CHANNEL_META: Record<TelemetryChannel, { configKey: string; label: string }> = {
   install: { configKey: 'install', label: 'Install events' },
-  heartbeat: { configKey: 'heartbeat', label: 'Daily heartbeat' },
+  heartbeat: { configKey: 'heartbeat', label: 'Daily ping' },
   errors: { configKey: 'errorReporting', label: 'Crash reports' },
   usage: { configKey: 'usage', label: 'Feature usage' },
 };
@@ -239,7 +239,7 @@ export function runTelemetryDisable(deps: TelemetryDeps, channel?: TelemetryChan
 export const HELP_TEXT = `
 Usage: dorkos telemetry <subcommand>
 
-See and control what anonymous data DorkOS sends. The anonymous heartbeat,
+See and control what anonymous data DorkOS sends. The anonymous daily ping,
 install counts, and feature-usage events are off until you turn them on. Crash
 reports are a separate choice. Env kill switches DO_NOT_TRACK and
 DORKOS_TELEMETRY_DISABLED force every channel off, beating this config.
@@ -249,7 +249,7 @@ Subcommands:
   enable [--channel C]   Turn on all channels, or just one
   disable [--channel C]  Turn off all channels, or just one
 
-Channels (C): install | heartbeat | errors | usage
+Channels (C): install | heartbeat (the daily ping) | errors | usage
 
 Examples:
   dorkos telemetry status

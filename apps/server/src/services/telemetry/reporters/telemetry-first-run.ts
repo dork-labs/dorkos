@@ -155,7 +155,7 @@ export function decideTier1Boot(
 
 /** What every notice lists: the three anonymous things, and what is never sent. */
 const SHARED_ITEMS = [
-  '  - a daily anonymous heartbeat: a random install id, the version, your OS',
+  '  - a daily anonymous ping: a random install id, the version, your OS',
   '    and chip, your runtimes, and rough counts',
   '  - anonymous marketplace install counts',
   '  - a few named feature-usage events, like app start, new chat, and setup',
@@ -190,7 +190,7 @@ export function formatChannelTelemetryNotice(kind: 'inform' | 'choice'): string 
         ]
       : [
           'To share, choose in the app, or',
-          '  - run: dorkos telemetry enable --channel heartbeat',
+          '  - run: dorkos telemetry enable --channel heartbeat (the daily ping)',
           '    (the other two channels are install and usage)',
           'Managing this computer for someone else? Set DO_NOT_TRACK=1 to keep it off.',
         ];
@@ -199,7 +199,7 @@ export function formatChannelTelemetryNotice(kind: 'inform' | 'choice'): string 
     '',
     ...SHARED_ITEMS,
     '',
-    'If this install is linked to a DorkOS account, its random id is joined to',
+    'If this install is linked to a DorkOS account, its random id is tied to',
     "the account's random id. Never your email or name.",
     'No prompts, no code, no file paths, no chat content.',
     `See the exact payload: ${TELEMETRY_PAYLOAD_DOC_URL}`,
@@ -226,7 +226,7 @@ export function formatFirstRunTelemetryNotice(): string {
     `See the exact payload: ${TELEMETRY_PAYLOAD_DOC_URL}`,
     '',
     'Turn it on any time:',
-    '  - run: dorkos telemetry enable --channel heartbeat',
+    '  - run: dorkos telemetry enable --channel heartbeat (the daily ping)',
     '    (the other two channels are install and usage)',
     '  - or open Settings and use the Privacy & Data tab',
     'Running dorkos telemetry enable with no channel also turns on crash reports.',

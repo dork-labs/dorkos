@@ -27,7 +27,7 @@ interface TelemetryInformMomentProps {
  *
  * "Got it" changes nothing and only closes it. "Turn off sharing" records an
  * answer: every channel off, and the account link off with them, so nothing is
- * joined either. Rendering it tells the server, once ({@link useReportCardShown}).
+ * tied either. Rendering it tells the server, once ({@link useReportCardShown}).
  */
 export function TelemetryInformMoment({ onClose, linkTurnedOff }: TelemetryInformMomentProps) {
   const updateConfig = useUpdateConfig();
@@ -60,10 +60,10 @@ export function TelemetryInformMoment({ onClose, linkTurnedOff }: TelemetryInfor
       <TelemetryAccountLinkLine turnedOff={linkTurnedOff} variant="inform" />
       <TelemetryPayloadDisclosure />
 
-      {/* Stacked on a phone, primary on top, as today's card does. */}
+      {/* Stacked on a phone, primary on top, as the shared dialog footer does. */}
       <DialogFooter className="gap-2 sm:items-center sm:justify-between">
         {updateConfig.isError ? (
-          <p role="alert" className="text-destructive text-xs">
+          <p role="alert" className="text-status-warning-fg text-xs">
             Couldn’t turn it off. Try again.
           </p>
         ) : (

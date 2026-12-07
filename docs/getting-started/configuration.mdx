@@ -1463,7 +1463,7 @@ Tell DorkBot what kind of work you do, and every agent on this machine knows who
 
 ### Telemetry
 
-Today DorkOS sends us no usage data unless you turn it on. The builds we publish will change that ([what changes next](/docs/self-hosting/telemetry#coming-soon-new-defaults-for-the-builds-we-publish)). Three anonymous channels are available, all off by default today: a daily heartbeat, marketplace install counts, and a few named feature-usage events (no prompts, code, paths, or chat content). DorkOS shows a first-run notice explaining them, and you can turn them on any time in the Privacy & Data settings tab or with `dorkos telemetry enable --channel <name>`. A bare `dorkos telemetry enable` turns on every channel it knows, crash reports included. `DO_NOT_TRACK=1` keeps every channel off no matter what the settings say. Crash reports, AI run summaries (`telemetry.aiMetadata`), and linking analytics to your account (`telemetry.linkAnalyticsToAccount`) are separate choices today, and each stays off until you turn it on. On the builds we publish, the account link will change: see [what changes next](/docs/self-hosting/telemetry#coming-soon-new-defaults-for-the-builds-we-publish). See the full [telemetry contract](/docs/self-hosting/telemetry) for the exact payload.
+Today DorkOS sends us no usage data unless you turn it on. The builds we publish will change that ([what changes next](/docs/self-hosting/telemetry#coming-soon-new-defaults-for-the-builds-we-publish)). Three anonymous channels are available, all off by default today: a daily ping, marketplace install counts, and a few named feature-usage events (no prompts, code, paths, or chat content). DorkOS shows a first-run notice explaining them, and you can turn them on any time in the Privacy & Data settings tab or with `dorkos telemetry enable --channel <name>`. A bare `dorkos telemetry enable` turns on every channel it knows, crash reports included. `DO_NOT_TRACK=1` keeps every channel off no matter what the settings say. Crash reports, AI run summaries (`telemetry.aiMetadata`), and linking analytics to your account (`telemetry.linkAnalyticsToAccount`) are separate choices today, and each stays off until you turn it on. On the builds we publish, the account link will change: see [what changes next](/docs/self-hosting/telemetry#coming-soon-new-defaults-for-the-builds-we-publish). See the full [telemetry contract](/docs/self-hosting/telemetry) for the exact payload.
 
 <TypeTable
   type={{
@@ -1475,7 +1475,7 @@ Today DorkOS sends us no usage data unless you turn it on. The builds we publish
     },
     'telemetry.heartbeat': {
       description:
-        'Send an anonymous daily heartbeat to dorkos.ai (version, OS, configured runtimes, and rough counts). Never prompts, code, paths, or session content. Opt-in; a first-run notice is shown before anything sends.',
+        'Send an anonymous daily ping to dorkos.ai (version, OS, configured runtimes, and rough counts). Never prompts, code, paths, or session content. Opt-in; a first-run notice is shown before anything sends.',
       type: 'boolean',
       default: 'false',
     },

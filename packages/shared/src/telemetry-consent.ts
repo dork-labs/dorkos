@@ -429,7 +429,7 @@ export function channelDefaultStandsIn(
 }
 
 /**
- * Whether this install's anonymous id may be joined to its DorkOS account
+ * Whether this install's anonymous id may be tied to its DorkOS account
  * (`telemetry.linkAnalyticsToAccount`, ADR 261122-133041 "Account link").
  *
  * - A stored `true` is a yes, and a stored `false` is an explicit no: an old

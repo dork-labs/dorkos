@@ -7,7 +7,7 @@ import {
 
 /** The name each channel goes by on this page and in the Privacy and Data tab. */
 const CHANNEL_LABELS: Record<TelemetryEntryChannel, string> = {
-  heartbeat: 'Daily heartbeat',
+  heartbeat: 'Daily ping',
   install: 'Install counts',
   usage: 'Feature usage',
   errorReporting: 'Crash reports',

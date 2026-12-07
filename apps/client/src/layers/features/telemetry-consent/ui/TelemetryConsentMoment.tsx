@@ -61,22 +61,24 @@ export function TelemetryConsentMoment() {
       <TelemetryPayloadDisclosure />
 
       {/* On a phone the type is 17.5px, so the two buttons side by side are wider
-          than the card's column. Stacked, they fill it exactly (primary on top, as
-          the shared footer does); `items-center` is for the wide row only, where
-          it kept the error line level with the buttons. */}
+          than the card's column; stacked, they fill it exactly. `items-center` is
+          for the wide row only, where it keeps the error line level with the
+          buttons. */}
       <DialogFooter className="gap-2 sm:items-center sm:justify-between">
         {updateConfig.isError ? (
-          <p role="alert" className="text-destructive text-xs">
+          <p role="alert" className="text-status-warning-fg text-xs">
             Couldn’t save your choice. Try again.
           </p>
         ) : (
           <span aria-hidden />
         )}
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        {/* Equal weight (DOR-4999): both outline, both the same size, as on the
+            choice card. A filled "yes" beside an outline "no" leans on the answer. */}
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <Button variant="outline" size="sm" onClick={decline} disabled={updateConfig.isPending}>
             Don’t share
           </Button>
-          <Button size="sm" onClick={share} disabled={updateConfig.isPending}>
+          <Button variant="outline" size="sm" onClick={share} disabled={updateConfig.isPending}>
             Share anonymously
           </Button>
         </div>
