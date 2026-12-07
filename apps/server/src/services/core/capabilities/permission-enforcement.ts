@@ -63,6 +63,7 @@
  *
  * @module services/core/capabilities/permission-enforcement
  */
+import { setAgentPermissionsReader } from '../agent-defaults/agent-execution-defaults.js';
 import { isAlwaysAskingExtensionTool } from './extension-contribution.js';
 import { fullPersonSettingRefusal } from './person-setting-refusal.js';
 export { fullPersonSettingRefusal, FULL_PERSON_SETTING_REFUSAL } from './person-setting-refusal.js';
@@ -219,6 +220,11 @@ const DEFAULT_SOURCES: PermissionGateSources = {
 };
 
 let sources: PermissionGateSources = DEFAULT_SOURCES;
+
+// An agent's saved defaults carry its own Files & commands stop, read through
+// this gate's reader and never off the manifest (`agent-execution-defaults.ts`,
+// a port with no domain imports, so it is handed the reader here).
+setAgentPermissionsReader((agentPath) => sources.readAgentPermissions(agentPath));
 
 /**
  * Wire the gate to the live config (and, in tests, a manifest reader). Called

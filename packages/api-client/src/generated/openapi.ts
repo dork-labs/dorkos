@@ -19061,7 +19061,7 @@ export interface components {
             recent: components["schemas"]["WorkItem"][];
         };
         /** @enum {string|null} */
-        WorkQueueHold: "stopped" | "daily-cap" | "disk" | "load" | "accounts" | "signed-out" | "chat-cap" | "permission" | "agent-paused" | "agent-missing" | null;
+        WorkQueueHold: "stopped" | "daily-cap" | "disk" | "load" | "accounts" | "signed-out" | "chat-waiting" | "permission" | "agent-paused" | "agent-missing" | null;
         WorkItem: {
             id: string;
             agentId: string;

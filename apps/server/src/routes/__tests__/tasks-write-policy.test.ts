@@ -97,7 +97,6 @@ vi.mock('node:fs/promises', async (importOriginal) => {
     },
   };
 });
-
 import { parseSkillFile } from '@dorkos/skills/parser';
 import { createTasksRoutes } from '../tasks.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
@@ -116,7 +115,6 @@ import { registerClaudeCodeFacts } from '../../startup/register-claude-code-fact
 registerClaudeCodeFacts();
 
 taskRuntimeCapabilitiesFixture();
-
 const fixtureTarget = swappableServer();
 const fixtureServer = fixtureTarget.server;
 

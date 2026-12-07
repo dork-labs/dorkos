@@ -94,6 +94,20 @@ export const PORTS = [
     record:
       'spec member-checks §7.1, §7.2 and §8.5; approved by the architect for G5 (DOR-5335): one entry, no third or fourth without asking',
   },
+  {
+    path: 'core/computer-reads/computer-reads',
+    reason:
+      "What tasks, the work queue, to-dos, the relay, extensions and the rooms ask this computer before they start something (launchFacts, folderMayHoldTurns, chatBusy) and the one slot they are read through; it imports no domain, only types from packages/shared, and startup puts the computer's face in the slot.",
+    record:
+      'spec turns-survive-restarts §3.4.1 (T17c: a space-side file asks the computer and never imports the resolver); flagged for the architect: two port entries, this one and core/agent-defaults',
+  },
+  {
+    path: 'core/agent-defaults/agent-execution-defaults',
+    reason:
+      "An agent's saved runtime, model, effort and own Files & commands stop, read off its manifest with the permission gate's reader handed in (the gate puts it in when it loads); tasks, extensions and the session resolver read it, and it imports no domain.",
+    record:
+      'spec turns-survive-restarts §3.4.1 (T17c: the reader moves to a space-side home as a pure move); flagged for the architect',
+  },
 ];
 
 /**

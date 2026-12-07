@@ -356,7 +356,6 @@ vi.mock('../../session/index.js', async (importOriginal) => ({
     return turnBehaviour(opts);
   },
 }));
-
 const { directRoomRunner: createSessionRoomTurnRunner } = await import('./room-door.fixture.js');
 const { createAgentLevelReader } = await import('../../core/permissions/agent-level.js');
 const { initPermissionGate, resetPermissionGate } =

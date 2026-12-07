@@ -16,6 +16,8 @@ import {
   type SchedulerRuntimes,
 } from '../../execution/scheduler-runtimes.js';
 import type { TaskTurns } from '../../execution/task-turns.js';
+// A scheduled run asks the computer about its folder and runtime (T17c): the real reads, for each test.
+import '../../../runs/__tests__/real-computer-reads.setup.js';
 
 /** The runtime calls a scheduler test double answers. */
 export interface RuntimeDouble extends SchedulerAgentManager {

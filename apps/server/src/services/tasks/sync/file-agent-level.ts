@@ -10,13 +10,13 @@
  *
  * @module services/tasks/sync/file-agent-level
  */
-import { clampModeToCeiling, levelOfMode } from '@dorkos/shared/permission-semantics';
+import { clampModeToCeiling } from '@dorkos/shared/permission-semantics';
 import { isFullLevel } from '../../core/turn-power/full-autonomy.js';
-import { resolveAgentLaunchLevel } from '../../session/resolution/agent-launch-level.js';
-import { readAgentExecutionDefaults } from '../../session/resolution/resolve-session-defaults.js';
+import { readAgentExecutionDefaults } from '../../core/agent-defaults/agent-execution-defaults.js';
+import { launchFacts } from '../../core/computer-reads/computer-reads.js';
 import { logger } from '../../../lib/logger.js';
 import type { FileAgentLevel } from '../schedule-permission-clamp.js';
-import { capabilitiesForTaskRuntime } from '../scheduled-run-power.js';
+import { capabilitiesForTaskRuntime, taskRuntimeName } from '../scheduled-run-power.js';
 import type { TaskRoot } from '../skills-roots.js';
 
 /**
@@ -36,11 +36,11 @@ export async function fileAgentLevel(
     const agentRuntime = runtime ?? (await readAgentExecutionDefaults(root.projectPath)).runtime;
     const capabilities = capabilitiesForTaskRuntime(agentRuntime);
     if (!capabilities) return null;
-    const { mode } = await resolveAgentLaunchLevel({
-      agentPath: root.projectPath,
-      capabilities,
+    const facts = await launchFacts({
+      agent: root.projectPath,
+      runtime: taskRuntimeName(agentRuntime),
     });
-    const level = levelOfMode(capabilities.permissionModes, mode);
+    const level = facts?.modeLevel;
     if (!level) return null;
     return {
       bypassAs: clampModeToCeiling(capabilities.permissionModes, 'bypassPermissions', level),

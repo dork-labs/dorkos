@@ -581,11 +581,6 @@
       "frontDoor": 0,
       "tables": 0
     },
-    "src/services/session/launch/verify-chat-agent.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/session/local-browser/capabilities.ts": {
       "space": 2,
       "frontDoor": 0,
