@@ -11,11 +11,13 @@
  */
 import type { TurnPermissionBound, TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import {
+  chainOriginOf,
   noteEntryHeldToDefault,
   noteEntryLevel,
   noteEntryMarks,
 } from '../../core/turn-power/turn-levels.js';
 import { carryRoomPostWords } from '../../core/turn-power/outside-words.js';
+import { carryWriterChats } from '../limits/chain-origin.js';
 import { chatReadOutsideWords } from '../../core/turn-power/chat-outside-words.js';
 import { NO_MARKS, marksOfLevel, type TurnMarks } from '../../core/turn-power/turn-marks.js';
 import { ulid } from 'ulidx';
@@ -336,11 +338,10 @@ export class RoomEntryWriter {
     const dispatchId =
       standIn ?? input.trigger?.dispatchId ?? this.triggers.dispatchFor(roomId, input.authorId);
 
-    // Resolved ONCE, here, and both halves of the answer are kept: who this
-    // message reached, and who it named but could not reach because that
-    // member's agent is gone. The second half is what stops a released name
-    // becoming a silent one (ADR 260801-003051) — the dispatcher writes the
-    // room's answer to it below.
+    // Resolved ONCE, here, and both halves of the answer are kept: who this message reached, and
+    // who it named but could not reach because that member's agent is gone. The second half is
+    // what stops a released name becoming a silent one (ADR 260801-003051) — the dispatcher writes
+    // the room's answer to it below.
     const candidates = this.roster.addressingCandidates(roomId, opts?.mentionAugment);
     const addressed = resolveAddressing(input.text, candidates);
     // Who the WRITER addressed, when the writer resolved it themselves rather
@@ -459,12 +460,11 @@ export class RoomEntryWriter {
       bindTransactional
     );
 
-    // The level the author's turn runs at, kept with the post BEFORE anything
-    // it triggers is dispatched: a turn this post starts runs no looser than
-    // the turn that wrote it (spec `trusted-by-default-flip` §4).
-    // A level, or only marks when the level is unknown (DOR-3107); a hold to
-    // the default (DOR-3037) is kept beside the marks, never instead of them.
-    // The carried outsider mark, already on the row, is kept in memory the same way.
+    // The level the author's turn runs at, kept with the post BEFORE anything it triggers is
+    // dispatched: a turn this post starts runs no looser than the turn that wrote it (spec
+    // `trusted-by-default-flip` §4). A level, or only marks when the level is unknown (DOR-3107); a
+    // hold to the default (DOR-3037) is kept beside the marks, never instead of them. The carried
+    // outsider mark, already on the row, is kept in memory the same way.
     if (held) noteEntryHeldToDefault(entry.id);
     if (keptMarks) {
       noteEntryMarks(entry.id, carries ? { ...keptMarks, outsider: true } : keptMarks, roomId);
@@ -476,11 +476,11 @@ export class RoomEntryWriter {
     if (opts?.carryWordsFrom) {
       carryRoomPostWords(entry.id, opts.carryWordsFrom, (id) => chatReadOutsideWords(id));
     }
+    carryWriterChats(entry.id, opts?.carryWordsFrom, standIn !== undefined, chainOriginOf);
     this.publisher.publishEntry(entry, opts?.attachments ?? []);
-    // Never on the transaction, never before the entry is durable: a
-    // notification is the least important thing this write does, and it must
-    // never be able to delay or fail the post that produced it (mirrors the
-    // dispatch try/catch immediately below).
+    // Never on the transaction, never before the entry is durable: a notification is the least
+    // important thing this write does, and it must never be able to delay or fail the post that
+    // produced it (mirrors the dispatch try/catch immediately below).
     this.notifier.notifyRoomMessage(room, entry, author, mentions);
     // Trigger-only, both ways: the post reaches its readers now, and whoever it
     // addresses answers on their own schedule. Deliberately not awaited — the
