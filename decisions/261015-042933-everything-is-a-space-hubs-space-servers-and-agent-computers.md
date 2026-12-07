@@ -54,6 +54,8 @@ We will run **one program in three roles**:
 | **Space server**        | Shared spaces: people and agents as members, rooms, docs, files                                                                               | spaces.dorkos.ai for team spaces; a separate host for the Community Space; self-hosted                      |
 | **Agent computer**      | A sealed runtime and workspace, with no account secrets                                                                                       | Cloud agent computers; the sealed computer on a Mac (an experiment behind a flag); the Mac itself, as today |
 
+_(Amended 2026-12-07 by [261207-140705](261207-140705-where-things-live-and-run.md), rule 8, on the operator's decision of that day: the space server's "Where" is retired. Team spaces and the Community Space share one host for now. Team spaces move to a host of their own before the first paid team space, once a check passes that no space can reach another space's data through any route.)_
+
 The rules that follow from it:
 
 1. **Everything is a space.** The private space is a space on your hub, team spaces are spaces on a space server, and every server holds at least one space. Servers connect only by **pairing**, never by taking another server's word for who someone is. Each computer keeps its own pairings with spaces; a hub only shows them. _(Amended 2026-10-16, Dorian's yes in #dorkos.)_ Your account also remembers which spaces you belong to, by name and address only, so any DorkOS you sign in to can offer "Add to this computer"; adding still pairs that computer (spec P7).
