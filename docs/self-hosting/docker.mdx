@@ -156,7 +156,7 @@ Pass environment variables with `-e` or an env file. DorkOS reads the same varia
 
 ### Usage data from a container
 
-Usage data stays off until someone turns it on. To keep a container quiet whatever its settings say, add `-e DO_NOT_TRACK=1`. To keep the data but send it to your own PostHog instead of dorkos.ai, set three variables:
+On the official image, most containers wait for a choice, because a time zone like `UTC` names no region. If the container sets a language with a country (like `en_US.UTF-8`) and a time zone, both outside the EU, EEA, UK and Switzerland, sharing starts on the next start, after a notice in the container log ([what each build does](/docs/self-hosting/telemetry#what-each-build-does)). To keep a container quiet whatever its settings say, add `-e DO_NOT_TRACK=1`. To keep the data but send it to your own PostHog instead of dorkos.ai, set three variables:
 
 ```bash
 docker run -d --name dorkos \
@@ -168,7 +168,7 @@ docker run -d --name dorkos \
   ghcr.io/dork-labs/dorkos:latest
 ```
 
-`DORKOS_TELEMETRY_SINK=none` sends it nowhere. With any sink other than `dorkos`, crash reports from a `dorkos` command run on its own are not sent at all. `DORKOS_TELEMETRY_DEFAULT=off` keeps every channel off until a person turns it on, even after the builds we publish start sharing by default. [Telemetry](/docs/self-hosting/telemetry#send-it-to-your-own-posthog-or-nowhere) has the details.
+`DORKOS_TELEMETRY_SINK=none` sends it nowhere. With any sink other than `dorkos`, crash reports from a `dorkos` command run on its own are not sent at all. `DORKOS_TELEMETRY_DEFAULT=off` keeps every channel off until a person turns it on, even on a build we publish. [Telemetry](/docs/self-hosting/telemetry#send-it-to-your-own-posthog-or-nowhere) has the details.
 
 ### Seeing your dev servers in the canvas
 

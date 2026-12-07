@@ -183,8 +183,8 @@ export interface Tier1ConsentConfig {
  * The one exception is the per-build default (ADR 261122-133041): for an
  * install that never answered, {@link channelDefaultStandsIn} may stand in for
  * the answer. After any answer the stored flags alone decide, and a channel
- * with no stored value stays off. Without a `channelDefault`, or with `off`
- * (always, while the switch is off), this is exactly the answer-only rule above.
+ * with no stored value stays off. Without a `channelDefault`, or with `off`,
+ * this is exactly the answer-only rule above.
  *
  * @param config - The stored telemetry block (`config.telemetry`), if any.
  * @param channel - Which channel is asking.
@@ -311,13 +311,14 @@ export function tier1ChannelsSettledByFirstAnswer(
 // ─── The per-build default (ADR 261122-133041) ──────────────────────────────
 
 /**
- * THE switch for the per-build telemetry default (ADR 261122-133041). While it
- * is `false`, every helper below answers exactly as it did before the ADR: the
- * Tier 1 channels and the account link send only on a person's own answer, and
- * the first-run card and notice are today's. Security accepts the ADR before
- * this turns on; turning it on is this one line.
+ * THE switch for the per-build telemetry default (ADR 261122-133041), on since
+ * DOR-4999. On, a stamped official build takes the default: `inform` outside
+ * the gated regions, `choice` inside them. Set back to `false`, every helper
+ * below answers as it did before the ADR: the Tier 1 channels and the account
+ * link send only on a person's own answer, and the first-run card and notice
+ * are the opt-in ones. Source builds are `off` either way.
  */
-export const CHANNEL_DEFAULTS_ACTIVE: boolean = false;
+export const CHANNEL_DEFAULTS_ACTIVE: boolean = true;
 
 /** The channels an official release workflow stamps a build with. */
 export const BUILD_STAMP_CHANNELS = ['npm', 'desktop', 'docker'] as const;

@@ -133,7 +133,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'startup/steps/late-routes.ts':
         'the profile route setter, behind the profile route (logConfigWrite: "the profile route"). Moved out of index.ts unchanged',
       'routes/telemetry-card.ts':
-        'writes only telemetry.channelNotice, the record that the first-run sharing card rendered (ADR 261122-133041), behind refusedNotAPerson and isOwnOriginJsonWrite, and only what channelNoticeAfterCard decides; it answers for nobody and nothing sends on it while the switch is off (logConfigWrite: "the first-run card")',
+        'writes only telemetry.channelNotice, the record that the first-run sharing card rendered (ADR 261122-133041), behind refusedNotAPerson and isOwnOriginJsonWrite, and only what channelNoticeAfterCard decides, and only with the computer owner\'s session or the desktop card key; a record never beats a stored answer or a kill switch, and stands in for an answer only on an `inform` build (logConfigWrite: "the first-run card")',
       'startup/steps/search-relay-mesh.ts':
         "the boot-time permission upgrade sweep's settings write (spec `agent-permissions` D13), merged onto the stored `permissions` section so a field the sweep does not know is kept. Moved out of index.ts unchanged",
       'startup/marketplace.ts':

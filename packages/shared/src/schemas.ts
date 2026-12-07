@@ -5498,7 +5498,7 @@ export const ServerConfigSchema = z
         }),
         channelDefault: z.enum(['off', 'choice', 'inform']).optional().openapi({
           description:
-            "This build's per-build sharing default (ADR 261122-133041): `off` (always, while the switch is off) shows today's card; `inform` and `choice` pick the first-run card's variant",
+            "This build's per-build sharing default (ADR 261122-133041): `off` (a source build, the operator's default off, or a kill switch) shows the opt-in card; `inform` and `choice` pick the first-run card's variant",
         }),
         channelNotice: z
           .object({ version: z.string(), informed: z.boolean(), cardShown: z.boolean() })
