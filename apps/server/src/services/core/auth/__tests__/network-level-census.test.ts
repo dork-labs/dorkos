@@ -177,9 +177,8 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
   ],
   // DOR-3156/3172: the route reads whose handle it is and whether the socket is
   // encrypted, so the path alone cannot.
-  'Handles: a person’s own anywhere; an agent’s refused by the route on plain-http Wi-Fi': [
-    'PATCH /api/rooms/authors/:authorId/handle',
-  ],
+  'Handles: a person’s own anywhere; an agent’s refused by the route to a plain-http caller on the network':
+    ['PATCH /api/rooms/authors/:authorId/handle'],
   // The generic capability mount (`routes/capability-http.ts`) runs the
   // capability dispatcher, which refuses every act and destructive capability
   // from the network before it runs, unless it declares a network mode (ADR
@@ -227,7 +226,7 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
     'PUT /api/config/agents/defaultAgent',
   ],
   // `networkTurnHeld` (`sessions/network-turn-ceiling.ts`) decides which requests are held.
-  'Starts a turn: the owner’s own sign-in runs it at the agent’s level (DOR-3242); anyone else from Wi-Fi at the runtime’s default at most, Allow once only (DOR-3037)':
+  'Starts a turn: the owner’s own sign-in runs it at the agent’s level (DOR-3242); anyone else from the network at the runtime’s default at most, Allow once only (DOR-3037)':
     [
       'POST /api/sessions/:id/messages',
       'POST /api/sessions/:id/continue',
@@ -242,20 +241,21 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
       'POST /api/extensions/:id/start-work',
       'POST /api/relay/messages',
     ],
-  'Lower only on Wi-Fi: the route refuses a raise and allows a lower; Undo is refused (DOR-3037)': [
-    'PATCH /api/sessions/:id',
-    'POST /api/tasks',
-    'PATCH /api/tasks/:id',
-    'POST /api/tasks/:id/trigger',
-    // Putting back the mode an agent set: refused when the old mode is a raise (DOR-3703).
-    'POST /api/tasks/:id/undo-agent-mode',
-    // Approving a changed SKILL file lifts a cap, so it is an approval: refused (DOR-3703, M4).
-    'POST /api/tasks/:id/approve-file',
-    'PATCH /api/permissions/defaults',
-    'PUT /api/permissions/preset',
-    'PATCH /api/agents/:agentId/permissions',
-    'POST /api/permissions/history/:eventId/reversal',
-  ],
+  'Lower only on the network: the route refuses a raise and allows a lower; Undo is refused (DOR-3037)':
+    [
+      'PATCH /api/sessions/:id',
+      'POST /api/tasks',
+      'PATCH /api/tasks/:id',
+      'POST /api/tasks/:id/trigger',
+      // Putting back the mode an agent set: refused when the old mode is a raise (DOR-3703).
+      'POST /api/tasks/:id/undo-agent-mode',
+      // Approving a changed SKILL file lifts a cap, so it is an approval: refused (DOR-3703, M4).
+      'POST /api/tasks/:id/approve-file',
+      'PATCH /api/permissions/defaults',
+      'PUT /api/permissions/preset',
+      'PATCH /api/agents/:agentId/permissions',
+      'POST /api/permissions/history/:eventId/reversal',
+    ],
   'Settings: front-door settings refused by the route; a looser Files & commands stop too (DOR-3037)':
     ['PATCH /api/config'],
   'The account: spending and billing, held to the owner bar; the key itself is refused': [
@@ -271,7 +271,7 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
   'Settings: front-door settings in the body are refused by the route itself': [
     'PATCH /api/config',
   ],
-  'Document routes: reviewing and turning off only narrow; allowing one is a standing route, so the route itself refuses Wi-Fi':
+  'Document routes: reviewing and turning off only narrow; allowing one is a standing route, so the route itself refuses the network':
     [
       'POST /api/canvas/docs/:id/routes/:routeId/review',
       'PUT /api/canvas/docs/:id/routes/:routeId/grant',
@@ -295,18 +295,18 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
     ['POST /api/canvas/docs/:id/work/:batchId/replay', 'PATCH /api/canvas/docs/:id/work/:batchId'],
   // DOR-3234: plain-http network gets `insecure-connection` from the route itself,
   // with no password field, so the password never crosses the network in the clear.
-  '"Confirm it’s you": the route itself refuses plain-http Wi-Fi': [
+  '"Confirm it’s you": the route itself refuses a plain-http caller on the network': [
     'DELETE /api/step-up/:heldActionId',
     'POST /api/step-up/:heldActionId/change-password',
     'POST /api/step-up/:heldActionId/password',
   ],
   // DOR-4744: a network device asks for a code and types it, with no password.
-  'Signing in on Wi-Fi: a device by a code from this computer': [
+  'Signing in on the network: a device by a code from this computer': [
     'POST /api/network-sign-in/start',
     'POST /api/network-sign-in/finish',
   ],
   // DOR-3647: answers 404 on the network itself, before any check.
-  'Passkey sign-in: refused on Wi-Fi by the route itself, before the gate': [
+  'Passkey sign-in: refused on the network by the route itself, before the gate': [
     'POST /api/owner-sign-in/passkey/options',
     'POST /api/owner-sign-in/passkey/finish',
   ],
@@ -346,7 +346,7 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
     'DELETE /api/local-browser/sign-in-window',
     'POST /api/local-browser/handoff/hand-back',
     'DELETE /api/local-browser/handoff',
-    // Settings → Backups: the route's own person bar refuses plain-http network (DOR-4253).
+    // Settings → Backups: the route's own person bar refuses a plain-http caller on the network (DOR-4253).
     'DELETE /api/config/backups/:name',
     'PATCH /api/config/backups/:name',
   ],
@@ -362,11 +362,11 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
     'DELETE /api/computers/control',
     'POST /api/computers/input',
   ],
-  'Inbound and signed: a provider’s webhook, never a person on Wi-Fi': [
+  'Inbound and signed: a provider’s webhook, never a person on the network': [
     'POST /api/connectors/webhooks/:providerInstanceId',
     'POST /api/relay/webhooks/:adapterId',
   ],
-  'Hub only: a hub has no Wi-Fi route': [
+  'Hub only: a hub has no network route': [
     'POST /api/hub/link',
     'POST /api/hub/relay-challenges',
     'POST /api/hub/relay-secrets',
@@ -407,7 +407,7 @@ const MOUNTS: Readonly<Record<string, string>> = {
   'ALL /api/ext/:id/*': 'An extension’s own page; extensions are turned on at the computer.',
   'ALL /api/extensions/media/:ticket': 'A video link: plays only, as no person (DOR-4321).',
   'ALL /api/feedback/*': 'Group middleware for feedback.',
-  'ALL /api/hub/computers/*': 'Hub only: a hub has no Wi-Fi route.',
+  'ALL /api/hub/computers/*': 'Hub only: a hub has no network route.',
   'ALL /api/local-browser/*': 'Group middleware; every route is this computer only.',
   'ALL /api/runtime-control/starts/*': 'Prepared chat controls are refused on the network.',
   'ALL /api/runtimes/claude-code/signins/*':

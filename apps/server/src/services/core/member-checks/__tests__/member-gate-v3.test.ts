@@ -61,7 +61,7 @@ const KINDS: readonly Kind[] = [
     expect: OWNER,
   },
   {
-    name: 'the owner on Wi-Fi',
+    name: 'the owner on the network',
     context: { userId: OWNER_ID },
     owner: OWNER_ID,
     login: true,

@@ -243,7 +243,7 @@ describe('a turn that answers a mini app’s post', () => {
       false,
       'runtime-default'
     );
-    await settleUntil(() => seen.length === 1, 'Ana was woken by the Wi-Fi post');
+    await settleUntil(() => seen.length === 1, 'Ana was woken by the network post');
     expect(seen[0]!.outsideWords).toBe(true);
   });
 
