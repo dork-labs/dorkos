@@ -85,6 +85,14 @@ tracked:
       security-review commit status within 10 minutes of their first
       security-review-request run (ledger 261208-100255). Read by hand from
       the runs and each head's statuses; not computed by the daily collector.
+  - id: tracked.gate-start-detect
+    unit: minutes
+    definition: >-
+      For each episode of a workflow ending in startup_failure, or a gate
+      that never ran on a pull request head, the minutes from its first such
+      run (or the head's push) to the first alarm naming it in the PM's chat
+      (ledger 261208-120500); worst case over the window. Read by hand from
+      the runs and the chat; not computed by the daily collector.
   - id: tracked.cron-start-gap
     unit: minutes
     definition: >-

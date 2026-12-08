@@ -127,6 +127,10 @@ group's SHA. For a PR it starts on `workflow_run`, when the PR's `security-revie
 finishes, because GitHub refuses to start `pull_request_target` on a public repository since
 Dec 2, 2026 (ledger `261208-100255`; a test in `packages/ci-steward` refuses a new
 `pull_request_target` workflow). Then it re-runs that head's failed `security-gate` run.
+A run that never starts posts no red check, so nothing showed that break for six days.
+`scripts/ci/gate-start-alarm.sh` now names, each hour, any run that ended in `startup_failure`, any
+run stuck in the queue for an hour, and any gate that never ran on a fresh PR head; an hourly
+DorkOS schedule sends its lines to the PM (ledger `261208-120500`).
 **To judge a PR again with no push** (a missing or stale verdict, `security-gate` saying "verdict
 not yet written"): `gh workflow run security-review-initialize.yml -R dork-labs/dorkos -f pr=<number> -f sha=<head sha>`.
 It runs main's copy, and judges nothing unless the PR's head is still that sha, and needs write access to the repository. A fork PR

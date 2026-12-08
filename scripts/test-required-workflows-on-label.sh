@@ -1,18 +1,16 @@
 #!/usr/bin/env bash
-# Fixture suite: .github/workflows/required-workflows-on-label.yml re-runs the
-# required workflows' runs on a pull request's head when a label they read
+# Fixture suite: .github/workflows/required-workflows-on-label-pr.yml re-runs
+# the required workflows' runs on a pull request's head when a label they read
 # changes (DOR-5242 follow-up). The step's run block is taken from the workflow
-# and run against a stub gh, so the rows test the shipped text. With no
-# argument it also runs every row on the `pull_request` fallback twin,
-# required-workflows-on-label-pr.yml (Dec 6, ledger 261206-020000).
+# and run against a stub gh, so the rows test the shipped text. Its
+# `pull_request_target` original was deleted on Dec 8 (ledger 261208-120500).
 #
 #   bash scripts/test-required-workflows-on-label.sh [workflow file]
 set -uo pipefail
 
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-wf=${1:-$repo_root/.github/workflows/required-workflows-on-label.yml}
+wf=${1:-$repo_root/.github/workflows/required-workflows-on-label-pr.yml}
 case "$(basename "$wf")" in
-  required-workflows-on-label.yml) trigger=pull_request_target group=required-workflows-on-label ;;
   required-workflows-on-label-pr.yml) trigger=pull_request group=required-workflows-on-label-pr ;;
   *) echo "unknown workflow file: $wf" >&2; exit 2 ;;
 esac
@@ -129,7 +127,4 @@ run_step
 check 'a non-numeric id: nothing re-run' '0|' "$rc|$(reruns)"
 
 echo "$(basename "$wf" .yml) fixtures: $pass passed, $fail failed"
-if [ $# -eq 0 ]; then
-  bash "$0" "$repo_root/.github/workflows/required-workflows-on-label-pr.yml" || fail=$((fail + 1))
-fi
 [ "$fail" -eq 0 ]

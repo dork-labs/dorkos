@@ -322,12 +322,9 @@ gates:
     purpose: Never gates a merge. After the merge queue itself takes a PR out, turns auto-merge back on once its head is green and mergeable (at most twice per head, never after a person's dequeue, a hold or a repeat failure), and asks the author once per head to merge main when it conflicts; also tells the author, once per head, of any PR with auto-merge on that conflicts with main, since GitHub then runs no checks or review on it (DOR-5098); and enqueues, once per head, a PR GitHub left out of the queue with auto-merge on for 30+ minutes and every required check green, unless someone other than the merge-tail app turned auto-merge off or dequeued it since (DOR-5633).
 
   # --- security-verdict.yml ---
-  - id: wf.required-workflows-on-label.rerun
-    source: .github/workflows/required-workflows-on-label.yml
-    purpose: Never gates a merge. Owned by ci-steward. When hold, requeue-ok or security-reviewed is added or removed, re-runs the latest completed run of each required workflow (org ruleset 28474099's fixed ids) on the pull request's head, since the ruleset's copies do not run on label events.
   - id: wf.required-workflows-on-label-pr.rerun
     source: .github/workflows/required-workflows-on-label-pr.yml
-    purpose: Never gates a merge. Owned by ci-steward. Fallback twin of wf.required-workflows-on-label.rerun on pull_request (ledger 261206-020000), while every pull_request_target workflow ends in startup_failure; same labels, same fixed ids, same re-run. Removed once the original starts again.
+    purpose: Never gates a merge. Owned by ci-steward. When hold, requeue-ok or security-reviewed is added or removed, re-runs the latest completed run of each required workflow (org ruleset 28474099's fixed ids) on the pull request's head, since the ruleset's copies do not run on label events. On pull_request since its pull_request_target original stopped starting (ledgers 261206-020000, 261208-120500).
   - id: wf.security-verdict.security-verdict
     source: .github/workflows/security-verdict.yml
     purpose: After each Claude review run, posts a security-verdict commit status that is success only when the review's Security lens posted a pass for that exact head (DOR-5099), then re-runs that head's finished, unpassed pr-gates runs after a pass (DOR-5119).

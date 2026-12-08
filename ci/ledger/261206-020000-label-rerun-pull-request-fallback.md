@@ -39,3 +39,5 @@ Metric: the share of watched-label changes (hold, requeue-ok, security-reviewed)
 followed within 15 minutes by a re-run of that head's not-held or pr-gates run, read by hand from the runs and the
 pull requests' timelines. Target 95% over 7 days. Remove this file once `pull_request_target` starts again and the
 original re-runs on its own; until then both run, and a doubled re-run costs one run.
+
+Dec 8, 2026: the twin is now permanent. The original is deleted instead (ledger 261208-120500), because DorkOS keeps `pull_request_target` off.
