@@ -31,6 +31,9 @@ const expected: Record<string, number> = {
   [openCodeAnchorEntry]: 1,
   'opencode/providers/ollama-provision.ts': 2,
   'opencode/providers/ollama-catalog.ts': 1,
+  // OpenCode's own plugin install, run before the sidecar boots: npm, no shell,
+  // fixed flags and the pinned package, `childEnvironment` env.
+  'opencode/providers/config-deps.ts': 1,
   // An installed package's own shell guards, for OpenCode and Doe (DOR-4379):
   // credential-free `process-inspection` env, the guard's command via `sh -c`.
   'shared/policy/package-hooks.ts': 1,
