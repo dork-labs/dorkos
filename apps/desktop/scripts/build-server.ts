@@ -1,4 +1,4 @@
-import { emitDesktopServerEntry } from './build-server-entry';
+import { emitDataUpdateWorker, emitDesktopServerEntry } from './build-server-entry';
 import { buildRuntimeChildren, buildTerminalCommand, checkChildBundle } from './build-guard-child';
 import { execFileSync } from 'child_process';
 import {
@@ -880,20 +880,45 @@ function assertPlatformBinariesWired(): void {
   );
 }
 
+/**
+ * The server entry's plugins, shared with the data update's worker: DorkOS's
+ * own packages from source, and only the two externals with real native
+ * `.node` binaries kept as runtime `require`s (see the plugin's doc comment).
+ */
+const serverPlugins = (): Plugin[] => [
+  dorkosSourcePlugin(),
+  requireExternalNativesPlugin(NATIVE_REQUIRE_EXTERNALS),
+];
+
 async function bundleServerEntry(ownerReceipt?: string) {
-  const { outfile, result } = await emitDesktopServerEntry({
+  const entry = await emitDesktopServerEntry({
     desktop: DESKTOP_PKG,
     version,
     ownerReceipt,
-    plugins: [
-      dorkosSourcePlugin(),
-      // Only the two externals with real native `.node` binaries — see the
-      // plugin's own doc comment for why. Everything else on the external
-      // list above is pure JS and unaffected.
-      requireExternalNativesPlugin(NATIVE_REQUIRE_EXTERNALS),
-    ],
+    plugins: serverPlugins(),
   });
+  await gateServerBundle(entry.outfile, entry.result);
+  // The data update's worker thread, beside the entry that resolves it. Gated
+  // the same way: it requires better-sqlite3 from its own folder.
+  const worker = await emitDataUpdateWorker({
+    root: ROOT,
+    desktop: DESKTOP_PKG,
+    plugins: serverPlugins(),
+  });
+  await gateServerBundle(worker.outfile, worker.result);
+}
 
+/**
+ * Fail the build on a server bundle's unexpected warning or unresolvable
+ * runtime specifier, deleting the output first.
+ *
+ * @param outfile - The emitted bundle.
+ * @param result - esbuild's result for it, with its metafile.
+ */
+async function gateServerBundle(
+  outfile: string,
+  result: { warnings: Message[]; metafile?: Metafile }
+): Promise<void> {
   // esbuild resolves by default (logLevel 'warning') to PRINT warnings and
   // exit 0. Everything this bundle can get wrong in a way that only shows up
   // in a packaged install arrives as a warning, so read them.
@@ -906,7 +931,7 @@ async function bundleServerEntry(ownerReceipt?: string) {
   // module scope" at fork time, which is exactly the failure class here.)
   try {
     await assertNoUnexpectedWarnings(result.warnings);
-    verifyBundleLoadable(outfile, result.metafile);
+    verifyBundleLoadable(outfile, result.metafile!);
   } catch (err) {
     // The cleanup must never be able to replace the diagnosis: `rmSync` can
     // throw (EPERM, a file locked by another process — this build also runs on

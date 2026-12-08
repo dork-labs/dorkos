@@ -210,6 +210,12 @@ asarUnpack:
   # The pinned browser installer must execute from a real filesystem path.
   - '**/node_modules/playwright-core/**'
   - '**/node_modules/better-sqlite3/**'
+  # better-sqlite3 loads its binary through `bindings` (which needs
+  # file-uri-to-path). The data update's worker runs from
+  # app.asar.unpacked/dist/server/, and a require from there walks
+  # app.asar.unpacked/node_modules only, so both must be real files there too.
+  - '**/node_modules/bindings/**'
+  - '**/node_modules/file-uri-to-path/**'
   # node-pty backs the embedded terminal (services/terminal/); like
   # better-sqlite3 its .node binary must be a real file for dlopen.
   - '**/node_modules/node-pty/**'
@@ -316,6 +322,9 @@ asarUnpack:
   # The shell guard's child (DOR-3300) is forked the same way, on the same binary.
   - 'dist/server/shell-guard-child.cjs'
   - 'dist/server/opencode-sidecar-owner.cjs'
+  # The data update's worker thread (packages/db): a worker loaded from inside
+  # app.asar is unproven, so the server prefers this unpacked twin.
+  - 'dist/server/data-update-worker.mjs'
   # Keep the build receipt inside the archive and the native executable on disk.
   - 'dist/server/opencode-owner-win32-x64.exe'
   # Lima needs a real host file outside app.asar.

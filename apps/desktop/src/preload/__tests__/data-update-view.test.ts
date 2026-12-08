@@ -19,13 +19,13 @@ const running = (step: number | null, total: number | null): DataUpdateView => (
 });
 
 describe('formatElapsed', () => {
-  it('writes seconds, then minutes and seconds, then hours and minutes', () => {
+  it('writes seconds, then minutes and seconds, then hours and minutes, without a zero last part', () => {
     expect(formatElapsed(12_400)).toBe('12 s');
     expect(formatElapsed(59_999)).toBe('59 s');
-    expect(formatElapsed(60_000)).toBe('1 min 0 s');
+    expect(formatElapsed(120_000)).toBe('2 min');
     expect(formatElapsed(130_000)).toBe('2 min 10 s');
     expect(formatElapsed(3_599_000)).toBe('59 min 59 s');
-    expect(formatElapsed(3_600_000)).toBe('1 h 0 min');
+    expect(formatElapsed(3_600_000)).toBe('1 h');
     expect(formatElapsed(3_840_000)).toBe('1 h 4 min');
   });
 });
