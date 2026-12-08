@@ -42,12 +42,8 @@
 import { PROMPT_KINDS, type PromptDecision, type PromptKindKey } from './prompt-kinds.js';
 import { sessionPath } from '@dorkos/shared/session-link';
 import type { ActivityService } from '../../record/activity/activity-service.js';
-import { primaryOf } from '../../session/resolution/session-key-registry.js';
-import { readSourcesOf } from '../turn-power/live-outsider-turns.js';
-import { roomTurnReadOutsideWords } from '../turn-power/outside-words.js';
 import { turnReadOutsideWords } from '../turn-power/outsider-turn.js';
-import { lastTurnLevelOf } from '../turn-power/turn-levels.js';
-import { turnStart } from '../turn-power/turn-start-marks.js';
+import { everyMarkFrom } from '../turn-power/marks-from.js';
 import type { ConnectorGateFacts } from './connector-gate-facts.js';
 import { writesBackSupported } from './writes-back-toolkits.js';
 import {
@@ -244,24 +240,6 @@ function sameSourceWhy(facts: SameSourceWriteFacts): ShouldAskWhy {
       everyMarkFrom(turn.sessionId, same.connectionId)
   );
   return explained ? 'only-this-app' : 'marked-by-something-else';
-}
-
-/**
- * Whether every outsider mark on one turn is explained by a recorded read of connection C: it
- * started clean in this process (no carried mark, continuation or hold), its level is its own (not
- * read from the agent's other running turns), its latest room turn added no outside-words note,
- * and every source its reads recorded is C. An unsourced mark records an unknown source, so it
- * fails the last check. A turn with no read record does not qualify either.
- */
-function everyMarkFrom(sessionId: string, connectionId: string): boolean {
-  if (lastTurnLevelOf(sessionId) === undefined) return false;
-  if (turnStart(sessionId) !== 'clean') return false;
-  if (roomTurnReadOutsideWords(sessionId)) return false;
-  const sources = readSourcesOf(primaryOf(sessionId));
-  return (
-    sources.length > 0 &&
-    sources.every((source) => source.kind === 'connector' && source.connectionId === connectionId)
-  );
 }
 
 /** Where the Activity line goes; wired at boot. */

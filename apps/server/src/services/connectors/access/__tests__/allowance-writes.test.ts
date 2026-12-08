@@ -17,6 +17,7 @@ import {
   PLANTED,
   REV,
   TEAM,
+  TRACKER,
   useAllowanceHarness,
 } from './allowance-harness.js';
 
@@ -124,7 +125,9 @@ describe('an agent’s allowance through the write tool (DOR-5645)', () => {
     const result = await h.write(chat, REV.update, { issueId: ISSUE_IN_TEAM });
     expect(result.outcome).toBe('ran');
     expect(h.readsOf(REV.readIssue)).toBe(1);
-    expect(readSourcesOf(chat).filter((source) => source.kind === 'connector')).toEqual([]);
+    // The write adds its own connection's source; that the pre-read adds none is shown on a write
+    // that asks (`allowance-switch-on.test.ts`, a read of another Linear account).
+    expect(readSourcesOf(chat)).toEqual([{ kind: 'connector', connectionId: TRACKER }]);
     expect(JSON.stringify(h.lines)).not.toContain(PLANTED);
   });
 });

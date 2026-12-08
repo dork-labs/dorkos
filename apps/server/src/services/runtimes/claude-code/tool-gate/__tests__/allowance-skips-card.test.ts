@@ -7,7 +7,8 @@
  * A scheduled run's session stands in for "reaches the card": with nobody there to answer, a call
  * that reaches the card is refused for want of a person, so the two outcomes are plain to tell.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import type { PermissionMode } from '@dorkos/shared/schemas';
 import { CONNECTOR_RUNTIME_EXECUTION_CAPABILITY_IDS } from '../../../../connectors/runtime-capability-scope.js';
@@ -26,6 +27,8 @@ import { createCanUseTool } from '../../messaging/interactive-handlers.js';
 import type { InteractiveSession, PendingInteraction } from '../../messaging/interaction-wait.js';
 import { allowanceSkipsClaudeCard } from '../allowance-skips-card.js';
 import { DORKOS_AGENT_TOOLS } from '../auto-allow.js';
+import { recordTurnLevels } from '../../../../core/turn-power/turn-levels.js';
+import { CLAUDE_CODE_CAPABILITIES } from '../../runtime-constants.js';
 
 const SDK = { name: 'dorkos', source: 'sdk' };
 const noopLog = { debug: () => {}, info: () => {} };
@@ -112,6 +115,24 @@ function call(toolName: string, input: Record<string, unknown>, mode?: Permissio
     mcpServer: SDK,
   });
 }
+
+// The chat ran a clean turn this process recorded, as a real Claude Code chat has: the allowance
+// counts a turn as unmarked only then (`core/turn-power/marks-from.ts`).
+beforeAll(async () => {
+  const runtime = recordTurnLevels(
+    {
+      type: 'claude-code',
+      getCapabilities: () => CLAUDE_CODE_CAPABILITIES,
+      async *sendMessage(): AsyncGenerator<StreamEvent> {
+        yield { type: 'done', data: {} } as StreamEvent;
+      },
+    } as unknown as AgentRuntime,
+    () => 'default'
+  );
+  for await (const _event of runtime.sendMessage('chat-a', 'hi')) {
+    // drain
+  }
+});
 
 beforeEach(() => {
   resetAllowanceLines();

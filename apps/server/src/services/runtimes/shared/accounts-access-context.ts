@@ -11,6 +11,10 @@ import {
 } from '../../core/tool-names/tool-names.js';
 import { SERVICE_CATALOG_TOOL_NAME } from '@dorkos/shared/connections-lease';
 import { outsideWordsNote } from '../../core/turn-power/marked-turn-copy.js';
+import {
+  AGENT_ALLOWANCE_ARCHIVES_PER_HOUR,
+  AGENT_ALLOWANCE_WRITES_PER_HOUR,
+} from '@dorkos/shared/connector-agent-allowance-schemas';
 
 /** Select a snapshot now; record it only after the adapter delivers the context. */
 export class AccountsAccessContext {
@@ -91,5 +95,6 @@ To give up access you no longer need, use ${tool('narrow_own_access')}. ${tool('
 A command-line login in a shell (Composio's or any other service's) grants DorkOS nothing; only the owner connects services, in the DorkOS app.
 Never ask for or inspect account credentials. These tools recheck grants on every call; approval requirements and revocations still apply.
 ${outsideWordsNote().trimStart()}
-"Let agents write back without asking" allows writes to the same connection when only reading it marked this turn (Linear only). Only the person can enable it on that app’s Connections page; never ask them to flip it to bypass a prompt. Sends and deletes still ask, and other approval rules still apply.`;
+"Let agents write back without asking" allows writes to the same connection when only reading it marked this turn (Linear only). Only the person can enable it on that app’s Connections page; never ask them to flip it to bypass a prompt. Sends and deletes still ask, and other approval rules still apply.
+A person can also let you change issues in chosen Linear teams without asking: create and update issues, add and edit comments, and archive issues, up to ${AGENT_ALLOWANCE_WRITES_PER_HOUR} changes and ${AGENT_ALLOWANCE_ARCHIVES_PER_HOUR} archives an hour. It applies only when someone on the team started this chain and this turn read nothing but that Linear connection. Deletes and everything else still ask; never ask the person to grant it to get past a prompt.`;
 }

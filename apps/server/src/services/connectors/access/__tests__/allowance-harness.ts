@@ -18,7 +18,7 @@ import {
   runMigrations,
   type Db,
 } from '@dorkos/db';
-import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
+import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
 import { ConnectorProviderInstanceIdSchema } from '@dorkos/shared/connector-schemas';
 import type { ConnectorExternalAccountRef } from '@dorkos/shared/connector-provider';
 import type { StreamEvent } from '@dorkos/shared/types';
@@ -36,7 +36,11 @@ import {
 import { eventFanOut } from '../../../core/event-fan-out.js';
 import { markRunningTurnOutsider, recordTurnLevels } from '../../../core/turn-power/turn-levels.js';
 import { resetChosenTurns } from '../../../core/turn-power/full-autonomy.js';
-import { resetLiveOutsiderTurns } from '../../../core/turn-power/live-outsider-turns.js';
+import {
+  resetLiveOutsiderTurns,
+  type ReadMarkSource,
+} from '../../../core/turn-power/live-outsider-turns.js';
+import { resetChainOrigins } from '../../../core/turn-power/turn-start-marks.js';
 import { setShouldAskActivity } from '../../../core/prompts/should-ask.js';
 import { setAllowanceCardCheck } from '../../../runtimes/allowance-card.js';
 import { wireAllowanceGate } from '../../../../startup/steps/capability-wiring/allowance-gate.js';
@@ -151,8 +155,15 @@ export interface AllowanceHarness {
   setLive(next: { teams: string[] } | undefined): void;
   /** Make every team read fail. */
   setReadsFail(next: boolean): void;
-  /** A marked chat whose chain `origin` started. */
-  markedChat(origin?: AllowanceChainOrigin): Promise<string>;
+  /**
+   * A marked chat whose chain `origin` started, marked by a read from `source`: by default the
+   * same Linear connection the writes go to, the one mark Security's condition 3 lets through.
+   */
+  markedChat(
+    origin?: AllowanceChainOrigin,
+    source?: ReadMarkSource | null,
+    start?: { chat?: string; opts?: MessageOpts }
+  ): Promise<string>;
   /** One write from the chat: ran, or the card's outcome, and how many cards wait. */
   write(
     chat: string,
@@ -172,10 +183,21 @@ export interface AllowanceHarness {
   ): Promise<{ outcome: string; cards: number }>;
   /** The approval each call that reached the app carried. */
   readonly approvalsSeen: unknown[];
+  /** One `list_granted_operations` call from the chat, for one connection. */
+  listOperations(chat: string, connectionId: string): Promise<unknown>;
+}
+
+/** How a test file sets the harness up. */
+export interface AllowanceHarnessOptions {
+  /**
+   * Keep the chain-origin reader boot wires (`chainOriginOf`), so a test drives real turn starts.
+   * Otherwise each chat's origin is the one {@link AllowanceHarness.markedChat} names.
+   */
+  realOrigins?: boolean;
 }
 
 /** One test file's harness: register it inside a `describe`. */
-export function useAllowanceHarness(): AllowanceHarness {
+export function useAllowanceHarness(options: AllowanceHarnessOptions = {}): AllowanceHarness {
   let db: Db;
   let approvals: ApprovalService;
   let registry: CapabilityRegistry;
@@ -271,9 +293,9 @@ export function useAllowanceHarness(): AllowanceHarness {
     resetChosenTurns();
     resetLiveOutsiderTurns();
     resetAllowanceLines();
+    resetChainOrigins();
     registerTestHomes([AGENT.agentPath]);
     vi.spyOn(eventFanOut, 'broadcast').mockImplementation(() => {});
-    setAllowanceChainOrigin((sessionId) => origins.get(sessionId) ?? 'unknown');
     setLiveAllowanceReader((connectionId, agentId) =>
       connectionId === TRACKER && agentId === 'agent-wren' && live
         ? { scope: 'linear-issues', teams: live.teams }
@@ -344,11 +366,24 @@ export function useAllowanceHarness(): AllowanceHarness {
       connectorExecutionDeps: {
         authorization,
         broker,
-        access: {} as ConnectorAccessQueryService,
+        // Lists one connection's operations, as the access check scopes them; none for any other.
+        access: {
+          listRuntimeOperations: async (_principal: unknown, connectionId: string) => {
+            // An answer for a different connection than the one asked about.
+            if (connectionId === 'connection-alias')
+              return { connectionId: TRACKER, operations: [] };
+            if (connectionId !== TRACKER) throw new Error('not granted');
+            return { connectionId, operations: [] };
+          },
+        } as unknown as ConnectorAccessQueryService,
         // The boot wiring itself, so a test fails if boot ever drops part of it.
         allowance: wireAllowanceGate(authorization, broker, db),
       },
     } as never);
+    // After the boot wiring, which wires the real reader.
+    if (!options.realOrigins) {
+      setAllowanceChainOrigin((sessionId) => origins.get(sessionId) ?? 'unknown');
+    }
   });
 
   afterEach(() => {
@@ -360,13 +395,18 @@ export function useAllowanceHarness(): AllowanceHarness {
     resetPermissionGate();
     resetChosenTurns();
     resetLiveOutsiderTurns();
+    resetChainOrigins();
     clearTestHomes();
     vi.restoreAllMocks();
   });
 
-  /** A turn that read a room post, so a write would card, in a chain started by `origin`. */
-  async function markedChat(origin: AllowanceChainOrigin = 'team') {
-    const chat = fresh();
+  /** A turn that read outside text, so a write would card, in a chain started by `origin`. */
+  async function markedChat(
+    origin: AllowanceChainOrigin = 'team',
+    source: ReadMarkSource | null = { kind: 'connector', connectionId: TRACKER },
+    start: { chat?: string; opts?: MessageOpts } = {}
+  ) {
+    const chat = start.chat ?? fresh();
     origins.set(chat, origin);
     const runtime = recordTurnLevels(
       {
@@ -378,10 +418,11 @@ export function useAllowanceHarness(): AllowanceHarness {
       } as unknown as AgentRuntime,
       () => 'acceptEdits'
     );
-    for await (const _event of runtime.sendMessage(chat, 'hi')) {
+    for await (const _event of runtime.sendMessage(chat, 'hi', start.opts)) {
       // drain
     }
-    markRunningTurnOutsider(chat, AGENT.agentPath, { kind: 'room' });
+    // `null` leaves the turn unmarked.
+    if (source) markRunningTurnOutsider(chat, AGENT.agentPath, source);
     return chat;
   }
 
@@ -400,14 +441,8 @@ export function useAllowanceHarness(): AllowanceHarness {
     return run('connectors.execute_destructive', chat, operationRevisionId, args, TRACKER);
   }
 
-  async function run(
-    tool: 'connectors.execute_write' | 'connectors.execute_destructive',
-    chat: string,
-    operationRevisionId: string,
-    args: Record<string, unknown>,
-    connectionId: string
-  ) {
-    const serverPrincipal = createServerPrincipal({
+  function principalFor(chat: string) {
+    return createServerPrincipal({
       kind: 'runtime',
       owner: OWNER,
       bindingId: 'binding-a',
@@ -417,6 +452,16 @@ export function useAllowanceHarness(): AllowanceHarness {
       agentPath: AGENT.agentPath,
       canonicalCwd: AGENT.agentPath,
     });
+  }
+
+  async function run(
+    tool: 'connectors.execute_write' | 'connectors.execute_destructive',
+    chat: string,
+    operationRevisionId: string,
+    args: Record<string, unknown>,
+    connectionId: string
+  ) {
+    const serverPrincipal = principalFor(chat);
     const outcome = await registry
       .invoke(
         tool,
@@ -429,6 +474,14 @@ export function useAllowanceHarness(): AllowanceHarness {
           (error as { decision?: { outcome?: string } }).decision?.outcome ?? String(error)
       );
     return { outcome, cards: approvals.listPending().length };
+  }
+
+  function listOperations(chat: string, connectionId: string) {
+    return registry.invoke(
+      'connectors.list_granted_operations',
+      { connectionId },
+      { serverPrincipal: principalFor(chat), identity: AGENT }
+    );
   }
 
   const wrote = () => calls.filter((call) => call.capabilityId !== 'connectors.execute_read');
@@ -455,5 +508,6 @@ export function useAllowanceHarness(): AllowanceHarness {
     readsOf,
     destroy,
     approvalsSeen,
+    listOperations,
   };
 }
