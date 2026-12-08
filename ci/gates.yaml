@@ -19,7 +19,10 @@ gates:
     purpose: Tests hardened helper policy and disposable Keychain ACL isolation on a CI macOS user.
   - id: wf.security-review-initialize.initialize
     source: .github/workflows/security-review-initialize.yml
-    purpose: Writes the security-review verdict and audit comments on each PR head from main's copy of the gate, including for fork contributions.
+    purpose: Writes the security-review verdict and audit comments on each PR head from main's copy of the gate, after the PR's security-review-request run or on a dispatch naming the PR, then re-runs that head's failed security-gate run.
+  - id: wf.security-review-request.request
+    source: .github/workflows/security-review-request.yml
+    purpose: Never gates a merge. Does nothing on each PR event into main; its finishing starts main's security-review-initialize on workflow_run.
   - id: wf.security-review-initialize.merge-group
     source: .github/workflows/security-review-initialize.yml
     purpose: Writes the security-review verdict on each merge group's own SHA from main's copy of the gate.

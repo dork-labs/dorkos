@@ -121,9 +121,16 @@ against a different base. Missing or stale membership fails closed.
 
 Both verifier legs check out the event's immutable base commit and have only
 contents/statuses/pull-requests read permission. Only `security-review-initialize.yml` can write,
-from trusted base code: on `pull_request_target` it writes the `security-review` verdict on every
-label, push and edit (`.github/scripts/security-verdict.mjs`), and on `merge_group` it writes the
-queue's verdict on the group's SHA. It comments once per observed
+from trusted base code: it writes the `security-review` verdict on every label, push and edit
+(`.github/scripts/security-verdict.mjs`), and on `merge_group` it writes the queue's verdict on the
+group's SHA. For a PR it starts on `workflow_run`, when the PR's `security-review-request.yml` run
+finishes, because GitHub refuses to start `pull_request_target` on a public repository since
+Dec 2, 2026 (ledger `261208-100255`; a test in `packages/ci-steward` refuses a new
+`pull_request_target` workflow). Then it re-runs that head's failed `security-gate` run.
+**To judge a PR again with no push** (a missing or stale verdict, `security-gate` saying "verdict
+not yet written"): `gh workflow run security-review-initialize.yml -R dork-labs/dorkos -f pr=<number> -f sha=<head sha>`.
+It runs main's copy, and judges nothing unless the PR's head is still that sha, and needs write access to the repository. A fork PR
+is judged only this way. It comments once per observed
 SHA/state transition, recording that observation's status author and ID. Replacing
 a status with the same state adds no comment. It never renders `target_url`.
 After Security approves, rerun the PR verifier. While a PR is only waiting (no
