@@ -3,15 +3,31 @@ import { localExportDays, type Health } from './data.ts';
 import type { HandFiles } from './load.ts';
 
 /**
+ * Every warning that says the local export stopped (no clone fresh) carries
+ * this text; triage turns the newest day's into one amber trigger.
+ */
+export const LOCAL_EXPORT_STOPPED = 'local-commit and local-push are';
+
+/** Whether a health warning says the local export stopped. */
+export function isLocalExportStopped(warning: string): boolean {
+  return warning.includes(LOCAL_EXPORT_STOPPED);
+}
+
+/**
  * Local-export ages for the health block.
  *
- * A stale clone is a failure only while no clone exports fresh. A clone's name
+ * Never a failure (Dec 8 2026): the export comes from one laptop, and local
+ * checks gate nothing since Nov 24, so a stopped export must not turn the cloud
+ * run red and bury a real collector failure (principle 9). A stopped export is
+ * a warning that triage reports as an amber `collector-health` trigger.
+ *
+ * A stale clone is reported as stopped only while no clone exports fresh. A clone's name
  * digests the machine's hostname (`defaultCloneName`), and macOS renames
  * itself per network (`x.local`, `x.lan`, `mac.lan`), so one machine with one
  * checkout leaves a trail of names that stop exporting the day it moves. Those
- * are warnings while another name exports fresh. With no fresh clone at all
- * the export really stopped: that stays a failure, even once every clone has
- * aged into `retired`.
+ * are plain warnings while another name exports fresh. With no fresh clone at
+ * all the export really stopped: that stays loud (the amber trigger), even once
+ * every clone has aged into `retired`.
  *
  * @param dataDir - The data branch working tree.
  * @param files - The hand files.
@@ -44,12 +60,12 @@ export function localExportHealth(
       );
   } else if (staleOnes.length) {
     for (const [clone, e] of staleOnes)
-      failures.push(
+      warnings.push(
         `The local export from clone ${clone} is ${e.age_days} days old (last ${e.last}) and no clone exported in the last ${stale} days; local-commit and local-push are going stale. ${fix}`
       );
   } else if (entries.length) {
     const [clone, e] = entries.sort(([, a], [, b]) => a.age_days - b.age_days)[0]!;
-    failures.push(
+    warnings.push(
       `No clone has exported in ${e.age_days} days (newest ${clone}, last ${e.last}); local-commit and local-push are stale. ${fix}`
     );
   }
