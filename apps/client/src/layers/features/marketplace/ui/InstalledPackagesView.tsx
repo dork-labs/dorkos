@@ -396,13 +396,18 @@ export function InstalledPackagesView() {
   // One row's update: a new version that runs anything on its own, or adds an
   // npm library, is confirmed first with it listed; one that does neither
   // updates straight away (DOR-2306, DOR-2393). The row's button and the
-  // Inbox's security-fix link both start it here.
+  // Inbox's security-fix link both start it here. A link always confirms: a
+  // URL can be opened by any page, so it must never apply an update without
+  // the person's click.
   const startUpdate = useCallback(
-    (pkg: InstalledPackage) => {
+    (pkg: InstalledPackage, from: 'button' | 'link' = 'button') => {
       const state = rowUpdateState(pkg, updates.checks, { isChecking: false, applying });
       if (state.kind !== 'update-available') return;
       const item = { installation: pkg, check: state.check };
-      if (rowUpdateNeedsConfirm(state.check, integrityByPath?.get(pkg.installPath))) {
+      if (
+        from === 'link' ||
+        rowUpdateNeedsConfirm(state.check, integrityByPath?.get(pkg.installPath))
+      ) {
         setConfirmingUpdate([item]);
       } else {
         apply([item]);
@@ -410,7 +415,11 @@ export function InstalledPackagesView() {
     },
     [updates.checks, applying, apply, integrityByPath]
   );
-  useUpdateFromLink(useUpdateLink(), installed, !updates.isChecking, startUpdate);
+  const startUpdateFromLink = useCallback(
+    (pkg: InstalledPackage) => startUpdate(pkg, 'link'),
+    [startUpdate]
+  );
+  useUpdateFromLink(useUpdateLink(), installed, !updates.isChecking, startUpdateFromLink);
 
   // The toolbar and the dev-link dialogs sit around every state below, so a
   // folder can be linked from an empty list too.

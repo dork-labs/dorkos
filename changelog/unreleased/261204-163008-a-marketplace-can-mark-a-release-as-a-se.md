@@ -23,6 +23,7 @@ covers:
   - 'fix(marketplace): a failed update check keeps the security card it found before (DOR-3069)'
   - 'refactor(server): keep dorkos-tool-reads and index.ts under the line limit after the merge (DOR-3069)'
   - 'feat(marketplace): security fixes and new versions reach the person in the Inbox, Activity and on Marketplace (DOR-3069, DOR-3829)'
+  - 'fix(marketplace): an update link always opens the confirm, never applies by itself (DOR-3069)'
 ---
 
 ### Added
