@@ -451,6 +451,12 @@ export interface PreviewSkillTools {
   skill: string;
   /** Each allowed-tools entry, verbatim. */
   tools: string[];
+  /**
+   * Its own `metadata.allowed-tools-reason`, on one line and cut short
+   * (DOR-3059). The package's words, shown as such. Bound into an approval
+   * with the tools, so the approval card shows what the person agreed to.
+   */
+  reason?: string;
 }
 
 /**
@@ -717,6 +723,12 @@ export interface DisclosedSkillTools {
   skill: string;
   /** Each allowed-tools entry, verbatim. */
   tools: string[];
+  /**
+   * Its own `metadata.allowed-tools-reason`, on one line and cut short
+   * (DOR-3059). Bound with the rest, so the card where the person says yes
+   * shows exactly the words they agreed to. Absent when it gives none.
+   */
+  reason?: string;
 }
 
 /** One scheduled job the install would create, and what it may do unattended. */

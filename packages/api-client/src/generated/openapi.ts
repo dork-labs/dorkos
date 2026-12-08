@@ -34345,6 +34345,7 @@ export interface operations {
                                 source: string;
                                 skill: string;
                                 tools: string[];
+                                reason?: string;
                             }[];
                             /** @description Shell commands a skill's or command's text runs when it is used: `!`cmd`` and a fenced block whose info string is `!`, verbatim. Claude Code runs them as it loads the skill, before the model sees it. */
                             skillCommands: {
@@ -34435,6 +34436,7 @@ export interface operations {
                                 source: string;
                                 skill: string;
                                 tools: string[];
+                                reason?: string;
                             }[];
                             /** @default [] */
                             skillCommands: {
@@ -34526,6 +34528,7 @@ export interface operations {
                             source: string;
                             skill: string;
                             tools: string[];
+                            reason?: string;
                         }[];
                         /** @default [] */
                         skillCommands?: {
@@ -34602,6 +34605,7 @@ export interface operations {
                                 source: string;
                                 skill: string;
                                 tools: string[];
+                                reason?: string;
                             }[];
                             /** @description Shell commands a skill's or command's text runs when it is used: `!`cmd`` and a fenced block whose info string is `!`, verbatim. Claude Code runs them as it loads the skill, before the model sees it. */
                             skillCommands: {
@@ -34704,6 +34708,7 @@ export interface operations {
                                 source: string;
                                 skill: string;
                                 tools: string[];
+                                reason?: string;
                             }[];
                             /** @default [] */
                             skillCommands: {
@@ -34795,6 +34800,7 @@ export interface operations {
                             source: string;
                             skill: string;
                             tools: string[];
+                            reason?: string;
                         }[];
                         /** @default [] */
                         skillCommands?: {
@@ -34904,6 +34910,7 @@ export interface operations {
                                 source: string;
                                 skill: string;
                                 tools: string[];
+                                reason?: string;
                             }[];
                             /** @description Shell commands a skill's or command's text runs when it is used: `!`cmd`` and a fenced block whose info string is `!`, verbatim. Claude Code runs them as it loads the skill, before the model sees it. */
                             skillCommands: {
@@ -35074,6 +35081,7 @@ export interface operations {
                                 source: string;
                                 skill: string;
                                 tools: string[];
+                                reason?: string;
                             }[];
                             /** @default [] */
                             skillCommands?: {
@@ -35383,6 +35391,7 @@ export interface operations {
                                     source: string;
                                     skill: string;
                                     tools: string[];
+                                    reason?: string;
                                 }[];
                                 /** @default [] */
                                 skillCommands: {
@@ -35434,6 +35443,7 @@ export interface operations {
                                     source: string;
                                     skill: string;
                                     tools: string[];
+                                    reason?: string;
                                 }[];
                                 /** @default [] */
                                 skillCommands: {
@@ -35594,6 +35604,7 @@ export interface operations {
                                 source: string;
                                 skill: string;
                                 tools: string[];
+                                reason?: string;
                             }[];
                             /** @default [] */
                             skillCommands?: {
@@ -35705,6 +35716,7 @@ export interface operations {
                                     source: string;
                                     skill: string;
                                     tools: string[];
+                                    reason?: string;
                                 }[];
                                 /** @default [] */
                                 skillCommands: {
@@ -35756,6 +35768,7 @@ export interface operations {
                                     source: string;
                                     skill: string;
                                     tools: string[];
+                                    reason?: string;
                                 }[];
                                 /** @default [] */
                                 skillCommands: {
@@ -35902,6 +35915,7 @@ export interface operations {
                             source: string;
                             skill: string;
                             tools: string[];
+                            reason?: string;
                         }[];
                         /** @default [] */
                         skillCommands?: {
@@ -36032,6 +36046,7 @@ export interface operations {
                                 source: string;
                                 skill: string;
                                 tools: string[];
+                                reason?: string;
                             }[];
                             /** @default [] */
                             skillCommands: {
@@ -42350,6 +42365,7 @@ export interface operations {
                                 source: string;
                                 skill: string;
                                 tools: string[];
+                                reason?: string;
                             }[];
                             /** @default [] */
                             skillCommands?: {
@@ -42447,6 +42463,7 @@ export interface operations {
                                     source: string;
                                     skill: string;
                                     tools: string[];
+                                    reason?: string;
                                 }[];
                                 /** @default [] */
                                 skillCommands: {
@@ -47894,6 +47911,7 @@ export interface operations {
                                     source: string;
                                     skill: string;
                                     tools: string[];
+                                    reason?: string;
                                 }[];
                                 /** @default [] */
                                 skillCommands: {

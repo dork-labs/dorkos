@@ -464,7 +464,12 @@ const LocalPermissionPreviewSchema = z.object({
   ),
   executables: z.array(z.string()),
   skillTools: z.array(
-    z.object({ source: z.string(), skill: z.string(), tools: z.array(z.string()) })
+    z.object({
+      source: z.string(),
+      skill: z.string(),
+      tools: z.array(z.string()),
+      reason: z.string().optional(),
+    })
   ),
   skillCommands: z
     .array(

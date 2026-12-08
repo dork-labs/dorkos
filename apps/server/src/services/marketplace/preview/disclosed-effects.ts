@@ -97,6 +97,7 @@
  */
 import { z } from 'zod';
 import { stableStringify } from '@dorkos/shared/capabilities';
+import { broadCommandAllows } from '@dorkos/marketplace';
 import {
   describeHookEvent,
   describeProgramLine,
@@ -171,7 +172,14 @@ export const DisclosedEffectsSchema = z.object({
   monitors: z.array(DisclosedProgramSchema),
   executables: z.array(z.string()),
   skillTools: z.array(
-    z.object({ source: z.string(), skill: z.string(), tools: z.array(z.string()) })
+    z.object({
+      source: z.string(),
+      skill: z.string(),
+      tools: z.array(z.string()),
+      // Optional and only present when set: a package with no reason binds
+      // exactly what it bound before DOR-3059.
+      reason: z.string().optional(),
+    })
   ),
   // Defaulted, not required: a client older than DOR-2327 sends back what it
   // was shown without this field. Read as "none", it is compared like any
@@ -287,7 +295,12 @@ export function disclosedEffectsOf(preview: DisclosureSource | undefined): Discl
       .sort(comparePrograms),
     executables: [...preview.executables].sort(),
     skillTools: preview.skillTools
-      .map((entry) => ({ source: entry.source, skill: entry.skill, tools: entry.tools }))
+      .map((entry) => ({
+        source: entry.source,
+        skill: entry.skill,
+        tools: entry.tools,
+        ...(entry.reason !== undefined ? { reason: entry.reason } : {}),
+      }))
       .sort((a, b) => a.source.localeCompare(b.source)),
     // By file, and within one file in document order (a stable sort keeps
     // it): they run in that order when the skill loads.
@@ -397,10 +410,13 @@ export function describeDisclosedEffects(effects: DisclosedEffects | null): stri
     others === 0
       ? ''
       : `, and ${others} other ${others === 1 ? 'program' : 'programs'} (language servers, monitors, commands)`;
+  // An unscoped `Bash` runs anything, so it is named on its own (DOR-3059).
+  const anyCommand = effects.skillTools.filter((e) => broadCommandAllows(e.tools).length > 0);
+  const broad = anyCommand.length === 0 ? '' : ` (${anyCommand.length} may run any command)`;
   const tools =
     effects.skillTools.length === 0
       ? ''
-      : `, and ${effects.skillTools.length} ${effects.skillTools.length === 1 ? 'skill that uses' : 'skills that use'} tools without asking`;
+      : `, and ${effects.skillTools.length} ${effects.skillTools.length === 1 ? 'skill that uses' : 'skills that use'} tools without asking${broad}`;
   return `${describeHooks(effects.hooks)}, ${describeSchedules(effects.schedules)} and ${describeMcpServers(effects.mcpServers)}${rest}${tools}${describeSkillCommands(effects.skillCommands)}`;
 }
 

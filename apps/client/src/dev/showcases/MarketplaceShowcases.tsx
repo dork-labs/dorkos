@@ -41,6 +41,7 @@ import { FeaturedRail } from '@/layers/features/marketplace/ui/FeaturedRail';
 import { PackageDetailSheet } from '@/layers/features/marketplace/ui/PackageDetailSheet';
 import { InstallConfirmationDialog } from '@/layers/features/marketplace/ui/InstallConfirmationDialog';
 import { PermissionPreviewSection } from '@/layers/features/marketplace/ui/PermissionPreviewSection';
+import { SkillShellAllowsShowcase } from './SkillShellAllowsShowcase';
 import { MarketplaceToolbar } from '@/layers/features/marketplace/ui/MarketplaceToolbar';
 
 import { marketplaceKeys, PreviewRefusedNotice } from '@/layers/entities/marketplace';
@@ -567,6 +568,7 @@ export function MarketplaceShowcases() {
       <PackageDetailSheetShowcase />
       <InstallConfirmationDialogShowcase />
       <PermissionPreviewSectionShowcase />
+      <SkillShellAllowsShowcase />
       <InstalledPackagesViewShowcase />
       <ConfirmUpdatesDialogShowcase />
       <KeepFilesDialogShowcase />
