@@ -149,14 +149,38 @@ const KEPT_ON_DROP: readonly PermissionState[] = ['blocked', 'ask'];
  * @param records - The records this scan produced.
  * @param shadowed - The copies newer ones shadow.
  * @param forget - The permission writer's forget, or `null` before it is wired.
+ * @param unforgotten - Where an id dropped while `forget` is `null` waits, so
+ *   {@link forgetDroppedLater} clears it once the writer is wired: the outcome
+ *   must not depend on whether the first scan finished before that.
  */
 export async function dropGoneExtensions(
   records: readonly ExtensionRecord[],
   shadowed: readonly ExtensionRecord[],
-  forget: ForgetToolPermissions | null
+  forget: ForgetToolPermissions | null,
+  unforgotten?: string[]
 ): Promise<void> {
-  for (const id of dropStaleApprovals(records, shadowed))
+  for (const id of dropStaleApprovals(records, shadowed)) {
+    if (forget) await forgetToolSettings(forget, id, id, { keep: KEPT_ON_DROP });
+    else unforgotten?.push(id);
+  }
+}
+
+/**
+ * Clear the Allowed tool settings of the ids {@link dropGoneExtensions} dropped
+ * before the permission writer was wired, as the drop itself would have.
+ * Nothing happens, and the ids keep waiting, while `forget` is still `null`.
+ *
+ * @param forget - The permission writer's forget, or `null` before it is wired.
+ * @param unforgotten - The ids waiting; emptied as they are cleared.
+ */
+export async function forgetDroppedLater(
+  forget: ForgetToolPermissions | null,
+  unforgotten: string[]
+): Promise<void> {
+  if (!forget) return;
+  for (const id of unforgotten.splice(0)) {
     await forgetToolSettings(forget, id, id, { keep: KEPT_ON_DROP });
+  }
 }
 
 /**

@@ -319,6 +319,9 @@ export class UninstallSideEffects {
     installRoot: string,
     { turnOff }: { turnOff: boolean } = { turnOff: true }
   ): Promise<void> {
+    // Which copy is live is known once the first extension scan is done; the
+    // turn-off below waits behind it anyway.
+    await this.deps.extensionManager.whenReady?.().catch(() => undefined);
     for (const id of ids) {
       // An update that leaves the apps out of this folder (DOR-3539): they run
       // from another copy, so only this folder's approvals go.

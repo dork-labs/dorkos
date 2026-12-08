@@ -12,6 +12,7 @@
 import type { AgentToolDeps } from '../../core/agent-tool-kit/agent-tool-kit.js';
 import { jsonContent } from '../../core/agent-tool-kit/agent-tool-kit.js';
 import { reportExtensionInstalled } from '../../../lib/telemetry-events/product-events.js';
+import { readyExtensionManager } from './builder-tools.js';
 
 /**
  * Which session is creating an extension, read at CALL time (the SDK rekeys a
@@ -67,10 +68,9 @@ export function createCreateExtensionHandler(
     template?: string;
     scope?: string;
   }) => {
-    const manager = deps.extensionManager;
-    if (!manager) {
-      return jsonContent({ error: 'Extension system is not available' }, true);
-    }
+    const ready = await readyExtensionManager(deps);
+    if ('refusal' in ready) return ready.refusal;
+    const { manager } = ready;
     // Unwired, the deny helpers cannot say whether the agent's own folder may be written:
     // refuse rather than create past them (Security S4).
     const reach = deps.extensionsReach;

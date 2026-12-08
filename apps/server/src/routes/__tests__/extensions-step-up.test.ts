@@ -30,7 +30,17 @@ import type { ExtensionRecord } from '@dorkos/extension-api';
 import type { ApiEnv } from '../../http/api-chain.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import type { ExtensionManager } from '../../services/extensions/extension-manager.js';
-import { setStepUpExtensionRiskInputs } from '../../services/extensions/step-up/step-up-extension-risk.js';
+import {
+  currentStepUpExtensionRisks,
+  setStepUpExtensionRiskInputs,
+  stepUpRiskInputsReady,
+} from '../../services/extensions/step-up/step-up-extension-risk.js';
+import {
+  beginFirstStart,
+  waitForExtensions,
+} from '../../services/extensions/boot/extension-readiness.js';
+import { holdStepUp } from '../../services/core/auth/step-up/step-up-holds.js';
+import { createStepUpRoutes } from '../step-up.js';
 import { registerExtensionStepUpRoutes } from '../extensions-step-up.js';
 import { extensionDoorRoutes } from '../../services/extensions/http-capabilities/__tests__/extension-doors-fixture.js';
 
@@ -58,6 +68,19 @@ function record(id: string, folder: string, extra: Partial<ExtensionRecord> = {}
   } as unknown as ExtensionRecord;
 }
 
+/** What the step-up risk check reads: the records, approvals and agents above. */
+function riskInputs() {
+  return {
+    records,
+    extensions: {
+      approvedToRun: [],
+      approvedSources: {},
+      trustedSources: [{ source: 'made-up/kit', trustedAt: '2026-11-01T00:00:00.000Z' }],
+    },
+    agents: [{ path: agentHome, name: 'dorkos-marketing' }],
+  };
+}
+
 function app() {
   const router = new Hono<ApiEnv>();
   registerExtensionStepUpRoutes(router, {
@@ -82,15 +105,7 @@ beforeEach(() => {
   fs.mkdirSync(folder, { recursive: true });
   fs.writeFileSync(path.join(folder, 'extension.json'), '{}');
   records = [record('social-queue', folder)];
-  setStepUpExtensionRiskInputs(() => ({
-    records,
-    extensions: {
-      approvedToRun: [],
-      approvedSources: {},
-      trustedSources: [{ source: 'made-up/kit', trustedAt: '2026-11-01T00:00:00.000Z' }],
-    },
-    agents: [{ path: agentHome, name: 'dorkos-marketing' }],
-  }));
+  setStepUpExtensionRiskInputs(riskInputs);
   reload.mockClear();
 });
 afterEach(() => {
@@ -152,5 +167,106 @@ describe('POST /api/extensions/:id/move-out', () => {
       .set('Origin', OWN_ORIGIN);
     expect(res.status).toBe(409);
     expect(fs.existsSync(records[0]!.path)).toBe(true);
+  });
+});
+
+// The first extension scan runs behind the open port: until it is done, which
+// mini apps are loaded is unknown, so the sheet never offers a password
+// without the risk check (Security, Must 3).
+describe('"Confirm it\u2019s you" while the first extension scan runs', () => {
+  const SESSION = 'sess-made-up';
+  const checkPassword = vi.fn(async () => 'ok' as const);
+
+  /** The step-up routes, reading the risks once a stand-in manager's first start allows. */
+  function stepUpApp(manager: object, waitMs: number) {
+    setStepUpExtensionRiskInputs(
+      riskInputs,
+      async () => (await waitForExtensions(manager as never, waitMs)) !== 'starting'
+    );
+    return target.mount(
+      honoGroupListener(
+        {
+          path: '/api/step-up',
+          routes: createStepUpRoutes({
+            ownerId: () => 'user_owner',
+            checkPassword,
+            minPasswordLength: async () => 1,
+            setOwnerPassword: async () => undefined,
+            trustedOrigins: () => [OWN_ORIGIN],
+            extensionRisks: currentStepUpExtensionRisks,
+            extensionRisksReady: stepUpRiskInputsReady,
+          }),
+        },
+        {
+          before: async (c, next) => {
+            c.set('user', { userId: 'user_owner', credential: 'cookie', sessionId: SESSION });
+            await next();
+          },
+        }
+      )
+    );
+  }
+
+  /** A held action this browser may confirm. */
+  function held(): string {
+    return holdStepUp(
+      {
+        kind: 'extension.grant',
+        target: 'made-up-board',
+        input: { id: 'made-up-board' },
+        reason: 'Allow Made-up Board to run.',
+        commit: async () => ({ status: 200, body: {} }),
+      },
+      SESSION
+    ).heldActionId;
+  }
+
+  it('offers no password while the scan never finishes: it says to try again', async () => {
+    const manager = {};
+    void beginFirstStart(manager, () => new Promise<void>(() => undefined));
+
+    const res = await request(stepUpApp(manager, 20)).get(`/api/step-up/${held()}`);
+
+    expect(res.status).toBe(503);
+    expect(res.body).toMatchObject({ code: 'temporarily_unavailable' });
+    expect(res.body).not.toHaveProperty('methods');
+  });
+
+  it('takes no password while the scan never finishes, and checks none', async () => {
+    const manager = {};
+    void beginFirstStart(manager, () => new Promise<void>(() => undefined));
+    checkPassword.mockClear();
+
+    const res = await request(stepUpApp(manager, 20))
+      .post(`/api/step-up/${held()}/password`)
+      .set('Origin', OWN_ORIGIN)
+      .set('Sec-Fetch-Site', 'same-origin')
+      .send({ password: 'made-up-password' });
+
+    expect(res.status).toBe(503);
+    expect(res.body).toMatchObject({ code: 'temporarily_unavailable' });
+    expect(res.body).not.toHaveProperty('methods');
+    expect(checkPassword).not.toHaveBeenCalled();
+  });
+
+  it('once the scan is done, a risky loaded mini app keeps the password off', async () => {
+    const manager = {};
+    let finish!: () => void;
+    void beginFirstStart(manager, () => new Promise<void>((resolve) => (finish = resolve)));
+    const server = stepUpApp(manager, 5_000);
+
+    const answer = request(server)
+      .get(`/api/step-up/${held()}`)
+      .then((res) => res);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    finish();
+    const res = await answer;
+
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      methods: [],
+      passwordUnavailable: 'extension-risk',
+      blockedBy: [{ id: 'social-queue', reason: 'agent-folder' }],
+    });
   });
 });

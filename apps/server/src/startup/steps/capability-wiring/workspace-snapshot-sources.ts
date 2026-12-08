@@ -18,6 +18,7 @@ import { getRoomAuthors } from '../../../services/rooms/index.js';
 import { RoomStore } from '../../../services/rooms/room-store.js';
 import { WorkQueueStore } from '../../../services/work-queue/work-queue-store.js';
 import type { ReadWorkspaceCounts } from '../../../services/telemetry/reporters/workspace-snapshot.js';
+import { firstStartOf } from '../../../services/extensions/boot/extension-readiness.js';
 
 /** How far back "created in the last 7 days" reaches. */
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -70,6 +71,9 @@ export function workspaceSnapshotSources(deps: WorkspaceSnapshotSourceDeps): Rea
   return async () => {
     const { meshCore, extensionManager, adapterManager, taskStore, managedWorkspaces } = deps.refs;
     if (!meshCore || !extensionManager) return null;
+    // The first mini-app scan runs behind the open port: until it is done (or
+    // after it failed, which reads as no mini apps at all) the count waits too.
+    if (firstStartOf(extensionManager).state !== 'ready') return null;
     try {
       const agents = meshCore.list().filter((agent) => !agent.isSystem);
       const since = now() - SEVEN_DAYS_MS;

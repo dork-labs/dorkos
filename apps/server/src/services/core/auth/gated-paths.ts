@@ -75,9 +75,11 @@ function isGatedHealthPath(path: string): boolean {
  * A media URL with a whole ticket (43 base64url characters), matched on the
  * path exactly as the router sees it, case and all: the router is
  * case-sensitive, so this is the only spelling that reaches the media route,
- * and no other spelling (`/api/extensions/MEDIA/…`) is ever exempt.
+ * and no other spelling (`/api/extensions/MEDIA/…`) is ever exempt. The
+ * extensions' ready gate (`routes/extensions-ready-gate.ts`) lets the same
+ * paths through.
  */
-const MEDIA_TICKET_PATH = /^\/api\/extensions\/media\/[A-Za-z0-9_-]{43}$/;
+export const MEDIA_TICKET_PATH = /^\/api\/extensions\/media\/[A-Za-z0-9_-]{43}$/;
 
 /**
  * Whether the session gate lets a path through with no credential, whatever

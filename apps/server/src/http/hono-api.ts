@@ -55,6 +55,7 @@ import {
 } from '../routes/canvas-doc-events.js';
 import cloudRoutes from '../routes/cloud.js';
 import { createCapabilitiesCatalogRoutes } from '../routes/capabilities-catalog.js';
+import { holdUntilExtensionsReady } from '../routes/extensions-ready-gate.js';
 import { createCapabilitiesInvokeRoutes } from '../routes/capabilities-invoke.js';
 import type { CapabilityDoorPorts } from '../routes/capability-dispatch.js';
 import {
@@ -87,7 +88,11 @@ import { createHealthRoutes, type HealthRouteDeps } from '../routes/health.js';
 import { createHubComputerRoutes } from '../routes/hub-computers.js';
 import { createHubLinkingRoutes, hubLinkBodyRule } from '../routes/hub-link.js';
 import { createMarketplaceRoutes, type MarketplaceRouteDeps } from '../routes/marketplace.js';
-import { mountMarketplaceOff, type MarketplaceOff } from '../routes/marketplace-off.js';
+import {
+  mountMarketplaceOff,
+  mountMarketplaceOffWhen,
+  type MarketplaceOff,
+} from '../routes/marketplace-off.js';
 import { createMcpRoutes, type McpServerFactory } from '../routes/mcp.js';
 import mcpConfigRoutes from '../routes/mcp-config.js';
 import { createMcpOAuthRoutes } from '../routes/mcp-oauth.js';
@@ -189,6 +194,11 @@ export interface ComposedGroupDeps {
    * {@link marketplace} is set.
    */
   marketplaceOff?: MarketplaceOff;
+  /**
+   * Why a started marketplace is off now (its extension system's first scan
+   * failed after it started), read per request; `undefined` while it is on.
+   */
+  marketplaceOffNow?: () => MarketplaceOff | undefined;
   /** The Inbox (`/api/notifications`). */
   notifications?: NotificationService;
   /** Web push devices and their key, for the `/api/push` doors on the mount. */
@@ -359,6 +369,11 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   // mount's reads included, so it goes first (DOR-4777). Only in the real
   // group's absence, so it can never shadow a real route.
   if (!deps.marketplace && deps.marketplaceOff) mountMarketplaceOff(app, deps.marketplaceOff);
+  if (deps.marketplace && deps.marketplaceOffNow) {
+    mountMarketplaceOffWhen(app, deps.marketplaceOffNow);
+  }
+  // Extension requests wait for the first extension scan, which runs behind the open port.
+  if (deps.extensions) holdUntilExtensionsReady(app, deps.extensions.manager);
   // Every capability's own REST path, before any hand group so none can shadow
   // one (`assertNoCapabilityRouteCollisions` below proves it); each request
   // reads the registry boot handed over (ADR 261123-170830).

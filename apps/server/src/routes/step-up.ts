@@ -60,8 +60,12 @@ import { requestCodeForHash } from '../services/core/auth/step-up/request-code.j
 import { resolveTrustedOrigins } from '../lib/trusted-origins.js';
 import { presentsProgram } from '../lib/caller-authority.js';
 import { recordAudit } from '../services/record/audit/audit-trail.js';
-import { currentStepUpExtensionRisks } from '../services/extensions/step-up/step-up-extension-risk.js';
+import {
+  currentStepUpExtensionRisks,
+  stepUpRiskInputsReady,
+} from '../services/extensions/step-up/step-up-extension-risk.js';
 import { pageStampsEnforced, staleConfirm } from '../services/extensions/step-up/page-stamp.js';
+import { EXTENSIONS_WAIT_WORDS } from '../services/extensions/http-capabilities/extension-door-words.js';
 import {
   stepUpRiskLedger,
   type StepUpRiskLedger,
@@ -102,6 +106,11 @@ export interface StepUpRouteDeps {
   trustedOrigins: () => readonly string[];
   /** The loaded extensions that keep step-up off; none when absent. */
   extensionRisks?: () => readonly StepUpExtensionRisk[];
+  /**
+   * Whether {@link extensionRisks} can answer: `true` once the first extension
+   * scan is done, `false` when its bounded wait ended first. Absent means it can.
+   */
+  extensionRisksReady?: () => Promise<boolean>;
   /** Remembers when a risk cleared, so a browser that loaded it stays refused; none when absent. */
   riskLedger?: Pick<StepUpRiskLedger, 'note' | 'mayHoldRiskyCode'>;
   /** When a browser session started, in ms, or null when unknown. */
@@ -128,6 +137,7 @@ const liveDeps: StepUpRouteDeps = {
   setOwnerPassword: setLiveOwnerPassword,
   trustedOrigins: () => resolveTrustedOrigins(),
   extensionRisks: currentStepUpExtensionRisks,
+  extensionRisksReady: stepUpRiskInputsReady,
   // Read through each call: startup swaps in the ledger kept on disk.
   riskLedger: {
     note: (riskCount, now) => stepUpRiskLedger().note(riskCount, now),
@@ -329,6 +339,19 @@ export function createStepUpRoutes(deps: StepUpRouteDeps = liveDeps): Hono<ApiEn
     return stale ? { unavailable: stale, risks: [] } : { risks: [] };
   }
 
+  /**
+   * Which mini apps are loaded is known only once the first extension scan is
+   * done (it runs behind the open port). Until then no password is offered or
+   * taken: a "try again" answer, never a password sheet without the risk check.
+   */
+  async function risksUnknown(c: Context<ApiEnv>): Promise<Response | undefined> {
+    if (!deps.extensionRisksReady || (await deps.extensionRisksReady())) return undefined;
+    return problem(c, 'temporarily_unavailable', {
+      detail: EXTENSIONS_WAIT_WORDS.starting,
+      retryAfterMs: 5_000,
+    });
+  }
+
   /** The loaded extensions that keep step-up off, read fresh and noted on each request. */
   function blockedBy(): readonly StepUpExtensionRisk[] {
     const risks = deps.extensionRisks?.() ?? [];
@@ -454,6 +477,8 @@ export function createStepUpRoutes(deps: StepUpRouteDeps = liveDeps): Hono<ApiEn
     if (callerRefusal) return callerRefusal;
     const entry = heldOrRefusal(c);
     if (entry instanceof Response) return entry;
+    const loading = await risksUnknown(c);
+    if (loading) return loading;
     const { unavailable, risks } = await passwordUnavailable(c);
     const stale =
       unavailable === 'stale-sign-in' || unavailable === 'stale-page' ? unavailable : undefined;
@@ -480,6 +505,8 @@ export function createStepUpRoutes(deps: StepUpRouteDeps = liveDeps): Hono<ApiEn
     if (callerRefusal) return callerRefusal;
     const entry = heldOrRefusal(c, true);
     if (entry instanceof Response) return entry;
+    const loading = await risksUnknown(c);
+    if (loading) return loading;
     const { unavailable, risks } = await passwordUnavailable(c);
     if (unavailable) return refuseUnavailable(c, unavailable, risks);
     const parsed = StepUpPasswordBodySchema.safeParse(readJsonBody(c));
@@ -501,6 +528,8 @@ export function createStepUpRoutes(deps: StepUpRouteDeps = liveDeps): Hono<ApiEn
     if (callerRefusal) return callerRefusal;
     const entry = heldOrRefusal(c, true);
     if (entry instanceof Response) return entry;
+    const loading = await risksUnknown(c);
+    if (loading) return loading;
     const { unavailable, risks } = await passwordUnavailable(c);
     if (unavailable) return refuseUnavailable(c, unavailable, risks);
     const parsed = StepUpChangePasswordBodySchema.safeParse(readJsonBody(c));
