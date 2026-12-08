@@ -98,6 +98,12 @@ runs "$(run 11 436948047 completed 2026-12-01T10:00:00Z)" "$(run 12 436948047 co
 run_step
 check 'the latest completed run of each fixed-set id' '0|12 21' "$rc|$(reruns)"
 check 'a run named pr-gates from another workflow id is never re-run' 0 "$(grep -c 'runs/31/rerun' "$tmp/fx/calls")"
+# release-window reads no label: its old failed run is never re-run on a label
+# (Dec 8, #5105: each re-run finished after the label and voided it).
+runs "$(run 51 436948048 completed 2026-12-01T10:00:00Z)" "$(run 52 428197485 completed 2026-12-01T10:00:00Z)" \
+  "$(run 21 436948046 completed 2026-12-01T10:00:00Z)"
+run_step
+check 'release-window is never re-run on a label' '0|21' "$rc|$(reruns)"
 # A queued or in-progress run of an id leaves that id alone.
 runs "$(run 12 436948047 completed 2026-12-01T11:00:00Z)" "$(run 13 436948047 in_progress 2026-12-01T12:00:00Z)" \
   "$(run 21 436948046 completed 2026-12-01T10:00:00Z)"

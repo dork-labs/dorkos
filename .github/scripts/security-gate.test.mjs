@@ -1034,7 +1034,7 @@ test('GitHub client reads named rulesets and paginates check runs', async (t) =>
   assert.equal((await api.checkRuns('head1'))[0].name, 'test');
   assert.match(urls[0], /\/rulesets\?per_page=100$/);
   assert.match(urls[1], /\/rulesets\/7$/);
-  assert.match(urls[2], /\/commits\/head1\/check-runs\?per_page=100$/);
+  assert.match(urls[2], /\/commits\/head1\/check-runs\?filter=all&per_page=100$/);
 });
 
 test('same SHA with a different base cannot reuse a no-security-paths approval', async () => {
