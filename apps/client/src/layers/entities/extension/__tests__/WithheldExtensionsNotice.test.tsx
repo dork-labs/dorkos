@@ -60,6 +60,18 @@ describe('WithheldExtensionsNotice (DOR-3068)', () => {
     expect(screen.getByText('Flow changed and is waiting for your OK')).toBeInTheDocument();
   });
 
+  // Purpose: an update waiting only for new places keeps running, so it is not held back (DOR-4984).
+  it('draws nothing for an update that keeps running while new places wait', () => {
+    state.extensions = [installed('flow', ['right-panel'])];
+    state.approvals = [
+      { id: 'flow', name: 'Flow', changedFiles: [], updatedFrom: '1.0.0', placesOnly: true },
+    ];
+    const { container } = render(
+      <WithheldExtensionsNotice slot="right-panel" onReview={vi.fn()} />
+    );
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it('draws nothing for one that never ran, or one that draws in another slot', () => {
     state.extensions = [
       installed('new', ['right-panel']),

@@ -25,7 +25,7 @@ const NOTES_UPDATE: PendingExtensionApproval = {
   runsInServer: true,
   adds: 'It adds a Notes tab',
   since: '2026-11-15T12:00:00.000Z',
-  why: 'Notes was updated from 1.0.0 to 1.1.0: extension.json. It runs as you.',
+  why: 'v1.0.0 → v1.1.0. It now also wants to connect to sync.notes.example.com, run rg, message your agents, and use other apps. It runs as you.',
   permissions: {
     runtime: 'subprocess',
     net: ['api.notes.example.com', 'sync.notes.example.com'],
@@ -58,7 +58,7 @@ const FILES_ONLY: PendingExtensionApproval = {
   id: 'sample-tasks',
   name: 'Tasks',
   path: '/home/sample/.dork/extensions/sample-tasks',
-  why: 'Tasks was updated from 1.0.0 to 1.1.0: index.ts. It runs as you.',
+  why: 'v1.0.0 → v1.1.0. Changed: index.ts. It runs as you.',
   added: null,
   changedFiles: ['index.ts'],
 };

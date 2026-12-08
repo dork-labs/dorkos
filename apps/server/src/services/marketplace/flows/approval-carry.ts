@@ -43,6 +43,12 @@ export interface PlannedApproval {
   source: ExtensionApprovedSource;
   /** The folder of the copy in the updated plugin. */
   copyPath: string;
+  /**
+   * The manifest version of exactly the files the approval was pinned to,
+   * when the last scan saw them, so a carried yes keeps naming the version
+   * the person allowed (DOR-4984). Display only.
+   */
+  approvedVersion?: string;
 }
 
 /** What {@link UpdateApprovalsPort.land} did. */

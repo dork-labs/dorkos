@@ -103,12 +103,10 @@ describe('an extension waiting to run asks in the inbox', () => {
       version: '1.1.0',
       digest: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
       changedFiles: [`.dork/extensions/${EXT_ID}/extension.json`],
-      // An update says so, naming both versions (the row reads "Update … from
-      // 1.0.0 to 1.1.0?").
+      // An update says so, naming both versions (DOR-4984).
       updatedFrom: '1.0.0',
     });
-    // The title names both versions, so the line says only what changed in the new one.
-    expect(approvals[0].why).toBe('Changed in 1.1.0: extension.json. It runs as you.');
+    expect(approvals[0].why).toBe('v1.0.0 → v1.1.0. Changed: extension.json. It runs as you.');
     expect(approvalArrivals()).toHaveLength(arrivalsBefore + 1);
 
     // A yes to a card that showed other files is refused, and changes nothing.

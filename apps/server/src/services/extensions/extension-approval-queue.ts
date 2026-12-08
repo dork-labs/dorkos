@@ -98,6 +98,15 @@ import {
   changedFilesSince,
 } from './pin/extension-content-pin.js';
 import { PROGRAM_NOT_FOUND } from './isolation/resolve-program.js';
+import {
+  alsoWantsSentence,
+  approvedVersionBefore,
+  changedFilesList,
+  cut,
+  joinPlainly,
+  newerThan,
+  updatedSentence,
+} from './pin/update-approval-words.js';
 
 /** The longest the second line of an approval row may be. */
 export const APPROVAL_WHY_MAX_LENGTH = 300;
@@ -209,17 +218,6 @@ function capitalized(text: string): string {
 }
 
 /**
- * Join phrases plainly: "a", "a and b", "a, b, and c".
- *
- * @param parts - The phrases, in order.
- */
-function joinPlainly(parts: readonly string[]): string {
-  if (parts.length <= 1) return parts[0] ?? '';
-  if (parts.length === 2) return `${parts[0]} and ${parts[1]}`;
-  return `${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}`;
-}
-
-/**
  * Every place the manifest declares, in DorkOS's words and card order, each
  * with its article ("a Flow tab", "⌘K commands"), or nothing when it declares
  * none.
@@ -231,9 +229,15 @@ function joinPlainly(parts: readonly string[]): string {
  *
  * @param name - The extension's (capped) name.
  * @param record - The extension record.
+ * @param only - Keep just these places (an update's new ones), when given.
  */
-function contributedNouns(name: string, record: ExtensionRecord): string[] {
-  return declaredContributions(record.manifest).map((key) =>
+function contributedNouns(
+  name: string,
+  record: ExtensionRecord,
+  only?: readonly string[]
+): string[] {
+  const keys = declaredContributions(record.manifest);
+  return (only ? keys.filter((key) => only.includes(key)) : keys).map((key) =>
     key === 'right-panel'
       ? `a ${name} tab`
       : key === 'settings.tabs'
@@ -319,13 +323,16 @@ export async function provenanceOf(record: ExtensionRecord, dorkHome: string): P
  * @param provenance - How it got here.
  * @param change - What changed since the person approved it, or null on a
  *   first ask (DOR-3068). Leads the line when present.
+ * @param added - What it asks for beyond its last approval, for an update's
+ *   line (DOR-4984).
  */
 function whyLine(
   record: ExtensionRecord,
   name: string,
   nouns: readonly string[],
   provenance: Provenance,
-  change: ApprovalChange | null = null
+  change: ApprovalChange | null = null,
+  added: ExtensionApprovalAdditions | null = null
 ): string {
   const subject = record.sourcePlugin ? `the ${capped(record.sourcePlugin)} plugin` : name;
   const Subject = `${subject.charAt(0).toUpperCase()}${subject.slice(1)}`;
@@ -333,7 +340,7 @@ function whyLine(
   if (change?.screenOnly) return SCREEN_CHANGED;
   // A changed copy says what changed and nothing else: the person already
   // knows what it adds (DOR-3068).
-  if (change) return `${changeOpening(name, record, change)} ${RUNS_AS_YOU}`;
+  if (change) return `${changeOpening(name, record, change, added)} ${RUNS_AS_YOU}`;
   const opening =
     provenance.kind === 'installer'
       ? `You installed ${subject} from ${provenance.from}.`
@@ -357,24 +364,6 @@ function whyLine(
 }
 
 /**
- * The changed files as the why line names them: the first three, then how
- * many more. Names only, each capped, never contents; a file inside the
- * extension's own folder is named from there (`index.ts`, not the plugin path).
- *
- * @param files - The changed paths, sorted.
- * @param id - The extension id, whose folder prefix is dropped.
- */
-function changedList(files: readonly string[], id: string): string {
-  if (files.length === 0) return '';
-  const own = `.dork/extensions/${id}/`;
-  const shown = files
-    .slice(0, 3)
-    .map((file) => capped(file.startsWith(own) ? file.slice(own.length) : file, 40));
-  const more = files.length - shown.length;
-  return `: ${shown.join(', ')}${more > 0 ? `, and ${more} more` : ''}`;
-}
-
-/**
  * The whole second line of a row whose screen code changed while its server
  * half keeps path trust (DOR-3068): two sentences, each under 15 words.
  */
@@ -392,20 +381,33 @@ interface ApprovalChange {
 }
 
 /**
- * The opening sentence of a changed copy's row: an update names both
- * versions, any other change names the files. (A screen-code change has a
- * line of its own, {@link SCREEN_CHANGED}.)
+ * The opening of a changed copy's row. An update names the version the person
+ * last allowed and the new one, then what the new one asks for beyond it, or,
+ * asking for nothing more, the files it changed (DOR-4984); any other change
+ * names the files. (A screen-code change has a line of its own,
+ * {@link SCREEN_CHANGED}.)
  *
  * @param name - The extension's (capped) name.
  * @param record - The extension record.
  * @param change - What changed.
+ * @param added - What it asks for beyond its last approval.
  */
-function changeOpening(name: string, record: ExtensionRecord, change: ApprovalChange): string {
-  // The row's title already names both versions.
+function changeOpening(
+  name: string,
+  record: ExtensionRecord,
+  change: ApprovalChange,
+  added: ExtensionApprovalAdditions | null
+): string {
   if (change.updatedFrom) {
-    return `Changed in ${capped(record.manifest.version, 20)}${changedList(change.files, record.id)}.`;
+    const opening = updatedSentence(change.updatedFrom, record.manifest.version);
+    const files = changedFilesList(change.files, record.id);
+    // The hosts and programs are the author's: the part after the versions is
+    // cut so the whole line, "It runs as you." included, stays in the cap.
+    const room = APPROVAL_WHY_MAX_LENGTH - opening.length - RUNS_AS_YOU.length - 2;
+    const rest = alsoWantsSentence(added) ?? (files ? `Changed${files}.` : '');
+    return [opening, cut(rest, room)].filter(Boolean).join(' ');
   }
-  return `${name} changed since you approved it${changedList(change.files, record.id)}.`;
+  return `${name} changed since you approved it${changedFilesList(change.files, record.id)}.`;
 }
 
 /**
@@ -421,19 +423,26 @@ async function changeSinceApproval(
   dorkHome: string
 ): Promise<ApprovalChange | null> {
   const extensions = configManager.get('extensions');
+  // The version the person last allowed, when an update moved past it: kept
+  // on the approval, so it still reads as an update after an approved update
+  // carried the pin to the new files and only a wider reach waits (DOR-4984).
+  const before = approvedVersionBefore(record, extensions);
+  const updated = before ? { files: [], updatedFrom: before, screenOnly: false } : null;
   if (!namesThisCopy(record, extensions)) return null;
   if (mayRunExtensionCode(record, extensions)) {
-    // It runs; only its screen half can be waiting.
+    // It runs; its screen half or new places can be waiting.
     return mayLoadClientHalf(record, extensions)
-      ? null
+      ? updated
       : { files: [], updatedFrom: null, screenOnly: true };
   }
   const approved = extensions.approvedSources?.[record.id]?.digest;
-  if (!approved || approved === record.currentDigest) return null;
+  if (!approved || approved === record.currentDigest) return updated;
   const version = await approvedVersionOf(dorkHome, record, approved);
   return {
     files: (await changedFilesSince(dorkHome, record, approved)) ?? [],
-    updatedFrom: version && version !== record.manifest.version ? capped(version, 20) : null,
+    // The approved files' own version wins when DorkOS still has them: an edit
+    // after a carried update is an edit, and a downgrade is no update.
+    updatedFrom: version ? newerThan(version, record.manifest.version) : before,
     screenOnly: false,
   };
 }
@@ -498,6 +507,11 @@ async function describeCopy(
   const nouns = contributedNouns(name, record);
   const provenance = await provenanceOf(record, dorkHome);
   const change = await changeSinceApproval(record, dorkHome);
+  const added = addedSinceApproval(record, configManager.get('extensions'));
+  // An update's history row names only the places it newly added (DOR-4984).
+  const addedPlaces = change?.updatedFrom
+    ? contributedNouns(name, record, added?.slots ?? [])
+    : nouns;
   const identity = {
     id: record.id,
     path: path.resolve(record.path),
@@ -516,11 +530,14 @@ async function describeCopy(
     sourceLabel: sourceLabelOf(record, provenance),
     runsInServer: record.hasServerEntry || record.hasDataProxy,
     adds: nouns.length > 0 ? `It adds ${joinPlainly(nouns)}` : null,
-    addedNouns: nouns.length > 0 ? `${capitalized(joinPlainly(nouns.map(bareNoun)))} added` : null,
+    addedNouns:
+      addedPlaces.length > 0
+        ? `${capitalized(joinPlainly(addedPlaces.map(bareNoun)))} added`
+        : null,
     since,
-    why: whyLine(record, name, nouns, provenance, change),
+    why: whyLine(record, name, nouns, provenance, change, added),
     permissions: await permissionsOf(record, lookup),
-    added: addedSinceApproval(record, configManager.get('extensions')),
+    added,
     placesOnly: waitsOnlyForPlaces(record, configManager.get('extensions')),
     ...agentGiftsOf(record),
     digest: record.currentDigest ?? null,
@@ -727,6 +744,7 @@ function payloadOf(
     runsInServer: facts.runsInServer,
     adds: facts.adds,
     added: facts.addedNouns,
+    updatedFrom: facts.updatedFrom,
     ...(answer ? { answer } : {}),
   };
 }

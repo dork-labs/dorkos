@@ -78,7 +78,48 @@ export function isChangedSinceAllowed(
 }
 
 /**
- * What changed and when, as one line: "Version 2.2.1 → 2.3.0 · client.js,
+ * A version as a person reads it: `v1.2.0`. The `v` is added only before a
+ * digit, since some manifests already carry one, as the Marketplace's
+ * `formatCheckVersion` reads it.
+ *
+ * @param version - The manifest version.
+ */
+export function versionLabel(version: string): string {
+  return /^\d/.test(version) ? `v${version}` : version;
+}
+
+/**
+ * A version change, one way everywhere (designer, DOR-4984): "v1.2.0 →
+ * v1.3.0". {@link VersionArrowText} reads its arrow out as "to".
+ *
+ * @param from - The earlier version.
+ * @param to - The version now.
+ */
+export function versionChange(from: string, to: string): string {
+  return `${versionLabel(from)} → ${versionLabel(to)}`;
+}
+
+/**
+ * The title of a copy whose screens are paused until the person looks. One
+ * that also wants more says so (DOR-4531); an update says it was updated
+ * (designer, DOR-4984); a copy that changed with no new version keeps
+ * Security's files sentence.
+ *
+ * @param name - The app's name.
+ * @param approval - The waiting copy.
+ */
+export function pausedTitle(
+  name: string,
+  approval: Pick<PendingExtensionApproval, 'added' | 'updatedFrom'>
+): string {
+  const paused = 'Its screens are paused until you look.';
+  if (approval.added) return `${name} was updated and wants more. ${paused}`;
+  if (approval.updatedFrom) return `${name} was updated. ${paused}`;
+  return `${name}’s files changed since you allowed it. ${paused}`;
+}
+
+/**
+ * What changed and when, as one line: "v2.2.1 → v2.3.0 · client.js,
  * extension.json · Noticed 2h ago".
  *
  * @param approval - The waiting copy.
@@ -89,7 +130,7 @@ export function approvalChangeLine(
   const files = approval.changedFiles ?? [];
   const rest = files.length - NAMED_CHANGED_FILES;
   return [
-    approval.updatedFrom ? `Version ${approval.updatedFrom} → ${approval.version}` : null,
+    approval.updatedFrom ? versionChange(approval.updatedFrom, approval.version) : null,
     files.length > 0
       ? files.slice(0, NAMED_CHANGED_FILES).join(', ') + (rest > 0 ? ` and ${rest} more files` : '')
       : null,

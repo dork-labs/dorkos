@@ -26,7 +26,10 @@ import {
   permissionViewFromApproval,
   permissionViewFromRecord,
   approvedSetOf,
+  pausedTitle,
   useAddedSinceSeen,
+  versionChange,
+  VersionArrowText,
 } from '@/layers/entities/extension';
 import type { ExtensionRowNeed } from '../lib/extension-row-state';
 
@@ -120,9 +123,7 @@ export function ExtensionNeedPanel({
 
   if (need === 'screens-paused') {
     const changed = [
-      pending?.updatedFrom
-        ? `Version ${pending.updatedFrom} → ${extension.manifest.version}`
-        : null,
+      pending?.updatedFrom ? versionChange(pending.updatedFrom, extension.manifest.version) : null,
       pending?.changedFiles && pending.changedFiles.length > 0
         ? pending.changedFiles.slice(0, 3).join(', ') +
           (pending.changedFiles.length > 3
@@ -132,14 +133,17 @@ export function ExtensionNeedPanel({
       pending ? `Noticed ${formatRelativeTime(pending.since).toLowerCase()}` : null,
     ].filter((part): part is string => part !== null);
     return panel(
-      `${name}’s files changed since you allowed it. Its screens are paused until you look.`,
+      pausedTitle(name, {
+        added: pending?.added ?? null,
+        updatedFrom: pending?.updatedFrom ?? null,
+      }),
       <>
         {changed.length > 0 && (
           <p
             className="text-muted-foreground text-sm"
             data-testid={`extension-changed-${extension.id}`}
           >
-            {changed.join(' · ')}
+            <VersionArrowText text={changed.join(' · ')} />
           </p>
         )}
         <div className="flex flex-wrap gap-2">
