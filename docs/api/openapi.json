@@ -383,6 +383,7 @@
           "needs_update",
           "link_code_refused",
           "already_linked",
+          "rekey_refused",
           "computer_limit_reached",
           "not_acceptable",
           "computer_unsupported",
@@ -36731,6 +36732,292 @@
           }
         },
         "operationId": "hub.link",
+        "security": [],
+        "x-stability": "preview"
+      }
+    },
+    "/api/hub/relay-challenges": {
+      "post": {
+        "tags": [
+          "Hub"
+        ],
+        "summary": "Ask for a re-key challenge",
+        "description": "**Preview.** This operation may change in any release.\n\nOpen only on a hub, and sent by DorkOS on a linked computer after the hub signed everyone out. A fresh challenge for that computer, good for one minute and one try; a new one replaces the last.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "v": {
+                    "type": "number",
+                    "enum": [
+                      1
+                    ]
+                  },
+                  "computerId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "pattern": "^[\\w.:-]+$"
+                  }
+                },
+                "required": [
+                  "v",
+                  "computerId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The challenge",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "v": {
+                      "type": "number",
+                      "enum": [
+                        1
+                      ]
+                    },
+                    "challenge": {
+                      "type": "string",
+                      "minLength": 43,
+                      "maxLength": 43,
+                      "pattern": "^[A-Za-z0-9_-]+$"
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "v",
+                    "challenge",
+                    "expiresAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a re-key request (`malformed_request`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The computer cannot re-key: unknown, not asked to, or the challenge or signature did not check out (`rekey_refused`). Its owner links it again.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A browser sent it (`forbidden`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a hub (`not_found`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is over 4 KB (`request_too_large`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The hub is not serving, or is too busy for another re-key now (`temporarily_unavailable`); try again",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "hub.createRelayChallenges",
+        "security": [],
+        "x-stability": "preview"
+      }
+    },
+    "/api/hub/relay-secrets": {
+      "post": {
+        "tags": [
+          "Hub"
+        ],
+        "summary": "Re-key a linked computer",
+        "description": "**Preview.** This operation may change in any release.\n\nOpen only on a hub. The computer picks a new relay secret and sends only its hash, signing the challenge, the hub address, its id and that hash with the key the hub pinned when it linked. The challenge is spent by the first try, so a replay is refused; the same re-key with a fresh challenge is answered again.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "v": {
+                    "type": "number",
+                    "enum": [
+                      1
+                    ]
+                  },
+                  "computerId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "pattern": "^[\\w.:-]+$"
+                  },
+                  "challenge": {
+                    "type": "string",
+                    "minLength": 43,
+                    "maxLength": 43,
+                    "pattern": "^[A-Za-z0-9_-]+$"
+                  },
+                  "secretHash": {
+                    "type": "string",
+                    "minLength": 43,
+                    "maxLength": 43,
+                    "pattern": "^[A-Za-z0-9_-]+$"
+                  },
+                  "signature": {
+                    "type": "string",
+                    "maxLength": 128
+                  }
+                },
+                "required": [
+                  "v",
+                  "computerId",
+                  "challenge",
+                  "secretHash",
+                  "signature"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The hash is taken",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "v": {
+                      "type": "number",
+                      "enum": [
+                        1
+                      ]
+                    },
+                    "rekeyed": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "v",
+                    "rekeyed"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a re-key request (`malformed_request`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The computer cannot re-key: unknown, not asked to, or the challenge or signature did not check out (`rekey_refused`). Its owner links it again.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A browser sent it (`forbidden`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a hub (`not_found`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is over 4 KB (`request_too_large`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The hub is not serving, or is too busy for another re-key now (`temporarily_unavailable`); try again",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "hub.createRelaySecrets",
         "security": [],
         "x-stability": "preview"
       }

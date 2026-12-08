@@ -303,8 +303,9 @@ describe('main HTTP admission through the real app', () => {
     expect(mounts).toContain('/api/local-browser');
     // 73 -> 74: a hub's routes for its owner's linked computers (DOR-2944).
     expect(mounts).toContain('/api/hub/computers');
-    // 74 -> 75: a computer redeeming its owner's link code on a hub (DOR-2946).
-    expect(mounts).toContain('/api/hub/link');
+    // 74 -> 75: a computer redeeming its owner's link code on a hub (DOR-2946), and
+    // re-keying after the hub signed everyone out, mounted together at `/api/hub`.
+    expect(mounts).toContain('/api/hub');
     // 75 -> 76: a computer's own switch for chatting from the web (DOR-2946).
     expect(mounts).toContain('/api/session-relay');
     // 76 -> 77: the sign-in landing page's record and Try again (DOR-2985).

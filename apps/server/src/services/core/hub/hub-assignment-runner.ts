@@ -17,12 +17,14 @@ import { HUB_SIGN_IN_PROVIDER_ID } from './hub-sign-in.js';
 import { createCloudV1ClientFor } from '../cloud/v1-client.js';
 import { env } from '../../../env.js';
 import { ensureHubSigningKey, loadHubSigningKey } from './hub-signing-key.js';
+
 import {
   cloudHubCalls,
   readHubOwnerPin,
   syncHubAssignment,
   writeHubOwnerPin,
   type HubAssignmentSyncDeps,
+  type HubSessionsEndDeps,
   type HubSyncOutcome,
 } from './hub-assignment-sync.js';
 
@@ -107,12 +109,14 @@ export async function linkHubOwner(auth: Auth, ownerAccountId: string): Promise<
  *
  * @param dorkHome - The DorkOS data directory.
  * @param cloud - Replaces the Cloud calls, for tests.
+ * @param sessionsEnd - Signing everyone out (`startup/hub/hub-sessions-end.ts`).
  */
 export function liveHubDeps(
   dorkHome: string,
   cloud: Pick<HubAssignmentSyncDeps, 'readAssignment' | 'confirm'> = cloudHubCalls(
     env.DORKOS_HUB_INSTANCE_KEY ? createCloudV1ClientFor(env.DORKOS_HUB_INSTANCE_KEY) : null
-  )
+  ),
+  sessionsEnd: HubSessionsEndDeps = UNWIRED_SESSIONS_END
 ): HubAssignmentSyncDeps {
   return {
     ...cloud,
@@ -130,8 +134,21 @@ export function liveHubDeps(
     },
     readPin: () => readHubOwnerPin(dorkHome),
     writePin: (pin) => writeHubOwnerPin(dorkHome, pin),
+    sessionsEnd,
   };
 }
+
+/**
+ * Signing everyone out with nothing wired: a raised counter fails, so the
+ * hub refuses rather than serve without applying it. The live wiring is
+ * `startup/hub/hub-sessions-end.ts`.
+ */
+export const UNWIRED_SESSIONS_END: HubSessionsEndDeps = {
+  applied: () => ({ epoch: 0, exposureSince: null, secretsListed: [] }),
+  apply: async () => {
+    throw new Error('Signing everyone out is not wired on this hub.');
+  },
+};
 
 /**
  * Start keeping this hub's assignment current. Call once, on a hub only.

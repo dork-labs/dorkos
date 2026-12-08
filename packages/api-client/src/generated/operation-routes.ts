@@ -343,6 +343,8 @@ export const OPERATION_ROUTES = {
   "hub.createComputersSessionsAnswers": { method: "POST", path: "/hub/computers/{computerId}/sessions/{sessionId}/answers" },
   "hub.createComputersSessionsInterrupt": { method: "POST", path: "/hub/computers/{computerId}/sessions/{sessionId}/interrupt" },
   "hub.createComputersSessionsMessages": { method: "POST", path: "/hub/computers/{computerId}/sessions/{sessionId}/messages" },
+  "hub.createRelayChallenges": { method: "POST", path: "/hub/relay-challenges" },
+  "hub.createRelaySecrets": { method: "POST", path: "/hub/relay-secrets" },
   "hub.deleteComputers": { method: "DELETE", path: "/hub/computers/{computerId}" },
   "hub.link": { method: "POST", path: "/hub/link" },
   "hub.listComputers": { method: "GET", path: "/hub/computers" },

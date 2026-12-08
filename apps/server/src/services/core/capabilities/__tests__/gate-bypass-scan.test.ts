@@ -153,7 +153,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'services/core/auth/cloud-link/cloud-link-config.ts':
         'the account link\'s config port, moved out of cloud-link.ts (DOR-4991): stores the token this instance was linked with, behind the link flow; an unlink, and a new key replacing a held one, also narrow `cloud.remote` with `withdrawnRemoteState` (logConfigWrite: "the account link" / "unlinking this instance")',
       'services/core/auth/seed-legacy-mcp-key.ts':
-        'a boot migration that CLEARS a legacy key — narrowing only, and no request reaches it (logConfigWrite: "the MCP key migration")',
+        'CLEARS the legacy `mcp.apiKey`, never sets one, at two call sites only: the boot migration (logConfigWrite: "the MCP key migration") and `clearLegacyMcpKey`, called only from a hub signing everyone out at DorkOS Cloud\'s ask (`startup/hub/hub-sessions-end.ts`; logConfigWrite: "a hub signing everyone out"); no request reaches either',
       'services/core/remote/remote-state.ts':
         'the one writer of `cloud.remote` (DOR-2086), behind `updateRemoteState(`, whose callers are pinned in their own entry below. It spreads the stored `cloud` section and replaces only `remote`, validates the whole record (a raw secret fails the reference pattern; `managed` needs an active enrolment), and never reads or writes `tunnel` (logConfigWrite: the caller-named subsystem)',
       'services/shapes/shape-services.ts':

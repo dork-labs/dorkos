@@ -368,6 +368,8 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
   ],
   'Hub only: a hub has no Wi-Fi route': [
     'POST /api/hub/link',
+    'POST /api/hub/relay-challenges',
+    'POST /api/hub/relay-secrets',
     'POST /api/hub/computers/link-code',
     'DELETE /api/hub/computers/:computerId',
     'POST /api/hub/computers/:computerId/sessions/:sessionId/messages',

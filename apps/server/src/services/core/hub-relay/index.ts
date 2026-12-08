@@ -26,6 +26,7 @@ import { forwardingRuntimes } from './forwarding-runtime/index.js';
 export {
   HUB_RELAY_MAX_COMPUTERS,
   LinkedComputerKeyMismatchError,
+  LinkCodeVoidedError,
   LinkedComputerRefusedError,
   LinkedComputerRoleMismatchError,
   LinkedComputersUnreadableError,
@@ -117,13 +118,15 @@ onConnectionPromoted((connection) => hubViewers.connected(connection));
  *
  * @param input - The computer's id, secret hash, public key and name, and its role from the code.
  * @param dorkHome - The data folder; defaults to the live one.
+ * @param codeStillGood - Whether the code it was linked with still counts (`computer-store.ts`).
  * @returns The stored record.
  */
 export async function linkComputer(
   input: LinkComputerInput,
-  dorkHome: string = resolveDorkHome()
+  dorkHome: string = resolveDorkHome(),
+  codeStillGood?: () => boolean
 ): Promise<LinkedComputer> {
-  const { record, replaced } = await storeLinkedComputer(input, dorkHome);
+  const { record, replaced } = await storeLinkedComputer(input, dorkHome, codeStillGood);
   if (replaced) dropComputerConnection(input.computerId);
   return record;
 }

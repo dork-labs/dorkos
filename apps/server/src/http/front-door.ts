@@ -52,6 +52,7 @@ import { markIngress, type IngressKind } from '../services/core/remote/ingress-m
 import { isLoopbackPeer, resolveAuthTrustedOrigins } from '../lib/trusted-origins.js';
 import { protectResponseFraming } from './frame-ancestors.js';
 import { admitHubRequest, trackHubConnection } from '../services/core/hub/hub-serving.js';
+import { noteHubRequest } from '../services/core/hub/hub-in-flight.js';
 import { adaptHubCookies } from '../services/core/hub/hub-cookies.js';
 import { AUTH_COOKIES_SECURE } from '../services/core/auth/cookie-security.js';
 
@@ -100,9 +101,11 @@ export function frontDoorListener(app: Hono<ApiEnv>): RequestListener {
       return;
     }
     trackHubConnection(incoming.socket);
+    // Counted until the app's answer is done, for signing everyone out to wait on.
+    const finished = noteHubRequest();
     adaptHubCookies(incoming, outgoing, AUTH_COOKIES_SECURE);
     adaptLanCookies(incoming, outgoing);
-    return raw.run([incoming, outgoing], () => viaHono(incoming, outgoing));
+    return raw.run([incoming, outgoing], () => viaHono(incoming, outgoing)).finally(finished);
   };
 }
 

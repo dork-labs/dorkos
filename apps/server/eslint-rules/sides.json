@@ -239,6 +239,7 @@
       "heartbeatOutbox",
       "heartbeatReportItems",
       "heartbeatState",
+      "hubSessionsEnd",
       "knownProjectReporters",
       "knownProjects",
       "meshNamespaceRules",
