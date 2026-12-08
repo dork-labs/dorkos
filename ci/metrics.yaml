@@ -78,6 +78,13 @@ tracked:
       that head's not-held or pr-gates run (ledger 261206-020000). Read by hand
       from the pull requests' timelines and the runs; not computed by the daily
       collector.
+  - id: tracked.security-review-verdict-rate
+    unit: ratio
+    definition: >-
+      Share of same-repository pull request heads into main that get a
+      security-review commit status within 10 minutes of their first
+      security-review-request run (ledger 261208-100255). Read by hand from
+      the runs and each head's statuses; not computed by the daily collector.
   - id: tracked.cron-start-gap
     unit: minutes
     definition: >-

@@ -802,7 +802,7 @@ for (const [match, miss] of [
 }
 
 test('both trusted gate workflows pin all actions to full commit SHAs', () => {
-  // The initializer has two jobs since the base-copy verdict (pull_request_target and merge_group).
+  // The initializer has two jobs since the base-copy verdict (pull requests and merge_group).
   for (const [name, count] of [
     ['security-gate.yml', 2],
     ['security-review-initialize.yml', 4],
