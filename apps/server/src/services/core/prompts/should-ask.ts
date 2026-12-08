@@ -30,6 +30,13 @@
  * and a caller that names no turn (an external `/mcp` client) never qualifies. Sends elsewhere,
  * the destructive cancel window, the spend ask and every raise are untouched.
  *
+ * ## `connector.write.agent-allowance` (DOR-5645)
+ *
+ * A Linear write by an agent a person let change issues there unasked: the rule is in
+ * `agent-allowance.ts`. {@link connectorWriteAnswer} asks both connector kinds, for the DorkOS
+ * gate; {@link allowanceSkipsCard} asks the allowance alone, for a runtime's own gate before the
+ * tool runs, through the write tool's own preflight.
+ *
  * @module services/core/prompts/should-ask
  */
 import { PROMPT_KINDS, type PromptDecision, type PromptKindKey } from './prompt-kinds.js';
@@ -43,6 +50,17 @@ import { lastTurnLevelOf } from '../turn-power/turn-levels.js';
 import { turnStart } from '../turn-power/turn-start-marks.js';
 import type { ConnectorGateFacts } from './connector-gate-facts.js';
 import { writesBackSupported } from './writes-back-toolkits.js';
+import {
+  ALLOWANCE_WRITE_ACTION,
+  allowanceWhy,
+  recordAllowance,
+  setAllowanceActivity,
+  type AgentAllowanceFacts,
+  type AllowanceWhy,
+} from './agent-allowance.js';
+import { connectorGateFacts } from './connector-gate-facts.js';
+import type { CapabilityPreflightResult } from '../capabilities/registry.js';
+import type { ServerPrincipalProof } from '../connections-lease/index.js';
 
 export type { ConnectorGateFacts } from './connector-gate-facts.js';
 
@@ -65,6 +83,8 @@ export interface SameSourceWriteFacts extends ConnectorGateFacts {
 export interface PromptKindFacts {
   /** A connected-app write in a marked turn. */
   'connector.write.marked-same-source': SameSourceWriteFacts;
+  /** A Linear write by an agent a person let change issues there unasked. */
+  'connector.write.agent-allowance': AgentAllowanceFacts;
 }
 
 /** Why a kind answered as it did, for logs and tests; never shown to a person. */
@@ -77,7 +97,8 @@ export type ShouldAskWhy =
   | 'no-verified-turn'
   | 'marked-by-something-else'
   | 'not-marked'
-  | 'only-this-app';
+  | 'only-this-app'
+  | AllowanceWhy;
 
 /** A kind's answer for one call. */
 export interface ShouldAskAnswer {
@@ -100,16 +121,75 @@ export function shouldAsk<K extends PromptKindKey>(
   kind: K,
   facts: PromptKindFacts[K]
 ): ShouldAskAnswer {
-  if (!Object.prototype.hasOwnProperty.call(PROMPT_KINDS, kind) || !isSameSourceKind(kind)) {
+  if (!Object.prototype.hasOwnProperty.call(PROMPT_KINDS, kind)) {
     return { decision: 'ask', why: 'unknown-kind' };
   }
-  const why = sameSourceWhy(facts);
+  if (kind === 'connector.write.agent-allowance') {
+    const allowanceFacts = facts as AgentAllowanceFacts;
+    const why = allowanceWhy(allowanceFacts);
+    recordAllowance(allowanceFacts, why, PROMPT_KINDS[kind].auditKind);
+    return { decision: why === 'allowed' ? 'allow' : PROMPT_KINDS[kind].default, why };
+  }
+  if (!isSameSourceKind(kind)) return { decision: 'ask', why: 'unknown-kind' };
+  const why = sameSourceWhy(facts as SameSourceWriteFacts);
   // The gate calls this only where its card would show, so a call whose named turns are all clean
   // means the gate was marked through something it can't name (the agent's other running turns):
   // `not-marked` keeps the kind's default with the rest (Security, DOR-4794 Should 1).
   if (why !== 'only-this-app') return { decision: PROMPT_KINDS[kind].default, why };
-  recordAllowed(kind, facts);
+  recordAllowed(kind, facts as SameSourceWriteFacts);
   return { decision: 'allow', why };
+}
+
+/**
+ * The DorkOS gate's answer for a connected-app write it would card: `allow` when either connector
+ * kind lets it through (a write back to the one app the turn read, or an agent's allowance), the
+ * kinds' default otherwise. Each kind writes its own Activity line.
+ *
+ * @param facts - What the call is decided on, from what the server verified.
+ */
+export function connectorWriteAnswer(
+  facts: SameSourceWriteFacts & AgentAllowanceFacts
+): PromptDecision {
+  if (shouldAsk('connector.write.marked-same-source', facts).decision === 'allow') return 'allow';
+  return shouldAsk('connector.write.agent-allowance', facts).decision;
+}
+
+/**
+ * Whether an agent's allowance lets one `connectors.execute_write` call skip a runtime's own card,
+ * decided by the same rule as the DorkOS gate, on the write tool's own preflight result.
+ *
+ * @param preflight - The write tool's preflight for this exact call, as the agent in this turn.
+ * @param identity - The calling agent, for the Activity line.
+ */
+export function allowanceSkipsCard(
+  preflight: CapabilityPreflightResult,
+  identity?: { agentPath: string; displayName?: string }
+): boolean {
+  const { allowance } = connectorGateFacts(preflight);
+  const facts = {
+    action: { id: ALLOWANCE_WRITE_ACTION },
+    gate: 'runtime' as const,
+    ...(identity ? { identity } : {}),
+    ...(allowance ? { allowance } : {}),
+  };
+  return shouldAsk('connector.write.agent-allowance', facts).decision === 'allow';
+}
+
+/**
+ * The answer a runtime's own gate asks before its card (`runtimes/allowance-card.ts`): the write
+ * tool's own preflight, then {@link allowanceSkipsCard}. Boot wires it with the real preflight.
+ *
+ * @param preflight - Runs the write tool's own preflight for one call, as the turn's principal.
+ */
+export function allowanceCardCheck(
+  preflight: (principal: ServerPrincipalProof, input: unknown) => Promise<CapabilityPreflightResult>
+): (
+  principal: ServerPrincipalProof,
+  input: unknown,
+  agent?: { agentPath: string; displayName?: string }
+) => Promise<boolean> {
+  return async (principal, input, agent) =>
+    allowanceSkipsCard(await preflight(principal, input), agent);
 }
 
 /** Whether a key is the same-source kind, the only one this module decides today. */
@@ -171,6 +251,7 @@ let activity: Pick<ActivityService, 'emit'> | undefined;
  */
 export function setShouldAskActivity(next: Pick<ActivityService, 'emit'> | undefined): void {
   activity = next;
+  setAllowanceActivity(next);
 }
 
 /** The one Activity line for a call a kind let through. Never throws, never names arguments. */
