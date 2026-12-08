@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   TELEMETRY_REGISTRY,
+  isTelemetryIngestEventName,
   type TelemetryIngestEventName,
   type TelemetryWirePayloads,
 } from '@dorkos/shared/telemetry-registry';
@@ -95,10 +96,19 @@ beforeEach(() => {
 
 describe('POST /api/telemetry/events takes exactly what the telemetry registry lists', () => {
   it('has an example for every registered event that rides this ingest', () => {
-    const ingestNames = TELEMETRY_REGISTRY.filter((entry) => 'event' in entry.schema.shape).map(
-      (entry) => entry.name
-    );
+    const ingestNames = TELEMETRY_REGISTRY.filter((entry) =>
+      isTelemetryIngestEventName(entry.name)
+    ).map((entry) => entry.name);
     expect(Object.keys(EXAMPLES).sort()).toEqual([...ingestNames].sort());
+  });
+
+  it('drops the owner’s test event: only its Test button sends it, never to this ingest', async () => {
+    const test = {
+      ...EXAMPLES.instance_active,
+      event: 'telemetry_destination_test',
+      properties: {},
+    };
+    expect(await (await post([test])).json()).toEqual({ ok: true, accepted: 0 });
   });
 
   it.each(Object.entries(EXAMPLES))('accepts a valid %s', async (_name, example) => {

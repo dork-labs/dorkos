@@ -219,9 +219,7 @@ export class AgentSendService {
     this.sessionCwd = deps.sessionCwd ?? liveSessionCwd;
     this.reserveChat = deps.reserveChat ?? reserveKeptChat;
     this.port = deps.port ?? turnPort;
-    this.resumeQueue =
-      deps.resumeQueue ??
-      resumeChatQueueFor(deps.meshCore, deps.roomSessionPlace, { orFromApps: true });
+    this.resumeQueue = deps.resumeQueue ?? resumeChatQueueFor(deps.meshCore, { orFromApps: true });
     this.attach();
   }
 

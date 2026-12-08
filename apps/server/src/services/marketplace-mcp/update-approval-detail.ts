@@ -17,6 +17,7 @@ import { APPROVAL_DETAIL_MAX_LENGTH } from '@dorkos/shared/approval-schemas';
 import { revealHiddenCharacters } from '@dorkos/shared/marketplace-schemas';
 import { describePackageInFull } from '../marketplace/preview/extension-disclosure.js';
 import type { ApprovableUpdate } from '../marketplace/flows/update-installed.js';
+import { describeUpdateLibraries } from './npm-library-lines.js';
 
 /** The longest detail a card stores; a longer list is refused, never cut. */
 export const UPDATE_DETAIL_MAX_LENGTH = APPROVAL_DETAIL_MAX_LENGTH;
@@ -106,7 +107,9 @@ export function whenProgramsStart(update: ApprovableUpdate): string {
 }
 
 /**
- * Every reinstall, one block each, in the order given.
+ * Every reinstall, one block each, in the order given. The npm libraries the
+ * new version downloads close each block, marked against the installed copy
+ * (DOR-2393).
  *
  * @param updates - The reinstalls a person is asked to approve.
  * @returns The card's detail text. May exceed {@link UPDATE_DETAIL_MAX_LENGTH};
@@ -126,6 +129,7 @@ export function describeUpdatesInFull(updates: readonly ApprovableUpdate[]): str
           perAppWaitNote(update)
         ),
         ...(once ? [`  ${once}`] : []),
+        ...describeUpdateLibraries(update.npmDependencies ?? [], update.installedNpmDependencies),
       ].join('\n');
     })
     .join('\n\n');

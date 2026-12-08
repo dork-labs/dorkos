@@ -12,10 +12,14 @@ parent: everything-is-a-space
 **Author:** Claude, for Dorian Collier
 **Date:** 2026-11-19 (code read at `origin/main` on 2026-11-18)
 **Linear:** project "Your DorkOS account, devices and private space (Feb launch)", milestones **M3a "L1a private-space path"** (January 15, 2027) and **M3b "L1a team-space leg"** (January 22, 2027; C5 and C10, after Cloud's team-spaces deploy); launch-gate ticket DOR-2962. The PM split L1a this way on 2026-11-19; steps below are unchanged, and step 9 (C5) plus the team-space browser test belong to M3b.
-**Builds on:** [`everything-is-a-space/02-specification.md`](../everything-is-a-space/02-specification.md) (the build plan, "the parent spec"), its [01-ideation.md](../everything-is-a-space/01-ideation.md) and [design-agent-computers.md](../everything-is-a-space/design-agent-computers.md) ("the A7/A8 note"); ADRs `261015-042933` (the design) and `261015-125850` (this computer and other devices); plan `plans/2026-10-accounts-and-devices.md`.
+**Builds on:** [`everything-is-a-space/02-specification.md`](../archive/everything-is-a-space/02-specification.md) (the build plan, "the parent spec"), its [01-ideation.md](../archive/everything-is-a-space/01-ideation.md) and [design-agent-computers.md](../archive/everything-is-a-space/design-agent-computers.md) ("the A7/A8 note"); ADRs `261015-042933` (the design) and `261015-125850` (this computer and other devices); plan `plans/2026-10-accounts-and-devices.md`.
 
 > **Changed 2026-11-24 by ADR `261124-150515` (sequence, not dates).** The dates, the launch and the "before launch / after launch" split in this document are retired, milestone due dates included. What it decided to build, and the order where one step needs another, stand. The live order is `meta/ROADMAP.md`.
 > ADR `261124-150516` changes steps 2 and 3 (A7, A8): the agent computer runs the computer side only, not the whole server in a sealed role. The contract they carry stands, and a Mac will use it too.
+
+> **Re-baselined 2026-11-25 by spec [`your-dorkos-on-the-web`](../your-dorkos-on-the-web/02-specification.md) (roadmap item 13).** Every step here has a verdict there (§7): it stands, it changes (with its new text), it is dropped, or it moved to roadmap item 14 or 15. Where this document and that spec differ, that spec wins, and a step with no verdict there is not built. Its §11.2 lists each sentence here that no longer holds, with its replacement. Open questions 3 (quiet hours versus working hours) and 5 (a DorkBot flag in the directory) are answered there: a space's settings stay on its home, working hours stay on the Mac, and the app reports no agents to the directory.
+
+> **Specified for roadmap item 14 by spec [`cloud-agent-computers`](../cloud-agent-computers/02-specification.md).** Every step here for agent computers (A7 to A11, the design note's nine parts, L1a's steps 2, 3 and 11, L1b's steps 3 and 4) has a verdict there (§10). Where this document and that spec differ, that spec wins. Its §14.2 lists each sentence here that no longer holds, with its replacement.
 
 This spec does not restate decisions. Where it says "as decided", the parent spec, the ADRs or the A7/A8 note hold the decision. "Hub" is the code's word; no app copy says it (VOICE).
 
@@ -415,6 +419,8 @@ Suggested PR split, each up to about three days: (a) `worksOn` + Cloud computer 
 
 ## Step 9. C5 (DOR-2954): team spaces from the app
 
+> **Re-baselined (2026-11-25).** Decision P5 and steps C5 to C12 are re-read by spec [`team-spaces-on-cloud`](../team-spaces-on-cloud/02-specification.md), which wins where they differ. P5's "stranger tier plus 'ask the owner'" changes as C7 did: the agent's own level, the teammate and outsider marks, and a card. C6 and C8 stand, built; C7 is built in that changed form; C11 and C12 moved to item 13; C5, C9 and C10 are split into steps T1 to T10 (with T4b) and, inside the freeze, F1 to F6. The L1b step "Agent copy keeps its nickname" is dropped: no agent is copied.
+
 **Goal:** a person creates a team space on Cloud or on a self-hosted server, invites with a link that opens the app at "Join this space", members sign in with a DorkOS account, and "Start a team space from this" moves work out of the private space.
 
 **What exists:** the host route from #2957: `apps/server/src/services/spaces/host/account-spaces.ts`, `routes/host/host-account-closures.ts`, migration `0044_accounts_read_scope.sql` (moved from `apps/community`). `packages/shared/src/community-admin-accounts.ts`. A space keeps no sign-in provider tokens (#2964, DOR-2957). **Also exists, not mentioned in the brief:** a hosted-community start flow in `apps/client/src/layers/features/community-hosting/` (`StartCommunityDialog.tsx`, `use-start-community.ts` calling `transport.startHostedCommunity` against `/v1/communities`). The Join dialog and its request store (`entities/community/model/join-space-request.ts`). **Not built:** a team-space create path (as distinct from a Community); self-hosted create through the server's own API; the invite link opening the app at Join; DorkOS-account sign-in for team-space members; "Start a team space from this"; the Community Space opt-in for invitees.
@@ -452,6 +458,8 @@ Suggested PR split, each up to about three days: (a) `worksOn` + Cloud computer 
 ---
 
 ## Step 10. C9 (DOR-2958): a space wakes an asleep computer for a mention
+
+> **Re-baselined (2026-11-25).** Decision P5 and steps C5 to C12 are re-read by spec [`team-spaces-on-cloud`](../team-spaces-on-cloud/02-specification.md), which wins where they differ. P5's "stranger tier plus 'ask the owner'" changes as C7 did: the agent's own level, the teammate and outsider marks, and a card. C6 and C8 stand, built; C7 is built in that changed form; C11 and C12 moved to item 13; C5, C9 and C10 are split into steps T1 to T10 (with T4b) and, inside the freeze, F1 to F6. The L1b step "Agent copy keeps its nickname" is dropped: no agent is copied.
 
 **Goal:** a mention in a space for an agent whose computer is asleep wakes that computer, which then catches up from the space's stream.
 

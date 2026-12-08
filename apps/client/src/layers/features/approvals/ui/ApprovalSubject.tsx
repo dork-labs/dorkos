@@ -99,13 +99,15 @@ export function ApprovalSubject({ subject, className }: ApprovalSubjectProps) {
       {/* `break-all` rather than `truncate`: an id is checked character by
           character or not at all, so wrapping one is right where hiding its tail
           behind an ellipsis is not. */}
+      {/* A subject the server names by its folder shows the folder instead: a
+          person can check `~/agents/scribe`, not a string of letters (DOR-5626). */}
       {(!idBehindInfo || showId) && (
         <span
           id={idSlot}
-          data-slot="approval-subject-id"
+          data-slot={subject.place ? 'approval-subject-place' : 'approval-subject-id'}
           className="text-muted-foreground/80 text-2xs block font-mono break-all"
         >
-          {subject.id}
+          {subject.place ?? subject.id}
         </span>
       )}
     </div>

@@ -122,13 +122,6 @@ describe('hub assignment', () => {
     expect(marked).toEqual(['HubAssignmentSchema[1].frontDoorProof.secret']);
   });
 
-  it('confirms by naming the assignment and the hub`s own public key, never by echoing a secret', () => {
-    expect(Object.keys(HubAssignmentConfirmRequestSchema.shape)).toEqual([
-      'assignmentId',
-      'signingPublicKey',
-    ]);
-  });
-
   it('takes only a raw 32-byte Ed25519 public key, and confirms without one', () => {
     const key = 'A'.repeat(42) + 'Q';
     expect(

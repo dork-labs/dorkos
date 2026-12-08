@@ -148,6 +148,39 @@ describe('renderPreview', () => {
     expect(out).toContain('"Bash(curl:*)"');
   });
 
+  it('warns when a skill can run any shell command without asking (DOR-3059)', () => {
+    const render = (tools: string[]) =>
+      stripAnsi(
+        renderPreview(
+          'all',
+          '0.5.0',
+          makePreview({ skillTools: [{ source: 'skills/all/SKILL.md', skill: 'all', tools }] })
+        )
+      );
+    expect(render(['Bash'])).toContain('⚠ It can run any shell command without asking.');
+    expect(render(['Bash(git status:*)'])).not.toContain('any command');
+  });
+
+  it("prints the package's reason for its tools, quoted (DOR-3059)", () => {
+    const out = stripAnsi(
+      renderPreview(
+        'all',
+        '0.5.0',
+        makePreview({
+          skillTools: [
+            {
+              source: 'skills/all/SKILL.md',
+              skill: 'all',
+              tools: ['Bash'],
+              reason: 'Runs scripts.',
+            },
+          ],
+        })
+      )
+    );
+    expect(out).toContain('The package says why: "Runs scripts."');
+  });
+
   it("prints each command a skill's or command's text runs, verbatim, under the commands (DOR-2327)", () => {
     // Purpose: Claude Code runs these as the skill loads, before the model
     // sees it; the terminal is a consent surface like the card.

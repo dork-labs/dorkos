@@ -93,6 +93,18 @@ export const NO_RISK_DEFAULTS: readonly string[] = [
   'server.open',
   'ui.theme',
   'ui.dismissedUpgradeVersions',
+  // The owner's own telemetry destinations (DOR-5000): the list starts empty,
+  // so none of these leaves has a value until an owner adds one.
+  'telemetry.destinations.list[].id',
+  'telemetry.destinations.list[].name',
+  'telemetry.destinations.list[].enabled',
+  'telemetry.destinations.list[].format',
+  'telemetry.destinations.list[].url',
+  'telemetry.destinations.list[].host',
+  'telemetry.destinations.list[].projectKeyRef',
+  'telemetry.destinations.list[].endpoint',
+  'telemetry.destinations.list[].headers[].name',
+  'telemetry.destinations.list[].headers[].valueRef',
   'ui.sidebar.pinned[].kind',
   'ui.sidebar.pinned[].path',
   'ui.sidebar.pinned[].roomId',
@@ -539,13 +551,18 @@ export const SAFE_DEFAULTS: Readonly<Record<string, unknown>> = {
   'telemetry.userHasDecided': false,
   'telemetry.lastPromptedVersion': null,
   'telemetry.errorReporting': false,
-  'telemetry.linkAnalyticsToAccount': false,
+  // Nothing is seeded (DOR-4999 part 2): no stored value is a no while the
+  // per-build default is off, and the switch stays off until Security signs.
+  'telemetry.linkAnalyticsToAccount': undefined,
   'telemetry.aiMetadata': false,
   // The per-build default's shown marker (ADR 261122-133041) starts `null`:
   // never shown, so nothing stands in for an answer. Its leaves read undefined.
   'telemetry.channelNotice.version': undefined,
   'telemetry.channelNotice.informed': undefined,
   'telemetry.channelNotice.cardShown': undefined,
+  // Consented data still goes to dorkos.ai only while a channel is on; this
+  // only lets an owner stop it going there (DOR-5000).
+  'telemetry.destinations.alsoSendToDorkos': true,
   // No Claude account is chosen, so DorkOS points at whatever the environment
   // already pointed at and reaches for no other sign-in. The directory this names
   // is where that account's credential material lives, which puts it on the same

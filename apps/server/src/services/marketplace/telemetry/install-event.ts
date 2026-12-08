@@ -40,7 +40,7 @@ export const UNKNOWN_ERROR_CODE = 'UnknownError';
 export interface InstallEventInput {
   /** The resolved package source, or `null` when resolving it failed. */
   resolved: ResolvedPackageSource | null;
-  /** The staged manifest's type, or `null` when staging never got that far. */
+  /** The staged manifest's type, or `null` when staging never got that far (sent as `unknown`). */
   packageType: PackageType | null;
   /**
    * The marketplace the request named and its configured address, ONLY once
@@ -72,7 +72,7 @@ export function buildInstallEvent(input: InstallEventInput): InstallEvent {
     packageName: installPackageName(resolved),
     marketplace,
     fromPublicMarketplace: isSeededPublicSource(marketplace, address),
-    type: input.packageType ?? 'plugin',
+    type: input.packageType ?? 'unknown',
     outcome: input.outcome,
     durationMs: input.durationMs,
     errorCode:

@@ -80,8 +80,8 @@ export default function TelemetryPage() {
           <h2 className="text-charcoal font-mono text-base font-semibold">The short version</h2>
           <ul className="text-warm-gray ml-5 list-disc space-y-1.5 leading-relaxed">
             <li>
-              Three anonymous things you can switch on: a daily heartbeat, marketplace install
-              counts, and a few named feature-usage events. Today all are off until you do.
+              Three anonymous things you can switch on: a daily ping, marketplace install counts,
+              and a few named feature-usage events. Today all are off until you do.
             </li>
             <li>
               The first time you run DorkOS, it shows you a notice with the payload below. Today, if
@@ -110,7 +110,7 @@ export default function TelemetryPage() {
 
         <section className="space-y-4">
           <h2 className="text-charcoal font-mono text-xl font-semibold">
-            What the heartbeat sends
+            What the daily ping sends
           </h2>
           <p className="text-warm-gray leading-relaxed">
             DorkOS sends one small message to dorkos.ai about once a day. This is how we can even
@@ -235,7 +235,7 @@ export default function TelemetryPage() {
             </li>
             <li>
               <span className="text-charcoal font-mono">installId</span>: the same random id the
-              heartbeat sends.
+              daily ping sends.
             </li>
             <li>
               <span className="text-charcoal font-mono">dorkosVersion</span>: which version of
@@ -365,7 +365,7 @@ export default function TelemetryPage() {
         <section className="space-y-4">
           <h2 className="text-charcoal font-mono text-xl font-semibold">Where the data goes</h2>
           <p className="text-warm-gray leading-relaxed">
-            Every channel sends to dorkos.ai. The heartbeat and install counts stay in our own
+            Every channel sends to dorkos.ai. The daily ping and install counts stay in our own
             database. Feature-usage events, crash reports, and AI run summaries are passed on to
             PostHog, the analytics service we use.
           </p>
@@ -418,15 +418,17 @@ export default function TelemetryPage() {
 
         <section className="space-y-4">
           <h2 className="text-charcoal font-mono text-xl font-semibold">
-            What the off switches do not stop
+            Requests that are not telemetry
           </h2>
           <p className="text-warm-gray leading-relaxed">
-            A few requests are not telemetry, so the environment variables leave them alone:
+            A few requests are not telemetry. Here is each one and how to stop it:
           </p>
           <ul className="text-warm-gray ml-5 list-disc space-y-1.5 leading-relaxed">
             <li>
-              The Mac and Windows apps ask GitHub for updates when they open and every 4 hours. This
-              has no switch; the <span className="font-mono">dorkos</span> command does not do it.
+              The Mac and Windows apps ask GitHub for updates when they open and every 4 hours. Set{' '}
+              <span className="font-mono">DORKOS_UPDATE_CHECK_DISABLED=1</span> to stop it;{' '}
+              <span className="font-mono">DO_NOT_TRACK=1</span> stops it too. Check for Updates in
+              the app menu still asks when you choose it.
             </li>
             <li>
               A font you pick in settings, other than the default Inter or System default, loads
@@ -503,7 +505,7 @@ export default function TelemetryPage() {
           </div>
           <ul className="text-warm-gray ml-5 list-disc space-y-1.5 leading-relaxed">
             <li>
-              The change covers the three anonymous counts and the account link: the heartbeat,
+              The change covers the three anonymous counts and the account link: the daily ping,
               install counts, feature-usage events, and linking them to your DorkOS account. Crash
               reports and AI run summaries stay off until you turn them on.
             </li>
@@ -560,8 +562,8 @@ export default function TelemetryPage() {
         <section className="space-y-4">
           <h2 className="text-charcoal font-mono text-xl font-semibold">When this changes</h2>
           <p className="text-warm-gray leading-relaxed">
-            DorkOS moves fast. If what the heartbeat sends ever changes, we update this page and the
-            date at the top before the change ships. No quiet edits.
+            DorkOS moves fast. If what the daily ping sends ever changes, we update this page and
+            the date at the top before the change ships. No quiet edits.
           </p>
         </section>
       </article>

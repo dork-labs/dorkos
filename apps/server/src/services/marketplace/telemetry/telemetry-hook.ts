@@ -34,8 +34,8 @@ export interface InstallEvent {
    * whether the reporter sends the names as written or hashed (DOR-4993).
    */
   fromPublicMarketplace: boolean;
-  /** The package taxonomy bucket. */
-  type: PackageType;
+  /** The package taxonomy bucket, or `unknown` when the install failed before its type was known. */
+  type: PackageType | 'unknown';
   /** The terminal outcome of the install pipeline. */
   outcome: 'success' | 'failure' | 'cancelled';
   /** Wall-clock duration of the operation in milliseconds. */

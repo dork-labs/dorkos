@@ -1,9 +1,9 @@
 /**
  * Tests for the app half of the install funnel (DOR-2862): `app_started`,
  * `first_run_completed` once per install with the install ref, and a daily
- * `instance_active`. Runs against the real usage reporter with an injected
- * `fetch`, so "sent" here means it reached the wire, and the not-opted-in case is
- * proved by what never reaches it.
+ * `instance_active`. Runs against the real usage reporter with a dispatcher
+ * double, so "sent" here means it was handed to the dispatcher, and the
+ * not-opted-in case is proved by what never reaches it.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -17,6 +17,7 @@ import {
   registerUsageReporter,
   shutdownUsageReporter,
 } from '../usage-reporter.js';
+import type { DeliverTelemetry } from '../../sink/telemetry-kinds.js';
 import { FUNNEL_STATE_FILENAME, startInstallFunnel, type FunnelConfig } from '../install-funnel.js';
 
 const RUNTIMES = { codex: { enabled: true }, opencode: { enabled: false } };
@@ -30,12 +31,12 @@ interface SentEvent {
 
 let dorkHome: string;
 let stops: Array<() => void>;
-let fetchMock: ReturnType<typeof vi.fn>;
+let deliverMock: ReturnType<typeof vi.fn<DeliverTelemetry>>;
 
 beforeEach(() => {
   dorkHome = fs.mkdtempSync(path.join(os.tmpdir(), 'install-funnel-'));
   stops = [];
-  fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+  deliverMock = vi.fn<DeliverTelemetry>().mockResolvedValue(undefined);
 });
 
 afterEach(async () => {
@@ -48,27 +49,22 @@ afterEach(async () => {
 /** Live `telemetry.usage`, as the reporter's `isConsentLive` reads it. */
 let usageSetting = true;
 
-/** Register the real usage reporter, on or off, writing to `fetchMock`. */
+/** Register the real usage reporter, on or off, writing to `deliverMock`. */
 function registerReporter(enabled: boolean): void {
   usageSetting = enabled;
   registerUsageReporter({
     enabled,
     isConsentLive: () => usageSetting,
-    debug: false,
     dorkHome,
     dorkosVersion: '9.9.9',
-    fetchImpl: fetchMock as unknown as typeof fetch,
-    endpoint: 'https://example.invalid/api/telemetry/events',
+    deliver: deliverMock,
   });
 }
 
-/** Flush the reporter and return every event that reached the wire so far. */
+/** Flush the reporter and return every event handed on so far. */
 async function sent(): Promise<SentEvent[]> {
   await flushUsageEvents();
-  return fetchMock.mock.calls.flatMap(
-    ([, init]) =>
-      (JSON.parse((init as RequestInit).body as string) as { events: SentEvent[] }).events
-  );
+  return deliverMock.mock.calls.flatMap(([, events]) => events as SentEvent[]);
 }
 
 /** A stand-in for the config manager: onboarding state plus a change feed the test fires. */
@@ -139,7 +135,7 @@ describe('install funnel, usage channel on', () => {
   it('never repeats the first run, or a day it already reported, after a restart', async () => {
     start();
     await sent();
-    fetchMock.mockClear();
+    deliverMock.mockClear();
 
     start();
     expect(names(await sent())).toEqual(['app_started']);
@@ -192,7 +188,7 @@ describe('install funnel, usage channel on', () => {
     const cfg = fakeConfig({});
     start({ cfg, now: () => now, checkIntervalMs: 1000 });
     await sent();
-    fetchMock.mockClear();
+    deliverMock.mockClear();
     const before = fs.readFileSync(path.join(dorkHome, FUNNEL_STATE_FILENAME), 'utf8');
 
     usageSetting = false;
@@ -202,7 +198,7 @@ describe('install funnel, usage channel on', () => {
     vi.advanceTimersByTime(3000);
 
     expect(await sent()).toEqual([]);
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(deliverMock).not.toHaveBeenCalled();
     expect(fs.readFileSync(path.join(dorkHome, FUNNEL_STATE_FILENAME), 'utf8')).toBe(before);
   });
 
@@ -210,7 +206,7 @@ describe('install funnel, usage channel on', () => {
     start();
     usageSetting = false;
     expect(await sent()).toEqual([]);
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(deliverMock).not.toHaveBeenCalled();
   });
 });
 
@@ -221,7 +217,7 @@ describe('install funnel, person has not opted in', () => {
     start();
 
     expect(await sent()).toEqual([]);
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(deliverMock).not.toHaveBeenCalled();
     expect(fs.existsSync(path.join(dorkHome, FUNNEL_STATE_FILENAME))).toBe(false);
   });
 

@@ -19,7 +19,10 @@ gates:
     purpose: Tests hardened helper policy and disposable Keychain ACL isolation on a CI macOS user.
   - id: wf.security-review-initialize.initialize
     source: .github/workflows/security-review-initialize.yml
-    purpose: Writes the security-review verdict and audit comments on each PR head from main's copy of the gate, including for fork contributions.
+    purpose: Writes the security-review verdict and audit comments on each PR head from main's copy of the gate, after the PR's security-review-request run or on a dispatch naming the PR, then re-runs that head's failed security-gate run.
+  - id: wf.security-review-request.request
+    source: .github/workflows/security-review-request.yml
+    purpose: Never gates a merge. Does nothing on each PR event into main; its finishing starts main's security-review-initialize on workflow_run.
   - id: wf.security-review-initialize.merge-group
     source: .github/workflows/security-review-initialize.yml
     purpose: Writes the security-review verdict on each merge group's own SHA from main's copy of the gate.
@@ -263,6 +266,9 @@ gates:
   - id: wf.publish-community.tag-is-on-main
     source: .github/workflows/publish-community.yml
     purpose: On a v* tag push, refuses to publish the Community image and manifest unless the tag is exactly vX.Y.Z and main's tag-is-on-main.sh accepts its commit.
+  - id: wf.publish-community.community-pg-green
+    source: .github/workflows/publish-community.yml
+    purpose: On a v* tag push, refuses to publish the Community image unless test.yml's community-pg job (the space server's Postgres suite and route isolation census) passed in a push or canary run on main at the tagged commit. Never waits.
   - id: wf.publish-community.build-and-publish
     source: .github/workflows/publish-community.yml
     purpose: On a v* tag push, publishes and attests the immutable Community image and its strict version-to-digest release manifest.
@@ -305,7 +311,7 @@ gates:
   # --- queue-reentry.yml ---
   - id: wf.queue-reentry.sweep
     source: .github/workflows/queue-reentry.yml
-    purpose: Never gates a merge. After the merge queue itself takes a PR out, turns auto-merge back on once its head is green and mergeable (at most twice per head, never after a person's dequeue, a hold or a repeat failure), and asks the author once per head to merge main when it conflicts; also tells the author, once per head, of any PR with auto-merge on that conflicts with main, since GitHub then runs no checks or review on it (DOR-5098).
+    purpose: Never gates a merge. After the merge queue itself takes a PR out, turns auto-merge back on once its head is green and mergeable (at most twice per head, never after a person's dequeue, a hold or a repeat failure), and asks the author once per head to merge main when it conflicts; also tells the author, once per head, of any PR with auto-merge on that conflicts with main, since GitHub then runs no checks or review on it (DOR-5098); and enqueues, once per head, a PR GitHub left out of the queue with auto-merge on for 30+ minutes and every required check green, unless someone other than the merge-tail app turned auto-merge off or dequeued it since (DOR-5633).
 
   # --- security-verdict.yml ---
   - id: wf.required-workflows-on-label.rerun
@@ -347,7 +353,7 @@ gates:
   # --- main-red-alarm.yml ---
   - id: wf.main-red-alarm.poll
     source: .github/workflows/main-red-alarm.yml
-    purpose: Never gates a merge. Owned by ci-steward. When a required-check workflow's newest completed push run on main is red, opens one main-red issue per workflow per red stretch, comments after 60 minutes (assigning doriancollier) and then at most every 2 hours, and closes it with the minutes red once that workflow is green on main (DOR-5579).
+    purpose: Never gates a merge. Owned by ci-steward. When a required-check workflow's newest completed push run on main is red (for the nightly Evals run, its newest scheduled run), opens one main-red issue per workflow per red stretch, comments after 60 minutes (assigning doriancollier) and then at most every 2 hours, and closes it with the minutes red once that workflow is green on main (DOR-5579).
 
   # --- red-budget.yml ---
   - id: wf.red-budget.measure
@@ -419,12 +425,12 @@ gates:
   # --- release-window.yml ---
   - id: wf.release-window.release-window
     source: .github/workflows/release-window.yml
-    purpose: Fails while a freeze (MERGE_FREEZE variable) excludes the PR, while a PR into main changes VERSION and is neither the merge-tail app's release-backmerge/vX.Y.Z proven against tag vX.Y.Z's commit nor a hand release MERGE_FREEZE names, while a release PR is not alone in its merge group, or while the version a PR would land on is not on npm (DOR-5102, DOR-5098 Q9). Required, from main's copy by org ruleset 28474099.
+    purpose: Fails while a freeze (MERGE_FREEZE variable, an emergency brake no release step sets) excludes the PR, while a PR into main changes VERSION and is neither the merge-tail app's release-backmerge/vX.Y.Z proven against tag vX.Y.Z's commit with the version on npm nor a hand release the RELEASE_HAND_PR variable names at its exact head that changes only release files, or while such a release is not alone in its merge group (DOR-5102, DOR-5098 Q9). Releases never hold other PRs (ledger 261206-013548). Required, from main's copy by org ruleset 28474099.
 
   # --- release-window-refresh.yml ---
   - id: wf.release-window-refresh.refresh
     source: .github/workflows/release-window-refresh.yml
-    purpose: Not a gate; re-runs failed release-window checks on open PRs once no freeze is set and main's VERSION is on npm, since GitHub raises no event for either; runs after every push to main, a release publish, a PR's failed first release-window attempt, and a 15-minute cron backstop.
+    purpose: Not a gate; re-runs failed release-window checks on open PRs once no freeze is set, since GitHub raises no event when MERGE_FREEZE is cleared; runs after every push to main, a PR's failed first release-window attempt, by hand, and a 15-minute cron backstop.
 
   # --- scripts-test.yml ---
   - id: wf.scripts-test.attest
@@ -530,6 +536,9 @@ gates:
   - id: wf.windows-custody-witness.stock-vitest
     source: .github/workflows/windows-custody-witness.yml
     purpose: Records stock Windows Vitest owner closure on separately labeled same-repository draft PRs.
+  - id: wf.windows-custody-witness.eval-x64
+    source: .github/workflows/windows-custody-witness.yml
+    purpose: Checks owned eval child shutdown in source and emitted layouts on explicitly labeled Windows x64 drafts.
   - id: wf.windows-custody-witness.desktop-x64
     source: .github/workflows/windows-custody-witness.yml
     purpose: Checks the unsigned Windows x64 Desktop package on request and observes parent exit only under a separate explicit draft label.

@@ -234,6 +234,8 @@ export interface TransactionOwnership {
    * may have changed, and any warning to show. Flows copy both onto their result.
    */
   onNotices?: (notices: PackageFileNotice[], warnings: string[]) => void;
+  /** Told the record written into the staged tree (DOR-4015: what install anchors). */
+  onRecorded?: (record: InstalledFiles) => void;
 }
 
 /**
@@ -586,7 +588,7 @@ async function prepareOwnership(
       );
     }
   }
-  await writeInstalledFiles(stagingDir, rNew);
+  await writeInstalledFiles(stagingDir, rNew).then(() => ownership.onRecorded?.(rNew));
   return {
     ...(carry && { carry }),
     ownedPaths: [...(rOld?.ownedPaths ?? []), ...rNew.ownedPaths],

@@ -338,9 +338,12 @@ export function registerEntryRoutes(
           )
         : 0;
       if (parsed.thread) {
-        const root = await loadEntry(client, parsed.thread);
-        if (root.channel_id !== channel.id || root.parent_entry_id)
-          throw new ApiError(404, 'NOT_FOUND', 'Thread not found.');
+        // Looked up inside the caller's channel, so every id outside it gets the same answer.
+        const root = await client.query(
+          'SELECT 1 FROM entries WHERE id=$1 AND channel_id=$2 AND parent_entry_id IS NULL',
+          [parsed.thread, channel.id]
+        );
+        if (!root.rowCount) throw new ApiError(404, 'NOT_FOUND', 'Thread not found.');
       }
       const limit = parsed.limit ?? 50;
       const result = await client.query<EntryRow>(

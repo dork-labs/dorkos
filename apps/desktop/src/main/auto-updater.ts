@@ -8,6 +8,7 @@ import { confirmInterruptingAgents } from './quit-guard';
 import { startServer, stopServer } from './server-process';
 import { pointWindowsAtServer } from './server-crash-recovery';
 import { purgeStaleStagedUpdates } from './updater/cache';
+import { startBackgroundChecks } from './updater/background-checks';
 import { updaterLog, updaterLogPath } from './updater/log';
 import { cancelAppRestart, markAppRestart } from './tab-session';
 import {
@@ -155,7 +156,7 @@ let intentRecorded = false;
 
 /**
  * Set up automatic updates via GitHub Releases: checks on launch and every
- * 4 hours in the background, downloads silently, and prompts the user to
+ * 4 hours (unless switched off), downloads silently, and prompts the user to
  * restart once an update is ready (see `checkForUpdatesInteractive` for the
  * menu-triggered foreground path, which shares these event listeners).
  *
@@ -348,12 +349,11 @@ export function setupAutoUpdater(mainWindowAccessor: () => BrowserWindow | null)
     checkingInteractively = false;
   });
 
-  // Check on launch, then every 4 hours for as long as the app runs.
-  // unref() so this repeating timer never keeps the process alive on its own.
-  void autoUpdater.checkForUpdatesAndNotify();
-  setInterval(() => {
-    void autoUpdater.checkForUpdatesAndNotify();
-  }, BACKGROUND_CHECK_INTERVAL_MS).unref();
+  // Check on launch, then every 4 hours, unless a switch turns them off.
+  startBackgroundChecks(
+    () => void autoUpdater.checkForUpdatesAndNotify(),
+    BACKGROUND_CHECK_INTERVAL_MS
+  );
 }
 
 /**

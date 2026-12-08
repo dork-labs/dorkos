@@ -40,9 +40,11 @@ export { AGENT_COMPUTER_RELAY_FEATURES, RELAY_CALL_FEATURES };
  * chat operations' features are {@link SESSION_RELAY_FEATURES}.
  */
 export const AGENT_COMPUTER_FEATURES = [
-  // The agent's facts, and giving up a request or call (§5.5, §5.3).
+  // The agent's facts, the runtime that would run it (optional), and giving
+  // up a request or call (§5.5, §5.3).
   'agents.sync',
   'agents.sync.facts',
+  'agents.sync.launch',
   'call.cancel',
   // Turns (§5.2).
   'turn.start',

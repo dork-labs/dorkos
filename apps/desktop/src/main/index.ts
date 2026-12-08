@@ -2,10 +2,22 @@ import { startLocalBrowserBridge } from './local-browser';
 import { app, BrowserWindow, dialog, ipcMain, session, shell } from 'electron';
 import { registerStepUpWindow } from './step-up';
 import log from 'electron-log';
-import { createWindow, isOwnOrigin, isWebLink, makeRendererUrlAccessor } from './window-manager';
+import {
+  createWindow,
+  isOwnFrameOrigin,
+  isOwnOrigin,
+  isWebLink,
+  makeRendererUrlAccessor,
+} from './window-manager';
 import { claimWindowsToRestore, setupTabSession } from './tab-session';
 import { watchDisplayChanges } from './window-state';
-import { startServer, stopServer, getServerPort, signInWindowSession } from './server-process';
+import {
+  startServer,
+  stopServer,
+  getServerPort,
+  signInWindowSession,
+  sharingCardKeyForWindow,
+} from './server-process';
 import { currentPersonProof, WINDOW_SIGN_IN_REFRESH_MS } from './sign-in/window-sign-in';
 import { PortUnavailableError } from './server-port';
 import { setupMenu, setupDockMenu } from './menu';
@@ -149,7 +161,9 @@ function isTrackedRenderer(event: Electron.IpcMainInvokeEvent): boolean {
  * Whether an IPC message came from the main frame of a page at DorkOS's own
  * origin. The frame that sent it, and only the main frame: a subframe's message
  * carries the main frame's URL in `event.sender.getURL()`, so checking that
- * would let an embedded page through.
+ * would let an embedded page through. The frame's real security origin must be
+ * ours too, not just its URL: a document served with a CSP `sandbox` keeps its
+ * URL but has the opaque origin `"null"` ({@link isOwnFrameOrigin}).
  *
  * @param event - The IPC event, from `ipcMain.on` or `ipcMain.handle`.
  */
@@ -157,7 +171,8 @@ function isOwnMainFrame(event: Electron.IpcMainEvent | Electron.IpcMainInvokeEve
   return (
     event.senderFrame !== null &&
     event.senderFrame === event.sender.mainFrame &&
-    isOwnOrigin(event.senderFrame.url, getRendererUrl())
+    isOwnOrigin(event.senderFrame.url, getRendererUrl()) &&
+    isOwnFrameOrigin(event.senderFrame.origin, getRendererUrl())
   );
 }
 
@@ -382,14 +397,23 @@ if (refusedSwitch !== null) {
   });
 
   // The window's person proof (DOR-3330), only to a page of the app itself:
-  // with the cookie, it is the person, so no other page may read it.
+  // with the cookie, it is the person, so no other page may read it. The
+  // frame's real origin too, not only its URL (a sandboxed document's is "null").
   ipcMain.on('get-person-proof', (event) => {
     const port = getServerPort();
     event.returnValue =
-      port !== null && frameOrigin(event.senderFrame?.url) === serverOrigin(port)
+      port !== null &&
+      frameOrigin(event.senderFrame?.url) === serverOrigin(port) &&
+      event.senderFrame?.origin === serverOrigin(port)
         ? currentPersonProof()
         : null;
   });
+
+  // The sharing card's per-launch key (ADR 261122-133041), only to the main
+  // frame of the app's own page: it proves a card render happened in this window.
+  ipcMain.handle('get-sharing-card-key', (event) =>
+    isOwnMainFrame(event) ? sharingCardKeyForWindow() : null
+  );
 
   // Open a URL outside the app. The renderer needs this for one address in
   // particular: its own. `window.open` at our own origin is claimed by the

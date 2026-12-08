@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { hubSessionsEndAssignmentFields, hubSessionsEndConfirmFields } from './hub-sessions-end.js';
 import { HttpsUrlSchema, IdSchema, TimestampSchema } from './primitives.js';
 import { RemoteEdgeProofSchema } from './remote.js';
 
@@ -133,6 +134,10 @@ export type HubSignInClient = z.infer<typeof HubSignInClientSchema>;
  * It still carries the one-time marker: never log it, never relay it, never
  * return it to a browser.
  *
+ * **Signing everyone out.** `sessionsEndEpoch` and `sessionsEndExposureSince`
+ * ask the hub to end every session first (`hub-sessions-end.ts`). Both are
+ * optional: an older service sends neither, and an older hub ignores both.
+ *
  * **Home or way in, decided once.** `privateSpaceHome` says whether this hub
  * is the home of its owner's private space (`true`) or their way in (`false`).
  * It is `true` when no computer of the person's own (an instance with the role
@@ -194,6 +199,7 @@ export const HubAssignmentSchema = z
           .describe(
             'True when this hub is the home of its owner`s private space (no computer of their own was registered to the account when it was first assigned; a computer linked to an organization never counts); false when it is their way in. Decided once, never changed by linking or unlinking a computer. The hub keeps the first value it reads. Absent from an older service: the hub records nothing and behaves as before until a read carries a value.'
           ),
+        ...hubSessionsEndAssignmentFields,
       })
       .describe(
         'This hub is one person`s, and never anybody else`s: an assigned hub is never reassigned. Serve only them, at this address, behind this proof.'
@@ -225,6 +231,7 @@ export const HubAssignmentConfirmRequestSchema = z
       .describe(
         'The public half of the hub`s own Ed25519 signing key: base64url of the raw 32 bytes, 43 characters, no padding. The hub makes the pair before its first confirmation and never replaces it, so it sends the same key every time; a Mac pins it at pairing and checks the hub`s relay handshakes with it. Optional so an older hub still confirms.'
       ),
+    ...hubSessionsEndConfirmFields,
   })
   .describe(
     'Tell the service the hub now serves with this assignment`s owner, address and proof. A stale id is `conflict`.'

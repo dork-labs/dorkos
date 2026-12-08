@@ -70,7 +70,11 @@ import { frontDoorReadAudience } from '../../lib/caller-principal.js';
 import { isAgentComputer } from '../../services/core/server-role/role-checks.js';
 import { runsSchedules } from '../../services/core/agent-computer/sealed.js';
 import { getLatestVersion } from '../../services/core/update-checker.js';
-import { startHubAssignmentSync } from '../../services/core/hub/hub-assignment-runner.js';
+import {
+  liveHubDeps,
+  startHubAssignmentSync,
+} from '../../services/core/hub/hub-assignment-runner.js';
+import { liveHubSessionsEndDeps, noteConfigSecretWrites } from '../hub/hub-sessions-end.js';
 import { hubSigningPublicKey, signWithHubKey } from '../../services/core/hub/hub-signing-key.js';
 import {
   setHubRelaySigner,
@@ -178,7 +182,13 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
   // (DOR-2934). The server is listening, so Cloud's health check answers
   // while the first read is in flight.
   if (currentServerRole() === 'hub') {
-    startHubAssignmentSync(dorkHome);
+    // Signing everyone out when Cloud asks, and noting each secret saved, so
+    // the hub can say which ones to rotate.
+    startHubAssignmentSync(
+      dorkHome,
+      liveHubDeps(dorkHome, undefined, liveHubSessionsEndDeps(dorkHome))
+    );
+    noteConfigSecretWrites(dorkHome);
     // The relay signs each computer's handshake with the hub's own key, which
     // signs relay transcripts only and only while the hub serves. Linking a
     // computer also hands it the key's public half, to pin.
@@ -234,7 +244,6 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
   const resumeChatQueues = (): void => {
     void resumeStrandedChatQueues({
       meshCore: () => refs.meshCore,
-      roomSessionPlace: () => refs.roomSessionPlacePort,
     }).catch((err: unknown) => {
       logger.warn('[DorkOS] could not resume chats’ queued messages', logError(err));
     });

@@ -8,10 +8,10 @@
  * installer at install, `.dork/installed-files.json`) lists its manifest and
  * the bytes on disk still match. A folder an agent or a person drops into an
  * installed plugin later is in no such record, so it never joins a set and
- * keeps its own card (Security, Nov 8, Must 1). The residual, named: the
- * record sits in the plugin's folder, so code that can rewrite the record
- * with matching hashes can still forge membership; it cannot forge the
- * per-member digest the person approves.
+ * keeps its own card (Security, Nov 8, Must 1). The record sits in the
+ * plugin's folder, so only one whose bytes match what DorkOS anchored when it
+ * wrote it counts (`record-anchors.ts`, DOR-4015): a rewritten record, or one
+ * a cloned or synced project arrived with, makes no set.
  *
  * Only first asks join. A member the person allowed before (its files or
  * permissions moved since) keeps its own card, which says what changed
@@ -48,10 +48,7 @@ import { isPendingApproval, permissionsOf, provenanceOf } from '../extension-app
 import { mayLoadClientHalf } from '../extension-load-policy.js';
 import { declaredSet } from '../isolation/permission-coverage.js';
 import { ApprovalRefusedError, liveDigestOf } from '../pin/extension-content-pin.js';
-import {
-  isProvenPackageFile,
-  readInstalledFiles,
-} from '../../marketplace/lib/records/installed-files.js';
+import { isAnchoredPackageFile } from '../../marketplace/lib/records/record-anchors.js';
 
 /** A set needs at least this many first asks; one waiting member asks on its own card. */
 const MIN_WAITING = 2;
@@ -85,14 +82,13 @@ function purposeOf(record: ExtensionRecord): string {
  *
  * @param record - The extension record.
  */
-async function isCarriedByInstall(record: ExtensionRecord): Promise<boolean> {
+async function isCarriedByInstall(record: ExtensionRecord, dorkHome: string): Promise<boolean> {
   const installRoot = path.resolve(record.path, '..', '..', '..');
-  const installed = await readInstalledFiles(installRoot);
-  if (!installed || installed.inferred) return false;
   const relDir = path.relative(installRoot, path.resolve(record.path));
   if (relDir.startsWith('..') || path.isAbsolute(relDir)) return false;
   const manifest = [...relDir.split(path.sep), 'extension.json'].join('/');
-  return isProvenPackageFile(installRoot, manifest, installed);
+  // Only the record DorkOS wrote there counts, never one a folder arrived with.
+  return isAnchoredPackageFile(dorkHome, installRoot, manifest);
 }
 
 /**
@@ -111,7 +107,7 @@ async function isInstalledBy(
 ): Promise<boolean> {
   if (record.origin !== 'user' || record.devLink || record.sourcePlugin !== plugin) return false;
   if ((await provenanceOf(record, dorkHome)).kind !== 'installer') return false;
-  return isCarriedByInstall(record);
+  return isCarriedByInstall(record, dorkHome);
 }
 
 /**

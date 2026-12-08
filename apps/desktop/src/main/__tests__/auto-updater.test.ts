@@ -4,6 +4,8 @@ import type { UpdateDownloadedEvent } from 'electron-updater';
 vi.mock('electron', () => import('./electron-mock'));
 vi.mock('electron-updater', () => import('./electron-updater-mock'));
 vi.mock('electron-log', () => import('./electron-log-mock'));
+// The background checks read the login shell's switches; never run a real shell.
+vi.mock('node:child_process', () => import('./child-process-mock'));
 // The restart path stops the server itself now (DOR-1455): it has to be down
 // before the installer's quit begins, and *when* it goes down is the ordering
 // these tests pin.

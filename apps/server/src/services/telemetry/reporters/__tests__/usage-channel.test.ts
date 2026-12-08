@@ -7,7 +7,7 @@
  *
  * Each boot wires the real consent helpers, usage reporter and install funnel
  * the way the server's startup step does, over a config store with a change
- * feed and an injected `fetch`.
+ * feed and a dispatcher double.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -24,6 +24,7 @@ import {
 } from '../usage-reporter.js';
 import { startInstallFunnel, type FunnelConfig } from '../install-funnel.js';
 import { startUsageChannel } from '../usage-channel.js';
+import type { DeliverTelemetry } from '../../sink/telemetry-kinds.js';
 
 const VERSION = '9.9.9';
 
@@ -42,12 +43,12 @@ interface Store {
 }
 
 let dorkHome: string;
-let fetchMock: ReturnType<typeof vi.fn>;
+let deliverMock: ReturnType<typeof vi.fn<DeliverTelemetry>>;
 let stops: Array<() => void>;
 
 beforeEach(() => {
   dorkHome = fs.mkdtempSync(path.join(os.tmpdir(), 'usage-channel-'));
-  fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+  deliverMock = vi.fn<DeliverTelemetry>().mockResolvedValue(undefined);
   stops = [];
 });
 
@@ -114,11 +115,9 @@ function boot(config: ReturnType<typeof makeStore>['config'], store: Store): voi
         registerUsageReporter({
           enabled: true,
           isConsentLive: usageOn,
-          debug: false,
           dorkHome,
           dorkosVersion: VERSION,
-          fetchImpl: fetchMock as unknown as typeof fetch,
-          endpoint: 'https://example.invalid/api/telemetry/events',
+          deliver: deliverMock,
         });
         stops.push(startInstallFunnel({ dorkHome, config }));
       },
@@ -133,13 +132,11 @@ async function shutdown(resetListeners: () => void): Promise<void> {
   resetListeners();
 }
 
-/** Every event name that reached the wire so far. */
+/** Every event name handed to the dispatcher so far. */
 async function sentNames(): Promise<string[]> {
   await flushUsageEvents();
-  return fetchMock.mock.calls.flatMap(([, init]) =>
-    (
-      JSON.parse((init as RequestInit).body as string) as { events: Array<{ event: string }> }
-    ).events.map((e) => e.event)
+  return deliverMock.mock.calls.flatMap(([, events]) =>
+    (events as Array<{ event: string }>).map((e) => e.event)
   );
 }
 
@@ -164,7 +161,7 @@ describe('a fresh install’s first run (DOR-5018)', () => {
     expect((await sentNames()).filter((e) => e === 'first_run_completed')).toHaveLength(1);
 
     // Boot 2: a restart sends app_started again, but never a second first run.
-    fetchMock.mockClear();
+    deliverMock.mockClear();
     boot(config, store);
     const second = await sentNames();
     expect(second).toContain('app_started');

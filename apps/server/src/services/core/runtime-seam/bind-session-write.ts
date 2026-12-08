@@ -79,9 +79,11 @@ function assertBindingSource(
   }
 }
 
-/** First-write transaction port for the owner of a genuinely new sticky Relay chat. */
+/** First-write transaction port for the owner of a genuinely new Relay chat. */
 export interface RelayBindingBirth {
   readonly kind: 'relay-binding';
+  /** A fresh UUID owned by the current route alone, with no sticky session key. */
+  readonly stateless?: boolean;
   commitOwner(
     tx: DbTransaction,
     identity: { sessionId: string; runtime: string; agentPath?: string }
@@ -222,6 +224,7 @@ export function bindSessionWrite(
       if (prior || currentRequired) throw new SessionBirthWriteError('metadata');
       if (fresh && context.kind === 'relay-binding') {
         context.commitOwner(tx, { sessionId, runtime, agentPath });
+        if (context.stateless) assertFreshSessionBirthKey(tx, sessionId);
       } else {
         assertFreshSessionBirthKey(tx, sessionId);
       }

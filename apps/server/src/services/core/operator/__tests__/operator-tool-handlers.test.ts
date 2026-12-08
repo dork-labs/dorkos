@@ -228,6 +228,13 @@ describe('config_get', () => {
       expect(payload.telemetry).toMatchObject(stored);
       expect(payload.telemetrySource.offByEnvironment).toBe(false);
     });
+
+    it('shows a new install’s account link in force, and leaves it out of what is stored', () => {
+      const { linkAnalyticsToAccount: _none, ...fresh } = unanswered;
+      const payload = configGetSnapshot({ version: 1, telemetry: fresh } as never, {}) as Payload;
+      expect(payload.telemetry.linkAnalyticsToAccount).toBe(false);
+      expect(payload.telemetrySource.stored).not.toHaveProperty('linkAnalyticsToAccount');
+    });
   });
 });
 

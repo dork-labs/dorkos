@@ -75,6 +75,8 @@ export const REPO_WIDE_SUITES = [
   // the cli-smoke-test workflow (DOR-3800).
   '__tests__/codex-seccomp-profile.test.ts',
   '__tests__/community-acceptance-readiness.test.ts',
+  // Reads publish-community.yml and runs scripts/ci/community-pg-green.jq (a Spaces release needs community-pg green).
+  '__tests__/community-pg-release-gate.test.ts',
   '__tests__/community-release-workflow.test.ts',
   '__tests__/composio-sdk-import-boundary.test.ts',
   '__tests__/config-glob-scope.test.ts',

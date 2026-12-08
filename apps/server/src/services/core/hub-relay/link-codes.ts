@@ -87,6 +87,12 @@ export interface RedeemedLinkCode {
   readonly role: ComputerRole;
   /** The pipe it was minted for, on a Mac home; absent on a hub. */
   readonly pipe?: LinkCodePipe;
+  /**
+   * Whether the code still counts: `false` once {@link LinkCodeBook.voidAll}
+   * ran after it was spent, so a link still in flight when the hub signed
+   * everyone out is refused where it is written (`computer-store.ts`).
+   */
+  readonly stillGood: () => boolean;
   readonly [REDEEMED]: true;
 }
 
@@ -114,6 +120,8 @@ function hashOf(code: string): Buffer {
 export class LinkCodeBook {
   private outstanding: Outstanding[] = [];
   private failures: number[] = [];
+  /** Raised by every {@link LinkCodeBook.voidAll}. */
+  private generation = 0;
 
   /**
    * Start with no codes and no failures.
@@ -180,7 +188,9 @@ export class LinkCodeBook {
       return { ok: false, reason: 'invalid' };
     }
     this.outstanding = this.outstanding.filter((entry) => entry !== found);
+    const spentIn = this.generation;
     return {
+      stillGood: () => this.generation === spentIn,
       ok: true,
       mintedBy: found.mintedBy,
       target: found.target,
@@ -197,6 +207,20 @@ export class LinkCodeBook {
    */
   outstandingFor(pipeId: string): boolean {
     return this.live(this.now()).some((entry) => entry.pipe?.pipeId === pipeId);
+  }
+
+  /**
+   * Void every outstanding code, for "sign everyone out"
+   * (`hub/hub-sessions-end.ts`), and every code spent by a link not yet
+   * written (`RedeemedLinkCode.stillGood`).
+   *
+   * @returns How many live codes it voided.
+   */
+  voidAll(): number {
+    const voided = this.live(this.now()).length;
+    this.outstanding = [];
+    this.generation += 1;
+    return voided;
   }
 
   /** The codes that have not expired, dropping the rest. */

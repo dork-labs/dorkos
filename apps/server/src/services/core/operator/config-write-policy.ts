@@ -710,6 +710,21 @@ export const CONFIG_WRITE_POLICY = {
   'telemetry.channelNotice.version': 'operator-only',
   'telemetry.channelNotice.informed': 'operator-only',
   'telemetry.channelNotice.cardShown': 'operator-only',
+  // Where usage data goes and the keys for it (DOR-5000). Only the destination
+  // doors on `/api/telemetry-destinations` write it, and `refuseDedicatedConfigPaths` refuses
+  // it to every config door, so this is the second guard. Every field,
+  // the name included, is the owner's alone.
+  'telemetry.destinations.alsoSendToDorkos': 'operator-only',
+  'telemetry.destinations.list[].name': 'operator-only',
+  'telemetry.destinations.list[].id': 'operator-only',
+  'telemetry.destinations.list[].enabled': 'operator-only',
+  'telemetry.destinations.list[].format': 'operator-only',
+  'telemetry.destinations.list[].url': 'operator-only',
+  'telemetry.destinations.list[].host': 'operator-only',
+  'telemetry.destinations.list[].projectKeyRef': 'operator-only',
+  'telemetry.destinations.list[].endpoint': 'operator-only',
+  'telemetry.destinations.list[].headers[].name': 'operator-only',
+  'telemetry.destinations.list[].headers[].valueRef': 'operator-only',
 
   'workspace.enabled': 'agent-writable',
   // Where worktrees are created, resolved without a boundary check.

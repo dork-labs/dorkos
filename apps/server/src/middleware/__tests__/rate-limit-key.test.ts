@@ -117,6 +117,7 @@ describe('edgeClientRateLimitKey', () => {
     ingress,
     peerAddress: '127.0.0.1',
     forwardedAddress: forwardedAddress ?? '127.0.0.1',
+    headers: {},
   });
 
   it.each(['own-tunnel', 'managed'] as const)('keys %s by the edge-observed client', (ingress) => {
@@ -134,6 +135,7 @@ describe('edgeClientRateLimitKey', () => {
         ingress,
         peerAddress: '198.51.100.4',
         forwardedAddress: '203.0.113.7',
+        headers: {},
       })
     ).toBe('198.51.100.4');
   });

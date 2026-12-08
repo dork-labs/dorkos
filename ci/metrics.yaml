@@ -78,6 +78,31 @@ tracked:
       that head's not-held or pr-gates run (ledger 261206-020000). Read by hand
       from the pull requests' timelines and the runs; not computed by the daily
       collector.
+  - id: tracked.security-review-verdict-rate
+    unit: ratio
+    definition: >-
+      Share of same-repository pull request heads into main that get a
+      security-review commit status within 10 minutes of their first
+      security-review-request run (ledger 261208-100255). Read by hand from
+      the runs and each head's statuses; not computed by the daily collector.
+  - id: tracked.cron-start-gap
+    unit: minutes
+    definition: >-
+      Median minutes between consecutive `schedule` starts of this repository's
+      sub-hourly cron workflows (queue-reentry, review-redispatch,
+      release-window-refresh, rolling-bisect, red-budget, release-watch,
+      main-red-alarm), over 7 days, from `gh run list -e schedule`
+      (ledger 261206-030000). Read by hand; not computed by the daily
+      collector.
+  - id: tracked.dependabot-npm-shards-finished
+    unit: count
+    definition: >-
+      On one weekly Dependabot npm round, the number of npm version-update jobs
+      (one per npm entry in .github/dependabot.yml) that finish without being
+      cancelled and open or refresh their group pull request. Read by hand from
+      the dependabot-updates runs (`gh run list -w "Dependabot Updates"`) and
+      the open Dependabot PRs (ledger 261207-170538); not computed by the daily
+      collector.
   - id: tracked.escaped
     unit: count
     definition: Fix PRs citing a regression from a PR merged at most 7 days earlier (a prose match, too gameable to score).
@@ -235,6 +260,16 @@ tracked:
       nothing telling their author. Read by hand with
       `scripts/queue-reentry.sh sweep --dry-run` (each `COMMENT conflicting`
       line is one); not computed by the daily collector. Lower is better.
+  - id: tracked.stuck-green
+    unit: count
+    definition: >-
+      Open pull requests into main with auto-merge on, every required check
+      green on the head, not in the merge queue and not held, that have waited
+      that way more than 45 minutes, at the reading. GitHub sometimes never
+      queues such a pull request (#4968; seven on 2026-12-05..07). Read by hand
+      with `scripts/queue-reentry.sh sweep --dry-run` and the PR timelines (an
+      `ENQUEUE` line, or `SKIP already-nudged` while it is still out of the
+      queue, is one); not computed by the daily collector. Lower is better.
   - id: tracked.desktop-release-wall-clock
     unit: minutes
     definition: >-

@@ -129,8 +129,12 @@ export const UNKNOWN_READ_SOURCE: ReadMarkSource = Object.freeze({ kind: 'unknow
 /** Session (by its first id) → every distinct source its read record holds, oldest first. */
 const readSources = new Map<string, ReadMarkSource[]>();
 
-/** One key per distinct source, so a source read twice is kept once. */
-function sourceKey(source: ReadMarkSource): string {
+/**
+ * One key per distinct source, so a source read twice is kept once: `connector:<id>`, or the kind.
+ *
+ * @param source - The source.
+ */
+export function sourceKey(source: ReadMarkSource): string {
   return source.kind === 'connector' ? `connector:${source.connectionId}` : source.kind;
 }
 

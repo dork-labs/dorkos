@@ -220,6 +220,7 @@ function makeCheck(
     marketplace: 'dorkos-community',
     status: 'current',
     extensions: [],
+    npmDependencies: [],
     installPath: pkg.installPath,
     type: pkg.type,
     scope: pkg.scope ?? 'global',
@@ -230,9 +231,8 @@ function makeCheck(
 }
 
 /** A check that found a newer version for a row. */
-function staleCheck(pkg: InstalledPackage, latestVersion: string): InstallationUpdateCheck {
-  return makeCheck(pkg, { latestVersion, hasUpdate: true, status: 'update-available' });
-}
+const staleCheck = (pkg: InstalledPackage, latestVersion: string): InstallationUpdateCheck =>
+  makeCheck(pkg, { latestVersion, hasUpdate: true, status: 'update-available' });
 
 /** Show these rows with these checks. */
 function showRows(rows: InstalledPackage[], checks: InstallationUpdateCheck[] = [], extra = {}) {

@@ -148,6 +148,8 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
   [
     'a person’s window or own browser, which nobody opens here',
     [
+      // The first-run sharing card says it rendered (DOR-4999).
+      'POST /api/sharing-card/shown',
       'ALL /api/docs',
       'ALL /api/docs/*',
       'ALL /api/feedback/*',
@@ -243,7 +245,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'POST /api/hub/computers/:computerId/sessions/:sessionId/interrupt',
       'POST /api/hub/computers/:computerId/sessions/:sessionId/messages',
       'POST /api/hub/computers/link-code',
-      'POST /api/hub/link',
+      ...['link', 'relay-challenges', 'relay-secrets'].map((p) => `POST /api/hub/${p}`),
     ],
   ],
   [

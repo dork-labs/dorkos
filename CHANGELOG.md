@@ -13,6 +13,356 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Only /system:release compiles fragments into a version section below.
 -->
 
+## [0.147.0] - 2026-12-07
+
+### Added
+
+- The owner can now add up to five places of their own that receive usage data once a channel is on: a PostHog project, an OpenTelemetry logs endpoint, or another DorkOS-format ingest. They can also stop sending to dorkos.ai. The server's HTTP API (`/api/telemetry-destinations`) has the same controls (DOR-5000)
+- Once you have an owner account, adding a place, giving one a new address or key, and sending to dorkos.ai again each ask you to confirm it's you. Keys are kept in DorkOS's encrypted store and never shown again. Agents can't see or change where usage data goes. With no owner account and login off, any program on your computer that isn't an agent can change it, as with other owner-only settings (DOR-5000)
+- **Send test event** sends one test event to a place you added, even one that's turned off, and says whether it arrived, never what the place answered. The event has no usage data, only your install's anonymous id (DOR-5000)
+- Settings → Privacy & Data has an **Advanced sharing** section. There the owner sees where shared usage data goes, adds a PostHog project, an OpenTelemetry logs endpoint or another DorkOS-format ingest, sends each a test event, and turns sending to dorkos.ai off or on. Keys are typed once and never shown again. A setting your server's environment decides shows locked and names the variable (DOR-5000)
+- `@dork-labs/cloud-api` can now carry a request from DorkOS Cloud asking your DorkOS in the cloud to sign everyone out. Its reply can list the kinds of keys you saved after the problem may have started, by kind and service only and never the key itself, so you know what to change. Nothing in the app acts on it yet, so nothing you see changes.
+
+### Changed
+
+- When an agent asks to move an agent to another account, the card names the agent being moved and its folder, and the account the default uses now. A yes applies only to that agent, and the record names who approved it in its own field. (DOR-5626)
+
+### Fixed
+
+- Keep the model you choose while the DorkOS engine prepares your first message. If you change models, DorkOS asks you to resend.
+- When a connection starts a fresh chat for a message, DorkOS saves the chat before handing the message to the agent.
+- Update a Codex helper’s original card when it finishes after the main reply.
+- The first-run usage data card gives "Don't share" and "Share anonymously" the same look, so neither answer is pushed. If saving your choice fails, the "Try again" line reads as a calm notice, not a red error (DOR-4999)
+- Settings → Privacy & Data shows a "See what's sent" sample under each of its five switches, crash reports and AI run data included. Each sample opens to its full height, with no scrolling inside it (DOR-4999)
+- The app, the `dorkos telemetry` command, the first-run terminal notice and the telemetry pages call the once-a-day message the "daily ping" instead of the "heartbeat" (DOR-4999)
+- The Mac and Windows apps stop checking GitHub for updates on their own when `DORKOS_UPDATE_CHECK_DISABLED=1`, `DO_NOT_TRACK=1` or `DORKOS_TELEMETRY_DISABLED=1` is set, including in your shell profile on the Mac. Check for Updates in the app menu still works (DOR-5052)
+- When telemetry is turned off, a DorkOS terminal now also gets `DISABLE_TELEMETRY=1` and `DISABLE_ERROR_REPORTING=1`, so `claude` run there by hand sends nothing, the same as the agents DorkOS starts (DOR-5052)
+- The Mac app reads your shell profile's settings one variable at a time, so a setting whose value spans several lines can no longer be mistaken for another one (DOR-5052)
+- An install that fails before DorkOS finds the package now reports its type as unknown instead of plugin (DOR-5052)
+- The "See what's sent" and "Full contract" links on the first-run usage data card are easier to tap (DOR-5052)
+- The install counts on dorkos.ai's marketplace pages now include only packages the DorkOS marketplace lists, so the name of a private package never shows up there (DOR-5052)
+
+## [0.146.0] - 2026-12-06
+
+> **This release removes or changes something you may rely on.** Read the notes below before you update.
+
+There is no 0.145.0. This release comes straight after 0.144.1. It is numbered 0.146.0 so that a settings update tied to that number runs when you install it.
+
+### Note for people upgrading
+
+- Going back to an older DorkOS after this update can unlink your computers, and then you link them again. On a hub, linking or removing any computer after the update makes an older DorkOS forget every linked computer, old ones included. On a linked computer, linking it, pausing it or changing what the web may do there makes an older DorkOS forget its hub (DOR-5286).
+
+### Added
+
+- Put your own folders first on `PATH` when agents run commands, on every runtime (Claude Code, Codex, OpenCode and Dork), with the new `runtimes.environment.pathPrepend` setting. It starts empty, so nothing changes until you add a folder, and agents can't change it.
+- You can now move a chat that has already started to another runtime. Pick the runtime in the status line under the message box and confirm. DorkOS opens a new chat there with a summary of the old one, not its full history, and the summary goes along with your first message. The new chat says "Continued from" with a link back, and the old chat says "Continued on" with a link forward. The old chat stays open and still takes messages (DOR-5552).
+- Run the slash commands a marketplace package installs in your project from an OpenCode chat. Type one or pick it from the / menu, and it runs as that package's command (DOR-4440).
+- Stop all of a chat's background work at once, from the task bar, including watchers an earlier reply started. The chat notes it, and says so if some may still be running (DOR-3844)
+- A chat whose reply ended but whose background jobs still run now says "Working in the background", with how many, in the chat list (DOR-3844)
+- When a Stop leaves several commands running, "Stop these too" stops them all at once (DOR-3844)
+- When DorkOS stops a chat's background jobs itself, the chat keeps a line saying how many and why: after four hours, to make room for another chat, when the agent was paused, or when this computer was unlinked. If some may still be running, or DorkOS stopped before it could check, the line says so. The agent hears about it on its next reply (DOR-3844)
+- The public cloud contract now describes DorkOS Publish: publishing a folder of web files as a page with a link of its own, updating it, choosing who can open it (a list of addresses and domains, a password, or anyone with the link), pinning a version, taking a page down, and seeing who opened it. A key can do only what it was made for, and a program that may publish but not share asks a person to approve before anyone new can open a page. Nothing in the app uses it yet (DOR-5568).
+- An agent can ask to move itself or another agent to a different Claude Code account. You see the same approval card as for a runtime or model change, with the account it moves from and to, and whether that account is out of usage or signed out. Nothing changes until you approve it.
+- DorkOS credits, accounts you kept agents off, and your main sign-in (unless you let agents use it in Settings → Runtimes) are never offered.
+- Ask an agent where a Claude account's usage went: it can now split the current 5-hour or weekly window by agent and by chat, with each one's tokens and an estimated share. Work a chat handed off to another chat counts toward the chat that started it (DOR-3590).
+- When an agent's chat is on an account that is out of usage or signed out, the agent's next message there now goes on in a new chat on another account instead of stopping. The new chat starts with a summary of the old one, and both chats link to each other. This covers a message one agent sends another and a scheduled task that picks up its chat again. A chat never changes account in place, and nothing moves onto your main sign-in unless you allowed it. (DOR-5190)
+- Pick OpenCode skills from the slash menu, including your agent’s skills when it works in another folder. (DOR-5262)
+- Pick installed skills from the slash menu in Doe chats. (DOR-5262)
+- Check message delivery with Codex, OpenCode, and Doe. Ask an agent for a message’s delivery history, delivery counts, or timing.
+- Get updates from Codex, OpenCode, and Doe in your connected chats or DorkOS direct messages.
+- Ask Codex, OpenCode, or Doe to list, turn on, turn off, or reload your chat connections.
+- Ask agents running on Codex, OpenCode, or DorkOS to list, add, or remove chat routes.
+- Ask agents running on Codex, OpenCode, or DorkOS to manage schedules and check past runs.
+- Agents running on Codex, OpenCode, or DorkOS can look up teammates and manage the agent directory.
+- See finished helper tool calls in the audit trail when OpenCode runs directly on your computer (DOR-3609).
+- Activity reports setup changes during local OpenCode chats when both the agent and chat have Full autonomy. (DOR-3598)
+- Activity reports changes to agent skills and project settings during local Codex chats when both the agent and chat have Full autonomy. (DOR-3598)
+- `@dork-labs/cloud-api` gets two small additions for approving from the web with a passkey. An approval statement can now carry the name of the agent that asked, signed like the computer's name. A statement without it still reads. And the page you approve on can be told whether your computer accepted the approval, so it can say "Done" instead of waiting. That message only changes what the page says, never what your computer does. Nothing in the app sends either one yet, so nothing you see changes (DOR-4759).
+- `@dork-labs/cloud-api` now holds the pieces the page you approve on shares with your hub and your computer. That means where the page lives, how your hub tells the page who opened it, and the short request code you compare on both screens. All three now work it out the same way, so the codes can't stop matching. Nothing in the app uses these yet, so nothing you see changes (DOR-4759).
+- Keep chats that use a named DorkOS account on that account when a message is retried (DOR-4383).
+- If you run DorkOS yourself, you can now choose where usage data goes once someone turns it on. Set `DORKOS_TELEMETRY_SINK=posthog` with `DORKOS_POSTHOG_HOST` and `DORKOS_POSTHOG_KEY` to send it straight to your own PostHog instead of dorkos.ai, or `DORKOS_TELEMETRY_SINK=none` to send it nowhere. If the PostHog address or key is missing, nothing is sent and the log says why. Crash reports from a `dorkos` command run on its own go to dorkos.ai only when the sink is `dorkos` or unset, and are not sent otherwise (DOR-5000)
+- `DORKOS_TELEMETRY_DEFAULT=off` keeps every usage data channel off until a person turns it on, on any build, including after the builds we publish start sharing by default (DOR-5000)
+
+### Changed
+
+- Six more API addresses now name a thing instead of an action. The app already uses the new ones. If you call the DorkOS API from your own scripts, change these calls. The old addresses now answer "not found".
+
+  | Before                                          | Now                                            |
+  | ----------------------------------------------- | ---------------------------------------------- |
+  | `POST /api/owner-factors/authenticator/start`   | `POST /api/owner-factors/authenticator-setups` |
+  | `POST /api/owner-factors/authenticator/confirm` | `POST /api/owner-factors/authenticators`       |
+  | `POST /api/owner-factors/passkeys/finish`       | `POST /api/owner-factors/passkeys`             |
+  | `POST /api/session-relay/passkeys/start`        | `POST /api/session-relay/passkeys/options`     |
+  | `POST /api/session-relay/link`                  | `POST /api/session-relay/hub-link`             |
+  | `DELETE /api/session-relay/link`                | `DELETE /api/session-relay/hub-link`           |
+
+- Confirming an authenticator app now takes `{ setupId, code }`. `setupId` is the `id` the setup answered with. Any other field is refused.
+- Who may use each one, what it does, and what waits for you to confirm it's you have not changed. A device on your Wi-Fi is refused the same ones as before. Some operation names in the API document changed with them, so a client built from the document needs rebuilding.
+- A tab left open from before the update says the action failed. Reload it to use the new addresses.
+- Two more API addresses now name a thing instead of an action. The app already uses the new ones. If you call the DorkOS API from your own scripts, change these calls. The old addresses now answer "not found".
+
+  | Before                                       | Now                                     |
+  | -------------------------------------------- | --------------------------------------- |
+  | `POST /api/connectors/holds/{holdId}/cancel` | `DELETE /api/connectors/holds/{holdId}` |
+  | `POST /api/cloud/link/cancel`                | `DELETE /api/cloud/link-flows/current`  |
+
+- Who may use each one and what it does have not changed. A device on your Wi-Fi may still use both. Their operation names in the API document changed, so a client built from the document needs rebuilding.
+- When nothing is waiting under a held action's id, the answer now carries its own code, `hold_not_waiting`, instead of the general "not found".
+- Clearing the package cache, cleaning it up, asking again about a package that was held back, checking an installed package's files and choosing the default agent all work as before, from Wi-Fi too, with the same answers and messages. They now go through the same door as DorkOS's other actions.
+- An agent whose access was turned off is now refused on these five actions, with a clear refusal that its permissions block them. Before, it could still run them.
+- Changing your name, removing your photo, claiming an account on another app as yours (or taking that back), and marking a thread read now go through the same door as DorkOS's other actions. They still work from Wi-Fi, and each acts only as you.
+- An agent whose access was turned off is now refused on these actions with a clear refusal that its permissions block them. Before, it was told DorkOS couldn't confirm who it was.
+- A shared MCP key can no longer mark a thread read.
+- Marking a thread read with no body now names the missing position in its error.
+- When a connected service sends an event, a connection request is decided, or a room hand-off ends, the agent's follow-up turn now waits its turn like other work. If the agent is paused, it waits and runs when the agent is resumed, where before the message was used up. It counts toward the limit on running chats and waits for a free slot. If the chat is busy, it waits until the chat is free instead of taking a place in the chat's queue, so your own queued messages run first. A service that cannot be reached is tried again after a short wait, not every second. If DorkOS restarts before the turn starts, it is kept and runs once. (DOR-5500)
+- Every built-in DorkOS tool now shows up in the capability list, so you can find each one there and run it by its id with `dorkos call`.
+- Approval cards now name a chat connection, a chat route and a mini app as such, instead of showing a bare id.
+- Apps that connect to DorkOS over MCP see a tool that needs a service, such as agent messaging or chat connections, only while that service is on.
+- Closing a terminal tab works as before, with the same answers, and still not from a device on Wi-Fi. It now goes through the same door as DorkOS's other actions.
+- An agent whose access was turned off is now refused when it tries to close a terminal, with a clear refusal that its permissions block it. Before, it could still close one.
+- The week of chat counts on the Activity tab, the list of prompts waiting on you and the note a window sends when it missed a reply all work as before, from Wi-Fi too, with the same answers and messages. They now go through the same door as DorkOS's other actions.
+- An agent whose access was turned off is now refused when it reports a missed reply, with a clear refusal that its permissions block it.
+- The list of chats that wait for an agent, with its Ignore, Block and Leave buttons, works as before, from the same places and from Wi-Fi, with the same answers and messages. It now goes through the same door as DorkOS's other actions.
+- An agent whose access was turned off is now refused on these, with a clear refusal that its permissions block them. Before, it could still mute, block or leave a waiting chat.
+- Nine reads now come from the same place as DorkOS's other reads: what each agent program can do, its models, its slash commands and its helpers; the files in a folder and one level of a folder; the project list; the team list; and the task templates. Their addresses, answers and readers are the same.
+- Four of them were missing from the API document before: the helper list, the two file lists and the task templates.
+- If the Tasks service isn't running, the task templates now answer that Tasks isn't running, instead of saying the address doesn't exist.
+- The list of code sources you trust and a project's agent-file status in Settings read the same as before, with the same answers and messages. They now go through the same door as DorkOS's other actions, so an agent can also read them with `dorkos call`.
+- Seven parts of DorkOS now answer through the same door as its other actions: the list of MCP servers every agent gets and who may use one without asking, what agents may do by default, the list of installed Shapes, looking again for mini apps, loading a folder's mini apps, and a workspace's dev ports. Their addresses, answers and who may use them are the same, and each answers a sign-in on your Wi-Fi as it did before.
+- An agent whose access was turned off is now refused when it asks DorkOS to look again for mini apps, load a folder's mini apps or read a workspace's dev ports, with a clear message that its permissions block them. Before, these ran for it.
+- Sending no body when asking for a workspace's dev ports now says which field is missing.
+- Seeing what agents gave up in your connected apps, whether agents write back to an app without asking, what mini apps may read, taking a mini app's access back, turning one app on or off for one chat, and the list of ways DorkOS reaches apps all work as before, with the same answers and messages. They now go through the same door as DorkOS's other actions.
+- A chat moved to another runtime never gets more permission than it had. If the other runtime has no permission level as safe as the chat's, that runtime is shown as unavailable instead (DOR-5552).
+- When DorkOS restarts in the middle of an OpenCode reply in a chat, the agent now carries on with that work once DorkOS is back. It picks up the same conversation and first checks what it had already done, so a step that was cut off is checked before it runs again. Before, the reply stopped and waited for you to send a message. (DOR-5226)
+- An installed command that was removed or changed since you picked it is not sent as plain words. The chat tells you, so you can pick it again (DOR-4440).
+- A page's updates to its agent now take a slot like other work, and wait for a free one when the computer is full. If the agent is paused, they wait and run when it is resumed. If the page's update limit for the hour is reached, they wait for the time the page shows. Closing the page stops an update that has not started, and moving the page to another chat moves its waiting update with it. (DOR-5500)
+- When DorkOS restarts in the middle of a Doe agent's reply in a chat, the agent now carries on with that work once DorkOS is back. It first checks what it had already done, so a step that was cut off is checked before it runs again. Before, the reply stopped and waited for you to send a message. (DOR-5227)
+- When DorkOS restarts while an agent is answering in a room, the agent now carries on with that answer once DorkOS is back, with Claude Code and Codex. It first checks what it had already done. If it had already answered in the room before the restart, it does not carry on: it never answers twice, and the room adds nothing. With other runtimes, or when the answer could not carry on, the room says DorkOS restarted, as before. After a restart, the 👀 on your message and the "waiting" note come back for any message an agent still owes an answer.
+- A scheduled task that starts a new chat on an account that is out of usage, signed out, or nearly out now starts on another of your accounts with room, and its run history says which and why. When none has room, it waits for one instead of failing: until the account resets, or a day at most, and never past the task's next run. A run that never found room shows as skipped in the task's history. A task set to run only on its own account still stops with a line that says so.
+- When the account an agent uses runs out, a new chat it starts (a check-in, a chat it spins off, or a message to another agent) now starts on another of your accounts with room. Your main sign-in is kept for your own work. If it is the only account with room, the agent says so instead of using it. To let agents use it, turn on "Let agents move onto your main sign-in" in Settings → Runtimes.
+- A check-in with no account to run on is skipped, and says why once until an account has room again, not on every check-in.
+- An agent is never moved on its own onto an account that bills per use. When DorkOS runs with an API key, agents stay on the account they were going to use.
+- Removing a chat connection now asks you to confirm it's you, once your DorkOS has an owner. Agents can no longer remove one.
+- Removing a chat route now records who removed it, whether a person or an agent did, and an agent is told when the route doesn't exist.
+- Removing a chat route through the API now meets the same permission check an agent's chat route tool does.
+- The list of browsers DorkOS may send alerts to, the key a browser needs to sign up for them, and the accounts a chat that ran out of usage could continue on now go through the same door as DorkOS's other actions. They work as before for you.
+- An agent or a program using an API key is still refused all three. They now give the same "only a person" answer that DorkOS's other person-only actions give.
+- Only the owner of this DorkOS can see the monthly spend limit for connected apps now. Agents, API keys and other signed-in accounts are refused.
+- Some API paths changed name; the app and the CLI are updated. If you call the DorkOS API from your own scripts, change these calls. The old paths now answer "not found".
+
+  | Before                                                   | Now                                                         |
+  | -------------------------------------------------------- | ----------------------------------------------------------- |
+  | `POST /api/agents/{agentId}/mcp-servers/{name}/enable`   | `PUT /api/agents/{agentId}/mcp-servers/{name}/enabled`      |
+  | `POST /api/agents/{agentId}/mcp-servers/{name}/disable`  | `DELETE /api/agents/{agentId}/mcp-servers/{name}/enabled`   |
+  | `POST /api/agents/{agentId}/mcp-servers/{name}/test`     | `POST /api/agents/{agentId}/mcp-servers/{name}/checks`      |
+  | `POST /api/computers/start`                              | `PUT /api/computers/running`                                |
+  | `POST /api/computers/stop`                               | `DELETE /api/computers/running`                             |
+  | `POST /api/computers/sign-in`                            | `POST /api/computers/sign-in-window`                        |
+  | `POST /api/connectors/connections/{connectionId}/remove` | `DELETE /api/connectors/connections/{connectionId}/listing` |
+  | `POST /api/marketplace/packages/{name}/preview`          | `POST /api/marketplace/packages/{name}/previews`            |
+  | `POST /api/sessions/{sessionId}/tasks/{taskId}/stop`     | `DELETE /api/sessions/{sessionId}/tasks/{taskId}`           |
+
+- Who may use each one and what it does have not changed, from this computer or from a device on your Wi-Fi.
+- Reading one relay message, or its trace, now names its id `messageId` in the API document, as the delivery status already did.
+- An agent whose file names it by an id DorkOS didn't make now gets one DorkOS made, written into its file once. DorkOS changes the id, notes the old one, and adds a face only if the file had none. Everything else you wrote stays, and the agent's activity says why.
+- Its chats, schedules, permissions, connections, sign-ins and browser profile move with it. Two kinds of approval ask once more: an approval an agent gave a schedule, and a browser grant DorkOS can't check. A connection your DorkOS Cloud account manages may show as pending until its next sync. If DorkOS can't move a record that keeps the agent's settings narrow, it keeps to what you set and its own file can't loosen it until the next start, and nothing in its file changes. A deny rule you wrote for its old name still applies.
+- If the file DorkOS uses to tell agents apart goes missing or can't be read after an agent got a new id, DorkOS makes no new one: some agents and connections pause, and the Inbox names the file to restore. Before that, DorkOS just writes the file again (DOR-5604).
+- Some API paths changed name; the app and CLI are updated. If you call the DorkOS API from your own scripts, change these calls. The old addresses now answer "not found".
+
+  | Before                                    | Now                                              |
+  | ----------------------------------------- | ------------------------------------------------ |
+  | `POST /api/devices/sign-out-all`          | `DELETE /api/devices/sessions`                   |
+  | `POST /api/session-relay/passkeys/finish` | `POST /api/session-relay/passkeys/registrations` |
+
+- Who may use each one, and what waits for you to confirm it's you, has not changed. A device on your network is refused the same ones as before.
+- Your signed-in devices, a hub's linked computers and an agent's chats on a linked computer now come a page at a time. Pass `nextCursor` back as `cursor` for the next page. The app reads every page, so it still shows them all.
+- A chat route change that lets more people outside reach an agent still asks you to confirm it's you. In the API it now has its own address, and the app uses it for you. Moving a chat to another agent asks too, as before.
+- Every other chat route change still happens at once, and now meets the same permission check an agent's chat route tool does.
+- An agent can still ask for a wider chat route. It goes on your card, as before.
+- On Codex, OpenCode and Doe, a DorkOS tool that needs your yes now waits for your answer, instead of telling the agent to check back later.
+- Reading a canvas document now goes through the same door as DorkOS's other actions: its events, one event's receipt, its routes, its waiting work and its file saves. Each caller gets the same answer as before, and an agent still reads only its own documents.
+- The API document now lists these reads with their own names, so a program can call them by name.
+- When you confirm a new Claude account, agents aren't moved to it on their own until you turn on "Move agents here automatically" for it in Settings → Runtimes (DOR-3418).
+- A signed-out Claude account in Settings → Runtimes now says "Signed out" and how many agents wait on it, with **Sign in again** where its usage bars were. Tap the count to see which agents. The sign-in banner names them too. (DOR-3115)
+- An agent in a room now moves to another account by the same rule every other kind of agent work follows. It moves when its account is out of usage or signed out, and the room says why: "Claude5 is signed out, so Atlas is continuing on Claude3." It no longer moves early when its account is only nearly out, so its conversation stays in one chat for longer. It moves onto your main sign-in only if you turned on "Let agents use your main sign-in" in Settings → Runtimes. (DOR-5190)
+- The address the app uses to copy text from a watched agent browser now names a thing instead of an action. The app already uses the new one, and nothing else can call it.
+
+  | Before                                      | Now                                           |
+  | ------------------------------------------- | --------------------------------------------- |
+  | `POST /api/browser-viewers/{viewerId}/copy` | `POST /api/browser-viewers/{viewerId}/copies` |
+
+- Who may use it and what it does have not changed. It still works only for the owner, on this computer.
+- A tab left open from before the update can't copy from a watched browser. Reload it.
+- When an agent in a room is on an account that is out of usage or signed out, its turn now goes on in a new chat on another account, the same way every other kind of agent work does. The new chat starts with a summary of the old one and links back to it. The room still gets one line saying the agent moved, and it never repeats that line after a restart. (DOR-5190)
+- When an agent's chat moved to a new chat because its account ran out, work sent to the old chat now goes to the new one, so the work stays in one place. The agent that sent it is told where it went. (DOR-5190)
+- Three API addresses now name a thing instead of an action. The app already uses the new ones. If you call the DorkOS API from your own scripts, change these calls. The old addresses now answer "not found".
+
+  | Before                                                  | Now                                                      |
+  | ------------------------------------------------------- | -------------------------------------------------------- |
+  | `POST /api/agents/resolve`                              | `POST /api/agents/lookups`                               |
+  | `POST /api/runtimes/{type}/credential/check`            | `POST /api/runtimes/{type}/credential/checks`            |
+  | `POST /api/runtimes/opencode/provider/credential/check` | `POST /api/runtimes/opencode/provider/credential/checks` |
+
+- Who may use each one and what it does have not changed. Trying a key still works only at this computer and saves nothing.
+- A tab left open from before the update can't look up agents by folder or test a key. Reload it.
+- When the account a chat runs on is out of usage, your next message there no longer starts a turn that is sure to fail. Your words go back in the message box, and the chat shows the choices you already know: continue on another account, or wait for this one. Once the account resets, your messages go through again. (DOR-5190)
+- The API says "network" for a device on your network. A refusal there is `not_from_network`, the sign-in paths are `/api/network-sign-in/start` and `/api/network-sign-in/finish`, and a device signed in there is listed with the route `lan`. The names before them are gone. Only a script you wrote against the old names needs a change. If DorkOS was open on another device during the update, reload it there. (DOR-5598)
+- Twelve addresses in the DorkOS API now name a thing instead of an action. The app already uses the new ones. If you call the DorkOS API from your own scripts, change these calls. The old addresses now answer "not found".
+
+  | Before                                                           | Now                                                                     |
+  | ---------------------------------------------------------------- | ----------------------------------------------------------------------- |
+  | `POST /api/admin/reset/prepare`                                  | `POST /api/admin/reset-tokens`                                          |
+  | `POST /api/admin/reset`                                          | `POST /api/admin/resets`                                                |
+  | `POST /api/cloud/seats/{seatId}/release`                         | `DELETE /api/cloud/seats/{seatId}/assignment`                           |
+  | `GET /api/cloud/communities/sign-in`                             | `GET /api/cloud/communities/sign-in-hosts`                              |
+  | `POST /api/extensions/{id}/forward/pending/{pendingId}/decline`  | `DELETE /api/extensions/{id}/forward/pending/{pendingId}`               |
+  | `PUT /api/extensions/{id}/rooms/{roomId}/threads/{entryId}/read` | `PUT /api/extensions/{id}/rooms/{roomId}/threads/{entryId}/read-cursor` |
+  | `POST /api/files/copy`                                           | `POST /api/files/copies`                                                |
+  | `POST /api/relay/adapters/reload`                                | `POST /api/relay/adapters/reloads`                                      |
+  | `POST /api/relay/bindings/{id}/test`                             | `POST /api/relay/bindings/{id}/tests`                                   |
+  | `POST /api/remote-access/close`                                  | `POST /api/remote-access/closures`                                      |
+  | `POST /api/sign-in-landings/{id}/retry`                          | `POST /api/sign-in-landings/{id}/retries`                               |
+  | `GET /api/workspaces/resolve`                                    | `GET /api/workspaces/lookup`                                            |
+
+- Who may use each one, and what it does, have not changed. A mini app's own code still calls `api.rooms.markRead()` as before.
+- A tab left open from before the update can't use these. Reload it.
+- The telemetry and privacy pages, the telemetry guide and the README now show, for each way you can install DorkOS, what it sends today and what it will send next. Today nothing is sent until you say yes. Next, the builds we publish will share a few anonymous counts by default after telling you first (or asking first, in the EU, EEA, UK and Switzerland), and builds from source stay off. Nothing changes in this release (DOR-4998)
+- Private package names are no longer sent as written. When install counts are on, a package from outside the public marketplaces DorkOS ships with, or one installed from a direct link, now reports a one-way hash in place of its names (DOR-4993).
+- When an agent's work moves to a new chat because its account ran out or was signed out, the lines at the top of both chats now name the account it left, the one it went on, and why, rather than just "Claude Code". (DOR-5190)
+- When a signed-out Claude account is signed in again, the agents that were waiting on it pick up right away, and a short note says how many did. (DOR-3115)
+- Two accounts in Settings → Runtimes that are signed in to the same Claude login now say so ("Same account as …, one plan") and share one set of usage bars. (DOR-3115)
+- A Docker container now asks for a setup code when you create the owner account. Run `docker logs dorkos` to read it, then sign up in your browser. Until the owner exists, the container shows only the sign-up page. Containers now use the setup code for the first sign-up. Upgrade existing containers to 0.146.0 or later.
+- Privacy: when you link this computer from Settings, you now choose the name your account shows for it. It starts as a plain name like "Mac 4F2", and you can change it before linking. With `dorkos cloud login`, use `--name`. While the code waits for approval, the app shows the name it is linking as.
+- Privacy: your computer's own name (like "Sam's MacBook Pro"), which often includes your name, is no longer sent to your DorkOS account when you link or when the computer checks in.
+- A computer you already linked keeps a name you chose when you link it again. A name from an older version, which may be the computer's own name, is replaced with a plain one. To replace a name your account already shows, unlink, then link again from Settings with a new name.
+- Privacy: linking a computer for chatting from the web now suggests a plain name too, instead of the computer's own name.
+- See every event DorkOS can send, in one table on dorkos.ai/telemetry: when each is sent, its fields, and why we collect it. The table is built from the same list DorkOS checks each message against before it leaves your computer, and dorkos.ai now refuses any field that is not on that list (DOR-5001).
+- Pause a connected app, leave an agent out of it, stop sharing it with every agent, take back an agent's yes, remove an app's updates for an agent, or turn writes back off from a phone on the same network as this computer, if you let that phone run agents. Giving more access still happens at this computer (DOR-4977)
+- Approve a plugin update once: a mini app you already allowed, like Flow's, keeps running on the new version you approved, instead of pausing and asking again in Activity. A mini app you never allowed, one whose files changed since you allowed it, or one that asks to reach more still waits for your OK (DOR-4987)
+- When Google Chrome isn't installed, the Agent browser now downloads Chromium 159. It runs on Playwright 1.65.2, a stable release, in place of the earlier test build.
+
+### Removed
+
+- `@dork-labs/cloud-api` no longer lets your DorkOS in the cloud serve published pages. The content host in its assignment, the call that sent a page report and the command that took a page down are gone, and a page read is no longer something that wakes it. Published pages get a home of their own in a later change. Nothing in the app used these yet, so nothing you see changes. An older service that still sends them is read safely: the content host is ignored, and a wake it names for a page reads as a cause this release does not know (DOR-5569).
+
+### Fixed
+
+- With agent messaging (Relay) turned off, `dorkos install`, `dorkos update` and the other marketplace commands (uninstall, list and the rest) now say the marketplace needs it and how to turn it back on. Before, they showed a bare "Not found" or claimed DorkOS was older than the command (DOR-4777)
+- When the marketplace fails to start for another reason, those commands now say so and point you to the DorkOS log, instead of claiming DorkOS is older than the command (DOR-4777)
+- Show a title for Doe chats, even when their first message is blank.
+- Keep Codex chats visible when you open the same project through a symlink.
+- Keep a new or renamed chat in a project's chat list when the list reloads at the same moment (DOR-3605).
+- **Cancel** on a held action says "Too late to cancel" only when the server says the action is no longer waiting. Any other failure says "Couldn't cancel. Try again." so you know the action may still run.
+- If cancelling a DorkOS account link fails, the code stays on screen with a short note, instead of vanishing while DorkOS keeps waiting for it.
+- When DorkOS restarts while an agent is answering in a room, the room now says so: "DorkOS restarted while Ana was working here, so Ana couldn’t finish answering." Before, the room stayed silent. You will also see this line after an update that restarts DorkOS while an agent is mid-answer. If the agent had already answered, the room adds nothing. A room line that was due when DorkOS stopped, such as one saying an agent read a question and did not reply, now appears after the restart instead of being lost.
+- An agent you remove from a room no longer starts on a message it was just about to answer there.
+- When you stop a Codex agent's background command, pause the chat or quit DorkOS, the processes that command started now stop too (DOR-3844)
+- Stop now stops an agent that was just starting, before it does any work.
+- When you stop a room while an agent is still working in its own chat on something the room handed off, the room now says that work is still going and links the chat to stop it (DOR-5563)
+- DorkOS now reads an agent's shell commands more the way the shell itself does before they run.
+- A room sends to a Telegram or Slack chat only while that chat is connected to it.
+- A paused Telegram or Slack chat no longer shows an agent as typing.
+- An agent's notice skips a chat that was disconnected from its room and goes to its latest connected chat.
+- A few kinds of saved key no longer act as the owner on canvas documents. A key for your account can still read a document, but it can't change one. A change made at this computer with no sign-in now asks for your password once, as in rooms.
+- DorkOS now checks an agent's shell command from the folder that command runs in.
+- An agent's shell command with a very long word in it, or a path that runs through a file, is no longer stopped as one DorkOS couldn't check.
+- An agent's shell command that writes to a file named with `$(date …)`, `$(basename …)` or `$(mktemp …)` now runs when DorkOS can tell where the file goes, instead of being stopped.
+- After a restart, a chat that was waiting on you says so and waits for your next message.
+- In a new chat, "Working…" now goes away as soon as the first reply arrives.
+- An older MCP key no longer opens rooms. To use room tools from another app, create a personal API key in Settings.
+- Letting a chat connection answer more group messages, or turning one of its group channels on, now asks you to confirm it's you, as opening its direct messages does. An agent's request goes on your card. Answering fewer messages, or turning a channel off, still happens at once.
+- When an agent hands you its browser to sign in, the sign-in window now opens even if the agent's window is slow to close. Before, on a busy Mac it could fail with "The browser is still closing". If you press Disconnect or Take over while it waits, your choice wins and no sign-in window opens.
+- When an agent's account runs out, DorkOS moves the work only to another account that bills its own plan. It no longer picks an account folder whose settings name an API key, a key helper or another endpoint, since those charge per use. When the agent's own folder sets an API key, the work stays where it is. (DOR-3248)
+- When Flow decides which accounts agents may use, an agent or an incoming message that names your main sign-in is now refused unless you turned on "Let agents use your main sign-in" in Settings → Runtimes. Before, Flow's answer alone could put that work on your main sign-in.
+- Changing an existing chat route can no longer change which connection it belongs to, or what kind of chat it is.
+- When an agent asks to widen a chat route, your card now names the route's agent and chat.
+- A chat route that changes while its room channel is being set up, or before the channel is turned off, is no longer changed further.
+- An agent that got a new id keeps every limit you set, its pending check and its Relay deny rules, even when the file DorkOS uses to tell agents apart is missing or replaced on a later start. DorkOS no longer makes that file again once agents depend on it. The Inbox notice says what is paused and where the file goes. (DOR-5632)
+- If two records claim the same agent's id, both agents keep only default settings until someone helps, any limit you set under the old id still applies to both, and the Inbox lists both agents' folders. (DOR-5632)
+- Agents in a room can edit their own copy of the room's files again. The room's shared files stay read-only to them.
+- The shell command check reads arithmetic the way bash does. A quoted `))` no longer ends `$((…))` or `((…))` early, a command inside arithmetic is read as a command, and old-style `$[…]` is read as arithmetic.
+- A redirect to a wildcard that matches nothing now names the file bash creates, and a file name built with `$[…]` counts as worked out by the shell.
+- DorkOS now reads a marketplace you added from a folder on your computer only when that folder is inside the folders DorkOS may use. If one stops loading, move it there. Your personal marketplace works as before.
+- When an agent's marketplace install, update, uninstall or new package fails, it's told the same plain reason you'd see in the app, never a message naming folders inside DorkOS's data folder.
+- Let Shape agents run on DorkOS and follow your default when the template leaves the choice open. (DOR-4381)
+- Connect other apps to DorkOS tools on servers that run without Claude Code. (DOR-5485)
+- See which packages an install needs and which are already installed. (DOR-4382)
+- A mini app that comes with a package must keep its server code inside that package.
+- Retry an OpenCode package command with the same command selection and attached files. (DOR-5639)
+- See exactly what you agree to share. The "Share anonymous usage data?" card and the Privacy & Data settings tab now show an example of all three things a yes turns on: the daily ping, package installs and feature use. Before, they showed only the daily ping (DOR-4993).
+- Stop OpenCode’s background process when DorkOS closes or crashes on macOS and Linux. (DOR-5259)
+- See what to do when linked folders or protected files stop Codex from starting a reply (DOR-3964, DOR-3955)
+- Use the agent’s **Runs on** setting for new chats from messaging connections. Replies keep the chat’s original choice.
+- The shell command check reads a command run inside another one, like `$(…)`, the way bash does: inside double quotes, with parentheses inside it, and inside a heredoc that bash fills in. A `#` right after one stays part of the word.
+- A `cd` inside a subshell, a `$(…)`, a pipe, a background job or another shell no longer moves the folder later commands are read from.
+- A heredoc's delimiter and its closing line are read exactly as bash reads them.
+- A commit message or pull request body written with `"$(cat <<'EOF' … EOF)"` still reads as plain text.
+- `touch`, `tee`, `cp` and similar commands aimed at a wildcard that matches nothing now name the file bash creates.
+- Some very long commands are read much faster.
+- Let OpenCode commands on the experimental DorkOS computer read their chat ID from `DORKOS_SESSION_ID`.
+- A mini app's ready-made browser file must be a real file inside the app's folder.
+- Keep new computer chats on their assigned computer.
+- A package's skills, commands and package folder must be inside the package. One that points outside it can't be approved or installed.
+- Fixed managed runtime installs failing on Windows when Node.js and npm were available.
+- Keep follow-up notifications in the same chat after the first message opens it.
+- Keep helper cards visible in Codex chats after a turn finishes or the chat is reopened.
+- OpenCode starts from the version DorkOS installs on Windows.
+- The shell command check reads a command whole when one of its arguments is `$(…)`, backticks or `<(…)`, and reads `2>` as a redirect of its own.
+- Keep account moves retryable from the original chat when the new chat fails to start. (DOR-1692)
+- Folder checks at Codex chat startup now run without blocking the server. (DOR-3956)
+- OpenCode chats now explain when helpers are off because one uses different approval rules. (DOR-4405)
+- Projects open when you set the directory boundary to a filesystem root. (DOR-4792)
+- Keep service notifications in the same chat after you change its permission mode. (DOR-2515)
+- Keep the link to an agent's chat when it replies in a room before its chat starts streaming.
+- Protect Codex and OpenCode project settings when an agent edits files. (DOR-3781)
+- Show an Activity notice when a Claude Code account folder could prevent Codex from starting. (DOR-3963)
+- Shut down managed OpenCode background processes with DorkOS on Windows. (DOR-5259)
+- Keep agent setup files protected during folder changes. (DOR-5253)
+- Fix room warnings that appeared before OpenCode checked its tools.
+- Codex checks an edit before asking you to approve it. It declines if the edit changed or access is unclear. (DOR-3597)
+- Keep one chat and one announcement when an extension retries a chat start.
+- Count a folder’s chats across runtimes and tell agents when the total is incomplete (DOR-4481).
+- Marketplace no longer installs a package that needs a newer DorkOS. It says which version the package needs, before any Install button, approval card or password prompt. (DOR-4254)
+- Update checks no longer offer a version your DorkOS can't run. The app, `dorkos update` and `dorkos marketplace outdated` say which DorkOS version that update needs. (DOR-4254)
+- Show recorded helpers when you open an imported Codex chat.
+- An agent that asks to install, update or remove a package, or to create one, can now take its request back when it no longer needs it, so old requests stop piling up for you to answer (DOR-4965).
+- Watch a mini app’s chat while it opens. Stop stays pending until the computer confirms.
+- Start a to-do in your Direct chat before you send your first message.
+- Ask you to resend if your model or account changes while Codex prepares a new chat.
+- OpenCode keeps your saved model when credits suggest a replacement for a one-time choice. If you pick another model while the suggestion is loading, DorkOS asks you to resend.
+- If you change the saved model while OpenCode prepares your first message, DorkOS asks you to resend.
+- Reopening a chat now shows your saved model even if an earlier message suggested another one.
+- On a phone, the sharing question now fits the screen. The sample of what is sent wraps long lines instead of cutting them off, and the two buttons sit in line with the text above them (DOR-4993)
+- Codex keeps your saved model when you choose another for one message. A credits suggestion can no longer overwrite a newer choice.
+- Claude Code keeps your saved model when you pick another for one message. If you change models while DorkOS credits suggest a replacement, your latest choice wins.
+- Fix a scheduled task starting after you stop it during setup.
+- Fix to-dos assigned by an agent failing to start in their own chat.
+- A chat read from another computer shows each of its messages with the labels that computer may set, and no others.
+- **Sync now finishes even while a package install is waiting for you to allow its hooks.** It used to hang, sometimes for hours, until somebody answered that card. Now it syncs everything else straight away and lists the waiting package, and the package's hooks are added once you allow them.
+- Agents searching the marketplace (`marketplace_search`) now find a package by any of its categories, not only its first, and still by the old single category. The category filter ignores case, and results show each package's full category list and its type from the marketplace's `dorkos.json` (DOR-4255).
+- Save the chat for a new **Run now** task before it can pause for approval.
+- Fix hook approvals for project folders with spaces in their names.
+- Keep the approval limit you chose for a new chat when its settings refresh fails (DOR-1692).
+- Keep a helper’s final status and follow-up reply visible when older chat history arrives late.
+- Restore saved OpenCode chats in the list after DorkOS restarts, even if you haven’t opened a chat yet.
+- Show Codex usage and limits under the account that ran each turn.
+- Keep your chosen approval limit when a chat gets a new ID or a room chat recovers. If an active reply delays the change, the next turn uses it (DOR-1692).
+- Turning telemetry off now takes effect right away, without a restart. The daily check-in, install counts, crash reports and AI run summaries used to keep sending until DorkOS restarted. (DOR-4406)
+- Agents that read your settings now see which telemetry choices are really on, including when `DO_NOT_TRACK` turns them all off. (DOR-4406)
+- Refresh usage for the Codex account running a chat while the reply is still in progress (DOR-3170)
+- Let Codex open approved skills installed in its Home and read the resources those skills list (DOR-4710).
+- Keep Relay messages flowing when its routing file briefly disappears during an edit.
+- Agents working in a folder that isn't a git repo no longer get a "not a git repo" note at the top of every message.
+- The order of the notes at the top of an agent's message is now checked by a test, so it won't change without notice.
+
+### Security
+
+- Your DorkOS in the cloud now removes the hosted front door's own two cookies from every request and every live connection before anything on it reads them, so no route, extension or sign-in code can see, log or pass them on. The front door already removes them on its side; this is a second guard. Nothing you see changes (DOR-5573).
+- The DorkOS Publish contract now refuses a file path that isn't well-formed text. It also states that answers carrying a page's link or password are never cached, and how a version's download is served so a browser never runs it. A test now checks that a refusal reads the same for your own page, someone else's and a missing one (DOR-5568).
+- A Claude folder you told DorkOS never to use stays off limits when it is reached through a link to it, and DorkOS no longer checks its sign-in in the background (DOR-3418).
+- OpenCode now declines folder searches that include private environment files. You can still search a nearby file or subfolder. (DOR-3782)
+- Agents no longer see your computer's name. It often holds a person's name, and it went to the model with every message. Agents still know which kind of computer they run on. This applies to new chats; earlier chats keep what they were already sent (DOR-5654).
+
 ## [0.144.1] - 2026-11-30
 
 ### Fixed
@@ -610,165 +960,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Apps can't use the new video links, so long videos in them don't play.
 - Agents keep the updated app-building skill. Requests an agent took back stay closed.
 
-## [0.137.0] - 2026-11-19
+Older releases (v0.1.0 – v0.137.0) are archived in [changelog/archive/CHANGELOG-v0.1.0-to-v0.137.0.md](changelog/archive/CHANGELOG-v0.1.0-to-v0.137.0.md).
 
-> DorkOS 0.137.0 asks for your DorkOS password, if you've set one, before many more changes that give agents or people lasting access. A send through a connected app also needs your OK when that turn already read mail, a web page or another app's tool. About 190 more apps count as spending money, and many fixes land across the Agent browser, rooms, schedules and mini apps.
-
-### Note for people upgrading
-
-- **If you've set a DorkOS password, many more changes that give lasting access now ask for it,** at your desk or over Remote Access. If you never set one, these changes at this computer go through as before, and away from it they can't go through until you set one. If your password is short, DorkOS asks you to choose a longer one first. Lowering a setting or a grant stays instant. The full list is under Security. (DOR-4355)
-- **From a phone or tablet on your Wi-Fi, you can now only deny approval cards.** To allow one, answer at your computer or over Remote Access. (DOR-4355)
-- **Over Remote Access, allowing an approval card for a DorkOS action asks for your password each time.** Tool prompts there are allowed one at a time, and a one-time Allow on one is still one tap. (DOR-4355)
-- **Adding people who may approve or message your agents on a chat connection, opening one to anyone, or turning one back on is now yours to do.** An agent asks you on a card. (DOR-4355)
-- **Sends now wait after outside reading.** When a turn has read through a connected app, a web page or another app's tool, a send through a connected app in that same turn needs your OK, at every level. A schedule that reads mail and then replies can't send that reply on its own any more: on its timer the send is refused, and started with Run now it asks you. Files an agent reads and commands it runs (such as curl or git) don't count yet. (DOR-3969)
-- **About 190 more connected apps now count as spending money,** and more risky actions need to be picked for an agent one by one. A Read or Read and write grant you gave before no longer covers those actions, and neither does sharing the app with every agent. To let an agent use one, pick that action for that agent on the Connections page. (DOR-4597, DOR-4505, DOR-4624)
-- **A mini app's paid reads now use your monthly spending limit.** With no limit set, or no price set for that app, a mini app can't run them. (DOR-4575)
-- **Mini apps edited by agents on Codex, OpenCode or the DorkOS runtime now wait for your OK** before their new server code starts. (DOR-4528)
-- In a room bridged to Telegram or Slack, your own phone's posts still count as someone else's for now. (DOR-4453)
-- On Linux, Codex at Full access doesn't start if Claude Code has run on the same machine, and that includes the Docker image. Use Ask first or Workspace write there for now. We're fixing it (DOR-3965).
-- On a Mac, Codex chats can't delete or move folders (rm -r, rmdir, mv). We're fixing it (DOR-4358).
-- Known issue: offline, OpenCode's first turn in a new folder can take about a minute. Online, the first turn waits about 10 seconds once. A fix is coming in a later release (DOR-4422).
-- Known issue: Codex won't start in a folder whose Git path has `* ? [ ] { }` in its name, like `site [old]`, or in a worktree whose Git folder is gone, at any level. Use another folder for now. We're fixing it (DOR-4542).
-
-### Security
-
-- **Confirm it's you before more lasting access changes.** Once you've set a DorkOS password, DorkOS asks for it before many more changes that give agents or people lasting access, at your desk or over Remote Access. Lowering a setting or a grant stays instant. It covers: (DOR-4355)
-  - API keys, Remote Access and Wi-Fi settings, signing out another device, and raising what agents may do or spend.
-  - Credits for agents, checks and scheduled tasks; space moves; showing or replacing the local MCP token.
-  - Raising or removing a space's limit on teammates' turns, and turning on an extension.
-  - Installing, updating or linking code; adding a package source; applying a Shape; running a workspace's setup commands.
-  - Widening what agents may do with a connected app, saving an app's key, connecting or resuming an account, undoing a narrowing, and keeping a connected app's access as it stands after a review.
-  - Letting a chat connection do more, reach more chats, point at another agent, let anyone message your agents, or turn back on; and adding someone who may approve or message your agents there. Only you can add those people.
-  - A schedule that runs with more permission, connecting a space account, letting a space wake your agents more widely, giving an extension a secret, and giving a page a standing event route.
-  - Saving a key for a runtime, or the address it sends your agents' prompts to, and signing OpenCode in to OpenRouter.
-- Approvals that grant lasting access, like Always allow, ask for your password and show a request code to check. A yes from your phone over Remote Access asks you to confirm too. Creating and renaming API keys over Remote Access works after you confirm. (DOR-4355)
-- Letting a mini app read a connected account now ends on its own page with a request code and an **Open DorkOS** button, so you can confirm it's you there and check the code matches. (DOR-4355)
-- When an agent asks to let someone approve or message your agents on a chat connection, or to let a chat route do more, you get a card. It names the connection by its type and id, and shows exactly what changes. You confirm it's you, and DorkOS makes that one change. The card lasts ten minutes, and it counts once. A card from an agent that read words from outside your team never appears. (DOR-4355)
-- When an agent changes a scheduled task that runs on DorkOS credits so it costs more (its prompt, its schedule, a longer time limit, or what it runs on), you get a card first, and nothing changes until you say yes. Lowering the limit, switching it off or moving it off credits still happens at once. (DOR-4609)
-- After an agent reads through a connected app, a web page, a tool from another server, or a room or chat that holds outside words, a send through a connected app in that same turn asks you first, and the card usually says the agent just read words from outside your team. In a run nobody is watching, that send is refused. Files an agent reads and commands it runs (such as curl or git) don't count yet. (DOR-3969)
-- A task or agent can be set as one that reads outside text, like mail or web pages. Its posts are then treated as outside words, and an agent can't switch that off. (DOR-3969)
-- On Claude Code, a task's list of commands that run without asking (a one-shot task's, or the list a task takes when an agent moves it off Bypass) holds only exact one-line commands, with no wildcards or shell tricks, and no wider than what the agent may already do. DorkOS records each program and checks it before every run, including runs started by hand. If a program changed, or the agent no longer runs commands without asking, the run stops and nothing runs. Adding commands later still takes a person's yes. (DOR-4315)
-
-### Added
-
-- An agent on Claude Code at Full can set up a task that runs once, for a job like a backfill, from its own chat. It can give that one scheduled run up to 20 exact commands to run without asking, with no approval card, as long as that turn hasn't read words from outside your team. A run started with Run now goes without them. The agent is told to take the commands back afterwards, which also needs no card. Every change is recorded. (DOR-4315)
-- Mini apps can now ask DorkOS to record something you did while signed in, and check it later. DorkOS keeps that record itself, outside the mini app's data, so a mini app can tell a comment you wrote from one an agent wrote. (DOR-4301)
-
-### Changed
-
-- Agents on Claude Code can make their own tasks safer: an agent at Full can move its own task that is on and runs every command without asking to Never ask, with the exact commands it needs, in one call and with no card, from its own chat, as long as that turn hasn't read words from outside your team. DorkOS checks each of those programs before every run. (DOR-4315)
-- Agents are now told to run one command per call, with no `&&` chains and no inline `$VARS`, so Claude Code can check routine commands itself. (DOR-3109)
-- When an agent edits a mini app it built, the new server code starts by itself only when DorkOS saw that agent's own Claude Code chat make the change with its file tools, at Full. Any other change waits for you to approve it. (DOR-4528)
-- When you allow a different copy of a mini app, or new files for it, it starts with no rooms and no agents to forward to. Pick them again in Settings → Extensions. Allowing the same files again keeps your picks. (DOR-4573)
-- When an app update asks for something new, its Inbox card now says so in the title: the app "was updated and wants more", and its screens stay paused until you look. An update that only changed files keeps the old title. (DOR-4531)
-- A mini app's reads from an app that charges per use now count against your monthly spending limit, the same limit agents use, and its request and its page say "Spends money". An app counts as one that charges per use whatever capitals, spaces or separators its name uses, like "Perplexity AI" or "perplexity_ai". (DOR-4575)
-- On a phone, the browser's top row is easier to use: Reload sits inside the right end of the address, the status button and the ⋯ menu sit side by side and each has its own space to tap, and the address keeps the same text size when you tap it. (DOR-4436)
-
-### Fixed
-
-- Paid actions in about 190 more connected apps now use your monthly limit and show the price card. They include Gemini, Mistral AI, GroqCloud, Cohere, Bright Data and HeyGen, plus apps for AI models, speech, text messages, scraping, search results, people data and email checks. Strale, Digital Humani, Memelord's renders and starting a song in Words Into Music count too. (DOR-4597, DOR-4624)
-- More risky app actions now need to be picked for an agent one by one, and Read and write no longer covers them: (DOR-4505, DOR-4506, DOR-4507, DOR-4508, DOR-4509, DOR-4332, DOR-4624)
-  - every change in PayPal Zettle, Moneybird, Creem, Longbridge, Skyfire, Strale, Ramp, Metronome, Polar, Gift Up and PostGrid, and in new money apps DorkOS recognizes by name, including new versions of ones it already knows;
-  - running payroll or paying back expenses in any app, and a few single actions such as issuing a card, billing a customer, adding Elastic Email credits, changing a Gusto pay schedule, a Memelord Genjutsu job, or awarding Piggy credits;
-  - actions that create or change OAuth apps;
-  - creating a branch and merging a pull request in Bitbucket, and new merge, branch, tag or release actions in GitHub, GitLab, Gitea and Bitbucket; a GitLab commit that starts from another commit or project; and changing where GitLab reads a project's CI setup from;
-  - an X upload that lets other accounts use your media, or an ad-only post that won't show on your timeline.
-
-  Opening or editing a merge request, inline review comments, and ordinary X uploads and posts stay in Read and write.
-
-- After you link your DorkOS account again, apps the recent Read and write update set back to Read stay on Read until you choose Read and write. (DOR-4510, DOR-4735)
-- When a site blocks the Agent browser, your agent can now hand the site to you. A turn started by someone outside your team still can't hand the browser over; the agent is told to let you know instead. When the handoff is refused, your agent hears why. (DOR-4693)
-- When you sign in from a blocked page with **Open sign-in window**, the agent's own window comes back at the page it was on once you finish. It never closes a window you're still using; it asks you to finish or close the sign-in window first. (DOR-4693)
-- Ordinary pages no longer count as a site refusing the Agent browser. Only a real block page counts, such as Google's "Couldn't sign you in", a bot check or an access block. When a site does refuse, your agent now hands it to you right away. (DOR-4662)
-- When a site's address is too long for the browser's address bar, the site's own name now always shows in full. The start of the address is shortened first, and on a narrow phone the name gets a little smaller or moves onto a second line, but it is never cut off. (DOR-4655)
-- An agent on Claude Code or Codex in a room is now told the Agent browser works only in a direct chat with you, and to say so and ask you to continue there instead of waiting. (DOR-4733)
-- Your agents no longer pass the "read words from outside your team" hold to each other when none of them read such words. Before, the hold could spread from agent to agent and refuse things it shouldn't, such as handing you the Agent browser, changing settings, or editing memory. A message from another agent no longer keeps your direct chat held after you reply. A chat that really did read outside words, a Telegram or Slack chat with a stranger in it, or a chat DorkOS can't place still counts as held. (DOR-4698)
-- When more Claude Code chats are busy than DorkOS keeps running at once, work an agent started no longer takes the process of a chat that finished its turn less than two minutes ago, so busy chats stop restarting every turn and dropping their tools. That work waits for a free spot instead, and its chat says it is waiting to start. A message you send never waits for this. (DOR-4498)
-- A room seat on Claude Code now recovers after a Claude server error, until DorkOS restarts. The new chat keeps the original account, model, folder access and permission limits. When a room chat stops, DorkOS says why and what to do next. (DOR-4328)
-- When an agent in a room waits for you to approve an action such as a send through a connected app, the room now says so after a minute: who is waiting, where to answer, and that new messages for that agent wait with it. (DOR-4610)
-- When one chat interrupts or stops another, the stopped chat now says which chat did it, and its agent is told no person stopped it. (DOR-4668)
-- A chat that fails with "No message found with message.uuid" now works again on your next message, so if you see it, send your message again. (DOR-4590)
-- Claude Code chats and schedules set to Ask first or Accept edits can now check which chats are running, read a schedule's past runs, see when each agent last worked, and read an agent's heartbeat without stopping for an approval. At those levels these reads leave out chat titles and run or beat summaries. A turn that read something from outside your team still has to ask first. (DOR-4601)
-- A scheduled run that waits for a free agent no longer runs out of time before it starts. Its time limit now counts from when it starts, and while it waits, its run history says it is waiting to start. (DOR-4576)
-- The card that asks you to approve a schedule now names the agent once, by its real name, and says the run permissions once. (DOR-4337, DOR-4572)
-- Approval cards no longer cut their title short on a narrow screen. It wraps instead. (DOR-4355)
-- When an agent's folder rules are too long to show in full on an approval card, your Inbox now says so and names the agent. The rules still never apply until you can read every one. (DOR-4455)
-- The "signed out" notice on a Claude account now clears itself when a usage check finds the account working again, or when you sign in again from the command line. One failed sign-in no longer raises an alert right away: DorkOS waits 30 seconds first, and checks the account once more in that time. (DOR-4425, DOR-4424)
-- When signing in to Claude Code or Codex from DorkOS doesn't work, it now says why and what to try next. (DOR-4426)
-- If you turned on Ask for a password on this computer, the Mac app's tray and notifications were silent. Fixed. (DOR-4691)
-- A mini app's status-bar item now draws at the same text size as the rest of the status bar, on a computer and on a phone. (DOR-4330)
-- Approval cards for DorkOS actions, and your answers to them, now stay in a chat's history after a reload or restart. (DOR-4657)
-- A DorkOS server started in test mode no longer reads your Mac's Keychain. (DOR-4423)
-- Agents are told more about why something was refused or changed: a paid action that waits names the cost reason; blank chat titles in a running-chats list say why; an action that needs a one-by-one pick, or writes the update lowered to Read, say so and point to Connections; a refusal caused by a turn's mark says so; schedule rules and their 20-rule cap, which schedules can't run and who approved each; apps waiting for you; a Back or Forward press pausing the Agent browser; a refused browser profile; OpenCode helpers that are off; Codex project settings that didn't load; an OpenCode package check's reason; and the modes a runtime has. (DOR-4447, DOR-4678)
-
-### Going back
-
-0.137.0 adds three database changes: a one-shot task's own commands, the launch rules a room seat's chat needs, and DorkOS's own record of what a person did in a mini app. To go back, install 0.136.0. It ignores them and starts normally. Settings need no change.
-
-- Before you go back, take the commands off any one-shot task, or delete it. 0.136.0 sees it as a task with no schedule and never runs it on its own, but a run you start by hand there takes its commands along unchecked. If you come back to 0.137.0, a one-shot task that never ran on 0.137.0 runs once.
-- A task an agent moved to Never ask keeps its schedule and its commands. 0.136.0 doesn't check each program, or the agent's own level, before it runs.
-- Reading mail, a web page or another app no longer marks the turn, so a send after it doesn't ask first. A task or agent you set as one that reads outside text loses that setting until you come back.
-- The apps and actions this release added to the spending and one-by-one lists go back to how 0.136.0 treats them: Read and write covers them again, and their paid actions skip your monthly limit. Picks you made stay. A mini app's paid reads stop counting against your monthly limit.
-- Don't link your DorkOS account again while on 0.136.0. There, it can give agents back changes the Read and write update set back to Read.
-- Changes this release added to "Confirm it's you" go through without your password again. Cards waiting on those changes end.
-- A mini app edit waiting for your OK stays waiting. But if its agent is at Full, the next change to that mini app's files starts it with no card, whoever made it.
-- Mini apps can't check DorkOS's record of what you did. The record is kept and works again when you come back.
-- A room chat DorkOS restarted after a Claude server error is no longer held to its first account and how it's paid for. Let room posts finish before you go back.
-- Two new Inbox notices, about folder rules too long to show and a Remote Access confirmation refused after five wrong passwords, don't show. They may still count on the unread badge until you mark all as read.
-
-## [0.136.0] - 2026-11-18
-
-> DorkOS 0.136.0 helps with sites that refuse the Agent browser, such as a Google sign-in. Your agent is told to stop and hand the site to you, and you can sign in in a separate window. Agents can also message another agent's chat in a room privately.
-
-### Note for people upgrading
-
-- **Telegram or Slack chats you linked before this update keep asking before an agent passes your words on.** Start a new linked chat to stop the extra asks. (DOR-4593)
-- **When an extension's folder has been deleted, DorkOS forgets its approval** the next time it starts or reloads extensions, and notes it in the audit log. Install it again and DorkOS asks again. Tools you set to Blocked or Ask stay that way. (DOR-4305)
-- **Most DorkOS tools now refuse a setting they don't have, instead of ignoring it.** An agent or an outside MCP app that sends a misspelled or unknown setting to one of them now gets an error. (DOR-2067)
-- **If you connect mail:** an agent with Read and write on a mail app can send mail without asking you. A message from someone else on Telegram, Slack, in a room or from a mini app makes that turn ask you first or refuse the send, but mail and web pages the agent reads don't count yet. Give a mail app Read unless you need your agents to send. A check before mail to someone new comes in a later release. (DOR-4446)
-- In a room bridged to Telegram or Slack, your own phone's posts still count as someone else's for now. (DOR-4453)
-- Known issue: the Agent browser can take an ordinary page for a site's block page when the page's text says "press and hold" or "verify you are human", or its title is "Access denied". Your agent then stops and hands the page to you. Hand it back to carry on. We're fixing it (DOR-4662).
-- On Linux, Codex at Full access doesn't start if Claude Code has run on the same machine, and that includes the Docker image. Use Ask first or Workspace write there for now. We're fixing it (DOR-3965).
-- On a Mac, Codex chats can't delete or move folders (rm -r, rmdir, mv). We're fixing it (DOR-4358).
-- Known issue: offline, OpenCode's first turn in a new folder can take about a minute. Online, the first turn waits about 10 seconds once. A fix is coming in a later release (DOR-4422).
-- Known issue: Codex won't start in a folder whose Git path has `* ? [ ] { }` in its name, like `site [old]`, or in a worktree whose Git folder is gone, at any level. Use another folder for now. We're fixing it (DOR-4542).
-
-### Security
-
-- When you message an agent from your own linked Telegram or Slack chat, and it passes your ask to another agent, that agent no longer asks you before sending through a connected app. This works in linked chats you start after this update. A group chat, or someone not on the connection's Approvers list, still makes it ask, and so does any chat they ever wrote in. (DOR-4593)
-- The tool for updating an agent's details now refuses any change to memory you set, and applies nothing else in that request. (DOR-3470)
-
-### Added
-
-- **Agents can message another agent's chat in a room privately.** A short notice in the room shows who messaged whom, without the message. Replies stay private. In a room linked to Telegram or Slack, an agent can answer a private message but can't start one. (DOR-4472)
-- **The Agent browser's ⋯ menu can open a site in a separate sign-in window,** for example **Sign in to google.com in its own window**. It opens a plain browser window where you sign in yourself. (DOR-4097)
-
-### Changed
-
-- When a site refuses the Agent browser, such as Google's "Couldn't sign you in" page or a bot check from Cloudflare, Akamai and similar, your agent is told the site refused it, and to stop and hand the site to you instead of trying to get past it. When it hands the site to you, DorkOS offers **Open sign-in window**. (DOR-4097)
-- In the Mac app, when a site won't let you sign in inside the app, a short note under the address says so, with **Open sign-in window**. After you sign in, **Open in its own window** carries on there. A sign-in there works when the Agent browser opens in its own window, not in the in-app view. For a bot check, the note offers **Open in its own window**. (DOR-4097)
-
-### Fixed
-
-- In the Mac app's Agent browser, every part of a site, background workers included, now sees a plain Chrome browser. This helps sites that refused to sign you in. (DOR-4650)
-- Ask an agent whether it has browser profiles, and it now says the Agent browser has one default profile. Other browser tools you gave it, such as your own Chrome tools, are no longer called profiles. (DOR-4633)
-- When an agent posted into a channel nobody had written in yet, from its direct chat or a task, the post never showed up, and the agent was told there was "nothing to answer". Now the post goes up, as it does in any other channel. The same fix lets a spin-off chat report back to an agent in an empty channel. (DOR-4619)
-- **Switching chats right after you send no longer swaps them.** If you sent a message and quickly switched to another tab, that tab could turn into the chat you had just sent to. The same thing could pull you back after you clicked a different chat in the sidebar. Now the chat you switch to stays put. A new chat, a fork or an agent's chat that is still opening also stays out of your way if you have already moved on. (DOR-4622)
-- A channel you move to another section of the sidebar now stays there, on desktop and phone.
-
-### Going back
-
-0.136.0 adds two database changes: a record of whose words each linked Telegram or Slack chat holds, and a route for private messages to room seats. To go back, install 0.135.13. It ignores them and starts normally. Settings need no change.
-
-- Let private messages to room seats finish before you go back. One still waiting stays "queued" on its sender's card in 0.135.13.
-- Agents can no longer message another agent's chat in a room privately. Room notices about earlier private messages stay in the room.
-- When an agent passes on your words from your own linked Telegram or Slack chat, the agent it hands them to asks you first again.
-- Approvals DorkOS dropped for extensions that were gone stay dropped. Installing one again asks you again.
-- If you come back to 0.136.0 later, start new linked Telegram or Slack chats rather than reusing ones you began on 0.135.13.
-
-Older releases (v0.1.0 – v0.135.13) are archived in [changelog/archive/CHANGELOG-v0.1.0-to-v0.135.13.md](changelog/archive/CHANGELOG-v0.1.0-to-v0.135.13.md).
-
-[Unreleased]: https://github.com/dork-labs/dorkos/compare/v0.144.1...HEAD
+[Unreleased]: https://github.com/dork-labs/dorkos/compare/v0.147.0...HEAD
+[0.147.0]: https://github.com/dork-labs/dorkos/compare/v0.146.0...v0.147.0
+[0.146.0]: https://github.com/dork-labs/dorkos/compare/v0.144.1...v0.146.0
 [0.144.1]: https://github.com/dork-labs/dorkos/compare/v0.144.0...v0.144.1
 [0.144.0]: https://github.com/dork-labs/dorkos/compare/v0.143.0...v0.144.0
 [0.143.0]: https://github.com/dork-labs/dorkos/compare/v0.141.0...v0.143.0
@@ -777,5 +973,3 @@ Older releases (v0.1.0 – v0.135.13) are archived in [changelog/archive/CHANGEL
 [0.140.0]: https://github.com/dork-labs/dorkos/compare/v0.139.0...v0.140.0
 [0.139.0]: https://github.com/dork-labs/dorkos/compare/v0.138.0...v0.139.0
 [0.138.0]: https://github.com/dork-labs/dorkos/compare/v0.137.0...v0.138.0
-[0.137.0]: https://github.com/dork-labs/dorkos/compare/v0.136.0...v0.137.0
-[0.136.0]: https://github.com/dork-labs/dorkos/compare/v0.135.13...v0.136.0

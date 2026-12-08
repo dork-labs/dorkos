@@ -230,14 +230,6 @@
       "linearIssue": "DOR-2965"
     },
     {
-      "id": "261015-042934",
-      "slug": "everything-is-a-space",
-      "title": "Everything is a space: hubs, space servers and agent computers",
-      "created": "2026-10-15",
-      "status": "specified",
-      "linearIssue": "DOR-2932"
-    },
-    {
       "id": "261014-190000",
       "slug": "local-playwright-browser",
       "title": "Local Playwright browser in two modes",
@@ -258,14 +250,14 @@
       "slug": "server-merge",
       "title": "One DorkOS server: merge the local server and the space server",
       "created": "2026-10-12",
-      "status": "specified"
+      "status": "superseded"
     },
     {
       "id": "261012-205009",
       "slug": "agent-computer-mvp",
       "title": "Persistent local agent computer experiment",
       "created": "2026-10-12",
-      "status": "specified",
+      "status": "superseded",
       "linearIssue": "DOR-2748"
     },
     {

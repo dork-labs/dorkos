@@ -17,6 +17,9 @@ import type { StreamEvent } from '@dorkos/shared/types';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { createAdapter } from '../adapter-factory.js';
 import { installRelayPort, uninstallRelayPort, type RelayPort } from './relay-port-harness.js';
+import { useRealComputerReads } from '../../runs/__tests__/computer-reads.fixture.js';
+
+useRealComputerReads();
 
 const AGENT_ID = '01JRZ7AGENTDR1627000000000';
 const MESH_SUBJECT = `relay.agent.ana.${AGENT_ID}`;

@@ -14,7 +14,7 @@ import { readAsarDirectory } from './asar-directory';
 import { samePathTree } from './same-path-tree';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { LOGIN_SHELL_PATH_MARKER } from '../src/shared/login-shell-path';
+import { LOGIN_SHELL_PROBE_SCRIPT } from '../src/shared/login-shell-path';
 import { TRAY_IMAGE_FILES } from '../src/shared/tray-images';
 import { assertTunnelBinaryUnpacked, TUNNEL_BINARY } from './smoke-tunnel-binary';
 import {
@@ -458,8 +458,8 @@ interface FakeLoginShell {
  * reads what it prints, not that a real zsh parses the flags. What it does NOT
  * fake is the answer's shape — it exports a PATH and then runs the real `env`,
  * so the app parses a genuine environment dump exactly as it would from a real
- * shell (see `PROBE_SCRIPT` in `src/main/shell-path.ts` for why the probe asks
- * that way).
+ * shell (see `LOGIN_SHELL_PROBE_SCRIPT` in `src/shared/login-shell-path.ts` for
+ * why the probe asks that way).
  *
  * @param dir - A throwaway directory to build the fixture in.
  */
@@ -477,7 +477,7 @@ function createFakeLoginShell(dir: string): FakeLoginShell {
     `#!/bin/sh\n` +
       `PATH="${binDir}:${LAUNCHD_PATH}"\n` +
       `export PATH\n` +
-      `printf %s '${LOGIN_SHELL_PATH_MARKER}'; env; printf %s '${LOGIN_SHELL_PATH_MARKER}'\n`,
+      `${LOGIN_SHELL_PROBE_SCRIPT}\n`,
     'utf-8'
   );
   chmodSync(shell, 0o755);

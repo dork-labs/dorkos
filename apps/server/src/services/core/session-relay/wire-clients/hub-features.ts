@@ -43,6 +43,8 @@
  * An agent's facts (`agents.sync`, step W11) go to the computer's copies
  * (`agent-sync/agent-sync-server.ts`): a remove once `agents.sync` is agreed, a put only
  * with `agents.sync.facts` agreed too. A put without facts is never served.
+ * Each one is handed over with whether `agents.sync.launch` was agreed, so a
+ * put's answer carries the launch facts only then (W11 PR2).
  *
  * @module services/core/session-relay/wire-clients/hub-features
  */
@@ -74,6 +76,7 @@ import type { ComputerRole } from '@dorkos/shared/wire/link';
 import { COMPUTER_STATUS_REFUSED, type ComputerStatusCall } from '@dorkos/shared/wire/status';
 import { HomeToAgentComputerFrameSchema, READ_FEATURES, isReadOp } from '@dorkos/shared/wire/reads';
 import {
+  AGENTS_SYNC_LAUNCH_FEATURE,
   AgentsSyncRequestFrameSchema,
   isAgentsSyncRemove,
   type AgentsSyncRequestFrame,
@@ -173,8 +176,11 @@ export type HubFrameRead =
   | { kind: 'reply'; frame: RelayComputerFrame }
   /** A read, or a raw stream, for the computer's read server. */
   | { kind: 'read'; frame: AgentComputerReadFrame }
-  /** An agent's facts, or their removal, for the computer's copies (W11). */
-  | { kind: 'agents'; frame: AgentsSyncRequestFrame }
+  /**
+   * An agent's facts, or their removal, for the computer's copies (W11), and
+   * whether a put's answer carries the launch facts.
+   */
+  | { kind: 'agents'; frame: AgentsSyncRequestFrame; launch: boolean }
   /** Taken care of here. */
   | { kind: 'handled' }
   /** Close the connection. */
@@ -420,7 +426,8 @@ export class HubFeatureLink {
     if (!isAgentsSyncRemove(sync.data.request) && !this.agreedSet.includes('agents.sync.facts')) {
       return this.replyError(frame.id, wireFeatureRefusal('agents.sync.facts'));
     }
-    return { kind: 'agents', frame: sync.data };
+    const launch = this.agreedSet.includes(AGENTS_SYNC_LAUNCH_FEATURE);
+    return { kind: 'agents', frame: sync.data, launch };
   }
 
   private replyError(id: string, error: RelayError): HubFrameRead {

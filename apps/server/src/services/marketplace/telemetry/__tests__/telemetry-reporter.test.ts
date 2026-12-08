@@ -2,10 +2,11 @@
  * Tests for the dorkos.ai marketplace telemetry reporter.
  *
  * Mocks `node:fs/promises` (so install-id reads/writes never touch disk) and
- * `global.fetch` (so we can assert the wire-format payload). Each test starts
- * from a clean reporter slot via `_resetTelemetryReporter()`.
+ * hands the reporter the real telemetry dispatcher over a fake `fetch` (so we
+ * can assert the wire-format payload). Each test starts from a clean reporter
+ * slot via `_resetTelemetryReporter()`.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { mockReadFile, mockWriteFile, mockMkdir } = vi.hoisted(() => ({
   mockReadFile: vi.fn(),
@@ -33,6 +34,8 @@ import {
   type InstallEvent,
 } from '../telemetry-hook.js';
 import { buildPayload, registerDorkosCommunityTelemetry } from '../telemetry-reporter.js';
+import { createTelemetryDispatch } from '../../../telemetry/sink/telemetry-dispatch.js';
+import type { DeliverTelemetry } from '../../../telemetry/sink/telemetry-kinds.js';
 
 const DORK_HOME = '/tmp/test-dork-home';
 const TELEMETRY_ENDPOINT = 'https://dorkos.ai/api/telemetry/install';
@@ -56,7 +59,7 @@ const sampleFailureEvent: InstallEvent = {
 
 describe('telemetry-reporter', () => {
   let fetchMock: ReturnType<typeof vi.fn>;
-  let originalFetch: typeof globalThis.fetch | undefined;
+  let deliver: DeliverTelemetry;
 
   beforeEach(() => {
     _resetTelemetryReporter();
@@ -67,14 +70,11 @@ describe('telemetry-reporter', () => {
     mockWriteFile.mockResolvedValue(undefined);
 
     fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
-    originalFetch = globalThis.fetch;
-    globalThis.fetch = fetchMock as unknown as typeof globalThis.fetch;
-  });
-
-  afterEach(() => {
-    if (originalFetch) {
-      globalThis.fetch = originalFetch;
-    }
+    deliver = createTelemetryDispatch({
+      readEnv: () => ({}),
+      readConsent: () => true,
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
   });
 
   describe('registerDorkosCommunityTelemetry', () => {
@@ -85,6 +85,7 @@ describe('telemetry-reporter', () => {
         dorkHome: DORK_HOME,
         dorkosVersion: DORKOS_VERSION,
         debug: false,
+        deliver,
       });
 
       await reportInstallEvent(sampleEvent);
@@ -103,6 +104,7 @@ describe('telemetry-reporter', () => {
         dorkHome: DORK_HOME,
         dorkosVersion: DORKOS_VERSION,
         debug: false,
+        deliver,
       });
       await reportInstallEvent(sampleEvent);
 
@@ -141,6 +143,7 @@ describe('telemetry-reporter', () => {
         dorkHome: DORK_HOME,
         dorkosVersion: DORKOS_VERSION,
         debug: false,
+        deliver,
       });
       await reportInstallEvent(event);
 
@@ -160,6 +163,7 @@ describe('telemetry-reporter', () => {
         dorkHome: DORK_HOME,
         dorkosVersion: DORKOS_VERSION,
         debug: false,
+        deliver,
       });
       await reportInstallEvent({ ...sampleFailureEvent, errorCode: 'E'.repeat(80) });
 
@@ -177,6 +181,7 @@ describe('telemetry-reporter', () => {
         dorkHome: DORK_HOME,
         dorkosVersion: DORKOS_VERSION,
         debug: true,
+        deliver,
       });
       await reportInstallEvent({
         ...sampleFailureEvent,
@@ -255,6 +260,7 @@ describe('telemetry-reporter', () => {
         dorkHome: DORK_HOME,
         dorkosVersion: DORKOS_VERSION,
         debug: false,
+        deliver,
       });
       await reportInstallEvent(privateEvent);
 

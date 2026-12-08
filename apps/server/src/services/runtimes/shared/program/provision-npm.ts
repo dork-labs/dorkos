@@ -84,6 +84,26 @@ export function readInstalledPackageVersion(manifestPath: string): string | null
   }
 }
 
+/** How to run npm on this host: the program, and any arguments before npm's own. */
+export interface NpmCommand {
+  command: string;
+  leadingArgs: string[];
+}
+
+/**
+ * Resolve how to run npm for one runtime's installs. `npm` on POSIX hosts. On
+ * Windows, Node cannot spawn npm.cmd directly, so this is npm's JavaScript entry
+ * run by its own Node, or `null` when no complete Node and npm is found.
+ *
+ * @param runtime - Runtime whose `provision` environment is searched.
+ */
+export async function resolveNpmCommand(runtime: EnvironmentRuntime): Promise<NpmCommand | null> {
+  if (process.platform !== 'win32') return { command: 'npm', leadingArgs: [] };
+  const hostNode = process.versions.electron ? null : process.execPath;
+  const installation = await resolveWindowsNpm(hostNode, childEnvironment(runtime, 'provision'));
+  return installation ? { command: installation.node, leadingArgs: [installation.cli] } : null;
+}
+
 /** Best-effort removal of the (possibly partial) provisioning tree; never throws. */
 async function cleanupProvisionDir(target: NpmProvisionTarget, dir: string): Promise<void> {
   try {
@@ -139,23 +159,23 @@ async function runNpmInstall(
   const spec = target.spec();
   onProgress?.({ stage: 'starting', message: `Installing ${spec}…` });
 
-  const args = ['install', '--prefix', dir, '--no-audit', '--no-fund', '--loglevel=error', spec];
-  let command = 'npm';
-  if (process.platform === 'win32') {
-    // Node cannot spawn npm.cmd directly. Use npm's JavaScript entry with its own Node.
-    const hostNode = process.versions.electron ? null : process.execPath;
-    const installation = await resolveWindowsNpm(
-      hostNode,
-      childEnvironment(target.runtime, 'provision')
-    );
-    if (!installation) {
-      const error = 'Install Node.js with npm, then try again.';
-      onProgress?.({ stage: 'error', message: error });
-      return { ok: false, error };
-    }
-    command = installation.node;
-    args.unshift(installation.cli);
+  const npm = await resolveNpmCommand(target.runtime);
+  if (!npm) {
+    const error = 'Install Node.js with npm, then try again.';
+    onProgress?.({ stage: 'error', message: error });
+    return { ok: false, error };
   }
+  const { command } = npm;
+  const args = [
+    ...npm.leadingArgs,
+    'install',
+    '--prefix',
+    dir,
+    '--no-audit',
+    '--no-fund',
+    '--loglevel=error',
+    spec,
+  ];
 
   let detail: string;
   try {

@@ -71,6 +71,33 @@ export const TELEMETRY_CHANNELS = [
 export type TelemetryChannel = (typeof TELEMETRY_CHANNELS)[number];
 
 /**
+ * The channel of the one event no setting turns on: the test an owner sends
+ * to a destination they added, by pressing Test (DOR-5000). It is not a
+ * config key, so no consent reader answers yes to it, and nothing but that
+ * button sends it.
+ */
+export const TELEMETRY_OWNER_TEST_CHANNEL = 'owner-test';
+
+/** The channel a registry entry names: a consent switch, or the owner's own test. */
+export type TelemetryEntryChannel = TelemetryChannel | typeof TELEMETRY_OWNER_TEST_CHANNEL;
+
+/** The name of the event an owner's Test button sends to one destination (DOR-5000). */
+export const TELEMETRY_DESTINATION_TEST_EVENT = 'telemetry_destination_test';
+
+/**
+ * The test event: the envelope and no properties at all, so it says only that
+ * a destination works.
+ */
+export const TelemetryDestinationTestEventSchema = z.strictObject({
+  event: z.literal(TELEMETRY_DESTINATION_TEST_EVENT),
+  properties: z.strictObject({}),
+  ...TELEMETRY_ENVELOPE_FIELDS,
+});
+
+/** A checked test event. */
+export type TelemetryDestinationTestEvent = z.infer<typeof TelemetryDestinationTestEventSchema>;
+
+/**
  * The envelope every event sent to `/api/telemetry/events` carries around its
  * `event` and `properties`: the anonymous per-install id, the time it happened
  * and the DorkOS version. The heartbeat and install payloads predate it and
@@ -89,15 +116,19 @@ export interface TelemetryWirePayloads {
   instance_active: Extract<TelemetryEvent, { event: 'instance_active' }>;
   $exception: ExceptionEvent;
   $ai_generation: AiGenerationEvent;
+  telemetry_destination_test: TelemetryDestinationTestEvent;
 }
 
 /** The name of a registered event. */
 export type TelemetryRegistryName = keyof TelemetryWirePayloads;
 
 /** The registered events sent to `/api/telemetry/events`: those with an `event` field. */
-export type TelemetryIngestEventName = {
-  [N in TelemetryRegistryName]: TelemetryWirePayloads[N] extends { event: string } ? N : never;
-}[TelemetryRegistryName];
+export type TelemetryIngestEventName = Exclude<
+  {
+    [N in TelemetryRegistryName]: TelemetryWirePayloads[N] extends { event: string } ? N : never;
+  }[TelemetryRegistryName],
+  typeof TELEMETRY_DESTINATION_TEST_EVENT
+>;
 
 /**
  * A Zod object schema. It must be strict at every level: the type cannot tell a
@@ -119,8 +150,8 @@ export interface TelemetryRegistryEntry {
   owner: string;
   /** How identifying the event may be. */
   tier: TelemetryTier;
-  /** The consent channel that gates it. */
-  channel: TelemetryChannel;
+  /** The consent channel that gates it, or the owner's own test. */
+  channel: TelemetryEntryChannel;
   /** When it is sent, in plain words (shown on /telemetry). */
   when: string;
   /** Why it is collected, in one plain line (shown on /telemetry). */
@@ -208,6 +239,15 @@ export const TELEMETRY_REGISTRY: readonly TelemetryRegistryEntry[] = [
     when: 'When an agent finishes a turn.',
     why: 'Shows the model, tokens, time and cost of agent work, with nothing anyone said.',
   },
+  {
+    name: TELEMETRY_DESTINATION_TEST_EVENT,
+    schema: TelemetryDestinationTestEventSchema,
+    owner: 'analytics',
+    tier: 'anonymous-ok',
+    channel: TELEMETRY_OWNER_TEST_CHANNEL,
+    when: 'Only when you press Test on a place you added, and only to that place.',
+    why: 'Shows the place you added receives data. It never comes to us.',
+  },
 ];
 
 /** Look up an entry by name; `undefined` for a name the registry does not list. */
@@ -217,14 +257,20 @@ export function findTelemetryEntry(name: string): TelemetryRegistryEntry | undef
 
 /**
  * Whether a value names a registered event sent to `/api/telemetry/events`,
- * which the ingest validates with that entry's schema.
+ * which the ingest validates with that entry's schema. The owner's test event
+ * is not one: only its Test button sends it, to that one destination, so the
+ * ingest and the dispatcher both drop it.
  *
  * @param name - Usually a payload's `event` field, not yet trusted.
  */
 export function isTelemetryIngestEventName(name: unknown): name is TelemetryIngestEventName {
   if (typeof name !== 'string') return false;
   const entry = findTelemetryEntry(name);
-  return entry !== undefined && 'event' in entry.schema.shape;
+  return (
+    entry !== undefined &&
+    'event' in entry.schema.shape &&
+    entry.channel !== TELEMETRY_OWNER_TEST_CHANNEL
+  );
 }
 
 /**

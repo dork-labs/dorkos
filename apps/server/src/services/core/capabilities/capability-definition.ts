@@ -316,6 +316,18 @@ export interface CapabilityDefinition<
    */
   approvalSubject?: ApprovalSubjectDeclaration;
   /**
+   * Name the subject from the state the call would change, in place of the
+   * registry lookup {@link approvalSubject} declares (DOR-5626): for a target a
+   * call may name by its folder, only the file the write changes can say which
+   * agent it is. Its kind is {@link approvalSubject}'s. `undefined`, or a throw,
+   * leaves the card without a name, exactly as an unresolved id does. Core
+   * capabilities only.
+   */
+  describeApprovalSubject?: (
+    deps: CapabilityDeps,
+    input: z.infer<In>
+  ) => Promise<{ label: string; id: string; place?: string } | undefined>;
+  /**
    * Describe the change this call would make, from the state it would change,
    * for the approval card (DOR-2328): one line per value, old → new, e.g.
    * `Model: claude-sonnet-4 → claude-opus-4`.
@@ -475,7 +487,7 @@ export interface CapabilityDefinition<
     context: CapabilityInvocationContext,
     preflight: CapabilityPreflightResult
   ) => Promise<
-    | (() => Promise<Extract<GrantedApproval, { via: 'hold' }>>)
+    | (() => Promise<Extract<GrantedApproval, { via: 'hold' | 'allowance' }>>)
     | { readonly keptCardBecause: 'network-open' }
     | undefined
   >;

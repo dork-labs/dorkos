@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import type { ConfigStore } from '../../../config-commands.js';
 import {
+  HELP_TEXT,
   runTelemetryStatus,
   runTelemetryEnable,
   runTelemetryDisable,
@@ -123,6 +124,8 @@ describe('runTelemetryDisable', () => {
   });
 });
 
+const INFORMED = { version: '0.147.0', informed: true, cardShown: false };
+
 describe('runTelemetryStatus', () => {
   it('shows the config value for each channel and the decision gate', () => {
     const store = createMockStore({
@@ -149,6 +152,48 @@ describe('runTelemetryStatus', () => {
     expect(out).toContain('kill switch');
   });
 
+  it('prints exactly what it did before the ADR while the per-build default is off', () => {
+    const store = createMockStore({ userHasDecided: false, channelNotice: INFORMED });
+    const off = makeDeps(store);
+    runTelemetryStatus(off);
+    // origin/main's output for this store, before the per-build default existed.
+    expect(off.lines).toEqual([
+      'Telemetry status',
+      '',
+      '  Install events    off (config: false)',
+      '  Daily ping        off (config: false)',
+      '  Crash reports     off (config: false)',
+      '  Feature usage     off (config: false)',
+      '',
+      'You have not chosen yet, so DorkOS will ask on first run.',
+      '',
+      'Config file: /tmp/config.json',
+    ]);
+  });
+
+  it('shows channels the build default holds on, the account link, and what the build does', () => {
+    const deps = makeDeps(createMockStore({ userHasDecided: false, channelNotice: INFORMED }));
+    runTelemetryStatus({ ...deps, channelDefault: 'inform' });
+    const out = deps.lines.join('\n');
+    expect(out).toMatch(/Feature usage\s+on {2}\(on by this build's default\)/);
+    expect(out).toMatch(/Account link\s+on/);
+    expect(out).toContain('shares by default');
+  });
+
+  it('keeps a stored no to linking, and says a gated build asks first', () => {
+    const store = createMockStore({
+      userHasDecided: false,
+      channelNotice: INFORMED,
+      linkAnalyticsToAccount: false,
+    });
+    const deps = makeDeps(store);
+    runTelemetryStatus({ ...deps, channelDefault: 'choice' });
+    const out = deps.lines.join('\n');
+    expect(out).toMatch(/Account link\s+off/);
+    expect(out).toMatch(/Feature usage\s+off/);
+    expect(out).toContain('nothing is sent until you say yes');
+  });
+
   it('notes debug mode when DORKOS_TELEMETRY_DEBUG is on', () => {
     const store = createMockStore({ userHasDecided: false });
     const deps = makeDeps(store, { DORKOS_TELEMETRY_DEBUG: '1' });
@@ -165,9 +210,7 @@ describe('runTelemetryStatus', () => {
     });
     const deps = makeDeps(store);
     runTelemetryStatus(deps);
-    const rows = deps.lines.filter((line) =>
-      /Install events|Daily heartbeat|Feature usage/.test(line)
-    );
+    const rows = deps.lines.filter((line) => /Install events|Daily ping|Feature usage/.test(line));
     expect(rows).toHaveLength(3);
     for (const row of rows) expect(row).toMatch(/\soff \(off until you choose\)$/);
   });
@@ -218,5 +261,18 @@ describe('a first answer never switches on what nobody said yes to', () => {
     });
     runTelemetryEnable(makeDeps(store), 'errors');
     expect(store.telemetry).toMatchObject({ install: true, heartbeat: true, usage: true });
+  });
+});
+
+describe('the words a person reads', () => {
+  it('calls the heartbeat channel the daily ping, except where a command takes its name', () => {
+    // "heartbeat" is the channel's name on the command line; prose says "daily
+    // ping" everywhere (DOR-4999).
+    expect(HELP_TEXT).toContain('daily ping');
+    const prose = HELP_TEXT.replaceAll('--channel heartbeat', '').replace(
+      'heartbeat (the daily ping)',
+      ''
+    );
+    expect(prose).not.toMatch(/heartbeat/i);
   });
 });

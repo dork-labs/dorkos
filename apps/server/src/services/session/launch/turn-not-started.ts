@@ -26,7 +26,8 @@ export type TurnRefusal =
   | 'pending-interaction'
   | 'crash-loop'
   | 'account-pin'
-  | 'package-command-unavailable';
+  | 'package-command-unavailable'
+  | 'runtime-not-ready';
 
 /**
  * The terminal pair for a turn refused before any output: an `error` carrying

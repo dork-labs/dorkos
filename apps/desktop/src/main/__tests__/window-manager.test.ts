@@ -11,7 +11,12 @@ vi.mock('node:fs', () => ({
   mkdirSync: vi.fn(),
 }));
 
-import { createWindow, isOwnOrigin, makeRendererUrlAccessor } from '../window-manager';
+import {
+  createWindow,
+  isOwnFrameOrigin,
+  isOwnOrigin,
+  makeRendererUrlAccessor,
+} from '../window-manager';
 import { resetWindowStateModule } from '../window-state';
 import { app, BrowserWindow, resetElectronMock, type MockBrowserWindow } from './electron-mock';
 import { shell } from 'electron';
@@ -228,6 +233,24 @@ describe('createWindow — window.open (C2)', () => {
     expect(BrowserWindow.instances).toHaveLength(1);
   });
 
+  it('never loads the server’s API or other documents as an app window; the browser takes them', () => {
+    vi.stubEnv('ELECTRON_RENDERER_URL', '');
+    const opener = createWindow({
+      getRendererUrl: origin('http://localhost:54321'),
+    }) as unknown as MockBrowserWindow;
+
+    for (const url of [
+      'http://localhost:54321/api/workbench/serve/made-up-token/index.html',
+      'http://localhost:54321/api',
+      'http://localhost:54321/mcp',
+      'http://localhost:54321/relay-passkey',
+    ]) {
+      expect(windowOpenHandler(opener)({ url }), url).toEqual({ action: 'deny' });
+      expect(shell.openExternal).toHaveBeenCalledWith(url);
+    }
+    expect(BrowserWindow.instances).toHaveLength(1);
+  });
+
   it('denies a non-http(s) scheme without opening it externally', () => {
     const win = createWindow() as unknown as MockBrowserWindow;
 
@@ -284,6 +307,18 @@ describe('createWindow — will-navigate guard', () => {
 
     expect(preventDefault).not.toHaveBeenCalled();
     expect(shell.openExternal).not.toHaveBeenCalled();
+  });
+});
+
+describe('isOwnFrameOrigin', () => {
+  it('accepts only the app’s own HTTP origin, never a sandboxed document’s "null"', () => {
+    vi.stubEnv('ELECTRON_RENDERER_URL', '');
+    const own = 'http://localhost:54321';
+    expect(isOwnFrameOrigin(own, `${own}/`)).toBe(true);
+    expect(isOwnFrameOrigin('null', `${own}/`)).toBe(false);
+    expect(isOwnFrameOrigin(undefined, `${own}/`)).toBe(false);
+    expect(isOwnFrameOrigin('http://localhost:54322', `${own}/`)).toBe(false);
+    expect(isOwnFrameOrigin('file://', undefined)).toBe(false);
   });
 });
 

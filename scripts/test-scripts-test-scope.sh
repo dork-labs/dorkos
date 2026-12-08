@@ -165,6 +165,39 @@ expect_mode fixtures false 'an empty list' ''
 expect_mode fixtures false 'a .github look-alike outside the root' apps/server/.github/x.yml
 expect_mode harness false 'harness keeps its own list: the gate workflow' .github/workflows/security-gate.yml
 expect_mode harness true 'harness by name is the default list' scripts/a.sh
+
+# --- the openapi mode: openapi-fresh's own list, not harness's -----------------
+# What docs-openapi-check.yml regenerates from and writes. In the merge queue a
+# file here that main changed since a PR head was tested means that head's
+# openapi-fresh pass cannot be reused (two PRs each regenerating docs/api).
+for path in \
+  apps/server/src/routes/a.ts \
+  packages/shared/src/schemas.ts \
+  docs/api/openapi.json \
+  docs/api/api/rooms/get.mdx \
+  packages/api-client/scripts/generate.ts \
+  packages/api-client/package.json \
+  packages/api-client/src/generated/openapi.ts \
+  scripts/export-openapi.ts \
+  apps/site/scripts/generate-api-docs.ts \
+  .github/workflows/docs-openapi-check.yml; do
+  expect_mode openapi true "openapi-fresh reads $path" "$path"
+done
+expect_mode openapi false 'outside the generators and their output' apps/client/src/a.ts contributing/ci.md docs/guides/a.mdx
+expect_mode openapi false 'harness-only paths are not openapi inputs' scripts/a.sh lefthook.yml packages/harness/src/a.ts
+expect_mode openapi false 'a look-alike off the root' apps/server/docs/api/openapi.json
+expect_mode openapi false 'an empty list' ''
+# Both of docs-openapi-check.yml's decisions read this mode: the pull-request
+# scope step and the merge-queue attest (with main's base, DOR-5535's rule).
+wf="$(dirname "$scope")/../.github/workflows/docs-openapi-check.yml"
+if grep -qF 'bash scripts/scripts-test-scope.sh openapi)' "$wf" \
+   && grep -qF 'bash scripts/attest-pr-check.sh openapi-fresh "$HEAD_REF" "$BASE_SHA" openapi' "$wf"; then
+  pass=$((pass + 1))
+else
+  fail=$((fail + 1))
+  echo "FAIL: docs-openapi-check.yml must scope its PR run and its queue attest with the openapi mode" >&2
+fi
+
 got=$(printf 'scripts/a.sh\n' | bash "$scope" bogus 2>/dev/null)
 rc=$?
 if [ -z "$got" ] && [ "$rc" -eq 2 ]; then

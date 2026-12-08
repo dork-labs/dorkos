@@ -28,7 +28,6 @@ const DAY = '2026-10-30';
 /** The fake world one test runs against. */
 interface World {
   machine: WorkQueueHold | null;
-  capFull: boolean;
   mayStart: boolean;
   leader: boolean;
   /** What the next start answers, or a thrown error. */
@@ -52,7 +51,6 @@ describe('WorkQueueRunner', () => {
       store,
       isLeader: () => world.leader,
       machineHold: async () => world.machine,
-      chatCapFull: () => world.capFull,
       agentOf: (agentId) =>
         agentId === 'agent-gone'
           ? undefined
@@ -101,7 +99,6 @@ describe('WorkQueueRunner', () => {
     });
     world = {
       machine: null,
-      capFull: false,
       mayStart: true,
       leader: true,
       nextStart: null,
@@ -245,18 +242,20 @@ describe('WorkQueueRunner', () => {
     }
   );
 
-  it('starts nothing at the chat cap, then resumes', async () => {
+  it('a start whose first turn waits for a slot keeps the chat and shows the queue as held', async () => {
     add(ANA, 'first');
-    world.capFull = true;
+    world.nextStart = {
+      kind: 'started',
+      sessionId: 'chat-waiting',
+      accountId: null,
+      waiting: true,
+    };
     const runner = newRunner();
 
     await runner.pass();
-    expect(world.started).toEqual([]);
-    expect(runner.holdOf(ANA)).toBe('chat-cap');
-
-    world.capFull = false;
-    await runner.pass();
-    expect(world.started).toEqual(['first']);
+    // The chat exists, so the item is running and is not started a second time.
+    expect(service.read(ANA).items[0]?.state).toBe('running');
+    expect(runner.holdOf(ANA)).toBe('chat-waiting');
   });
 
   it('keeps the item in line when every account is near its limit, then resumes', async () => {

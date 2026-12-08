@@ -78,6 +78,30 @@ describe('plannedApprovals', () => {
 });
 
 describe('carriedSources', () => {
+  it('teaches an older approval the version the person allowed, and keeps one it has (DOR-4984)', () => {
+    const scanned = { ...copyIn(ROOT), currentDigest: OLD, manifest: { version: '1.2.0' } };
+    const learns = approvalsOf(approvedHere);
+    expect(
+      carriedSources(plan(learns, ROOT, [scanned] as ExtensionRecord[]), ROOT, NEW, learns).flow
+    ).toMatchObject({ personApprovedVersion: '1.2.0' });
+
+    const keeps = approvalsOf({ ...approvedHere, personApprovedVersion: '1.0.0' });
+    expect(
+      carriedSources(plan(keeps, ROOT, [scanned] as ExtensionRecord[]), ROOT, NEW, keeps).flow
+    ).toMatchObject({ personApprovedVersion: '1.0.0' });
+
+    // Files other than the pinned ones name no version; nor does a pin no person gave.
+    const edited = { ...scanned, currentDigest: NEW };
+    expect(
+      carriedSources(plan(learns, ROOT, [edited] as ExtensionRecord[]), ROOT, NEW, learns).flow
+    ).not.toHaveProperty('personApprovedVersion');
+    const { personApprovedDigest: _none, ...autoPinned } = approvedHere;
+    const auto = approvalsOf(autoPinned);
+    expect(
+      carriedSources(plan(auto, ROOT, [scanned] as ExtensionRecord[]), ROOT, NEW, auto).flow
+    ).not.toHaveProperty('personApprovedVersion');
+  });
+
   it('moves the pin, and a person’s yes that named it, to the landed files', () => {
     const approvals = approvalsOf(approvedHere);
 

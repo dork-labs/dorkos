@@ -14,6 +14,8 @@
  * - the server's own region signals: its time zone, and its locale from
  *   `LC_ALL`, `LC_MESSAGES` or `LANG`, falling back to the locale the process
  *   runs with. Never an IP lookup.
+ * - the operator's override, `DORKOS_TELEMETRY_DEFAULT=off`, which turns the
+ *   default off on any build. Only `off` is honoured.
  *
  * Every input is fixed for the life of the process, so it is read once.
  *
@@ -21,13 +23,18 @@
  */
 import {
   effectiveTier1Telemetry,
+  isTelemetryDisabledByEnv,
   regionNeedsChoice,
+  resolveChannelDefault,
+  type ChannelDefault,
   type ChannelDefaultFacts,
   type RegionSignals,
+  type TelemetryEnv,
   type Tier1ConsentConfig,
 } from '@dorkos/shared/telemetry-consent';
 
 import { env } from '../../env.js';
+import { logger } from '../logger.js';
 import { currentDistribution } from './index.js';
 import { currentBuildStamps } from './build-stamp.js';
 
@@ -36,23 +43,46 @@ import { currentBuildStamps } from './build-stamp.js';
  *
  * The locale is the first non-empty of `LC_ALL`, `LC_MESSAGES` and `LANG`, the
  * order POSIX reads them in, so `C` and `POSIX` are seen as written. With none
- * set it is unknown, which needs the choice: the locale Node formats with then
- * is ICU's own default (`en-US`), a guess rather than a signal. The desktop
- * app's server inherits the app's environment, which for an app opened from
- * Finder usually has no `LANG`, so it reads unknown too until the shell hands
- * the system locale down.
+ * set it falls back to `DORKOS_SYSTEM_LOCALE`, the operating system's locale the
+ * desktop shell hands down (an app opened from Finder inherits no `LANG`).
+ * With none of the four it is unknown, which needs the choice: the locale Node
+ * formats with then is ICU's own default (`en-US`), a guess, not a signal.
  *
  * @param locales - The locale variables; this server's own by default.
  * @param timeZone - The time zone; this process's own by default.
  */
 export function serverRegionSignals(
-  locales: Readonly<Partial<Record<'LC_ALL' | 'LC_MESSAGES' | 'LANG', string>>> = env,
+  locales: Readonly<
+    Partial<Record<'LC_ALL' | 'LC_MESSAGES' | 'LANG' | 'DORKOS_SYSTEM_LOCALE', string>>
+  > = env,
   timeZone: string = Intl.DateTimeFormat().resolvedOptions().timeZone
 ): RegionSignals {
-  const fromEnv = [locales.LC_ALL, locales.LC_MESSAGES, locales.LANG].find(
-    (value) => typeof value === 'string' && value.trim() !== ''
-  );
+  const fromEnv = [
+    locales.LC_ALL,
+    locales.LC_MESSAGES,
+    locales.LANG,
+    locales.DORKOS_SYSTEM_LOCALE,
+  ].find((value) => typeof value === 'string' && value.trim() !== '');
   return { timeZone, locale: fromEnv ?? null };
+}
+
+/**
+ * Whether the operator turned the per-build default off. Only `off` (any case,
+ * spaces trimmed) counts. Any other value is ignored, with a warning, so a
+ * typo never turns sending on: it only leaves the default as it was.
+ *
+ * @param raw - `DORKOS_TELEMETRY_DEFAULT` as set.
+ * @param warn - Where the warning for an ignored value goes.
+ */
+export function readOperatorDefaultOff(
+  raw: string | undefined,
+  warn: (message: string) => void = (message) => logger.warn(`[Telemetry] ${message}`)
+): boolean {
+  const value = raw?.trim().toLowerCase();
+  if (!value) return false;
+  if (value === 'off') return true;
+  warn('DORKOS_TELEMETRY_DEFAULT accepts only "off". The value set is ignored.');
+  return false;
 }
 
 let cached: ChannelDefaultFacts | undefined;
@@ -63,16 +93,50 @@ export function channelDefaultFacts(): ChannelDefaultFacts {
     installKind: currentDistribution().kind,
     stamps: currentBuildStamps().map((stamp) => stamp.channel),
     serverNeedsChoice: regionNeedsChoice(serverRegionSignals()),
+    operatorDefaultOff: readOperatorDefaultOff(env.DORKOS_TELEMETRY_DEFAULT),
   };
   return cached;
 }
 
 /**
+ * This server's per-build default (`resolveChannelDefault` over
+ * {@link channelDefaultFacts}): `off` while the switch is off. What every
+ * sender and display passes to the consent helpers.
+ */
+export function channelDefaultHere(): ChannelDefault {
+  return resolveChannelDefault(channelDefaultFacts());
+}
+
+/** What {@link effectiveTelemetryHere} reads besides the stored block; tests replace it. */
+export interface TelemetryHere {
+  /** This build's per-build default; {@link channelDefaultHere} by default. */
+  readonly channelDefault?: ChannelDefault;
+  /** The env kill switches; this server's own by default. */
+  readonly env?: TelemetryEnv;
+}
+
+/**
  * The telemetry block as it is in force on this server, for anything that
- * shows it to a person (`GET /api/config`). See `effectiveTier1Telemetry`.
+ * shows it to a person (`GET /api/config`), with this build's
+ * `channelDefault` beside it so the first-run card can pick its variant. See
+ * `effectiveTier1Telemetry`.
+ *
+ * Under `DO_NOT_TRACK` or `DORKOS_TELEMETRY_DISABLED` the default reads `off`:
+ * nothing is sent, so the card must never say DorkOS shares.
  *
  * @param config - The stored telemetry block.
+ * @param here - The build's default and the env kill switches.
  */
-export function effectiveTelemetryHere<T extends Tier1ConsentConfig>(config: T): T {
-  return effectiveTier1Telemetry(config, channelDefaultFacts());
+export function effectiveTelemetryHere<T extends Tier1ConsentConfig>(
+  config: T,
+  here: TelemetryHere = {}
+): T & { channelDefault: ChannelDefault } {
+  const killed = isTelemetryDisabledByEnv(
+    here.env ?? {
+      DO_NOT_TRACK: env.DO_NOT_TRACK,
+      DORKOS_TELEMETRY_DISABLED: env.DORKOS_TELEMETRY_DISABLED,
+    }
+  );
+  const channelDefault = killed ? 'off' : (here.channelDefault ?? channelDefaultHere());
+  return { ...effectiveTier1Telemetry(config, channelDefault), channelDefault };
 }

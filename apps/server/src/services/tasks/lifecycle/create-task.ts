@@ -39,8 +39,9 @@ import { scheduleExecutionCopy } from '../../notifications/schedule-execution-co
 import {
   capabilitiesForTaskRuntime,
   resolveScheduledRunPermissionMode,
+  taskRuntimeName,
 } from '../scheduled-run-power.js';
-import { readAgentExecutionDefaults } from '../../session/resolution/resolve-session-defaults.js';
+import { readAgentExecutionDefaults } from '../../core/agent-defaults/agent-execution-defaults.js';
 import {
   packageOwnershipContext,
   packageOwnershipOf,
@@ -405,10 +406,7 @@ export async function createScheduledTask(
   const target = await resolveCreateRuntime(data, deps);
   const capabilities = capabilitiesForTaskRuntime(target.runtime);
   const permissionMode =
-    data.permissionMode ??
-    resolveScheduledRunPermissionMode({
-      capabilities,
-    });
+    data.permissionMode ?? (await resolveScheduledRunPermissionMode({ runtime: target.runtime }));
 
   // …and clamped ONCE, for every caller that did not clear the agent bar. This is
   // the value written to the file AND inserted into the row; the explicit un-clamp
@@ -420,7 +418,12 @@ export async function createScheduledTask(
   const ownCap = unclamped ? permissionMode : clampCreatedScheduleMode(permissionMode);
   // Never above the target agent's own level, Bypass included (DOR-3938, Security's Must 4).
   const effectivePermissionMode = forAnother
-    ? await capModeAtAgentLevel(ownCap, deps.meshCore?.getProjectPath(data.target), capabilities)
+    ? await capModeAtAgentLevel(
+        ownCap,
+        deps.meshCore?.getProjectPath(data.target),
+        capabilities,
+        taskRuntimeName(target.runtime)
+      )
     : ownCap;
 
   // An agent's schedule has to make its own case (DOR-1394), whether it parks

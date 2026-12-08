@@ -21,6 +21,9 @@ import {
   initPermissionGate,
   resetPermissionGate,
 } from '../../../core/capabilities/permission-enforcement.js';
+import { useRealComputerReads } from '../../../runs/__tests__/computer-reads.fixture.js';
+
+useRealComputerReads();
 
 /** The stored `runtimes` block these cases resolve against. */
 const state = vi.hoisted(() => ({ runtimes: undefined as UserConfig['runtimes'] | undefined }));

@@ -150,6 +150,16 @@ describe('composeRegistry — invoke', () => {
 });
 
 describe('composeRegistry — startup conflict detection', () => {
+  it('throws on a capability that names its own subject without declaring which kind', () => {
+    const named = defineCapability({
+      ...configGet,
+      describeApprovalSubject: async () => ({ label: 'Scribe', id: '01KX' }),
+    });
+    expect(() => composeRegistry([{ name: 'config', capabilities: [named] }], deps)).toThrow(
+      /describeApprovalSubject.*approvalSubject/
+    );
+  });
+
   it('throws on a duplicate capability id', () => {
     const dup = defineCapability({ ...configGet, surfaces: {} });
     expect(() =>

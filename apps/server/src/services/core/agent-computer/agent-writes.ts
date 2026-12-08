@@ -1,6 +1,6 @@
 /**
  * The writes an agent may make on an agent computer, in one table (DOR-2940,
- * `specs/everything-is-a-space/design-agent-computers.md`).
+ * `specs/archive/everything-is-a-space/design-agent-computers.md`).
  *
  * **Every write is refused unless it is listed here.** A write is any method
  * but `GET`, `HEAD` and `OPTIONS`. Who the agents are, what they may do, what

@@ -168,6 +168,18 @@ const PREPARED_CHAT_CONTROLS_REFUSED: RefusedGroup = [
   ],
 ];
 
+/** Where usage data goes (DOR-5000). */
+const TELEMETRY_DESTINATIONS_REFUSED: RefusedGroup = [
+  'where usage data goes is the owner’s, behind the person and front-door bars',
+  [
+    'DELETE /api/telemetry-destinations/:id',
+    'PATCH /api/telemetry-destinations/:id',
+    'POST /api/telemetry-destinations',
+    'POST /api/telemetry-destinations/:id/test-events',
+    'PUT /api/telemetry-destinations/built-in',
+  ],
+];
+
 /** The groups above, in the census's refused list. */
 export const MOVED_REFUSED: readonly RefusedGroup[] = [
   CONNECTIONS_REFUSED,
@@ -178,4 +190,5 @@ export const MOVED_REFUSED: readonly RefusedGroup[] = [
   MAC_HOME_PATHS_REFUSED,
   LOCAL_COMPUTER_REFUSED,
   PREPARED_CHAT_CONTROLS_REFUSED,
+  TELEMETRY_DESTINATIONS_REFUSED,
 ];

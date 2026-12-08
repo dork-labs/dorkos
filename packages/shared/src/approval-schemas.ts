@@ -68,6 +68,12 @@ export const APPROVAL_DETAIL_STORED_MAX_LENGTH = 16_000;
 export const APPROVAL_SUBJECT_LABEL_MAX_LENGTH = 60;
 
 /**
+ * Longest a subject's folder may be on the card. A folder is checked by its
+ * end, so the server keeps the end of a longer one and marks the cut.
+ */
+export const APPROVAL_SUBJECT_PLACE_MAX_LENGTH = 160;
+
+/**
  * The kinds of thing an approval can act ON.
  *
  * Deliberately a closed set, and deliberately only as long as the set of
@@ -112,11 +118,36 @@ export const ApprovalSubjectSchema = z
     label: z.string().max(APPROVAL_SUBJECT_LABEL_MAX_LENGTH),
     /** The raw id the caller passed, shown so the name can be checked against it. */
     id: z.string().max(APPROVAL_SUBJECT_LABEL_MAX_LENGTH),
+    /**
+     * Where it lives, in short form (`~/agents/scribe`), when the card checks it
+     * by its folder: shown under the name in place of the id (DOR-5626).
+     */
+    place: z.string().max(APPROVAL_SUBJECT_PLACE_MAX_LENGTH).optional(),
   })
   .openapi('ApprovalSubject');
 
 /** The thing an approval would act on, named. */
 export type ApprovalSubject = z.infer<typeof ApprovalSubjectSchema>;
+
+/**
+ * A subject's folder as a card shows it (DOR-5626): a folder in this
+ * computer's home in short form (`~/agents/scribe`), anyone else's folder as it
+ * is, and a long one cut from the front, since a folder is checked by its end.
+ * One function for the card and for the check at the write, so the two agree.
+ *
+ * @param folder - The absolute folder.
+ * @param home - This computer's home folder, when known.
+ */
+export function approvalSubjectPlace(folder: string, home: string | undefined): string {
+  const inHome =
+    home !== undefined &&
+    home.length > 1 &&
+    (folder === home || folder.startsWith(`${home}/`) || folder.startsWith(`${home}\\`));
+  const shown = inHome ? `~${folder.slice(home.length)}` : folder;
+  return shown.length <= APPROVAL_SUBJECT_PLACE_MAX_LENGTH
+    ? shown
+    : `…${shown.slice(shown.length - APPROVAL_SUBJECT_PLACE_MAX_LENGTH + 1)}`;
+}
 
 /** Most argument lines an approval card shows for one connected-app action. */
 export const APPROVAL_SERVICE_ACTION_MAX_DETAILS = 6;
@@ -488,6 +519,12 @@ export const MarketplacePackageSummarySchema = z
     risks: z.array(MarketplaceRiskSchema),
     /** Update only: things it already runs that stay exactly the same. */
     unchangedCount: z.number().int().min(0),
+    /**
+     * Update only: npm libraries it already downloads, declared the same way
+     * (DOR-2393). Counted apart from {@link unchangedCount}: a library is not
+     * something the package runs on its own. Absent from older servers.
+     */
+    unchangedLibraryCount: z.number().int().min(0).optional(),
     /** Update only: one line said for the whole package, shown under its verdict. */
     note: z.string().max(4_000).optional(),
   })

@@ -253,9 +253,11 @@ describe('telemetry ingest senders (DOR-4406)', () => {
   }, 120_000);
 
   it('finds the reporters it is meant to find', () => {
-    expect(named.get('apps/server/src/services/telemetry/reporters/heartbeat-reporter.ts')).toEqual(
-      ['/api/telemetry/heartbeat']
-    );
+    expect(named.get('apps/server/src/services/telemetry/sink/telemetry-dispatch.ts')).toEqual([
+      '/api/telemetry/events',
+      '/api/telemetry/heartbeat',
+      '/api/telemetry/install',
+    ]);
   });
 
   it('lets only a listed reporter name a telemetry ingest path', () => {

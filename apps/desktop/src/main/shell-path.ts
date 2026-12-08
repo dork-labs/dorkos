@@ -2,7 +2,7 @@ import { app } from 'electron';
 import { spawnSync } from 'node:child_process';
 import log from 'electron-log';
 import { TELEMETRY_DISABLE_ENV_VARS } from '@dorkos/shared/telemetry-consent';
-import { LOGIN_SHELL_PATH_MARKER } from '../shared/login-shell-path';
+import { LOGIN_SHELL_PATH_MARKER, LOGIN_SHELL_PROBE_SCRIPT } from '../shared/login-shell-path';
 
 /**
  * Giving the server child the PATH the user actually has.
@@ -36,7 +36,8 @@ import { LOGIN_SHELL_PATH_MARKER } from '../shared/login-shell-path';
  * The same answer carries `DO_NOT_TRACK` and `DORKOS_TELEMETRY_DISABLED` when
  * the shell exports them (DOR-4990), so a person who set one in `~/.zshrc`
  * gets the same "send nothing" from the app as from a terminal. See
- * {@link resolveChildTelemetryEnv}.
+ * {@link resolveChildTelemetryEnv}, and {@link readLoginShellEnv} for the
+ * updater's own switch (DOR-5052).
  *
  * Skipped entirely in dev (the terminal's PATH is already inherited, and asking
  * a shell would only add start-up latency to every `pnpm dev:desktop`) and on
@@ -46,26 +47,11 @@ import { LOGIN_SHELL_PATH_MARKER } from '../shared/login-shell-path';
  */
 
 /**
- * The one command run in the user's shell.
- *
- * It asks for the whole exported environment rather than for `$PATH`, and that
- * is not incidental. Interpolating the variable means writing it in the shell's
- * own syntax, and the syntaxes disagree in a way that fails *quietly*: fish
- * keeps `PATH` as a list, so `"$PATH"` there expands space-separated, which
- * parses as a single junk entry that then gets prepended to the child's PATH
- * and logged as a success. `env` sidesteps the question entirely — it prints
- * what a child process spawned from that shell would actually receive, which is
- * exactly what is being asked, and it prints it colon-joined in every shell
- * including fish. Shells that reject the flags (tcsh/csh do) print no marker
- * and fall back cleanly.
- *
- * The markers wrap the whole dump, so the first line of the extracted text
- * begins immediately after the opening marker.
+ * The one command run in the user's shell: the whole exported environment,
+ * between two markers. `shared/login-shell-path.ts` says why it asks for `env`
+ * rather than `$PATH`, and why each variable ends in a NUL.
  */
-const PROBE_SCRIPT = `printf %s '${LOGIN_SHELL_PATH_MARKER}'; env; printf %s '${LOGIN_SHELL_PATH_MARKER}'`;
-
-/** Matches the `PATH=…` line of an `env` dump, at the start of any line. */
-const PATH_LINE = /^PATH=(.*)$/m;
+const PROBE_SCRIPT = LOGIN_SHELL_PROBE_SCRIPT;
 
 /**
  * How long the shell gets to answer.
@@ -87,10 +73,10 @@ const LOGGED_ENTRIES = 3;
 let cachedShellPath: string | null | undefined;
 
 /**
- * The login shell's whole `env` dump, from the same probe, or `null` when the
- * shell printed none. Read only after {@link probeShellOnce}.
+ * The login shell's exported variables, from the same probe, or `null` when
+ * the shell printed none. Read only after {@link probeShellOnce}.
  */
-let cachedShellDump: string | null = null;
+let cachedShellEnv: ReadonlyMap<string, string> | null = null;
 
 /** Split a PATH into its entries, dropping the empty ones a stray `:` leaves. */
 function splitPath(value: string): string[] {
@@ -112,10 +98,35 @@ function looksLikeAPath(value: string): boolean {
 }
 
 /**
+ * Split an `env` dump into its variables.
+ *
+ * Read from `env -0`, each variable ends in a NUL, which no value can hold, so
+ * a value with line breaks in it stays one value: an exported
+ * `NOTE=$'hi\nDO_NOT_TRACK=1'` is `NOTE`, never a second variable (DOR-5052).
+ * Only an `env` without `-0` gives a dump with no NUL in it; that one is read
+ * a line at a time, as before, and a multi-line value can still split there.
+ * The first of two same-named entries wins, as a child process would see it.
+ *
+ * @param dump - The text between the markers.
+ * @returns Each variable's name and value.
+ */
+export function parseEnvDump(dump: string): ReadonlyMap<string, string> {
+  const records = dump.includes('\0') ? dump.split('\0') : dump.split('\n');
+  const vars = new Map<string, string>();
+  for (const record of records) {
+    const equals = record.indexOf('=');
+    if (equals <= 0) continue;
+    const name = record.slice(0, equals);
+    if (!vars.has(name)) vars.set(name, record.slice(equals + 1));
+  }
+  return vars;
+}
+
+/**
  * Pull the marked `env` dump out of everything the shell printed.
  *
  * The markers isolate the dump from whatever the user's rc files printed
- * around it; the `PATH=` line is then found inside that. A shell that never got
+ * around it; `PATH` is then read from inside that. A shell that never got
  * as far as printing the dump — one that rejected the flags, or died in an rc
  * file — has no opening marker and lands on `null` here rather than on a
  * half-parsed answer.
@@ -176,9 +187,9 @@ function readLoginShellPath(): string | null {
   }
   if (result.status !== 0) return complain(`it exited with code ${String(result.status)}`);
 
-  cachedShellDump = extractEnvDump(result.stdout ?? '');
-  const extracted =
-    cachedShellDump === null ? null : (PATH_LINE.exec(cachedShellDump)?.[1] ?? null);
+  const dump = extractEnvDump(result.stdout ?? '');
+  cachedShellEnv = dump === null ? null : parseEnvDump(dump);
+  const extracted = cachedShellEnv?.get('PATH') ?? null;
   if (extracted === null) return complain('it printed no PATH');
   if (!looksLikeAPath(extracted)) return complain('what it printed does not look like a PATH');
   return extracted;
@@ -239,8 +250,8 @@ function probeShellOnce(): string | null {
 }
 
 /**
- * The telemetry switches (`DO_NOT_TRACK`, `DORKOS_TELEMETRY_DISABLED`) the
- * login shell exports, for the server child (DOR-4990).
+ * The variables in `names` that the login shell exports and this process was
+ * not started with.
  *
  * A Finder launch never sees a variable set in `~/.zshrc`, so without this a
  * person who set `DO_NOT_TRACK=1` there got it from a terminal DorkOS and not
@@ -249,21 +260,37 @@ function probeShellOnce(): string | null {
  * same single probe as {@link resolveChildPath} and, like it, is never fatal:
  * no answer means an empty result.
  *
+ * @param names - The variables to look for.
  * @param inherited - This process's own environment, as launched.
- * @returns The switches to add to the child's environment; empty in dev, on
- *   Windows, or when the shell gave no answer.
+ * @returns The ones found; empty in dev, on Windows, or when the shell gave no
+ *   answer.
  */
-export function resolveChildTelemetryEnv(
+export function readLoginShellEnv(
+  names: readonly string[],
   inherited: Readonly<Record<string, string | undefined>>
 ): Record<string, string> {
   if (!app.isPackaged || process.platform === 'win32') return {};
   probeShellOnce();
   const found: Record<string, string> = {};
-  if (cachedShellDump === null) return found;
-  for (const name of TELEMETRY_DISABLE_ENV_VARS) {
+  if (cachedShellEnv === null) return found;
+  for (const name of names) {
     if (inherited[name] !== undefined) continue;
-    const value = new RegExp(`^${name}=(.*)$`, 'm').exec(cachedShellDump)?.[1];
+    const value = cachedShellEnv.get(name);
     if (value) found[name] = value;
   }
   return found;
+}
+
+/**
+ * The telemetry switches (`DO_NOT_TRACK`, `DORKOS_TELEMETRY_DISABLED`) the
+ * login shell exports, for the server child (DOR-4990). See
+ * {@link readLoginShellEnv}.
+ *
+ * @param inherited - This process's own environment, as launched.
+ * @returns The switches to add to the child's environment.
+ */
+export function resolveChildTelemetryEnv(
+  inherited: Readonly<Record<string, string | undefined>>
+): Record<string, string> {
+  return readLoginShellEnv(TELEMETRY_DISABLE_ENV_VARS, inherited);
 }

@@ -35,7 +35,6 @@ import {
   registerOpenCodeWithPersisted,
   resolveOpenCodeTurnSettings,
 } from './sessions/session-settings.js';
-import type { OpencodeClient } from '@opencode-ai/sdk';
 import type {
   StreamEvent,
   ModelOption,
@@ -123,7 +122,6 @@ import { sessionDirectoryOf } from './sessions/session-directory.js';
 import { dispatchOpenCodeCompaction } from './messaging/compaction-model.js';
 import { readOpenCodeTurnMode, type OpenCodeTurnOptions } from './messaging/turn-options.js';
 import { validatedGrants } from './messaging/directory-grants.js';
-import { ProjectPluginsRefusedError } from './messaging/project-plugin-guard.js';
 import { ProjectPluginRecheck, killNow } from './messaging/project-plugin-recheck.js';
 import { projectAddonsNotice, helpersOffNotice } from './messaging/project-addons-notice.js';
 import { discoverOpenCodeModels } from './model-discovery.js';
@@ -148,7 +146,6 @@ import {
   OPENCODE_LABEL,
   OPENCODE_OWN_PLAN,
   openCodeRunsOnCredits,
-  switchPendingEvent,
   type OpenCodeSidecarPlan,
 } from './credits-sidecar.js';
 import {
@@ -163,11 +160,9 @@ import {
   startConnectorLease,
 } from '../connectors/open-connector-turn.js';
 
+import { setUpOpenCodeTurn, type SettingUpTurn } from './tool-turn/turn-setup.js';
 import type { ActiveTurn, OpenCodeRuntimeOptions } from './runtime-options.js';
 export type { OpenCodeRuntimeOptions } from './runtime-options.js';
-
-/** A turn started but not yet tracked as active, by its session. Identity-compared. */
-type SettingUpTurn = { sessionId: string };
 
 /**
  * OpenCode runtime implementing the universal AgentRuntime interface.
@@ -515,9 +510,10 @@ export class OpenCodeRuntime implements AgentRuntime {
   }
 
   /**
-   * Drive one OpenCode turn end to end: resolve the session + its demux key,
-   * subscribe a per-turn tap on the ONE shared global event stream, wait for it
-   * to be observably live, fire `trigger` (a prompt or a compaction), then yield
+   * Drive one OpenCode turn end to end: set up (resolve the session + its demux
+   * key, stoppable and bounded, `tool-turn/turn-setup.ts`), subscribe a per-turn
+   * tap on the ONE shared global event stream, wait for it to be observably
+   * live, fire `trigger` (a prompt or a compaction), then yield
    * the mapped events with permission enforcement. {@link mapOpenCodeTurn}
    * guarantees exactly one terminal `done`, and teardown is identity-guarded so a
    * stale turn racing a newer one never clears the newer turn's shared state.
@@ -545,25 +541,6 @@ export class OpenCodeRuntime implements AgentRuntime {
     // any restart a folder's new plugins started has finished (DOR-4412).
     const pluginTurn = await this.pluginRecheck.admit(cwd);
     if (pluginTurn.refusal) return yield pluginTurn.refusal;
-    // **Who pays** (ADR 261001-000811), decided before anything is sent: the
-    // sidecar is made right for OpenCode's recorded choice, and a credits turn
-    // that credits cannot pay for is REFUSED here, with nothing sent.
-    // Counted as running from here, before the sidecar is prepared: a switch
-    // between own sign-in and credits must not restart the sidecar under a
-    // turn that is still setting up. Released once the turn is tracked as
-    // active below, or when it ends before that.
-    const settingUp: SettingUpTurn = { sessionId };
-    this.settingUp.add(settingUp);
-    let plan: OpenCodeSidecarPlan;
-    try {
-      plan = await this.prepareSidecar(sessionId, settingUp);
-    } catch (err) {
-      this.settingUp.delete(settingUp);
-      void this.provider.turnSettled?.().catch(() => undefined);
-      const refusal = switchPendingEvent(err) ?? creditsRefusalEvent(err);
-      if (!refusal) throw err;
-      return yield refusal;
-    }
     // Whose identity this turn carries: the directory's own agent, or the one
     // a room worktree was handed to — never by prefix, and never another agent
     // than the room turn names (DOR-2091, `agent-home.ts`). A worktree
@@ -572,23 +549,33 @@ export class OpenCodeRuntime implements AgentRuntime {
     // so the connector check below reads the registry as it is by then.
     const agentPath = homeOf(runtimeFacts().home(cwd, opts?.forAgent));
     const registeredAgent = () => (agentPath ? this.meshCore?.getByPath(agentPath) : undefined);
-    let ocSessionId: string, client: OpencodeClient, directory: string;
-    try {
-      ocSessionId = await this.resolveOpenCodeSession(sessionId, cwd, title);
-      client = await this.provider.getClient(cwd);
+    // Counted as running from here, before the sidecar is prepared: a switch
+    // between own sign-in and credits must not restart the sidecar under a
+    // turn that is still setting up. Released once the turn is tracked as
+    // active below, or when it ends before that. Its Stop is the turn's one
+    // Stop, from setup to the end (`tool-turn/turn-setup.ts`).
+    const settingUp: SettingUpTurn = { sessionId, cwd, controller: new AbortController() };
+    this.settingUp.add(settingUp);
+    const ready = yield* setUpOpenCodeTurn(settingUp, {
+      // **Who pays** (ADR 261001-000811), decided before anything is sent: a
+      // credits turn that credits cannot pay for is REFUSED, with nothing sent.
+      prepareSidecar: () => this.prepareSidecar(sessionId, settingUp),
+      resolveSession: () => this.resolveOpenCodeSession(sessionId, cwd, title),
+      getClient: () => this.provider.getClient(cwd),
       // The shells' chat id, plus its agent and space for signatures (provenance v2).
-      await this.provider.bindSessionEnvironment?.(sessionId, ocSessionId, registeredAgent()?.id);
-      directory = await sessionDirectoryOf(this.directoryByOcId, client, ocSessionId);
-      // The prompt goes to the session's STORED folder (Security M2, #3764).
-      pluginTurn.assertNoPlugins(directory);
-    } catch (err) {
-      this.settingUp.delete(settingUp);
-      void this.provider.turnSettled?.().catch(() => undefined);
-      if (err instanceof ProjectPluginsRefusedError) return yield err.event;
-      throw err;
-    }
-
-    const controller = new AbortController();
+      bindEnvironment: (ocId) =>
+        this.provider.bindSessionEnvironment?.(sessionId, ocId, registeredAgent()?.id),
+      directoryOf: (oc, ocId) => sessionDirectoryOf(this.directoryByOcId, oc, ocId),
+      assertNoPlugins: (dir) => pluginTurn.assertNoPlugins(dir),
+      release: () => {
+        this.settingUp.delete(settingUp);
+        void this.provider.turnSettled?.().catch(() => undefined);
+      },
+      creditsRefusal: creditsRefusalEvent,
+    });
+    if (!ready) return;
+    const { plan, ocSessionId, client, directory } = ready;
+    const { controller } = settingUp;
     const turn: ActiveTurn = {
       ocSessionId,
       cwd,
@@ -606,8 +593,6 @@ export class OpenCodeRuntime implements AgentRuntime {
     };
     turn.toolTurn = toolTurn;
     this.settingUp.delete(settingUp);
-    // Once per chat: the project's own add-ons the sidecar kept off (DOR-4404).
-    yield* projectAddonsNotice(sessionId, directory);
     let lease: ConnectorTurnLease | undefined;
     let commandRequest: OpenCodeCommandRequest | undefined;
     let connectorInjection: ConnectorRuntimeMcpInjection | undefined;
@@ -615,6 +600,9 @@ export class OpenCodeRuntime implements AgentRuntime {
     let subscription: ReturnType<OpenCodeGlobalEventHub['subscribe']> | undefined;
 
     try {
+      // Once per chat: the project's own add-ons the sidecar kept off (DOR-4404).
+      // Inside the try: a consumer that stops reading here still tears down.
+      yield* projectAddonsNotice(sessionId, directory);
       // Once connector tools are installed, every path below can reconcile a
       // directory map that contains session-bound connector state. Hold the
       // same canonical-directory lease for the whole turn so an unbound path
@@ -728,6 +716,8 @@ export class OpenCodeRuntime implements AgentRuntime {
       // Trigger only once the stream is observably live (or the bounded wait
       // elapses) — a fast turn must not complete before we can see its idle.
       await Promise.race([subscription.live, delay(STREAM_LIVE_TIMEOUT_MS)]);
+      // A turn stopped while the stream came up is never sent.
+      controller.signal.throwIfAborted();
       // Never sent on a sidecar a restart is stopping; the send arms the first-event check.
       const onSend = pluginTurn.beforeSend(
         (err) => queue.fail(err),
@@ -899,8 +889,10 @@ export class OpenCodeRuntime implements AgentRuntime {
    */
   async endSessionsWhere(belongs: (session: LiveSessionRef) => boolean): Promise<string[]> {
     const ended: string[] = [];
-    for (const [sessionId, turn] of [...this.activeTurns]) {
-      if (!picksSession(belongs, { sessionId, cwd: turn.cwd })) continue;
+    const live = new Map([...this.settingUp].map((turn) => [turn.sessionId, turn.cwd]));
+    for (const [sessionId, turn] of this.activeTurns) live.set(sessionId, turn.cwd);
+    for (const [sessionId, cwd] of live) {
+      if (!picksSession(belongs, { sessionId, cwd })) continue;
       const receipt = await this.interruptQuery(sessionId).catch(() => undefined);
       if (receipt?.outcome === 'acked' || receipt?.outcome === 'closed') ended.push(sessionId);
     }
@@ -921,8 +913,13 @@ export class OpenCodeRuntime implements AgentRuntime {
    * `session.idle`, which the mapper normalizes to a quiet `done` —
    * user-initiated, not an error.
    *
-   * **Nothing here is ever `closed`, and DorkOS does not settle a turn it did
-   * not observe end** (spec `runtime-interrupt-receipts` §4.2, D6). An abort
+   * **A turn not yet sent is `closed`.** One still setting up (its session
+   * being created, which can take minutes on a fresh computer) or waiting
+   * before its trigger is stopped by its own signal: it ends at once and its
+   * prompt is never sent (`tool-turn/turn-setup.ts`), so DorkOS closed it.
+   *
+   * **Once sent, nothing here is `closed`, and DorkOS does not settle a turn it
+   * did not observe end** (spec `runtime-interrupt-receipts` §4.2, D6). An abort
    * that answers `false`, or that nothing answers at all, is `unconfirmed`: the
    * DorkOS-side turn stays open, Stop stays pressable, and the person is told
    * the stop was requested but not confirmed. Fabricating an end instead would
@@ -933,7 +930,10 @@ export class OpenCodeRuntime implements AgentRuntime {
    * that way would stop every other one too.
    */
   async interruptQuery(sessionId: string): Promise<InterruptReceipt> {
+    const settingUp = [...this.settingUp].filter((other) => other.sessionId === sessionId);
+    for (const other of settingUp) other.controller.abort();
     const turn = this.activeTurns.get(sessionId);
+    if (!turn && settingUp.length > 0) return { outcome: 'closed', runtime: this.type };
     if (!turn) return { outcome: 'not-running', reason: 'no-open-turn', runtime: this.type };
     turn.controller.abort();
     try {

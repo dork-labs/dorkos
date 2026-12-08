@@ -1,5 +1,10 @@
 import { randomUUID } from 'crypto';
 import { childEnvironment } from '@dorkos/shared/child-environment';
+import {
+  TELEMETRY_DISABLE_ENV_VARS,
+  TELEMETRY_OFF_CHILD_ENV,
+  isTelemetryDisabledByEnv,
+} from '@dorkos/shared/telemetry-consent';
 import * as pty from 'node-pty';
 import {
   TERMINAL_CLOSE_SUPERSEDED,
@@ -8,6 +13,7 @@ import {
 } from '@dorkos/shared/terminal-schemas';
 import { validateBoundary } from '../../lib/boundary.js';
 import { logger } from '../../lib/logger.js';
+import { projectSetting } from '../../lib/process/project-env-store.js';
 import { ensureSpawnHelperExecutable } from './spawn-helper-fix.js';
 
 /**
@@ -388,9 +394,24 @@ export class TerminalManager {
 /**
  * Build the environment for a spawned shell: the person's real environment
  * without DorkOS's own names, then the terminal-identifying vars xterm expects.
+ * When telemetry is off (`DO_NOT_TRACK` or `DORKOS_TELEMETRY_DISABLED`, or the
+ * project `.env`'s `DO_NOT_TRACK`), the shell gets the same telemetry-off names
+ * every agent runtime child gets, so `claude` run by hand there sends nothing
+ * either (DOR-5052).
  */
 function buildTerminalEnv(): Record<string, string> {
+  const switches = Object.fromEntries(
+    // eslint-disable-next-line no-restricted-syntax -- the real environment the shell inherits, as childEnvironment reads it
+    TELEMETRY_DISABLE_ENV_VARS.map((name) => [name, process.env[name]])
+  );
+  const telemetryOff =
+    isTelemetryDisabledByEnv(switches) ||
+    isTelemetryDisabledByEnv({ DO_NOT_TRACK: projectSetting('DO_NOT_TRACK') });
   return childEnvironment('project-work', {
-    set: { TERM: 'xterm-256color', COLORTERM: 'truecolor' },
+    set: {
+      TERM: 'xterm-256color',
+      COLORTERM: 'truecolor',
+      ...(telemetryOff ? TELEMETRY_OFF_CHILD_ENV : {}),
+    },
   });
 }

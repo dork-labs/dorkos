@@ -1,28 +1,63 @@
+import { useState } from 'react';
+
 import { useConfig } from '@/layers/entities/config';
 import { useAppStore } from '@/layers/shared/model';
-import { TelemetryConsentMoment } from '@/layers/features/telemetry-consent';
+import {
+  TelemetryChoiceMoment,
+  TelemetryConsentMoment,
+  TelemetryInformMoment,
+  accountLinkTurnedOff,
+  browserRegionSignals,
+  telemetryCardOwed,
+  telemetryCardVariant,
+} from '@/layers/features/telemetry-consent';
 import { TrustNoticeMoment, isTrustNoticeEligible } from '@/layers/features/trust-notice';
 
 import { MOMENT_PRIORITY, type MomentDescriptor } from './moment-descriptor';
 
 /**
- * Telemetry-consent descriptor — the low rung, eligible until the user makes an
- * explicit telemetry choice. Nothing is sent either way until they answer, so
- * this is an invitation and yields to any door above it.
+ * Telemetry-consent descriptor — the low rung. Picks the card's variant
+ * ({@link telemetryCardVariant}): today's invitation while the per-build
+ * default is off, else the informing card or the explicit choice (ADR
+ * 261122-133041). Today's card and the choice stay owed until an answer.
+ *
+ * ## Keeping a card up once its render is recorded
+ *
+ * The informing card is owed only until the server records it rendered,
+ * which happens as it mounts. Read naively, the record would make the moment
+ * ineligible and the host would take the dialog down under the person reading
+ * it. So once this launch has found the card owed it stays eligible for the
+ * rest of the launch, until the person answers or closes it; the next launch
+ * reads the record and does not show it again.
  *
  * Exported so the rail's extension contract is testable: this is the shape every
  * future moment copies.
  */
 export function useTelemetryMomentDescriptor(): MomentDescriptor | null {
   const { data: config } = useConfig();
-  if (config?.telemetry?.userHasDecided) return null;
+  const telemetry = config?.telemetry;
+  const [browser] = useState(browserRegionSignals);
+  const variant = telemetryCardVariant(telemetry, browser);
+  const owedNow = telemetryCardOwed(telemetry, variant);
+  const [owedThisLaunch, setOwedThisLaunch] = useState(false);
+  // Adjusting state during render, the same shape `MomentHost` uses; it runs once.
+  if (owedNow && !owedThisLaunch) setOwedThisLaunch(true);
+  if (telemetry?.userHasDecided || !(owedNow || owedThisLaunch)) return null;
+  const linkTurnedOff = accountLinkTurnedOff(telemetry);
   return {
     id: 'telemetry-consent',
     priority: MOMENT_PRIORITY.low,
-    // The moment closes itself by answering: both buttons write
-    // `userHasDecided`, this hook then returns null, and the host takes the
-    // dialog down. It has no "not now" of its own, so it ignores `onClose`.
-    render: () => <TelemetryConsentMoment />,
+    // Today's card and the choice close themselves by answering: both buttons
+    // write `userHasDecided`, this hook then returns null, and the host takes
+    // the dialog down. The informing card's "Got it" closes it with `onClose`.
+    render: ({ onClose }) =>
+      variant === 'inform' ? (
+        <TelemetryInformMoment onClose={onClose} linkTurnedOff={linkTurnedOff} />
+      ) : variant === 'choice' ? (
+        <TelemetryChoiceMoment linkTurnedOff={linkTurnedOff} />
+      ) : (
+        <TelemetryConsentMoment />
+      ),
   };
 }
 

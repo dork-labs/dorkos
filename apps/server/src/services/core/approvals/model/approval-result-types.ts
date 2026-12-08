@@ -1,4 +1,6 @@
 /** Public results and waiting options for the approval lifecycle. */
+import type { ApprovalSubject } from '@dorkos/shared/approval-schemas';
+
 /** What a requester gets back: an id to watch, and a token to retry with. */
 export interface ApprovalTicket {
   /** Display-only code matching the pending card, when a card was raised. */
@@ -45,6 +47,8 @@ export type ApprovalConsumeResult =
       authorityBindingDigest?: string;
       /** The signed-in account that said yes; absent when nobody was signed in. */
       decidedByUserId?: string;
+      /** What the card named, when it named something (DOR-1929, DOR-5626). */
+      subject?: ApprovalSubject;
     }
   | { outcome: 'pending'; approvalId: string; expiresAt: string; requestCode?: string }
   | { outcome: 'denied' | 'incomplete'; approvalId: string; reason?: string }

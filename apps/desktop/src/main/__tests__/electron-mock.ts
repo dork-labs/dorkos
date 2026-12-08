@@ -14,6 +14,7 @@ import type {
   WindowOpenHandlerResponse,
 } from 'electron';
 import { MockServerProcess, type SpawnOptions } from './server-child-mock';
+import { makeMockDock } from './electron-mock-dock';
 
 /**
  * Test double for Electron's main-process module surface.
@@ -342,6 +343,8 @@ export const app = {
   disableHardwareAcceleration: vi.fn<() => void>(),
   getPath: vi.fn((name?: string): string => (name === 'exe' ? exePath : userDataPath)),
   getVersion: vi.fn((): string => '0.1.0'),
+  /** The operating system's locale, as macOS or Windows reports it. */
+  getSystemLocale: vi.fn((): string => 'en-US'),
   /**
    * macOS-only in real Electron, and modelled unconditionally here: the code
    * that calls it (`diagnostics.ts`) feature-detects rather than branching on
@@ -358,10 +361,7 @@ export const app = {
   moveToApplicationsFolder: vi.fn((_options?: MoveToApplicationsFolderOptions): boolean => true),
   setAboutPanelOptions: vi.fn<(options: unknown) => void>(),
   setAsDefaultProtocolClient: vi.fn((): boolean => true),
-  dock: {
-    setMenu: vi.fn<(menu: unknown) => void>(),
-    setBadge: vi.fn<(text: string) => void>(),
-  },
+  dock: makeMockDock(),
   on: vi.fn((event: string, listener: (...args: unknown[]) => unknown) => {
     appBus.on(event, listener);
     return app;

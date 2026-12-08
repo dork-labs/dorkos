@@ -86,6 +86,12 @@ export interface PreviewSkillTools {
   skill: string;
   /** Each allowed-tools entry, verbatim. */
   tools: string[];
+  /**
+   * Its own `metadata.allowed-tools-reason`, on one line and cut short
+   * (DOR-3059). The package's words, shown as such. Bound into an approval
+   * with the tools, so the approval card shows what the person agreed to.
+   */
+  reason?: string;
 }
 
 /**
@@ -272,6 +278,8 @@ export interface InstallOwnershipContext {
    * the record holds every file as installed (DOR-2318: `skillRef` schedules).
    */
   prepareStaged?: (stagingDir: string) => Promise<void>;
+  /** Told the record the install wrote into its staged tree (DOR-4015). */
+  onRecorded?: (record: InstalledFiles) => void;
 }
 
 /**

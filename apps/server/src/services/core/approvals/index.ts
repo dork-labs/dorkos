@@ -61,6 +61,8 @@ export {
   resetApprovalSubjectResolvers,
   resolveApprovalSubject,
   describeRemainingArguments,
+  namedSubject,
+  subjectDisplayFields,
   type ApprovalSubjectDeclaration,
   type SubjectBearingAction,
   type ApprovalSubjectResolver,
