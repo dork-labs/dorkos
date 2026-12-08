@@ -58,6 +58,7 @@ import {
   writeInstalledFiles,
 } from '../../../marketplace/lib/records/installed-files.js';
 import { writeInstallMetadata } from '../../../marketplace/installed-metadata.js';
+import { anchorInstalledRecord } from '../../../marketplace/lib/records/record-anchors.js';
 import {
   approveExtensionSet,
   listApprovalSets,
@@ -94,14 +95,12 @@ async function folder(plugin: string, id: string) {
 async function install(plugin: string, ids: string[]) {
   for (const id of ids) await folder(plugin, id);
   const root = pluginRoot(plugin);
-  await writeInstalledFiles(
-    root,
-    await computeInstalledFiles(root, {
-      identity: { name: plugin, type: 'plugin' },
-      userEditable: [],
-      npmRan: false,
-    })
-  );
+  const record = await computeInstalledFiles(root, {
+    identity: { name: plugin, type: 'plugin' },
+    userEditable: [],
+    npmRan: false,
+  });
+  await writeInstalledFiles(root, record);
   await writeInstallMetadata(root, {
     name: plugin,
     version: '1.0.0',
@@ -109,6 +108,7 @@ async function install(plugin: string, ids: string[]) {
     installedAt: '2026-11-08T00:00:00.000Z',
     sourceRepo: 'dork-labs/marketplace',
   });
+  await anchorInstalledRecord(home, root, record);
 }
 
 interface ExtOptions {
@@ -240,6 +240,33 @@ describe('listApprovalSets', () => {
     await install('marketing', ['writer', 'social']);
     await spoil();
     const { source } = sourceOf([ext('writer', 'marketing'), ext('social', 'marketing')]);
+
+    expect(await listApprovalSets(source)).toEqual([]);
+  });
+
+  // DOR-4015: the record sits in the plugin's folder, so one rebuilt there
+  // with matching hashes, or one an install from before anchors left, proves
+  // nothing; only the record DorkOS anchored when it wrote it does.
+  it.each([
+    [
+      'rebuilt to list a planted folder',
+      async () => {
+        await folder('marketing', 'planted');
+        const root = pluginRoot('marketing');
+        const identity = { name: 'marketing', type: 'plugin' as const };
+        const opts = { identity, userEditable: [], npmRan: false };
+        await writeInstalledFiles(root, await computeInstalledFiles(root, opts));
+      },
+    ],
+    ['never anchored', async () => fs.rm(path.join(home, 'marketplace'), { recursive: true })],
+  ])('makes no set from a record %s (DOR-4015)', async (_how, spoil) => {
+    await install('marketing', ['writer', 'social']);
+    await spoil();
+    const { source } = sourceOf([
+      ext('writer', 'marketing'),
+      ext('social', 'marketing'),
+      ext('planted', 'marketing', { runtime: 'in-process' }),
+    ]);
 
     expect(await listApprovalSets(source)).toEqual([]);
   });
