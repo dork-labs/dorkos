@@ -70,7 +70,7 @@ export class RoomDriveError extends Error {
    */
   constructor(
     message: string,
-    readonly code: 'ROOM_REQUEST_FAILED' | 'POST_REJECTED' | 'STREAM_ERROR',
+    readonly code: 'ROOM_REQUEST_FAILED' | 'POST_REJECTED' | 'STREAM_ERROR' | 'TURN_NOT_STARTED',
     readonly status?: number,
     options?: { cause?: unknown }
   ) {
@@ -858,17 +858,65 @@ export async function postAsAgent(opts: {
 }
 
 /**
+ * Wait until the room's one agent member has read up to `seq`.
+ *
+ * A room turn's run moves its agent's read cursor to the trigger when it records
+ * `started` (`waiting-runs.ts` `markStarted`). An in-turn `post_to_room` always
+ * comes after that, so the stale-post check never sees its own trigger as new.
+ * A harness post made from outside the turn can beat it: the working indicator
+ * shows before `started` on a slow runner, and the post is held as stale
+ * (`reason: 'new_messages'`). Linux CI hit exactly that (Dec 8).
+ *
+ * @param opts.baseUrl - The running harness server.
+ * @param opts.roomId - The room.
+ * @param opts.seq - The trigger entry's seq.
+ * @param opts.timeoutMs - How long to wait; defaults to 15 s.
+ * @throws When the cursor has not reached `seq` in time.
+ */
+export async function waitForAgentRead(opts: {
+  baseUrl: string;
+  roomId: string;
+  seq: number;
+  timeoutMs?: number;
+}): Promise<void> {
+  const deadline = Date.now() + (opts.timeoutMs ?? 15_000);
+  for (;;) {
+    const room = await roomFetch<{
+      members?: { lastReadSeq: number; author?: { kind?: string } }[];
+    }>(opts.baseUrl, `/api/rooms/${opts.roomId}`, { method: 'GET' });
+    const agent = room?.members?.find((m) => m.author?.kind === 'agent');
+    const last = agent?.lastReadSeq ?? -1;
+    if (last >= opts.seq) return;
+    if (Date.now() > deadline) {
+      throw new RoomDriveError(
+        `the agent's read cursor stayed at ${last}, short of the trigger at ${opts.seq}`,
+        'TURN_NOT_STARTED'
+      );
+    }
+    await new Promise((done) => setTimeout(done, 100));
+  }
+}
+
+/**
  * Post AS AN AGENT and fail loudly unless the post landed.
  *
  * The rooms evals that post through the tool used to ignore the answer, so a
  * `200 { posted: false }` read as success and the case later failed with no
  * cause in the log (DOR evals, Dec 8: two cases red on Linux CI only).
  *
- * @param opts - As {@link postAsAgent}.
+ * @param opts - As {@link postAsAgent}, plus `afterSeq`: the trigger the agent's turn
+ *   answers. The post waits until the turn has read it ({@link waitForAgentRead}), as a
+ *   post from inside the turn always has.
  * @throws When the call is refused or answers `posted: false`, naming the reason.
  */
-export async function postAsAgentOrThrow(opts: Parameters<typeof postAsAgent>[0]): Promise<void> {
-  const r = await postAsAgent(opts);
+export async function postAsAgentOrThrow(
+  opts: Parameters<typeof postAsAgent>[0] & { afterSeq?: number }
+): Promise<void> {
+  const { afterSeq, ...post } = opts;
+  if (afterSeq !== undefined) {
+    await waitForAgentRead({ baseUrl: post.baseUrl, roomId: post.roomId, seq: afterSeq });
+  }
+  const r = await postAsAgent(post);
   if (r.ok && r.posted !== false) return;
   throw new Error(
     `post_to_room did not land: ok=${r.ok} code=${r.code ?? '-'} posted=${String(r.posted)} ` +

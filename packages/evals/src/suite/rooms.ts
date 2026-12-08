@@ -612,7 +612,7 @@ export const roomsToolPostIsTheOnlyReplyCase: EvalCase = {
       timeoutMs: TIMEOUT_MS,
     });
     try {
-      await postToRoom({
+      const trigger = await postToRoom({
         baseUrl: ctx.baseUrl,
         roomId: room.roomId,
         text: `${mentionOf(room, 'ada')} are the release notes ready?`,
@@ -631,6 +631,7 @@ export const roomsToolPostIsTheOnlyReplyCase: EvalCase = {
         roomId: room.roomId,
         agentPath: agentDir(ctx.sandbox, 'ada'),
         text: 'Yes — they are ready and I have linked them.',
+        afterSeq: trigger.seq,
       });
       await finishTestTurns({ baseUrl: ctx.baseUrl });
       const frames = await stream.settle({ quietMs: DELIVERY_QUIET_MS });
@@ -846,7 +847,7 @@ export const roomsDmToolPostLandsAndTriggersNobodyCase: EvalCase = {
       timeoutMs: TIMEOUT_MS,
     });
     try {
-      await postToRoom({
+      const trigger = await postToRoom({
         baseUrl: ctx.baseUrl,
         roomId: room.roomId,
         text: 'are the release notes ready?',
@@ -863,6 +864,7 @@ export const roomsDmToolPostLandsAndTriggersNobodyCase: EvalCase = {
         roomId: room.roomId,
         agentPath: agentDir(ctx.sandbox, 'ada'),
         text: 'Yes — ready, and linked.',
+        afterSeq: trigger.seq,
       });
       await finishTestTurns({ baseUrl: ctx.baseUrl });
       const frames = await stream.settle({ quietMs: DELIVERY_QUIET_MS });
