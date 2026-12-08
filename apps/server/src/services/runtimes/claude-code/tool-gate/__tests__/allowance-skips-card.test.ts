@@ -1,6 +1,6 @@
 /**
  * Claude Code's own card for `connectors.execute_write` (DOR-5645, A2b, case 11): skipped only when
- * the DorkOS gate's own allowance rule allows this exact call, on the write tool's own preflight.
+ * the DorkOS gate's own allowance rule allows this exact call, on the tool's own preflight.
  * A call the allowance doesn't cover still reaches the card, and the execute tools never join a
  * safe list.
  *
@@ -19,7 +19,7 @@ import {
   setAllowanceChainOrigin,
   type AgentAllowanceWrite,
 } from '../../../../core/prompts/agent-allowance.js';
-import { allowanceSkipsCard } from '../../../../core/prompts/should-ask.js';
+import { allowanceCardCheck, setShouldAskActivity } from '../../../../core/prompts/should-ask.js';
 import { setAllowanceCardCheck } from '../../../allowance-card.js';
 import { inSessionToolName } from '../../../../core/tool-names/tool-names.js';
 import { createCanUseTool } from '../../messaging/interactive-handlers.js';
@@ -41,6 +41,12 @@ const QUERY = {
   operationRevisionId: 'rev-query',
   arguments: {},
 };
+const ARCHIVE = {
+  connectionId: 'connection-tracker',
+  operationRevisionId: 'rev-archive',
+  arguments: {},
+};
+const DESTROY = inSessionToolName('connectors_execute_destructive');
 
 const PRINCIPAL = createServerPrincipal({
   kind: 'runtime',
@@ -56,10 +62,14 @@ const PRINCIPAL = createServerPrincipal({
 /** What the write tool's preflight reads: case 1's create, or case 6's raw query. */
 function preflightFor(input: unknown): CapabilityPreflightResult {
   const revision = (input as { operationRevisionId: string }).operationRevisionId;
+  const slugs: Record<string, string> = {
+    'rev-create': 'LINEAR_CREATE_LINEAR_ISSUE',
+    'rev-archive': 'LINEAR_ARCHIVE_ISSUE',
+  };
   const allowance: AgentAllowanceWrite = {
     toolkit: 'linear',
-    slug: revision === 'rev-create' ? 'LINEAR_CREATE_LINEAR_ISSUE' : 'LINEAR_RUN_QUERY_OR_MUTATION',
-    classification: 'write',
+    slug: slugs[revision] ?? 'LINEAR_RUN_QUERY_OR_MUTATION',
+    classification: revision === 'rev-archive' ? 'destructive' : 'write',
     allowedTeams: ['team-aurora'],
     touchedTeams: ['team-aurora'],
     writesLastHour: 0,
@@ -106,9 +116,9 @@ function call(toolName: string, input: Record<string, unknown>, mode?: Permissio
 beforeEach(() => {
   resetAllowanceLines();
   setAllowanceChainOrigin(() => 'team');
-  // The space side's answer, as boot wires it, over a stand-in for the write tool's preflight.
-  setAllowanceCardCheck(async (_principal, input, agent) =>
-    allowanceSkipsCard(preflightFor(input), agent)
+  // The space side's answer, as boot wires it, over a stand-in for the tool's own preflight.
+  setAllowanceCardCheck(
+    allowanceCardCheck(async (_principal, _tool, input) => preflightFor(input))
   );
 });
 afterEach(() => {
@@ -143,11 +153,34 @@ describe('Claude Code’s card for an allowed Linear write (DOR-5645)', () => {
   });
 
   it.each([
-    ['the dotted name', inSessionToolName('connectors.execute_write'), true],
-    ['the read tool', inSessionToolName('connectors_execute_read'), false],
-    ['the destructive tool', inSessionToolName('connectors_execute_destructive'), false],
-  ])('answers for %s', async (_label, toolName, expected) => {
-    expect(await allowanceSkipsClaudeCard(session(), toolName, CREATE, IDENTITY)).toBe(expected);
+    ['the dotted name', inSessionToolName('connectors.execute_write'), CREATE, true],
+    ['the read tool', inSessionToolName('connectors_execute_read'), CREATE, false],
+    ['an archive', DESTROY, ARCHIVE, true],
+    [
+      'an archive by the dotted name',
+      inSessionToolName('connectors.execute_destructive'),
+      ARCHIVE,
+      true,
+    ],
+    ['a write sent to the destructive tool', DESTROY, CREATE, false],
+    ['an archive sent to the write tool', WRITE, ARCHIVE, false],
+  ])('answers for %s', async (_label, toolName, input, expected) => {
+    expect(await allowanceSkipsClaudeCard(session(), toolName, input, IDENTITY)).toBe(expected);
+  });
+
+  // An archive's own cancel-window step decides it again and writes its line, so this gate's
+  // answer for an archive writes none. A write's answer writes the one line.
+  it('writes no Activity line for an archive, and one for a write', async () => {
+    const lines: unknown[] = [];
+    setShouldAskActivity({ emit: async (event) => void lines.push(event) });
+    try {
+      expect(await allowanceSkipsClaudeCard(session(), DESTROY, ARCHIVE, IDENTITY)).toBe(true);
+      expect(lines).toEqual([]);
+      expect(await allowanceSkipsClaudeCard(session(), WRITE, CREATE, IDENTITY)).toBe(true);
+      expect(lines).toHaveLength(1);
+    } finally {
+      setShouldAskActivity(undefined);
+    }
   });
 
   it('keeps the card with no connector turn, no preflight, or a refusal', async () => {

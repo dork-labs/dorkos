@@ -38,8 +38,9 @@ import { markRunningTurnOutsider, recordTurnLevels } from '../../../core/turn-po
 import { resetChosenTurns } from '../../../core/turn-power/full-autonomy.js';
 import { resetLiveOutsiderTurns } from '../../../core/turn-power/live-outsider-turns.js';
 import { setShouldAskActivity } from '../../../core/prompts/should-ask.js';
+import { setAllowanceCardCheck } from '../../../runtimes/allowance-card.js';
+import { wireAllowanceGate } from '../../../../startup/steps/capability-wiring/allowance-gate.js';
 import {
-  allowanceChainOriginOf,
   resetAllowanceLines,
   setAllowanceChainOrigin,
   type AllowanceChainOrigin,
@@ -84,6 +85,8 @@ export const REV = {
   readIssue: 'rev-read-issue',
   readComment: 'rev-read-comment',
   mailSend: 'rev-mail-send',
+  archive: 'rev-archive',
+  hardDelete: 'rev-hard-delete',
 };
 
 /**
@@ -118,6 +121,9 @@ const LIVE_ARGUMENTS: Record<string, { required: string[]; names: string[] }> = 
   LINEAR_UPDATE_LINEAR_COMMENT: { required: ['comment_id', 'body'], names: ['body', 'comment_id'] },
   LINEAR_GET_LINEAR_ISSUE: { required: ['issue_id'], names: ['issue_id'] },
   LINEAR_GET_COMMENT: { required: ['id'], names: ['id'] },
+  // From Composio's Linear docs (version 20261116_00): destructive, so not in our own grants list.
+  LINEAR_ARCHIVE_ISSUE: { required: ['issue_id'], names: ['issue_id'] },
+  LINEAR_DELETE_LINEAR_ISSUE: { required: ['issue_id'], names: ['issue_id'] },
 };
 
 /** The stored input schema for one action: the live names, or an open object for the rest. */
@@ -154,10 +160,18 @@ export interface AllowanceHarness {
     args: Record<string, unknown>,
     connectionId?: string
   ): Promise<{ outcome: string; cards: number }>;
-  /** The writes that reached the app. */
+  /** The writes and destructive calls that reached the app. */
   wrote(): { capabilityId: string; operationRevisionId: string }[];
   /** How many reads of one revision ran. */
   readsOf(rev: string): number;
+  /** One destructive call from the chat: ran, or the card's outcome, and how many cards wait. */
+  destroy(
+    chat: string,
+    operationRevisionId: string,
+    args: Record<string, unknown>
+  ): Promise<{ outcome: string; cards: number }>;
+  /** The approval each call that reached the app carried. */
+  readonly approvalsSeen: unknown[];
 }
 
 /** One test file's harness: register it inside a `describe`. */
@@ -170,17 +184,20 @@ export function useAllowanceHarness(): AllowanceHarness {
   let live: { teams: string[] } | undefined;
   let readsFail = false;
   const calls: { capabilityId: string; operationRevisionId: string }[] = [];
+  const approvalsSeen: unknown[] = [];
   const lines: { eventType: string; metadata?: unknown }[] = [];
 
   const execute = vi.fn(
     async (request: {
       capabilityId: string;
       target: { operationRevisionId: string; arguments: Record<string, unknown> };
+      approval?: unknown;
     }) => {
       calls.push({
         capabilityId: request.capabilityId,
         operationRevisionId: request.target.operationRevisionId,
       });
+      if (request.capabilityId !== 'connectors.execute_read') approvalsSeen.push(request.approval);
       if (request.capabilityId === 'connectors.execute_read') {
         if (readsFail) throw new Error('the app answered with an error');
         const args = request.target.arguments;
@@ -210,7 +227,7 @@ export function useAllowanceHarness(): AllowanceHarness {
   function revision(
     id: string,
     slug: string,
-    classification: 'read' | 'write',
+    classification: 'read' | 'write' | 'destructive',
     connection = { id: TRACKER, toolkit: 'linear' },
     schema: object = inputSchema(slug)
   ) {
@@ -246,6 +263,7 @@ export function useAllowanceHarness(): AllowanceHarness {
   beforeEach(() => {
     execute.mockClear();
     calls.length = 0;
+    approvalsSeen.length = 0;
     lines.length = 0;
     origins.clear();
     readsFail = false;
@@ -310,20 +328,25 @@ export function useAllowanceHarness(): AllowanceHarness {
     revision(REV.readIssue, 'LINEAR_GET_LINEAR_ISSUE', 'read');
     revision(REV.readComment, 'LINEAR_GET_COMMENT', 'read');
     revision(REV.mailSend, 'LINEAR_CREATE_LINEAR_ISSUE', 'write', { id: MAIL, toolkit: 'gmail' });
+    revision(REV.archive, 'LINEAR_ARCHIVE_ISSUE', 'destructive');
+    revision(REV.hardDelete, 'LINEAR_DELETE_LINEAR_ISSUE', 'destructive');
     approvals = new ApprovalService(db, { describeCapability: (id) => registry.get(id) });
     initCapabilityTierGate({ approvals });
     initPermissionGate({
       readConfig: () => ({ preset: 'trusted', defaults: { areas: {}, actions: {} } }),
       readAgentPermissions: async () => undefined,
     });
+    const authorization = new ConnectorExecutionAuthorizationService(db, connectorRegistry, {
+      ownsAgent: () => false,
+    });
+    const broker = { execute } as unknown as ConnectorExecutionBroker;
     registry = composeRegistry([connectorExecutionDomain], {
       connectorExecutionDeps: {
-        authorization: new ConnectorExecutionAuthorizationService(db, connectorRegistry, {
-          ownsAgent: () => false,
-        }),
-        broker: { execute } as unknown as ConnectorExecutionBroker,
+        authorization,
+        broker,
         access: {} as ConnectorAccessQueryService,
-        allowance: { db, origin: allowanceChainOriginOf },
+        // The boot wiring itself, so a test fails if boot ever drops part of it.
+        allowance: wireAllowanceGate(authorization, broker, db),
       },
     } as never);
   });
@@ -332,6 +355,7 @@ export function useAllowanceHarness(): AllowanceHarness {
     setShouldAskActivity(undefined);
     setAllowanceChainOrigin(() => 'unknown');
     setLiveAllowanceReader(() => undefined);
+    setAllowanceCardCheck(undefined);
     resetCapabilityTierGate();
     resetPermissionGate();
     resetChosenTurns();
@@ -362,11 +386,26 @@ export function useAllowanceHarness(): AllowanceHarness {
   }
 
   /** One write from the chat, as the connector loopback runs it: ran, or the card's outcome. */
-  async function write(
+  function write(
     chat: string,
     operationRevisionId: string,
     args: Record<string, unknown>,
     connectionId = TRACKER
+  ) {
+    return run('connectors.execute_write', chat, operationRevisionId, args, connectionId);
+  }
+
+  /** One destructive call (an archive, a delete) from the chat: ran, or the card's outcome. */
+  function destroy(chat: string, operationRevisionId: string, args: Record<string, unknown>) {
+    return run('connectors.execute_destructive', chat, operationRevisionId, args, TRACKER);
+  }
+
+  async function run(
+    tool: 'connectors.execute_write' | 'connectors.execute_destructive',
+    chat: string,
+    operationRevisionId: string,
+    args: Record<string, unknown>,
+    connectionId: string
   ) {
     const serverPrincipal = createServerPrincipal({
       kind: 'runtime',
@@ -380,7 +419,7 @@ export function useAllowanceHarness(): AllowanceHarness {
     });
     const outcome = await registry
       .invoke(
-        'connectors.execute_write',
+        tool,
         { connectionId, operationRevisionId, arguments: args },
         { serverPrincipal, identity: AGENT }
       )
@@ -392,7 +431,7 @@ export function useAllowanceHarness(): AllowanceHarness {
     return { outcome, cards: approvals.listPending().length };
   }
 
-  const wrote = () => calls.filter((call) => call.capabilityId === 'connectors.execute_write');
+  const wrote = () => calls.filter((call) => call.capabilityId !== 'connectors.execute_read');
   const readsOf = (rev: string) => calls.filter((call) => call.operationRevisionId === rev).length;
 
   return {
@@ -414,5 +453,7 @@ export function useAllowanceHarness(): AllowanceHarness {
     write,
     wrote,
     readsOf,
+    destroy,
+    approvalsSeen,
   };
 }

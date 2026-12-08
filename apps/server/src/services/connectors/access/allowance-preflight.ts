@@ -1,7 +1,7 @@
 /**
  * What the connector preflight reads for an agent's allowance (DOR-5645): whether the person's yes
- * is live for this agent, which teams this write touches, and how many writes the agent made on
- * this connection in the last hour. The rule that decides on them is
+ * is live for this agent, which teams this write or archive touches, and how many calls of its kind
+ * the agent made on this connection in the last hour. The rule that decides on them is
  * `core/prompts/agent-allowance.ts`; this file only reads.
  *
  * ## The team pre-read (Security, Dec 4)
@@ -15,7 +15,7 @@
  * - keeps only one field, the team's id (or for a comment, its issue's id), from untrusted text;
  * - asks on any failure: a refusal, a paid read, a timeout, an answer with no team.
  *
- * A comment update reads comment → issue → team. A move (`teamId` on an update) must name an
+ * An archive reads its issue's team the same way. A comment update reads comment → issue → team. A move (`teamId` on an update) must name an
  * allowed team as well as the issue's current one. An id that is not one plain string asks.
  *
  * @module services/connectors/access/allowance-preflight
@@ -37,6 +37,9 @@ import {
 import type { CapabilityPreflightResult } from '../../core/capabilities/index.js';
 import type { ServerPrincipalProof } from '../../core/connections-lease/index.js';
 import {
+  type AgentAllowanceTool,
+  AGENT_ALLOWANCE_ARCHIVE_OPERATION,
+  AGENT_ALLOWANCE_ARCHIVES_PER_HOUR,
   AGENT_ALLOWANCE_TOOLKIT,
   AGENT_ALLOWANCE_WRITE_OPERATIONS,
   AGENT_ALLOWANCE_WRITES_PER_HOUR,
@@ -76,12 +79,15 @@ export function setLiveAllowanceReader(
   liveFor = reader;
 }
 
+/** The two tools an allowance covers calls of: a write, or a destructive call (an archive). */
+export type AllowanceTool = AgentAllowanceTool;
+
 /** What the preflight needs to read an allowance. */
 export interface AllowancePreflightDeps {
   /** Prepares one call as the agent, rechecking every grant. */
   readonly authorization: {
     prepare(input: {
-      capabilityId: 'connectors.execute_read' | 'connectors.execute_write';
+      capabilityId: 'connectors.execute_read' | AllowanceTool;
       target: ConnectorExecutionTarget;
       principal: ServerPrincipalProof;
       requestedAgentId?: string;
@@ -111,23 +117,25 @@ export interface AllowancePreflightDeps {
 }
 
 /**
- * The write tool's preflight with what an allowance is decided on: the ordinary preflight result,
- * plus the `allowance` fact. The one function both the DorkOS gate and a runtime's own gate run,
- * so they decide on the same facts.
+ * A write or destructive tool's preflight with what an allowance is decided on: the ordinary
+ * preflight result, plus the `allowance` fact. The one function both the DorkOS gate and a
+ * runtime's own gate run, so they decide on the same facts.
  *
  * @param deps - The services it reads through.
+ * @param tool - The tool the call runs.
  * @param target - The tool's parsed input.
  * @param principal - The turn's verified principal.
  * @param requestedAgentId - The agent a program or person named, when one did.
  */
-export async function writePreflightWithAllowance(
+export async function preflightWithAllowance(
   deps: AllowancePreflightDeps,
+  tool: AllowanceTool,
   target: ConnectorExecutionTarget,
   principal: ServerPrincipalProof,
   requestedAgentId?: string
 ): Promise<CapabilityPreflightResult> {
   const authorized = await deps.authorization.prepare({
-    capabilityId: 'connectors.execute_write',
+    capabilityId: tool,
     target,
     principal,
     ...(requestedAgentId ? { requestedAgentId } : {}),
@@ -153,17 +161,23 @@ async function allowanceFactOf(
     touchedTeams: undefined,
     writesLastHour: 0,
   };
+  const archive =
+    operation.capabilityClassification === 'destructive' &&
+    operation.operationSlug === AGENT_ALLOWANCE_ARCHIVE_OPERATION;
+  const write =
+    operation.capabilityClassification === 'write' &&
+    AGENT_ALLOWANCE_WRITE_OPERATIONS.includes(operation.operationSlug);
   const covered =
     live !== undefined &&
-    operation.capabilityClassification === 'write' &&
-    operation.toolkit.toLowerCase() === AGENT_ALLOWANCE_TOOLKIT &&
-    AGENT_ALLOWANCE_WRITE_OPERATIONS.includes(operation.operationSlug);
+    (archive || write) &&
+    operation.toolkit.toLowerCase() === AGENT_ALLOWANCE_TOOLKIT;
   if (!covered) return fact;
-  // A write that will ask anyway spends no read: a chain nobody on the team started.
+  // A call that will ask anyway spends no read: a chain nobody on the team started.
   if (deps.origin?.(authorized.authorityBinding.approvalScope.sessionId) !== 'team') return fact;
-  const writesLastHour = writesInLastHour(deps, agentId, connectionId);
+  const writesLastHour = callsInLastHour(deps, agentId, connectionId, archive);
+  const cap = archive ? AGENT_ALLOWANCE_ARCHIVES_PER_HOUR : AGENT_ALLOWANCE_WRITES_PER_HOUR;
   // Over the cap it asks whatever the team: no read is spent on it.
-  if (writesLastHour >= AGENT_ALLOWANCE_WRITES_PER_HOUR) return { ...fact, writesLastHour };
+  if (writesLastHour >= cap) return { ...fact, writesLastHour };
   const read = (slug: string, args: Record<string, unknown>) =>
     readOne(deps, authorized, principal, requestedAgentId, slug, args);
   const touchedTeams = await teamsTouched(operation.operationSlug, authorized.arguments, read);
@@ -193,11 +207,12 @@ async function issueTeam(read: ReadOne, issueId: string): Promise<string | undef
 
 /** The one argument each covered write may name a team by; any other team-like key asks. */
 const TEAM_KEY: Readonly<Record<string, string | undefined>> = {
+  // An archive names no team: any team-like key on it asks.
   LINEAR_CREATE_LINEAR_ISSUE: 'team_id',
   LINEAR_UPDATE_ISSUE: 'teamId',
 };
 
-/** Every team one write touches, or `undefined` when any of them can't be told. */
+/** Every team one write or archive touches, or `undefined` when any of them can't be told. */
 async function teamsTouched(
   slug: string,
   args: Record<string, unknown>,
@@ -224,6 +239,11 @@ async function teamsTouched(
     if (!current) return undefined;
     const moveTo = oneId(args.teamId);
     return moveTo && moveTo !== current ? [current, moveTo] : [current];
+  }
+  if (slug === AGENT_ALLOWANCE_ARCHIVE_OPERATION) {
+    const issueId = oneId(args.issue_id);
+    const team = issueId ? await issueTeam(read, issueId) : undefined;
+    return team ? [team] : undefined;
   }
   if (slug === 'LINEAR_CREATE_LINEAR_COMMENT') {
     const issueId = oneId(args.issueId);
@@ -305,13 +325,23 @@ async function readOne(
   return undefined;
 }
 
-/** This agent's write calls on this connection in the last hour: first attempts only. */
-function writesInLastHour(
+/**
+ * This agent's calls of one kind on this connection in the last hour, first attempts only: write
+ * calls, or archives (`LINEAR_ARCHIVE_ISSUE` alone, so a carded delete never counts).
+ */
+function callsInLastHour(
   deps: AllowancePreflightDeps,
   agentId: string,
-  connectionId: string
+  connectionId: string,
+  archives: boolean
 ): number {
   const since = new Date((deps.now?.() ?? new Date()).getTime() - HOUR_MS).toISOString();
+  const kind = archives
+    ? and(
+        eq(connectorOperationRevisions.capabilityClassification, 'destructive'),
+        eq(connectorOperationRevisions.operationSlug, AGENT_ALLOWANCE_ARCHIVE_OPERATION)
+      )
+    : eq(connectorOperationRevisions.capabilityClassification, 'write');
   const row = deps.db
     .select({ n: count() })
     .from(connectorUsageAttempts)
@@ -325,7 +355,7 @@ function writesInLastHour(
         eq(connectorUsageAttempts.connectionId, connectionId),
         eq(connectorUsageAttempts.attemptIndex, 1),
         gt(connectorUsageAttempts.startedAt, since),
-        eq(connectorOperationRevisions.capabilityClassification, 'write')
+        kind
       )
     )
     .get();
@@ -333,14 +363,18 @@ function writesInLastHour(
 }
 
 /**
- * The write tool's own preflight, for a runtime's gate that is asked before the tool runs
- * (`runtimes/allowance-card.ts`). An input that is not a write target throws, which keeps the card.
+ * A tool's own preflight, for a runtime's gate that is asked before the tool runs
+ * (`runtimes/allowance-card.ts`). An input that is not a target throws, which keeps the card.
  *
- * @param deps - The same services the write tool's preflight reads through.
+ * @param deps - The same services the tool's preflight reads through.
  */
 export function allowancePreflightFor(
   deps: AllowancePreflightDeps
-): (principal: ServerPrincipalProof, input: unknown) => Promise<CapabilityPreflightResult> {
-  return (principal, input) =>
-    writePreflightWithAllowance(deps, ConnectorExecutionTargetSchema.parse(input), principal);
+): (
+  principal: ServerPrincipalProof,
+  tool: AllowanceTool,
+  input: unknown
+) => Promise<CapabilityPreflightResult> {
+  return (principal, tool, input) =>
+    preflightWithAllowance(deps, tool, ConnectorExecutionTargetSchema.parse(input), principal);
 }

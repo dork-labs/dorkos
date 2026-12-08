@@ -5,20 +5,24 @@
  * (`runtimes/claude-code/tool-gate/allowance-skips-card.ts`). One function decides both, so they
  * cannot disagree.
  *
- * A write skips the card only when every one of these holds, and asks otherwise:
+ * A write skips the card, and an archive skips both the card and the cancel window (A2c), only when
+ * every one of these holds, and asks otherwise:
  *
- * 1. the action is `connectors.execute_write` and the stored class is `write`;
+ * 1. the action is `connectors.execute_write` with stored class `write`, or
+ *    `connectors.execute_destructive` with stored class `destructive`;
  * 2. the app is Linear, checked here as well as where the yes was set;
- * 3. the operation is one of {@link ALLOWANCE_WRITE_SLUGS}, by exact name;
+ * 3. the operation is one of {@link ALLOWANCE_WRITE_SLUGS} for a write, or
+ *    {@link ALLOWANCE_ARCHIVE_SLUG} for a destructive call, by exact name. A delete always asks;
  * 4. the person's yes is live for this agent on this connection (`agent-allowances.ts` `liveFor`);
- * 5. every team the write touches is one the yes names, compared exactly. The preflight reads the
+ * 5. every team the call touches is one the yes names, compared exactly. The preflight reads the
  *    issue's team through the agent's own read access (`connectors/access/allowance-preflight.ts`);
  *    a team it could not read asks;
- * 6. the agent made fewer than {@link ALLOWANCE_WRITES_PER_HOUR} writes on this connection in the
- *    last hour, counted from the usage record. A write is counted only once it starts, so writes
- *    the agent has in flight at once can each pass: the cap can go over by that many;
+ * 6. the agent made fewer than {@link ALLOWANCE_WRITES_PER_HOUR} writes (or
+ *    {@link ALLOWANCE_ARCHIVES_PER_HOUR} archives) on this connection in the last hour, counted from
+ *    the usage record. A call is counted only once it starts, so calls the agent has in flight at
+ *    once can each pass: the cap can go over by that many, for archives as for writes;
  * 7. somebody on the team started the chain the turn belongs to ({@link setAllowanceChainOrigin}).
- *    Until a reader is wired every turn reads as `unknown`, so every write still asks.
+ *    Until a reader is wired every turn reads as `unknown`, so every call still asks.
  *
  * Each call it lets through writes one Activity line, and so does one it keeps asking because of
  * the cap, so the person sees why.
@@ -28,6 +32,8 @@
 import type { ActivityService } from '../../record/activity/activity-service.js';
 import { sessionPath } from '@dorkos/shared/session-link';
 import {
+  AGENT_ALLOWANCE_ARCHIVE_OPERATION,
+  AGENT_ALLOWANCE_ARCHIVES_PER_HOUR,
   AGENT_ALLOWANCE_TOOLKIT,
   AGENT_ALLOWANCE_WRITE_OPERATIONS,
   AGENT_ALLOWANCE_WRITES_PER_HOUR,
@@ -45,6 +51,15 @@ export const ALLOWANCE_WRITE_SLUGS: ReadonlySet<string> = new Set(AGENT_ALLOWANC
 /** The most allowed writes one agent makes on one connection in a rolling hour. */
 export const ALLOWANCE_WRITES_PER_HOUR = AGENT_ALLOWANCE_WRITES_PER_HOUR;
 
+/** The one action an allowed archive can be. */
+export const ALLOWANCE_ARCHIVE_ACTION = 'connectors.execute_destructive';
+
+/** The one destructive operation an allowance covers: archiving an issue. */
+export const ALLOWANCE_ARCHIVE_SLUG = AGENT_ALLOWANCE_ARCHIVE_OPERATION;
+
+/** The most allowed archives one agent makes on one connection in a rolling hour. */
+export const ALLOWANCE_ARCHIVES_PER_HOUR = AGENT_ALLOWANCE_ARCHIVES_PER_HOUR;
+
 /** Who started the chain a turn belongs to (DOR-5645, Security's ruling B2). */
 export type AllowanceChainOrigin = 'stranger' | 'team' | 'unknown';
 
@@ -60,7 +75,10 @@ export interface AgentAllowanceWrite {
   readonly allowedTeams: readonly string[] | undefined;
   /** Every team the write touches, or `undefined` when the preflight could not tell. */
   readonly touchedTeams: readonly string[] | undefined;
-  /** This agent's writes on this connection in the last hour, before this one. */
+  /**
+   * This agent's calls of the same kind on this connection in the last hour, before this one:
+   * writes for a write, archives for an archive.
+   */
   readonly writesLastHour: number;
 }
 
@@ -80,7 +98,7 @@ export interface AgentAllowanceGateFacts extends AgentAllowanceWrite {
 export type AllowanceWhy =
   | 'not-this-kind'
   | 'no-allowance-facts'
-  | 'not-write-class'
+  | 'wrong-class'
   | 'unsupported-app'
   | 'not-covered'
   | 'no-allowance'
@@ -99,10 +117,11 @@ export interface AgentAllowanceFacts {
   /** The allowance facts the preflight read. */
   allowance?: AgentAllowanceGateFacts;
   /**
-   * `runtime` when a runtime's own gate asks before the tool runs. The DorkOS gate then decides the
-   * same call again, and writes no second Activity line for it.
+   * `runtime` when a runtime's own gate asks before the tool runs: the DorkOS gate then decides the
+   * same call again, and writes no second Activity line for it. `probe` writes no line at all, for
+   * a runtime's gate on an archive, which the archive's own cancel-window step always decides.
    */
-  gate?: 'runtime';
+  gate?: 'runtime' | 'probe';
 }
 
 let chainOrigin: (sessionId: string) => AllowanceChainOrigin = () => 'unknown';
@@ -134,16 +153,21 @@ export function allowanceChainOriginOf(sessionId: string | undefined): Allowance
  */
 export function allowanceWhy(facts: AgentAllowanceFacts): AllowanceWhy {
   const allowance = facts.allowance;
-  if (facts.action.id !== ALLOWANCE_WRITE_ACTION) return 'not-this-kind';
+  const archive = facts.action.id === ALLOWANCE_ARCHIVE_ACTION;
+  if (!archive && facts.action.id !== ALLOWANCE_WRITE_ACTION) return 'not-this-kind';
   if (!allowance) return 'no-allowance-facts';
-  if (allowance.classification !== 'write') return 'not-write-class';
+  if (allowance.classification !== (archive ? 'destructive' : 'write')) return 'wrong-class';
   if (allowance.toolkit.toLowerCase() !== ALLOWANCE_TOOLKIT) return 'unsupported-app';
-  if (!ALLOWANCE_WRITE_SLUGS.has(allowance.slug)) return 'not-covered';
+  const covered = archive
+    ? allowance.slug === ALLOWANCE_ARCHIVE_SLUG
+    : ALLOWANCE_WRITE_SLUGS.has(allowance.slug);
+  if (!covered) return 'not-covered';
   if (!allowance.agentId || !allowance.allowedTeams || allowance.allowedTeams.length === 0) {
     return 'no-allowance';
   }
   // Before the teams: over the cap the preflight reads none, and the person sees why it asks.
-  if (allowance.writesLastHour >= ALLOWANCE_WRITES_PER_HOUR) return 'over-cap';
+  const cap = archive ? ALLOWANCE_ARCHIVES_PER_HOUR : ALLOWANCE_WRITES_PER_HOUR;
+  if (allowance.writesLastHour >= cap) return 'over-cap';
   const touched = allowance.touchedTeams;
   if (!touched || touched.length === 0) return 'team-unknown';
   const allowed = new Set(allowance.allowedTeams);
@@ -173,7 +197,7 @@ const runtimeLines = new Map<string, { count: number; at: number }>();
  * gate, which answers the same call next: it takes one note instead of a second line. Two separate
  * identical calls each leave their own note, so each still gets one line.
  */
-function writesLine(key: string, gate: 'runtime' | undefined, now: number): boolean {
+function writesLine(key: string, gate: 'runtime' | 'probe' | undefined, now: number): boolean {
   for (const [stale, note] of runtimeLines) {
     if (now - note.at <= LINE_WINDOW_MS && runtimeLines.size < 1_000) break;
     runtimeLines.delete(stale);
@@ -206,10 +230,18 @@ export function recordAllowance(
   now: number = Date.now()
 ): void {
   const allowance = facts.allowance;
-  if (!activity || !allowance || (why !== 'allowed' && why !== 'over-cap')) return;
+  if (!activity || !allowance || facts.gate === 'probe') return;
+  if (why !== 'allowed' && why !== 'over-cap') return;
   if (!writesLine(`${why}:${allowance.digest}`, facts.gate, now)) return;
   const who = facts.identity?.displayName ?? 'An agent';
   const agentPath = facts.identity?.agentPath;
+  const archive = facts.action.id === ALLOWANCE_ARCHIVE_ACTION;
+  const allowed = archive
+    ? `${who} is archiving a Linear issue without asking, as you allowed`
+    : `${who} changed something in Linear without asking, as you allowed`;
+  const capped = archive
+    ? `${who} reached its limit of ${ALLOWANCE_ARCHIVES_PER_HOUR} Linear archives an hour, so it asks`
+    : `${who} reached its limit of ${ALLOWANCE_WRITES_PER_HOUR} Linear changes an hour, so it asks`;
   void activity.emit({
     actorType: 'agent',
     ...(agentPath ? { actorId: agentPath } : {}),
@@ -218,11 +250,10 @@ export function recordAllowance(
     eventType: auditKind,
     resourceType: 'connection',
     resourceId: allowance.connectionId,
-    resourceLabel: 'Change something in a connected app',
-    summary:
-      why === 'allowed'
-        ? `${who} changed something in Linear without asking, as you allowed`
-        : `${who} reached its limit of ${ALLOWANCE_WRITES_PER_HOUR} Linear changes an hour, so it asks`,
+    resourceLabel: archive
+      ? 'Archive an issue in a connected app'
+      : 'Change something in a connected app',
+    summary: why === 'allowed' ? allowed : capped,
     ...(allowance.sessionId ? { linkPath: sessionPath({ session: allowance.sessionId }) } : {}),
     metadata: {
       promptKind: 'connector.write.agent-allowance',

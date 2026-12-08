@@ -21,6 +21,7 @@ import { CapabilityToolError } from '../../core/capabilities/mcp-envelope.js';
 import { isServerPrincipal } from '../principal/server-principal.js';
 import type { ServerPrincipalProof } from '../../core/connections-lease/index.js';
 import { SERVICE_CATALOG_TOOL_NAME } from '@dorkos/shared/connections-lease';
+import type { AgentAllowanceTool } from '@dorkos/shared/connector-agent-allowance-schemas';
 import {
   ConnectorAccessQueryError,
   type ConnectorAccessQueryService,
@@ -28,9 +29,9 @@ import {
 import type { ConnectorExecutionAuthorizationService } from './authorization-service.js';
 import type { ConnectorExecutionBroker } from './execution-broker.js';
 import type { DestructiveHoldService } from './destructive-hold.js';
-import { cancelWindowFor } from './destructive-hold-window.js';
+import { allowanceMayRunUnasked, cancelWindowFor } from './destructive-hold-window.js';
 import {
-  writePreflightWithAllowance,
+  preflightWithAllowance,
   type AllowancePreflightDeps,
 } from '../access/allowance-preflight.js';
 import { outsideWordsNote } from '../../core/turn-power/marked-turn-copy.js';
@@ -78,10 +79,17 @@ export interface ConnectorExecutionCapabilityDeps {
    */
   readonly operationsNote?: (agentId: string, connectionId: string, toolkit: string) => string;
   /**
-   * What a write's preflight reads an agent's allowance through: the database and who started the
-   * chat's chain (DOR-5645, `access/allowance-preflight.ts`). Absent, it reads none, so it asks.
+   * What a write's or destructive call's preflight reads an agent's allowance through: the database
+   * and who started the chat's chain (DOR-5645, `access/allowance-preflight.ts`), and whether the
+   * allowance lets one archive run with no card or cancel window. Absent, every call asks.
    */
-  readonly allowance?: Pick<AllowancePreflightDeps, 'db' | 'origin'>;
+  readonly allowance?: Pick<AllowancePreflightDeps, 'db' | 'origin'> & {
+    /** The allowance rule for one destructive call, on its preflight (`should-ask.ts`). */
+    readonly archiveAllowed?: (
+      preflight: CapabilityPreflightResult,
+      identity?: { agentPath: string; displayName?: string }
+    ) => boolean;
+  };
 }
 
 function requireRequestService(deps: ConnectorExecutionCapabilityDeps) {
@@ -229,11 +237,11 @@ function executionCapability(
       const executionDeps = requireExecutionDeps(deps);
       const principal = requirePrincipal(context);
       const agent = context.connectorAgentId;
-      // A write also reads what an agent's allowance is decided on (DOR-5645).
-      if (classification === 'write' && executionDeps.allowance) {
+      // A write or destructive call also reads what an agent's allowance is decided on (DOR-5645).
+      if (classification !== 'read' && executionDeps.allowance) {
         const { authorization, broker, allowance } = executionDeps;
-        const reads = { authorization, broker, ...allowance };
-        return writePreflightWithAllowance(reads, input, principal, agent);
+        const reads = { authorization, broker, db: allowance.db, origin: allowance.origin };
+        return preflightWithAllowance(reads, id as AgentAllowanceTool, input, principal, agent);
       }
       return executionDeps.authorization.preflight({
         capabilityId: id,
@@ -251,7 +259,18 @@ function executionCapability(
             _input: unknown,
             context: CapabilityInvocationContext,
             preflight: CapabilityPreflightResult
-          ) => cancelWindowFor(requireExecutionDeps(deps).holds, context, preflight),
+          ) => {
+            const { allowance, holds } = requireExecutionDeps(deps);
+            // An archive a person's yes covers runs now, with no card and no window (DOR-5645),
+            // where the window's own rules would let it run (`allowanceMayRunUnasked`).
+            const allowed = allowance?.archiveAllowed;
+            const mayRun = allowed !== undefined && (await allowanceMayRunUnasked(context));
+            if (mayRun && allowed(preflight, context.identity)) {
+              const authorityBindingDigest = preflight.authorityBinding.approvalScope.digest;
+              return async () => ({ via: 'allowance' as const, authorityBindingDigest });
+            }
+            return cancelWindowFor(holds, context, preflight);
+          },
         }
       : {}),
     invoke: async (deps, input, context) => {
