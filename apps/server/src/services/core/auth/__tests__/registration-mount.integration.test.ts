@@ -150,7 +150,9 @@ describe('the sign-up hook, through the /api/auth mount', () => {
   // reads the role itself, so this proves the role rule, not the scope.)
   it('refuses every sign-up on a hub', async () => {
     role.value = 'hub';
-    const res = await signUp('hub');
+    // A hub's limiter refuses a request that names no client (400) before the
+    // hook sees it, so this one names the address its platform would set.
+    const res = await signUp('hub').set('Fly-Client-IP', '203.0.113.7');
     expect(res.status).toBe(403);
     // Not REGISTRATION_CLOSED: the client reads that as "an owner exists",
     // and a pooled hub has no owner.

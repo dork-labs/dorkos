@@ -18,7 +18,7 @@
  *
  * @module middleware/rate-limit-key
  */
-import { isIPv6 } from 'node:net';
+import { isIP, isIPv6 } from 'node:net';
 import { Address6 } from 'ip-address';
 import { env } from '../env.js';
 import { currentServerRole } from '../lib/server-role.js';
@@ -89,26 +89,56 @@ export function rateLimitKey(
  * entry. Only the in-process ngrok agent reaches those listeners, and ngrok's
  * edge adds the address it saw last, so that entry is the edge-observed client
  * and a caller's own `X-Forwarded-For` only ever lands to its left. A hub is
- * keyed the same way: it admits nothing but the health check unless the
- * request carries its front door's proof (`hub/hub-serving.ts`), so its peer
- * is always that front door, and the front door adds the client it saw last.
+ * keyed by {@link hubClientKey} instead, and never by a forwarded header.
  * Every other request (the main listener, the network) keeps
  * {@link rateLimitKey}, so no new header is trusted on a direct connection.
  *
  * @param request - The facts of the request being counted (`honoRequestFacts`).
- * @returns The bucket key.
+ * @returns The bucket key, or `null` on a hub whose request names no client
+ *   it can trust: the limiter refuses that request.
  */
 export function edgeClientRateLimitKey(
-  request: Pick<RequestFacts, 'peerAddress' | 'forwardedAddress' | 'ingress'>
-): string {
-  if (
-    request.ingress === 'own-tunnel' ||
-    request.ingress === 'managed' ||
-    currentServerRole() === 'hub'
-  ) {
+  request: Pick<RequestFacts, 'peerAddress' | 'forwardedAddress' | 'ingress' | 'headers'>
+): string | null {
+  if (currentServerRole() === 'hub') return hubClientKey(request.headers[FLY_CLIENT_IP]);
+  if (request.ingress === 'own-tunnel' || request.ingress === 'managed') {
     return addressKey(request.forwardedAddress);
   }
   return rateLimitKey(request);
+}
+
+/** The header a hub's platform sets to the client address it saw. */
+export const FLY_CLIENT_IP = 'fly-client-ip';
+
+/**
+ * The bucket key for a request to a hub, or `null` when it names no client
+ * that can be trusted.
+ *
+ * A hub's front door never forwards a request: it has the platform deliver
+ * the client's own request to the hub, which sets `Fly-Client-IP` to the
+ * address it saw. A forwarded header (`X-Forwarded-For`, `Forwarded`) holds
+ * whatever the client sent and is never read here. The rules are the front
+ * door's own: exactly one copy, which must parse as an IP address; an IPv4
+ * address mapped into IPv6 counts as the IPv4 address, and any other IPv6
+ * address as its /64 network. Anything else is `null`, and the limiter
+ * refuses the request rather than put it in a bucket it shares with others.
+ *
+ * This holds only while a hub is reachable through its front door alone: a
+ * hub with an address of its own would take the header from anyone.
+ *
+ * @param value - The request's `Fly-Client-IP`, as Node parsed it.
+ * @returns The bucket key, or `null`.
+ */
+export function hubClientKey(value: string | string[] | undefined): string | null {
+  // Node joins a header sent twice into one value with a comma.
+  if (typeof value !== 'string' || value.includes(',')) return null;
+  const address = value.trim();
+  const family = isIP(address);
+  if (family === 4) return address;
+  if (family !== 6) return null;
+  const parsed = new Address6(address);
+  if (parsed.isMapped4()) return parsed.to4().correctForm();
+  return new Address6(`${address}/64`).networkForm();
 }
 
 /** One address as a bucket key, or the shared unknown bucket when there is none. */
