@@ -258,10 +258,18 @@ try {
   await new Promise<void>((resolve) => echo.listen(0, '127.0.0.1', resolve));
   const address = echo.address();
   assert(address && typeof address !== 'string');
+  // The two live sites answer slowly or not at all often enough to flake a push run (3 of
+  // about 6 runs on Dec 7), so they run only on the scheduled and manual runs, which set
+  // DORKOS_PUBLIC_CHROME_LIVE_SITES. The local echo page always runs, and goes first.
+  const live = process.env.DORKOS_PUBLIC_CHROME_LIVE_SITES === '1';
   const pages = [
     ['echo', `http://127.0.0.1:${address.port}/`],
-    ['browserscan', 'https://www.browserscan.net/bot-detection'],
-    ['godaddy', 'https://sso.godaddy.com/'],
+    ...(live
+      ? ([
+          ['browserscan', 'https://www.browserscan.net/bot-detection'],
+          ['godaddy', 'https://sso.godaddy.com/'],
+        ] as const)
+      : []),
   ] as const;
   // The person's open initializes this agent's profile; an agent open may only reuse it.
   const opened = await browser.openForPerson({ mode: 'new-window', sessionId: PUBLIC_CHROME_CHAT });
@@ -432,7 +440,9 @@ try {
         typedNothing: true,
         signedIn: false,
         realProfileUsed: false,
-        stopLeftDetached: true,
+        // Stop is proven in the GoDaddy leg, so only on runs with the live sites.
+        stopLeftDetached: live,
+        liveSites: live,
         doneSavedPersonCookie: true,
       },
       null,

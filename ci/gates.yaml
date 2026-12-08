@@ -207,7 +207,7 @@ gates:
   # --- desktop-smoke.yml ---
   - id: wf.desktop-smoke.packaged-runtime
     source: .github/workflows/desktop-smoke.yml
-    purpose: Packages and launches the macOS app and proves its bundled server answers and shuts down cleanly.
+    purpose: Packages and launches the macOS app and proves its bundled server answers and shuts down cleanly; the public Chrome proof's live-site legs (browserscan, GoDaddy) run on its daily schedule and manual runs only, the local echo leg on every run.
 
   # --- docs-openapi-check.yml ---
   - id: wf.docs-openapi-check.attest
