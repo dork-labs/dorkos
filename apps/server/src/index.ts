@@ -194,12 +194,17 @@ async function start() {
     ...upToDataDirectory,
     ...(await openConfigAndDatabase(refs, upToDataDirectory)),
   };
-  const { db, dbPath } = upToDatabase;
-  // Standing permissions are retired and their table is dropped by the next
-  // migration; the live ones are recorded first, so the permission sweep can
-  // write one history line for each once the Activity log exists.
-  captureLiveStandingGrants(db, dorkHome, logger, standingGrantLicence);
-  runMigrations(db);
+  const { db, dbPath, endMigrationPhase } = upToDatabase;
+  try {
+    // Standing permissions are retired and their table is dropped by the next
+    // migration; the live ones are recorded first, so the permission sweep can
+    // write one history line for each once the Activity log exists.
+    captureLiveStandingGrants(db, dorkHome, logger, standingGrantLicence);
+    runMigrations(db);
+  } finally {
+    // Closes the desktop app's data-update pause the snapshot opened (`migration-phase.ts`).
+    endMigrationPhase();
+  }
   // Only now may the settings the capture read go: see `retireStandingGrantSettings`.
   try {
     configManager.retireStandingGrantSettings();

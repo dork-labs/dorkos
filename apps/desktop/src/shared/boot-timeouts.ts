@@ -32,3 +32,16 @@ export const SERVER_READY_TIMEOUT_MS = 60_000;
  * first, instead of the parent tripping its generic "Server start timeout".
  */
 export const SERVER_READY_PARENT_TIMEOUT_MS = SERVER_READY_TIMEOUT_MS + 10_000;
+
+/**
+ * Parent's wait while the child reports a data update (the pre-migration
+ * snapshot and the database migrations).
+ *
+ * That time does not count against either window above: the snapshot takes
+ * about 50 s and one migration measured 3-6 minutes on a 6.8 GB install, and the
+ * old windows killed that server on every launch. Only the parent enforces this
+ * cap, because the update blocks the child's event loop and no timer there can
+ * fire. Generous, because stopping early only rolls the update back to be tried
+ * again from the start.
+ */
+export const MIGRATION_TIMEOUT_MS = 30 * 60_000;

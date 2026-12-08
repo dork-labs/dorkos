@@ -2,7 +2,7 @@ import { app, dialog } from 'electron';
 import log from 'electron-log';
 import { signInWindow, type WindowSignInOutcome } from './sign-in/window-sign-in';
 import { rememberSharingCardKey, sharingCardKeyFor } from './sign-in/sharing-card-key';
-import { SERVER_READY_PARENT_TIMEOUT_MS } from '../shared/boot-timeouts';
+import { MIGRATION_TIMEOUT_MS, SERVER_READY_PARENT_TIMEOUT_MS } from '../shared/boot-timeouts';
 import { chooseServerPort } from './server-port';
 import { spawnServer, type ServerChild } from './server-spawn';
 import { formatServerOutput } from './server-output';
@@ -27,6 +27,18 @@ import { describeLogLocation } from './log-location';
 
 /** How long a graceful shutdown gets before the child is killed outright. */
 const SHUTDOWN_GRACE_MS = 5_000;
+
+/** Why startup gave up on a child that stayed silent. */
+const NOT_IN_TIME = 'The DorkOS server did not start in time.';
+
+/**
+ * Why startup gave up on a data update. The migrations run in one transaction,
+ * so killing the child rolls them back: the data really is unchanged. No advice
+ * to restart: the "DorkOS couldn't start" dialog around it already gives it.
+ */
+const UPDATE_TOO_LONG =
+  `Updating your data took over ${MIGRATION_TIMEOUT_MS / 60_000} minutes, so DorkOS stopped. ` +
+  'Your data is unchanged.';
 
 /**
  * What the supervised child is doing.
@@ -245,7 +257,8 @@ function reportCrash(code: number | null, output: string[], uptimeMs: number): v
  *   port in the scanned range is free (a `PortUnavailableError`, which
  *   `index.ts` shows without its usual "try restarting" preamble); if the child
  *   cannot be spawned; or if it exits or stays silent before signalling
- *   readiness (within {@link SERVER_READY_PARENT_TIMEOUT_MS}).
+ *   readiness (within {@link SERVER_READY_PARENT_TIMEOUT_MS}, with a data update
+ *   it reports given up to {@link MIGRATION_TIMEOUT_MS} of its own).
  */
 export async function startServer(): Promise<number> {
   installSafetyNet();
@@ -267,18 +280,35 @@ export async function startServer(): Promise<number> {
   }
 
   const started = child;
+  const giveUpAfter = (ms: number, message: string): NodeJS.Timeout =>
+    setTimeout(() => settleStart(withServerOutput(message, started.recentErrors())), ms);
   await new Promise<void>((resolve, reject) => {
-    const timeout = setTimeout(
-      () =>
-        settleStart(
-          withServerOutput('The DorkOS server did not start in time.', started.recentErrors())
-        ),
-      SERVER_READY_PARENT_TIMEOUT_MS
-    );
-    pendingStart = { resolve, reject, timeout };
+    pendingStart = {
+      resolve,
+      reject,
+      timeout: giveUpAfter(SERVER_READY_PARENT_TIMEOUT_MS, NOT_IN_TIME),
+    };
 
     started.on('message', (msg: unknown) => {
-      if (!isReadyMessage(msg)) return;
+      // A data update blocks the child for minutes (`server-readiness.ts`): it
+      // gets its own cap, then the rest of boot gets a fresh normal window.
+      const migrating = isChildMessage(msg, 'migrating');
+      if (migrating || isChildMessage(msg, 'migrated')) {
+        if (!pendingStart || child !== started) return;
+        clearTimeout(pendingStart.timeout);
+        // CI's packaged smoke looks for these two lines (`smoke-boot-log.ts`).
+        const steps = (msg as { pending?: unknown }).pending;
+        log.info(
+          migrating
+            ? `[server] Data update started (${typeof steps === 'number' ? steps : '?'} steps).`
+            : '[server] Data update finished.'
+        );
+        pendingStart.timeout = migrating
+          ? giveUpAfter(MIGRATION_TIMEOUT_MS, UPDATE_TOO_LONG)
+          : giveUpAfter(SERVER_READY_PARENT_TIMEOUT_MS, NOT_IN_TIME);
+        return;
+      }
+      if (!isChildMessage(msg, 'ready')) return;
       // The ready message carries this process's sharing-card key.
       rememberSharingCardKey(started, msg);
       settleStart(null);
@@ -339,13 +369,13 @@ export function sharingCardKeyForWindow(): string | null {
   return sharingCardKeyFor(child);
 }
 
-/** Is this the child's "I'm serving" handshake message? */
-function isReadyMessage(msg: unknown): boolean {
+/** Is this a `{ type }` message from the child (`ready`, `migrating`, `migrated`)? */
+function isChildMessage(msg: unknown, type: string): boolean {
   return (
     typeof msg === 'object' &&
     msg !== null &&
     'type' in msg &&
-    (msg as { type: unknown }).type === 'ready'
+    (msg as { type: unknown }).type === type
   );
 }
 
