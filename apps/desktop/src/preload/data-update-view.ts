@@ -29,15 +29,19 @@ export interface DataUpdatePage {
 
 /**
  * Elapsed time as the page writes it: seconds, then minutes and seconds, then
- * hours and minutes.
+ * hours and minutes, with a zero last part left off ("2 min", "1 h"). The same
+ * words as the CLI's (the server's `formatElapsed`).
  *
  * @param ms - Milliseconds elapsed; negative counts as none.
  */
 export function formatElapsed(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));
   if (s < 60) return `${s} s`;
-  if (s < 3600) return `${Math.floor(s / 60)} min ${s % 60} s`;
-  return `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`;
+  const [big, bigUnit, small, smallUnit] =
+    s < 3600
+      ? [Math.floor(s / 60), 'min', s % 60, 's']
+      : [Math.floor(s / 3600), 'h', Math.floor((s % 3600) / 60), 'min'];
+  return small === 0 ? `${big} ${bigUnit}` : `${big} ${bigUnit} ${small} ${smallUnit}`;
 }
 
 /**
