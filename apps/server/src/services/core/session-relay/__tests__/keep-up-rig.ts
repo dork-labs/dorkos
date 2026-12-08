@@ -34,7 +34,8 @@ type Role = RelayPin['role'];
  * (it signs a refusal naming a newer relay version); or `mute` (it takes the
  * connection and never answers).
  */
-export type HomeMode = 'up' | 'down' | 'forged' | 'refused-version' | 'mute' | 401 | 404 | 503;
+export type HomeMode =
+  'up' | 'down' | 'forged' | 'refused-version' | 'mute' | 401 | 404 | 409 | 503;
 
 /** A pin as `role`, paused or not. */
 export const pinAs = (role: Role, paused = false): RelayPin => ({
@@ -84,6 +85,7 @@ export function rig(options: RigOptions = {}) {
   const dials: number[] = [];
   const refusals: RelayHomeRefusal[] = [];
   const refusedDials = { count: 0 };
+  const rekeysAsked: number[] = [];
   const connect = () => {
     dials.push(Date.now());
     wire = new Wire();
@@ -129,6 +131,7 @@ export function rig(options: RigOptions = {}) {
     ...(options.random ? { random: options.random } : {}),
     onHomeProblem: (refusal) => refusals.push(refusal),
     onRefusedDial: () => (refusedDials.count += 1),
+    onRekeyNeeded: (status) => void rekeysAsked.push(status),
   });
   return {
     dialer,
@@ -139,6 +142,8 @@ export function rig(options: RigOptions = {}) {
     refusals,
     /** How many dials the home's address refused, each one counted (W6). */
     refusedDials,
+    /** The status of each refused dial the dialer asked to re-key on. */
+    rekeysAsked,
     /** What the home is from the next dial on. */
     set home(next: HomeMode) {
       mode = next;

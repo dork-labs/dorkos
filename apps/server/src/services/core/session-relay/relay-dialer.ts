@@ -261,9 +261,9 @@ export class RelayDialer {
     );
     // An answer before the hub's proof only names what this dial shows.
     socket.on('refused', (status: number) => {
-      if (this.current.state === 'dialing' && this.current.socket === socket && status === 401) {
-        this.current.failure = 'unrecognised';
-      }
+      if (this.current.state !== 'dialing' || this.current.socket !== socket) return;
+      if (status === 401 || status === 409) this.current.failure = 'unrecognised';
+      if (status === 401 || status === 409) this.deps.onRekeyNeeded?.(status); // relay-rekey.ts
     });
     socket.on(
       'error',
