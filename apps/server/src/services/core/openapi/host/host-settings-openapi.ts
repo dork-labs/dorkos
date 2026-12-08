@@ -1,9 +1,9 @@
 /**
  * The host's own settings in the API document: the person's own tunnel, DorkOS
  * managed remote access, the settings read, an agent folder's MCP servers, the
- * switches on an MCP server every agent gets, agent templates and one
- * workspace. These entries describe what the hand routes answer today; they
- * validate nothing (the routes in `routes/` do).
+ * switches on an MCP server every agent gets and agent templates. These entries
+ * describe what the hand routes answer today; they validate nothing (the
+ * routes in `routes/` do).
  *
  * A front-door write that can wait for "Confirm it's you" gets its 428 from
  * `HELD_WRITES` (`services/core/auth/step-up/front-door-openapi.ts`), not here.
@@ -24,7 +24,6 @@ import {
   GlobalMcpServerViewSchema,
 } from '@dorkos/shared/global-mcp-schemas';
 import { TemplateEntrySchema } from '@dorkos/shared/template-catalog';
-import { WorkspaceSchema } from '@dorkos/shared/workspace';
 import { problemResponse as error } from '../problem-openapi.js';
 
 /** The login gate's answer to a read with no sign-in or key. */
@@ -317,49 +316,10 @@ function registerTemplateWritesOpenApi(registry: OpenAPIRegistry): void {
   });
 }
 
-/** Reading one workspace, by its id or by a path inside it. */
-function registerWorkspaceReadsOpenApi(registry: OpenAPIRegistry): void {
-  registry.registerPath({
-    method: 'get',
-    path: '/api/workspaces/lookup',
-    tags: ['Workspaces'],
-    summary: 'Find the workspace that holds a path',
-    description:
-      'The workspace whose folder holds an absolute path, such as a chat’s folder, or `null` ' +
-      'when none does. Any caller the login gate lets in may read it.',
-    request: {
-      query: z.object({ path: z.string().min(1).describe('An absolute path.') }),
-    },
-    responses: {
-      200: {
-        description: 'The workspace, or `null`',
-        ...json(z.object({ workspace: WorkspaceSchema.nullable() })),
-      },
-      400: { $ref: '#/components/responses/ValidationProblem' },
-      401: READ_401,
-      500: error('The workspaces could not be read (`internal_error`)'),
-    },
-  });
-  registry.registerPath({
-    method: 'get',
-    path: '/api/workspaces/{id}',
-    tags: ['Workspaces'],
-    summary: 'Read one workspace',
-    description: 'One workspace by its id. Any caller the login gate lets in may read it.',
-    request: { params: z.object({ id: z.string().describe('The workspace’s id.') }) },
-    responses: {
-      200: { description: 'The workspace', ...json(WorkspaceSchema) },
-      401: READ_401,
-      404: error('No workspace has that id (`not_found`)'),
-      500: error('The workspaces could not be read (`internal_error`)'),
-    },
-  });
-}
-
 /**
  * Register the host settings routes: the own tunnel, managed remote access, the
  * settings read, an agent folder's MCP servers, an MCP server's switches,
- * template writes and the workspace reads.
+ * and template writes.
  *
  * @param registry - The server's OpenAPI registry.
  */
@@ -369,5 +329,4 @@ export function registerHostSettingsOpenApi(registry: OpenAPIRegistry): void {
   registerSettingsReadsOpenApi(registry);
   registerGlobalMcpPatchOpenApi(registry);
   registerTemplateWritesOpenApi(registry);
-  registerWorkspaceReadsOpenApi(registry);
 }

@@ -518,6 +518,9 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'diff.pending': 'local',
   'diff.revert': 'local',
   'workspaces.list': 'local',
+  // One workspace, by its id or a path inside it (DOR-4978): what DorkOS recorded making it.
+  'workspaces.get': 'local',
+  'workspaces.lookup': 'local',
   'workspaces.scan': 'local',
   'workspaces.pin': 'local',
   // A workspace's dev ports (DOR-4978): numbers DorkOS gave it.

@@ -28,10 +28,11 @@ export function createWorkspaceMethods(baseUrl: string) {
       return { root: first.root, worktrees: rows, warnings: first.warnings };
     },
 
-    // The document reads `owner` as optional (it has a default); the cast keeps today's type.
+    // A read on the capability mount (DOR-4978), which never waits on an approval; the
+    // document reads `owner` as optional (it has a default). The cast keeps today's type.
     async resolveWorkspace(absPath: string): Promise<Workspace | null> {
-      const answer = await api.call('workspaces.getLookup', { query: { path: absPath } });
-      return answer.workspace as Workspace | null;
+      const answer = await api.call('workspaces.lookup', { query: { path: absPath } });
+      return (answer as { workspace: Workspace | null }).workspace;
     },
   };
 }

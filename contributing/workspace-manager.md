@@ -23,7 +23,8 @@ apps/server/src/services/workspace/
   workspace-reconciler.ts                  # 5-min cache↔manifest sync
   worktree-scan.ts                         # read-only adoption scan of the root (DOR-1056)
   index.ts                                 # createWorkspaceSubsystem() + get/setWorkspaceManager()
-apps/server/src/routes/workspaces.ts       # /api/workspaces
+  workspace-capabilities.ts                # the reads, the pin and the ports, on the capability mount
+apps/server/src/routes/workspaces.ts       # make and remove (hand routes until DOR-5540)
 apps/client/src/layers/entities/workspace  # useWorktreeScan, useWorkspaceForSession
 apps/client/.../features/status/GitStatusItem.tsx     # the session-view indicator
 apps/client/.../widgets/workspaces         # the /workspaces page (read-only)
