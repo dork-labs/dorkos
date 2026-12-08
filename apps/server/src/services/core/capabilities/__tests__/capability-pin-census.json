@@ -66,6 +66,7 @@
   "connectors.list_access_changes tier=observe area=- audience=- mcp=-",
   "connectors.list_agent_allowances tier=observe area=- audience=person mcp=-",
   "connectors.list_agent_connections tier=observe area=- audience=person mcp=-",
+  "connectors.list_allowance_teams tier=observe area=- audience=person mcp=-",
   "connectors.list_connections tier=observe area=- audience=person mcp=-",
   "connectors.list_every_agent_grants tier=observe area=- audience=person mcp=-",
   "connectors.list_exclusions tier=observe area=- audience=person mcp=-",

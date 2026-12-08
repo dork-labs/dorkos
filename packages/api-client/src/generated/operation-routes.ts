@@ -206,6 +206,7 @@ export const OPERATION_ROUTES = {
   "connectors.listUsageAgent": { method: "GET", path: "/connectors/usage/agent" },
   "connectors.list_agent_allowances": { method: "GET", path: "/connectors/connections/{connectionId}/agent-allowances" },
   "connectors.list_agent_connections": { method: "GET", path: "/connectors/agents/{agentId}/connections" },
+  "connectors.list_allowance_teams": { method: "GET", path: "/connectors/connections/{connectionId}/agent-allowances/{agentId}/teams" },
   "connectors.list_connections": { method: "GET", path: "/connectors/connections" },
   "connectors.list_every_agent_grants": { method: "GET", path: "/connectors/every-agent-grants" },
   "connectors.list_exclusions": { method: "GET", path: "/connectors/connections/{connectionId}/exclusions" },
