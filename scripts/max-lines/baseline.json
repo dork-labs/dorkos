@@ -27,7 +27,7 @@
     "apps/client/src/space/components/Channel.tsx": 744,
     "apps/client/src/space/components/CommunityAdministration.tsx": 722,
     "apps/client/src/space/components/Manage.tsx": 905,
-    "apps/desktop/scripts/smoke-packaged.ts": 595,
+    "apps/desktop/scripts/smoke-packaged.ts": 584,
     "apps/e2e/capture/config.ts": 562,
     "apps/server/src/routes/test-control.ts": 638,
     "apps/server/src/services/browser/egress/broker/broker.ts": 660,

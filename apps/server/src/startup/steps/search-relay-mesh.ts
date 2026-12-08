@@ -9,6 +9,7 @@
 import { selectSearchSources, SearchIndexer } from '../../services/search/index.js';
 import { env } from '../../env.js';
 import { logger, logError } from '../../lib/logger.js';
+import { bootProgress } from '../boot-watch/boot-progress.js';
 import { configManager } from '../../services/core/config-manager.js';
 import { resolveTasksFiring } from '../../services/tasks/resolve-firing.js';
 import { TaskStore } from '../../services/tasks/task-store.js';
@@ -526,6 +527,7 @@ export async function startSearchRelayAndMesh(
   // The room worktree folders room turns stood in before they moved home, read
   // once and never grown — see `setAgentSessionSources` above.
   refs.frozenWorktrees = await frozenRoomWorktrees(dorkHome).catch(() => []);
+  bootProgress.mark('search, relay and mesh started');
   return { schedulerConfig, tasksEnabled, firing, relayEnabled, meshSignalEmitter };
 }
 
