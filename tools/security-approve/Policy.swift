@@ -193,6 +193,7 @@ let gatePathEntries = #"""
 ^apps/server/src/services/rooms/room-turn-runner\.ts$
 ^apps/server/src/services/rooms/turn-door/
 ^apps/server/src/services/runs/
+^apps/server/src/services/runs/wakes/
 ^apps/server/src/services/publishing-copy/
 ^apps/server/src/startup/publishing/publishing-copy\.ts$
 ^packages/shared/src/config-schema/publishing\.ts$

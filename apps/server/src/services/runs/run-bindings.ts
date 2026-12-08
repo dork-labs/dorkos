@@ -32,6 +32,8 @@ import { createRunFactsSink, type HandedStarts } from './run-facts-sink.js';
 import { isUniqueViolation, type RunStore } from './run-store.js';
 import type { RunRuleView, TurnRun } from './run-types.js';
 import { createTurnUsageStore } from './turn-usage/turn-usage-store.js';
+import { withWakeFacts } from './wakes/wake-facts.js';
+import { WakeStore } from './wakes/wake-store.js';
 
 type BoundFact = Extract<RunFact, { kind: 'bound' }>;
 
@@ -135,7 +137,8 @@ function keepUsage(usage: TurnUsageStore, store: RunStore, fact: RunFact): void 
 /**
  * The run record's facts sink, with `bound` facts linked here, `usage` facts
  * kept in the turn usage ledger, records registered by
- * {@link createRunBackgroundWork}, and every other fact written as
+ * {@link createRunBackgroundWork}, a chat's moves and its end handed to the
+ * wake store too ({@link withWakeFacts}), and every other fact written as
  * {@link createRunFactsSink} writes it.
  *
  * @param db - The machine store.
@@ -161,7 +164,8 @@ export function linkingFactsSink(
         : fact.kind === 'usage'
           ? keepUsage(usage, store, fact)
           : sink.report(fact),
-    dispatcher: sink.dispatcher,
+    // A chat's registrations follow it when it is re-keyed, carried or gone (§6.7).
+    dispatcher: withWakeFacts(sink.dispatcher, new WakeStore(db)),
     // One kind so far (C10): every record is a background-work registration.
     record: (record) => void work.register(record),
   };
