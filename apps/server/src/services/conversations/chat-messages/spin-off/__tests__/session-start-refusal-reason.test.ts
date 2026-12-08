@@ -4,7 +4,7 @@
  * "This chat runs at Default", which sent people and agents looking for a mode nobody set.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { CLAUDE_CODE_CAPABILITIES } from '../../runtime-constants.js';
+import { CLAUDE_CODE_CAPABILITIES } from '../../../../runtimes/claude-code/runtime-constants.js';
 
 vi.mock('../../../../core/runtime-registry.js', () => ({
   runtimeRegistry: {

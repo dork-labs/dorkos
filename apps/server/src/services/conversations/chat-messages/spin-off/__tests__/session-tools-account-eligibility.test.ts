@@ -14,7 +14,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { MeshCore } from '@dorkos/mesh';
 import type { AccountUsage } from '@dorkos/shared/account-usage';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
-import { CLAUDE_CODE_CAPABILITIES } from '../../runtime-constants.js';
+import { CLAUDE_CODE_CAPABILITIES } from '../../../../runtimes/claude-code/runtime-constants.js';
 
 const runtimes = vi.hoisted(() => new Map<string, unknown>());
 const rules = vi.hoisted(() => ({ claudeCode: {} as Record<string, unknown> }));
@@ -97,7 +97,7 @@ import {
   clearTestHomes,
   registerTestHomes,
 } from '../../../../core/agent-identity/__tests__/agent-home-fixture.js';
-import { checkClaudeLaunchAccount } from '../../launch-account-check.js';
+import { checkClaudeLaunchAccount } from '../../../../runtimes/claude-code/launch-account-check.js';
 import type { AgentToolDeps } from '../../../../core/agent-tool-kit/agent-tool-kit.js';
 import { createSessionStartHandler } from '../../../../../startup/agent-tool-reach/session-start.js';
 import { installSpinOffPort } from './session-tools-port.fixture.js';

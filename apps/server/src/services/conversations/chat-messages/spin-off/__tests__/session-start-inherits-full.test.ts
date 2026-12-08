@@ -13,7 +13,7 @@ import {
   resolveCeilingLevel,
   type DeclaredModes,
 } from '@dorkos/shared/permission-semantics';
-import { CLAUDE_CODE_CAPABILITIES } from '../../runtime-constants.js';
+import { CLAUDE_CODE_CAPABILITIES } from '../../../../runtimes/claude-code/runtime-constants.js';
 
 vi.mock('../../../../core/runtime-registry.js', () => ({
   runtimeRegistry: {

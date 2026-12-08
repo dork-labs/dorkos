@@ -5,9 +5,9 @@
  * fails if the matching rule in `grantMode` is removed.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { CLAUDE_CODE_CAPABILITIES } from '../../runtime-constants.js';
-import { CODEX_CAPABILITIES } from '../../../codex/runtime-constants.js';
-import { OPENCODE_CAPABILITIES } from '../../../opencode/runtime-constants.js';
+import { CLAUDE_CODE_CAPABILITIES } from '../../../../runtimes/claude-code/runtime-constants.js';
+import { CODEX_CAPABILITIES } from '../../../../runtimes/codex/runtime-constants.js';
+import { OPENCODE_CAPABILITIES } from '../../../../runtimes/opencode/runtime-constants.js';
 
 const CAPS = {
   'claude-code': CLAUDE_CODE_CAPABILITIES,
@@ -93,7 +93,8 @@ describe('a chat set to Never ask only starts chats that cannot ask', () => {
   });
 
   it('holds on a stranger’s turn too: the running mode stays Never ask', async () => {
-    const { runningPermissionMode } = await import('../../turn-permission.js');
+    const { runningPermissionMode } =
+      await import('../../../../runtimes/claude-code/turn-permission.js');
     const running = runningPermissionMode({
       permissionMode: 'dontAsk',
       turnPermissionCeiling: 'runtime-default',

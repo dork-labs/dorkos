@@ -5,7 +5,7 @@
  * @module services/runtimes/claude-code/mcp-tools
  */
 import { createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
-import { bindsOpenerWhenAvailable, requiresDocPrincipal } from './doc-principal-policy.js';
+import { bindsOpenerWhenAvailable, requiresDocPrincipal } from '../../doc-principal-policy.js';
 import type { McpToolSession } from './types.js';
 import type { AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
 import { alwaysLoadedToolsFor, loadsAgentToAgentTools } from './tool-exposure.js';

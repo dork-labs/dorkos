@@ -1,3 +1,10 @@
+/**
+ * Which capability calls take the turn's verified principal, beside the in-session caller facts
+ * (`agent-facts.ts`) they are added to. Runtime-neutral: it names capability ids, not a runtime.
+ *
+ * @module services/runtimes/doc-principal-policy
+ */
+
 /** Existing Doc handlers require live runtime authority, independent of the connector allowlist. */
 const DOCUMENT_PRINCIPAL_IDS = new Set([
   'ui.configure_doc_channel',

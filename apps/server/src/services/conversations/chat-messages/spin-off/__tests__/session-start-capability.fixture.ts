@@ -2,7 +2,7 @@
  * `session_start` driven as the capability (C9b), for `session-tools.test.ts`: on the external
  * server for a named identity, and on Claude Code's in-session server over a live session.
  *
- * @module services/runtimes/claude-code/mcp-tools/__tests__/session-start-capability.fixture
+ * @module services/conversations/chat-messages/spin-off/__tests__/session-start-capability.fixture
  */
 import { noopLogger } from '@dorkos/shared/logger';
 import { createTestDb } from '@dorkos/test-utils/db';
@@ -13,7 +13,7 @@ import { composeRegistry } from '../../../../core/capabilities/index.js';
 import { invokeCapabilityAsMcpResult } from '../../../../core/capabilities/mcp-projection.js';
 import { chatStartSpinOffToolsDomain } from '../../../../core/operator/agent-tools/start-spin-off-capability.js';
 import { createCoreToolReach } from '../../../../../startup/agent-tool-reach/core-tool-reach.js';
-import { createDorkOsToolServer } from '../index.js';
+import { createDorkOsToolServer } from '../../../../runtimes/claude-code/mcp-tools/index.js';
 
 /** A call's MCP answer, as the tests read it. */
 type Answer = Promise<{ isError?: boolean; content: { type: 'text'; text: string }[] }>;

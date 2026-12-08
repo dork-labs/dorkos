@@ -6,7 +6,7 @@ import {
   createInSessionContextResolver,
   resolveAgentHome,
 } from '../../../../core/agent-identity/index.js';
-import { createCanUseTool } from '../../messaging/interactive-handlers.js';
+import { createCanUseTool } from '../../../../runtimes/claude-code/messaging/interactive-handlers.js';
 /**
  * `session_start` (spec `claude-account-fleet` D5): an agent starts a session
  * of its own, optionally on a named account. The session always runs as the
@@ -43,9 +43,9 @@ import type { PermissionMode } from '@dorkos/shared/types';
 import type { AccountAdvisor } from '@dorkos/extension-api/server';
 import { USER_CONFIG_DEFAULTS, type UserConfig } from '@dorkos/shared/config-schema';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
-import { CLAUDE_CODE_CAPABILITIES } from '../../runtime-constants.js';
-import { creditsClaudeRoot } from '../../credits-root.js';
-import { CODEX_CAPABILITIES } from '../../../codex/runtime-constants.js';
+import { CLAUDE_CODE_CAPABILITIES } from '../../../../runtimes/claude-code/runtime-constants.js';
+import { creditsClaudeRoot } from '../../../../runtimes/claude-code/credits-root.js';
+import { CODEX_CAPABILITIES } from '../../../../runtimes/codex/runtime-constants.js';
 import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
 import { recordTurnLevels } from '../../../../core/turn-power/turn-levels.js';
 import { resetLiveOutsiderTurns } from '../../../../core/turn-power/live-outsider-turns.js';
@@ -184,7 +184,7 @@ import {
   clearTestHomes,
   registerTestHomes,
 } from '../../../../core/agent-identity/__tests__/agent-home-fixture.js';
-import { resolveLaunchAccountRoot as resolveLaunch } from '../../claude-config-dir.js';
+import { resolveLaunchAccountRoot as resolveLaunch } from '../../../../runtimes/claude-code/claude-config-dir.js';
 import type { AgentToolDeps } from '../../../../core/agent-tool-kit/agent-tool-kit.js';
 import type { AgentIdentity } from '../../../../core/agent-identity/index.js';
 import { createTestDb } from '@dorkos/test-utils/db';
@@ -201,7 +201,7 @@ import {
   initSessionVisibility,
   resetSessionVisibility,
 } from '../../../../record/audit/session-visibility.js';
-import { SessionStore } from '../../sessions/session-store.js';
+import { SessionStore } from '../../../../runtimes/claude-code/sessions/session-store.js';
 import { createSessionStartHandler } from '../../../../../startup/agent-tool-reach/session-start.js';
 import { installSpinOffPort } from './session-tools-port.fixture.js';
 import { externalStart, inSessionStart } from './session-start-capability.fixture.js';

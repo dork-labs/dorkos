@@ -6,7 +6,7 @@
  * settle (the double's `onSettled`) walks its run to its end here, the way the
  * dispatcher's own hook would.
  *
- * @module services/runtimes/claude-code/mcp-tools/__tests__/session-tools-port.fixture
+ * @module services/conversations/chat-messages/spin-off/__tests__/session-tools-port.fixture
  */
 import { createTestDb } from '@dorkos/test-utils/db';
 import { dispatchSessionMessage } from '../../../../session/launch/launch-session.js';
