@@ -67,7 +67,7 @@ jobs:
           gh api "repos/$REPO/contents/.github/scripts/required-workflow-runs.jq?ref=main" --jq .content |
             base64 -d >"$lib/required-workflow-runs.jq" 2>/dev/null &&
             [ -s "$lib/required-workflow-runs.jq" ] || nothing "main's workflow-id module could not be read"
-          ids=$(jq -cn -L "$lib" 'include "required-workflow-runs"; [required_workflows[] | .repo, .ruleset]' 2>/dev/null) ||
+          ids=$(jq -cn -L "$lib" 'include "required-workflow-runs"; [required_workflows | del(."release-window")[] | .repo, .ruleset]' 2>/dev/null) ||
             nothing "main's workflow-id module could not be loaded"
           jq -e 'length > 0 and all(.[]; type == "number" and . > 0 and floor == .)' <<<"$ids" >/dev/null ||
             nothing "an id in main's module is not a positive whole number"

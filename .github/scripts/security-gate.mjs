@@ -913,7 +913,9 @@ export function githubApi(repository, token, apiUrl = 'https://api.github.com') 
         )
       ).data,
     statuses: (sha) => pages(`/commits/${sha}/statuses`),
-    checkRuns: (sha) => pages(`/commits/${encodeURIComponent(sha)}/check-runs`, 'check_runs'),
+    // Every attempt, not only the newest: lastRequiredCheck dates a check by when it turned green.
+    checkRuns: (sha) =>
+      pages(`/commits/${encodeURIComponent(sha)}/check-runs?filter=all`, 'check_runs'),
     rulesets: () => pages('/rulesets'),
     ruleset: async (id) => (await request(`${root}/rulesets/${encodeURIComponent(id)}`)).data,
     setStatus: async (sha, state, description) =>

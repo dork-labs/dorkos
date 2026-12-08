@@ -13,10 +13,15 @@ name: required-workflows-on-label
 # labels the gates read (an exact, fixed list), it lists the runs on the pull
 # request's head commit and re-runs, through the REST endpoint, the latest
 # completed run of each workflow id in the fixed set kept in
-# `.github/scripts/required-workflow-runs.jq` on main. That file is read through
-# the API: nothing is checked out. A workflow id that has a run queued or in
-# progress is left alone. Any doubt (a head that is not a commit sha, a module
-# that cannot be read, an id that is not a number) re-runs nothing.
+# `.github/scripts/required-workflow-runs.jq` on main, except release-window's.
+# That file is read through the API: nothing is checked out. release-window
+# reads no label, and its last run on a head can be a failure from an old
+# freeze: re-running that on every label change finished it after the label
+# each time, so security-gate saw every relabel as older than a required check
+# (Dec 8, #5105). release-window-refresh.yml re-runs it when a freeze lifts.
+# A workflow id that has a run queued or in progress is left alone. Any doubt
+# (a head that is not a commit sha, a module that cannot be read, an id that is
+# not a number) re-runs nothing.
 #
 # `pull_request_target`, so main's copy of this file runs. Its token holds
 # actions: write only, it names no secret and no environment, and no text
@@ -67,7 +72,7 @@ jobs:
           gh api "repos/$REPO/contents/.github/scripts/required-workflow-runs.jq?ref=main" --jq .content |
             base64 -d >"$lib/required-workflow-runs.jq" 2>/dev/null &&
             [ -s "$lib/required-workflow-runs.jq" ] || nothing "main's workflow-id module could not be read"
-          ids=$(jq -cn -L "$lib" 'include "required-workflow-runs"; [required_workflows[] | .repo, .ruleset]' 2>/dev/null) ||
+          ids=$(jq -cn -L "$lib" 'include "required-workflow-runs"; [required_workflows | del(."release-window")[] | .repo, .ruleset]' 2>/dev/null) ||
             nothing "main's workflow-id module could not be loaded"
           jq -e 'length > 0 and all(.[]; type == "number" and . > 0 and floor == .)' <<<"$ids" >/dev/null ||
             nothing "an id in main's module is not a positive whole number"
