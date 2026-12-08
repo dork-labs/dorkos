@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261208-073726",
+ "file": "ci/ledger/261208-073726-release-artifact-no-persisted-creds.md",
+ "pr": 5392,
+ "merged_at": "2026-12-08T08:33:17Z",
+ "sha": "5b5e4ba3c5c66299d11b0688b27f2521009e4ed6",
+ "resolved_at": "2026-12-08T16:29:09.040Z"
+}

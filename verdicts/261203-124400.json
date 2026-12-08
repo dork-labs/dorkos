@@ -3,7 +3,7 @@
  "id": "261203-124400",
  "verdict": "pending",
  "reason": "The after-window runs to 2026-12-18T04:22:09Z; the verdict is computed on 2026-12-19.",
- "computed_at": "2026-12-07T16:49:08.841Z",
+ "computed_at": "2026-12-08T16:29:09.040Z",
  "hypothesis_hash": "eb84cbb73ce894fc",
  "metric": "gate.wf.browser-native-release-artifact.build-windows-owner.duration_p90@workflow_dispatch",
  "anchor": "2026-12-04T04:22:09Z",
@@ -25,9 +25,12 @@
  "after": {
   "from": "2026-12-04T04:22:09Z",
   "to": "2026-12-18T04:22:09Z",
-  "n": 0,
-  "value": null
+  "n": 1,
+  "value": 1.2
  },
- "confounders": [],
+ "confounders": [
+  "261207-145136",
+  "261208-073726"
+ ],
  "slo": null
 }

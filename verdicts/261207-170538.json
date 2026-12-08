@@ -1,0 +1,33 @@
+{
+ "schema": 1,
+ "id": "261207-170538",
+ "verdict": "pending",
+ "reason": "The after-window runs to 2026-12-14T18:45:49Z; the verdict is computed on 2026-12-15.",
+ "computed_at": "2026-12-08T16:29:09.040Z",
+ "hypothesis_hash": "078f931a84401017",
+ "metric": "tracked.dependabot-npm-shards-finished",
+ "anchor": "2026-12-07T18:45:49Z",
+ "prs": [
+  5353
+ ],
+ "baseline": {
+  "value": 0,
+  "source": "ledger"
+ },
+ "target": 3,
+ "min_n": 10,
+ "before": {
+  "from": "2026-11-30T18:45:49Z",
+  "to": "2026-12-07T18:45:49Z",
+  "n": 0,
+  "value": null
+ },
+ "after": {
+  "from": "2026-12-07T18:45:49Z",
+  "to": "2026-12-14T18:45:49Z",
+  "n": 0,
+  "value": null
+ },
+ "confounders": [],
+ "slo": null
+}

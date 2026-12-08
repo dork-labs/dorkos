@@ -3,7 +3,7 @@
  "id": "261123-010539",
  "verdict": "pending",
  "reason": "Waiting: 4 of 8 after-window days not collected (2026-11-24, 11-25, 11-29, 11-30); backfill reaches them first.",
- "computed_at": "2026-12-07T16:49:08.841Z",
+ "computed_at": "2026-12-08T16:29:09.040Z",
  "hypothesis_hash": "e01e333016bf68d2",
  "metric": "gate.wf.credential-free-build.credential-free-build.duration_p90@pull_request",
  "anchor": "2026-11-23T02:22:13Z",

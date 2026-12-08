@@ -1,9 +1,9 @@
 {
  "schema": 1,
  "id": "261109-060757",
- "verdict": "pending",
- "reason": "The after-window runs to 2026-12-07T07:16:48Z; the verdict is computed on 2026-12-08.",
- "computed_at": "2026-12-07T16:49:08.841Z",
+ "verdict": "inconclusive",
+ "reason": "Confounded: 261113-194550, 261118-130500, 261205-223605 changed the same gate inside the after-window (2026-11-09T07:16:48Z to 2026-12-07T07:16:48Z), so the movement cannot be attributed to this change alone.",
+ "computed_at": "2026-12-08T16:29:09.040Z",
  "hypothesis_hash": "544e812e9f14f9e8",
  "metric": "gate.wf.desktop-release.build-macos.failure_rate",
  "anchor": "2026-11-09T07:16:48Z",
