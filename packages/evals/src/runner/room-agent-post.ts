@@ -3,8 +3,8 @@
  * path (`rooms.post`), the way an injected `dorkos` server would from inside a
  * turn.
  *
- * Split out of `room-drive.ts` (Dec 8) when the two rooms tool-post evals went
- * red on Linux CI only: the post answered `200 { posted: false }` and the cases
+ * Split out of `room-drive.ts` after the two rooms tool-post evals went red on
+ * Linux CI only: the post answered `200 { posted: false }` and the cases
  * read that as success, so the log never said why.
  *
  * @module runner/room-agent-post
@@ -64,6 +64,9 @@ export async function postAsAgent(opts: {
  * working indicator shows before `started` on a slow runner, and the stale-post
  * check then holds the post (`reason: 'new_messages'`). Linux CI hit exactly that.
  *
+ * Reads the room's FIRST agent member: right for the one-agent rooms that post
+ * this way today; a two-agent room would need the posting agent's author id.
+ *
  * @param opts.baseUrl - The running harness server.
  * @param opts.roomId - The room.
  * @param opts.timeoutMs - How long to wait; defaults to 15 s.
@@ -86,7 +89,9 @@ export async function waitForAgentRead(opts: {
       { method: 'GET' }
     );
     const mine = (page?.entries ?? []).filter((e) => e.authorId === room?.viewerAuthorId);
-    const target = Math.max(0, ...mine.map((e) => e.seq));
+    // Nothing from the person yet: there is no trigger to have read.
+    if (mine.length === 0) return;
+    const target = Math.max(...mine.map((e) => e.seq));
     const last = room?.members?.find((m) => m.author?.kind === 'agent')?.lastReadSeq ?? -1;
     if (last >= target) return;
     if (Date.now() > deadline) {
@@ -112,8 +117,9 @@ export async function postAsAgentOrThrow(opts: Parameters<typeof postAsAgent>[0]
   await waitForAgentRead({ baseUrl: opts.baseUrl, roomId: opts.roomId });
   const r = await postAsAgent(opts);
   if (r.ok && r.posted !== false) return;
-  throw new Error(
+  throw new RoomDriveError(
     `post_to_room did not land: ok=${r.ok} code=${r.code ?? '-'} posted=${String(r.posted)} ` +
-      `reason=${r.reason ?? '-'} handedOff=${String(r.handedOff)}`
+      `reason=${r.reason ?? '-'} handedOff=${String(r.handedOff)}`,
+    'POST_REJECTED'
   );
 }
