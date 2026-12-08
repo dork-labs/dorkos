@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# main-red-alarm.sh — is a push-to-main workflow red, and has someone been told?
+# main-red-alarm.sh — is a workflow red on main, and has someone been told?
 #
 #   scripts/main-red-alarm.sh decide <facts.json>
 #   scripts/main-red-alarm.sh act
 #
 # DOR-5579 (plan-thin-gates step 2). The red-main alarm, run by
-# .github/workflows/main-red-alarm.yml when a push run of a workflow in
+# .github/workflows/main-red-alarm.yml when a push run (or, for Evals, a scheduled run) of a workflow in
 # WORKFLOWS completes on main and every 30 minutes. It replaces the laptop
 # alarm, whose DorkOS schedule never ran (main's full browser run was red from
 # Nov 26 to Nov 29 while 94 PRs merged, and nobody was told).
@@ -42,8 +42,9 @@
 # flight at the head holds everything (QUIET pending) until it finishes.
 #
 # facts.json: {workflow, now, runs: [{id, sha, status, conclusion, attempt,
-#              created, updated}] (push runs of the workflow on main, any
-#              order), issue: null | {number, since, sha, notified}}
+#              created, updated}] (push runs of the workflow on main, or
+#              the runs of its named event, any order),
+#              issue: null | {number, since, sha, notified}}
 #
 # `act` gathers the facts of every workflow in WORKFLOWS with `gh`, decides,
 # and writes: the label (once, if missing), issues, comments, body markers and
@@ -66,9 +67,11 @@ BOT='github-actions[bot]'
 STILL_RED_FIRST=60
 STILL_RED_EVERY=120
 
-# Workflow name|file. The names must match main-red-alarm.yml's
+# Workflow name|file[|event]. The names must match main-red-alarm.yml's
 # `workflow_run.workflows:` (scripts/test-main-red-alarm.sh checks): the
-# workflows behind main's required checks that run on push to main.
+# workflows behind main's required checks that run on push to main, and the
+# nightly Evals run, which runs on main only by schedule (red from Nov 29 to
+# Dec 7 with nobody told). The event is push unless named.
 WORKFLOWS='browser-test|browser-test.yml
 test|test.yml
 lint|lint.yml
@@ -76,7 +79,8 @@ credential-free-build|credential-free-build.yml
 db-check|db-check.yml
 docs-openapi-check|docs-openapi-check.yml
 scripts-test|scripts-test.yml
-Codex binary (macOS)|codex-binary-macos.yml'
+Codex binary (macOS)|codex-binary-macos.yml
+Evals|evals.yml|schedule'
 
 usage() {
   sed -n '4,5p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
@@ -144,11 +148,11 @@ marker() { printf '<!-- main-red-alarm since=%s sha=%s notified=%s -->' "$1" "$2
 
 # One workflow: gather, decide, write. Prints what it did.
 one() {
-  local wf=$1 file=$2 issues=$3 now=$4 title runs issue facts line verb a b c d e f2 body pr n
+  local wf=$1 file=$2 issues=$3 now=$4 ev=${5:-push} title runs issue facts line verb a b c d e f2 body pr n
   title="main is red: $wf"
-  runs=$("$GH" api "repos/$REPO/actions/workflows/$file/runs?branch=main&event=push&per_page=100" \
+  runs=$("$GH" api "repos/$REPO/actions/workflows/$file/runs?branch=main&event=$ev&per_page=100" \
     --jq '[.workflow_runs[] | {id, sha: .head_sha, status, conclusion, attempt: .run_attempt, created: .created_at, updated: .updated_at}]') ||
-    { echo "$wf: could not read its push runs" >&2; return 1; }
+    { echo "$wf: could not read its $ev runs" >&2; return 1; }
   # The oldest open issue with this exact title that this workflow opened; its
   # marker, or its creation time when the marker is gone.
   issue=$(jq -c --arg t "$title" --arg iso "$ISO" '
@@ -173,7 +177,7 @@ one() {
           --jq '[.[] | select(.merged_at != null)] | first | .number // empty' 2>/dev/null) || pr=
         [[ "$pr" =~ ^[1-9][0-9]*$ ]] || pr=
         body="$(marker "$c" "$a" none)
-\`$wf\` is red on main: its newest completed push run failed.
+\`$wf\` is red on main: its newest completed $ev run failed.
 
 - First red commit: [\`${a:0:7}\`](https://github.com/$REPO/commit/$a)
 - First red run: $(run_url "$b")"
@@ -182,10 +186,10 @@ one() {
         body+="
 - Merged PR at that commit: $([ -n "$pr" ] && echo "#$pr" || echo 'none found')
 - Red since: $c ($d min)"
-        [ "$f2" = window-start ] && body+=", or earlier: no green push run is in the 100 newest"
+        [ "$f2" = window-start ] && body+=", or earlier: no green $ev run is in the 100 newest"
         body+="
 
-The red-main alarm (main-red-alarm.yml, DOR-5579) opened this. It comments after 60 minutes red, then at most every 2 hours, and closes this once the newest completed push run of \`$wf\` on main is green. The failing jobs, and the bisect's answer for a rolling run, are on the after-merge-failure issues."
+The red-main alarm (main-red-alarm.yml, DOR-5579) opened this. It comments after 60 minutes red, then at most every 2 hours, and closes this once the newest completed $ev run of \`$wf\` on main is green. The failing jobs, and the bisect's answer for a rolling run, are on the after-merge-failure issues."
         # No assignee yet: after-merge-alert has told the author, and most red
         # runs on main are flakes that auto-revert's re-run clears in minutes.
         # ASSIGNEE is added at the first still-red comment.
@@ -227,7 +231,7 @@ The red-main alarm (main-red-alarm.yml, DOR-5579) opened this. It comments after
 }
 
 act() {
-  local now issues wf file rc=0
+  local now issues wf file ev rc=0
   now=${NOW:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}
   [[ "$now" =~ $ISO ]] || err "bad NOW: $now"
   ensure_label
@@ -236,9 +240,9 @@ act() {
     err "could not list the open $LABEL issues"
   # --paginate prints one array per page.
   issues=$(jq -s 'add // []' <<<"$issues") || err "unreadable issue list"
-  while IFS='|' read -r wf file; do
+  while IFS='|' read -r wf file ev; do
     [ -n "$wf" ] || continue
-    one "$wf" "$file" "$issues" "$now" || rc=2
+    one "$wf" "$file" "$issues" "$now" "${ev:-push}" || rc=2
   done <<<"$WORKFLOWS"
   return "$rc"
 }

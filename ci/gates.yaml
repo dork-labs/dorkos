@@ -350,7 +350,7 @@ gates:
   # --- main-red-alarm.yml ---
   - id: wf.main-red-alarm.poll
     source: .github/workflows/main-red-alarm.yml
-    purpose: Never gates a merge. Owned by ci-steward. When a required-check workflow's newest completed push run on main is red, opens one main-red issue per workflow per red stretch, comments after 60 minutes (assigning doriancollier) and then at most every 2 hours, and closes it with the minutes red once that workflow is green on main (DOR-5579).
+    purpose: Never gates a merge. Owned by ci-steward. When a required-check workflow's newest completed push run on main is red (for the nightly Evals run, its newest scheduled run), opens one main-red issue per workflow per red stretch, comments after 60 minutes (assigning doriancollier) and then at most every 2 hours, and closes it with the minutes red once that workflow is green on main (DOR-5579).
 
   # --- red-budget.yml ---
   - id: wf.red-budget.measure
