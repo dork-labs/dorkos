@@ -261,10 +261,12 @@ describe('the teams an agent can see, for the person’s picker (DOR-5645)', () 
 });
 
 describe('teamsIn', () => {
-  it('drops control and text-direction characters from names and keys', () => {
-    expect(teamsIn([{ id: AURORA, name: 'Aur\u202Eora\u0007', key: '\u2066AUR' }])).toEqual([
-      { id: AURORA, name: 'Aurora', key: 'AUR' },
-    ]);
+  it('drops control, zero-width, text-direction and tag characters from names and keys', () => {
+    expect(
+      teamsIn([
+        { id: AURORA, name: 'Au\u200Br\u202Eora\u0007\u{E0041}\uFEFF', key: '\u2066AU\u2060R' },
+      ])
+    ).toEqual([{ id: AURORA, name: 'Aurora', key: 'AUR' }]);
   });
 
   it('finds the team list at any of a few levels, and keeps only real team ids', () => {

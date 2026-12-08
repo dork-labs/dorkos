@@ -25,6 +25,7 @@ import { createLoadGateMethods } from './load-gate-methods';
 import { createQueuedChatMethods } from './queued-chat-methods';
 import { createConnectorSpendingMethods } from './connector-spending-methods';
 import { createConnectorWritesBackMethods } from './connector-writes-back-methods';
+import { createConnectorAgentAllowanceMethods } from './connector-agent-allowance-methods';
 import { createRemoteAccessMethods } from './remote-access-methods';
 import { createMarketplaceMethods } from './marketplace-methods';
 import { createHarnessMethods } from './harness-methods';
@@ -97,6 +98,7 @@ export interface HttpTransport
     ReturnType<typeof createQueuedChatMethods>,
     ReturnType<typeof createConnectorSpendingMethods>,
     ReturnType<typeof createConnectorWritesBackMethods>,
+    ReturnType<typeof createConnectorAgentAllowanceMethods>,
     ReturnType<typeof createRemoteAccessMethods>,
     ReturnType<typeof createMarketplaceMethods>,
     ReturnType<typeof createHarnessMethods>,
@@ -172,6 +174,7 @@ export class HttpTransport implements Transport {
       createQueuedChatMethods(baseUrl, () => this.clientId),
       createConnectorSpendingMethods(baseUrl),
       createConnectorWritesBackMethods(baseUrl),
+      createConnectorAgentAllowanceMethods(baseUrl),
       createRemoteAccessMethods(baseUrl),
       createMarketplaceMethods(baseUrl),
       createHarnessMethods(baseUrl),
