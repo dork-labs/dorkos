@@ -2,7 +2,8 @@ import { app, dialog } from 'electron';
 import log from 'electron-log';
 import { signInWindow, type WindowSignInOutcome } from './sign-in/window-sign-in';
 import { rememberSharingCardKey, sharingCardKeyFor } from './sign-in/sharing-card-key';
-import { MIGRATION_TIMEOUT_MS, SERVER_READY_PARENT_TIMEOUT_MS } from '../shared/boot-timeouts';
+import { SERVER_READY_PARENT_TIMEOUT_MS } from '../shared/boot-timeouts';
+import { watchDataUpdate } from './data-update/watch';
 import { chooseServerPort } from './server-port';
 import { spawnServer, type ServerChild } from './server-spawn';
 import { formatServerOutput } from './server-output';
@@ -30,15 +31,6 @@ const SHUTDOWN_GRACE_MS = 5_000;
 
 /** Why startup gave up on a child that stayed silent. */
 const NOT_IN_TIME = 'The DorkOS server did not start in time.';
-
-/**
- * Why startup gave up on a data update. The migrations run in one transaction,
- * so killing the child rolls them back: the data really is unchanged. No advice
- * to restart: the "DorkOS couldn't start" dialog around it already gives it.
- */
-const UPDATE_TOO_LONG =
-  `Updating your data took over ${MIGRATION_TIMEOUT_MS / 60_000} minutes, so DorkOS stopped. ` +
-  'Your data is unchanged.';
 
 /**
  * What the supervised child is doing.
@@ -258,7 +250,8 @@ function reportCrash(code: number | null, output: string[], uptimeMs: number): v
  *   `index.ts` shows without its usual "try restarting" preamble); if the child
  *   cannot be spawned; or if it exits or stays silent before signalling
  *   readiness (within {@link SERVER_READY_PARENT_TIMEOUT_MS}, with a data update
- *   it reports given up to {@link MIGRATION_TIMEOUT_MS} of its own).
+ *   it reports kept to its own timers). A start that fails during a data update
+ *   throws a `DataUpdateFailedError` (`data-update/`).
  */
 export async function startServer(): Promise<number> {
   installSafetyNet();
@@ -282,6 +275,19 @@ export async function startServer(): Promise<number> {
   const started = child;
   const giveUpAfter = (ms: number, message: string): NodeJS.Timeout =>
     setTimeout(() => settleStart(withServerOutput(message, started.recentErrors())), ms);
+  // A data update blocks boot for minutes: it gets its own timers, then the
+  // rest of boot a fresh normal window (`data-update/watch.ts`).
+  const update = watchDataUpdate({
+    isCurrent: () => pendingStart !== null && child === started,
+    fail: settleStart,
+    pauseBootWindow: () => {
+      if (pendingStart) clearTimeout(pendingStart.timeout);
+    },
+    restartBootWindow: () => {
+      if (!pendingStart) return;
+      pendingStart.timeout = giveUpAfter(SERVER_READY_PARENT_TIMEOUT_MS, NOT_IN_TIME);
+    },
+  });
   await new Promise<void>((resolve, reject) => {
     pendingStart = {
       resolve,
@@ -290,25 +296,7 @@ export async function startServer(): Promise<number> {
     };
 
     started.on('message', (msg: unknown) => {
-      // A data update blocks the child for minutes (`server-readiness.ts`): it
-      // gets its own cap, then the rest of boot gets a fresh normal window.
-      const migrating = isChildMessage(msg, 'migrating');
-      if (migrating || isChildMessage(msg, 'migrated')) {
-        if (!pendingStart || child !== started) return;
-        clearTimeout(pendingStart.timeout);
-        // CI's packaged smoke looks for these two lines (`smoke-boot-log.ts`).
-        const steps = (msg as { pending?: unknown }).pending;
-        log.info(
-          migrating
-            ? `[server] Data update started (${typeof steps === 'number' ? steps : '?'} steps).`
-            : '[server] Data update finished.'
-        );
-        pendingStart.timeout = migrating
-          ? giveUpAfter(MIGRATION_TIMEOUT_MS, UPDATE_TOO_LONG)
-          : giveUpAfter(SERVER_READY_PARENT_TIMEOUT_MS, NOT_IN_TIME);
-        return;
-      }
-      if (!isChildMessage(msg, 'ready')) return;
+      if (update.handle(msg) || !isChildMessage(msg, 'ready')) return;
       // The ready message carries this process's sharing-card key.
       rememberSharingCardKey(started, msg);
       settleStart(null);
@@ -337,8 +325,9 @@ export async function startServer(): Promise<number> {
       started.kill();
       clearChild();
     }
-    throw err;
+    throw update.explain(err);
   });
+  update.stop();
 
   state = 'ready';
   serverPort = port;
@@ -369,7 +358,7 @@ export function sharingCardKeyForWindow(): string | null {
   return sharingCardKeyFor(child);
 }
 
-/** Is this a `{ type }` message from the child (`ready`, `migrating`, `migrated`)? */
+/** Is this a `{ type }` message from the child (`ready`, or a data update's)? */
 function isChildMessage(msg: unknown, type: string): boolean {
   return (
     typeof msg === 'object' &&

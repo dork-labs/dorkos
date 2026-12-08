@@ -130,6 +130,12 @@ export interface QuitGuardOptions {
    * or not it was the installer that started it.
    */
   recordUpdateInstallIntent: () => void;
+  /**
+   * Ask before a quit stops the server's data update; resolves whether to go
+   * ahead, at once when none is running (`data-update/confirm-quit.ts`).
+   * Passed in, like the rest, so this module stays a leaf.
+   */
+  confirmStoppingDataUpdate?: () => Promise<boolean>;
 }
 
 /** The options {@link armQuitGuard} was given, for {@link confirmInterruptingAgents} to reuse. */
@@ -217,6 +223,7 @@ async function runQuitSequence(options: QuitGuardOptions): Promise<void> {
   // asking again would be a second dialog for one decision. Spent on read so
   // it can never carry into a later, unrelated quit.
   const quitPreconfirmed = consumePreconfirmedQuit();
+  if (!quitPreconfirmed && !(await (options.confirmStoppingDataUpdate?.() ?? true))) return;
   if (!quitPreconfirmed && !(await confirmInterruptingAgents())) return;
 
   quitting = true;
