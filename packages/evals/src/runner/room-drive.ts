@@ -80,7 +80,7 @@ export class RoomDriveError extends Error {
 }
 
 /** JSON request helper: throws a {@link RoomDriveError} on any non-2xx. */
-async function roomFetch<T>(
+export async function roomFetch<T>(
   baseUrl: string,
   path: string,
   init: { method: string; body?: unknown }
@@ -802,126 +802,6 @@ export async function mintAgentToken(opts: {
     body: { agentPath: opts.agentPath },
   });
   return token;
-}
-
-/**
- * Post into a room AS AN AGENT, through the real `post_to_room` capability
- * (`POST /api/capabilities/rooms.post/invoke`).
- *
- * **This is the mechanism under test, not a stand-in for it.** A scripted
- * test-mode turn cannot call the tool itself — a scenario is handed the message
- * it is answering and nothing else, no room id and no registry — so the driver
- * makes the call the injected `dorkos` MCP server would make: the same
- * capability, the same handler, the same `RoomService.postFromTool`, under a
- * real agent identity. What is faked is the model's decision to call it; what is
- * exercised is everything that happens because it did.
- *
- * @param opts.baseUrl - The running harness server.
- * @param opts.roomId - The room to post into.
- * @param opts.agentPath - The posting agent's registered directory.
- * @param opts.text - What to say.
- * @returns The capability's raw result, or the typed refusal it threw.
- */
-export async function postAsAgent(opts: {
-  baseUrl: string;
-  roomId: string;
-  agentPath: string;
-  text: string;
-}): Promise<{
-  ok: boolean;
-  code?: string;
-  posted?: boolean;
-  reason?: string;
-  handedOff?: boolean;
-}> {
-  const token = await mintAgentToken({ baseUrl: opts.baseUrl, agentPath: opts.agentPath });
-  const res = await fetch(`${opts.baseUrl}/api/capabilities/rooms.post/invoke`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-DorkOS-Agent': token },
-    body: JSON.stringify({ roomId: opts.roomId, text: opts.text }),
-  });
-  const body = (await res.json().catch(() => ({}))) as {
-    code?: string;
-    posted?: boolean;
-    reason?: string;
-    handedOff?: boolean;
-  };
-  if (!res.ok) return { ok: false, ...(body.code ? { code: body.code } : {}) };
-  // A 200 can still say the post did not land (a stale read, a hand-off): carry
-  // that back so a case can fail on it instead of reading silence as success.
-  return {
-    ok: true,
-    ...(body.posted !== undefined ? { posted: body.posted } : {}),
-    ...(body.reason ? { reason: body.reason } : {}),
-    ...(body.handedOff !== undefined ? { handedOff: body.handedOff } : {}),
-  };
-}
-
-/**
- * Wait until the room's one agent member has read up to `seq`.
- *
- * A room turn's run moves its agent's read cursor to the trigger when it records
- * `started` (`waiting-runs.ts` `markStarted`). An in-turn `post_to_room` always
- * comes after that, so the stale-post check never sees its own trigger as new.
- * A harness post made from outside the turn can beat it: the working indicator
- * shows before `started` on a slow runner, and the post is held as stale
- * (`reason: 'new_messages'`). Linux CI hit exactly that (Dec 8).
- *
- * @param opts.baseUrl - The running harness server.
- * @param opts.roomId - The room.
- * @param opts.seq - The trigger entry's seq.
- * @param opts.timeoutMs - How long to wait; defaults to 15 s.
- * @throws When the cursor has not reached `seq` in time.
- */
-export async function waitForAgentRead(opts: {
-  baseUrl: string;
-  roomId: string;
-  seq: number;
-  timeoutMs?: number;
-}): Promise<void> {
-  const deadline = Date.now() + (opts.timeoutMs ?? 15_000);
-  for (;;) {
-    const room = await roomFetch<{
-      members?: { lastReadSeq: number; author?: { kind?: string } }[];
-    }>(opts.baseUrl, `/api/rooms/${opts.roomId}`, { method: 'GET' });
-    const agent = room?.members?.find((m) => m.author?.kind === 'agent');
-    const last = agent?.lastReadSeq ?? -1;
-    if (last >= opts.seq) return;
-    if (Date.now() > deadline) {
-      throw new RoomDriveError(
-        `the agent's read cursor stayed at ${last}, short of the trigger at ${opts.seq}`,
-        'TURN_NOT_STARTED'
-      );
-    }
-    await new Promise((done) => setTimeout(done, 100));
-  }
-}
-
-/**
- * Post AS AN AGENT and fail loudly unless the post landed.
- *
- * The rooms evals that post through the tool used to ignore the answer, so a
- * `200 { posted: false }` read as success and the case later failed with no
- * cause in the log (DOR evals, Dec 8: two cases red on Linux CI only).
- *
- * @param opts - As {@link postAsAgent}, plus `afterSeq`: the trigger the agent's turn
- *   answers. The post waits until the turn has read it ({@link waitForAgentRead}), as a
- *   post from inside the turn always has.
- * @throws When the call is refused or answers `posted: false`, naming the reason.
- */
-export async function postAsAgentOrThrow(
-  opts: Parameters<typeof postAsAgent>[0] & { afterSeq?: number }
-): Promise<void> {
-  const { afterSeq, ...post } = opts;
-  if (afterSeq !== undefined) {
-    await waitForAgentRead({ baseUrl: post.baseUrl, roomId: post.roomId, seq: afterSeq });
-  }
-  const r = await postAsAgent(post);
-  if (r.ok && r.posted !== false) return;
-  throw new Error(
-    `post_to_room did not land: ok=${r.ok} code=${r.code ?? '-'} posted=${String(r.posted)} ` +
-      `reason=${r.reason ?? '-'} handedOff=${String(r.handedOff)}`
-  );
 }
 
 /**
