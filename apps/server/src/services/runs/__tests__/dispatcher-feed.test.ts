@@ -23,6 +23,7 @@ import {
   resetChatQueueResumeWarnings,
   resumeChatQueue,
 } from '../../extensions/agent-send/agent-send-defaults.js';
+import { askWith } from '../../session/__tests__/launch-ask.fixture.js';
 import {
   AgentPauseService,
   initAgentPause,
@@ -163,10 +164,9 @@ function rearm(): Promise<number> {
       resumeChatQueue(
         id,
         BETA.home,
-        undefined,
-        {
+        askWith({
           resolveWithRoom: async (request) => ({ cwd: request.cwd ?? BETA.home, rung: 'explicit' }),
-        },
+        }),
         { registeredAgentPaths: () => [BETA.home] }
       ),
   });

@@ -98,6 +98,7 @@ import { protectedRuntimeMoved, protectedTurnOf } from './protected-start.js';
 import { markLaunchDead } from './protected-line.js';
 import { stopRunTurn } from './run-events.js';
 import { stopChatBackground } from './stop-background-work.js';
+import { launchReadsOf, type LaunchRegistry } from './launch-reads.js';
 import type { ComputerTurnPort, HandOverResult } from './computer-face.js';
 import { turnPortClientId } from './client-id.js';
 import { launchRoomTurn, type RoomLaunchDeps } from './room-launch.js';
@@ -152,6 +153,11 @@ export interface ComputerTurnPortDeps {
   followChat?: (request: FollowChatRequest) => Promise<FollowChatAnswer>;
   /** Write a person's out chat's usage limit (`recordChatAccountOut`); startup wires it. */
   chatAccountOut?: (request: ChatAccountOutRequest) => void;
+  /**
+   * This computer's runtimes, for the three launch reads (`launchFacts`,
+   * `folderMayHoldTurns`, `chatBusy`; T17c). Without it the face gives no answer.
+   */
+  registry?: LaunchRegistry;
   /** The runtime a chat runs on; without it "Stop all background work" is `unsupported`. */
   runtimeOf?: (
     sessionId: string
@@ -431,6 +437,10 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
         return false;
       }
     },
+    // The three launch reads (T17c), when startup handed this face the runtimes to read.
+    ...(deps.registry
+      ? launchReadsOf({ registry: deps.registry, roomSessionPlace: deps.roomSessionPlace })
+      : {}),
     async start(input) {
       const handed = await handOver(input);
       // The worker's hand-over retries with its backoff, as it always has.

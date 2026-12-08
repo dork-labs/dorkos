@@ -120,6 +120,12 @@ const additions = [
   ],
   ['.agents/flow/config.json', '.agents/flower/config.json'],
   ['.dork/plugins/flow/config/local.json', '.dork/plugins/flow/configuration/local.json'],
+  // T17c (#5326): an agent's own Files & commands stop is read here, and it fails
+  // closed until the permission gate loads, so a change here is a gate change.
+  [
+    'apps/server/src/services/core/agent-defaults/agent-execution-defaults.ts',
+    'apps/server/src/services/core/agent-defaultsx/agent-execution-defaults.ts',
+  ],
   // DOR-3366: #3223 changed the desktop main process and was called "no security paths".
   // Security gates the whole desktop app as one entry (#dorkos, 2026-10-27).
   ['apps/desktop/src/main/index.ts', 'apps/desktopx/src/main/index.ts'],

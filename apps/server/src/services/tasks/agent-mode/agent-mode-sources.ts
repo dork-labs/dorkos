@@ -7,8 +7,8 @@
 import type { MeshCore } from '@dorkos/mesh';
 import { permissionGateSources } from '../../core/capabilities/permission-enforcement.js';
 import { getSessionStartedByStore } from '../../session/origin/session-started-by-store.js';
-import { resolveAgentLaunchLevel } from '../../session/resolution/agent-launch-level.js';
-import { capabilitiesForTaskRuntime } from '../scheduled-run-power.js';
+import { launchFacts } from '../../core/computer-reads/computer-reads.js';
+import { capabilitiesForTaskRuntime, taskRuntimeName } from '../scheduled-run-power.js';
 import { lastTurnLevelOf } from '../../core/turn-power/turn-levels.js';
 import type { AgentModeSources } from './agent-mode-decision.js';
 
@@ -26,12 +26,7 @@ export function liveAgentModeSources(
       return modes?.supported ? modes : undefined;
     },
     agentLevelMode: async (agentPath, runtime) =>
-      (
-        await resolveAgentLaunchLevel({
-          agentPath,
-          capabilities: capabilitiesForTaskRuntime(runtime),
-        })
-      ).mode,
+      (await launchFacts({ agent: agentPath, runtime: taskRuntimeName(runtime) }))?.mode,
     agentPathOf: (agentId) => meshCore?.getProjectPath(agentId) ?? undefined,
     readConfig: () => permissionGateSources().readConfig(),
     readAgentPermissions: (agentPath) => permissionGateSources().readAgentPermissions(agentPath),

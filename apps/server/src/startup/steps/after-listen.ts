@@ -243,7 +243,6 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
   const resumeChatQueues = (): void => {
     void resumeStrandedChatQueues({
       meshCore: () => refs.meshCore,
-      roomSessionPlace: () => refs.roomSessionPlacePort,
     }).catch((err: unknown) => {
       logger.warn('[DorkOS] could not resume chats’ queued messages', logError(err));
     });

@@ -18,6 +18,7 @@ import {
 import { initAgentPause, resetAgentPause } from '../../mesh/pause/agent-pause.js';
 import type { VerifyChatAgentDeps } from '../launch/verify-chat-agent.js';
 import type { ResolveChatPlaceDeps } from '../launch/resolve-chat-place.js';
+import { askWith } from './launch-ask.fixture.js';
 import {
   listQueuedMessages,
   resetMessageDispatcher,
@@ -112,7 +113,7 @@ describe('boot chat-queue place recovery', () => {
     bind(AGENT);
     leaveChatRow();
 
-    await resumeChatQueue(sessionId, undefined, undefined, placeDeps(), agentDeps([AGENT]));
+    await resumeChatQueue(sessionId, undefined, askWith(placeDeps()), agentDeps([AGENT]));
 
     await vi.waitFor(() => expect(runtime.sendMessage).toHaveBeenCalledTimes(1));
     expect(runtime.sendMessage).toHaveBeenCalledWith(
@@ -136,7 +137,7 @@ describe('boot chat-queue place recovery', () => {
     runtime.getSessionCwd = vi.fn(() => '/runtime/project');
     leaveChatRow();
 
-    await resumeChatQueue(sessionId, undefined, undefined, placeDeps(), agentDeps([AGENT]));
+    await resumeChatQueue(sessionId, undefined, askWith(placeDeps()), agentDeps([AGENT]));
 
     await vi.waitFor(() => expect(runtime.sendMessage).toHaveBeenCalledTimes(1));
     expect(runtime.sendMessage.mock.calls[0]![2]).toEqual(
@@ -166,8 +167,7 @@ describe('boot chat-queue place recovery', () => {
     await resumeChatQueue(
       sessionId,
       undefined,
-      roomSessionPlace,
-      placeDeps(resolveWithRoom),
+      askWith(placeDeps(resolveWithRoom), roomSessionPlace),
       agentDeps([AGENT])
     );
 
@@ -186,12 +186,13 @@ describe('boot chat-queue place recovery', () => {
     await resumeChatQueue(
       sessionId,
       undefined,
-      undefined,
-      placeDeps(async () => ({
-        cwd: AGENT,
-        rung: 'explicit',
-        refusal: { code: 'DESK_NOT_OWN', message: 'Use the agent home.' },
-      })),
+      askWith(
+        placeDeps(async () => ({
+          cwd: AGENT,
+          rung: 'explicit',
+          refusal: { code: 'DESK_NOT_OWN', message: 'Use the agent home.' },
+        }))
+      ),
       agentDeps([AGENT])
     );
 
@@ -209,7 +210,7 @@ describe('boot chat-queue place recovery', () => {
     leaveChatRow();
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
 
-    await resumeChatQueue(sessionId, undefined, undefined, placeDeps(), agentDeps([]));
+    await resumeChatQueue(sessionId, undefined, askWith(placeDeps()), agentDeps([]));
 
     expect(runtime.sendMessage).not.toHaveBeenCalled();
     expect(listQueuedMessages(sessionId)).toHaveLength(1);
@@ -228,8 +229,7 @@ describe('boot chat-queue place recovery', () => {
     await resumeChatQueue(
       sessionId,
       undefined,
-      undefined,
-      placeDeps(),
+      askWith(placeDeps()),
       agentDeps(['/demo/agents/moved-beta'])
     );
 
@@ -247,7 +247,7 @@ describe('boot chat-queue place recovery', () => {
     leaveChatRow();
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
 
-    await resumeChatQueue(sessionId, undefined, undefined, placeDeps(), agentDeps(undefined));
+    await resumeChatQueue(sessionId, undefined, askWith(placeDeps()), agentDeps(undefined));
 
     expect(runtime.sendMessage).not.toHaveBeenCalled();
     expect(listQueuedMessages(sessionId)).toHaveLength(1);
@@ -266,7 +266,7 @@ describe('boot chat-queue place recovery', () => {
     const pausedAgentOfTurn = vi.fn(() => ({ id: 'agent-1', name: 'Beta' }));
     initAgentPause({ pausedAgentOfTurn, recordHeld } as never);
 
-    await resumeChatQueue(sessionId, undefined, undefined, placeDeps(), {
+    await resumeChatQueue(sessionId, undefined, askWith(placeDeps()), {
       registeredAgentPaths: () => [AGENT],
     });
 
@@ -287,8 +287,8 @@ describe('boot chat-queue place recovery', () => {
     leaveChatRow();
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
 
-    await resumeChatQueue(sessionId, undefined, undefined, placeDeps(), agentDeps([]));
-    await resumeChatQueue(sessionId, undefined, undefined, placeDeps(), agentDeps([]));
+    await resumeChatQueue(sessionId, undefined, askWith(placeDeps()), agentDeps([]));
+    await resumeChatQueue(sessionId, undefined, askWith(placeDeps()), agentDeps([]));
 
     expect(runtime.sendMessage).not.toHaveBeenCalled();
     expect(listQueuedMessages(sessionId)).toHaveLength(1);
@@ -305,14 +305,14 @@ describe('boot chat-queue place recovery', () => {
       pausedAgentOfTurn: () => undefined,
     };
 
-    await resumeChatQueue(sessionId, undefined, undefined, placeDeps(), deps);
+    await resumeChatQueue(sessionId, undefined, askWith(placeDeps()), deps);
     paths = [AGENT];
-    await resumeChatQueue(sessionId, undefined, undefined, placeDeps(), deps);
+    await resumeChatQueue(sessionId, undefined, askWith(placeDeps()), deps);
     await vi.waitFor(() => expect(runtime.isTurnOpen(sessionId)).toBe(false));
     await vi.waitFor(() => expect(listQueuedMessages(sessionId)).toEqual([]));
     leaveChatRow();
     paths = [];
-    await resumeChatQueue(sessionId, undefined, undefined, placeDeps(), deps);
+    await resumeChatQueue(sessionId, undefined, askWith(placeDeps()), deps);
 
     expect(runtime.sendMessage).toHaveBeenCalledTimes(1);
     expect(listQueuedMessages(sessionId)).toHaveLength(1);
@@ -323,7 +323,7 @@ describe('boot chat-queue place recovery', () => {
     bind(null);
     leaveChatRow();
 
-    await resumeChatQueue(sessionId, undefined, undefined, placeDeps(), agentDeps(undefined));
+    await resumeChatQueue(sessionId, undefined, askWith(placeDeps()), agentDeps(undefined));
 
     await vi.waitFor(() => expect(runtime.sendMessage).toHaveBeenCalledTimes(1));
     expect(runtime.sendMessage.mock.calls[0]![2]).not.toHaveProperty('cwd');

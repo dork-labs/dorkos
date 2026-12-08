@@ -11,6 +11,9 @@ import { USER_CONFIG_DEFAULTS, type UserConfig } from '@dorkos/shared/config-sch
 import type { SessionSettings } from '@dorkos/shared/types';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
+import { useRealComputerReads } from '../../runs/__tests__/computer-reads.fixture.js';
+
+useRealComputerReads();
 
 /** What `session_metadata` holds for the session under test — `null` = no row. */
 let storedSettings: SessionSettings | null = null;
@@ -26,6 +29,13 @@ vi.mock('../../core/runtime-registry.js', () => ({
     getSessionSettings: () => readSettings(),
     getSessionAgentPath: async () => null,
     has: (type: string) => registered[type] !== undefined,
+    getAllCapabilities: () =>
+      Object.fromEntries(
+        Object.entries(registered).map(([type, declared]) => [
+          type,
+          { settings: { ...declared, sections: [] } },
+        ])
+      ),
     // The real `get` THROWS on an unregistered type, so this double does too.
     get: (type: string) => {
       const declared = registered[type];
