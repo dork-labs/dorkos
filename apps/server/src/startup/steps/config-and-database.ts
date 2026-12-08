@@ -32,7 +32,8 @@ import path from 'path';
 import { initObservability, isOtlpExporting } from '../../services/telemetry/index.js';
 import { env } from '../../env.js';
 import { SERVER_VERSION } from '../../lib/version.js';
-import { createDb, databaseHoldsUserData, snapshotBeforeMigrations, type Db } from '@dorkos/db';
+import { createDb, databaseHoldsUserData, type Db } from '@dorkos/db';
+import { snapshotInMigrationPhase } from './boot-upgrades/migration-phase.js';
 import type { ClaimDataDirectoryResult } from './data-directory.js';
 import type { ServerRefs } from '../server-refs.js';
 import { isPersonalComputer } from '../../services/core/server-role/role-checks.js';
@@ -53,7 +54,13 @@ export interface OpenConfigAndDatabaseInput {
 export async function openConfigAndDatabase(
   refs: ServerRefs,
   built: OpenConfigAndDatabaseInput
-): Promise<{ dbPath: string; backupsDir: string; db: Db; firstBoot: boolean }> {
+): Promise<{
+  dbPath: string;
+  backupsDir: string;
+  db: Db;
+  firstBoot: boolean;
+  endMigrationPhase: () => void;
+}> {
   const { dorkHome, logLevel } = built;
   try {
     initConfigManager(dorkHome);
@@ -189,11 +196,16 @@ export async function openConfigAndDatabase(
   // boot with nobody asked. Deliberately NOT wrapped in a try/catch: if the
   // snapshot cannot be written, the right answer is to stop and say so rather
   // than take an irreversible step with no way back (`snapshotBeforeMigrations`).
-  const preMigrationSnapshot = snapshotBeforeMigrations(db, { dir: backupsDir, log: logger });
+  // The desktop app's data-update pause opens first, because the snapshot alone
+  // takes about a minute on a big install; `index.ts` ends it after migrating.
+  const { snapshot: preMigrationSnapshot, endMigrationPhase } = snapshotInMigrationPhase(db, {
+    dir: backupsDir,
+    log: logger,
+  });
   if (preMigrationSnapshot) {
     logger.info(`[DB] Snapshot taken before migrating: ${preMigrationSnapshot}`);
   }
-  return { dbPath, backupsDir, db, firstBoot };
+  return { dbPath, backupsDir, db, firstBoot, endMigrationPhase };
 }
 
 /** What {@link openConfigAndDatabase} hands the steps after it. */

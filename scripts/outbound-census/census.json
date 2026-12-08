@@ -224,7 +224,7 @@
     "offSwitch": "Never leaves the computer"
   },
   {
-    "file": "apps/desktop/src/server-entry.ts",
+    "file": "apps/desktop/src/server-readiness.ts",
     "destination": "This computer's own DorkOS server",
     "class": "feature",
     "reason": "The desktop app waits for its server to answer before opening.",

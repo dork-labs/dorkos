@@ -22,6 +22,7 @@ import {
   seedCompanyCertificate,
 } from './smoke-company-certificates';
 import { relaxAdhocLibraryValidation } from './smoke-codesign';
+import { bootLogChecks } from './smoke-boot-log';
 
 /**
  * Packaged-runtime smoke test for the macOS desktop app.
@@ -130,24 +131,6 @@ const FAKE_OPENCODE_VERSION = '0.0.0-dorkos-smoke';
  * drawn entirely from config and the payload never mentioned it.
  */
 const EXPECTED_RUNTIMES = ['claude-code', 'codex', 'opencode'];
-
-/**
- * Log lines that are a failed boot on their own, whatever else went right.
- *
- * Both were on every launch of 0.61.0, and neither made the app fail to start —
- * which is exactly why they need asserting here rather than being left to
- * whoever reads the log.
- */
-const FORBIDDEN_LOG_LINES: ReadonlyArray<{ pattern: string; why: string }> = [
-  {
-    pattern: 'Compilation failed for marketplace',
-    why: "the bundled marketplace extension could not be compiled — esbuild's per-platform binary is missing or unspawnable",
-  },
-  {
-    pattern: 'runtime listing degraded',
-    why: 'the session list was refused — almost always a default working directory outside the boundary (DORKOS_DEFAULT_CWD)',
-  },
-];
 
 /** The `/api/health` payload this smoke asserts against (apps/server/src/routes/health.ts). */
 interface HealthResponse {
@@ -938,9 +921,8 @@ async function assertAppSeesItsMachine(
       (sessions.warnings ?? []).length === 0,
       () => JSON.stringify(sessions.warnings)
     ),
-    ...FORBIDDEN_LOG_LINES.map(({ pattern, why }) =>
-      claim(`no "${pattern}" in the app's output`, !logs.includes(pattern), () => why)
-    ),
+    // Lines the output must not and must carry (`smoke-boot-log.ts`).
+    ...bootLogChecks(logs),
   ];
 
   for (const { label, failure } of assertions) {
