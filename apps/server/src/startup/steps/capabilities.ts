@@ -15,6 +15,7 @@ import type { ServerPrincipalProof } from '../../services/core/connections-lease
 import { initAgentRaiseCards } from '../../services/core/approvals/agent-raise/agent-raise-cards.js';
 import { wirePreparedStarts } from './capability-wiring/prepared-starts.js';
 import { mcpCapabilityDepsOf } from './capability-wiring/mcp-capability-deps.js';
+import { wireApprovalSubjectNames } from './capability-wiring/approval-subject-names.js';
 import { routeDoorDeps } from './capability-wiring/route-door-deps.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { composeDorkOsCapabilityRegistry } from '../../services/core/self-description/dorkos-registry.js';
@@ -35,7 +36,6 @@ import { bindReadOnlyMcpToolRegistry } from '../../services/core/external-mcp/to
 import { movedToolTierOf } from '../../services/core/capabilities/declarations/gate-action.js';
 import { bindMovedToolTiers } from '../../services/runtimes/claude-code/messaging/classifier-context.js';
 import { bindDorkosToolNames } from '../../services/record/audit/record-tool-use.js';
-import { initApprovalSubjectResolvers } from '../../services/core/approvals/index.js';
 import { initCapabilityTierGate } from '../../services/core/capabilities/index.js';
 import { onTrustStopChange } from '../../services/core/operator/config-write.js';
 import {
@@ -56,7 +56,6 @@ import {
   connectorRuntimeHeaders,
 } from '../../services/runtimes/connector-tools.js';
 import { connectorThreadKeys } from '../../services/connectors/principal/thread-keys.js';
-import { agentRequestSubjectName } from '../../services/connectors/access/approval-requests.js';
 import { getExtensionConnectionServices } from '../../services/connectors/extensions/extension-connections-seam.js';
 import { isConnectorRuntimeCapabilityId } from '../../services/connectors/runtime-capability-scope.js';
 import { operationsListNote } from '../../services/connectors/access/level-gap-lines.js';
@@ -387,6 +386,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       return permissionService.forgetExtensionActions(extensionId, extensionName, opts);
     },
   });
+  // The approval card names what it acts on (DOR-1929): `capability-wiring/approval-subject-names.ts`.
+  wireApprovalSubjectNames(refs, roomStore, db);
   // Arm tier enforcement (spec `agent-trust` §3.2) now that both the approval
   // primitive and the Activity feed exist. The gate runs INSIDE `registry.invoke`
   // (DOR-467), so every surface that reaches a capability through the registry is
@@ -395,36 +396,6 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
   // `authorizeCapability`. Until this call the gate REFUSES destructive
   // invocations rather than allowing them, so a wiring mistake here fails loudly
   // instead of silently opening the gate.
-  // Teach the approval card to name what it is about to act on (DOR-1929). The
-  // registries are the ones the tools' own handlers already use, so a card names
-  // a thing exactly when the call that follows would find it.
-  //
-  // Wired beside the tier gate rather than inside it: this is legibility, not
-  // enforcement, and the two fail in opposite directions on purpose. An unwired
-  // tier gate REFUSES; unwired resolvers just leave the raw ids on the card, the
-  // way they read before this existed. Nothing here may ever be able to block a
-  // call — a card that cannot look up a name must still be a card.
-  // Both names come from the agent's own `agent.json`. The card also shows the id.
-  const agentName = (id: string) => {
-    const agent = refs.meshCore?.get(id);
-    return agent?.displayName ?? agent?.name;
-  };
-  initApprovalSubjectResolvers({
-    agent: agentName,
-    task: (id) => {
-      const task = refs.taskStore?.getTask(id);
-      return task ? (task.displayName ?? task.name) : undefined;
-    },
-    // What a person calls the room: `#slug` for a channel, the title otherwise,
-    // the same rule the client's `roomDisplayTitle` follows.
-    room: (id) => {
-      const room = roomStore.getRoom(id);
-      if (!room) return undefined;
-      return room.kind === 'channel' && room.slug ? `#${room.slug}` : room.title;
-    },
-    // The agent that asked and the app, for one agent approving another's request.
-    agent_request: agentRequestSubjectName(db, agentName),
-  });
   initCapabilityTierGate({
     approvals: approvalService,
     onAttempt: createCapabilityGateAuditObserver(activityService),
