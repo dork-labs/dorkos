@@ -257,12 +257,15 @@ export class AccountSigninPolicy {
         entry,
       ],
     });
+    notifyNeverUseChange();
   }
   removeFolder(accountId: string): void {
+    const before = this.value.neverUseFolders.length;
     this.save({
       ...this.value,
       neverUseFolders: this.value.neverUseFolders.filter((item) => item.accountId !== accountId),
     });
+    if (this.value.neverUseFolders.length !== before) notifyNeverUseChange();
   }
   private save(value: Policy): void {
     const next = PolicySchema.parse(value);
@@ -320,6 +323,36 @@ function bindingKey(root: string): string {
     return fs.realpathSync.native(resolved);
   } catch {
     return resolved;
+  }
+}
+
+/**
+ * Told after a never-use change is saved, never before and never for a write
+ * that failed (DOR-3418). The server's startup wires the flush here
+ * (`startup/never-use-flush.ts`): the transcript caches, the watched folders and the
+ * warm processes that still point at a folder must re-read the list. Module
+ * level, so a re-read of the file keeps them.
+ */
+const neverUseListeners = new Set<() => void>();
+
+/**
+ * Hear every saved change to the never-use folders.
+ *
+ * @param listener - Called after the change is on disk. A throw is logged.
+ * @returns Stops listening.
+ */
+export function onNeverUseFoldersChange(listener: () => void): () => void {
+  neverUseListeners.add(listener);
+  return () => neverUseListeners.delete(listener);
+}
+
+function notifyNeverUseChange(): void {
+  for (const listener of neverUseListeners) {
+    try {
+      listener();
+    } catch (err) {
+      logger.warn('[account-signin] a never-use listener failed', { err: String(err) });
+    }
   }
 }
 

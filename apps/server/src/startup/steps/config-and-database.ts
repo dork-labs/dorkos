@@ -17,6 +17,7 @@ import { warnMalformedAccountRules } from '../../services/core/usage/account-eli
 import { initCredentialProvider } from '../../services/core/credential-provider.js';
 import { initClaudeAccountApplier } from '../../services/core/operator/config-patch.js';
 import { applyClaudeAccountChange } from '../../services/runtimes/claude-code/account-switch.js';
+import { wireNeverUseFlush } from '../never-use-flush.js';
 import { AccountUsageStore } from '../../services/core/usage/account-usage-store.js';
 import { readConfigFile } from '../../services/core/usage/account-usage-reconcile.js';
 import { claudeDefaultAccountFolder } from '../../services/runtimes/claude-code/claude-config-dir.js';
@@ -96,6 +97,9 @@ export async function openConfigAndDatabase(
   // imported by the write path, and an unwired write says so instead of claiming
   // an apply that never happened.
   initClaudeAccountApplier(() => void applyClaudeAccountChange());
+  // A folder marked never-use (or taken off the list) flushes the same caches
+  // and closes the warm processes on it (DOR-3418), for the same reason.
+  wireNeverUseFlush();
 
   // Per-account usage for every runtime (spec `claude-account-fleet` D2, §6 R):
   // the ledger files under `<dorkHome>/runtimes/<runtime>/usage/` are its

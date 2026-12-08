@@ -193,6 +193,8 @@ export class SessionPumpRegistry {
   private readonly jumping = new Set<string>();
   /** Wakes waiting launches when the soonest reclaim grace ends (DOR-4498). */
   private graceWake?: ReturnType<typeof setTimeout>;
+  /** Sessions whose process closes when its turn ends ({@link closeWhere}). */
+  private readonly closeWhenWarm = new Set<string>();
 
   /**
    * Build a registry that resolves every caller-supplied id through ONE
@@ -368,6 +370,33 @@ export class SessionPumpRegistry {
   }
 
   /**
+   * Close every warm process `pick` chooses, and each one it chooses that is
+   * busy once its turn ends (DOR-3418: a folder marked never-use). A running
+   * turn is never cut short, and work a warm process still holds keeps it,
+   * exactly as the idle reaper decides. A pump `pick` no longer chooses loses
+   * an earlier mark, so taking a folder off the list keeps its processes.
+   *
+   * @param pick - Whether this pump's process should go
+   * @returns The sessions whose process was closed now
+   */
+  async closeWhere(pick: (pump: SessionPump) => boolean): Promise<string[]> {
+    const closing: Array<Promise<string | undefined>> = [];
+    for (const [key, entry] of [...this.entries]) {
+      if (!pick(entry.pump)) {
+        this.closeWhenWarm.delete(key);
+        continue;
+      }
+      // A reap decides at once; only the process's close is awaited.
+      const reaping = this.reap(key, { quiet: true });
+      closing.push(reaping.then((done) => (done ? key : undefined)));
+      // Declined: busy, or opening a turn. It goes when it is next warm.
+      if (entry.pump.holdsProcess) this.closeWhenWarm.add(key);
+    }
+    const closed = await Promise.all(closing);
+    return closed.filter((key): key is string => key !== undefined);
+  }
+
+  /**
    * Close every process this registry holds. Used by shutdown; a failure on one
    * session never stops the others, because the point is that nothing is left
    * running.
@@ -409,6 +438,7 @@ export class SessionPumpRegistry {
     const entry = this.entries.get(sessionId);
     if (entry) this.disarmIdle(entry);
     this.entries.delete(sessionId);
+    this.closeWhenWarm.delete(sessionId);
     // Releases the reservation too, so a launch that died between claiming a
     // slot and reaching WARMING cannot shrink the ceiling for good.
     this.slots.forget(sessionId);
@@ -449,6 +479,18 @@ export class SessionPumpRegistry {
     if (to === 'warm') {
       entry.warmSince = Date.now();
       this.armIdle(entry);
+      // Marked by `closeWhere` while busy: its turn is over, so it goes now.
+      // After this transition, never inside it.
+      if (this.closeWhenWarm.delete(sessionId)) {
+        setImmediate(() => {
+          this.reap(sessionId).catch((err: unknown) => {
+            logger.warn('[SessionPumpRegistry] a marked process did not close', {
+              session: sessionId,
+              error: err instanceof Error ? err.message : String(err),
+            });
+          });
+        });
+      }
       return;
     }
     entry.warmSince = undefined;
@@ -817,6 +859,19 @@ export class SessionPumpRegistry {
     }
     return false;
   }
+}
+
+/**
+ * {@link SessionPumpRegistry.closeWhere} across every registry in this server.
+ *
+ * @param pick - Whether this pump's process should go
+ * @returns The sessions whose process was closed now
+ */
+export async function closeWarmPumpsWhere(
+  pick: (pump: SessionPump) => boolean
+): Promise<string[]> {
+  const closed = await Promise.all([...liveRegistries].map((registry) => registry.closeWhere(pick)));
+  return closed.flat();
 }
 
 /**

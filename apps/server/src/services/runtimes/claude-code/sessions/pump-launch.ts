@@ -263,11 +263,12 @@ export function createPumpLaunchOptions(
   opts: MessageSenderOpts,
   currentPlan: () => PumpLaunchPlan,
   slot: LiveProcessSlot
-): Pick<SessionPumpOptions, 'launch' | 'credentialAccountRoot'> {
+): Pick<SessionPumpOptions, 'launch' | 'credentialAccountRoot' | 'accountRoot'> {
   return {
     launch: createPumpLauncher(session, opts, currentPlan, pumpLaunchCallbacks(slot)),
     credentialAccountRoot: () =>
       session.launchedPerToken ? undefined : session.launchedAccountRoot,
+    accountRoot: () => session.launchedAccountRoot ?? session.accountRoot,
   };
 }
 
