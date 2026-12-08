@@ -1,115 +1,216 @@
 /**
- * Tell the desktop app when a data update (the pre-migration snapshot plus the
- * migrations) starts and ends.
+ * The data update at boot: the backup step and the pending migrations, run off
+ * the main thread, with progress for whoever is watching.
  *
- * Both are synchronous and block this process for minutes on a big data folder:
- * the snapshot copies and scrubs the whole database (about 50 s at 6.8 GB), and
- * one migration measured 3-6 minutes there. The desktop app's boot timers would
- * read that silence as a hung server and kill it, every launch. The desktop
- * entry leaves a hook on a process global (`apps/desktop/src/server-readiness.ts`)
- * and pauses its timers between the two calls. A global rather than an import
- * because the desktop bundles the server separately. Outside the desktop app
- * there is no hook and nothing is read.
+ * On a big data folder the update takes minutes (the backup about 50 s at
+ * 6.8 GB, one migration 3-6 min). `@dorkos/db`'s `runDataUpdate` does the work
+ * in a worker thread, so this thread stays free to log each step, send a
+ * heartbeat every 5 s, and answer signals. Who watches is a hook on a process
+ * global, left there before the server is imported: the desktop app's server
+ * entry (`apps/desktop/src/server-readiness.ts`) and the CLI
+ * (`packages/cli/src/lib/data-update-progress.ts`) each install one. A global
+ * rather than an import because both bundle the server separately. With no
+ * hook (the dev server) the log lines are all there is.
+ *
+ * A first start (an empty database) migrates on this thread with nothing shown:
+ * nothing to back up, nothing to wait for.
  *
  * @module startup/steps/boot-upgrades/migration-phase
  */
 import {
+  BACKUP_STEP,
+  DataUpdateFailedError,
+  migrationsFolder as shippedMigrationsFolder,
   readMigrationState,
+  runDataUpdate,
+  runMigrations,
   snapshotBeforeMigrations,
+  type DataUpdateEvent,
   type Db,
-  type SnapshotOptions,
 } from '@dorkos/db';
+import { env } from '../../../env.js';
 import { logger } from '../../../lib/logger.js';
 
-/** Where the desktop entry leaves its hook. Mirrors the desktop's own copy. */
+/** Where the desktop entry or the CLI leaves its hook. Mirrors their own copies. */
 export const DESKTOP_MIGRATION_PHASE = Symbol.for('dorkos.desktop.migrationPhase');
 
-/**
- * What the hook is told. An object, so a later change can add progress fields
- * (a `step` and `total`) without breaking a hook that reads only these.
- */
-export interface MigrationPhaseEvent {
-  /** `start` before the snapshot; `end` once the migrations stop, even on a throw. */
-  phase: 'start' | 'end';
-  /** How many migrations were pending when the update started. */
-  pending: number;
+/** What the hook is told, in order: `start`, then steps and heartbeats, then `end` or `failed`. */
+export type MigrationPhaseEvent =
+  /** Before any step. `total` counts the backup step. */
+  | { phase: 'start'; pending: number; total: number }
+  /** As each step starts, 1-based. `name` is `backup` or the migration tag. */
+  | { phase: 'step'; step: number; total: number; name: string }
+  /** Every 5 s while the update runs, from this thread. */
+  | { phase: 'heartbeat'; elapsedMs: number }
+  /** The update committed. */
+  | { phase: 'end' }
+  /** A step failed and everything was rolled back. `error` is the raw message. */
+  | { phase: 'failed'; step: number; total: number; error: string };
+
+/** How often the hook hears that the update is still running. */
+export const HEARTBEAT_MS = 5_000;
+
+/** What {@link updateDataOnBoot} needs. */
+export interface UpdateDataInput {
+  /** The server's open connection. */
+  db: Db;
+  /** Its file. */
+  dbPath: string;
+  /** Where the backup copy goes. */
+  backupsDir: string;
+  /** Where the hook lives; `globalThis` by default. */
+  scope?: Record<symbol, unknown>;
+  /** The migrations; the ones shipped with this build by default. For tests. */
+  migrationsFolder?: string;
 }
 
 /**
- * Call the desktop hook. Never throws: a broken hook must not stop a boot.
+ * Call the hook. Never throws: a broken hook must not stop a boot.
  *
- * @param hook - The function the desktop entry left.
+ * @param hook - The function left on the global, if any.
  * @param event - What to tell it.
  */
-function tell(hook: (event: MigrationPhaseEvent) => void, event: MigrationPhaseEvent): void {
+function tell(hook: unknown, event: MigrationPhaseEvent): void {
+  if (typeof hook !== 'function') return;
   try {
-    hook(event);
+    (hook as (event: MigrationPhaseEvent) => void)(event);
   } catch (error) {
-    logger.warn('[DB] the desktop app could not be told about the data update', {
+    logger.warn('[DB] the data update could not be reported', {
       phase: event.phase,
       error: error instanceof Error ? error.message : String(error),
     });
   }
 }
 
-/** Nothing to end: no hook, or no migration pending. */
-const NO_PHASE = (): void => {};
-
 /**
- * Tell the desktop app's hook a data update is starting, when one is set and a
- * migration is pending. Never throws.
+ * A duration for the log: "12.4s", "6m24s", "1h4m".
  *
- * @param db - The database about to be migrated.
- * @param scope - Where the hook lives; `globalThis` by default.
- * @returns The call that tells the hook the update ended. Call it exactly once,
- *   in a `finally` after the migrations. A no-op when nothing was started.
+ * @param ms - Milliseconds
  */
-export function beginMigrationPhase(
-  db: Db,
-  scope: Record<symbol, unknown> = globalThis as Record<symbol, unknown>
-): () => void {
-  const hook = scope[DESKTOP_MIGRATION_PHASE];
-  if (typeof hook !== 'function') return NO_PHASE;
-  let pending = 0;
-  try {
-    pending = readMigrationState(db).pending.length;
-  } catch (error) {
-    // Not knowing only costs the desktop its pause; the migrations still run.
-    logger.warn('[DB] could not count pending migrations', {
-      error: error instanceof Error ? error.message : String(error),
-    });
-  }
-  if (pending === 0) return NO_PHASE;
-  const announce = hook as (event: MigrationPhaseEvent) => void;
-  tell(announce, { phase: 'start', pending });
-  let ended = false;
-  return () => {
-    if (ended) return;
-    ended = true;
-    tell(announce, { phase: 'end', pending });
-  };
+export function logDuration(ms: number): string {
+  if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`;
+  const seconds = Math.floor(ms / 1000);
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m${seconds % 60}s`;
+  return `${Math.floor(minutes / 60)}h${minutes % 60}m`;
 }
 
 /**
- * Open the desktop app's data-update phase, then take the pre-migration snapshot
- * inside it, so the snapshot's time is paused too.
+ * The test stop step, honoured only in test mode (`DORKOS_TEST_RUNTIME=true`).
  *
- * @param db - The database about to be migrated.
- * @param options - Passed to `snapshotBeforeMigrations` as they are.
- * @param scope - Where the hook lives; `globalThis` by default.
- * @returns The snapshot's path (or `null`), and the call that ends the phase.
- * @throws What `snapshotBeforeMigrations` throws, after ending the phase.
+ * @param source - Where the settings come from; the parsed environment by default.
+ * @returns The step after which the update stops the process, or undefined.
  */
-export function snapshotInMigrationPhase(
-  db: Db,
-  options: SnapshotOptions,
-  scope?: Record<symbol, unknown>
-): { snapshot: string | null; endMigrationPhase: () => void } {
-  const endMigrationPhase = beginMigrationPhase(db, scope);
+export function testStopAfterStep(
+  source: Pick<typeof env, 'DORKOS_TEST_RUNTIME' | 'DORKOS_TEST_MIGRATION_STOP_AFTER_STEP'> = env
+): number | undefined {
+  const step = source.DORKOS_TEST_MIGRATION_STOP_AFTER_STEP;
+  if (step === undefined) return undefined;
+  if (source.DORKOS_TEST_RUNTIME) return step;
+  logger.warn('[DB] DORKOS_TEST_MIGRATION_STOP_AFTER_STEP is ignored outside test mode');
+  return undefined;
+}
+
+/**
+ * While the update runs, a quit stops the process at once instead of shutting
+ * down a server that has not started. The update's transaction rolls back.
+ *
+ * @returns The call that puts the usual signal handling back.
+ */
+function quitAtOnceOnSignal(): () => void {
+  const onSignal = (signal: NodeJS.Signals) => {
+    logger.warn(`[DB] data update stopped by ${signal}; it starts over next time`);
+    process.exit(signal === 'SIGINT' ? 130 : 143);
+  };
+  process.prependListener('SIGINT', onSignal);
+  process.prependListener('SIGTERM', onSignal);
+  return () => {
+    process.off('SIGINT', onSignal);
+    process.off('SIGTERM', onSignal);
+  };
+}
+
+/** Log one step's start or end in QA's stable format. */
+function logStep(event: DataUpdateEvent): void {
+  if (event.type === 'log') {
+    logger[event.level](event.message);
+  } else if (event.name === BACKUP_STEP) {
+    if (event.type === 'step-start') logger.info('[DB] backup started');
+    else if (event.reused) logger.info(`[DB] backup reused ${event.file}`);
+    else logger.info(`[DB] backup done (${logDuration(event.ms)})`);
+    if (event.type === 'step-done' && !event.reused)
+      logger.info(`[DB] backup saved to ${event.file}`);
+  } else {
+    const at = `${event.step}/${event.total} ${event.name}`;
+    if (event.type === 'step-start') logger.info(`[DB] migration ${at} started`);
+    else logger.info(`[DB] migration ${at} done (${logDuration(event.ms)})`);
+  }
+}
+
+/**
+ * Bring the database up to date before anything else uses it.
+ *
+ * Nothing pending: prune the backup folder and return. An empty database:
+ * migrate here, quietly. Otherwise: tell the hook, back up and migrate in a
+ * worker, heartbeat meanwhile, and tell the hook how it ended.
+ *
+ * @param input - The database, its backup folder, and the hook's scope
+ * @throws {DataUpdateFailedError} When a step fails; nothing is left changed,
+ *   and the boot must stop.
+ */
+export async function updateDataOnBoot(input: UpdateDataInput): Promise<void> {
+  const folder = input.migrationsFolder ?? shippedMigrationsFolder();
+  const { pending, fresh } = readMigrationState(input.db, folder);
+  if (fresh || pending.length === 0) {
+    // Also where every boot clears a half-written copy and applies retention.
+    snapshotBeforeMigrations(input.db, {
+      dir: input.backupsDir,
+      log: logger,
+      migrationsFolder: folder,
+    });
+    if (pending.length > 0) {
+      runMigrations(input.db, folder);
+      logger.info(`[DB] new database set up (${pending.length} migrations)`);
+    }
+    return;
+  }
+
+  const hook = (input.scope ?? (globalThis as Record<symbol, unknown>))[DESKTOP_MIGRATION_PHASE];
+  const total = pending.length + 1;
+  const startedAt = Date.now();
+  let step = 0;
+  // Before `start`, so a listener the hook adds then (the CLI's line) runs first.
+  const restoreSignals = quitAtOnceOnSignal();
+  tell(hook, { phase: 'start', pending: pending.length, total });
+  const heartbeat = setInterval(
+    () => tell(hook, { phase: 'heartbeat', elapsedMs: Date.now() - startedAt }),
+    HEARTBEAT_MS
+  );
   try {
-    return { snapshot: snapshotBeforeMigrations(db, options), endMigrationPhase };
+    await runDataUpdate(
+      {
+        dbPath: input.dbPath,
+        backupsDir: input.backupsDir,
+        migrationsFolder: folder,
+        stopAfterStep: testStopAfterStep(),
+      },
+      (event) => {
+        logStep(event);
+        if (event.type !== 'step-start') return;
+        step = event.step;
+        tell(hook, { phase: 'step', step, total, name: event.name });
+      },
+      { warn: (message) => logger.warn(message) }
+    );
+    logger.info(`[DB] data update done (${logDuration(Date.now() - startedAt)})`);
+    tell(hook, { phase: 'end' });
   } catch (error) {
-    endMigrationPhase();
-    throw error;
+    const failure = DataUpdateFailedError.from(step || 1, total, error);
+    logger.error(`[DB] data update failed at step ${failure.step}/${total}: ${failure.message}`);
+    tell(hook, { phase: 'failed', step: failure.step, total, error: failure.message });
+    throw failure;
+  } finally {
+    clearInterval(heartbeat);
+    restoreSignals();
   }
 }

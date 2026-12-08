@@ -30,7 +30,8 @@ import { managedRemoteCommands } from './services/core/remote/managed-command-se
 import { currentRemoteBootPlan } from './services/core/remote/remote-boot.js';
 import { installSweepLogger } from './services/marketplace/recovery/install-sweep-log.js';
 import { setRemoteCommunitySubscriptionProbe } from './routes/test-control.js';
-import { runMigrations, DatabaseOpenError, SnapshotFailedError, agents } from '@dorkos/db';
+import { DatabaseOpenError, DataUpdateFailedError, SnapshotFailedError, agents } from '@dorkos/db';
+import { updateDataOnBoot } from './startup/steps/boot-upgrades/migration-phase.js';
 import { ownerNoticeSweep } from './services/notifications/emitters/community-owner-notice-sweep.js';
 import { SERVER_VERSION } from './lib/version.js';
 import {
@@ -194,17 +195,14 @@ async function start() {
     ...upToDataDirectory,
     ...(await openConfigAndDatabase(refs, upToDataDirectory)),
   };
-  const { db, dbPath, endMigrationPhase } = upToDatabase;
-  try {
-    // Standing permissions are retired and their table is dropped by the next
-    // migration; the live ones are recorded first, so the permission sweep can
-    // write one history line for each once the Activity log exists.
-    captureLiveStandingGrants(db, dorkHome, logger, standingGrantLicence);
-    runMigrations(db);
-  } finally {
-    // Closes the desktop app's data-update pause the snapshot opened (`migration-phase.ts`).
-    endMigrationPhase();
-  }
+  const { db, dbPath, backupsDir } = upToDatabase;
+  // Standing permissions are retired and their table is dropped by the next
+  // migration; the live ones are recorded first (a read), so the permission sweep
+  // can write one history line for each once the Activity log exists.
+  captureLiveStandingGrants(db, dorkHome, logger, standingGrantLicence);
+  // Snapshot, then migrate, off this thread with progress. Not caught: a failed
+  // backup or migration leaves the data as it was, and the boot stops and says so.
+  await updateDataOnBoot({ db, dbPath, backupsDir });
   // Only now may the settings the capture read go: see `retireStandingGrantSettings`.
   try {
     configManager.retireStandingGrantSettings();
@@ -660,12 +658,13 @@ start().catch(async (err) => {
   stopDocDelivery = undefined;
   docNotificationCleanup?.();
   docNotificationCleanup = undefined;
-  // Two startup failures are addressed to the operator rather than to whoever
-  // maintains DorkOS: a database that will not open, and a backup that could not
-  // be written. Both carry instructions in their message and both are resolved
-  // by doing something to the filesystem, so they print as that message and
-  // nothing else — a stack trace above it only buries the sentence that matters.
-  if (err instanceof DatabaseOpenError || err instanceof SnapshotFailedError) {
+  // Some startup failures are addressed to the operator rather than to whoever
+  // maintains DorkOS: a database that will not open, a backup that could not be
+  // written, a disk with no room for the data update. Each carries instructions in
+  // its message and is resolved by doing something to the filesystem, so it prints
+  // as that message and nothing else — a stack trace only buries the sentence.
+  const forOperator = err instanceof DataUpdateFailedError && err.forOperator;
+  if (forOperator || err instanceof DatabaseOpenError || err instanceof SnapshotFailedError) {
     logger.error(`[DorkOS] Cannot start.\n\n${err.message}\n`);
     process.exit(1);
   }

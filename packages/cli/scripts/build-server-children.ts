@@ -41,6 +41,26 @@ export async function buildServerChildren(
   });
   await assertNoWarnings('OpenCode sidecar owner', owner.warnings);
 
+  // The data update's worker thread (packages/db/src/data-update/run.ts). The
+  // server starts it from beside its own bundle by this exact name, so the first
+  // start after an upgrade backs up and migrates off the main thread and can
+  // report progress. ESM like the server, with the same `require` shim, and
+  // better-sqlite3 external, resolved from the CLI's node_modules.
+  const dataUpdateWorker = await build({
+    entryPoints: [path.join(root, 'packages/db/src/data-update/worker.ts')],
+    bundle: true,
+    platform: 'node',
+    target: 'node22.22',
+    format: 'esm',
+    outfile: path.join(out, 'server/data-update-worker.mjs'),
+    external: ['better-sqlite3'],
+    plugins: [plugin],
+    banner: {
+      js: "import { createRequire as __cjsRequire } from 'module'; import { fileURLToPath as __fup } from 'url'; const require = __cjsRequire(import.meta.url); const __filename = __fup(import.meta.url);",
+    },
+  });
+  await assertNoWarnings('data update worker', dataUpdateWorker.warnings);
+
   // The npm package built on Linux must also work on an Apple Silicon Mac.
   await copyGuestPluginArchive(root, path.join(out, 'server'));
 }

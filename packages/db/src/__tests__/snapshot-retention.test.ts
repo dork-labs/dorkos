@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { pruneSnapshots } from '../backup.js';
+import { pruneDatabaseSnapshots, pruneSnapshots } from '../backup.js';
 
 const DAILY = /^dork-auto-\d{8}-daily\.db$/;
 const PRE = /^dork-auto-\d{8}-\d{6}-pre-(?:\d{4}|\d{14})_[a-z0-9_]+\.db$/;
@@ -274,5 +274,21 @@ describe('bounded snapshot retention', () => {
     expect(fs.readFileSync(oldest, 'utf8')).toBe('changed during inspection');
     expect(fs.existsSync(path.join(home, 'parked.db'))).toBe(true);
     expect(log.warn).toHaveBeenCalled();
+  });
+
+  it('prunes repeat copies of one state before the only copy of an older state', () => {
+    // An older update's copy, then three of one state from a retried update.
+    const older = 'dork-auto-20261101-090000-pre-0040_made_up_older.db';
+    const retries = [
+      'dork-auto-20261102-090000-pre-0050_made_up_newer.db',
+      'dork-auto-20261102-090500-pre-0050_made_up_newer.db',
+      'dork-auto-20261102-091000-pre-0050_made_up_newer.db',
+    ];
+    for (const name of [older, ...retries]) plant(name);
+    fs.writeFileSync(path.join(backups, `${retries[0]}.source.json`), '{}');
+
+    pruneDatabaseSnapshots({ dir: backups, log, now: new Date('2026-11-02T12:00:00Z') });
+
+    expect(fs.readdirSync(backups).sort()).toEqual([older, retries[1], retries[2]]);
   });
 });

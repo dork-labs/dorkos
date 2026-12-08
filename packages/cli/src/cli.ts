@@ -23,6 +23,7 @@ import { defaultDorkHome } from './lib/dork-home.js';
 import { stampCliLaunch } from './lib/distribution.js';
 import { loadProjectEnv } from './lib/project-env.js';
 import { openInBrowser } from './lib/open-browser.js';
+import { installDataUpdateProgress } from './lib/data-update-progress.js';
 import { parseCliArgs } from './parse-cli-args.js';
 import { recordInstallRef } from '@dorkos/shared/install-ref';
 
@@ -840,6 +841,8 @@ uninstallCliErrorHandlers?.();
 // Only this bootstrap establishes the current distribution for agent CLI fallback.
 // It also says which kind of DorkOS this is, so agents' update steps fit it.
 stampCliLaunch(process.env, fileURLToPath(import.meta.url), __CLI_VERSION__);
+// Prints the data update the first start after an upgrade runs, if there is one.
+installDataUpdateProgress();
 let server: typeof import('../server/index.js');
 try {
   server = await import('../server/index.js');
@@ -866,9 +869,7 @@ const logo = [
 ].join('\n');
 const purple = '\x1b[35m';
 const ansiReset = '\x1b[0m';
-console.log('');
-console.log(`${purple}${logo}${ansiReset}`);
-console.log('');
+console.log(`\n${purple}${logo}${ansiReset}\n`);
 console.log(`  DorkOS v${__CLI_VERSION__}`);
 console.log(`  Local:   ${link(localUrl, localUrl)}`);
 

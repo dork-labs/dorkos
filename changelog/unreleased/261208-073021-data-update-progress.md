@@ -1,0 +1,13 @@
+---
+covers:
+  - 'feat(server): show progress while DorkOS updates its data'
+---
+
+### Added
+
+- See progress while DorkOS updates your data after an upgrade. The first start after an update can take a few minutes on a large data folder. The desktop app now shows which step it is on and how long it has been running, and `dorkos` in a terminal prints a line for each step.
+
+### Changed
+
+- Quitting during that update is safe. Nothing is lost, and the update starts over at the next start, without making a second backup copy.
+- DorkOS now checks for free disk space before it updates your data. If there is not enough, it changes nothing and tells you how much to free up.

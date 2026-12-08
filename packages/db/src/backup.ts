@@ -104,7 +104,7 @@ export class SnapshotFailedError extends Error {
  * what {@link pruneSnapshots} relies on instead of reading mtimes (an mtime is
  * rewritten by a file copy; the name is not).
  */
-const PRE_MIGRATION_PATTERN = /^dork-auto-\d{8}-\d{6}-pre-(?:\d{4}|\d{14})_[a-z0-9_]+\.db$/;
+export const PRE_MIGRATION_PATTERN = /^dork-auto-\d{8}-\d{6}-pre-(?:\d{4}|\d{14})_[a-z0-9_]+\.db$/;
 const DAILY_PATTERN = /^dork-auto-\d{8}-daily\.db$/;
 const EXTENSION_PATTERN = /^store-\d{8}-\d{6}-pre-v\d+\.db$/;
 
@@ -355,11 +355,12 @@ interface JournalEntry {
  * when nothing was about to change, or miss the boot that mattered.
  *
  * @param db - The Drizzle handle whose underlying database is inspected
+ * @param folder - The migrations folder; the one shipped with this build by default
  */
-export function readMigrationState(db: Db): MigrationState {
+export function readMigrationState(db: Db, folder: string = migrationsFolder()): MigrationState {
   const sqlite = db.$client;
   const journal = JSON.parse(
-    fs.readFileSync(path.join(migrationsFolder(), 'meta', '_journal.json'), 'utf8')
+    fs.readFileSync(path.join(folder, 'meta', '_journal.json'), 'utf8')
   ) as { entries: JournalEntry[] };
 
   // The table does not exist until the migrator creates it, so ask sqlite_master
@@ -393,14 +394,24 @@ export interface SnapshotOptions {
   now?: Date;
   /** Server logger for pruning; defaults to the process log. */
   log?: SnapshotLog;
+  /** The migrations folder; the one shipped with this build by default. */
+  migrationsFolder?: string;
 }
 
-/** Reconcile both dork.db pools, including on boots with no new snapshot. */
-function pruneDatabaseSnapshots(options: SnapshotOptions, protectedPath?: string): void {
+/**
+ * Reconcile both dork.db pools, including on boots with no new snapshot.
+ *
+ * @param options - The backup folder, clock and log
+ * @param protectedPath - A copy just written or reused, kept whatever its age
+ */
+export function pruneDatabaseSnapshots(options: SnapshotOptions, protectedPath?: string): void {
   pruneSnapshots(options.dir, PRE_MIGRATION_PATTERN, SNAPSHOT_RETENTION.preMigration, {
     ...options,
     protectedPath,
     maxAgeDays: PRE_MIGRATION_MAX_AGE_DAYS,
+    // A pre-migration copy is named for the first migration its state lacked,
+    // so two copies with one name tail hold the same state.
+    stateOf: (name) => name.replace(/^dork-auto-\d{8}-\d{6}-/, ''),
   });
   pruneSnapshots(options.dir, DAILY_PATTERN, SNAPSHOT_RETENTION.daily, {
     ...options,
@@ -431,7 +442,7 @@ export function snapshotBeforeMigrations(db: Db, options: SnapshotOptions): stri
   // Every boot passes here, whether or not a migration is pending: the moment to
   // remove a `.partial` a process that died mid-snapshot left (DOR-4001).
   removeStalePartials(options.dir);
-  const { pending, fresh } = readMigrationState(db);
+  const { pending, fresh } = readMigrationState(db, options.migrationsFolder);
   if (fresh || pending.length === 0) {
     pruneDatabaseSnapshots(options);
     return null;

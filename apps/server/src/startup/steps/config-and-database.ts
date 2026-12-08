@@ -1,7 +1,8 @@
 /**
  * Settings and the database: load the config, wire the account usage store and
- * keep-awake, start observability, and open the database with its pre-migration
- * snapshot. The migrations themselves run in `index.ts`, right after this.
+ * keep-awake, start observability, and open the database. The data update (the
+ * pre-migration snapshot and the migrations) runs in `index.ts`, right after this
+ * (`boot-upgrades/migration-phase.ts`).
  *
  * Moved out of `index.ts` unchanged; it runs at the same point in `start()`.
  *
@@ -33,7 +34,6 @@ import { initObservability, isOtlpExporting } from '../../services/telemetry/ind
 import { env } from '../../env.js';
 import { SERVER_VERSION } from '../../lib/version.js';
 import { createDb, databaseHoldsUserData, type Db } from '@dorkos/db';
-import { snapshotInMigrationPhase } from './boot-upgrades/migration-phase.js';
 import type { ClaimDataDirectoryResult } from './data-directory.js';
 import type { ServerRefs } from '../server-refs.js';
 import { isPersonalComputer } from '../../services/core/server-role/role-checks.js';
@@ -46,7 +46,7 @@ export interface OpenConfigAndDatabaseInput {
 }
 
 /**
- * Load the settings and open the database, snapshotting it before any migration.
+ * Load the settings and open the database.
  *
  * @param refs - The server's live references, which shutdown reads.
  * @param built - What the steps before this one built.
@@ -54,13 +54,7 @@ export interface OpenConfigAndDatabaseInput {
 export async function openConfigAndDatabase(
   refs: ServerRefs,
   built: OpenConfigAndDatabaseInput
-): Promise<{
-  dbPath: string;
-  backupsDir: string;
-  db: Db;
-  firstBoot: boolean;
-  endMigrationPhase: () => void;
-}> {
+): Promise<{ dbPath: string; backupsDir: string; db: Db; firstBoot: boolean }> {
   const { dorkHome, logLevel } = built;
   try {
     initConfigManager(dorkHome);
@@ -190,22 +184,7 @@ export async function openConfigAndDatabase(
   // indistinguishable by shape from an install that has been running for a year.
   const firstBoot = !databaseHoldsUserData(db);
 
-  // Snapshot BEFORE migrating, and only when a migration is actually about to
-  // change something. This database holds the only copy of every room, DM and
-  // thread conversation on the machine, and migrations apply themselves at every
-  // boot with nobody asked. Deliberately NOT wrapped in a try/catch: if the
-  // snapshot cannot be written, the right answer is to stop and say so rather
-  // than take an irreversible step with no way back (`snapshotBeforeMigrations`).
-  // The desktop app's data-update pause opens first, because the snapshot alone
-  // takes about a minute on a big install; `index.ts` ends it after migrating.
-  const { snapshot: preMigrationSnapshot, endMigrationPhase } = snapshotInMigrationPhase(db, {
-    dir: backupsDir,
-    log: logger,
-  });
-  if (preMigrationSnapshot) {
-    logger.info(`[DB] Snapshot taken before migrating: ${preMigrationSnapshot}`);
-  }
-  return { dbPath, backupsDir, db, firstBoot, endMigrationPhase };
+  return { dbPath, backupsDir, db, firstBoot };
 }
 
 /** What {@link openConfigAndDatabase} hands the steps after it. */

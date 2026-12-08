@@ -30,6 +30,13 @@ export const PRE_MIGRATION_MAX_AGE_DAYS = 7;
 const OWNED_NAME =
   /^(?:dork-auto-(\d{8})-(?:daily|([0-9]{6})-pre-(?:\d{4}|\d{14})_[a-z0-9_]+)|store-(\d{8})-([0-9]{6})-pre-v\d+)\.db$/;
 
+/**
+ * The suffix of the small record beside a pre-migration copy that says which
+ * database state it holds (`data-update/snapshot-reuse.ts`). It goes when its
+ * copy goes.
+ */
+export const SOURCE_RECORD_SUFFIX = '.source.json';
+
 /** The existing log port, shared by snapshot writers and retention. */
 export interface SnapshotLog {
   info(message: string): void;
@@ -46,6 +53,12 @@ export interface PruneSnapshotOptions {
   protectedPath?: string;
   /** Defaults to the process log when no server logger was supplied. */
   log?: SnapshotLog;
+  /**
+   * The database state a copy holds, read from its name. Over the limit, an
+   * older copy of a state a newer copy also holds goes first, so retrying one
+   * update never pushes out the only copy of an earlier state.
+   */
+  stateOf?: (name: string) => string;
 }
 
 /** Read the timestamp only from a complete writer-owned filename and a real UTC date. */
@@ -147,6 +160,21 @@ export function hasWriteInProgress(file: string): boolean {
 }
 
 /**
+ * The order over-limit copies go in: oldest first, but copies whose state a
+ * newer copy also holds before any copy that is the last of its state.
+ *
+ * @param recent - Usable copies, oldest first
+ * @param stateOf - Reads a copy's state from its name; without it, plain age order
+ */
+function evictionOrder(recent: Candidate[], stateOf?: (name: string) => string): Candidate[] {
+  if (!stateOf) return recent;
+  const repeated = recent.filter((copy, index) =>
+    recent.slice(index + 1).some((newer) => stateOf(newer.name) === stateOf(copy.name))
+  );
+  return [...repeated, ...recent.filter((copy) => !repeated.includes(copy))];
+}
+
+/**
  * Prune only completed writer-owned regular files, oldest first within each kind.
  *
  * The newest name and newest usable copy survive even a zero limit or an expired
@@ -221,7 +249,9 @@ export function pruneSnapshots(
     const recent = real.filter((copy) => !expired.includes(copy));
     const count = Number.isFinite(keep) ? Math.max(1, Math.floor(keep)) : recent.length;
     let excess = recent.length - count;
-    const overLimit = recent.filter((copy) => !protectedNames.has(copy.name) && excess-- > 0);
+    const overLimit = evictionOrder(recent, options.stateOf).filter(
+      (copy) => !protectedNames.has(copy.name) && excess-- > 0
+    );
     const doomed = [...wreckage, ...expired, ...overLimit].filter(
       (copy) => !protectedNames.has(copy.name)
     );
@@ -248,6 +278,7 @@ export function pruneSnapshots(
         fs.unlinkSync(file);
         deleted.push(copy.name);
         log.info(`[DB] Pruned snapshot: ${copy.name}`);
+        fs.rmSync(`${file}${SOURCE_RECORD_SUFFIX}`, { force: true });
       } catch (err) {
         log.warn(`[DB] Snapshot pruning could not remove ${copy.name}`, err);
       }

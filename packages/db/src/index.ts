@@ -9,9 +9,9 @@
  */
 import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
-import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import * as schema from './schema/index.js';
 import { migrationsFolder } from './migrations-folder.js';
+import { applyPendingMigrations } from './migration-runner.js';
 
 /**
  * Thrown when the database at a path exists but will not open.
@@ -159,17 +159,25 @@ function configureAndWrap(sqlite: Database.Database) {
 }
 
 /**
- * Applies all pending Drizzle migrations synchronously.
+ * Applies all pending Drizzle migrations synchronously, on this connection.
  * Safe to call before server.listen() — no async required.
+ *
+ * Runs through DorkOS's own runner (`./migration-runner.ts`), which keeps
+ * Drizzle's bookkeeping exactly. The server's boot uses `runDataUpdate`
+ * instead, which takes the snapshot and migrates off the main thread.
  *
  * Take a snapshot first: `snapshotBeforeMigrations` (in `./backup.ts`) is the
  * only thing standing between a migration that succeeds wrongly and the loss of
  * every conversation the database holds.
  *
  * @param db - Drizzle database instance from createDb()
+ * @param folder - The migrations; the ones shipped with this build by default
  */
-export function runMigrations(db: ReturnType<typeof createDb>): void {
-  migrate(db, { migrationsFolder: migrationsFolder() });
+export function runMigrations(
+  db: ReturnType<typeof createDb>,
+  folder: string = migrationsFolder()
+): void {
+  applyPendingMigrations(db.$client, { migrationsFolder: folder });
 }
 
 /** The Drizzle DB instance type. Use as the parameter type for all stores. */
@@ -231,6 +239,19 @@ export {
   SNAPSHOT_RETENTION,
 } from './backup.js';
 export type { MigrationState, SnapshotOptions } from './backup.js';
+
+// The data update at boot: backup step, then every pending migration in one
+// transaction, in a worker thread, step by step.
+export { runDataUpdate, DATA_UPDATE_WORKER_FILE } from './data-update/run.js';
+export {
+  BACKUP_STEP,
+  DataUpdateFailedError,
+  type DataUpdateEvent,
+  type DataUpdateRequest,
+  type DataUpdateResult,
+} from './data-update/perform.js';
+export { NotEnoughDiskSpaceError } from './data-update/disk-space.js';
+export { migrationsFolder } from './migrations-folder.js';
 
 // The person's view of the backup folder: list, and remove or move older copies (DOR-4253).
 export {
