@@ -225,6 +225,14 @@ function PackageBlock({
           {pkg.unchangedCount === 1 ? ' stays' : ' stay'} the same
         </p>
       )}
+      {/* Libraries are counted apart from what it runs (DOR-2393). */}
+      {summary.operation === 'update' && (pkg.unchangedLibraryCount ?? 0) > 0 && (
+        <p className="text-muted-foreground mt-1 text-xs">
+          {pkg.unchangedLibraryCount === 1
+            ? '1 npm library it already downloads stays the same'
+            : `${pkg.unchangedLibraryCount} npm libraries it already downloads stay the same`}
+        </p>
+      )}
     </div>
   );
 }

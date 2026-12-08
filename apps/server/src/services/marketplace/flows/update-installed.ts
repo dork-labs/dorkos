@@ -30,7 +30,9 @@
  * @module services/marketplace/flows/update-installed
  */
 import type { NotifyPluginsChanged, PreviewExtension } from '../types.js';
+import type { NpmDependency } from '../lib/npm-dependencies.js';
 import { verifyInstall } from '../lib/integrity/verify-install.js';
+import type { InstallIntegrity } from '@dorkos/shared/marketplace-schemas';
 import {
   scanInstallationRecords,
   type AgentScopeRef,
@@ -58,6 +60,8 @@ export interface InstalledUpdatesDeps {
   listAgentScopes?: () => AgentScopeRef[];
   /** The post-change notifier every surface that mutates installs must fire. */
   onPluginsChanged: NotifyPluginsChanged;
+  /** Integrity check of an install root; defaults to the real `verifyInstall`. */
+  verifyInstall?: (root: string) => Promise<InstallIntegrity>;
 }
 
 /** Which project a request named, in both spellings. */
@@ -222,6 +226,18 @@ export interface ApprovableUpdate {
   installedDisclosed?: DisclosedEffects | null;
   /** The new version's extensions, for a summary card. Shown, never bound. */
   extensions?: PreviewExtension[];
+  /**
+   * The npm libraries the new version downloads (DOR-2393). Shown, never
+   * bound by the disclosure: {@link contentHash} already binds the new
+   * version's `package.json`, so a library added after the yes is refused.
+   */
+  npmDependencies?: NpmDependency[];
+  /**
+   * The npm libraries the installed copy declares, set only when the check
+   * found its integrity vouches for its `package.json`. Absent means every
+   * library is New.
+   */
+  installedNpmDependencies?: NpmDependency[];
 }
 
 /**
@@ -271,8 +287,8 @@ export async function applyApprovedUpdates<R>(
   const vouched = await Promise.all(
     available.map((c) =>
       c.installedDisclosed
-        ? verifyInstall(c.installPath).then(
-            (integrity) => integrity.status === 'clean',
+        ? (deps.verifyInstall ?? verifyInstall)(c.installPath).then(
+            (integrity) => integrity.status === 'clean' && integrity.truncated !== true,
             () => false
           )
         : false
@@ -293,6 +309,9 @@ export async function applyApprovedUpdates<R>(
       contentHash: c.contentHash!,
       ...(vouched[i] && { installedDisclosed: c.installedDisclosed }),
       ...(c.extensions && { extensions: c.extensions }),
+      ...(c.npmDependencies && { npmDependencies: c.npmDependencies }),
+      // The check sets it only when the install vouches for its package.json.
+      ...(c.installedNpmDependencies && { installedNpmDependencies: c.installedNpmDependencies }),
     };
   });
   if (updates.length === 0) return { result: { checks: plan.checks } };

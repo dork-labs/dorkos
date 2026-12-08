@@ -7,6 +7,7 @@
  */
 import type { MarketplaceJson, PackageType, VersionSource } from '@dorkos/marketplace';
 import type { Logger } from '@dorkos/shared/logger';
+import type { InstallIntegrity } from '@dorkos/shared/marketplace-schemas';
 import type {
   InstallRequest,
   InstallResult,
@@ -17,6 +18,7 @@ import type {
 } from '../types.js';
 import type { DisclosedEffects } from '../preview/disclosed-effects.js';
 import type { PreviewExtension } from '../types.js';
+import type { NpmDependency } from '../lib/npm-dependencies.js';
 import type { OwnerConfirmedInstallContent } from '../installer/metadata.js';
 import type { InstallationRecord, PackageScope } from '../installed-scanner.js';
 
@@ -162,6 +164,19 @@ export interface InstallationUpdateCheck extends UpdateCheckResult {
    * server code. Shown, not bound: running one needs its own approval.
    */
   extensions?: PreviewExtension[];
+  /**
+   * The npm libraries the new version downloads, planned with `disclose`
+   * (DOR-2393). Shown, never bound: `contentHash` already binds the new
+   * version's `package.json`, so a library added after the yes is refused.
+   */
+  npmDependencies?: NpmDependency[];
+  /**
+   * The npm libraries the installed copy declares, planned with `disclose`,
+   * so a confirm step can say which library is new. Set ONLY when the
+   * install's integrity vouches for its `package.json` (clean, not cut short,
+   * not customized, not kept unproven); absent means every library is New.
+   */
+  installedNpmDependencies?: NpmDependency[];
 }
 
 /** A request to check a set of scanned installations. */
@@ -208,4 +223,6 @@ export interface UpdateFlowDeps {
   logger: Logger;
   /** Clock for the memo TTL; defaults to `Date.now`. */
   now?: () => number;
+  /** Integrity check of an install root; defaults to the real `verifyInstall`. */
+  verifyInstall?: (root: string) => Promise<InstallIntegrity>;
 }
