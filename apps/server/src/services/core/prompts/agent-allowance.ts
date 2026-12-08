@@ -22,15 +22,21 @@
  *    the usage record. A call is counted only once it starts, so calls the agent has in flight at
  *    once can each pass: the cap can go over by that many, for archives as for writes;
  * 7. somebody on the team started the chain the turn belongs to ({@link setAllowanceChainOrigin}).
- *    Until a reader is wired every turn reads as `unknown`, so every call still asks.
+ *    Boot wires the reader (`chainOriginOf`); until then every turn reads as `unknown`, so every
+ *    call asks;
+ * 8. the turn is unmarked, or every outsider mark on it comes from a read of the same Linear
+ *    connection the call writes to (`turn-power/marks-from.ts`, Security's condition 3). A web page, another
+ *    app, a room or chat, an unknown source, or a mark the turn started with asks.
  *
  * Each call it lets through writes one Activity line, and so does one it keeps asking because of
- * the cap, so the person sees why.
+ * the cap, so the person sees why. A let-through line names the chain's origin and the sources of
+ * the turn's marks (Security's condition 2).
  *
  * @module services/core/prompts/agent-allowance
  */
 import type { ActivityService } from '../../record/activity/activity-service.js';
 import { sessionPath } from '@dorkos/shared/session-link';
+import { markSourceKeysOf, unmarkedOrMarkedOnlyFrom } from '../turn-power/marks-from.js';
 import {
   AGENT_ALLOWANCE_ARCHIVE_OPERATION,
   AGENT_ALLOWANCE_ARCHIVES_PER_HOUR,
@@ -106,6 +112,7 @@ export type AllowanceWhy =
   | 'team-not-allowed'
   | 'over-cap'
   | 'not-team-origin'
+  | 'marked-elsewhere'
   | 'allowed';
 
 /** The facts the allowance kind is decided on, as the permission gate holds them. */
@@ -116,6 +123,11 @@ export interface AgentAllowanceFacts {
   identity?: { agentPath: string; displayName?: string };
   /** The allowance facts the preflight read. */
   allowance?: AgentAllowanceGateFacts;
+  /**
+   * The turn a turn-bound runtime principal names, when the surface verified one: its agent path
+   * reads the turn's marks when the call carries no identity (the connector loopback).
+   */
+  principalTurn?: { sessionId: string; agentPath: string };
   /**
    * `runtime` when a runtime's own gate asks before the tool runs: the DorkOS gate then decides the
    * same call again, and writes no second Activity line for it. `probe` writes no line at all, for
@@ -172,7 +184,12 @@ export function allowanceWhy(facts: AgentAllowanceFacts): AllowanceWhy {
   if (!touched || touched.length === 0) return 'team-unknown';
   const allowed = new Set(allowance.allowedTeams);
   if (!touched.every((team) => allowed.has(team))) return 'team-not-allowed';
-  return allowanceChainOriginOf(allowance.sessionId) === 'team' ? 'allowed' : 'not-team-origin';
+  if (allowanceChainOriginOf(allowance.sessionId) !== 'team') return 'not-team-origin';
+  const agentPath = facts.identity?.agentPath ?? facts.principalTurn?.agentPath;
+  return allowance.sessionId &&
+    unmarkedOrMarkedOnlyFrom(allowance.sessionId, agentPath, allowance.connectionId)
+    ? 'allowed'
+    : 'marked-elsewhere';
 }
 
 /** Where the Activity lines go; wired at boot. */
@@ -262,6 +279,8 @@ export function recordAllowance(
       operation: allowance.slug,
       teams: [...(allowance.touchedTeams ?? [])],
       writesLastHour: allowance.writesLastHour,
+      chainOrigin: allowanceChainOriginOf(allowance.sessionId),
+      markSources: allowance.sessionId ? markSourceKeysOf(allowance.sessionId) : [],
       ...(why === 'over-cap' ? { reason: 'over-cap' } : {}),
       ...(allowance.agentId ? { agentId: allowance.agentId } : {}),
       ...(agentPath ? { agentPath } : {}),

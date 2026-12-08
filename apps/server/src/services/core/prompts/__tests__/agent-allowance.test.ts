@@ -68,6 +68,13 @@ function teamChat(): string {
   return chat;
 }
 
+/** A chat the team started, whose clean turn this process recorded: the one that can pass. */
+async function recordedTeamChat(): Promise<string> {
+  const chat = teamChat();
+  await cleanTurn(chat);
+  return chat;
+}
+
 beforeEach(() => {
   lines.length = 0;
   origins.clear();
@@ -86,8 +93,8 @@ afterEach(() => {
 
 describe('shouldAsk: connector.write.agent-allowance', () => {
   // Case 1.
-  it('allows a covered write in an allowed team, with one Activity line', () => {
-    const chat = teamChat();
+  it('allows a covered write in an allowed team, with one Activity line', async () => {
+    const chat = await recordedTeamChat();
     expect(shouldAsk(KIND, facts(chat))).toEqual({ decision: 'allow', why: 'allowed' });
     expect(lines).toEqual([
       expect.objectContaining({
@@ -98,16 +105,16 @@ describe('shouldAsk: connector.write.agent-allowance', () => {
   });
 
   // Both gates decide one call: Claude Code's first, then DorkOS's, which writes no second line.
-  it('writes one line when both gates allow the same call', () => {
-    const chat = teamChat();
+  it('writes one line when both gates allow the same call', async () => {
+    const chat = await recordedTeamChat();
     shouldAsk(KIND, { ...facts(chat), gate: 'runtime' });
     shouldAsk(KIND, facts(chat));
     expect(lines).toHaveLength(1);
   });
 
   // Two separate identical calls (the same comment twice) are two changes: two lines.
-  it('writes a line for each of two identical calls', () => {
-    const chat = teamChat();
+  it('writes a line for each of two identical calls', async () => {
+    const chat = await recordedTeamChat();
     for (let n = 0; n < 2; n += 1) {
       shouldAsk(KIND, { ...facts(chat), gate: 'runtime' });
       shouldAsk(KIND, facts(chat));
@@ -214,8 +221,16 @@ describe('shouldAsk: connector.write.agent-allowance', () => {
   });
 
   // Case 7.
-  it('allows the 30th write in the hour', () => {
-    expect(shouldAsk(KIND, facts(teamChat(), { writesLastHour: 29 })).decision).toBe('allow');
+  // The connector loopback passes no identity: a chat with no recorded turn of its own would read
+  // as unmarked through no agent at all, so it must pass the same-connection test instead.
+  it('asks for a team chat this process recorded no turn for, with no identity', () => {
+    const { identity: _none, ...bare } = facts(teamChat());
+    expect(shouldAsk(KIND, bare).why).toBe('marked-elsewhere');
+  });
+
+  it('allows the 30th write in the hour', async () => {
+    const chat = await recordedTeamChat();
+    expect(shouldAsk(KIND, facts(chat, { writesLastHour: 29 })).decision).toBe('allow');
   });
 
   // Over the cap the preflight reads no team, so the cap is decided before the teams.
@@ -236,8 +251,9 @@ describe('shouldAsk: connector.write.agent-allowance', () => {
     action: { id: 'connectors.execute_destructive' },
   });
 
-  it('allows a covered archive, with its own line', () => {
-    expect(shouldAsk(KIND, archive(teamChat()))).toEqual({ decision: 'allow', why: 'allowed' });
+  it('allows a covered archive, with its own line', async () => {
+    const chat = await recordedTeamChat();
+    expect(shouldAsk(KIND, archive(chat))).toEqual({ decision: 'allow', why: 'allowed' });
     expect(lines).toEqual([
       expect.objectContaining({
         summary: 'Wren is archiving a Linear issue without asking, as you allowed',
@@ -259,8 +275,9 @@ describe('shouldAsk: connector.write.agent-allowance', () => {
     expect(shouldAsk(KIND, call).why).toBe('wrong-class');
   });
 
-  it('allows the 10th archive in the hour and asks for the 11th, saying why', () => {
-    expect(shouldAsk(KIND, archive(teamChat(), { writesLastHour: 9 })).decision).toBe('allow');
+  it('allows the 10th archive in the hour and asks for the 11th, saying why', async () => {
+    const chat = await recordedTeamChat();
+    expect(shouldAsk(KIND, archive(chat, { writesLastHour: 9 })).decision).toBe('allow');
     lines.length = 0;
     expect(shouldAsk(KIND, archive(teamChat(), { writesLastHour: 10 })).why).toBe('over-cap');
     expect(lines).toEqual([
@@ -315,7 +332,11 @@ describe('the DorkOS gate (resolveCallPermission)', () => {
   async function markedTeamChat() {
     const chat = teamChat();
     await cleanTurn(chat);
-    markRunningTurnOutsider(chat, WREN.agentPath, { kind: 'room' });
+    // A read of the same Linear connection, the one mark the allowance lets through.
+    markRunningTurnOutsider(chat, WREN.agentPath, {
+      kind: 'connector',
+      connectionId: 'connection-tracker',
+    });
     return chat;
   }
 

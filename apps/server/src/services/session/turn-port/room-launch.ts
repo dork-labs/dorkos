@@ -194,6 +194,8 @@ export async function launchRoomTurn(
       ...(room.turnStarter !== undefined ? { turnStarter: room.turnStarter } : {}),
       ...(room.teammate ? { teammate: true as const } : {}),
       ...(room.untrustedText ? { untrustedText: true as const } : {}),
+      // The seat's first turn (DOR-5645): only such a seat may count as started by the team.
+      ...(isNewSession ? { firstTurn: true as const } : {}),
     },
     ...(request.systemPromptAppend !== undefined
       ? { systemPromptAppend: request.systemPromptAppend }

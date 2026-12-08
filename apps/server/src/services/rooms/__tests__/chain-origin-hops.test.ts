@@ -20,6 +20,7 @@ import { resetLiveOutsiderTurns } from '../../core/turn-power/live-outsider-turn
 import {
   chainOriginOf,
   noteRoomChainOrigin,
+  noteSeatBornHere,
   resetChainOrigins,
 } from '../../core/turn-power/turn-start-marks.js';
 import type { AuthorRegistry } from '../author-registry.js';
@@ -76,10 +77,15 @@ async function drain(events: AsyncGenerator<StreamEvent>) {
 function world(during?: (xanChat: string) => void) {
   const turns: { request: RoomTurnRequest; sessionId: string }[] = [];
   const started: Promise<void>[] = [];
+  const launched = new Set<string>();
   const runner = outcomeRunner((request) => {
     // As the real runner does: the seat's chat when it has one, else a fresh one.
     const seat = request.sessionId ?? null;
     const sessionId = seat ?? `chain-hop-${(serial += 1)}`;
+    // As the real launch does (`room-launch.ts`): a chat with no row yet (its first turn here,
+    // pre-minted seat ids included) is a seat born here.
+    if (!launched.has(sessionId)) noteSeatBornHere(sessionId);
+    launched.add(sessionId);
     turns.push({ request, sessionId });
     // As the real runner does: note what the room worked out under this turn's own id, then start
     // the turn on the seam.
@@ -455,6 +461,7 @@ describe('what nobody can place reads as unknown, and so asks', () => {
 
   it("a hand-off's stand-in post is unknown, though the chat that drafted it was team", async () => {
     const drafter = `chain-hop-drafter-${(serial += 1)}`;
+    noteSeatBornHere(drafter);
     noteRoomChainOrigin(drafter, 'team');
     const roomTurn = { roomId: 'room', authorId: 'xan', turnId: drafter };
     await drain(seam.sendMessage(drafter, 'draft it', { roomTurn }));

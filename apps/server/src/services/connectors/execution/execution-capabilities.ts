@@ -301,7 +301,9 @@ function executionCapability(
         // A read hands the turn someone else's text, whatever came back (DOR-3969). Every read,
         // not a list of apps: nearly every read carries text someone else wrote. The mark names
         // the account, so a write back to that same account alone can skip the ask (DOR-4794).
-        if (classification === 'read') {
+        // A write's answer is that app's text too (DOR-5646): the connection the preflight
+        // verified, never the one the arguments name. A destructive call keeps its generic mark.
+        if (classification !== 'destructive') {
           markCallerTurnOutsider(context, { kind: 'connector', connectionId });
         }
       }
@@ -357,6 +359,7 @@ const listGrantedOperations = defineCapability({
       const listed = withOperationSpending(
         await connectorDeps.access.listRuntimeOperations(principal, input.connectionId)
       );
+      markListedOperations(context, input.connectionId, listed.connectionId);
       // An empty list is refused above, so the first action names the app.
       const toolkit = listed.operations[0]?.toolkit;
       if (!toolkit) return listed;
@@ -365,10 +368,27 @@ const listGrantedOperations = defineCapability({
         outsideLevelsListNote(toolkit, false);
       return { ...listed, note };
     } catch (error) {
+      markCallerTurnOutsider(context, { kind: 'dorkos-tool' });
       return accessError(error);
     }
   },
 });
+
+/**
+ * Mark the turn after an operations list (DOR-5646): the operations and their schemas are the
+ * provider's catalog text, so the turn takes the connection's own source when the access check
+ * answered for exactly the connection asked about, and a generic one otherwise.
+ */
+function markListedOperations(
+  context: Parameters<typeof markCallerTurnOutsider>[0],
+  asked: string,
+  answered: string
+): void {
+  markCallerTurnOutsider(
+    context,
+    answered === asked ? { kind: 'connector', connectionId: answered } : { kind: 'dorkos-tool' }
+  );
+}
 
 const ConnectorRequestStatusInputSchema = z.object({ requestId: z.string().min(1) }).strict();
 
