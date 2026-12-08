@@ -192,6 +192,7 @@ case "$*" in
   *"/labels/main-red"*) [ -f "$FX/label" ] || exit 1; echo '{}'; exit 0 ;;
   *"/issues?state=open"*) f=issues ;;
   *"/actions/workflows/"*"/runs"*)
+    printf '%s\n' "$*" >>"$FX/reads"
     f=runs-$(sed -n 's#.*/actions/workflows/\([^/]*\)/runs.*#\1#p' <<<"$*")
     [ -f "$FX/$f" ] || { [ -f "$FX/runs-unreadable" ] && exit 1; echo '[]'; exit 0; }
     ;;
@@ -247,6 +248,10 @@ runs_fx test.yml '2 success 2026-11-26T09:00:00Z'
 run_act
 check 'all green: act exits 0' 0 "$rc"
 check 'all green: no write at all' '' "$(writes)"
+check 'Evals is read by its schedule runs on main' 1 \
+  "$(grep -c 'repos/made-up/repo/actions/workflows/evals.yml/runs?branch=main&event=schedule&' "$FX/reads")"
+check 'a workflow naming no event is read by its push runs on main' 1 \
+  "$(grep -c 'repos/made-up/repo/actions/workflows/test.yml/runs?branch=main&event=push&' "$FX/reads")"
 
 reset_act
 rm "$FX/label"
@@ -341,7 +346,7 @@ issue_fx 70 'main is red: Codex binary (macOS)' "<!-- main-red-alarm since=2026-
 issue_fx 71 'main is red: lint' "<!-- main-red-alarm since=2026-11-26T11:30:00Z sha=$(s 2) notified=none -->"
 run_act
 check 'the second page of open issues is read too (lint already open: nothing)' '' "$(writes)"
-check 'every workflow is polled' 8 "$(grep -c ': QUIET\|: RED\|: STILL\|: RESTORED' "$tmp/act.out")"
+check 'every workflow is polled' 9 "$(grep -c ': QUIET\|: RED\|: STILL\|: RESTORED' "$tmp/act.out")"
 
 reset_act
 touch "$FX/runs-unreadable"
@@ -352,6 +357,14 @@ check '... after the others were still handled' \
   'api --method POST repos/made-up/repo/issues -f title=main is red: test -f body=@1 -f labels[]=main-red' "$(writes)"
 
 reset_act
+runs_fx evals.yml '1 success 2026-11-26T08:00:00Z' '2 failure 2026-11-26T11:00:00Z'
+run_act
+check 'Evals red: one issue' \
+  'api --method POST repos/made-up/repo/issues -f title=main is red: Evals -f body=@1 -f labels[]=main-red' "$(writes)"
+check 'Evals red: the body names its schedule run' yes \
+  "$(line 1 '`Evals` is red on main: its newest completed schedule run failed.')"
+
+reset_act
 run_act yesterday
 check 'a bad NOW: exit 2, no write' "2 " "$rc $(writes)"
 
@@ -359,14 +372,18 @@ check 'a bad NOW: exit 2, no write' "2 " "$rc $(writes)"
 yml_list=$(awk '/^  workflow_run:/{w=1} w && /^    workflows:/{l=1; next} l && /^      - /{sub(/^      - /, ""); print; next} l{exit}' "$WORKFLOW" | sort)
 script_list=$(sed -n "/^WORKFLOWS='/,/'$/p" "$SCRIPT" | sed "s/^WORKFLOWS='//; s/'$//" | cut -d'|' -f1 | sort)
 check 'the workflow_run list is the script WORKFLOWS' "$script_list" "$yml_list"
-check 'eight workflows are watched' 8 "$(grep -c . <<<"$script_list")"
+check 'nine workflows are watched' 9 "$(grep -c . <<<"$script_list")"
 for f in $(sed -n "/^WORKFLOWS='/,/'$/p" "$SCRIPT" | sed "s/'//g" | cut -d'|' -f2); do
   check "WORKFLOWS names a real file: $f" yes "$([ -f "$repo_root/.github/workflows/$f" ] && echo yes || echo no)"
   n=$(sed -n 's/^name: *//p' "$repo_root/.github/workflows/$f" | head -n 1 | tr -d "'\"")
-  check "WORKFLOWS pairs $f with its name" yes "$(grep -qxF "$n|$f" <(sed -n "/^WORKFLOWS='/,/'$/p" "$SCRIPT" | sed "s/'//g; s/^WORKFLOWS=//") && echo yes || echo no)"
+  check "WORKFLOWS pairs $f with its name" yes "$(grep -qxF "$n|$f" <(sed -n "/^WORKFLOWS='/,/'$/p" "$SCRIPT" | sed "s/'//g; s/^WORKFLOWS=//" | cut -d'|' -f1,2) && echo yes || echo no)"
 done
-check 'the job acts only on push runs on main, the schedule, or a dispatch' yes \
-  "$(grep -q "github.event.workflow_run.event == 'push'" "$WORKFLOW" && grep -q 'head_branch == github.event.repository.default_branch' "$WORKFLOW" && echo yes || echo no)"
+check 'the job acts only on push or scheduled runs on main, the schedule, or a dispatch' yes \
+  "$(grep -q "(github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'schedule')" "$WORKFLOW" && grep -q 'head_branch == github.event.repository.default_branch' "$WORKFLOW" && echo yes || echo no)"
+check 'Evals is read by its schedule runs' 'Evals|evals.yml|schedule' \
+  "$(sed -n "/^WORKFLOWS='/,/'$/p" "$SCRIPT" | sed "s/'//g; s/^WORKFLOWS=//" | grep '^Evals|')"
+check 'every other workflow names no event, so it is read by its push runs' 1 \
+  "$(sed -n "/^WORKFLOWS='/,/'$/p" "$SCRIPT" | sed "s/'//g; s/^WORKFLOWS=//" | grep -c '|.*|')"
 check 'a schedule every 30 minutes' "- cron: '7,37 * * * *'" "$(grep -o "\- cron: .*" "$WORKFLOW")"
 check 'no secret is read' no "$(grep -q 'secrets\.' "$WORKFLOW" && echo yes || echo no)"
 step=$(sed -n 's/^        run: //p' "$WORKFLOW")
