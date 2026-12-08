@@ -156,13 +156,24 @@ describe('census: every turn start passes the plugin gate', () => {
   });
 
   it("checks the session's stored folder before the turn's callback can send", () => {
+    // The runtime hands setup the stored-folder lookup and the gate, then sends only after setup.
     const start = source.indexOf('private async *runOpenCodeTurn(');
-    const resolved = source.indexOf('directory = await sessionDirectoryOf(', start);
-    const second = source.indexOf('pluginTurn.assertNoPlugins(directory);', start);
+    const setup = source.indexOf('yield* setUpOpenCodeTurn(', start);
+    const lookup = source.indexOf('directoryOf: (oc, ocId) => sessionDirectoryOf(', setup);
+    const gate = source.indexOf('assertNoPlugins: (dir) => pluginTurn.assertNoPlugins(dir)', setup);
     const sent = source.indexOf('await pluginTurn.sent(', start);
-    expect(resolved).toBeGreaterThan(start);
-    expect(second).toBeGreaterThan(resolved);
-    expect(sent).toBeGreaterThan(second);
+    expect(setup).toBeGreaterThan(start);
+    expect(lookup).toBeGreaterThan(setup);
+    expect(gate).toBeGreaterThan(setup);
+    expect(sent).toBeGreaterThan(Math.max(lookup, gate));
+    // Setup runs the gate on the folder it just resolved, before it returns ready.
+    const steps = readFileSync(join(here, '..', 'tool-turn', 'turn-setup.ts'), 'utf8');
+    const resolved = steps.indexOf('const directory = await steps.directoryOf(');
+    const checked = steps.indexOf('steps.assertNoPlugins(directory);', resolved);
+    const returned = steps.indexOf('return { plan, ocSessionId, client, directory };', checked);
+    expect(resolved).toBeGreaterThan(-1);
+    expect(checked).toBeGreaterThan(resolved);
+    expect(returned).toBeGreaterThan(checked);
   });
 
   it('sends nothing on a sidecar a plugin restart began to stop (DOR-4412)', () => {
