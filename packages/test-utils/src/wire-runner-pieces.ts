@@ -163,12 +163,30 @@ export const CHAT_ONLY_HOME: NonNullable<ReturnType<InProcessParts['homeLink']>>
  */
 export function copiesFor(parts: HomeParts, options: WireStart): WatchedCopies | null {
   return options.agents && options.agents.computerKeeps !== false
-    ? new WatchedCopies(parts.agentsComputer())
+    ? new WatchedCopies(parts.agentsComputer(options.agents.runtimes))
     : null;
 }
 
 /**
- * What the computer reports, with its copies' facts when it keeps any.
+ * A restarted computer process's copies: over the same data folder, read back,
+ * when the case keeps its disk (W11 PR2), and otherwise new ones.
+ *
+ * @param parts - The server's pieces.
+ * @param options - What the restarted process starts with.
+ * @param before - The earlier process's copies.
+ */
+export async function restartedCopies(
+  parts: HomeParts,
+  options: WireStart,
+  before: WatchedCopies | null
+): Promise<WatchedCopies | null> {
+  if (!options.agents?.sameDisk || !before) return copiesFor(parts, options);
+  return new WatchedCopies(await before.copies.restart());
+}
+
+/**
+ * What the computer reports, with its copies' facts and runtimes when it
+ * keeps any.
  *
  * @param options - What the case started its ends with.
  * @param copies - The process's copies.
@@ -178,7 +196,9 @@ export function reportWithFacts(
   copies: WatchedCopies | null
 ): WireReport | null {
   const report = wireReport(options);
-  return report && copies ? { ...report, facts: () => copies.copies.facts() } : report;
+  return report && copies
+    ? { ...report, facts: () => copies.copies.facts(), runtimes: () => copies.copies.runtimes() }
+    : report;
 }
 
 /**
@@ -203,6 +223,7 @@ export function agentsView(
     placement: (agentId) => sync.placement(agentId),
     pathWrites: (agentId) => sync.pathWrites(agentId),
     claim: (agentId) => sync.claim(agentId),
+    launch: (agentId) => sync.launch(agentId),
     get copies() {
       const current = copies();
       if (!current) throw new Error('This computer keeps no copies');

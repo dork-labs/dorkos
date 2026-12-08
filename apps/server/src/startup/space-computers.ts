@@ -25,7 +25,9 @@
  * A home also syncs its placed agents' facts to their computers here (step
  * W11): each applied status, and each agent change Mesh reports
  * ({@link watchPlacedAgentChanges}), runs the sync, which writes only the
- * placements' sync columns.
+ * placements' sync columns. The launch facts each computer answers with (W11
+ * PR2) are kept in memory and installed for `launchFactsOf`, which no
+ * production code reads yet.
  *
  * @module startup/space-computers
  */
@@ -50,6 +52,10 @@ import {
   installAgentSync,
   type AgentSyncPorts,
 } from '../services/core/hub-relay/agent-sync/agent-sync.js';
+import {
+  LaunchReports,
+  installLaunchFacts,
+} from '../services/core/hub-relay/agent-sync/launch-facts.js';
 import { agentIdentityFacts } from '../services/core/agent-identity/facts/index.js';
 import {
   PlacementSync,
@@ -239,7 +245,11 @@ export async function startSpaceComputers(input: {
   }
   const store = installSpaceComputerStore(input.db);
   homeComputers.setRecord(channelRecordPort(store, input.dorkHome));
-  const sync = new AgentSync(agentSyncPorts(store, new PlacementSync(input.db), input.dorkHome));
+  const ports = agentSyncPorts(store, new PlacementSync(input.db), input.dorkHome);
+  // What each computer says would run an agent there: a label, read by nothing yet.
+  const launch = new LaunchReports({ ...ports, steady: () => homeComputers.clock.steady() });
+  installLaunchFacts(launch);
+  const sync = new AgentSync({ ...ports, launch });
   installAgentSync(sync);
   homeComputers.onReport((computerId) => sync.reportApplied(computerId));
   readComputerPresenceFrom({

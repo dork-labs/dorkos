@@ -364,7 +364,7 @@ export class RelayDialer {
     }
     if (read.kind === 'agents') {
       const agents = this.deps.agents;
-      if (agents) agents.handle(read.frame, (out) => this.emit(socket, out));
+      if (agents) agents.handle(read.frame, (out) => this.emit(socket, out), read.launch);
       else {
         const error = wireFeatureRefusal('agents.sync');
         this.emit(socket, { type: 'error', id: read.frame.id, ok: false, error });
