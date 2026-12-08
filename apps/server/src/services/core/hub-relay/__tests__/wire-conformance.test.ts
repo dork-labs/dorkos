@@ -116,11 +116,15 @@ class TestHome implements WireHomeState {
 /** The real home behind a case's state. */
 const homeOf = (state: WireHomeState): HomeComputers => (state as TestHome).home;
 
-/** What the computer reports: its boot, its boot key, and the test runtime. */
+/** What the computer reports: its boot, its boot key, and its runtimes (the test runtime by default). */
 const reportOf = (report: WireReport): ComputerReportSource => ({
   bootId: () => report.bootId,
   bootKey: () => report.bootKey ?? wireBootKey(report.bootId),
-  runs: () => ({ ...EMPTY_REPORT, runtimes: [{ type: 'test' }], ...report.facts?.() }),
+  runs: () => ({
+    ...EMPTY_REPORT,
+    runtimes: (report.runtimes?.() ?? ['test']).map((type) => ({ type })),
+    ...report.facts?.(),
+  }),
 });
 
 /** The computer's pin, linked as `role`. */
@@ -298,22 +302,30 @@ const parts: WireParts = {
 
 wireConformance(parts);
 
-/** The home's real list of what it speaks (W11): a placed agent's facts reach its computer. */
+/**
+ * The home's real list of what it speaks (W11): a placed agent's facts reach
+ * its computer, and the runtime it says would run the agent comes back (PR2).
+ */
 const ON_THE_REAL_HOME: WireCase = {
-  name: 'W11: the home’s own list names the facts, so a placed agent is synced',
+  name: 'W11: the home’s own list names the facts and the launch facts, so a placed agent is synced',
   run: async (runner) => {
     const agentId = '01KJXYKJYW4N8QGQ5W4GB6YA01';
     const ends = await runner.start({
       computer: [...SESSION_RELAY_FEATURES],
       home: HOME_CALLS.features,
-      agents: { facts: { [agentId]: { name: 'scout' } }, placed: [agentId] },
+      agents: {
+        facts: { [agentId]: { name: 'scout' } },
+        placed: [agentId],
+        runtimes: { registered: ['claude-code'], defaultType: 'claude-code' },
+      },
     });
     await ends.settle();
     expect(ends.home.agreed()).toEqual(
-      expect.arrayContaining(['agents.sync', 'agents.sync.facts'])
+      expect.arrayContaining(['agents.sync', 'agents.sync.facts', 'agents.sync.launch'])
     );
     expect(ends.agents?.placement(agentId)?.homePath).not.toBeNull();
     expect(ends.agents?.claim(agentId)).toBe(agentId);
+    expect(ends.agents?.launch(agentId)).toMatchObject({ known: true, runtime: 'claude-code' });
   },
 };
 

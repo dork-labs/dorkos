@@ -237,9 +237,10 @@ export class HubComputerConnection {
               ? null
               : RELAY_REQUEST_TOO_LARGE;
     if (refused) return Promise.resolve({ ok: false, error: refused });
-    return this.answerTo(id, (body) => parseAgentsSyncAnswer(request, body)) as Promise<
-      { ok: true; body: AgentsSyncFactsAnswer } | { ok: false; error: RelayError }
-    >;
+    // Its answer carries the launch facts exactly when this connection agreed them.
+    return this.answerTo(id, (body) =>
+      parseAgentsSyncAnswer(request, body, this.agreedFeatures)
+    ) as Promise<{ ok: true; body: AgentsSyncFactsAnswer } | { ok: false; error: RelayError }>;
   }
 
   /** Wait for the answer to request `id`, checked by `parse`, or its timeout. */

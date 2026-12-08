@@ -16,7 +16,10 @@
  * decide what an agent may do.
  *
  * **The answer** names the folders the computer chose for the agent under its
- * own data folder: `homePath` and `deskPath`. **The remove** is the strict
+ * own data folder: `homePath` and `deskPath`. Under the optional
+ * `agents.sync.launch` (W11 PR2) it also says which runtime would run the
+ * agent there, or that none could ({@link AgentsSyncLaunchSchema}); without
+ * that feature agreed the field never crosses. **The remove** is the strict
  * `{ op, agentId, remove: true }` of `session-relay-agent-computer.ts`, answered
  * with `{ agentId }`; it forgets the copy and the paths, and neither stops a
  * run nor deletes a folder.
@@ -211,6 +214,49 @@ export type AgentsSyncRemove = z.infer<typeof AgentsSyncRemoveSchema>;
 /** Either request. */
 export type AgentsSyncRequest = AgentsSyncFactsPut | AgentsSyncRemove;
 
+/** The optional feature under which a put's answer says which runtime would run the agent. */
+export const AGENTS_SYNC_LAUNCH_FEATURE = 'agents.sync.launch' satisfies AgentComputerFeature;
+
+/**
+ * The runtimes a launch answer may name: each runtime DorkOS runs a turn on.
+ * Any other name is refused, at both ends.
+ *
+ * **This list is part of the feature.** Adding a runtime means a new feature
+ * name (for example `agents.sync.launch.2`), never an edit to this list,
+ * because an older home in the support window refuses an unknown value: the
+ * whole answer, folders and all, would be refused and the put sent again on
+ * every status.
+ */
+export const AGENTS_SYNC_LAUNCH_RUNTIMES = ['claude-code', 'codex', 'opencode', 'doe'] as const;
+
+/** One of {@link AGENTS_SYNC_LAUNCH_RUNTIMES}. */
+export type AgentsSyncLaunchRuntime = (typeof AGENTS_SYNC_LAUNCH_RUNTIMES)[number];
+
+/**
+ * Whether a runtime type is one a launch answer may name.
+ *
+ * @param type - A runtime type.
+ */
+export function isAgentsSyncLaunchRuntime(type: string): type is AgentsSyncLaunchRuntime {
+  return (AGENTS_SYNC_LAUNCH_RUNTIMES as readonly string[]).includes(type);
+}
+
+/**
+ * Which runtime would run the agent on the computer, as the computer reports
+ * it: the agent's own runtime when it is registered there, otherwise the
+ * computer's default, otherwise `null` (no runtime there can run it). Only the
+ * runtime for now; a model or effort would come as new optional fields.
+ *
+ * On the home it is a label only: nothing there runs, picks a runtime, grants
+ * a power or chooses a path because of it.
+ */
+export const AgentsSyncLaunchSchema = z.strictObject({
+  runtime: z.enum(AGENTS_SYNC_LAUNCH_RUNTIMES).nullable(),
+});
+
+/** See {@link AgentsSyncLaunchSchema}. */
+export type AgentsSyncLaunch = z.infer<typeof AgentsSyncLaunchSchema>;
+
 /** The answer to a put: the folders the computer chose, each under its own data folder. */
 export const AgentsSyncFactsAnswerSchema = z.strictObject({
   agentId: RelayAgentIdSchema,
@@ -218,8 +264,16 @@ export const AgentsSyncFactsAnswerSchema = z.strictObject({
   deskPath: ComputerPathSchema,
 });
 
-/** See {@link AgentsSyncFactsAnswerSchema}. */
-export type AgentsSyncFactsAnswer = z.infer<typeof AgentsSyncFactsAnswerSchema>;
+/** The answer to a put with `agents.sync.launch` agreed: the folders, and the launch facts. */
+export const AgentsSyncLaunchAnswerSchema = z.strictObject({
+  ...AgentsSyncFactsAnswerSchema.shape,
+  launch: AgentsSyncLaunchSchema,
+});
+
+/** The answer to a put; `launch` only with `agents.sync.launch` agreed. */
+export type AgentsSyncFactsAnswer = z.infer<typeof AgentsSyncFactsAnswerSchema> & {
+  launch?: AgentsSyncLaunch;
+};
 
 /** The answer to a remove. */
 export const AgentsSyncRemoveAnswerSchema = z.strictObject({ agentId: RelayAgentIdSchema });
@@ -234,17 +288,23 @@ export function isAgentsSyncRemove(request: AgentsSyncRequest): request is Agent
 
 /**
  * The answer a request expects, checked, or `null` when it is not that shape.
+ * A put's answer carries `launch` exactly when `agents.sync.launch` was
+ * agreed: one without it then, or one with it otherwise, is refused.
  *
  * @param request - The request it answers.
  * @param body - The `result` frame's body.
+ * @param agreed - What the two agreed on the connection it came on.
  */
 export function parseAgentsSyncAnswer(
   request: AgentsSyncRequest,
-  body: unknown
+  body: unknown,
+  agreed: readonly string[]
 ): AgentsSyncFactsAnswer | AgentsSyncRemoveAnswer | null {
   const schema = isAgentsSyncRemove(request)
     ? AgentsSyncRemoveAnswerSchema
-    : AgentsSyncFactsAnswerSchema;
+    : agreed.includes(AGENTS_SYNC_LAUNCH_FEATURE)
+      ? AgentsSyncLaunchAnswerSchema
+      : AgentsSyncFactsAnswerSchema;
   const parsed = schema.safeParse(body);
   return parsed.success && parsed.data.agentId === request.agentId ? parsed.data : null;
 }

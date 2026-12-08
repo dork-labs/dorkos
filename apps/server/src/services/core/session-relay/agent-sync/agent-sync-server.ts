@@ -21,9 +21,18 @@
  *
  * **The copy is a record, never a permission.** Nothing here, or anywhere,
  * reads it to decide what an agent may do: that rides only the signed rules
- * copy (gate note §3). At boot this module reads back only each copy's version.
- * A remove forgets the copy and the folders' names; it does not stop a run and
- * does not delete the agent's folders (W16, W20).
+ * copy (gate note §3). At boot this module reads back only each copy's version
+ * and the runtime its manifest names. A remove forgets the copy and the
+ * folders' names; it does not stop a run and does not delete the agent's
+ * folders (W16, W20).
+ *
+ * **Launch facts** (`agents.sync.launch`, W11 PR2). Given this computer's
+ * runtimes ({@link ComputerRuntimes}, the same list its status names), it names
+ * the optional feature, and with it agreed each put's answer says which
+ * runtime would run the agent here ({@link launchRuntimeOf}). The answer is
+ * worked out on each put, a resend at a version it holds too, so it follows
+ * the runtimes registered now without writing the copy again. It is a report:
+ * nothing here launches anything because of it.
  *
  * @module services/core/session-relay/agent-sync/agent-sync-server
  */
@@ -34,14 +43,21 @@ import { AGENT_ID_PATTERN } from '@dorkos/shared/dork-ref';
 import type { RelayComputerFrame, RelayError } from '@dorkos/shared/session-relay';
 import {
   AGENTS_SYNC_FEATURES,
+  AGENTS_SYNC_LAUNCH_FEATURE,
   AGENTS_SYNC_SAVE_FAILED,
+  isAgentsSyncLaunchRuntime,
   isAgentsSyncRemove,
   type AgentsSyncFactsAnswer,
   type AgentsSyncFactsPut,
+  type AgentsSyncLaunchRuntime,
   type AgentsSyncRequest,
   type AgentsSyncRequestFrame,
 } from '@dorkos/shared/wire/agents';
-import { COMPUTER_STATUS_MAX_FACTS, type ComputerStatusRuns } from '@dorkos/shared/wire/status';
+import {
+  COMPUTER_STATUS_MAX_FACTS,
+  RuntimeTypeSchema,
+  type ComputerStatusRuns,
+} from '@dorkos/shared/wire/status';
 import { logger } from '../../../../lib/logger.js';
 
 /** The folder under the data folder that holds every synced copy. */
@@ -62,6 +78,37 @@ interface Held {
   readonly version: number;
   readonly homePath: string;
   readonly deskPath: string;
+  /** The runtime the copy's manifest names, when it names one. */
+  readonly runtime?: string;
+}
+
+/** This computer's runtimes, read per answer: what its status names. */
+interface ComputerRuntimes {
+  /** The types of the runtimes registered here now. */
+  registered(): readonly string[];
+  /** This computer's default runtime type. */
+  defaultType(): string;
+}
+
+/**
+ * Which runtime would run an agent on this computer: the one its manifest
+ * names when that is registered here, otherwise this computer's default when
+ * that is, otherwise `null`. Only a runtime a launch answer may name counts.
+ *
+ * @internal Exported for its unit row.
+ * @param named - The runtime the agent's manifest names, if any.
+ * @param runtimes - This computer's runtimes.
+ */
+export function launchRuntimeOf(
+  named: string | undefined,
+  runtimes: ComputerRuntimes
+): AgentsSyncLaunchRuntime | null {
+  const registered = runtimes.registered();
+  const runs = (type: string | undefined): type is AgentsSyncLaunchRuntime =>
+    type !== undefined && registered.includes(type) && isAgentsSyncLaunchRuntime(type);
+  if (runs(named)) return named;
+  const fallback = runtimes.defaultType();
+  return runs(fallback) ? fallback : null;
 }
 
 /** The outcome of one request: the answer body, or why there is none. */
@@ -81,6 +128,7 @@ export class AgentSyncServer {
   private readonly held = new Map<string, Held>();
   private readonly queues = new Map<string, Promise<unknown>>();
   private loaded: Promise<void> | null = null;
+  private runtimes: ComputerRuntimes | null = null;
 
   /**
    * Hold this computer's data folder.
@@ -94,9 +142,24 @@ export class AgentSyncServer {
       writeFileAtomic(file, text, { mode: 0o600 })
   ) {}
 
-  /** The features it serves: `agents.sync` and `agents.sync.facts`. */
+  /**
+   * Read this computer's runtimes for the launch facts. Startup calls it once,
+   * with the source its status reads; `null` withdraws it.
+   *
+   * @param runtimes - This computer's runtimes.
+   */
+  useRuntimes(runtimes: ComputerRuntimes | null): void {
+    this.runtimes = runtimes;
+  }
+
+  /**
+   * The features it serves: `agents.sync` and `agents.sync.facts`, and
+   * `agents.sync.launch` once it knows this computer's runtimes.
+   */
   features(): readonly string[] {
-    return AGENTS_SYNC_FEATURES;
+    return this.runtimes
+      ? [...AGENTS_SYNC_FEATURES, AGENTS_SYNC_LAUNCH_FEATURE]
+      : AGENTS_SYNC_FEATURES;
   }
 
   /**
@@ -128,9 +191,14 @@ export class AgentSyncServer {
    *
    * @param frame - The request, already checked against the agreement.
    * @param emit - Send the answer back.
+   * @param launch - Whether that connection agreed `agents.sync.launch`.
    */
-  handle(frame: AgentsSyncRequestFrame, emit: (frame: RelayComputerFrame) => void): void {
-    void this.apply(frame.request).then((outcome) =>
+  handle(
+    frame: AgentsSyncRequestFrame,
+    emit: (frame: RelayComputerFrame) => void,
+    launch = false
+  ): void {
+    void this.apply(frame.request, launch).then((outcome) =>
       emit(
         outcome.ok
           ? { type: 'result', id: frame.id, ok: true, body: outcome.body }
@@ -144,15 +212,16 @@ export class AgentSyncServer {
    * rejects.
    *
    * @param request - The put or the remove.
+   * @param launch - Whether a put's answer carries the launch facts.
    */
-  apply(request: AgentsSyncRequest): Promise<AgentSyncOutcome> {
+  apply(request: AgentsSyncRequest, launch = false): Promise<AgentSyncOutcome> {
     const { agentId } = request;
     // Before any path is joined: a folder is only ever named from a ULID.
     if (!AGENT_ID_PATTERN.test(agentId)) return Promise.resolve({ ok: false, error: NOT_AN_AGENT });
     const before = this.queues.get(agentId) ?? Promise.resolve();
     const run = before.then(async (): Promise<AgentSyncOutcome> => {
       await this.load();
-      return isAgentsSyncRemove(request) ? this.remove(agentId) : this.put(request);
+      return isAgentsSyncRemove(request) ? this.remove(agentId) : this.put(request, launch);
     });
     const settled = run.catch((): AgentSyncOutcome => ({
       ok: false,
@@ -165,13 +234,13 @@ export class AgentSyncServer {
     return settled;
   }
 
-  private async put(put: AgentsSyncFactsPut): Promise<AgentSyncOutcome> {
+  private async put(put: AgentsSyncFactsPut, launch: boolean): Promise<AgentSyncOutcome> {
     const { agentId } = put;
     const held = this.held.get(agentId);
     // Applied once: a put at a version this computer already holds, or an
-    // older one, writes nothing.
+    // older one, writes nothing; its answer still reads the runtimes now.
     if (held && held.version >= put.factsVersion)
-      return { ok: true, body: answerOf(agentId, held) };
+      return { ok: true, body: this.answerOf(agentId, held, launch) };
     const folders = this.foldersOf(agentId);
     try {
       await mkdir(folders.homePath, { recursive: true });
@@ -184,9 +253,17 @@ export class AgentSyncServer {
       });
       return { ok: false, error: AGENTS_SYNC_SAVE_FAILED };
     }
-    const next = { version: put.factsVersion, ...folders };
+    const next = { version: put.factsVersion, ...folders, runtime: put.manifest.runtime };
     this.held.set(agentId, next);
-    return { ok: true, body: answerOf(agentId, next) };
+    return { ok: true, body: this.answerOf(agentId, next, launch) };
+  }
+
+  /** A put's answer: the folders, and with `launch` the runtime that would run the agent here. */
+  private answerOf(agentId: string, held: Held, launch: boolean): AgentsSyncFactsAnswer {
+    const answer = { agentId, homePath: held.homePath, deskPath: held.deskPath };
+    if (!launch) return answer;
+    const runtime = this.runtimes ? launchRuntimeOf(held.runtime, this.runtimes) : null;
+    return { ...answer, launch: { runtime } };
   }
 
   private async remove(agentId: string): Promise<AgentSyncOutcome> {
@@ -224,27 +301,28 @@ export class AgentSyncServer {
     for (const name of names) {
       const agentId = name.endsWith('.json') ? name.slice(0, -'.json'.length) : '';
       if (!AGENT_ID_PATTERN.test(agentId) || this.held.has(agentId)) continue;
-      const version = await this.versionOf(agentId);
-      if (version !== null) this.held.set(agentId, { version, ...this.foldersOf(agentId) });
+      const read = await this.readHeld(agentId);
+      if (read !== null) this.held.set(agentId, { ...read, ...this.foldersOf(agentId) });
     }
   }
 
-  /** The version a copy on disk names, or `null` when it does not read. */
-  private async versionOf(agentId: string): Promise<number | null> {
+  /**
+   * The version a copy on disk names, and the runtime its manifest names, or
+   * `null` when it does not read. A runtime that is not one is left out.
+   */
+  private async readHeld(agentId: string): Promise<Pick<Held, 'version' | 'runtime'> | null> {
     try {
       const copy = JSON.parse(
         await readFile(this.copyPath(agentId), 'utf8')
       ) as Partial<StoredCopy>;
       const version = copy?.factsVersion;
-      return typeof version === 'number' && Number.isSafeInteger(version) && version >= 1
-        ? version
-        : null;
+      if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 1) {
+        return null;
+      }
+      const runtime = RuntimeTypeSchema.safeParse(copy.put?.manifest?.runtime);
+      return runtime.success ? { version, runtime: runtime.data } : { version };
     } catch {
       return null;
     }
   }
-}
-
-function answerOf(agentId: string, held: Held): AgentsSyncFactsAnswer {
-  return { agentId, homePath: held.homePath, deskPath: held.deskPath };
 }

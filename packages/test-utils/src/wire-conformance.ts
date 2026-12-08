@@ -36,6 +36,7 @@ import { STATUS_CASES } from './wire-cases/status.js';
 import { INSTANCE_CASES } from './wire-cases/instance.js';
 import { READ_CASES } from './wire-cases/reads.js';
 import { AGENT_CASES } from './wire-cases/agents.js';
+import { LAUNCH_CASES } from './wire-cases/launch.js';
 import { inProcessRunner, overWireRunner } from './wire-runners.js';
 import type {
   WatchedCopies,
@@ -44,6 +45,7 @@ import type {
   WireAgentsComputer,
   WireAgentsHome,
   WireAgentsStart,
+  WireComputerRuntimes,
   WireSyncAnswer,
 } from './wire-agents.js';
 import type { AgentsSyncRequest } from '@dorkos/shared/wire/agents';
@@ -54,6 +56,8 @@ export type {
   WireAgentsComputer,
   WireAgentsHome,
   WireAgentsStart,
+  WireComputerRuntimes,
+  WireLaunchFacts,
   WireSyncAnswer,
   WireSyncOutcome,
 } from './wire-agents.js';
@@ -351,6 +355,8 @@ export interface WireReport {
   bootKey?: string;
   /** The agents' facts it holds (step W11); none, an empty list. */
   facts?: () => { facts: { agentId: string; version: number }[]; factsMore: boolean };
+  /** The runtimes it names (W11 PR2), read per status; none or `null`, the test runtime. */
+  runtimes?: () => readonly string[] | null;
 }
 
 /** A second process of the same computer (step W7). */
@@ -392,8 +398,11 @@ export interface HomeParts {
     channel: () => WireAgentsChannel | null,
     facts: (agentId: string) => WireAgentFacts | null
   ): WireAgentsHome;
-  /** A computer process's copies, over a fresh data folder (step W11). */
-  agentsComputer(): WireAgentsComputer;
+  /**
+   * A computer process's copies, over a fresh data folder (step W11), reading
+   * `runtimes` for the launch facts when given (W11 PR2).
+   */
+  agentsComputer(runtimes?: WireComputerRuntimes): WireAgentsComputer;
 }
 
 /** One end of a home's connection, in process: what the home's registry closes. */
@@ -441,7 +450,7 @@ export interface InProcessParts extends HomeParts {
   ): {
     readonly agreed: readonly string[];
     readonly duplicate: boolean;
-    read(inner: string): { kind: string; frame?: unknown };
+    read(inner: string): { kind: string; frame?: unknown; launch?: boolean };
     call(
       call: RelayCall,
       send?: (text: string) => boolean,
@@ -511,6 +520,7 @@ export const WIRE_CASES: readonly WireCase[] = [
   ...INSTANCE_CASES,
   ...READ_CASES,
   ...AGENT_CASES,
+  ...LAUNCH_CASES,
 ];
 
 /**

@@ -79,11 +79,19 @@ export function wireScheduledChatMoves(): void {
  * side hands it the session stream and who may hear its presence. Switching
  * Chat from the web off closes a live relay at once.
  *
+ * The agents' copies read the same runtimes the status names, and this
+ * computer's default, for the launch facts (`agents.sync.launch`, W11 PR2).
+ *
  * @param pieces - Mesh and the origin lookups.
  */
 export function wireSessionRelayStep(
   pieces: Pick<SessionRelayWiring, 'meshCore' | 'origins'>
 ): void {
+  const runtimeTypes = () => runtimeRegistry.listRuntimes().map((runtime) => runtime.type);
+  agentSyncServer().useRuntimes({
+    registered: runtimeTypes,
+    defaultType: () => runtimeRegistry.getDefaultType(),
+  });
   wireSessionRelay({
     ...pieces,
     handOverTurn,
@@ -93,7 +101,7 @@ export function wireSessionRelayStep(
     report: computerReport({
       refusals: homeRefusalRun(),
       bootId: () => getRunRecord()?.store.epoch,
-      runtimeTypes: () => runtimeRegistry.listRuntimes().map((runtime) => runtime.type),
+      runtimeTypes,
       facts: () => agentSyncServer().facts(),
     }),
   });

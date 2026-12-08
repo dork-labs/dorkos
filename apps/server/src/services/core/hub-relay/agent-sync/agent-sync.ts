@@ -60,6 +60,7 @@ import {
   type AgentsSyncSkipReason,
 } from '@dorkos/shared/wire/agents';
 import { logger } from '../../../../lib/logger.js';
+import type { LaunchReports } from './launch-facts.js';
 import { SyncedAgents, type KeptRunAgents, type RunAgentClaim } from './synced-agents.js';
 
 /** One placed agent, as the home's record has its sync. */
@@ -121,11 +122,17 @@ export interface AgentSyncPorts {
   /** The computer's live connection, or `null` when it is away. */
   channel(computerId: string): AgentSyncChannel | null;
   /** What its latest applied status named, or `null` before one. */
-  reported(
-    computerId: string
-  ): { facts: readonly { agentId: string; version: number }[]; factsMore: boolean } | null;
+  reported(computerId: string): {
+    facts: readonly { agentId: string; version: number }[];
+    factsMore: boolean;
+    /** Its boot and runtimes, which the launch facts compare an answer against. */
+    bootId?: string;
+    runtimes?: readonly { type: string }[];
+  } | null;
   /** The agent's facts, or `null` when they cannot be read. */
   facts(agentId: string): Promise<AgentSyncFacts | null>;
+  /** What each computer said would run an agent there (`launch-facts.ts`); none, nothing is kept. */
+  readonly launch?: LaunchReports;
 }
 
 /** How one sync or remove ended. */
@@ -374,6 +381,7 @@ export class AgentSync {
     const key = keyOf(hostId, agentId);
     this.ports.placements.leaving(hostId, agentId);
     this.sent.delete(key);
+    this.ports.launch?.forget(hostId, agentId);
     this.withdrawn.add(key);
     return this.lane(hostId).enqueue(agentId, 'remove', () => this.runRemove(hostId, agentId));
   }
@@ -437,7 +445,11 @@ export class AgentSync {
     // The same facts, at the version this home last sent.
     const same = known?.digest === digest && known.version === placed.factsVersion;
     const { homePath: held, deskPath: desk } = placed;
-    if (same && held !== null && desk !== null && (!afterStatus || named === placed.factsVersion)) {
+    // Launch facts not answered for the computer's current boot and runtimes:
+    // the same put goes again, at the same version, for a new answer.
+    const launchHeard = !(this.ports.launch?.stale(hostId, agentId) ?? false);
+    const statusHolds = !afterStatus || named === placed.factsVersion;
+    if (same && held !== null && desk !== null && launchHeard && statusHolds) {
       return { kind: 'synced', homePath: held, deskPath: desk };
     }
     // Versions are this home's alone: what a computer reports never sets one.
@@ -452,11 +464,12 @@ export class AgentSync {
     }
     const answer = await channel.syncAgent(put);
     if (!answer.ok) return { kind: 'failed', error: answer.error };
-    const { homePath, deskPath } = answer.body as AgentsSyncFactsAnswer;
+    const { homePath, deskPath, launch } = answer.body as AgentsSyncFactsAnswer;
     if (this.withdrawn.has(key)) return { kind: 'not_placed' };
     if (!this.ports.placements.synced(hostId, agentId, version, { homePath, deskPath })) {
       return { kind: 'not_placed' };
     }
+    this.ports.launch?.note(hostId, agentId, version, launch);
     return { kind: 'synced', homePath, deskPath };
   }
 
