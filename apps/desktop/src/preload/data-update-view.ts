@@ -1,0 +1,108 @@
+/**
+ * What the "Updating your data" page says, worked out from what the shell
+ * sends ({@link describeDataUpdateView}), and the thin step that writes it into
+ * the page ({@link applyDataUpdatePage}).
+ *
+ * Imported only by `data-update.ts`, so the sandboxed preload stays one file.
+ *
+ * @module preload/data-update-view
+ */
+import type { DataUpdateView } from '../shared/data-update-page';
+
+/** One segment of the step bar: done, the step running now, or still to come. */
+export type StepSegment = 'done' | 'now' | 'todo';
+
+/** Everything the page shows, as text and flags. */
+export interface DataUpdatePage {
+  state: 'running' | 'failed';
+  /** "Step 2 of 5", or `null` while the step is unknown (hides it and the bar). */
+  step: string | null;
+  /** Time since the window opened: "12 s", "2 min 10 s", "1 h 4 min". */
+  elapsed: string;
+  /** One segment per step; empty while the step is unknown. */
+  segments: StepSegment[];
+  /** The failed screen's notice line. */
+  notice: string;
+  /** The failed screen's raw error. */
+  detail: string;
+}
+
+/**
+ * Elapsed time as the page writes it: seconds, then minutes and seconds, then
+ * hours and minutes.
+ *
+ * @param ms - Milliseconds elapsed; negative counts as none.
+ */
+export function formatElapsed(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  if (s < 60) return `${s} s`;
+  if (s < 3600) return `${Math.floor(s / 60)} min ${s % 60} s`;
+  return `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`;
+}
+
+/**
+ * Work out what the page shows.
+ *
+ * @param view - What the shell sent.
+ * @param now - The current time, in the same clock as `view.openedAt`.
+ */
+export function describeDataUpdateView(view: DataUpdateView, now: number): DataUpdatePage {
+  const known = view.step !== null && view.total !== null && view.total > 0;
+  const total = known ? view.total! : 0;
+  const step = known ? Math.min(Math.max(view.step!, 1), total) : 0;
+  const stepText = known ? `Step ${step} of ${total}` : null;
+  return {
+    state: view.state,
+    step: stepText,
+    elapsed: formatElapsed(now - view.openedAt),
+    segments: Array.from({ length: total }, (_, i) =>
+      i + 1 < step ? 'done' : i + 1 === step ? 'now' : 'todo'
+    ),
+    notice: stepText ? `${stepText} stopped with an error.` : 'The update stopped with an error.',
+    detail: view.state === 'failed' ? view.error : '',
+  };
+}
+
+/** Write `text` only when it changed, so a live region never repeats itself. */
+function setText(el: HTMLElement | null, text: string): void {
+  if (el && el.textContent !== text) el.textContent = text;
+}
+
+/**
+ * Write {@link DataUpdatePage} into the page. Touches only what changed: the
+ * step line is a live region, and rewriting it every second would announce it
+ * every second.
+ *
+ * @param doc - The page's document.
+ * @param page - What to show.
+ */
+export function applyDataUpdatePage(doc: Document, page: DataUpdatePage): void {
+  const byId = (id: string) => doc.getElementById(id);
+  byId('running')!.hidden = page.state !== 'running';
+  byId('failed')!.hidden = page.state !== 'failed';
+
+  // The step line stays in the page while empty: a live region has to exist
+  // before its first words, or a screen reader may never read them.
+  const stepKnown = page.step !== null;
+  byId('step-separator')!.hidden = !stepKnown;
+  setText(byId('step'), page.step ?? '');
+  setText(byId('elapsed'), page.elapsed);
+
+  const bar = byId('bar')!;
+  bar.hidden = !stepKnown;
+  if (stepKnown) {
+    const total = page.segments.length;
+    while (bar.children.length < total) bar.append(doc.createElement('span'));
+    while (bar.children.length > total) bar.lastElementChild!.remove();
+    page.segments.forEach((segment, i) => {
+      const className = segment === 'todo' ? '' : segment;
+      if (bar.children[i]!.className !== className) bar.children[i]!.className = className;
+    });
+    bar.setAttribute('aria-valuemax', String(total));
+    bar.setAttribute('aria-valuenow', String(page.segments.filter((s) => s === 'done').length));
+    bar.setAttribute('aria-valuetext', page.step!);
+  }
+
+  setText(byId('failed-notice'), page.notice);
+  setText(byId('detail'), page.detail);
+}

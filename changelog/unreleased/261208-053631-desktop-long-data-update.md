@@ -1,6 +1,7 @@
 ---
 covers:
   - 'fix(desktop): a long data update at startup no longer gets the server killed'
+  - 'feat(desktop): show a progress window while DorkOS updates its data'
 ---
 
 ### Fixed

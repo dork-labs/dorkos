@@ -34,14 +34,20 @@ export const SERVER_READY_TIMEOUT_MS = 60_000;
 export const SERVER_READY_PARENT_TIMEOUT_MS = SERVER_READY_TIMEOUT_MS + 10_000;
 
 /**
- * Parent's wait while the child reports a data update (the pre-migration
- * snapshot and the database migrations).
+ * Parent's overall cap on a data update the child reports (the pre-migration
+ * backup and the database migrations).
  *
- * That time does not count against either window above: the snapshot takes
+ * That time does not count against either window above: the backup takes
  * about 50 s and one migration measured 3-6 minutes on a 6.8 GB install, and the
- * old windows killed that server on every launch. Only the parent enforces this
- * cap, because the update blocks the child's event loop and no timer there can
- * fire. Generous, because stopping early only rolls the update back to be tried
- * again from the start.
+ * old windows killed that server on every launch. Generous, because stopping
+ * early only rolls the update back to be tried again from the start, and the
+ * liveness window below already catches an update that has gone quiet.
  */
-export const MIGRATION_TIMEOUT_MS = 30 * 60_000;
+export const MIGRATION_TIMEOUT_MS = 2 * 60 * 60_000;
+
+/**
+ * Parent's wait for the next word from a data update: every step and every
+ * heartbeat (sent each 5 s from the server's main thread) restarts it. Silence
+ * this long means the server stopped responding, so the parent kills it.
+ */
+export const MIGRATION_LIVENESS_MS = 60_000;

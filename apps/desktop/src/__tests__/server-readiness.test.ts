@@ -19,10 +19,9 @@ function hooked() {
   const sent: unknown[] = [];
   const scope: Record<symbol, unknown> = {};
   installMigrationPhaseHook(clock, (msg) => sent.push(msg), scope);
-  const hook = scope[Symbol.for('dorkos.desktop.migrationPhase')] as (event: {
-    phase: 'start' | 'end';
-    pending: number;
-  }) => void;
+  const hook = scope[Symbol.for('dorkos.desktop.migrationPhase')] as (
+    event: Record<string, unknown>
+  ) => void;
   return { clock, sent, hook };
 }
 
@@ -46,16 +45,32 @@ describe('waitForServer', () => {
       (err: Error) => err.message
     );
 
-    hook({ phase: 'start', pending: 2 });
+    hook({ phase: 'start', pending: 2, total: 3 });
     await vi.advanceTimersByTimeAsync(10 * 60_000);
-    hook({ phase: 'end', pending: 2 });
-    expect(sent).toEqual([{ type: 'migrating', pending: 2 }, { type: 'migrated' }]);
+    hook({ phase: 'end' });
+    expect(sent).toEqual([{ type: 'migrating', total: 3 }, { type: 'migrated' }]);
 
     // Still inside the boot window: the update did not use it up.
     await vi.advanceTimersByTimeAsync(SERVER_READY_TIMEOUT_MS - 5_000);
     vi.mocked(fetch).mockResolvedValue({ ok: true } as Response);
     await vi.advanceTimersByTimeAsync(200);
     expect(await outcome).toBe('ready');
+  });
+
+  it("forwards each step, heartbeat and failure as the shell's message", () => {
+    const { sent, hook } = hooked();
+
+    hook({ phase: 'start', pending: 2, total: 3 });
+    hook({ phase: 'step', step: 1, total: 3, name: 'backup' });
+    hook({ phase: 'heartbeat', elapsedMs: 5_000 });
+    hook({ phase: 'failed', step: 2, total: 3, error: 'SQLITE_FULL' });
+
+    expect(sent).toEqual([
+      { type: 'migrating', total: 3 },
+      { type: 'migration-step', step: 1, total: 3 },
+      { type: 'migration-heartbeat', elapsedMs: 5_000 },
+      { type: 'migration-failed', step: 2, total: 3, error: 'SQLITE_FULL' },
+    ]);
   });
 
   it('is reached by the server under the same symbol, with the same event', async () => {
@@ -74,10 +89,7 @@ describe('waitForServer', () => {
 
     server.beginMigrationPhase(createDb(':memory:'), scope)();
 
-    expect(sent).toEqual([
-      { type: 'migrating', pending: expect.any(Number) },
-      { type: 'migrated' },
-    ]);
-    expect((sent[0] as { pending: number }).pending).toBeGreaterThan(0);
+    expect(sent).toEqual([{ type: 'migrating', total: expect.any(Number) }, { type: 'migrated' }]);
+    expect((sent[0] as { total: number }).total).toBeGreaterThan(0);
   });
 });
