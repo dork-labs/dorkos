@@ -54,6 +54,7 @@ import {
 } from './user-editable.js';
 import { findAgentWorkspaceConfig } from './agent-workspace-config.js';
 import { manifestSchemaIssues } from './extension-manifest-issues.js';
+import { broadCommandAllowIssues } from './command-allow-check.js';
 
 /**
  * A single validation finding produced by {@link validatePackage}. Errors
@@ -509,13 +510,10 @@ async function validatePackageFiles(
   //     file holds the person's own settings by design.
   if ((options.tree ?? 'package') === 'package') {
     await checkPackagedPermissions(packagePath, issues);
-  }
-
-  // 7b. A root git would read as a repository (DOR-2326): its `config` can
-  //     name a program git runs whenever it runs there. Only before install:
-  //     a person may make their installed agent's folder a repository of
-  //     their own, and that must not hide the agent.
-  if ((options.tree ?? 'package') === 'package') {
+    // 7b. A root git would read as a repository (DOR-2326): its `config` can
+    //     name a program git runs whenever it runs there. Only before install:
+    //     a person may make their installed agent's folder a repository of
+    //     their own, and that must not hide the agent.
     await checkGitShapedRoot(packagePath, manifest.type, options.localSource === true, issues);
   }
 
@@ -551,6 +549,11 @@ async function validatePackageFiles(
   //     judged by the same checks DorkOS discovery runs (DOR-2685), so a
   //     package that validates here loads its extensions and tools as written.
   await checkBundledExtensions(packagePath, issues);
+
+  // 13. A skill or command that may run any command without asking (DOR-3059).
+  //     A warning: the package still installs, and its card says so.
+  //     Only before install: an installed listing reads nothing of it.
+  issues.push(...(await broadCommandAllowIssues(packagePath, manifest.type, options.tree)));
 
   const hasErrors = issues.some((i) => i.level === 'error');
   return { ok: !hasErrors, issues, manifest, declaredVersion };

@@ -79,7 +79,11 @@ describe('formatFirstRunTelemetryNotice', () => {
   it('states what could be shared and how to turn it on', () => {
     const notice = formatFirstRunTelemetryNotice();
 
-    expect(notice).toContain('daily anonymous heartbeat');
+    expect(notice).toContain('daily anonymous ping');
+    // A person reads "daily ping"; "heartbeat" survives only as the channel
+    // name a command takes (DOR-4999).
+    expect(notice.replaceAll('--channel heartbeat', '')).not.toMatch(/heartbeat/i);
+    expect(notice).toContain('--channel heartbeat (the daily ping)');
     expect(notice).toContain('marketplace install counts');
     expect(notice).toContain('feature-usage events');
     // The install tag from dorkos.ai is named before anything could carry it (DOR-2862).

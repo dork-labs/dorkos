@@ -7,9 +7,9 @@ status: specified
 
 # Member checks replace the Mac's owner checks: the build plan
 
-**Status:** Specified. Planning only; no code lands from this document. Revised once after an independent review against the code (2026-11-25).
+**Status:** Specified; being built. G1 to G8a and G10 have landed (DOR-5150 tracks the rest). Planning only; no code lands from this document. Revised once after an independent review against the code (2026-11-25).
 **Linear:** DOR-5150. Every build step in §17 is a new child of it. Related, not carried here: DOR-4977 (item 1, one definition for every action, which turns hand routes into capabilities), DOR-5155 (item 10, send to an agent, which defines `context.caller`), DOR-5152 and DOR-5158 (item 6, the computer wall), DOR-4925 (the four kernels).
-**Carries out:** server-merge decision D8 ([`server-merge/02-specification.md`](../server-merge/02-specification.md)), as ADR [`261122-173853`](../../decisions/261122-173853-one-space-model.md) orders it (its step 2) and ADR [`261123-170830`](../../decisions/261123-170830-http-api-is-a-projection-of-capabilities.md) shapes it ("Fit with the one space model"). **Builds on:** ADRs `261006-235239` (equal accounts, which this spec does not build), `261125-114705` (what a capability's context carries; the person proof), `261015-042933` (everything is a space), `261015-125850` (this computer and other devices), `261006-225605` (trusted by default, items 3, 6 and 8), `261124-150516` (two sides, one contract), `261124-194115` (your Mac is home).
+**Carries out:** server-merge decision D8 ([`server-merge/02-specification.md`](../archive/server-merge/02-specification.md)), as ADR [`261122-173853`](../../decisions/261122-173853-one-space-model.md) orders it (its step 2) and ADR [`261123-170830`](../../decisions/261123-170830-http-api-is-a-projection-of-capabilities.md) shapes it ("Fit with the one space model"). **Builds on:** ADRs `261006-235239` (equal accounts, which this spec does not build), `261125-114705` (what a capability's context carries; the person proof), `261015-042933` (everything is a space), `261015-125850` (this computer and other devices), `261006-225605` (trusted by default, items 3, 6 and 8), `261124-150516` (two sides, one contract), `261124-194115` (your Mac is home).
 **Ideation:** [01-ideation.md](01-ideation.md). **Other specs named here:** item 6, [`computer-side-starts-alone/02-specification.md`](../computer-side-starts-alone/02-specification.md), steps C1 to C23; item 8's gate note, [`space-computer-contract/design-permission-gate.md`](../space-computer-contract/design-permission-gate.md); item 10, [`send-to-an-agent/02-specification.md`](../send-to-an-agent/02-specification.md), steps D1 to D15.
 **Code read at:** `410069799f`, the base of this branch, whose server code is the same as main at `17ca19bab9`. Every `path:line` below was checked there. The first build step (G1) measures the count again at its own head and records it.
 **Amends:** the server-merge spec's D8 row, ADRs `261123-170830`, `261125-114705`, `261006-225605`, `261006-235239` and `261122-173853`, the gate note's §8, item 6's and item 10's specs, `meta/ROADMAP.md`, `AGENTS.md`, `contributing/api-reference.md` and `contributing/architecture-target.md`. Each amendment is in full in §15; the architect makes the edits.
@@ -1119,7 +1119,7 @@ This spec changes what these records say. The architect makes each edit; each ta
 
 Item 12 names this spec's folder: "(DOR-5150, server-merge D8; spec `specs/member-checks/`)". Made in this pull request. No other roadmap line changes.
 
-### 15.2 `specs/server-merge/02-specification.md`, D8
+### 15.2 `specs/archive/server-merge/02-specification.md`, D8
 
 Add to the D8 row: "_Carried out by spec `member-checks` (2026-11-25): one predicate, `mayMember`, in `packages/shared`, called once by the capability registry. The 'about 250 matches in about 60 files' above counted only `readOwnerAccount` and `isInstallOwner`; that spec's inventory counts every owner test, in five classes, and moves the member checks among them. It does not finish this decision: the front door stays Owner-only, and the proofs of the owner in person and the reads that name the owner stay, counted and allowed, until equal accounts make them per member. Equal accounts finish the retirement of the single-owner checks. The space store shares the level type and the member view only after the Community Space opens (that spec's G13)._"
 
@@ -1270,7 +1270,7 @@ Decided and no longer open: one predicate in `packages/shared` (§4); four level
 ## References
 
 - `meta/ROADMAP.md` items 1, 6, 8, 10, 11, 12, 13, 15 and 16; `meta/PRINCIPLES.md`; `AGENTS.md` (the trust model; "Where the system is going", rule 4).
-- `specs/server-merge/02-specification.md` (D3, D8) and `specs/server-merge/03-agents-as-members.md`.
+- `specs/archive/server-merge/02-specification.md` (D3, D8) and `specs/server-merge/03-agents-as-members.md`.
 - `specs/space-computer-contract/design-permission-gate.md` §2, §4 and §8.
 - `specs/send-to-an-agent/02-specification.md` §5.3, §6.2, §7.4, §8 and §10.2.
 - `specs/computer-side-starts-alone/02-specification.md` §1.1, §4 and §7.5; `apps/server/eslint-rules/sides.json`, `computer-wall.js`.

@@ -15,11 +15,9 @@
  */
 import { and, eq, roomEntries, sql, type Db } from '@dorkos/db';
 import type { TurnPermissionBound } from '@dorkos/shared/agent-runtime';
-import { levelOfMode } from '@dorkos/shared/permission-semantics';
-import { runtimeRegistry } from '../core/runtime-registry.js';
 import { getDirectChats } from '../rooms/direct-chat/index.js';
 import { getRoomService } from '../rooms/index.js';
-import { resolveAgentLaunchLevel } from '../session/resolution/agent-launch-level.js';
+import { launchFacts } from '../core/computer-reads/computer-reads.js';
 import { logger } from '../../lib/logger.js';
 
 /** The card's stored text: a fixed line, so no to-do's words reach the chat's log. */
@@ -78,11 +76,11 @@ export function todoDirectChatPort(db: Db): TodoDirectChatPort {
     },
     async agentLevel(agentPath, runtimeType) {
       try {
-        const capabilities = runtimeRegistry.get(runtimeType).getCapabilities();
-        const declared = capabilities.permissionModes;
-        const { mode } = await resolveAgentLaunchLevel({ agentPath, capabilities });
         // Nothing configured: the runtime's own default decides, as for a new chat.
-        return levelOfMode(declared, mode ?? declared.default) ?? 'runtime-default';
+        // A runtime this computer does not have, or no answer at all, is named
+        // too: the turn is held to the runtime's default.
+        const facts = await launchFacts({ agent: agentPath, runtime: runtimeType });
+        return facts?.level ?? 'runtime-default';
       } catch (err) {
         logger.warn('[todos] could not read the agent’s level; holding the turn to the default', {
           error: err instanceof Error ? err.message : String(err),

@@ -198,6 +198,18 @@ export const OPERATOR_ONLY_STAKES: readonly OperatorOnlyStakeGroup[] = [
       // its own (re-seat). Which account the work runs on: an agent clearing it
       // would move itself onto an account a person kept it off.
       'runtimes.claudeCode.accounts[].noAutoMove',
+      // The owner's own telemetry destinations: where consented data goes and
+      // the references to the keys it is sent with (DOR-5000).
+      'telemetry.destinations.list[].id',
+      'telemetry.destinations.list[].name',
+      'telemetry.destinations.list[].enabled',
+      'telemetry.destinations.list[].format',
+      'telemetry.destinations.list[].url',
+      'telemetry.destinations.list[].host',
+      'telemetry.destinations.list[].projectKeyRef',
+      'telemetry.destinations.list[].endpoint',
+      'telemetry.destinations.list[].headers[].name',
+      'telemetry.destinations.list[].headers[].valueRef',
       // Whether an agent may start work on this account by naming it (DOR-5033):
       // an agent setting it would open the account to its own spending.
       'runtimes.claudeCode.accounts[].agentsMayPick',
@@ -270,6 +282,8 @@ export const OPERATOR_ONLY_STAKES: readonly OperatorOnlyStakeGroup[] = [
       'telemetry.channelNotice.version',
       'telemetry.channelNotice.informed',
       'telemetry.channelNotice.cardShown',
+      // Whether consented data also goes to dorkos.ai (DOR-5000).
+      'telemetry.destinations.alsoSendToDorkos',
       // Which backend holds what every agent remembers. Filed here rather than
       // under `code` because the stake is where the NOTES end up, not what runs:
       // `'builtin'` keeps them in a file on this machine, and any other id keeps

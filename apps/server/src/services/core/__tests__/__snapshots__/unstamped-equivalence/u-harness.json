@@ -284,11 +284,14 @@
   "telemetry": {
     "aiMetadata": false,
     "channelNotice": null,
+    "destinations": {
+      "alsoSendToDorkos": true,
+      "list": []
+    },
     "errorReporting": false,
     "heartbeat": false,
     "install": false,
     "lastPromptedVersion": null,
-    "linkAnalyticsToAccount": false,
     "usage": false,
     "userHasDecided": false
   },

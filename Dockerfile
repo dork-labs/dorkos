@@ -286,7 +286,9 @@ ENV DORKOS_ALLOW_INSECURE_BIND=true
 # default writes nothing, so a local `docker build` carries no Docker stamp and
 # its telemetry default stays off. Same bytes as
 # packages/cli/scripts/build-stamp.ts; scripts/__tests__/build-stamp.test.ts
-# holds the two together.
+# holds the two together. Whoever runs the image can still turn the default off
+# with `-e DORKOS_TELEMETRY_DEFAULT=off`, or choose where telemetry goes with
+# DORKOS_TELEMETRY_SINK (docs/self-hosting/telemetry.mdx).
 ARG DORKOS_BUILD_STAMP=
 ARG DORKOS_VERSION=
 USER root

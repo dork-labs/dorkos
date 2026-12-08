@@ -229,9 +229,7 @@ export async function dispatchRunViaRelay(
     // ...and read in the RESOLVED runtime's own mode vocabulary (DOR-1615).
     permissionMode:
       task.permissionMode ??
-      resolveScheduledRunPermissionMode({
-        capabilities: execution.capabilities,
-      }),
+      (await resolveScheduledRunPermissionMode({ runtime: execution.runtimeType })),
     taskName: task.name,
     cron: task.cron,
     trigger: run.trigger,

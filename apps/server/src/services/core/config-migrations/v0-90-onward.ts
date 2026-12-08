@@ -1036,3 +1036,7 @@ export function seedTelemetryChannelNotice(store: {
   if ('channelNotice' in telemetry) return;
   store.set('telemetry', { ...telemetry, channelNotice: null });
 }
+
+// Later helpers live in `v0-147-onward.ts` (this file is full); re-exported so
+// `config-manager.ts` keeps one re-export per range.
+export * from './v0-147-onward.js';

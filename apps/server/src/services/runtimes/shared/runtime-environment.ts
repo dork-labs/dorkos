@@ -5,6 +5,7 @@ import {
 } from '@dorkos/shared/config-schema';
 import {
   TELEMETRY_DISABLE_ENV_VARS,
+  TELEMETRY_OFF_CHILD_ENV,
   isTelemetryDisabledByEnv,
 } from '@dorkos/shared/telemetry-consent';
 import {
@@ -134,18 +135,6 @@ export function flowIdentityEnv(
   return { FLOW_RUNTIME: runtime, FLOW_HARNESS: 'dorkos' };
 }
 
-/**
- * What every runtime child is told when the parent has `DO_NOT_TRACK` or
- * `DORKOS_TELEMETRY_DISABLED` on: the cross-tool convention, and Claude Code's
- * own names for its telemetry and its crash reports. What each runtime does
- * with them is up to that runtime.
- */
-const RUNTIME_TELEMETRY_OFF_ENV = {
-  DO_NOT_TRACK: '1',
-  DISABLE_TELEMETRY: '1',
-  DISABLE_ERROR_REPORTING: '1',
-} as const;
-
 /** Whether the parent turns telemetry off, read with the platform's name matching. */
 function parentDisablesTelemetry(input: RuntimeEnvironmentInput): boolean {
   return isTelemetryDisabledByEnv(
@@ -207,7 +196,7 @@ export function projectRuntimeEnvironment(input: RuntimeEnvironmentInput): Recor
   if (input.purpose === 'turn' && input.pathPrepend?.length) prependPath(result, input, windows);
   // Set last, so no inherited value or override can turn telemetry back on.
   if (input.telemetryOff || parentDisablesTelemetry(input))
-    for (const [name, value] of Object.entries(RUNTIME_TELEMETRY_OFF_ENV)) {
+    for (const [name, value] of Object.entries(TELEMETRY_OFF_CHILD_ENV)) {
       if (windows)
         for (const key of Object.keys(result)) if (key.toUpperCase() === name) delete result[key];
       result[name] = value;

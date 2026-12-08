@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Decide whether a change can reach the `harness` job of scripts-test.yml.
+# Decide whether a change can reach the `harness` job of scripts-test.yml (and,
+# by mode, `fixtures` or `openapi-fresh`: see MODES below).
 #
 # WHY THIS EXISTS. scripts-test.yml used to scope itself with a workflow-level
 # `paths:` filter, written out twice (once per event). That filter had to go
@@ -48,6 +49,14 @@
 #             of these files since that head's merge base. Too broad costs about
 #             a minute of a queue runner; too narrow lets a two-PR clash merge
 #             (#4653 and #4707 on 2026-11-29), so it is deliberately broad.
+#   openapi   NOT the harness list: what `openapi-fresh` (docs-openapi-check.yml)
+#             regenerates from, and what it writes: the generators' inputs, the
+#             generators, their committed output, and that workflow. Its
+#             pull-request scope step and its merge-queue attest both read this,
+#             so it is the one copy of that list. In the queue, a PR head's pass
+#             is reused only when main changed none of these since that head's
+#             merge base: two PRs that each regenerate docs/api can merge clean
+#             and still leave a stale spec.
 #
 # Any other argument prints no verdict and exits 2, which every caller treats
 # as "run the job".
@@ -107,12 +116,27 @@ FIXTURES_EXTRA=(
   '^packages/ci-steward/'
 )
 
+# What `openapi-fresh` regenerates from and writes (mode openapi). A list of its
+# own: it replaces SCOPE_PATTERNS, it does not add to it.
+OPENAPI_PATTERNS=(
+  '^apps/server/src/'
+  '^packages/shared/src/'
+  '^docs/api/'
+  '^packages/api-client/scripts/'
+  '^packages/api-client/package\.json$'
+  '^packages/api-client/src/generated/'
+  '^scripts/export-openapi\.ts$'
+  '^apps/site/scripts/generate-api-docs\.ts$'
+  '^\.github/workflows/docs-openapi-check\.yml$'
+)
+
 mode=${1:-harness}
 case "$mode" in
   harness) ;;
   fixtures) SCOPE_PATTERNS+=("${FIXTURES_EXTRA[@]}") ;;
+  openapi) SCOPE_PATTERNS=("${OPENAPI_PATTERNS[@]}") ;;
   *)
-    echo "scripts-test-scope.sh: unknown mode '$1' (harness or fixtures)" >&2
+    echo "scripts-test-scope.sh: unknown mode '$1' (harness, fixtures or openapi)" >&2
     exit 2
     ;;
 esac

@@ -10,9 +10,11 @@ amends: [260727-184933, 260916-210001, 0319]
 
 # 261006-235238. One DorkOS server in every size; a space is a DorkOS server, and work moves between servers by push
 
+> **Current rules:** ADR [261207-140705](261207-140705-where-things-live-and-run.md) holds the rules that stand today for where things live and run, and lists the sentences here that are retired.
+
 ## Status
 
-Accepted (operator decision, 2026-10-06; Linear DOR-2735). Direction: the merge starts before launch (Dorian, 2026-10-12), with a go/no-go on November 16. If its before-launch part is not ready by then, launch runs on today's space server and it finishes right after launch. Which parts land before launch and which after is in spec [`server-merge`](../specs/server-merge/02-specification.md). Until the merge lands, today's code still runs two servers.
+Accepted (operator decision, 2026-10-06; Linear DOR-2735). Direction: the merge starts before launch (Dorian, 2026-10-12), with a go/no-go on November 16. If its before-launch part is not ready by then, launch runs on today's space server and it finishes right after launch. Which parts land before launch and which after is in spec [`server-merge`](../specs/archive/server-merge/02-specification.md). Until the merge lands, today's code still runs two servers.
 
 **Amended by** [261018-124422](261018-124422-one-program-before-launch.md) (2026-10-18): the program merge (server-merge step 7) moves before launch. Steps 8 and 9 stay after launch.
 

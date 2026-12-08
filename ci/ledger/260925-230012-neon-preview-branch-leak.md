@@ -61,3 +61,13 @@ neon-preview-sweep runs' job summaries. Verified if it stays at or under 20.
 Revert the sweep (not the vercel.json change) if it ever deletes a branch whose git branch had an
 open PR or activity in the last 7 days, or if it goes red three nights running for a reason that
 is not a real Neon or GitHub outage.
+
+## Update, 2026-12-06: the sweep was reading the wrong project
+
+`NEON_PROJECT_ID` had pointed at the dorkos-cloud Neon project since Sep 27, so every nightly run
+swept a project the site's previews never use, and the site's preview branches kept piling up. The
+operator moved `NEON_API_KEY` into the `automation` environment on Dec 6 (run 47694400375, a dry
+run, read the project and deleted nothing). The variable now names the dorkos-site project. A dry
+run there lists 56 stale preview branches; the nightly sweep removes at most 25 a night, so it
+clears them in about three nights unless the operator asks for an early run. Read the verdict from
+runs after Dec 6 only; earlier "branches before" lines describe the wrong project.

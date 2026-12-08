@@ -67,7 +67,7 @@ export function BannerShowcases() {
               </>
             }
           >
-            An anonymous heartbeat is on.{' '}
+            An anonymous daily ping is on.{' '}
             <button
               type="button"
               onClick={() => setDetailsOpen((v) => !v)}

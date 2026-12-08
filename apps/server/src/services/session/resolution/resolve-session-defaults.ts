@@ -92,93 +92,15 @@ import type {
   RuntimeCapabilities,
   RuntimeSettingsCapability,
 } from '@dorkos/shared/agent-runtime';
-import { readManifest } from '@dorkos/shared/manifest';
 import { resolveStopMode } from '@dorkos/shared/permission-semantics';
 import { resolveFilesAndCommands } from '@dorkos/shared/permissions';
 import { configManager } from '../../core/config-manager.js';
-import { permissionGateSources } from '../../core/capabilities/permission-enforcement.js';
+import {
+  readAgentExecutionDefaults,
+  type AgentExecutionDefaults,
+} from '../../core/agent-defaults/agent-execution-defaults.js';
 
-/**
- * What one agent says its sessions should start with — the ladder's first tier.
- *
- * Both keys are independent and both may be absent; absent means "no opinion,
- * ask the next tier", never "unset it".
- */
-export interface AgentExecutionDefaults {
-  /**
-   * The runtime the agent's `model` was chosen for — the manifest's own
-   * `runtime` field, not the runtime the session ends up on. The two can differ
-   * (see {@link resolveSessionDefaults}), and telling them apart is the only way
-   * to know whether the model id means anything here.
-   *
-   * Absent means the caller makes no claim about which runtime the model was
-   * written for, and the model is taken at face value. `readManifest` never
-   * produces that shape — `runtime` is required on the manifest — so it is a
-   * statement only a programmatic caller can make.
-   */
-  runtime?: string;
-  /** The model the agent names, in its own runtime's id space. */
-  model?: string;
-  /** The effort rung the agent names. */
-  effort?: SessionSettings['effort'];
-  /** The agent's own Files & commands stop (spec `agent-permissions` D16). */
-  filesAndCommands?: PermissionStop;
-}
-
-/**
- * Read an agent's execution defaults off its manifest.
- *
- * Tolerant by construction: no directory, no manifest, an unreadable file, or a
- * manifest that names neither field all answer the same "no opinion". A session
- * must always be startable — a manifest problem is a reason to fall through to
- * the server's default, never a reason to refuse the turn.
- *
- * The values are returned exactly as written, including ones the agent's model
- * may not honor — that is the design's accepted-at-write rule (§3.4): the
- * mismatch is reported to the person as a warning chip, because a model catalog
- * is remote and a runtime can be disconnected while somebody edits.
- *
- * Whether a RUNTIME can honor an effort at all is a different question, and it
- * is not answered here: this function does not know which runtime the session is
- * bound to. {@link resolveSessionDefaults} drops an effort for a runtime that
- * declares `settings.supportsEffort: false`, which is the difference between "we
- * are not sure your model likes this" and "this runtime has no such setting".
- *
- * @param manifestDir - The agent's project directory (the one holding `.dork/`).
- *   Omitted → no agent tier at all.
- */
-export async function readAgentExecutionDefaults(
-  manifestDir?: string
-): Promise<AgentExecutionDefaults> {
-  if (!manifestDir) return {};
-  let manifest: Awaited<ReturnType<typeof readManifest>>;
-  try {
-    manifest = await readManifest(manifestDir);
-  } catch {
-    return {};
-  }
-  if (!manifest) return {};
-  // The agent's own Files & commands stop is read through the permission
-  // gate's reader, never off the manifest here: that reader is the one place
-  // an arriving agent's unscreened folder settings are narrowed (spec
-  // `agent-permissions`, review D1), and a session, a scheduled run and a room
-  // turn all start from this value. A read that fails contributes no stop.
-  let filesAndCommands: PermissionStop | undefined;
-  try {
-    filesAndCommands = (await permissionGateSources().readAgentPermissions(manifestDir))
-      ?.filesAndCommands;
-  } catch {
-    filesAndCommands = undefined;
-  }
-  return {
-    // The manifest's own runtime travels with its model, because it is what
-    // makes the model id readable — see `AgentExecutionDefaults.runtime`.
-    runtime: manifest.runtime,
-    ...(manifest.model !== undefined ? { model: manifest.model } : {}),
-    ...(manifest.effort !== undefined ? { effort: manifest.effort } : {}),
-    ...(filesAndCommands ? { filesAndCommands } : {}),
-  };
-}
+export { readAgentExecutionDefaults, type AgentExecutionDefaults };
 
 /** The `runtimes.*` config keys that actually exist in {@link UserConfig}. */
 const RUNTIMES_CONFIG_SECTIONS = ['claudeCode', 'codex', 'opencode', 'doe'] as const;

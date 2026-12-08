@@ -47,7 +47,7 @@ import type { HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
 import type { StartTurnInput } from '@dorkos/shared/turn-port';
 import type { InterruptReceipt } from '@dorkos/shared/types';
 import { logger } from '../../lib/logger.js';
-import { aliasTurnLevel, noteRoomTurnWords } from '../core/turn-power/turn-levels.js';
+import * as power from '../core/turn-power/turn-levels.js';
 import { assertOwnDesk } from '../core/agent-identity/index.js';
 import { projectRoomAttachments } from './attachments/attachment-projection.js';
 import { getRoomAttachmentStore, tryGetRoomRepoService } from './index.js';
@@ -59,8 +59,7 @@ import { holdRoomFilesStep } from './turn-door/room-files.js';
 import { boundSeed, boundWords } from './turn-door/turn-bounds.js';
 import { collectReply, WAITING_NOTICE_GRACE_MS } from './turn-door/turn-reply.js';
 import { AGENT_PAUSED_CODE } from '@dorkos/shared/mesh-schemas';
-// The one VALUE this module takes from the port, so it comes straight from the
-// port rather than through `room-trigger.js`'s type re-export below.
+// The one VALUE this module takes from the port, so straight from it, not `room-trigger.js`.
 import { conventionsRoomOf, RoomTurnRuntimeGoneError } from './room-turn-port.js';
 import type { RoomTurnRequest, RoomTurnResult, RoomTurnRunner } from './room-trigger.js';
 
@@ -207,8 +206,8 @@ export function createSessionRoomTurnRunner(
     }
     const receipt = (await port.stopTurn(turn.runId)) ?? NO_TURN;
     logger.info('[rooms] interrupted a turn', { sessionId, ...receipt });
-    // `not-running` alone arms the re-aim: `unconfirmed` and `failed` mean a turn
-    // IS there, and a second stop at it is the retry loop DOR-1424 forbids.
+    // `not-running` alone arms the re-aim: `unconfirmed` and `failed` mean a turn IS there, and
+    // a second stop at it is the retry loop DOR-1424 forbids.
     if (receipt.outcome === 'not-running') turn.stopOwed = true;
     return receipt;
   };
@@ -226,17 +225,17 @@ export function createSessionRoomTurnRunner(
     const forgetTurn = (): void => {
       for (const id of turnIds) if (turns.get(id) === turn) turns.delete(id);
     };
-    // Before the turn, never after: the context names these files by path
-    // relative to the turn's folder (ADR 260807-233816). It never throws.
+    // Before the turn, never after: the context names these files by path relative to the turn's
+    // folder (ADR 260807-233816). It never throws.
     await projectRoomAttachments({
       store: getRoomAttachmentStore,
       roomId: request.room.id,
       cwd: request.cwd,
       attachments: request.attachmentProjection,
     });
-    // **The room's own conventions, resolved ONCE and pinned to this turn**
-    // (spec `project-rooms` §3.3), riding `systemPromptAppend` because they are
-    // true of every turn. Guarded: a throw out of `run` must mean nothing ran.
+    // **The room's own conventions, resolved ONCE and pinned to this turn** (spec `project-rooms`
+    // §3.3), riding `systemPromptAppend` because they are true of every turn. Guarded: a throw out
+    // of `run` must mean nothing ran.
     let roomConventions: string | null = null;
     try {
       roomConventions = await readRoomConventionsBlock(conventionsRoomOf(request));
@@ -296,18 +295,18 @@ export function createSessionRoomTurnRunner(
     const releaseFiles = request.prepareLaunch
       ? holdRoomFilesStep(request.room.id, request.authorId, request.prepareLaunch)
       : () => undefined;
-    // The turn and its files step are kept for exactly as long as the turn can
-    // be running or still launch, the late window included. Never awaited; a
-    // throwing publisher must not escape.
+    // The turn and its files step are kept for exactly as long as the turn can be running or
+    // still launch, the late window included. Never awaited; a throwing publisher must not escape.
     void collecting.afterDeadline
       .finally(() => {
         forgetTurn();
         releaseFiles();
       })
       .catch(() => undefined);
-    // A stamp, not a limit (`outside-words.ts`): a stranger's or a mini app's
-    // words (DOR-4023). A clean turn clears it only once it is accepted.
-    if (request.externalAuthor || request.outsideWords) noteRoomTurnWords(sessionId, true);
+    // A stamp, not a limit (`outside-words.ts`): a stranger's or a mini app's words (DOR-4023).
+    // A clean turn clears it once accepted. Its chain's origin goes beside it (DOR-5645).
+    if (request.externalAuthor || request.outsideWords) power.noteRoomTurnWords(sessionId, true);
+    power.noteRoomChainOrigin(canvasTurnId, request.chainOrigin ?? 'unknown');
     // Stop landed before the hand-over (in an await above): nothing is handed over, so
     // the stopped turn does no work at all. A trigger's run is taken back (DOR-5555).
     if (turn.stopOwed) {
@@ -361,14 +360,14 @@ export function createSessionRoomTurnRunner(
       .then(() => port.withdraw(runId, collecting.gaveUp() ? 'expired' : 'start_failed'))
       .catch(() => undefined);
     const canonicalId = answer.receipt?.canonicalId ?? sessionId;
-    if (!request.externalAuthor && !request.outsideWords) noteRoomTurnWords(sessionId, false);
+    if (!request.externalAuthor && !request.outsideWords) power.noteRoomTurnWords(sessionId, false);
     // The runtime renamed the chat, so a late halt may ask under either name.
     if (canonicalId !== sessionId) {
       turnIds.add(canonicalId);
       turns.set(canonicalId, turn);
       // The level was recorded under the placeholder; the posts are vouched for
       // under the canonical id.
-      aliasTurnLevel(sessionId, canonicalId);
+      power.aliasTurnLevel(sessionId, canonicalId);
     }
     // As early as it is knowable, so a mid-turn tool post stamps the real id
     // (spec `tool-only-room-replies` §D8).
@@ -446,8 +445,8 @@ export function turnInputOf(
     endIfBusy: true,
     // Omitted, never an empty string, for a room with no files.
     ...(conventions !== null ? { systemPromptAppend: conventions } : {}),
-    // The bound on THIS turn from who wrote the message, never stored; the
-    // folders placement granted it (invariant I5); a mark it carries.
+    // The bound on THIS turn from who wrote the message, never stored; the folders placement
+    // granted it (invariant I5); a mark it carries.
     ...bounds,
     ...(carriedMarks?.outsider ? { carriedMarks: { outsider: true as const } } : {}),
     ...(request.accountHint !== undefined ? { accountHint: request.accountHint } : {}),

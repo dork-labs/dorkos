@@ -171,9 +171,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'marketplace.list_held_back': 'outside',
   'connector.list_toolkits': 'outside',
   'connector.recommend': 'outside',
-  'connectors.list_granted_operations': 'outside',
   // What the app answered: an updated issue, a thread, an event, written by other people.
-  'connectors.execute_write': 'outside',
   'connectors.execute_destructive': 'outside',
   'mcp.test': 'outside',
   // A server's own tool names and descriptions, which its publisher wrote.
@@ -229,6 +227,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'todos.change_promise': 'self',
   'todos.confirm_promise': 'self',
   'connectors.execute_read': 'self',
+  // Both mark with the verified connection's own source, or a generic one when no single
+  // connection answered (DOR-5646), so a write back to that one connection can skip the ask.
+  'connectors.execute_write': 'self',
+  'connectors.list_granted_operations': 'self',
   // ── Marks when a listed entry came from a third-party package ──────────────
   'marketplace.list_installed': orAuditFinding(anyInstalledFromOutside('installed')),
   // The marketplace's reads on `/api/marketplace/*` (DOR-4978) mark the same way.
@@ -386,6 +388,14 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'program.list': 'local',
   'program.update': 'local',
   'program.revoke': 'local',
+  // Where a person's usage data goes (DOR-5000): agents are refused, and each returns the
+  // owner's own settings, keys never.
+  'telemetry.list_destinations': 'local',
+  'telemetry.add_destination': 'local',
+  'telemetry.update_destination': 'local',
+  'telemetry.remove_destination': 'local',
+  'telemetry.test_destination': 'local',
+  'telemetry.set_built_in_destination': 'local',
   'rooms.post': 'local',
   'rooms.react': 'local',
   'rooms.merge': 'local',

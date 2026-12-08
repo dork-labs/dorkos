@@ -1,6 +1,7 @@
 import { app, dialog } from 'electron';
 import log from 'electron-log';
 import { signInWindow, type WindowSignInOutcome } from './sign-in/window-sign-in';
+import { rememberSharingCardKey, sharingCardKeyFor } from './sign-in/sharing-card-key';
 import { SERVER_READY_PARENT_TIMEOUT_MS } from '../shared/boot-timeouts';
 import { chooseServerPort } from './server-port';
 import { spawnServer, type ServerChild } from './server-spawn';
@@ -277,7 +278,10 @@ export async function startServer(): Promise<number> {
     pendingStart = { resolve, reject, timeout };
 
     started.on('message', (msg: unknown) => {
-      if (isReadyMessage(msg)) settleStart(null);
+      if (!isReadyMessage(msg)) return;
+      // The ready message carries this process's sharing-card key.
+      rememberSharingCardKey(started, msg);
+      settleStart(null);
     });
     // A spawn that never got off the ground (missing or unspawnable
     // executable) reports itself here, not through `exit`.
@@ -323,6 +327,16 @@ export async function signInWindowSession(): Promise<WindowSignInOutcome> {
   const outcome = await signInWindow({ child, port: serverPort });
   log.info(`[server] Window sign-in: ${outcome}`);
   return outcome;
+}
+
+/**
+ * The running server's sharing-card key (`sign-in/sharing-card-key.ts`), or
+ * `null` while no server is serving. Each server process hands over its own
+ * with its ready message, so a restarted server's replaces the last.
+ */
+export function sharingCardKeyForWindow(): string | null {
+  if (!child || state !== 'ready') return null;
+  return sharingCardKeyFor(child);
 }
 
 /** Is this the child's "I'm serving" handshake message? */

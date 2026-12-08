@@ -85,6 +85,8 @@ describe('an install that fails before its package resolves', () => {
     expect(event.packageName).toBe(UNRESOLVED_PACKAGE_LABEL);
     expect(event.marketplace).toBe(DIRECT_SOURCE_LABEL);
     expect(event.sourceType).toBe('unknown');
+    // Nothing says what kind of package it would have been (DOR-5052).
+    expect(event.type).toBe('unknown');
     expect(InstallTelemetryEventSchema.safeParse(JSON.parse(body)).success).toBe(true);
   });
 });
@@ -173,6 +175,33 @@ describe('buildInstallEvent', () => {
       expect(JSON.stringify(event)).not.toContain('kai');
     }
   );
+});
+
+// DOR-4993, confirmed for DOR-5052: a package installed by direct link names
+// someone's repository, so its name leaves only as a hash.
+describe('a direct-link install', () => {
+  it.each([
+    ['a github.com URL', 'https://github.com/kai-example/secret-repo'],
+    ['a URL on another host', 'https://git.example.com/kai-example/secret-repo.git'],
+  ])('sends %s as a hashed name under <direct>', (_label, url) => {
+    const event = buildInstallEvent({
+      resolved: {
+        kind: 'git',
+        packageName: 'secret-repo',
+        pluginSource: { source: 'url', url },
+        gitUrl: url,
+      },
+      packageType: 'plugin',
+      outcome: 'success',
+      durationMs: 5,
+    });
+    const payload = buildPayload(event, INSTALL_ID, '1.2.3');
+
+    expect(payload.packageName).toMatch(HASHED);
+    expect(payload.marketplace).toBe(DIRECT_SOURCE_LABEL);
+    expect(JSON.stringify(payload)).not.toContain('secret-repo');
+    expect(JSON.stringify(payload)).not.toContain('kai-example');
+  });
 });
 
 // DOR-4993: names leave as written only for a public marketplace DorkOS ships

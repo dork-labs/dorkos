@@ -77,6 +77,7 @@ export * from './todos/todo-turns.js';
 export * from './work-queue/work-queue.js';
 export * from './heartbeats/heartbeats.js';
 export * from './remote/remote-commands.js';
+export * from './remote/hub-sessions-end.js';
 export * from './runs/turn-runs.js';
 export * from './runs/turn-effects.js';
 export * from './runs/turn-run-bindings.js';

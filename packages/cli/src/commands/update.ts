@@ -23,10 +23,11 @@
  * @module commands/update
  */
 import { parseArgs } from 'node:util';
-import type {
-  InstallationUpdatesResult,
-  UpdateCheckResult,
-  UpdateResult,
+import {
+  describeUpdateLibraryLines,
+  type InstallationUpdatesResult,
+  type UpdateCheckResult,
+  type UpdateResult,
 } from '@dorkos/shared/marketplace-schemas';
 import { ApiError, apiCall } from '../lib/api-client.js';
 import {
@@ -233,6 +234,15 @@ async function applyUpdates(args: UpdateArgs): Promise<number> {
       check.scope === 'global' ? 'global' : 'project'
     )) {
       console.log(line);
+    }
+    // The npm libraries it downloads (DOR-2393). The server sends the
+    // installed list only when the install vouches for its package.json, so
+    // without one every library reads as new.
+    for (const line of describeUpdateLibraryLines(
+      check.npmDependencies ?? [],
+      check.installedNpmDependencies
+    )) {
+      console.log(`    ${line}`);
     }
   }
   console.log('');

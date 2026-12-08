@@ -54,7 +54,12 @@
  *
  * @module services/core/approvals/approval-subject
  */
-import type { ApprovalSubject, ApprovalSubjectKind } from '@dorkos/shared/approval-schemas';
+import {
+  approvalSubjectPlace,
+  type ApprovalSubject,
+  type ApprovalSubjectKind,
+} from '@dorkos/shared/approval-schemas';
+import { homeForShortFolders } from '../../../lib/boundary.js';
 
 import {
   joinSummaryFields,
@@ -75,6 +80,14 @@ export interface ApprovalSubjectDeclaration {
   field: string;
   /** Which registry holds the name for that id. */
   kind: ApprovalSubjectKind;
+  /**
+   * For an agent a call may name by its folder instead (`agentSelectorSchema`'s
+   * `cwd`): the dotted path to that folder. The sentence names the agent in
+   * place of whichever of the two the call sent. Only an action that names its
+   * own subject (`describeApprovalSubject`) can resolve one from a folder: the
+   * name must come from the agent file its write changes (DOR-5626).
+   */
+  folderField?: string;
 }
 
 /**
@@ -159,6 +172,133 @@ export async function resolveApprovalSubject(
 }
 
 /**
+ * A subject an action named itself (`describeApprovalSubject`): its name and
+ * id capped and swept exactly as a resolved one's, since both come from a file
+ * an agent can write. The folder is shown as the write will compare it
+ * (`approvalSubjectPlace`), not swept: it is the agent's real folder on this
+ * computer, and a swept copy would no longer match at the write.
+ *
+ * @param kind - Which kind of thing it is.
+ * @param named - Its name, id and, when the card checks it by folder, where it
+ *   lives, as an absolute folder the card shows in short form (`approvalSubjectPlace`).
+ */
+export function namedSubject(
+  kind: ApprovalSubjectKind,
+  named: { label: string; id: string; place?: string }
+): ApprovalSubject | undefined {
+  if (!named.label || !named.id) return undefined;
+  return {
+    kind,
+    label: renderRequesterLabel(named.label),
+    id: renderRequesterLabel(named.id),
+    ...(named.place ? { place: approvalSubjectPlace(named.place, homeForShortFolders()) } : {}),
+  };
+}
+
+/** A subject an action names itself: its name, id and, for a folder, where it lives. */
+type NamedSubject = { label: string; id: string; place?: string };
+
+/** What an approval is bound to about a subject an action names itself; `null` when none was found. */
+export type SubjectBinding = { id: string; place: string | null } | null;
+
+/**
+ * Name a subject an action describes itself, and what of it the approval is
+ * bound to: the agent's id and real folder, not the words on the card, so a
+ * yes for one agent never fits a call that reaches another (DOR-5626). A throw
+ * or nothing found leaves the card without a name, exactly as an unresolved id
+ * does, and binds that.
+ *
+ * @param kind - Which kind of thing it is.
+ * @param describe - The action's own read of its subject.
+ */
+export async function describedSubject(
+  kind: ApprovalSubjectKind,
+  describe: () => Promise<NamedSubject | undefined>
+): Promise<{ subject: ApprovalSubject | undefined; binding: SubjectBinding }> {
+  let named: NamedSubject | undefined;
+  try {
+    named = await describe();
+  } catch {
+    named = undefined;
+  }
+  return {
+    subject: named ? namedSubject(kind, named) : undefined,
+    binding: named ? { id: named.id, place: named.place ?? null } : null,
+  };
+}
+
+/** The subject parts of a capability, read structurally so this module imports no capabilities. */
+interface SubjectDeclaringAction<D, I> {
+  id: string;
+  approvalSubject?: ApprovalSubjectDeclaration;
+  describeApprovalSubject?: (deps: D, input: I) => Promise<NamedSubject | undefined>;
+}
+
+/**
+ * Refuse, at boot, an action that names its own subject without declaring
+ * which kind it is and which field it stands in for.
+ *
+ * @param action - The capability being registered.
+ * @throws When `describeApprovalSubject` comes without `approvalSubject`.
+ */
+export function assertSubjectDeclared<D, I>(action: SubjectDeclaringAction<D, I>): void {
+  if (action.describeApprovalSubject && !action.approvalSubject) {
+    throw new Error(
+      `Capability registry: "${action.id}" declares describeApprovalSubject without approvalSubject, which says its kind and the field it names.`
+    );
+  }
+}
+
+/**
+ * The subject one call's card names, and, for an action that names its own,
+ * what the approval is bound to about it ({@link describedSubject}).
+ *
+ * @param action - The capability being called.
+ * @param deps - Its dependencies.
+ * @param input - The parsed input.
+ */
+export async function subjectOfCall<D, I>(
+  action: SubjectDeclaringAction<D, I>,
+  deps: D,
+  input: I
+): Promise<{ subject: ApprovalSubject | undefined; binding?: SubjectBinding }> {
+  const { describeApprovalSubject: describe, approvalSubject } = action;
+  if (!describe || !approvalSubject) {
+    return { subject: await resolveApprovalSubject(approvalSubject, input) };
+  }
+  return describedSubject(approvalSubject.kind, () => describe(deps, input));
+}
+
+/**
+ * The display fields a card's sentence reads once a subject resolved, and the
+ * one the name stands in for. A declaration with a `folderField` names one
+ * agent two ways: the one the call sent is named, and the other, which a call
+ * may not also send, is left off rather than read as "not set". With no
+ * subject, the fields are the declared ones, unchanged (fail closed to the id).
+ *
+ * @param action - The action's display-field and subject declarations.
+ * @param input - The parsed input the approval binds to.
+ * @param resolved - Whether a subject resolved for this call.
+ */
+export function subjectDisplayFields(
+  action: SubjectBearingAction,
+  input: unknown,
+  resolved: boolean
+): { fields: readonly string[] | undefined; subjectField: string | undefined } {
+  const declaration = action.approvalSubject;
+  const declared = action.approvalDisplayFields;
+  if (!resolved || declaration?.folderField === undefined) {
+    return { fields: declared, subjectField: declaration?.field };
+  }
+  const subjectField =
+    readApprovalInputPath(input, declaration.field) !== undefined
+      ? declaration.field
+      : declaration.folderField;
+  const sibling = subjectField === declaration.field ? declaration.folderField : declaration.field;
+  return { fields: declared?.filter((field) => field !== sibling), subjectField };
+}
+
+/**
  * The two fields {@link describeRemainingArguments} reads off an action.
  *
  * Structural rather than an import of `GatedAction`, so the approvals module
@@ -198,10 +338,8 @@ export function describeRemainingArguments(
   action: SubjectBearingAction,
   input: unknown
 ): string | undefined {
-  const declared = action.approvalDisplayFields;
+  const { fields, subjectField } = subjectDisplayFields(action, input, true);
   return joinSummaryFields(
-    summaryFields(input, declared).filter(
-      (_pair, i) => declared?.[i] !== action.approvalSubject?.field
-    )
+    summaryFields(input, fields).filter((_pair, i) => fields?.[i] !== subjectField)
   );
 }

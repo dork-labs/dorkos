@@ -10,6 +10,8 @@ amends: [261124-194115]
 
 # 261125-113808. Each agent has one home; an agent that runs in the cloud has its home in the cloud, and a person may choose that for good
 
+> **Current rules:** ADR [261207-140705](261207-140705-where-things-live-and-run.md) holds the rules that stand today for where things live and run, and lists the sentences here that are retired.
+
 ## Status
 
 Accepted (operator decision, 2026-11-25). Asked what a cloud agent should do when its person's Mac is off, wait for the Mac or get a home in the cloud, he answered: "give cloud agents a cloud home when the mac is off. That said, some cloud agents should/could live in the cloud (not on the mac) permanently".
@@ -31,7 +33,7 @@ Everything else in it stands. A person's own computer is still the home of their
 **Builds on:**
 
 - [261124-150516](261124-150516-space-side-and-computer-side-one-contract-two-entries.md): the space side holds an agent's data and serves its tools, and the computer side runs its turns.
-- `specs/everything-is-a-space/design-agent-computers.md`, sections 0 and 1, which already put a cloud agent's identity, rules, memory, schedules and chat list on the person's DorkOS in the cloud. ADR `261124-194115` put that in doubt for a person with a Mac. This record confirms it.
+- `specs/archive/everything-is-a-space/design-agent-computers.md`, sections 0 and 1, which already put a cloud agent's identity, rules, memory, schedules and chat list on the person's DorkOS in the cloud. ADR `261124-194115` put that in doubt for a person with a Mac. This record confirms it.
 
 ## Context
 
@@ -73,6 +75,8 @@ An agent's **home** is the DorkOS that holds its space side: its record and rule
 - Moving an agent between homes is a new operation. It has to be safe to run once and never half done, like moving the home of the whole space.
 
 ### Still open, for the contract's design (roadmap item 8, DOR-5163 to DOR-5170)
+
+**Amended 2026-12-07** by [261207-140705](261207-140705-where-things-live-and-run.md): these questions are not part of the contract's design. The contract joins one home to its own computers and answers most of them "not on this contract" (`specs/space-computer-contract/02-specification.md` §19, question 4). They move, with how a message between an agent on the Mac and one in the cloud is carried and trusted (Negative, above), to a design item of their own, **"two homes working together"** (`specs/your-dorkos-on-the-web/02-specification.md` §7.5), to be tracked by a ticket of that name under DOR-2932. Until it is decided, rule 9 holds: an agent on one home has nothing on the other.
 
 - What an agent in the cloud may do on the person's Mac, and how the person allows it.
 - Which connections an agent in the cloud can use, and how a person adds one there.

@@ -151,6 +151,8 @@ describe('the environment handed to the server child', () => {
       // The server turns this into the Mac or Windows app for agents.
       expect(child.env.DORKOS_DISTRIBUTION).toBe('desktop');
       expect(child.env.DORKOS_DESKTOP_VERSION).toBe('0.1.0');
+      // The system locale, so a Finder-launched app's region is not unknown.
+      expect(child.env.DORKOS_SYSTEM_LOCALE).toBe('en-US');
       // Electron tears a UtilityProcess down with the app; no watchdog needed.
       expect(child.env.DORKOS_PARENT_PID).toBeUndefined();
       expect(child.env.DORKOS_PARENT_STARTED_AT).toBeUndefined();
@@ -179,6 +181,22 @@ describe('the environment handed to the server child', () => {
       vi.unstubAllEnvs();
       restorePaths();
     }
+  });
+
+  it('gets the sharing-card key with the ready message, never in any environment', async () => {
+    const { startServer, sharingCardKeyForWindow } = await import('../server-process');
+    const started = startServer();
+    const child = await devChildAt(0);
+    expect(sharingCardKeyForWindow()).toBeNull();
+    child.emitMessage({ type: 'ready', sharingCardKey: 'made-up-card-key' });
+    await started;
+
+    expect(sharingCardKeyForWindow()).toBe('made-up-card-key');
+    // Nothing was asked for: the key came unprompted, at ready.
+    expect(child.sent).toEqual([]);
+    // The server's environment, which its agents and terminals inherit from, has none.
+    expect(Object.values(child.env)).not.toContain('made-up-card-key');
+    expect(Object.keys(child.env).filter((name) => /CARD/i.test(name))).toEqual([]);
   });
 });
 

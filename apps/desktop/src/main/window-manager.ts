@@ -130,6 +130,56 @@ export function isOwnOrigin(url: string, rendererUrl?: string): boolean {
 }
 
 /**
+ * Server paths on the app's own origin that are not the app: the HTTP API
+ * (file previews under `/api/workbench/serve/` among it), the MCP and A2A
+ * endpoints, and the session relay's passkey page. They are never loaded as
+ * an app window, which carries the preload; an http(s) one opens in the
+ * system browser instead.
+ */
+const NON_APP_PATHS = ['/api/', '/mcp', '/a2a', '/.well-known/', '/relay-passkey'];
+
+/**
+ * Whether a URL is the app itself: its own origin ({@link isOwnOrigin}) and
+ * not one of the server's other documents ({@link NON_APP_PATHS}). What the
+ * link guards let into an app window.
+ *
+ * @param url - The URL a navigation or `window.open` is about to load.
+ * @param rendererUrl - The app's own origin right now.
+ */
+export function isAppDocument(url: string, rendererUrl?: string): boolean {
+  if (!isOwnOrigin(url, rendererUrl)) return false;
+  let pathname: string;
+  try {
+    pathname = new URL(url).pathname;
+  } catch {
+    return false;
+  }
+  return !NON_APP_PATHS.some(
+    (prefix) => pathname === prefix.replace(/\/$/, '') || pathname.startsWith(prefix)
+  );
+}
+
+/**
+ * Whether a frame's real security origin is the app's own HTTP origin.
+ * Hardening beside the URL check: a document served with a CSP `sandbox`
+ * keeps its URL but reports the opaque origin `"null"`, so it never passes.
+ * Without an HTTP origin for the app (the `file://` fallback) nothing passes.
+ *
+ * @param origin - The frame's `origin` (`WebFrameMain.origin`).
+ * @param rendererUrl - The app's own origin right now.
+ */
+export function isOwnFrameOrigin(origin: string | undefined, rendererUrl?: string): boolean {
+  const own = process.env.ELECTRON_RENDERER_URL || rendererUrl;
+  if (!own || !origin || origin === 'null') return false;
+  try {
+    const expected = new URL(own);
+    return /^https?:$/.test(expected.protocol) && origin === expected.origin;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Whether an IPC invoke came from a page of ours.
  *
  * Not a claim that the sender is trustworthy — the app runs marketplace
@@ -247,11 +297,14 @@ function applyLinkPolicy(win: BrowserWindow, options: CreateWindowOptions): void
   // the same guards as the window that opened it — Electron's own path would
   // produce a popup shaped by whatever `features` string the page passed.
   //
+  // Only the app itself, though ({@link isAppDocument}): the server's API and
+  // other documents on the same origin never get a preload-bearing window.
+  //
   // Everything else is denied a window: http(s) goes to the system browser,
   // anything else goes nowhere. A foreign page in a chromeless BrowserWindow
   // has no navigation UI — a dead end the person cannot get back out of.
   win.webContents.setWindowOpenHandler(({ url }: HandlerDetails): WindowOpenHandlerResponse => {
-    if (isOwnOrigin(url, getRendererUrl?.())) {
+    if (isAppDocument(url, getRendererUrl?.())) {
       // A new window, so none of the opener's remembered tabs come with it.
       createWindow({ ...options, restoredTabs: null, initialUrl: url, role: 'secondary' });
       return { action: 'deny' };

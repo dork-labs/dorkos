@@ -45,6 +45,10 @@ async function listen() {
       if (env.FIXTURE_OMIT_RECEIPT !== 'true') onOpenCodeStopped();
     });
   }
+  const windowsHealth =
+    FIXTURE_MODE === 'windows'
+      ? await (await import('./eval-windows.mjs')).prepareWindowsChild()
+      : undefined;
   const server = createServer((req, res) => {
     assert.equal(req.url, '/api/health');
     if (FIXTURE_MODE === 'crash') {
@@ -54,6 +58,7 @@ async function listen() {
       process.stderr.write(`final line ${FIXTURE_TOKEN}\n`);
       process.exitCode = 17;
     } else if (FIXTURE_MODE === 'peer') res.end(JSON.stringify([FIXTURE_TOKEN, process.pid]));
+    else if (windowsHealth) res.end(JSON.stringify(windowsHealth));
     else res.end(FIXTURE_TOKEN);
   });
   server.listen(Number(DORKOS_PORT), DORKOS_HOST);
@@ -180,4 +185,7 @@ async function check(layout) {
 }
 
 if (env.FIXTURE_MODE || process.argv[2] === undefined) await listen();
-else await check(process.argv[2]);
+else if (process.argv[3] === 'windows') {
+  const { checkWindows } = await import('./eval-windows.mjs');
+  await checkWindows(fixture, process.argv[2]);
+} else await check(process.argv[2]);

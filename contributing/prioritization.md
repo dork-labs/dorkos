@@ -65,6 +65,8 @@ Missing any of these means **don't file it yet**: ask the one person who knows, 
 
 **One parent, not ten children.** Small follow-ups from one review or one PR go in **one** issue with a checklist, not one issue each.
 
+**A step ticket links its spec; it does not copy it.** A ticket for one step of a spec holds: the title, a link to the spec section, "needs first", "done when", size and owner. Everything else is read from the spec, so the spec stays the one place it is written. Don't paste spec paragraphs or audit notes into a ticket or a comment; link the spec section or the one note that holds them.
+
 ## After triage
 
 - **Must:** its project, Todo, worked this week, once the coordinator confirms it.

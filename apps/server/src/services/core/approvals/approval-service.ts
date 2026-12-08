@@ -70,6 +70,7 @@ import {
 } from './hook-reasks.js';
 import { isAlwaysOffered } from './always-offered.js';
 import {
+  subjectOfRow,
   toAnswerScope,
   toPendingApproval,
   type ApprovalRow,
@@ -609,11 +610,7 @@ export class ApprovalService {
       capabilityId: row.capabilityId,
       ...(row.requestedBy ? { requestedBy: row.requestedBy } : {}),
       ...(row.decidedByUserId ? { decidedByUserId: row.decidedByUserId } : {}),
-      // Both halves or neither: a label with no id behind it is the shape this
-      // field exists to avoid, since the id is what makes the name checkable.
-      ...(row.subjectKind && row.subjectLabel && row.subjectId
-        ? { subject: { kind: row.subjectKind, label: row.subjectLabel, id: row.subjectId } }
-        : {}),
+      ...subjectOfRow(row),
       ...(row.origin && !row.requestedBy ? { origin: row.origin } : {}),
       ...(row.authorityBindingDigest ? { authorityBindingDigest: row.authorityBindingDigest } : {}),
     };

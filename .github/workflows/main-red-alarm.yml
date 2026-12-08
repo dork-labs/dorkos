@@ -8,7 +8,9 @@ name: main-red-alarm
 # comments after 60 minutes red (and assigns doriancollier then) and at most
 # every 2 hours after, and comments with the minutes red and closes it once the
 # newest completed push run is green. The script's header has the rules; the
-# closed issues are the record of main's red time.
+# closed issues are the record of main's red time. The nightly Evals run guards
+# no merge and runs on main only by schedule, so it is read by its schedule
+# runs, and its issues stay out of the red budget.
 #
 # It replaces the laptop alarm, whose DorkOS schedule needed a person's
 # approval and never ran: main's full browser run was red from Nov 26 to
@@ -33,6 +35,8 @@ on:
       - docs-openapi-check
       - scripts-test
       - Codex binary (macOS)
+      - Evals
+    # Evals runs on main only by schedule; the script reads its schedule runs.
     types: [completed]
   schedule:
     # The escalation clock, and the backstop for a lost workflow_run event.
@@ -53,10 +57,10 @@ env:
 
 jobs:
   poll:
-    # A completed push run on main, the schedule, or a manual poll.
+    # A completed push or scheduled run on main, the schedule, or a manual poll.
     if: >-
       github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.event == 'push' &&
+      ((github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'schedule') &&
       github.event.workflow_run.head_branch == github.event.repository.default_branch)
     runs-on: ubuntu-latest
     timeout-minutes: 5

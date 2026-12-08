@@ -30,13 +30,11 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { ExtensionRecord } from '@dorkos/extension-api';
 import type { ExtensionApprovedSource } from '@dorkos/shared/config-schema';
-import { levelOfMode } from '@dorkos/shared/permission-semantics';
 import { configManager } from '../../core/config-manager.js';
 import { logConfigWrite } from '../../core/operator/config-write.js';
-import { runtimeRegistry } from '../../core/runtime-registry.js';
+import { readAgentExecutionDefaults } from '../../core/agent-defaults/agent-execution-defaults.js';
 import { recordFullAction, isFullLevel } from '../../core/turn-power/full-autonomy.js';
-import { resolveAgentLaunchLevel } from '../../session/resolution/agent-launch-level.js';
-import { readAgentExecutionDefaults } from '../../session/resolution/resolve-session-defaults.js';
+import { launchFacts } from '../../core/computer-reads/computer-reads.js';
 import { logger } from '../../../lib/logger.js';
 import { verifiedFilesOf } from './extension-content-pin.js';
 import { keepsPathTrust } from './extension-path-trust.js';
@@ -72,12 +70,12 @@ export interface PathTrustEditDeps {
  */
 export async function agentAtFullNow(agentPath: string): Promise<boolean> {
   const { runtime } = await readAgentExecutionDefaults(agentPath);
-  const all = runtimeRegistry.getAllCapabilities();
-  if (Object.keys(all).length === 0) throw new Error('no runtime is registered yet');
-  const capabilities = all[runtime ?? runtimeRegistry.getDefaultType()];
-  if (!capabilities) return false;
-  const { mode } = await resolveAgentLaunchLevel({ agentPath, capabilities });
-  return isFullLevel(levelOfMode(capabilities.permissionModes, mode));
+  const facts = await launchFacts({ agent: agentPath, ...(runtime ? { runtime } : {}) });
+  // No answer from the computer says no level, which is not Full.
+  if (!facts) return false;
+  if (!facts.runtimesReady) throw new Error('no runtime is registered yet');
+  if (!facts.runtimeKnown) return false;
+  return isFullLevel(facts.modeLevel);
 }
 
 /** Write one approval back, spreading what is there. */

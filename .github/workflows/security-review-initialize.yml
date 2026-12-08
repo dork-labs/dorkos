@@ -3,25 +3,42 @@ name: security-review-initialize
 # Writes the `security-review` commit status from MAIN's copy of the gate
 # (Security's required-checks plan, step 1, 2026-11-02). `security-gate` runs a
 # PR's own copy, so a PR that edits the gate is judged by its edit; this runs
-# `pull_request_target` and checks out main itself, so the path lists, the label
-# rules and the script are main's. It reads the PR through the API, as data, and
-# never checks out or runs PR code. See .github/scripts/security-verdict.mjs.
+# main's copy of this file and checks out main itself, so the path lists, the
+# label rules and the script are main's. It reads the PR through the API, as
+# data, and never checks out or runs PR code. See .github/scripts/security-verdict.mjs.
 #
-# Only PRs into main (Security, 2026-11-02 17:25Z). `pull_request_target` runs the
-# BASE branch's copy, and `base.sha` is that branch's commit, so a PR aimed at any
-# other branch ran that branch's verdict script with `statuses: write` and could
-# write `security-review: success` on its own head. An old base was the same hole
-# in time: a PR opened before a rule landed was judged without it. So the job is
-# filtered to main and checks out `refs/heads/main`, never `base.sha`, and the
-# script writes `failure` for any base that is not main. A branch that rewrites
-# this file can still drop the filter for PRs into it: that is the forging residual
-# #3426 names, which only the Security App closes.
+# HOW A PR RUN STARTS (Dec 8, 2026). This used to start on `pull_request_target`.
+# Since Dec 2 GitHub refuses to start that event on a public repository unless an
+# Actions policy allows it, so every PR run ended in `startup_failure` and no PR
+# got a verdict. Now it starts two ways, and both run the default branch's copy:
+# - `workflow_run`, when a PR's security-review-request.yml run finishes. That
+#   workflow runs on the same PR events the old trigger did and does nothing else.
+# - `workflow_dispatch` with a PR number and its full head sha, to judge a PR again
+#   with no new push: `gh workflow run security-review-initialize.yml
+#   -R dork-labs/dorkos -f pr=<number> -f sha=<head sha>`. A PR whose head is not
+#   that sha is not judged. Only from main: a dispatch on another branch runs that
+#   branch's copy, so the job refuses it. A dispatch has its own concurrency group
+#   (by PR number), so it can run beside an automatic run; both read live and
+#   write only at an unmoved head.
+# The event only names the PR. The PR is read live through the API and judged at
+# its head as it is now (security-verdict-target.mjs), because request runs finish
+# out of order. After it writes, it re-runs this head's newest `security-gate` run
+# if that run did not pass (waiting a little for one still running), so the gate
+# reads the status this run just wrote.
 #
-# Every event that can change the verdict runs it, and the newest run decides: a
-# label then a quick push ends as failure, because the push's run reads a label
-# older than the push. `cancel-in-progress: false` lets the running run finish.
-# At most one more waits behind it: a newer event replaces the waiting run, so
-# some runs are dropped, but the newest event's run always runs, and runs last.
+# Only PRs into main (Security, 2026-11-02 17:25Z). The job checks out
+# `refs/heads/main`, never the PR's base commit, and the script writes `failure`
+# for any base that is not main, so a PR into another branch is never judged by
+# that branch's rules. A branch that rewrites this file and runs it some other way
+# (a push, a dispatch on that branch) can still post a status: that is the
+# forging residual #3426 names, which only the Security App closes.
+#
+# Every event that can change the verdict runs it, and each run judges the PR as
+# it is when it starts reading: a label then a quick push ends as failure, because
+# the push's run reads a label older than the push. `cancel-in-progress: false`
+# lets the running run finish. At most one more waits behind it per PR branch: a
+# later run replaces the waiting one, so some runs are dropped, but the run that
+# starts last reads the PR after every event before it, and writes last.
 #
 # On `merge_group` it posts the verdict on the group's own SHA, so a required
 # `security-review` never leaves the queue waiting on "expected" (test.yml's
@@ -29,9 +46,19 @@ name: security-review-initialize
 # ruleset can pin it to main, and that is Dorian's step after this lands.
 
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
-    branches: [main]
+  workflow_run:
+    workflows: [security-review-request]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: 'Pull request number'
+        required: true
+        type: string
+      sha:
+        description: "The PR's full head sha; nothing is judged if the PR has moved"
+        required: true
+        type: string
   merge_group:
 
 permissions:
@@ -42,14 +69,22 @@ env:
 
 jobs:
   initialize:
-    if: github.event_name == 'pull_request_target'
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' &&
+       github.event.workflow_run.head_repository.full_name == github.repository) ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     concurrency:
-      group: security-gate-initialize-${{ github.event.pull_request.number }}
+      # One group per PR branch (a dispatch, per PR number). A run waiting in the
+      # group judges the PR as it is when it starts, so dropping an older one loses nothing.
+      # Fork runs are filtered by the `if` above, so they never join a same-repo branch's group.
+      group: security-gate-initialize-${{ github.event.workflow_run.head_branch || inputs.pr || github.run_id }}
       cancel-in-progress: false
     permissions:
       contents: read
       statuses: write
       pull-requests: write
+      # Only to re-run this head's security-gate run after the verdict (last step).
+      actions: write
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -61,9 +96,57 @@ jobs:
         with:
           node-version: '24'
       - name: Write the verdict from main's code
+        id: verdict
         env:
           GH_TOKEN: ${{ github.token }}
         run: node .github/scripts/security-verdict.mjs
+
+      # security-gate polls for this status for about 90 seconds after its own
+      # event, then fails. When this run is later than that, re-run the head's
+      # newest security-gate run if it did not pass, so the PR does not need a push
+      # or a hand re-run. A run still going may have read its last poll already, so
+      # wait up to 2 minutes for it to finish first. Best effort: a failure here
+      # only warns. It lists the repository's copy of security-gate; once a ruleset
+      # requires its own copy (ci/security-gate-promotion.md), list by workflow id
+      # as .github/scripts/required-workflow-runs.jq does.
+      - name: Re-run security-gate for this head
+        if: steps.verdict.outputs.head_sha != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ steps.verdict.outputs.head_sha }}
+          PR: ${{ steps.verdict.outputs.pr }}
+        run: |
+          set -o pipefail
+          [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::warning::unexpected head '$HEAD_SHA'"; exit 0; }
+          for attempt in 1 2 3 4 5 6 7 8 9; do
+            latest=$(gh api "repos/$REPO/actions/workflows/security-gate.yml/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=20" \
+              --jq '.workflow_runs | sort_by(.created_at) | last | select(. != null) | [.id, .status, (.conclusion // "")] | @tsv') || {
+              echo "::warning::could not list security-gate runs for ${HEAD_SHA:0:7}"
+              exit 0
+            }
+            id='' status='' conclusion=''
+            IFS=$'\t' read -r id status conclusion <<<"$latest"
+            [ -n "$id" ] && [ "$status" != "completed" ] && [ "$attempt" -lt 9 ] || break
+            sleep 15
+          done
+          if [ -z "$id" ] || [ "$status" != "completed" ] || [ "$conclusion" = "success" ]; then
+            echo "::notice::Nothing to re-run for ${HEAD_SHA:0:7} (newest security-gate run: ${status:-none} ${conclusion})."
+            exit 0
+          fi
+          [[ "$id" =~ ^[1-9][0-9]*$ ]] || { echo "::warning::unexpected run id '$id'"; exit 0; }
+          # A push during the wait: re-running the old head's gate would cancel the new head's.
+          [[ "$PR" =~ ^[1-9][0-9]*$ ]] || { echo "::warning::unexpected PR '$PR'"; exit 0; }
+          now=$(gh api "repos/$REPO/pulls/$PR" --jq .head.sha) || { echo "::warning::could not read PR #$PR"; exit 0; }
+          if [ "$now" != "$HEAD_SHA" ]; then
+            echo "::notice::PR #$PR moved past ${HEAD_SHA:0:7}; its newer run re-runs the gate."
+            exit 0
+          fi
+          if gh api --method POST "repos/$REPO/actions/runs/$id/rerun" >/dev/null; then
+            echo "Re-ran security-gate run $id"
+          else
+            echo "::warning::could not re-run security-gate run $id"
+          fi
 
   merge-group:
     if: github.event_name == 'merge_group'

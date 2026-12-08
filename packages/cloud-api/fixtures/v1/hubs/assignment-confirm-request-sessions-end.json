@@ -1,0 +1,16 @@
+{
+  "assignmentId": "asg_0001",
+  "sessionsEndEpoch": 1,
+  "secretSettingsWrittenSince": [
+    {
+      "kind": "provider-key",
+      "provider": "anthropic",
+      "writtenAt": "2026-11-02T10:02:00Z"
+    },
+    {
+      "kind": "bot-token",
+      "provider": "telegram",
+      "writtenAt": "2026-11-02T11:15:00Z"
+    }
+  ]
+}

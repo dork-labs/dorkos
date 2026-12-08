@@ -3,10 +3,10 @@
  *
  * Wires the shared, allowlist-scrubbing error-report core
  * (`@dorkos/shared/error-report`) to the server. Crash reports map to a
- * PostHog-native `$exception` event and POST to DorkOS's own ingest at
- * {@link TELEMETRY_EVENTS_ENDPOINT} (`https://dorkos.ai/api/telemetry/events`),
- * which forwards to PostHog Error Tracking server-side — there is no more
- * third-party egress and no `SENTRY_DSN` dependency (ADR 260713-143958 Phase 6).
+ * PostHog-native `$exception` event and go through the telemetry dispatcher
+ * (`services/telemetry/sink`): to DorkOS's own ingest, which forwards to
+ * PostHog Error Tracking, or wherever the operator pointed telemetry. There is
+ * no `SENTRY_DSN` dependency (ADR 260713-143958 Phase 6).
  *
  * Consent is unchanged: this is a **separate, explicit opt-in** (Tier 2). It
  * never rides on the first-run "share anonymous data" choice. Reporting fires
@@ -25,13 +25,14 @@
 
 import {
   buildExceptionEvent,
-  sendExceptionEvent,
   raceWithTimeout,
   FATAL_FLUSH_TIMEOUT_MS,
 } from '@dorkos/shared/error-report';
 
 import { getOrCreateInstanceId } from '../../../lib/instance-id.js';
 import { logger } from '../../../lib/logger.js';
+import { deliverTelemetry } from '../sink/telemetry-dispatch.js';
+import type { DeliverTelemetry } from '../sink/telemetry-kinds.js';
 
 /** Options for {@link registerServerErrorReporting}. */
 export interface RegisterServerErrorReportingOptions {
@@ -57,12 +58,8 @@ export interface RegisterServerErrorReportingOptions {
   cwd: string;
   /** Resolved `~/.dork` directory, for the anonymous per-install instance id. */
   dorkHome: string;
-  /** Debug mode (`DORKOS_TELEMETRY_DEBUG`): print the payload to stderr, send nothing. */
-  debug: boolean;
-  /** Override the ingest endpoint (tests). Defaults to the shared constant. */
-  endpoint?: string;
-  /** Override `fetch` (tests). Defaults to the global. */
-  fetchImpl?: typeof fetch;
+  /** Where reports go (tests). Defaults to {@link deliverTelemetry}. */
+  deliver?: DeliverTelemetry;
 }
 
 /** Live reporter state; `null` when reporting is off. */
@@ -73,9 +70,7 @@ interface ReporterState {
   dorkHome: string;
   os: string;
   version: string;
-  debug: boolean;
-  endpoint?: string;
-  fetchImpl?: typeof fetch;
+  deliver: DeliverTelemetry;
   /** See {@link RegisterServerErrorReportingOptions.isConsentLive}. */
   isConsentLive: () => boolean;
   /** Cached anonymous instance id, resolved lazily on the first capture. */
@@ -104,13 +99,11 @@ export function registerServerErrorReporting(options: RegisterServerErrorReporti
     dorkHome: options.dorkHome,
     os: `${process.platform}-${process.arch}`,
     version: options.version,
-    debug: options.debug,
-    endpoint: options.endpoint,
-    fetchImpl: options.fetchImpl,
+    deliver: options.deliver ?? deliverTelemetry,
     isConsentLive: options.isConsentLive,
     instanceId: null,
   };
-  logger.info('[Telemetry] Error reporting enabled (owned ingest → PostHog, opt-in)');
+  logger.info('[Telemetry] Error reporting enabled (opt-in)');
 }
 
 /** Whether error reporting is currently on. Exported for the route + tests. */
@@ -169,11 +162,11 @@ export async function captureServerError(
   });
   // Read right before the send: a person may have said no since boot.
   if (!liveConsent(s)) return;
-  await sendExceptionEvent(event, {
-    endpoint: s.endpoint,
-    fetchImpl: s.fetchImpl,
-    debug: s.debug,
-  });
+  try {
+    await s.deliver('events', [event]);
+  } catch {
+    // Telemetry must never fail user operations.
+  }
 }
 
 /** The untrusted client crash payload accepted by `POST /api/errors`. */

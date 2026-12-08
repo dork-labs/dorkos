@@ -21,6 +21,7 @@ import {
   resumeChatQueue,
   resumeStrandedChatQueues,
 } from '../../extensions/agent-send/agent-send-defaults.js';
+import { askWith } from './launch-ask.fixture.js';
 import {
   AgentPauseService,
   initAgentPause,
@@ -83,10 +84,9 @@ function rearm(registered: string[] = [BETA.home]): Promise<number> {
       resumeChatQueue(
         id,
         BETA.home,
-        undefined,
-        {
+        askWith({
           resolveWithRoom: async (request) => ({ cwd: request.cwd ?? BETA.home, rung: 'explicit' }),
-        },
+        }),
         { registeredAgentPaths: () => registered }
       ),
   });
@@ -259,12 +259,12 @@ describe('pausing an agent holds its queued messages (DOR-4327)', () => {
         void resumeStrandedChatQueues({
           meshCore: () => ({ listWithPaths: () => [{ projectPath: BETA.home }] }) as never,
           cwdOf: async () => BETA.home,
-          placeDeps: {
+          ask: askWith({
             resolveWithRoom: async (request) => ({
               cwd: request.cwd ?? BETA.home,
               rung: 'explicit',
             }),
-          },
+          }),
         })
     );
     pauses.resume(BETA.id, PERSON);

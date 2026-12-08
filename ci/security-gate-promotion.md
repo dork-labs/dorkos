@@ -20,10 +20,14 @@ Do not substitute a named status-check requirement for `security-gate`. A
 candidate can edit its own YAML to emit a passing job with that name. The
 required-workflow source must be selected from main by GitHub, before candidate
 YAML can run. Verifiers additionally check out the event's immutable base SHA;
-their token is read-only. Only the trusted `pull_request_target` initializer
-has status/comment write permission. That initializer lives in
+their token is read-only. Only the trusted initializer (main's copy, on `workflow_run`
+or a dispatch) has status/comment write permission. That initializer lives in
 `security-review-initialize.yml`, a separate workflow with a separate identity;
 it cannot satisfy the required verifier workflow by succeeding at initialization.
+When a ruleset starts requiring its own copy of `security-gate.yml`, switch the
+initializer's "Re-run security-gate" step to list runs by workflow id, as
+`.github/scripts/required-workflow-runs.jq` does: the repository copy it lists
+today stops running on pull requests then.
 
 GitHub documents required workflows as an organization/enterprise ruleset
 feature. Confirm this organization's access to that setting; if unavailable,

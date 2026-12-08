@@ -31,6 +31,7 @@ NOTES=apps/server/src/services/session/new-since/agent-release-notes.ts
 #   FAKE_FILES     the PR's files, "<status>\t<file>\t<previous>" per line
 #   FAKE_AUTHOR, FAKE_TYPE, FAKE_HEAD_REPO, FAKE_HEAD_REF, FAKE_HEAD_SHA,
 #   FAKE_CHANGED   what pulls/<n> answers
+#   FAKE_PR_STATE  what pulls/<n> answers to --jq .state (default open)
 #   FAKE_TAG_REF   what git/ref/tags/v<V> answers ("" is a 404)
 #   FAKE_COMMITS   the merge group's total_commits (compare/<GB>...)
 #   FAKE_GROUPING  main's merge queue grouping_strategy (rules/branches/main)
@@ -46,11 +47,11 @@ cat >"$tmp/gh" <<'EOF'
 printf 'gh %s\n' "$*" >>"$GH_LOG"
 [ "$1" = api ] || { echo "stub gh: unexpected $*" >&2; exit 1; }
 shift
-accept='' url=''
+accept='' url='' jq=''
 while [ $# -gt 0 ]; do
   case $1 in
     -H) accept=$2; shift 2 ;;
-    --jq) shift 2 ;;
+    --jq) jq=$2; shift 2 ;;
     --paginate) shift ;;
     -*) echo "stub gh: unexpected flag $1" >&2; exit 1 ;;
     *) url=$1; shift ;;
@@ -62,6 +63,7 @@ case $url in
   */pulls/*/files*) down files; printf '%s\n' "$FAKE_FILES" ;;
   */pulls/*)
     down pull
+    [ "$jq" != .state ] || { echo "${FAKE_PR_STATE:-open}"; exit 0; }
     printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$FAKE_AUTHOR" "$FAKE_TYPE" "$FAKE_HEAD_REPO" "$FAKE_HEAD_REF" \
       "$FAKE_HEAD_SHA" "${FAKE_CHANGED:-$(printf '%s\n' "$FAKE_FILES" | wc -l | tr -d ' ')}" ;;
   */contents/*)
@@ -130,7 +132,7 @@ if [ -n "${FAKE_NPM_CODE:-}" ]; then printf '%s' "$FAKE_NPM_CODE"; exit 0; fi
 case " ${FAKE_NPM-1.2.3 1.3.0} " in *" ${url##*/} "*) printf 200 ;; *) printf 404 ;; esac
 EOF
 chmod +x "$tmp/gh" "$tmp/curl"
-export GH="$tmp/gh" CURL="$tmp/curl" GH_LOG="$tmp/gh.log" REPO=made-up/repo MERGE_FREEZE=
+export GH="$tmp/gh" CURL="$tmp/curl" GH_LOG="$tmp/gh.log" REPO=made-up/repo MERGE_FREEZE='' RELEASE_HAND_PR=''
 export FAKE_TREES="$tmp/trees" MB HD TG GB
 
 put() { mkdir -p "$(dirname "$FAKE_TREES/$1/$2")" && printf '%s' "$3" >"$FAKE_TREES/$1/$2"; }
@@ -198,8 +200,8 @@ fresh() {
   export FAKE_HEAD_REF=release-backmerge/v1.3.0 FAKE_HEAD_SHA=$HD FAKE_TAG_REF=$'tag\t'$AT
   export PR_BASE_REF=main PR_AUTHOR='dorkos-merge-tail[bot]' PR_AUTHOR_TYPE=Bot
   export PR_HEAD_REPO=made-up/repo PR_HEAD_REF=release-backmerge/v1.3.0 PR_HEAD_SHA=$HD
-  unset FAKE_CHANGED FAKE_FAIL FAKE_NPM FAKE_COMMITS FAKE_GROUPING FAKE_PARENTS FAKE_PARENT FAKE_TITLE FAKE_GROUP_FILES FAKE_NO_FILES
-  export MERGE_FREEZE=
+  unset FAKE_PR_STATE FAKE_CHANGED FAKE_FAIL FAKE_NPM FAKE_COMMITS FAKE_GROUPING FAKE_PARENTS FAKE_PARENT FAKE_TITLE FAKE_GROUP_FILES FAKE_NO_FILES
+  export MERGE_FREEZE='' RELEASE_HAND_PR=''
 }
 
 out=""

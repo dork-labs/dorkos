@@ -19,10 +19,13 @@ import {
   approvedSetOf,
   extensionConsentCopy,
   isChangedSinceAllowed,
+  pausedTitle,
   permissionViewFromApproval,
   useAddedSinceSeen,
   useAllowsNotConfirmed,
   useExtensionApprovalActions,
+  versionChange,
+  VersionArrowText,
   type ApproveExtensionInput,
   type ExtensionAnswerInput,
 } from '@/layers/entities/extension';
@@ -128,17 +131,21 @@ const RUNS_AS_YOU_TAIL = / ?It runs as you\.$/;
  * files changed says so, with what changed and when; one that also wants a
  * power the last yes did not cover says that first, in the Designer's words
  * (DOR-4531); a first run asks to run. An app that keeps running while only
- * new places wait asks about those places alone (DOR-4282).
+ * new places wait asks about those places alone (DOR-4282). An update says
+ * so, with the version the person last allowed (DOR-4984).
  *
  * @param approval - The waiting copy.
  */
 function wordsOf(approval: PendingExtensionApproval) {
   if (approval.placesOnly) {
     const line = newPlacesLine(approval);
+    const from = approval.updatedFrom;
     return {
       changed: false,
-      title: `${approval.name} wants to show in new places.`,
-      why: `It keeps working meanwhile. ${line.charAt(0).toUpperCase()}${line.slice(1)}.`,
+      title: from
+        ? `${approval.name} was updated and wants to show in new places.`
+        : `${approval.name} wants to show in new places.`,
+      why: `${from ? `${versionChange(from, approval.version)}. ` : ''}It keeps working meanwhile. ${line.charAt(0).toUpperCase()}${line.slice(1)}.`,
       approveLabel: 'Allow',
       rejectLabel: 'Not now',
     };
@@ -146,9 +153,7 @@ function wordsOf(approval: PendingExtensionApproval) {
   if (isChangedSinceAllowed(approval)) {
     return {
       changed: true,
-      title: approval.added
-        ? `${approval.name} was updated and wants more. Its screens are paused until you look.`
-        : `${approval.name}’s files changed since you allowed it. Its screens are paused until you look.`,
+      title: pausedTitle(approval.name, approval),
       why: approvalChangeLine(approval),
       approveLabel: 'Allow the new version',
       rejectLabel: 'Keep paused',
@@ -248,7 +253,7 @@ export function ExtensionApprovalList({
                 title={words.title}
                 requestCode={approval.requestCode}
                 answerContext={answerContext}
-                why={words.why}
+                why={<VersionArrowText text={words.why} />}
                 {...(notConfirmed[approval.id] === approval.version
                   ? { answerNotice: ALLOW_NOT_CONFIRMED_COPY }
                   : {})}

@@ -96,7 +96,7 @@ const FAMILIES: Record<string, readonly string[]> = {
   '@opencode-ai/sdk': ['@opencode-ai/sdk', 'opencode-darwin-arm64', 'opencode-linux-x64'],
   // NOT ignored in dependabot.yml, deliberately — see the `groups` comment
   // there. Both of these publish every platform sibling at the parent's
-  // version, so the single catch-all group carries the whole family in one PR.
+  // version, so their shard's catch-all group carries the whole family in one PR.
   // They are still families, and the version-parity test below still applies.
   esbuild: ['esbuild', '@esbuild/darwin-arm64', '@esbuild/win32-x64'],
   '@ngrok/ngrok': ['@ngrok/ngrok', '@ngrok/ngrok-darwin-arm64', '@ngrok/ngrok-win32-x64-msvc'],
@@ -207,20 +207,17 @@ interface IgnoreEntry {
 }
 
 /**
- * Every `dependency-name` entry in `.github/dependabot.yml`, with the
- * `update-types` that follow it.
+ * The `dependency-name` entries of one `ignore:` block, with the
+ * `update-types` that follow each.
  *
  * A deliberately small scanner rather than a YAML dependency (see the file
- * header on the stdlib-only rule). It reads the whole file rather than trying
- * to locate one ecosystem's `ignore:` block: this repo has exactly one such
- * block, and a scanner that walks everything cannot quietly stop matching when
- * indentation or key order changes. A test below asserts it found the entries
- * we know are there, so "the parser silently returned nothing" is itself a
+ * header on the stdlib-only rule). `parseNpmEntries` below hands it the lines
+ * of one entry's `ignore:` block. Tests below assert it found the entries we
+ * know are there, so "the parser silently returned nothing" is itself a
  * failure rather than a pass.
  */
-function parseIgnoreEntries(yaml: string): IgnoreEntry[] {
+function parseIgnoreEntries(lines: string[]): IgnoreEntry[] {
   const entries: IgnoreEntry[] = [];
-  const lines = yaml.split('\n');
   for (let i = 0; i < lines.length; i++) {
     const match = /^\s*-\s+dependency-name:\s*'?"?([^'"\s]+)'?"?\s*$/.exec(lines[i] ?? '');
     if (!match) continue;
@@ -256,8 +253,95 @@ function patternMatches(pattern: string, name: string): boolean {
   return new RegExp(`^${escaped}$`).test(name);
 }
 
+/** One `package-ecosystem: npm` entry of `.github/dependabot.yml`: one shard. */
+interface NpmEntry {
+  /** The `directory:` value as written, e.g. `/apps/..`. */
+  directory: string;
+  /** Its `ignore:` block. */
+  ignore: IgnoreEntry[];
+  /** Its `allow:` items, as written. */
+  allow: { pattern: string; dependencyType: string | null }[];
+  /** The names under its `groups:` key. */
+  groups: string[];
+  /**
+   * Every setting line except `directory`, `allow` and `groups`, with comments
+   * and blank lines dropped: what must be the same in every shard.
+   */
+  shared: string[];
+}
+
+/**
+ * The npm entries of `.github/dependabot.yml`, in file order.
+ *
+ * The same stdlib-only scanning as above: an entry runs from its
+ * `  - package-ecosystem:` line to the next item of `updates:`, and a section
+ * from its four-space key to the next four-space key.
+ */
+function parseNpmEntries(yaml: string): NpmEntry[] {
+  const lines = yaml.split('\n');
+  const starts = lines.flatMap((line, i) => (/^ {2}- package-ecosystem:/.test(line) ? [i] : []));
+  const entries: NpmEntry[] = [];
+  starts.forEach((start, n) => {
+    if (!/package-ecosystem:\s*npm\s*$/.test(lines[start] ?? '')) return;
+    const body = lines.slice(start + 1, starts[n + 1] ?? lines.length);
+    const sections = new Map<string, string[]>();
+    let key = '';
+    for (const line of body) {
+      const head = /^ {4}([a-z-]+):/.exec(line);
+      if (head) key = head[1] ?? '';
+      sections.set(key, [...(sections.get(key) ?? []), line]);
+    }
+    const section = (name: string) => sections.get(name) ?? [];
+    const shared = [...sections.entries()]
+      .filter(([name]) => !['directory', 'allow', 'groups'].includes(name))
+      .flatMap(([, block]) => block)
+      .map((line) => line.replace(/\s+#.*$/, '').trimEnd())
+      .filter((line) => line.trim() !== '' && !line.trim().startsWith('#'));
+    entries.push({
+      directory: /^ {4}directory:\s*(\S+)\s*$/.exec(section('directory')[0] ?? '')?.[1] ?? '',
+      ignore: parseIgnoreEntries(section('ignore')),
+      allow: section('allow').flatMap((line) => {
+        const name = /dependency-name:\s*'([^']+)'/.exec(line);
+        if (!name) return [];
+        const type = /dependency-type:\s*([a-z]+)/.exec(line);
+        return [{ pattern: name[1] ?? '', dependencyType: type?.[1] ?? null }];
+      }),
+      groups: section('groups').flatMap((line) => {
+        const group = /^ {6}([A-Za-z0-9_-]+):\s*$/.exec(line);
+        return group ? [group[1] ?? ''] : [];
+      }),
+      shared,
+    });
+  });
+  return entries;
+}
+
 const declarations = allDeclarations();
-const ignoreEntries = parseIgnoreEntries(readFileSync(dependabotConfigPath, 'utf8'));
+const npmEntries = parseNpmEntries(readFileSync(dependabotConfigPath, 'utf8'));
+// Every shard's list is the same (a test below holds them to it), so the
+// family rules are checked against the first.
+const ignoreEntries = npmEntries[0]?.ignore ?? [];
+
+/**
+ * The registry dependencies Dependabot checks: every manifest declaration
+ * except the root overrides (which install nothing) and `workspace:` links
+ * (which dependabot-core's parser skips).
+ */
+const directDependencies = [
+  ...new Set(
+    declarations
+      .filter((d) => d.label !== 'package.json pnpm.overrides')
+      .filter((d) => !d.specifier.startsWith('workspace:'))
+      .map((d) => d.name)
+  ),
+].sort();
+
+/** The npm entries (shards) whose `allow` patterns match a package name. */
+function shardsOf(name: string): string[] {
+  return npmEntries
+    .filter((entry) => entry.allow.some((item) => patternMatches(item.pattern, name)))
+    .map((entry) => entry.directory);
+}
 
 /**
  * Ignore entries that suppress a package outright, as opposed to only its
@@ -279,6 +363,88 @@ describe('dependabot lockstep families', () => {
       updateTypes: ['version-update:semver-major'],
     });
     expect(blanketIgnores.length).toBeGreaterThan(0);
+  });
+
+  describe('npm shards (ledger 261207-170538)', () => {
+    // One npm entry for the whole workspace was one job, cancelled at about 55
+    // minutes every Monday before it opened its PR. The fix is three entries
+    // on the root, each allowed a third of the names. These pin the shape.
+
+    it('has three npm entries, each a different spelling of the root', () => {
+      expect(npmEntries.map((e) => e.directory)).toEqual(['/', '/apps/..', '/packages/..']);
+      for (const entry of npmEntries) {
+        // dependabot-core cleans the path (Pathname#cleanpath), so each runs on
+        // the root; pnpm workspaces can only be updated from there.
+        expect(path.posix.normalize(entry.directory), entry.directory).toBe('/');
+        // `/apps/..` names a real directory on the way to the root.
+        expect(existsSync(path.join(repoRoot, entry.directory)), entry.directory).toBe(true);
+      }
+    });
+
+    it('gives every shard the same ignore list, schedule, cooldown, labels and PR limit', () => {
+      for (const entry of npmEntries) {
+        expect(entry.ignore.length, entry.directory).toBeGreaterThan(0);
+        expect(entry.ignore, `${entry.directory} ignore list`).toEqual(npmEntries[0]?.ignore);
+        expect(entry.shared, `${entry.directory} settings`).toEqual(npmEntries[0]?.shared);
+      }
+      // Anti-vacuity: the compared lines really hold the settings.
+      const shared = (npmEntries[0]?.shared ?? []).join('\n');
+      for (const setting of ['day: monday', 'default-days: 1', 'open-pull-requests-limit: 5']) {
+        expect(shared).toContain(setting);
+      }
+    });
+
+    it('gives every shard its own catch-all minor+patch group', () => {
+      const groups = npmEntries.map((e) => e.groups);
+      for (const g of groups) expect(g).toHaveLength(1);
+      expect(new Set(groups.flat()).size).toBe(npmEntries.length);
+    });
+
+    it('allows only direct dependencies in every shard', () => {
+      // `dependency-type: direct` is the default only when there is no `allow`
+      // at all. An item without it would let a shard check every package in
+      // the lockfile, which is the timeout all over again.
+      for (const entry of npmEntries) {
+        expect(entry.allow.length, entry.directory).toBeGreaterThan(0);
+        const loose = entry.allow.filter((item) => item.dependencyType !== 'direct');
+        expect(loose, `${entry.directory}: allow items without dependency-type: direct`).toEqual(
+          []
+        );
+      }
+    });
+
+    it('puts every direct dependency in exactly one shard', () => {
+      expect(directDependencies.length).toBeGreaterThan(200);
+      const wrong = directDependencies
+        .map((name) => ({ name, shards: shardsOf(name) }))
+        .filter(({ shards }) => shards.length !== 1)
+        .map(({ name, shards }) => `${name} -> [${shards.join(', ')}]`);
+      expect(
+        wrong,
+        'each direct dependency must match the allow patterns of exactly one npm entry in ' +
+          '.github/dependabot.yml. Add its first character (after any @) to one shard.'
+      ).toEqual([]);
+    });
+
+    it('keeps every shard small enough to finish', () => {
+      // About 18 s a check on the last full run; 100 is well inside the job's
+      // limit. Over it, move a letter to a smaller shard.
+      for (const entry of npmEntries) {
+        const count = directDependencies.filter(
+          (name) => shardsOf(name)[0] === entry.directory
+        ).length;
+        expect(count, `${entry.directory} checks ${count} dependencies`).toBeLessThanOrEqual(100);
+      }
+    });
+
+    it('keeps every lockstep family inside one shard', () => {
+      // A family split across shards is split across PRs, which is DOR-1644's
+      // failure by another route.
+      for (const [family, members] of Object.entries(FAMILIES)) {
+        const shards = new Set(members.flatMap((member) => shardsOf(member)));
+        expect([...shards], `${family} spans shards`).toHaveLength(1);
+      }
+    });
   });
 
   it('assumes the workspace globs this scanner was written for', () => {

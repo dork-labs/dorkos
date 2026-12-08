@@ -2,12 +2,15 @@
  * Every telemetry sender re-checks consent right before it sends (DOR-4406).
  *
  * Each sender starts with consent on, as at boot. Then the person turns the
- * channel off, and the next send must not reach the network: no restart
- * needed. The same case with consent still on proves each scenario really
- * sends, and a consent reader that throws counts as no.
+ * channel off, and the next send must not reach the telemetry dispatcher: no
+ * restart needed. The same case with consent still on proves each scenario
+ * really sends, and a consent reader that throws counts as no. Every path
+ * that hands the dispatcher a payload is here, crash reports' three included
+ * (DOR-5052). The dispatcher asks consent again on its own; its tests cover
+ * that lock, the same switch-off case included.
  *
- * The edges are the only fakes: `fetch` (global, or the injected `fetchImpl`)
- * and a throwaway data folder for the anonymous install id.
+ * The fakes: a dispatcher double each sender is handed, and a throwaway data
+ * folder for the anonymous install id.
  */
 import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
@@ -25,7 +28,12 @@ import {
   reportAiTurn,
   shutdownAiMetadataReporter,
 } from '../ai-metadata-reporter.js';
-import { captureServerError, registerServerErrorReporting } from '../error-reporter.js';
+import {
+  captureClientError,
+  captureServerError,
+  flushServerError,
+  registerServerErrorReporting,
+} from '../error-reporter.js';
 import { maybeSendHeartbeat } from '../heartbeat-reporter.js';
 import {
   flushUsageEvents,
@@ -33,12 +41,13 @@ import {
   reportUsageEvent,
   shutdownUsageReporter,
 } from '../usage-reporter.js';
+import type { DeliverTelemetry } from '../../sink/telemetry-kinds.js';
 
 const VERSION = '9.9.9-live-consent-test';
 const NEVER = 1_000_000_000;
 
 let dorkHome: string;
-let fetchMock: ReturnType<typeof vi.fn>;
+let deliverMock: ReturnType<typeof vi.fn<DeliverTelemetry>>;
 
 /**
  * One sender: `start` registers it with consent on (as at boot) and may queue
@@ -67,6 +76,7 @@ const senders: Sender[] = [
         tunnelEnabled: false,
         cloudLinked: false,
         collectCounts: () => ({ agents: 1, tasks: 0, relayAdapters: 0 }),
+        deliver: deliverMock,
       }),
   },
   {
@@ -78,6 +88,7 @@ const senders: Sender[] = [
         dorkHome,
         dorkosVersion: VERSION,
         debug: false,
+        deliver: deliverMock,
       }),
     send: () =>
       reportInstallEvent({
@@ -96,11 +107,10 @@ const senders: Sender[] = [
       registerUsageReporter({
         enabled: true,
         isConsentLive: live,
-        debug: false,
         dorkHome,
         dorkosVersion: VERSION,
         flushIntervalMs: NEVER,
-        fetchImpl: fetchMock as unknown as typeof fetch,
+        deliver: deliverMock,
       });
       reportUsageEvent({ event: 'instance_active', properties: {} });
     },
@@ -108,18 +118,18 @@ const senders: Sender[] = [
   },
   {
     name: 'crash reports',
-    start: (live) =>
-      registerServerErrorReporting({
-        consent: true,
-        isConsentLive: live,
-        version: VERSION,
-        environment: 'test',
-        cwd: dorkHome,
-        dorkHome,
-        debug: false,
-        fetchImpl: fetchMock as unknown as typeof fetch,
-      }),
+    start: (live) => registerCrashReports(live),
     send: () => captureServerError(new Error('made-up failure')),
+  },
+  {
+    name: 'browser crash reports',
+    start: (live) => registerCrashReports(live),
+    send: () => captureClientError({ name: 'TypeError', stack: 'TypeError: made-up' }),
+  },
+  {
+    name: 'crash report on a fatal error',
+    start: (live) => registerCrashReports(live),
+    send: () => flushServerError(new Error('made-up fatal failure')),
   },
   {
     name: 'AI run summaries',
@@ -127,11 +137,10 @@ const senders: Sender[] = [
       registerAiMetadataReporter({
         enabled: true,
         isConsentLive: live,
-        debug: false,
         dorkHome,
         dorkosVersion: VERSION,
         flushIntervalMs: NEVER,
-        fetchImpl: fetchMock as unknown as typeof fetch,
+        deliver: deliverMock,
       });
       reportAiTurn({ runtime: 'claude-code', model: 'made-up-model', latencyMs: 900 });
     },
@@ -141,10 +150,22 @@ const senders: Sender[] = [
 
 let heartbeatLive: () => boolean = () => true;
 
+/** Crash reports, on at boot, whichever capture sends them. */
+function registerCrashReports(live: () => boolean): void {
+  registerServerErrorReporting({
+    consent: true,
+    isConsentLive: live,
+    version: VERSION,
+    environment: 'test',
+    cwd: dorkHome,
+    dorkHome,
+    deliver: deliverMock,
+  });
+}
+
 beforeEach(() => {
   dorkHome = mkdtempSync(path.join(os.tmpdir(), 'dorkos-live-consent-'));
-  fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
-  vi.stubGlobal('fetch', fetchMock);
+  deliverMock = vi.fn<DeliverTelemetry>().mockResolvedValue(undefined);
 });
 
 afterEach(async () => {
@@ -158,10 +179,8 @@ afterEach(async () => {
     environment: 'test',
     cwd: dorkHome,
     dorkHome,
-    debug: false,
   });
-  fetchMock.mockClear();
-  vi.unstubAllGlobals();
+  deliverMock.mockClear();
   rmSync(dorkHome, { recursive: true, force: true });
 });
 
@@ -169,7 +188,7 @@ describe.each(senders)('$name', (sender) => {
   it('sends while consent holds', async () => {
     sender.start(() => true);
     await sender.send();
-    expect(fetchMock).toHaveBeenCalled();
+    expect(deliverMock).toHaveBeenCalled();
   });
 
   it('sends nothing once the person turns it off, without a restart', async () => {
@@ -177,7 +196,7 @@ describe.each(senders)('$name', (sender) => {
     sender.start(() => on);
     on = false;
     await sender.send();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(deliverMock).not.toHaveBeenCalled();
   });
 
   it('sends nothing when consent cannot be read', async () => {
@@ -188,7 +207,7 @@ describe.each(senders)('$name', (sender) => {
     });
     readable = false;
     await sender.send();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(deliverMock).not.toHaveBeenCalled();
   });
 });
 
@@ -208,8 +227,9 @@ describe('heartbeat, second check', () => {
         on = false;
         return { agents: 1, tasks: 0, relayAdapters: 0 };
       },
+      deliver: deliverMock,
     });
     expect(sent).toBe(false);
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(deliverMock).not.toHaveBeenCalled();
   });
 });

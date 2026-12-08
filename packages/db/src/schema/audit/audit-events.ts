@@ -124,6 +124,12 @@ export const auditEvents = sqliteTable(
      * flags one at verify, and a NULL adds nothing to the row's hash.
      */
     member: text('member', { enum: ['outside'] }),
+    /**
+     * JSON `{accountId, name, signedIn}`: the person who said yes on the card this
+     * action waited for (DOR-5626). NULL when no card was answered, and for every
+     * row written before the column existed, so a NULL adds nothing to the hash.
+     */
+    approver: text('approver'),
     /** The previous row's `hash`; 64 zeros for the first row. */
     prevHash: text('prev_hash').notNull(),
     /** sha256(prev_hash + canonical JSON of this row without `hash`), lowercase hex. */

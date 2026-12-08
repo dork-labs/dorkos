@@ -159,7 +159,7 @@ header: "Config Migration"
 question: "Schema changes detected without a matching migration. What would you like to do?"
 options:
   - label: "Yes, add the scaffolded migration (Recommended)"
-    description: "Appends to CONFIG_MIGRATIONS in config-migrations/index.ts and stages for the release commit"
+    description: "Appends to CONFIG_MIGRATIONS in config-migrations/index.ts and lands it in a prep PR before the release PR"
   - label: "Let me write it myself"
     description: "Pauses the release so you can edit config-migrations/ manually, then re-run"
   - label: "No migration needed (I know what I'm doing)"
@@ -172,7 +172,7 @@ options:
 
 1. Append the migration entry to the bottom of the `CONFIG_MIGRATIONS` table in `apps/server/src/services/core/config-migrations/index.ts`, keyed to `[next_version]`. A named helper it calls goes at the bottom of `config-migrations/v0-90-onward.ts`, imported into `index.ts`. Do NOT touch `projectVersion` — it's sourced from `SERVER_VERSION` (see `lib/version.ts`) and updates automatically when `VERSION` and `package.json` are bumped in Phase 6.
 2. **Pin the new key.** A new migration is unpinned until it is listed in `apps/server/src/services/core/__tests__/merged-migration-hashes.ts`, and CI fails while it is (DOR-1222 — a merged body is frozen, so it is recorded the moment it exists). Run `pnpm vitest run apps/server/src/services/core/__tests__/config-manager.test.ts -t 'hashes to what it was pinned at'`; the failure prints the exact `'[next_version]': '<hash>'` line to add. Add it, then re-run until green.
-3. Add `apps/server/src/services/core/config-migrations/` and `apps/server/src/services/core/__tests__/merged-migration-hashes.ts` to the Phase 6 `git add` list — both must be staged alongside VERSION/CHANGELOG/package.json.
+3. Land `apps/server/src/services/core/config-migrations/` and `apps/server/src/services/core/__tests__/merged-migration-hashes.ts` in a **prep PR** (`chore(release): config migration for vX.Y.Z`, through `scripts/open-pr.sh` like any PR) and wait for it to merge before 6.8 cuts the release commit. The release PR may change only release files (`release-window` rule 2), so the migration cannot ride in it. A key ahead of main's `VERSION` stays dormant until the release bumps `VERSION`.
 4. Log the scaffold action for the final report: `✓ Auto-scaffolded config migration for v[next_version]`.
 
 **On "Let me write it myself":** exit cleanly, telling the user to add a migration entry keyed to `'[next_version]'` in `CONFIG_MIGRATIONS` and its pin in `__tests__/merged-migration-hashes.ts` (no need to touch `projectVersion`; see `.claude/skills/adding-config-fields/SKILL.md`), then re-run `/system:release`.
@@ -285,7 +285,7 @@ The verdicts apply during Phase 6.4 compilation. No `covers:` bookkeeping is nee
 
 ### Present the plan
 
-Present the release plan compactly: current → new version, bump type and reasoning, the changelog/commit signals, the changes to be released, the curation outcome (kept/dropped/folded counts **plus the dropped bullets themselves**, so a wrong drop is visible before it happens), and the mechanical steps ahead (files modified: `VERSION`, `packages/cli/package.json`, root `package.json`, `apps/desktop/package.json`, `CHANGELOG.md`, `docs/changelog.mdx`, blog post; `changelog/unreleased/` fragments deleted; media freshness check + `apps/site/public/product/archive/vX.Y.Z/` written for the embedded shots; plus `changelog/archive/` + `docs/changelog-archive.mdx` if any version ages past the 10-version cap; git commit `chore(release): vX.Y.Z` on a `release/vX.Y.Z` worktree branch → PR → merge queue; **then tag the merged squash SHA, publish npm, and create the draft GitHub Release** — a patch/minor run carries all the way through these without another stop).
+Present the release plan compactly: current → new version, bump type and reasoning, the changelog/commit signals, the changes to be released, the curation outcome (kept/dropped/folded counts **plus the dropped bullets themselves**, so a wrong drop is visible before it happens), and the mechanical steps ahead (files modified: `VERSION`, `packages/cli/package.json`, root `package.json`, `apps/desktop/package.json`, `CHANGELOG.md`, `docs/changelog.mdx`; `changelog/unreleased/` fragments deleted; plus `changelog/archive/` + `docs/changelog-archive.mdx` if any version ages past the 10-version cap; any config migration in a prep PR first; git commit `chore(release): vX.Y.Z` on a `release-commit/vX.Y.Z` worktree branch → PR named by `RELEASE_HAND_PR` → merge queue, with main never frozen; **then create the draft GitHub Release, tag the merged squash SHA, publish npm, land the notes PR (blog post + media freshness check and `apps/site/public/product/archive/vX.Y.Z/` for the embedded shots), and write the notes into the draft** — a patch/minor run carries all the way through these without another stop).
 
 Also note: since DOR-4030, pushing the `vX.Y.Z` tag publishes only the Community image and its signed manifest (`publish-community.yml`, which holds no release secret). Everything else that publishes (the desktop apps, the GHCR Docker images and their Docker Hub mirror, the Homebrew tap) runs only when started by hand **on `main`** with `tag: vX.Y.Z`, and each step that holds a release secret runs in an environment that deploys only `main` and needs no approval (Phase 6.11b). The "Desktop Release" workflow (`.github/workflows/desktop-release.yml`) then builds the macOS (signed + notarized) and Windows apps from that tag's checked commit, attaches their installers + `latest*.yml` to the **draft** release created in Phase 6.11, and publishes that draft. It is a separate workflow, so a desktop build failure can never unwind the product release created here (npm + changelog are already published). Publishing the GitHub Release is gated on macOS only: its `publish` job runs only once `build-macos` and its install-verification pass, so a macOS failure deliberately holds the release as a draft. The Windows alpha is non-gating (`continue-on-error`) and can never block it.
 
@@ -458,7 +458,7 @@ Freeze exactly the shots selected in (b) — and only those — under the versio
 pnpm --filter @dorkos/e2e capture:archive vX.Y.Z --shots <comma-separated-shot-ids-from-step-b>
 ```
 
-This writes `apps/site/public/product/archive/vX.Y.Z/` (the shot files plus an archive manifest). Add that directory to the release commit's `git add` list (Phase 6.8, below). **Repo-size discipline**: never omit `--shots` to archive the full set "just in case" — archive only what a note actually embeds.
+This writes `apps/site/public/product/archive/vX.Y.Z/` (the shot files plus an archive manifest). It ships in the **notes PR** after the publish (6.10b), with the blog post, never in the release PR (`release-window` rule 2 allows only release files there). **Repo-size discipline**: never omit `--shots` to archive the full set "just in case" — archive only what a note actually embeds.
 
 #### d. Embedding rules
 
@@ -509,103 +509,138 @@ tags: [release, plus 2-3 relevant tags from the changes]
 
 Do not add a hand-written "## Install / Update" section — the blog template renders `ReleaseInstallFooter` automatically for every post with `category: release` (`apps/site/src/app/(marketing)/blog/[slug]/page.tsx`), so a scaffolded section here would duplicate it (DOR-649).
 
-The user can edit this post before the release commit.
+Write it now, but keep it out of the release commit: it lands in the **notes PR** right after the publish (6.10b), together with the 6.6 media archive, so the post goes live only once the version is on npm. The user can edit it until then.
 
 ### 6.8: Commit on a release branch in its own worktree, land via PR
 
-The release commit goes on `release/vX.Y.Z` in a dedicated worktree (`main` is
-push-protected; the shared main checkout never switches branches):
+The release commit goes on `release-commit/vX.Y.Z` in a dedicated worktree (`main` is
+push-protected; the shared main checkout never switches branches). Don't name it
+`release/vX.Y.Z`: branches under `release/*` have their own ruleset (the
+release-branch path in 6.10), which refuses pushes outside a PR.
+
+`scripts/release/release-commit.ts` builds the whole release commit for you: the
+version bump in `VERSION` and every `package.json`, the openapi version, the
+compiled changelog in `CHANGELOG.md` and `docs/changelog.mdx`, the archive roll and
+the fragment deletions. Run it with the base checked out, then apply its output
+(`--out <dir>` writes `tree/` and `plan.json`; copy `tree/` over the worktree and
+`git rm` the paths `plan.json` marks `D`). A hand edit to those files (a one-line
+note in the changelog) is fine. **Nothing else goes in the release commit:** the
+release PR passes `release-window` only if it changes release files alone (rule 2:
+`VERSION`, the changelogs, the five `package.json` versions, `openapi.json`'s
+version, the agent release notes, the archive roll, fragment deletions). A config
+migration lands first in its prep PR (Check 6); the blog post and media archive
+land after the publish (6.10b).
 
 ```bash
-git worktree add .claude/worktrees/release-vX.Y.Z -b release/vX.Y.Z origin/main
-# copy/apply the edits from 6.2–6.7 into the worktree, then:
+git worktree add .claude/worktrees/release-vX.Y.Z -b release-commit/vX.Y.Z origin/main
+node scripts/release/release-commit.ts --repo .claude/worktrees/release-vX.Y.Z \
+  --previous <last version> --date YYYY-MM-DD [--version X.Y.Z] --out <empty dir outside the checkout>
+# apply the plan into the worktree, then:
 cd .claude/worktrees/release-vX.Y.Z && pnpm install   # or the pre-push hook dies on missing dotenv
 
-# Stage all version-related changes. If Check 6 scaffolded a config migration,
-# also stage apps/server/src/services/core/config-migrations/ and
-# apps/server/src/services/core/__tests__/merged-migration-hashes.ts (and
-# packages/shared/src/config-schema.ts if it was part of the drift).
-git add VERSION CHANGELOG.md docs/changelog.mdx docs/changelog-archive.mdx docs/api/openapi.json changelog/ packages/cli/package.json packages/cloud-api/package.json packages/connector-providers/package.json package.json apps/desktop/package.json blog/ apps/site/public/product/archive/vX.Y.Z/
+git add VERSION CHANGELOG.md docs/changelog.mdx docs/changelog-archive.mdx docs/api/openapi.json changelog/ packages/cli/package.json packages/cloud-api/package.json packages/connector-providers/package.json package.json apps/desktop/package.json
 
 git commit -m "$(cat <<'EOF'
 chore(release): vX.Y.Z
 EOF
 )"
-git push -u origin release/vX.Y.Z
+git push -u origin release-commit/vX.Y.Z
 
 # Verify BEFORE opening: open-pr.sh turns on auto-merge at open, and the
 # version-bump PR has no CI test run (`tests: false`), so nothing else would
 # wait for this proof.
-pnpm heavy pnpm verify    # release row first; must pass at this exact head
-# If the release pins a commit, set the freeze now (see "Pinned commit" below).
+pnpm heavy pnpm check verify    # release row first; must pass at this exact head
 
 printf 'Release vX.Y.Z\n' > "$TMPDIR/release-body.md"
-scripts/open-pr.sh --title "chore(release): vX.Y.Z" --body-file "$TMPDIR/release-body.md" --extra-label skip-changelog
-# open-pr.sh turns on auto-merge at open; nobody arms it (contributing/ci.md, "Merging")
+scripts/open-pr.sh --title "chore(release): vX.Y.Z" --body-file "$TMPDIR/release-body.md" --extra-label skip-changelog \
+  --hold "release vX.Y.Z: the release lead lifts this once RELEASE_HAND_PR names the head and the queue is empty"
 ```
 
-Post the `pnpm verify` result on the PR. No PM waiver.
+Then name the PR and its head (see "Naming the release PR" below).
+
+Post the `pnpm check verify` result on the PR. No PM waiver.
+
+Agent shells inject `safe.bareRepository=explicit` through the `GIT_CONFIG_*`
+variables, and the script suites that build a bare test repo (for example
+`scripts/test-auto-revert.sh`) then fail locally but never in CI. Rerun the same
+command with those variables unset for that one command only, and keep both logs:
+`env -u GIT_CONFIG_COUNT -u GIT_CONFIG_KEY_0 -u GIT_CONFIG_VALUE_0 … pnpm heavy pnpm check verify`
+(unset every `KEY_n`/`VALUE_n` pair `GIT_CONFIG_COUNT` names).
 
 **Do NOT tag yet** — the queue squashes, so the tag must go on the merged SHA.
-Two traps while the PR is in flight: blog images must use **relative** paths
-(`/product/archive/vX.Y.Z/…`) because the archive directory is in this very PR
-and an absolute `https://dorkos.ai/...` URL 404s the Vercel build (GitHub
-release notes are the opposite — they need absolute URLs); and a UI-heavy release
-often breaks its own capture locators — budget one locator fix + re-run into any
-release shipping conversation or marketplace UI.
+A UI-heavy release often breaks its own capture locators — budget one locator fix +
+re-run into any release shipping conversation or marketplace UI.
 
-**Pinned commit: freeze the queue.** When the release must ship one exact,
-already-verified commit (the usual case once a commit's full run is green), nothing else
-may merge between that commit and the release PR, or the squash carries
-unverified code. `publish:cli` refuses a commit that is not on `main` (6.10), so
-tagging a side-branch commit is not a way around it. Instead:
+**Naming the release PR. Main never freezes for a release** (ledger
+`261206-013548`). Other PRs keep merging before, during and after the cut; that is
+safe because what ships is the merged squash P, which the ship gate re-proves at
+tag and publish time (6.9, 6.10), and the publish runs from a clone whose `main` is
+the tag. Never set `MERGE_FREEZE` for a release: it is the incident brake, and it no
+longer lets a release through. Instead:
 
-1. **Before the release PR opens**, a maintainer freezes everything:
-   `gh variable set MERGE_FREEZE --body "- release vX.Y.Z"`. Setting the
-   variable starts no run, so a `release-window` check that is already green
-   stays green: a PR already queued can still land.
-2. **Wait for the queue to drain** (or dequeue what is ahead of it): the
-   release must go into the queue alone (`release-window` rule 2).
-3. Open the release PR, then name it in the freeze so only it may merge:
-   `gh variable set MERGE_FREEZE --body "<n> release vX.Y.Z"`. Leave it set while the
-   release PR is in the queue.
-4. **The queue stays frozen until npm is curl-verified** (6.10:
-   `curl -sf https://registry.npmjs.org/dorkos/X.Y.Z` returns 200). Tagging is
-   not the end of the freeze, and neither is starting the publish.
-5. Only then clear it (`gh variable delete MERGE_FREEZE`) and run
-   `gh workflow run release-window-refresh.yml`, which re-runs the failed
-   `release-window` checks so the held PRs merge on their own. A harness or CI fix
-   that turns a red check green goes first, so the next results mean
-   something.
+1. **Name the PR at its exact head.** Paste both values literally:
+   `gh variable set RELEASE_HAND_PR --body "<n>@<full 40-hex head SHA>"`
+   (`git -C .claude/worktrees/release-vX.Y.Z rev-parse HEAD`). It lets only that PR,
+   at that head, change `VERSION` on main, and only with release files; it freezes
+   nothing. Any push to the PR makes a new head: set the variable again.
+2. Re-run the PR's failed first check: `gh workflow run release-window-refresh.yml`.
+   `release-window` must go green on the PR before you go on.
+3. **Lift the hold when the queue is empty.** The release must go into the queue
+   alone (`release-window` rule 2), and nothing stops other PRs entering first.
+   Check that nothing is queued:
+   `gh api graphql -f query='{repository(owner:"dork-labs",name:"dorkos"){mergeQueue(branch:"main"){entries{totalCount}}}}' --jq .data.repository.mergeQueue.entries.totalCount`
+   prints `0`. Then remove the `hold` label, comment why, and run
+   `gh pr merge --auto <n>`. PRs that queue after it wait behind it and do not
+   affect it. If it is ejected anyway with "a release must go into the queue
+   alone", wait for the queue to empty and run `gh pr merge --auto <n>` again; a
+   `release-window` ejection never counts toward the repeat guard.
+4. **Once it merges, delete the variable:** `gh variable delete RELEASE_HAND_PR`.
+   A value left behind prints a warning on every PR's `release-window` run.
 
-If the publish fails, retry it **from the tag**, never from current `main`, which
-may have moved by then. A plain `git checkout vX.Y.Z` does not work: pnpm
-refuses to publish from a detached checkout (`ERR_PNPM_GIT_UNKNOWN_BRANCH`) and
-stops to ask on any branch not named `main`, and the shared checkout already
-owns the name `main`. Publish from a throwaway clone whose `main` is the tag
-(this is how v0.123.0 shipped):
-
-```bash
-git clone --shared <main-checkout> <scratch-dir> && cd <scratch-dir>
-git remote set-url origin https://github.com/dork-labs/dorkos.git && git fetch origin
-git checkout main && git reset --hard vX.Y.Z && git branch --set-upstream-to=origin/main main
-pnpm install --frozen-lockfile && TMPDIR=$(realpath "$TMPDIR") pnpm run publish:cli
-```
-
-This only works while the tag's commit is on `main`. `publish:cli` asks GitHub
-to prove that, and the queue squashes every merge, so a commit cut off a tag
-(a cherry-picked patch on `vX.Y.Z`) is refused and cannot ship this way. There
-is no safe hotfix path yet (DOR-3100): ship the fix in the next release from
-`main`. Never skip the check to get around it.
+The publish (6.10) always runs from a throwaway clone at the tag, never from the
+main checkout: main keeps moving, and the publish scripts refuse any HEAD that is
+not exactly the tag.
 
 ### 6.9: Tag the merged SHA, then check for stranded fragments
 
-After the queue lands the PR:
+After the queue lands the PR, create the GitHub Release as a draft with placeholder
+notes, **then** tag:
 
 ```bash
 git -C <main-checkout> pull --ff-only
+gh release create vX.Y.Z --draft --title "vX.Y.Z" --notes "Notes to follow."
 pnpm release:tag X.Y.Z <merged-squash-sha>
 ```
+
+The draft must exist before the tag push: the push starts `publish-community.yml`,
+which waits only ten minutes for this Release and then gives up attaching the signed
+Community manifest that `dorkos community deploy` reads (0.147.0 shipped without it
+and needed a re-run). `release:tag` refuses while no Release exists for the tag. A
+draft is private, so its placeholder notes show nowhere; 6.11 writes the real notes
+into it once the notes PR is live. If `release:tag` refuses, keep the draft for the
+retry (don't create a second one); if the release is abandoned, delete it with
+`gh release delete vX.Y.Z`.
+
+On this hand path the gate's P is the **merged squash**, not the base you cut
+from. Main is not frozen, so PRs may have merged between the base you cut from and
+P. When the range is too long for the gate to read every merge, it needs Security's
+signed `RELEASE-OK` for `X.Y.Z` at P. Ask Security for it right after the merge,
+naming the base and P: Security signs once everything between them is either the
+release PR's own files or merges that passed `pr-gates` and Security's per-merge
+check.
+
+**If main moved fast, P's full run may never have run.** The `browser-test` and
+`test` push runs on main share one concurrency group per workflow that does not
+cancel a running run, but a newer push replaces a _pending_ one. When PRs merged
+right after P, the gate refuses with no green full run on P. Find P's run
+(`gh run list -R dork-labs/dorkos --workflow browser-test.yml --commit <P>`, and the
+same for `test.yml`); if it shows `cancelled`, re-run it with
+`gh run rerun <run-id>`. A re-run stays a `push` run on P, which is what the gate
+counts. Never dispatch it with `gh workflow run`: a dispatch run does not count.
+The re-run joins the same group, so a merge that lands while it is still pending
+replaces it again: re-run when nothing is in the merge queue (the query in
+"Naming the release PR"), and watch it until it shows `completed` and `success`
+(`gh run watch <run-id>`) before you tag.
 
 `release:tag` tags only a commit the ship gate passes. The gate is
 `scripts/release-gate.sh`, the same one the daily release and Release Publish use, and it
@@ -631,11 +666,31 @@ section via a small follow-up PR (this happened on v0.62.0, fixed in #1118).
 
 ### 6.10: Publish to npm (after the merge, never before)
 
+Main keeps merging after P, so publish from a throwaway clone whose `main` is the
+tag (this is how v0.123.0 shipped). A plain `git checkout vX.Y.Z` does not work:
+pnpm refuses a detached checkout (`ERR_PNPM_GIT_UNKNOWN_BRANCH`) and stops to ask
+on any branch not named `main`, and the shared checkout already owns the name
+`main`. The clone's `main` must have **no upstream**: pnpm's publish check counts
+commits on the upstream that HEAD lacks, and once main has moved past P that
+fails with `ERR_PNPM_GIT_NOT_LATEST` after the whole build. With no upstream it
+has nothing to compare with and passes.
+
 ```bash
-pnpm run publish:cli
+git clone --shared <main-checkout> <scratch-dir> && cd <scratch-dir>
+git remote set-url origin https://github.com/dork-labs/dorkos.git && git fetch origin --tags
+git checkout main && git reset --hard vX.Y.Z && git branch --unset-upstream main
+pnpm install --frozen-lockfile
+TMPDIR=$(realpath "$TMPDIR") pnpm run publish:cli
 pnpm run publish:cloud-api
 pnpm run publish:connector-providers
 ```
+
+This only works while the tag's commit is on `main`. `publish:cli` asks GitHub
+to prove that, and the queue squashes every merge, so a commit cut off a tag
+(a cherry-picked patch on `vX.Y.Z`) is refused and cannot ship this way. There
+is no safe hotfix path yet (DOR-3100): ship the fix in the next release from
+`main`. Never skip the check to get around it. If a publish fails, retry it in the
+same clone.
 
 All three run the same ship gate as `release:tag` against the tag's exact commit
 before anything is built or published, and refuse without a PASS. The two package
@@ -673,6 +728,32 @@ to finish, not a follow-up to file — retry it with the same auth guidance belo
 and exit 0 mean accepted, not live. `publish-docker.yml` (started in Phase 6.11b) waits
 up to 30 minutes for it (DOR-1606); if it still times out, re-run the failed job once
 `npm view dorkos version` answers with the new version.
+
+**Check that what shipped is P.** Main kept merging, so prove the tag is still the
+commit the gate passed, and that the publish came from it:
+
+```bash
+git -C <main-checkout> fetch origin --tags
+git -C <main-checkout> rev-parse vX.Y.Z^{commit}   # must print P, the SHA you tagged in 6.9
+git -C <main-checkout> diff --stat <P> vX.Y.Z      # must print nothing
+```
+
+Any output from the `diff`, or a different SHA, means the tag moved: stop, and tell
+Security and the PM before anything else.
+
+#### 6.10b: Land the notes PR
+
+Right after npm answers, open one PR with the blog post (6.7) and the media archive
+(6.6), off current `main`, through `scripts/open-pr.sh` like any PR. It is the only
+place they ship, so the post goes live only once the version is installable. Blog
+images use **relative** paths (`/product/archive/vX.Y.Z/…`), because the archive
+directory is in this same PR and an absolute `https://dorkos.ai/...` URL 404s the
+Vercel build (GitHub release notes are the opposite — they need absolute URLs).
+Those absolute URLs resolve only once this PR has merged **and** the site has
+deployed, so wait for both before 6.11b starts the Desktop Release workflow, which
+publishes the draft release with its images. The blog post is then live but not yet
+announced: 6.12 still gates every announcement (room post, social, the feedback
+sweep). Before this change the post went live with the release PR, before npm.
 
 #### Authentication: use a granular access token, not `npm login`
 
@@ -723,7 +804,7 @@ this command is DOR-5612.
 
 ### 6.11: GitHub Release notes
 
-**Create the GitHub Release now, as a draft — this is required, not optional, under the unified release model.** The release is the canonical release artifact and the target the "Desktop Release" workflow attaches the macOS + Windows builds to. It is created as a **draft** on purpose: electron-updater ignores draft releases, so installed apps keep reporting "up to date" until every installer + `latest*.yml` is attached and the workflow publishes the draft — closing the window where a "Check for updates" would 404 on a not-yet-uploaded metadata file. That workflow is otherwise **attach-only**: you start it in 6.11b, once this release exists, and it will not create the release itself — it polls for this release and **fails** if it never appears. Skipping this step therefore fails the desktop build and leaves `dorkos.ai/download/mac` with nothing to serve. Do it immediately after the push, before stepping away.
+**Write the notes into the draft GitHub Release that 6.9 created — this is required, not optional, under the unified release model.** The release is the canonical release artifact and the target the "Desktop Release" workflow attaches the macOS + Windows builds to. It is created as a **draft** on purpose: electron-updater ignores draft releases, so installed apps keep reporting "up to date" until every installer + `latest*.yml` is attached and the workflow publishes the draft — closing the window where a "Check for updates" would 404 on a not-yet-uploaded metadata file. That workflow is otherwise **attach-only**: you start it in 6.11b, once this release exists, and it will not create the release itself — it polls for this release and **fails** if it never appears. Skipping the draft therefore fails the desktop build and leaves `dorkos.ai/download/mac` with nothing to serve.
 
 Generate **narrative release notes**, using the `writing-changelogs` skill for structure and the `writing-for-humans` skill for readability:
 
@@ -732,16 +813,16 @@ Generate **narrative release notes**, using the `writing-changelogs` skill for s
 - **All Changes** is copied **verbatim** from the just-created `## [X.Y.Z]` section of `CHANGELOG.md` — do NOT rewrite, regenerate, or summarize; those entries were already reviewed.
 - End with install/update instructions (`npm update -g dorkos`) and the compare link: `https://github.com/dork-labs/dorkos/compare/v[prev]...v[new]`.
 
-Write the notes to a file outside the repo, then check that exact file and publish it. **Never create the release if the check fails.** GitHub turns a bare `@word` into a real ping to a stranger (v0.129.0 pinged three), and a draft sends its pings when it is published. Put each named handle in backticks and run the check again.
+Write the notes to a file outside the repo, then check that exact file and put it on the draft. **Never write the notes if the check fails.** GitHub turns a bare `@word` into a real ping to a stranger (v0.129.0 pinged three), and a draft sends its pings when it is published. Put each named handle in backticks and run the check again.
 
 ```bash
 python3 .claude/scripts/release_mentions.py /tmp/dorkos-notes-vX.Y.Z.md
-gh release create vX.Y.Z --draft --title "vX.Y.Z" --notes-file /tmp/dorkos-notes-vX.Y.Z.md
+gh release edit vX.Y.Z --notes-file /tmp/dorkos-notes-vX.Y.Z.md
 ```
 
-If `gh` is unavailable: `brew install gh && gh auth login`, or create the release manually (as a draft) at `https://github.com/dork-labs/dorkos/releases/new?tag=vX.Y.Z`.
+If `gh` is unavailable: `brew install gh && gh auth login`, or edit the draft by hand on the repository's Releases page.
 
-**The GitHub Release is created here, first, as a draft with the notes above.** The desktop assets (macOS `.dmg` + `.zip` + `.blockmap` + `latest-mac.yml`, Windows `.exe` + `latest.yml` + `.blockmap`) attach **later, asynchronously**: the "Desktop Release" workflow you start on main in 6.11b builds (and, on macOS, signs + notarizes) each platform, uploads the files onto this release, and then — in its `publish` job — flips the draft to **published**. The first-ever notarization from a fresh signing identity can take ~30–65 min; later ones are minutes. Until the workflow publishes it, the release stays a draft — invisible to the auto-updater and the public, which is what prevents the "Check for updates" 404 during the build. Publishing is gated on macOS only: the `publish` job runs only once the macOS build and its install-verification pass, and the Windows alpha (`continue-on-error`) can never block it. If the macOS build or verification fails, the release stays a draft by design (electron-updater ignores drafts, so users keep the previous version) — fix the cause and re-run the failed job, or, once you've confirmed the assets are good, publish by hand: `gh release edit vX.Y.Z --draft=false --latest`.
+**The GitHub Release exists from 6.9 as a draft and now carries the notes above.** The desktop assets (macOS `.dmg` + `.zip` + `.blockmap` + `latest-mac.yml`, Windows `.exe` + `latest.yml` + `.blockmap`) attach **later, asynchronously**: the "Desktop Release" workflow you start on main in 6.11b builds (and, on macOS, signs + notarizes) each platform, uploads the files onto this release, and then — in its `publish` job — flips the draft to **published**. The first-ever notarization from a fresh signing identity can take ~30–65 min; later ones are minutes. Until the workflow publishes it, the release stays a draft — invisible to the auto-updater and the public, which is what prevents the "Check for updates" 404 during the build. Publishing is gated on macOS only: the `publish` job runs only once the macOS build and its install-verification pass, and the Windows alpha (`continue-on-error`) can never block it. If the macOS build or verification fails, the release stays a draft by design (electron-updater ignores drafts, so users keep the previous version) — fix the cause and re-run the failed job, or, once you've confirmed the assets are good, publish by hand: `gh release edit vX.Y.Z --draft=false --latest`.
 
 ### 6.11b: Start the publishing workflows on main
 
@@ -751,7 +832,7 @@ Since DOR-4030 only the Community image publishes on the tag push. Each of these
 2. `gh workflow run publish-docker.yml --ref main -f tag=vX.Y.Z`. One run builds and pushes both GHCR images (`ghcr.io/dork-labs/dorkos` and the hub image), waiting for npm first, then copies the runtime image it just pushed to Docker Hub by its digest. The Docker Hub step is skipped while the `DOCKERHUB_MIRROR` variable is off.
 3. Once step 1 has published the release with its .dmg: `gh workflow run update-homebrew.yml --ref main -f tag=vX.Y.Z` bumps the Homebrew formula and the desktop cask in one run.
 
-The Community image is not on this list: the tag push already started `publish-community.yml`, which builds, pushes and attests it, and attaches its signed manifest to the release (it waits up to ten minutes for the release from 6.11 to exist). It holds no release secret, and its attestations name the tag, which is what `dorkos community deploy` trusts. Moving it to a dispatch on main changes that trusted identity, so it is its own later PR. Its GHCR package, like the two Docker images', is not yet locked to its workflow (DOR-4795).
+The Community image is not on this list: the tag push already started `publish-community.yml`, which builds, pushes and attests it, and attaches its signed manifest to the release (it waits up to ten minutes for the draft release, which 6.9 creates before the tag push). It holds no release secret, and its attestations name the tag, which is what `dorkos community deploy` trusts. Moving it to a dispatch on main changes that trusted identity, so it is its own later PR. Its GHCR package, like the two Docker images', is not yet locked to its workflow (DOR-4795).
 
 **When a brief defers these steps** (as v0.143.0's did: "extras skipped"), the npm release still goes out, and the GitHub Release is published without them so the notes are public, but **not as Latest**: `gh release edit vX.Y.Z --draft=false --latest=false`. Latest must stay on a release with desktop installers, or every installed app's update check finds nothing to install. Deferred is not done: from 180 minutes after the npm publish, `release-watch.yml` lists each place still on the old version in one issue, "Release watch: vX.Y.Z still owes surfaces", until they catch up or a newer release is watched. To catch up later, run the three steps above with the same tag (the tag must still pass `tag-is-on-main.sh`; a tag on main always does). Step 1 marks the release Latest when it is the newest. Say in the report which steps were deferred and link the issue.
 
@@ -774,7 +855,7 @@ Each must print `302` and a URL under `/releases/download/vX.Y.Z/` for the versi
 
 Summarize: version, tag, commit SHA, npm package link (`https://www.npmjs.com/package/dorkos`), GitHub tag/compare links, harness-maintenance outcomes (ADRs progressed, docs reconciled, deferred items), any Check 6 migration notes, and the media outcome from Phase 6.6 (whether a re-capture was required, which shots were archived under `archive/vX.Y.Z/`, any shipped feature noted as missing a shot, and the features.ts catalog decision). Mention that the Docker image publishes to `ghcr.io/dork-labs/dorkos:{version}` from the Phase 6.11b step 2 run, not on the tag push (monitor: `https://github.com/dork-labs/dorkos/actions/workflows/publish-docker.yml`).
 
-If npm publish failed after the tag was pushed: retry `pnpm run publish:cli` from the tag, using the throwaway clone in 6.8, never from current `main`; check auth with `npm whoami` (see the token section above). If the queue was frozen for a pinned commit (6.8), it stays frozen until the retry is curl-verified.
+If npm publish failed after the tag was pushed: retry `pnpm run publish:cli` in the throwaway clone from 6.10, never from current `main`; check auth with `npm whoami` (see the token section above). Main keeps merging meanwhile; the retry still publishes the tag's commit.
 
 ### Phase 7.1: Tell the reporters (feedback sweep)
 

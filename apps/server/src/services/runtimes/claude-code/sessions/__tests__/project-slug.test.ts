@@ -40,20 +40,21 @@ describe('slugForCanonicalPath', () => {
   });
 
   it('truncates past 200 and appends the base36 hash of the ORIGINAL path', () => {
-    // Byte-identical fixture, recovered by brute-forcing the three characters
-    // truncation ate: this exact path is the one the CLI named
-    // `…-6a3df6eb6-4meh5z` on disk (a real directory under
-    // ~/Library/Caches/claude-cli-nodejs, which the CLI names with this same
-    // function). It pins WHICH string is hashed, not merely that a hash is
-    // appended — hashing the REPLACED string gives `igdoys` and the TRUNCATED
-    // replaced string gives `c2cipb`, both of which would point nowhere.
+    // The hash was matched byte for byte against a real directory the CLI
+    // named under ~/Library/Caches/claude-cli-nodejs (it names them with this
+    // same function). This path is a made-up stand-in of the same shape, and
+    // its expected slug was worked out by a separate implementation of the
+    // hash, not by this code. It pins WHICH string is hashed, not merely that
+    // a hash is appended — hashing the REPLACED string gives `vphygf` and the
+    // TRUNCATED replaced string gives `f0l8ml`, both of which would point
+    // nowhere.
     const original =
-      '/private/tmp/claude-501/-Users-doriancollier-Keep-dork-os-dorkos/8f471865-b48d-40bd-ae62-4c177a6ff269/scratchpad/rv669/apps/e2e/.temp/fixtures/run-3e0bd670/room-agent-9f272b2e-4a04-4ea4-9e21-6a3df6eb6f5b';
+      '/private/tmp/claude-501/-Users-kai-example-Keep-dork-os-dorkos/8f471865-b48d-40bd-ae62-4c177a6ff269/scratchpad/rv669/apps/e2e/.temp/fixtures/run-3e0bd670/room-agent-9f272b2e-4a04-4ea4-9e21-6a3df6eb6f5b';
 
     const slug = slugForCanonicalPath(original);
-    expect(slug).toHaveLength(207);
+    expect(slug).toHaveLength(206);
     expect(slug).toBe(
-      '-private-tmp-claude-501--Users-doriancollier-Keep-dork-os-dorkos-8f471865-b48d-40bd-ae62-4c177a6ff269-scratchpad-rv669-apps-e2e--temp-fixtures-run-3e0bd670-room-agent-9f272b2e-4a04-4ea4-9e21-6a3df6eb6-4meh5z'
+      '-private-tmp-claude-501--Users-kai-example-Keep-dork-os-dorkos-8f471865-b48d-40bd-ae62-4c177a6ff269-scratchpad-rv669-apps-e2e--temp-fixtures-run-3e0bd670-room-agent-9f272b2e-4a04-4ea4-9e21-6a3df6eb6f5-z22cy'
     );
   });
 

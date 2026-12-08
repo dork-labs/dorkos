@@ -83,7 +83,7 @@ export const WorkQueueHoldSchema = z
     'load',
     'accounts',
     'signed-out',
-    'chat-cap',
+    'chat-waiting',
     'permission',
     'agent-paused',
     'agent-missing',

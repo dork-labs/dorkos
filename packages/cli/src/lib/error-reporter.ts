@@ -92,10 +92,23 @@ function readInstanceId(dorkHome: string): string {
 }
 
 /**
+ * Whether the operator's `DORKOS_TELEMETRY_SINK` lets a CLI crash report go to
+ * dorkos.ai: only when it is unset or `dorkos`. The CLI has no other
+ * destination, so `posthog`, `none` and any unknown value fail closed and the
+ * report is not sent anywhere (DOR-5000).
+ *
+ * @param raw - `DORKOS_TELEMETRY_SINK` as set.
+ */
+export function cliSinkAllowsDorkos(raw: string | undefined): boolean {
+  const sink = raw?.trim().toLowerCase();
+  return !sink || sink === 'dorkos';
+}
+
+/**
  * Build a CLI error reporter, or return `null` when reporting is off.
  *
- * Returns `null` (and sends nothing) unless the user opted in via config AND no
- * env kill switch is set.
+ * Returns `null` (and sends nothing) unless the user opted in via config, no
+ * env kill switch is set, and `DORKOS_TELEMETRY_SINK` is unset or `dorkos`.
  *
  * @param options - The dorkHome (for config + install id) and CLI version.
  */
@@ -108,6 +121,8 @@ export function initCliErrorReporting(
   // CLI's imperative env convention (see cli.ts).
   // eslint-disable-next-line no-restricted-syntax -- call-time env resolution (CLI convention)
   if (isTelemetryDisabledByEnv(process.env)) return null;
+  // eslint-disable-next-line no-restricted-syntax -- call-time env resolution (CLI convention)
+  if (!cliSinkAllowsDorkos(process.env.DORKOS_TELEMETRY_SINK)) return null;
 
   const release = `dorkos@${options.version}`;
   // eslint-disable-next-line no-restricted-syntax -- call-time env resolution (CLI convention)

@@ -35,6 +35,7 @@ export const conformancePersonDoorDeps: Pick<
   | 'readStateDoorDeps'
   | 'continueOptionsDeps'
   | 'canvasDocReadDeps'
+  | 'telemetryDestinationDeps'
 > = {
   // `/api/programs`: behind the person bar, so a call with no mount pass is refused
   // before any of these run (DOR-5313).
@@ -114,6 +115,9 @@ export const conformancePersonDoorDeps: Pick<
   canvasDocReadDeps: { channel: () => undefined },
   // `GET /api/agents/current` and the persona move: no agent lives in any folder.
   agentHomeDeps: { agentAt: async () => null },
+  // `/api/telemetry-destinations`: behind the person bar, so a call with no mount pass is
+  // refused before any of these run (DOR-5000).
+  telemetryDestinationDeps: {} as NonNullable<CapabilityDeps['telemetryDestinationDeps']>,
   // `/api/mcp-servers`: person-only, so the anonymous probe is refused before any of these run.
   globalMcpPersonDeps: {
     store: {} as NonNullable<CapabilityDeps['globalMcpPersonDeps']>['store'],

@@ -1,6 +1,6 @@
 ^\.claude/hooks/
 ^\.claude/settings\.json$
-^apps/server/src/services/core/(auth|person-gate|turn-power|capabilities|session-relay|approvals|permissions|operator|config|lan-access|remote|hub|hub-relay|cloud|safe-defaults|secret-file-scan|sign-in-landing|server-role|session-relay-doors|runtime-doors)/
+^apps/server/src/services/core/(auth|person-gate|turn-power|capabilities|agent-defaults|session-relay|approvals|permissions|operator|config|lan-access|remote|hub|hub-relay|cloud|safe-defaults|secret-file-scan|sign-in-landing|server-role|session-relay-doors|runtime-doors)/
 ^apps/server/src/services/core/mcp-tool-gate\.ts$
 ^apps/server/src/services/core/(protected-paths|untrusted-text)/
 ^apps/server/src/services/core/runtime-seam/(session-location-store|person-draft-settings)\.ts$

@@ -10,6 +10,8 @@ amends: [261015-042933]
 
 # 261124-194115. If you have a computer of your own, it is the home of your private space; your DorkOS in the cloud is home only when you have none
 
+> **Current rules:** ADR [261207-140705](261207-140705-where-things-live-and-run.md) holds the rules that stand today for where things live and run, and lists the sentences here that are retired.
+
 ## Status
 
 Accepted (operator decision, 2026-11-24: asked which holds a person's private space when they have both a Mac and a DorkOS in the cloud, he answered "The mac should be your home", which was option A as put to him: the Mac is home if you have one, and the cloud is home only for people who use DorkOS on the web alone). The rules below about copies, moving the home and a home that is off are the architect's reading of that answer.
@@ -56,7 +58,7 @@ We will have one home for a private space, and it is the person's own computer w
 - A private space on a Mac is only as available as the Mac. When the Mac sleeps, its agents and schedules stop, and the web shows the space as away. (An agent that lives in the cloud keeps working: ADR `261125-113808`.)
 - **Settled since by ADR `261125-113808`:** what a cloud agent computer does for a person whose home is a Mac. Its agent's rules and tools would be on the home, so while the Mac is off it could not call a DorkOS tool or fire a schedule. The choice was between its work waiting for the Mac and such agents getting a home in the cloud. They get a home in the cloud.
 - A person who starts on the web and later installs DorkOS on a Mac has to be offered a move of their home, and that move has to be safe to run once and never half done.
-- Some of the work already planned assumed the cloud holds the private space for everyone: decision P4 and steps B7 and B10 of `specs/everything-is-a-space/02-specification.md`, and roadmap item 13. Each has to be re-read against this record before it is built.
+- Some of the work already planned assumed the cloud holds the private space for everyone: decision P4 and steps B7 and B10 of `specs/archive/everything-is-a-space/02-specification.md`, and roadmap item 13. Each has to be re-read against this record before it is built.
 - **Also open** for a person whose home is a Mac: where the list of their computers and their one inbox live; what the web shows, and what search across spaces can reach, while the Mac is off; and how a cloud way in that sleeps when idle wakes for them. For these people the private space stays on the Mac's store: the planned move onto the space store was dropped by the 2026-12-02 amendment of ADR `261122-173853`.
 - Where ADR `261124-150516` and the target guide say "a cloud home", read: the home of a person with no computer, or the way in of a person who has one.
 

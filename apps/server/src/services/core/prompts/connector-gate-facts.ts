@@ -1,11 +1,13 @@
 /**
  * What the connector preflight hands the permission gate about one connected-app call: whether
  * it reaches people outside the team (DOR-3683), and the class, connection and person's
- * writes-back switch a same-source write is decided on (DOR-4794, `should-ask.ts`).
+ * writes-back switch a same-source write is decided on (DOR-4794, `should-ask.ts`), and what an
+ * agent's allowance is decided on (DOR-5645, `agent-allowance.ts`).
  *
  * @module services/core/prompts/connector-gate-facts
  */
 import type { CapabilityPreflightResult } from '../capabilities/registry.js';
+import type { AgentAllowanceGateFacts, AgentAllowanceWrite } from './agent-allowance.js';
 
 /** What the connector preflight read about one call, for the same-source prompt kind. */
 export interface SameSourceWrite {
@@ -25,6 +27,8 @@ declare module '../capabilities/registry.js' {
   interface CapabilityPreflightResult {
     /** The class and the person's writes-back switch, read by the preflight (DOR-4794). */
     readonly sameSource?: Omit<SameSourceWrite, 'connectionId'>;
+    /** What an agent's allowance is decided on, read by the preflight (DOR-5645). */
+    readonly allowance?: AgentAllowanceWrite;
   }
 }
 
@@ -37,12 +41,15 @@ export interface ConnectorGateFacts {
   outward?: boolean;
   /** The class, connection and writes-back switch of a connected-app call (DOR-4794). */
   sameSource?: SameSourceWrite;
+  /** What an agent's allowance is decided on, with the binding's agent, chat and digest. */
+  allowance?: AgentAllowanceGateFacts;
 }
 
 /**
- * The gate facts a connector preflight carries, for `resolveCallPermission`. The connection is
- * read from the preflight's authority binding, which the registry has already checked was minted
- * by the authorization service, so no field a preflight sets can name a different account.
+ * The gate facts a connector preflight carries, for `resolveCallPermission`. The connection, agent
+ * and chat are read from the preflight's authority binding, which the registry has already checked
+ * was minted by the authorization service, so no field a preflight sets can name a different
+ * account or agent.
  *
  * @param preflight - The registry's live preflight result, when the capability has one.
  */
@@ -50,7 +57,8 @@ export function connectorGateFacts(
   preflight: CapabilityPreflightResult | undefined
 ): ConnectorGateFacts {
   if (!preflight) return {};
-  const { sameSource } = preflight;
+  const { sameSource, allowance } = preflight;
+  const scope = preflight.authorityBinding.approvalScope;
   return {
     ...(preflight.outward === false ? { outward: false } : {}),
     ...(sameSource
@@ -60,6 +68,17 @@ export function connectorGateFacts(
             toolkit: sameSource.toolkit,
             classification: sameSource.classification,
             writesBackUnasked: sameSource.writesBackUnasked,
+          },
+        }
+      : {}),
+    ...(allowance
+      ? {
+          allowance: {
+            ...allowance,
+            connectionId: scope.connectionId,
+            agentId: scope.agentId,
+            sessionId: scope.sessionId,
+            digest: scope.digest,
           },
         }
       : {}),

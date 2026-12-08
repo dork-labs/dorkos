@@ -56,7 +56,7 @@ import {
 import type { MemberCaller, MemberDirectory } from '../member-checks/member-directory.js';
 import { viewOfCatalog, type MemberListFilter } from './context/member-list-filter.js';
 import { preGateRefusal } from './pre-gate-refusals.js';
-import { resolveApprovalSubject } from '../approvals/approval-subject.js';
+import { assertSubjectDeclared, subjectOfCall } from '../approvals/approval-subject.js';
 import { escalateCall } from './declarations/escalation.js';
 import { gateViewOf } from './declarations/gate-action.js';
 import { isServerPrincipal } from '../../connectors/principal/server-principal.js';
@@ -369,6 +369,7 @@ export function composeRegistry(
       // A cancel window or network reach lets a call skip a protection; only the
       // reviewed ids may declare one (`declarations/narrow-declarations.ts`).
       assertNarrowDeclarations(capability);
+      assertSubjectDeclared(capability);
       if (!id.startsWith(`${domain.name}.`)) {
         throw new Error(
           `Capability registry: id "${id}" must be prefixed with its domain name "${domain.name}." (declared in domain "${domain.name}").`
@@ -689,7 +690,8 @@ export function composeRegistry(
         // Named here rather than in the gate, which is synchronous (DOR-1929):
         // an action that can raise a card and declares its subject gets a card
         // that says WHICH thing it is about.
-        const subject = await resolveApprovalSubject(capability.approvalSubject, parsed);
+        // An action that names its own subject is bound to it too (DOR-5626).
+        const { subject, binding: subjectBinding } = await subjectOfCall(capability, deps, parsed);
         // A call that ended across the awaits above spends no token and runs nothing (C10-5d).
         supplied.signal?.throwIfAborted();
         const { decision, remember } = packageReviews.gate({
@@ -701,6 +703,7 @@ export function composeRegistry(
           input: parsed,
           permission,
           ...(subject ? { subject } : {}),
+          ...(subjectBinding !== undefined ? { subjectBinding } : {}),
           ...(change !== undefined ? { change } : {}),
           ...(supplied.identity ? { identity: supplied.identity } : {}),
           ...(supplied.approvalToken ? { approvalToken: supplied.approvalToken } : {}),

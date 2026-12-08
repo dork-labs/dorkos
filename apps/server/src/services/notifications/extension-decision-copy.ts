@@ -1,8 +1,8 @@
 /**
  * What an `extension.decision` notification says: the phone push that names
  * only who and how many projects, and the history row's "what was chosen · who";
- * and where an `extension.approval` row files itself. Split from the registry,
- * whose entries for the two kinds call these.
+ * and where an `extension.approval` row files itself and what its title says.
+ * Split from the registry, whose entries for the two kinds call these.
  *
  * @module services/notifications/extension-decision-copy
  */
@@ -99,4 +99,21 @@ export function subjectIdForCopy(
       version: p.version,
     }),
   };
+}
+
+/**
+ * An `extension.approval` row's title. An update says so (DOR-4984), so it
+ * never reads like a first install: "Allow the Flow update?", then "You allowed
+ * the Flow update"; a first ask is "Turn on Flow?", then "You turned on Flow".
+ *
+ * @param p - That kind's payload.
+ */
+export function extensionApprovalTitle(p: NotificationPayload<'extension.approval'>): string {
+  if (p.answer === 'dismissed') return `${p.name} is off for now`;
+  if (p.updatedFrom) {
+    return p.answer === 'approved'
+      ? `You allowed the ${p.name} update`
+      : `Allow the ${p.name} update?`;
+  }
+  return p.answer === 'approved' ? `You turned on ${p.name}` : `Turn on ${p.name}?`;
 }

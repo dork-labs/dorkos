@@ -841,3 +841,13 @@ runner and reads the guardian's cleanup record. The test keeps its private
 diagnostics on failure and removes its fixture directory after a verified
 clean exit. This covers the macOS runner-exit case. The broader platform and
 caller matrix is tracked in the OpenCode custody spec.
+
+## 11. Registered Relay delivery (DOR-2724)
+
+The managed OpenCode 1.19.3 sidecar ran one turn for the agent named by the Relay message. The
+test uses the built-in Relay adapter, a disposable SQLite store, and a scripted model on loopback.
+It checks that the default runtime receives zero sends and the sender receives one final reply.
+This case passed on Darwin arm64 and in the hosted Linux binary suite for exact source
+`de0c16d7f2779456a5d55dd4bc48ef537c97dd96`.
+[Native Relay test](__tests__/relay-delivery.binary.test.ts) ·
+[Hosted Linux result](https://github.com/dork-labs/dorkos/actions/runs/47456767921/job/145472281681)

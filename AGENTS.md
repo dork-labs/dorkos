@@ -86,7 +86,7 @@ The map is `contributing/architecture.md` and `contributing/system-architecture.
 
 ## Where the system is going
 
-Decided, and not built unless `meta/ROADMAP.md` lists it as built. Target shape: `contributing/architecture-target.md`, which also defines the words used here (space side, computer side, turn port, run record, outbox, wake, playbook). Order: `meta/ROADMAP.md`.
+Decided, and not built unless `meta/ROADMAP.md` lists it as built. Target shape: `contributing/architecture-target.md`, which also defines the words used here (space side, computer side, turn port, run record, outbox, wake, playbook). Order: `meta/ROADMAP.md`. The current rules for where things live and run are in one record: ADR `261207-140705`.
 
 - **Two sides, one contract** (ADR `261124-150516`). One program, one release. The space side holds space data; the computer side runs turns. One contract joins them: start, stream and stop a turn, answer an ask, call a DorkOS tool, sync an agent, report status. A Mac runs both; an agent computer runs only the computer side.
 - **Turns survive restarts** (ADR `261124-150517`): a run record, follow-up work saved with the turn, capped recovery.
@@ -99,7 +99,7 @@ Rules today:
 1. A feature goes in the server core only if the core acts on it, only the core can see it, or a mini app can't do it right. Otherwise: a mini app (`contributing/extension-authoring.md`), or a schedule with a skill (ADR `261124-150519`). A pull request watcher is the example: none of the three hold, so it is a mini app that calls the core's one wake. A PR that adds a folder under `apps/server/src/services/` answers the three questions in its body; review checks it (`REVIEW.md`, "Path-specific focus").
 2. No new service or process unless its lifetime or trust level differs.
 3. Never plan, rank or write work by a date or a launch (ADR `261124-150515`).
-4. Architecture work leaves the space server's code alone (`services/spaces`, `apps/space`, the community wire, `spaces/migrate.ts`) until the Community Space has opened and its opening checks are green. Fixes the opening needs are fine.
+4. Architecture work leaves the space server's code alone (`services/spaces`, `apps/space`, the community wire, `spaces/migrate.ts`) until the Community Space has opened and its opening checks are green. Fixes the opening needs are fine, and so are tests that prove one space cannot reach another's data: they add safety and change no behavior.
 
 ## The `/flow` Workflow
 
@@ -157,7 +157,7 @@ The full guide is [contributing/ci.md](contributing/ci.md). What you must know:
 - **A throwaway test server gets a throwaway home:** a temp `DORK_HOME`, `DORKOS_TEST_RUNTIME=true`, and `HOME` and `CLAUDE_CONFIG_DIR` pointed inside the temp folder. Keep that folder outside the repo. The temp `HOME` is only for a server or a `claude` binary you start directly.
 - **Never run `pnpm`, `npx`, `yarn` or `corepack` with `HOME`, `XDG_*` or `PNPM_HOME` overridden**, not even through `pnpm heavy`. Under a fake home the package manager cannot find its pinned version and installs itself there; when that home is inside the repo it does so again without end, which took the Mac down twice on 2026-11-25. Inside a test, set a fake home with `vi.stubEnv`.
 - **Test data uses made-up names only**, not a real person, account or email.
-- **A release goes first.** The `release-window` check holds other merges until the new version is on npm; you add no `hold`. Heavy runs the release doesn't name wait too.
+- **A release never holds main.** Other PRs keep merging while a release is cut and published; the ship gate re-proves the tagged commit. `MERGE_FREEZE` is for incidents only. Heavy local runs the release doesn't name still wait for it.
 
 ## Signing outward writes
 

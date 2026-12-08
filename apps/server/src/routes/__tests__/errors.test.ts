@@ -27,6 +27,7 @@ import {
   registerServerErrorReporting,
   type RegisterServerErrorReportingOptions,
 } from '../../services/telemetry/reporters/error-reporter.js';
+import { createTelemetryDispatch } from '../../services/telemetry/sink/telemetry-dispatch.js';
 
 const fixtureTarget = swappableServer();
 
@@ -53,9 +54,12 @@ function register(fetchImpl: typeof fetch, consent: boolean): void {
     environment: 'production',
     cwd: '/srv/dorkos',
     dorkHome: fs.mkdtempSync(path.join(os.tmpdir(), 'route-err-')),
-    debug: false,
-    endpoint: 'https://ingest.test/api/telemetry/events',
-    fetchImpl,
+    // The real dispatcher, with only `fetch` faked.
+    deliver: createTelemetryDispatch({
+      readEnv: () => ({}),
+      readConsent: () => true,
+      fetchImpl,
+    }),
   };
   registerServerErrorReporting(opts);
 }

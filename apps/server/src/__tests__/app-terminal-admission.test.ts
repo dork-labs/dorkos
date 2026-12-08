@@ -303,8 +303,9 @@ describe('main HTTP admission through the real app', () => {
     expect(mounts).toContain('/api/local-browser');
     // 73 -> 74: a hub's routes for its owner's linked computers (DOR-2944).
     expect(mounts).toContain('/api/hub/computers');
-    // 74 -> 75: a computer redeeming its owner's link code on a hub (DOR-2946).
-    expect(mounts).toContain('/api/hub/link');
+    // 74 -> 75: a computer redeeming its owner's link code on a hub (DOR-2946), and
+    // re-keying after the hub signed everyone out, mounted together at `/api/hub`.
+    expect(mounts).toContain('/api/hub');
     // 75 -> 76: a computer's own switch for chatting from the web (DOR-2946).
     expect(mounts).toContain('/api/session-relay');
     // 76 -> 77: the sign-in landing page's record and Try again (DOR-2985).
@@ -349,9 +350,10 @@ describe('main HTTP admission through the real app', () => {
     // asked for by hand. 77 -> 74: the runtime menus moved there too (DOR-4978), so
     // `/api/models`, `/api/commands`, `/api/subagents` and `/api/capabilities` are asked
     // for by hand. 74 -> 73: the push reads moved there too (DOR-4978), so `/api/push`
-    // is asked for by hand. The prepared chat body guard adds one mount.
+    // is asked for by hand. The prepared chat body guard adds one mount. 74 -> 75: the
+    // first-run sharing card's report, `/api/sharing-card` (DOR-4999).
     expect(mounts).toContain('/api/runtime-control/starts/admission-fixture');
-    expect(mounts).toHaveLength(74);
+    expect(mounts).toHaveLength(75);
     const byHand = [
       '/',
       '/x/fixture',

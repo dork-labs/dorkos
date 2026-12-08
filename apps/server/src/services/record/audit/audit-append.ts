@@ -11,6 +11,7 @@ import { ulid } from 'ulidx';
 import { auditEvents, desc, type DbTransaction } from '@dorkos/db';
 import type {
   AuditActor,
+  AuditApprover,
   AuditChange,
   AuditEvent,
   AuditLinks,
@@ -66,6 +67,8 @@ export interface AuditInput {
    * Any other value is refused: the row is not written.
    */
   member?: 'outside';
+  /** Who said yes on the card this action waited for (DOR-5626); absent when none was answered. */
+  approver?: AuditApprover;
 }
 
 /** The only value the member mark may hold (closed, spec `member-checks` §7.2). */
@@ -81,8 +84,8 @@ function json(value: unknown): string | null {
 
 /**
  * The object a row's hash is computed over: every stored column except `hash`,
- * keyed by its SQL column name, `actor_program_id` and `member` only when set (so a
- * row written before either column existed keeps its hash). Spelled out rather
+ * keyed by its SQL column name, `actor_program_id`, `member` and `approver` only when
+ * set (so a row written before any of them existed keeps its hash). Spelled out rather
  * than derived, because this list IS the contract a verifier implements.
  *
  * @param row - The row as stored.
@@ -118,6 +121,7 @@ export function hashInput(row: Omit<AuditRow, 'hash'>): Record<string, unknown> 
     // Keyed only when set, never as null: a row without the mark hashes byte for byte
     // as every row did before the column existed (member-checks §7.2).
     ...(row.member !== null ? { member: row.member } : {}),
+    ...(row.approver !== null ? { approver: row.approver } : {}),
     prev_hash: row.prevHash,
   };
 }
@@ -190,6 +194,7 @@ export function appendAuditRow(tx: DbTransaction, input: AuditInput): AuditRow {
     visibility,
     participants: visibility === 'participants' ? json(input.participants) : null,
     member: input.member ?? null,
+    approver: input.approver ? json(input.approver) : null,
     prevHash: last?.hash ?? GENESIS_HASH,
   };
   const stored: AuditRow = { ...unhashed, hash: computeAuditHash(unhashed) };

@@ -5490,12 +5490,24 @@ export const ServerConfigSchema = z
         }),
         linkAnalyticsToAccount: z.boolean().optional().openapi({
           description:
-            'Whether linking this install to a DorkOS account also merges its anonymous usage history onto the account person (Tier 2, opt-in, default false; set in the account-link flow)',
+            'The stored answer on joining this install to its DorkOS account: true, false (an explicit no), or absent (nothing stored; a no while the per-build default is off)',
         }),
         aiMetadata: z.boolean().optional().openapi({
           description:
             'Whether the AI-run metadata bridge is on (Tier 2, opt-in, default false): per-turn model/token/timing/cost, never content',
         }),
+        channelDefault: z.enum(['off', 'choice', 'inform']).optional().openapi({
+          description:
+            "This build's per-build sharing default (ADR 261122-133041): `off` (always, while the switch is off) shows today's card; `inform` and `choice` pick the first-run card's variant",
+        }),
+        channelNotice: z
+          .object({ version: z.string(), informed: z.boolean(), cardShown: z.boolean() })
+          .nullable()
+          .optional()
+          .openapi({
+            description:
+              'The server-written record that the per-build notice or card was shown, or null',
+          }),
       })
       .optional()
       .openapi({ description: 'Telemetry consent state (shared per-channel namespace)' }),

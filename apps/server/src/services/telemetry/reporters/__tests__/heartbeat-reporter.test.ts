@@ -3,10 +3,10 @@
  *
  * Covers the consent gate (the load-bearing "does NOT fire without consent"
  * guarantee), the daily-due cadence, and a privacy allow-list + no-PII check
- * on the exact wire body. Mocks `node:fs/promises` (last-sent marker + instance
- * id never touch disk) and `global.fetch` (to capture the payload).
+ * on the exact payload. Mocks `node:fs/promises` (last-sent marker + instance
+ * id never touch disk); a dispatcher double captures what is handed on.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import os from 'node:os';
 import { UserConfigSchema } from '@dorkos/shared/config-schema';
 import type { HeartbeatCounts } from '@dorkos/shared/telemetry-payloads';
@@ -30,13 +30,13 @@ import {
   isHeartbeatDue,
   maybeSendHeartbeat,
   registerHeartbeat,
-  HEARTBEAT_ENDPOINT,
   HEARTBEAT_INTERVAL_MS,
   HEARTBEAT_JITTER_MAX_MS,
   heartbeatCheckDelay,
   LAST_SENT_FILENAME,
   type HeartbeatOptions,
 } from '../heartbeat-reporter.js';
+import type { DeliverTelemetry } from '../../sink/telemetry-kinds.js';
 
 const DORK_HOME = '/tmp/test-dork-home-heartbeat';
 const DORKOS_VERSION = '9.9.9-heartbeat-test';
@@ -53,6 +53,16 @@ const ALLOWED_KEYS = [
 
 const counts: HeartbeatCounts = { agents: 4, tasks: 2, relayAdapters: 1 };
 
+let deliver = vi.fn<DeliverTelemetry>();
+
+/** The heartbeat handed to the dispatcher on its first call, and its JSON. */
+function handedOn(): { body: Record<string, unknown>; bodyString: string } {
+  const [kind, payloads] = deliver.mock.calls[0];
+  expect(kind).toBe('heartbeat');
+  const body = payloads[0] as Record<string, unknown>;
+  return { body, bodyString: JSON.stringify(body) };
+}
+
 function makeOptions(overrides: Partial<HeartbeatOptions> = {}): HeartbeatOptions {
   return {
     consent: true,
@@ -64,14 +74,12 @@ function makeOptions(overrides: Partial<HeartbeatOptions> = {}): HeartbeatOption
     tunnelEnabled: false,
     cloudLinked: false,
     collectCounts: () => counts,
+    deliver,
     ...overrides,
   };
 }
 
 describe('heartbeat-reporter', () => {
-  let fetchSpy: ReturnType<typeof vi.fn>;
-  let originalFetch: typeof globalThis.fetch | undefined;
-
   beforeEach(() => {
     mockReadFile.mockReset();
     mockWriteFile.mockReset();
@@ -81,14 +89,7 @@ describe('heartbeat-reporter', () => {
     // Default: no instance-id file and no last-sent marker → generate id, due.
     mockReadFile.mockRejectedValue(Object.assign(new Error('ENOENT'), { code: 'ENOENT' }));
 
-    fetchSpy = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
-    originalFetch = globalThis.fetch;
-    vi.stubGlobal('fetch', fetchSpy);
-  });
-
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    if (originalFetch) globalThis.fetch = originalFetch;
+    deliver = vi.fn<DeliverTelemetry>().mockResolvedValue(undefined);
   });
 
   describe('daily check', () => {
@@ -109,13 +110,13 @@ describe('heartbeat-reporter', () => {
       try {
         registerHeartbeat(makeOptions());
         await vi.advanceTimersByTimeAsync(0);
-        const startup = fetchSpy.mock.calls.length;
+        const startup = deliver.mock.calls.length;
         mockReadFile.mockClear();
         await vi.advanceTimersByTimeAsync(23 * 60 * 60 * 1000);
         expect(mockReadFile).not.toHaveBeenCalled();
         await vi.advanceTimersByTimeAsync(2 * 60 * 60 * 1000 + 1);
         expect(mockReadFile).toHaveBeenCalled();
-        expect(fetchSpy.mock.calls.length).toBeGreaterThan(startup);
+        expect(deliver.mock.calls.length).toBeGreaterThan(startup);
       } finally {
         vi.useRealTimers();
       }
@@ -123,11 +124,11 @@ describe('heartbeat-reporter', () => {
   });
 
   describe('consent gate', () => {
-    it('maybeSendHeartbeat makes zero fetch/disk calls when consent is false', async () => {
+    it('maybeSendHeartbeat hands nothing on and touches no disk when consent is false', async () => {
       const sent = await maybeSendHeartbeat(makeOptions({ consent: false }));
 
       expect(sent).toBe(false);
-      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(deliver).not.toHaveBeenCalled();
       expect(mockReadFile).not.toHaveBeenCalled();
       expect(mockWriteFile).not.toHaveBeenCalled();
     });
@@ -140,7 +141,7 @@ describe('heartbeat-reporter', () => {
       // Let any (incorrectly) scheduled microtask settle.
       await Promise.resolve();
 
-      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(deliver).not.toHaveBeenCalled();
       expect(mockReadFile).not.toHaveBeenCalled();
       expect(setIntervalSpy).not.toHaveBeenCalled();
       expect(setTimeoutSpy).not.toHaveBeenCalled();
@@ -150,24 +151,18 @@ describe('heartbeat-reporter', () => {
   });
 
   describe('debug mode', () => {
-    it('prints the payload to stderr and skips the network + last-sent write', async () => {
-      const stderrSpy = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-
+    it('hands the heartbeat on but never writes the cadence marker', async () => {
       const sent = await maybeSendHeartbeat(makeOptions({ debug: true }));
 
+      // The dispatcher prints it instead of sending it (its own tests cover that).
       expect(sent).toBe(true);
-      expect(fetchSpy).not.toHaveBeenCalled();
-      // The instance-id file may still be created (a local id, not telemetry),
-      // but the cadence marker is never written in debug mode so it can be
-      // re-inspected on every start.
+      expect(deliver).toHaveBeenCalledTimes(1);
+      // The cadence marker is never written in debug mode, so the heartbeat can
+      // be re-inspected on every start.
       const wroteMarker = mockWriteFile.mock.calls.some((c) =>
         String(c[0]).endsWith(LAST_SENT_FILENAME)
       );
       expect(wroteMarker).toBe(false);
-      const printed = stderrSpy.mock.calls.map((c) => String(c[0])).join('');
-      expect(printed).toContain('DORKOS_TELEMETRY_DEBUG');
-      expect(printed).toContain('runtimesConfigured');
-      stderrSpy.mockRestore();
     });
   });
 
@@ -188,17 +183,15 @@ describe('heartbeat-reporter', () => {
       const sent = await maybeSendHeartbeat(makeOptions());
 
       expect(sent).toBe(false);
-      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(deliver).not.toHaveBeenCalled();
     });
 
     it('sends and records the timestamp when due', async () => {
       const sent = await maybeSendHeartbeat(makeOptions());
 
       expect(sent).toBe(true);
-      expect(fetchSpy).toHaveBeenCalledTimes(1);
-      const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
-      expect(url).toBe(HEARTBEAT_ENDPOINT);
-      expect(init.method).toBe('POST');
+      expect(deliver).toHaveBeenCalledTimes(1);
+      expect(handedOn().body.instanceId).toEqual(expect.any(String));
       // Records last-sent (writes both the new instance id and the marker).
       expect(mockWriteFile).toHaveBeenCalled();
     });
@@ -208,8 +201,7 @@ describe('heartbeat-reporter', () => {
     it('sends only allow-listed keys', async () => {
       await maybeSendHeartbeat(makeOptions());
 
-      const [, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
-      const body = JSON.parse(init.body as string) as Record<string, unknown>;
+      const { body } = handedOn();
       const allowed = new Set<string>(ALLOWED_KEYS);
       for (const key of Object.keys(body)) {
         expect(allowed.has(key)).toBe(true);
@@ -225,8 +217,7 @@ describe('heartbeat-reporter', () => {
 
       await maybeSendHeartbeat(makeOptions());
 
-      const [, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
-      const bodyString = init.body as string;
+      const { bodyString } = handedOn();
       expect(bodyString).not.toContain(hostname);
       expect(bodyString).not.toContain(username);
       expect(bodyString).not.toContain(cwd);
@@ -271,8 +262,7 @@ describe('heartbeat-reporter', () => {
         })
       );
 
-      const [, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
-      const bodyString = init.body as string;
+      const { bodyString } = handedOn();
       for (const sentinel of SENTINELS) {
         expect(bodyString).not.toContain(sentinel);
       }
@@ -286,7 +276,7 @@ describe('heartbeat-reporter', () => {
       await maybeSendHeartbeat(
         makeOptions({ collectCounts: () => ({ agents: 2.5, tasks: -1, relayAdapters: 0 }) })
       );
-      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(deliver).not.toHaveBeenCalled();
       expect(telemetryDropCounts().heartbeat_sent).toBe(before + 1);
     });
 

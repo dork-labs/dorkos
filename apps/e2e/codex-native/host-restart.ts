@@ -1,9 +1,9 @@
 /**
- * RT-SES-03. From apps/e2e in the sealed Linux fixture:
+ * RT-SES-03 and RT-SES-04. From apps/e2e in the sealed Linux fixture:
  * node --import tsx codex-native/launch.ts --host-restart
  */
 import assert from 'node:assert/strict';
-import type { HistoryMessage } from '@dorkos/shared/types';
+import type { HistoryMessage, SessionListResponse } from '@dorkos/shared/types';
 import { bindings, hostApi, type Boot } from './host-api.js';
 
 const seed = { role: 'user', content: 'Please remember the cedar box.' };
@@ -53,6 +53,17 @@ export function restartScenario() {
 
   async function run(boot: Boot, dorkHome: string, project: string, interrupted: AbortSignal) {
     const { start, api, send, checkProvider } = hostApi(boot, project, interrupted);
+    const listQuery = new URLSearchParams({ cwd: project, runtime: 'codex' });
+    async function expectListed(...chatIds: string[]) {
+      const { sessions, nextCursor, warnings } = await api<SessionListResponse>(
+        `sessions?${listQuery}`
+      );
+      assert.equal(warnings, undefined);
+      assert.equal(nextCursor, null);
+      assert.ok(sessions.every((session) => session.runtime === 'codex'));
+      assert.deepEqual(sessions.map((session) => session.id).sort(), chatIds.sort());
+    }
+
     async function history(chat: string) {
       const { messages } = await api<{ messages: HistoryMessage[] }>(`sessions/${chat}/messages`);
       return messages.map(({ role, content, parts, toolCalls }) => {
@@ -65,6 +76,7 @@ export function restartScenario() {
     const first = await start();
     const original = await send(seed.content);
     assert.deepEqual(await history(original.chat), [seed, recorded]);
+    await expectListed(original.chat);
     await first.close();
     assert.equal(threads.length, 1);
     const native = threads[0];
@@ -73,6 +85,7 @@ export function restartScenario() {
 
     const second = await start();
     assert.notEqual(second.pid, first.pid);
+    await expectListed(original.chat);
     assert.deepEqual(await history(original.chat), [seed, recorded]);
     const resumed = await send(follow.content, original);
     assert.deepEqual(threads, [native, native]);
@@ -80,6 +93,7 @@ export function restartScenario() {
     assert.notEqual(fresh.chat, original.chat);
     assert.deepEqual(await history(fresh.chat), [follow, separate]);
     assert.deepEqual(await history(resumed.chat), [seed, recorded, follow, continued]);
+    await expectListed(original.chat, fresh.chat);
     await second.close();
     assert.equal(threads.length, 3);
     assert.ok(threads[2]);

@@ -4,10 +4,13 @@
 import { describe, it, expect, vi, beforeEach, beforeAll, afterEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createMockTransport } from '@dorkos/test-utils';
 import { useConfig, useUpdateConfig } from '@/layers/entities/config';
+import { TransportProvider } from '@/layers/shared/model';
 import { PrivacyTab } from '../ui/PrivacyTab';
 
-// The payload disclosure animates open with motion, which reads matchMedia.
+// Radix and motion pieces in the tab read matchMedia.
 beforeAll(() => {
   Object.defineProperty(window, 'matchMedia', {
     writable: true,
@@ -25,7 +28,7 @@ beforeAll(() => {
 });
 
 // PrivacyTab reads via `useConfig` and writes via `useUpdateConfig`; both are
-// mocked so no TransportProvider or QueryClient is needed (see testing.md).
+// mocked. The Advanced section reads through the mock transport.
 vi.mock('@/layers/entities/config', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/layers/entities/config')>();
   return {
@@ -65,6 +68,17 @@ function setConfig(telemetry: TelemetryState | null) {
 
 const updateMutate = vi.fn();
 
+/** The tab, with a transport for the Advanced section's own read. */
+function renderTab() {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <TransportProvider transport={createMockTransport()}>
+        <PrivacyTab />
+      </TransportProvider>
+    </QueryClientProvider>
+  );
+}
+
 function setUpdate(isPending = false) {
   vi.mocked(useUpdateConfig).mockReturnValue({
     mutate: updateMutate,
@@ -86,16 +100,15 @@ describe('PrivacyTab', () => {
 
   afterEach(() => cleanup());
 
-  it('renders the four channel toggles, the collapsed payload disclosure, and the contract link', async () => {
-    const user = userEvent.setup();
+  it('renders the channel toggles and the contract link', () => {
     setConfig({});
-    render(<PrivacyTab />);
+    renderTab();
 
     expect(
       screen.getByRole('switch', { name: /share anonymous install counts/i })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('switch', { name: /share an anonymous daily heartbeat/i })
+      screen.getByRole('switch', { name: /share an anonymous daily ping/i })
     ).toBeInTheDocument();
     expect(
       screen.getByRole('switch', { name: /share anonymous feature-usage events/i })
@@ -105,11 +118,51 @@ describe('PrivacyTab', () => {
     const link = screen.getByRole('link', { name: /full contract/i });
     expect(link).toHaveAttribute('href', 'https://dorkos.ai/telemetry');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    // A person reads "daily ping"; "heartbeat" is only the config key (DOR-4999).
+    expect(document.body.textContent).not.toMatch(/heartbeat/i);
+  });
 
-    // Payload is behind the shared disclosure — collapsed until asked for.
-    expect(screen.queryByText(/runtimesConfigured/)).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /see what.s sent/i }));
-    expect(await screen.findByText(/runtimesConfigured/)).toBeInTheDocument();
+  // Fails if a switch loses its sample, or a sample scrolls inside itself
+  // instead of growing to its full height (DOR-4999).
+  it('gives every switch its own sample, collapsed, and full height when open', async () => {
+    const user = userEvent.setup();
+    setConfig({});
+    renderTab();
+
+    const samples = [
+      ['Daily ping', /"runtimesConfigured"/],
+      ['Installs', /"packageName"/],
+      ['Usage', /"app_started"/],
+      ['AI runs', /"\$ai_generation"/],
+      ['Crashes', /"\$exception"/],
+    ] as const;
+    expect(screen.getAllByRole('button', { name: /^see what.s sent: /i })).toHaveLength(
+      samples.length
+    );
+    expect(screen.queryByRole('region')).not.toBeInTheDocument();
+
+    for (const [subject, field] of samples) {
+      const toggle = screen.getByRole('button', { name: `See what’s sent: ${subject}` });
+      await user.click(toggle);
+      const region = screen.getByRole('region', { name: `${subject} example` });
+      expect(region).toHaveTextContent(field);
+      // The toggle points at what it opened.
+      const controlled = document.getElementById(toggle.getAttribute('aria-controls') ?? '');
+      expect(controlled).toContainElement(region);
+      expect(region.className).not.toMatch(/overflow-(x|y)?-?(auto|scroll)|max-h-/);
+    }
+  });
+
+  // Fails if the crash row promises less than its sample shows: frames carry
+  // relative file names, never full paths (DOR-4999).
+  it('describes crash reports the way their sample reads', () => {
+    setConfig({});
+    renderTab();
+    expect(
+      screen.getByText(
+        'A scrubbed report to dorkos.ai when something breaks. No error messages or full file paths.'
+      )
+    ).toBeInTheDocument();
   });
 
   it('reflects the current channel states', () => {
@@ -120,20 +173,20 @@ describe('PrivacyTab', () => {
       usage: true,
       userHasDecided: true,
     });
-    render(<PrivacyTab />);
+    renderTab();
 
     expect(screen.getByRole('switch', { name: /install counts/i })).toBeChecked();
-    expect(screen.getByRole('switch', { name: /daily heartbeat/i })).not.toBeChecked();
+    expect(screen.getByRole('switch', { name: /daily ping/i })).not.toBeChecked();
     expect(screen.getByRole('switch', { name: /feature-usage events/i })).toBeChecked();
     expect(screen.getByRole('switch', { name: /crash reports/i })).toBeChecked();
   });
 
-  it('toggling heartbeat on patches the channel and records the decision', async () => {
+  it('toggling the daily ping on patches the channel and records the decision', async () => {
     const user = userEvent.setup();
     setConfig({ heartbeat: false });
-    render(<PrivacyTab />);
+    renderTab();
 
-    await user.click(screen.getByRole('switch', { name: /daily heartbeat/i }));
+    await user.click(screen.getByRole('switch', { name: /daily ping/i }));
 
     expect(updateMutate).toHaveBeenCalledWith({
       telemetry: { heartbeat: true, userHasDecided: true },
@@ -143,7 +196,7 @@ describe('PrivacyTab', () => {
   it('toggling install off patches only that channel plus the decision gate', async () => {
     const user = userEvent.setup();
     setConfig({ install: true });
-    render(<PrivacyTab />);
+    renderTab();
 
     await user.click(screen.getByRole('switch', { name: /install counts/i }));
 
@@ -155,7 +208,7 @@ describe('PrivacyTab', () => {
   it('toggling usage off patches only that channel plus the decision gate', async () => {
     const user = userEvent.setup();
     setConfig({ usage: true });
-    render(<PrivacyTab />);
+    renderTab();
 
     await user.click(screen.getByRole('switch', { name: /feature-usage events/i }));
 
@@ -167,7 +220,7 @@ describe('PrivacyTab', () => {
   it('disables the switches while a write is pending', () => {
     setConfig({});
     setUpdate(true);
-    render(<PrivacyTab />);
+    renderTab();
 
     expect(screen.getByRole('switch', { name: /install counts/i })).toBeDisabled();
     expect(screen.getByRole('switch', { name: /crash reports/i })).toBeDisabled();

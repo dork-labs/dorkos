@@ -33,6 +33,7 @@ function fixture() {
   const native = {
     ready: Promise.resolve(true),
     spawned: Promise.resolve({ pid: 71, executable }),
+    stdin: null,
     stdout: Readable.from([Buffer.from('opencode server listening on http://127.0.0.1:49155\n')]),
     stderr: Readable.from([]),
     terminal: terminal.promise,

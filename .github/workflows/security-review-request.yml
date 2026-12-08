@@ -1,0 +1,32 @@
+name: security-review-request
+
+# Asks main's copy of security-review-initialize.yml to judge this PR's head.
+#
+# That workflow used to start on `pull_request_target`. Since Dec 2, 2026 GitHub
+# refuses to start `pull_request_target` on a public repository unless an
+# Actions policy allows it, so every run ended in `startup_failure` and no PR got
+# a `security-review` verdict (Dec 8). Now this workflow runs on the same PR
+# events, does nothing, and its finishing starts security-review-initialize on
+# `workflow_run`, which always runs the default branch's copy.
+#
+# This is the PR's own copy, so a branch can edit it. It holds no permission and
+# decides nothing: it only says "judge me now". A branch that deletes or breaks
+# it gets no verdict, so `security-gate` stays red (fail closed); and any edit to
+# a workflow file already needs `security-deep-reviewed`
+# (.github/scripts/security-verdict.mjs). The `name:` above is what
+# security-review-initialize.yml listens for: keep the two in step.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  request:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Ask main's security-review-initialize to judge this head
+        run: echo "security-review-initialize judges this head when this run finishes."

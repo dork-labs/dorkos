@@ -1,6 +1,3 @@
-import { siteUrl } from '@dorkos/shared/links';
-import { useState } from 'react';
-
 import {
   Button,
   DialogDescription,
@@ -8,14 +5,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/layers/shared/ui';
-import {
-  useUpdateConfig,
-  TelemetryPayloadBlock,
-  TelemetryPayloadToggle,
-} from '@/layers/entities/config';
+import { useUpdateConfig } from '@/layers/entities/config';
+
+import { TelemetryPayloadDisclosure } from './TelemetryPayloadDisclosure';
 
 /**
- * First-run telemetry invitation, shown once as a moment on the moments rail
+ * First-run telemetry invitation (the `opt-in` variant), shown once as a moment on the moments rail
  * until the user makes an explicit choice. Every channel is off until they say
  * otherwise (ADR 260727-182651), so this asks rather than discloses, and tucks
  * the exact payload behind a "See what's sent" toggle — one click away, never a
@@ -41,7 +36,6 @@ import {
  */
 export function TelemetryConsentMoment() {
   const updateConfig = useUpdateConfig();
-  const [expanded, setExpanded] = useState(false);
 
   const decline = () => {
     updateConfig.mutate({
@@ -64,38 +58,27 @@ export function TelemetryConsentMoment() {
         </DialogDescription>
       </DialogHeader>
 
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <TelemetryPayloadToggle open={expanded} onToggle={() => setExpanded((v) => !v)} />
-          <a
-            href={siteUrl('/telemetry')}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-muted-foreground hover:text-foreground text-xs font-medium underline underline-offset-2"
-          >
-            Full contract
-          </a>
-        </div>
-        {expanded && <TelemetryPayloadBlock />}
-      </div>
+      <TelemetryPayloadDisclosure />
 
       {/* On a phone the type is 17.5px, so the two buttons side by side are wider
-          than the card's column. Stacked, they fill it exactly (primary on top, as
-          the shared footer does); `items-center` is for the wide row only, where
-          it kept the error line level with the buttons. */}
+          than the card's column; stacked, they fill it exactly. `items-center` is
+          for the wide row only, where it keeps the error line level with the
+          buttons. */}
       <DialogFooter className="gap-2 sm:items-center sm:justify-between">
         {updateConfig.isError ? (
-          <p role="alert" className="text-destructive text-xs">
+          <p role="alert" className="text-status-warning-fg text-xs">
             Couldn’t save your choice. Try again.
           </p>
         ) : (
           <span aria-hidden />
         )}
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        {/* Equal weight (DOR-4999): both outline, both the same size, as on the
+            choice card. A filled "yes" beside an outline "no" leans on the answer. */}
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <Button variant="outline" size="sm" onClick={decline} disabled={updateConfig.isPending}>
             Don’t share
           </Button>
-          <Button size="sm" onClick={share} disabled={updateConfig.isPending}>
+          <Button variant="outline" size="sm" onClick={share} disabled={updateConfig.isPending}>
             Share anonymously
           </Button>
         </div>

@@ -7,7 +7,7 @@ status: specified
 
 # A computer side that starts alone: the build plan
 
-**Status:** Specified. Planning only; no code lands from this document.
+**Status:** Specified; being built. C1 to C10, C14 and C18 have landed, and C11 and C12 in part (DOR-5152 tracks the rest). Planning only; no code lands from this document.
 **Linear:** DOR-5152 (epic). The tool server out of Claude Code DOR-4926; one gate DOR-5183; the computer entry and its wall DOR-5158; role as a seam DOR-4927. Related: DOR-4924 (the `services/*` boundary rule), DOR-4925 (the four kernels), DOR-5166 (the gate across the wire, whose preconditions are `design-permission-gate.md` §11).
 **Carries out:** ADR [`261124-150516`](../../decisions/261124-150516-space-side-and-computer-side-one-contract-two-entries.md). **Builds on:** ADRs `261122-173853` (one space model), `261124-150517` (turns survive restarts), `261125-113808` (each agent has one home), ADR-0089 (each runtime SDK stays in its folder), ADR-0310 (sessions are runtime-owned).
 **Ideation:** [01-ideation.md](01-ideation.md). **Step 5's plan:** [`turns-survive-restarts/02-specification.md`](../turns-survive-restarts/02-specification.md); its steps are named T1 to T20 here.
@@ -737,6 +737,6 @@ Settled since the first draft, and no longer open: front-door imports (I1), the 
 - `meta/ROADMAP.md` items 5 to 8, 14 and 16.
 - `specs/turns-survive-restarts/02-specification.md` §3, §4.7, §8 (the model for this spec, and the turn port it builds on).
 - `specs/space-computer-contract/design-permission-gate.md` §2, §3, §4, §6, §10, §11, §12.
-- `specs/everything-is-a-space/design-agent-computers.md` §2, §3, §5.
+- `specs/archive/everything-is-a-space/design-agent-computers.md` §2, §3, §5.
 - `packages/shared/src/session-relay-agent-computer.ts`, `packages/shared/src/turn-port.ts`, `packages/cloud-api/src/hubs.ts`.
 - `research/20261124_architecture-direction-review.md`.

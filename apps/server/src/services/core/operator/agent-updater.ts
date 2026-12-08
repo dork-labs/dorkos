@@ -69,7 +69,12 @@ export type AgentUpdateErrorCode =
   | 'SYSTEM_PROTECTED'
   | 'OPERATOR_ONLY'
   | 'UNSUPPORTED_MODEL'
-  | 'REPORTS_TO_CYCLE';
+  | 'REPORTS_TO_CYCLE'
+  | 'AGENT_CHANGED';
+
+/** The refusal when the agent file holds another agent than the one approved (DOR-5626). */
+export const AGENT_CHANGED_MESSAGE =
+  'The agent at that folder is not the one the card named. Nothing was changed. Ask again.';
 
 /**
  * Typed failure from {@link updateAgentManifest}. Callers translate `code` into
@@ -263,6 +268,8 @@ interface MeshSyncLike extends Partial<ReportsToMesh> {
  * @param opts.accountApproved - Set only by `update_agent_execution`, once a
  *   person said yes to this exact account on its card and the account passed the
  *   shared filter again (DOR-3591): lets `account` past the operator-only refusal.
+ * @param opts.expectedId - The agent a person approved the change for: the file
+ *   read here must still be that agent, or nothing is written (DOR-5626).
  * @returns The updated manifest as written to disk.
  * @throws {AgentUpdateError} On validation, missing agent, or a blocked field.
  */
@@ -272,6 +279,7 @@ export async function updateAgentManifest(opts: {
   meshCore?: MeshSyncLike;
   byPerson?: boolean;
   accountApproved?: boolean;
+  expectedId?: string;
 }): Promise<AgentManifest> {
   const { agentPath, body, meshCore, byPerson = false, accountApproved = false } = opts;
 
@@ -324,6 +332,9 @@ export async function updateAgentManifest(opts: {
   const existing = await readManifest(agentPath);
   if (!existing) {
     throw new AgentUpdateError('NOT_FOUND', 'No agent registered at this path');
+  }
+  if (opts.expectedId !== undefined && existing.id !== opts.expectedId) {
+    throw new AgentUpdateError('AGENT_CHANGED', AGENT_CHANGED_MESSAGE);
   }
 
   // Guard: system agents cannot have identity fields changed.

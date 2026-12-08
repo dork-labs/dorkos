@@ -3,10 +3,9 @@
  *
  * Covers the consent gate (`enabled: false` → zero network AND no bridge
  * installed; the call site folds the `telemetry.aiMetadata` flag + env kill
- * switch into that one boolean), debug mode (print, never send), the
- * build-and-flush behavior, and a no-content assertion on the exact wire body.
- * `getOrCreateInstanceId` is mocked so no disk is touched; `fetch` is injected so
- * the payload is captured. The observability bridge is stubbed so we can observe
+ * switch into that one boolean), the build-and-flush behavior, and a
+ * no-content assertion on the exact batch. `getOrCreateInstanceId` is mocked so
+ * no disk is touched; a dispatcher double captures what is handed on. The observability bridge is stubbed so we can observe
  * install/teardown without pulling the real OTel module.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -32,24 +31,22 @@ import {
   reportAiTurn,
   flushAiMetadata,
   shutdownAiMetadataReporter,
-  AI_METADATA_ENDPOINT,
 } from '../ai-metadata-reporter.js';
+import type { DeliverTelemetry } from '../../sink/telemetry-kinds.js';
 
 const INSTANCE_ID = '7c6d2b9a-9f44-4f3a-bf67-3f3aa6bbf7c4';
 const DORK_HOME = '/tmp/test-dork-home-ai';
 const VERSION = '9.9.9-ai-test';
 
-let fetchMock: ReturnType<typeof vi.fn>;
+let deliver: ReturnType<typeof vi.fn<DeliverTelemetry>>;
 
 function baseOptions(overrides: Record<string, unknown> = {}) {
   return {
     enabled: true,
     isConsentLive: () => true,
-    debug: false,
     dorkHome: DORK_HOME,
     dorkosVersion: VERSION,
-    endpoint: AI_METADATA_ENDPOINT,
-    fetchImpl: fetchMock as unknown as typeof fetch,
+    deliver,
     ...overrides,
   };
 }
@@ -63,14 +60,15 @@ const TURN: AiTurnMetadata = {
   latencyMs: 4200,
 };
 
-/** Parse the single POSTed body into its events array. */
+/** The events of the single batch handed to the dispatcher. */
 function sentEvents(): Array<Record<string, unknown>> {
-  const [, init] = fetchMock.mock.calls[0] as [string, { body: string }];
-  return (JSON.parse(init.body) as { events: Array<Record<string, unknown>> }).events;
+  const [kind, events] = deliver.mock.calls[0];
+  expect(kind).toBe('events');
+  return events as Array<Record<string, unknown>>;
 }
 
 beforeEach(() => {
-  fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+  deliver = vi.fn<DeliverTelemetry>().mockResolvedValue(undefined);
   mockGetOrCreateInstanceId.mockResolvedValue(INSTANCE_ID);
 });
 
@@ -86,7 +84,7 @@ describe('ai-metadata reporter gating', () => {
     expect(mockSetBridge).toHaveBeenLastCalledWith(null);
     reportAiTurn(TURN);
     await flushAiMetadata();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(deliver).not.toHaveBeenCalled();
   });
 
   it('installs the bridge sink when enabled', () => {
@@ -101,7 +99,7 @@ describe('ai-metadata reporter gating', () => {
     registerAiMetadataReporter(baseOptions());
     await flushAiMetadata();
     // Nothing was queued before registration, so no send.
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(deliver).not.toHaveBeenCalled();
   });
 });
 
@@ -111,7 +109,7 @@ describe('ai-metadata reporter wire shape', () => {
     reportAiTurn(TURN);
     await flushAiMetadata();
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(deliver).toHaveBeenCalledTimes(1);
     const [event] = sentEvents();
     expect(event.event).toBe('$ai_generation');
     expect(event.distinctId).toBe(INSTANCE_ID);
@@ -165,23 +163,8 @@ describe('ai-metadata reporter wire shape', () => {
     registerAiMetadataReporter(baseOptions());
     reportAiTurn({ runtime: 'test-mode', latencyMs: 900 });
     await flushAiMetadata();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(deliver).not.toHaveBeenCalled();
     expect(telemetryDropCounts().$ai_generation).toBe(before + 1);
-  });
-});
-
-describe('ai-metadata reporter debug mode', () => {
-  it('prints the batch to stderr and sends nothing', async () => {
-    const writeSpy = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-    registerAiMetadataReporter(baseOptions({ debug: true }));
-    reportAiTurn(TURN);
-    await flushAiMetadata();
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(writeSpy).toHaveBeenCalled();
-    const printed = writeSpy.mock.calls.map((c) => String(c[0])).join('');
-    expect(printed).toContain('$ai_generation');
-    expect(printed).toContain('NOT sent');
-    writeSpy.mockRestore();
   });
 });
 
@@ -189,13 +172,13 @@ describe('ai-metadata reporter flush', () => {
   it('no-ops on an empty queue', async () => {
     registerAiMetadataReporter(baseOptions());
     await flushAiMetadata();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(deliver).not.toHaveBeenCalled();
   });
 
   it('flushes the tail at graceful shutdown', async () => {
     registerAiMetadataReporter(baseOptions());
     reportAiTurn(TURN);
     await shutdownAiMetadataReporter();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(deliver).toHaveBeenCalledTimes(1);
   });
 });

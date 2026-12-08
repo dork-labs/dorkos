@@ -159,6 +159,11 @@ for bad in '"43694804x"' '""'; do
   check "a required-workflow id of $bad: left alone" 'SKIP required-workflows-unknown' "$out"
 done
 
+verdict_of '.commits.nodes[0].commit.checkSuites.nodes += [{createdAt: "2026-11-24T11:30:00Z", workflowRun: {event: "pull_request", workflow: {databaseId: 102}}}]
+            | (.commits.nodes[0].commit.statusCheckRollup.contexts.nodes[] | select(.name == "lint"))
+              += {checkSuite: {createdAt: "2026-11-24T10:00:00Z", workflowRun: {event: "pull_request", workflow: {databaseId: 102}}}}'
+check 'green only on an older run of its workflow (#4054): not green' 'SKIP checks-pending' "$out"
+
 verdict_of '.commits.nodes[0].commit.statusCheckRollup.contexts.totalCount = 500'
 check 'more check rows than were read: unknown' 'SKIP checks-unreadable' "$out"
 
@@ -335,14 +340,27 @@ number=
 for a in "$@"; do case "$a" in number=*) number=${a#number=} ;; esac; done
 case "$1 $2" in
   "api graphql")
-    if [[ "$args" == *mutation* ]]; then
+    if [[ "$args" == *enqueuePullRequest* ]]; then
+      for a in "$@"; do case "$a" in id=*) id=${a#id=} ;; head=*) head=${a#head=} ;; esac; done
+      [[ "$args" == *"expectedHeadOid:\$head"* && "$args" != *jump* ]] || head="unpinned"
+      echo "ENQUEUE $id $head" >>"$GH_LOG"
+      [[ " ${FAKE_REFUSE:-} " == *" $id "* ]] && { echo 'gh: Required status check "release-window" is expected.' >&2; exit 1; }
+      echo '{"data":{}}'
+    elif [[ "$args" == *mutation* ]]; then
       for a in "$@"; do case "$a" in id=*) id=${a#id=} ;; head=*) head=${a#head=} ;; esac; done
       echo "ENABLE $id $head" >>"$GH_LOG"
       [[ "${FAKE_FAIL:-}" == enable ]] && { echo "enable refused" >&2; exit 1; }
       echo '{"data":{}}'
+    elif [[ -n "$number" && "$args" == *"pullRequest(number:\$number){ isInMergeQueue }"* ]]; then
+      echo "QUEUED? $number" >>"$GH_LOG"
+      q=false; [[ " ${FAKE_NOW_QUEUED:-} " == *" $number "* ]] && q=true
+      echo "{\"data\":{\"repository\":{\"pullRequest\":{\"isInMergeQueue\":$q}}}}"
+    elif [[ -n "$number" && "$args" == *isRequired* ]]; then
+      echo "STUCK $number" >>"$GH_LOG"
+      jq '{data: {repository: {pullRequest: .}}}' "$FIX/pr-$number.json"
     elif [[ -n "$number" ]]; then
       echo "DETAIL $number" >>"$GH_LOG"
-      [[ "$args" == *"... on CheckRun{"*"checkSuite{ workflowRun{ workflow{ databaseId } } }"* ]] && echo "DETAIL-WORKFLOW-IDS" >>"$GH_LOG"
+      [[ "$args" == *"... on CheckRun{"*"checkSuite{ createdAt workflowRun{ event workflow{ databaseId } } }"* ]] && echo "DETAIL-WORKFLOW-IDS" >>"$GH_LOG"
       jq '{data: {repository: {pullRequest: .}}}' "$FIX/pr-$number.json"
     else
       echo "LIST" >>"$GH_LOG"
@@ -406,7 +424,7 @@ sweep() {
 sweep --dry-run
 check 'dry run: exit 0' 0 "$rc"
 check 'dry run: #1 would come back' yes "$(has "$out" 'PR #1 -> ENABLE (dry run')"
-check "dry run: each check run's workflow id is read" yes "$(has "$log" DETAIL-WORKFLOW-IDS)"
+check "dry run: each check run's workflow id, event and suite time are read" yes "$(has "$log" DETAIL-WORKFLOW-IDS)"
 check 'dry run: #2 would be asked' yes "$(has "$out" 'PR #2 -> COMMENT ejected (dry run')"
 check 'dry run: #4 would be told nothing runs' yes "$(has "$out" 'PR #4 -> COMMENT conflicting (dry run')"
 check 'dry run: nothing enabled' no "$(has "$log" ENABLE)"
@@ -477,6 +495,239 @@ check 'no required-check list: a warning, nothing swept' yes "$(has "$out" '::wa
 out=$(REPO='' bash "$SCRIPT" sweep 2>&1)
 rc=$?
 check 'no REPO: a warning, exit 0' "yes 0" "$(has "$out" '::warning::') $rc"
+
+# --- stuck-verdict: auto-merge on, every required check green, never queued ----
+
+# The Dec 5 pattern: auto-merge on since 06:11 (two days before the reading),
+# every required check green since 06:30, merge state CLEAN, not in the queue.
+NOW=$(jq -n '"2026-12-07T12:00:00Z" | fromdateiso8601')
+export QUEUE_REENTRY_NOW=$NOW
+stuck_base() {
+  base | jq '.autoMergeRequest = {enabledAt: "2026-12-05T06:11:00Z", enabledBy: {login: "doriancollier"}}
+    | .isInMergeQueue = false | .mergeStateStatus = "CLEAN"
+    | .events.nodes = [{__typename: "AutoMergeEnabledEvent", createdAt: "2026-12-05T06:11:00Z", actor: {login: "doriancollier"}}]
+    | .commits.nodes[0].commit.checkSuites = {totalCount: 1, nodes: [
+        {createdAt: "2026-12-05T06:12:00Z", workflowRun: {event: "pull_request", workflow: {databaseId: 102}}}]}
+    | .commits.nodes[0].commit.statusCheckRollup.contexts.nodes |= map(
+        if .__typename == "CheckRun" then . + {isRequired: true, completedAt: "2026-12-05T06:30:00Z"}
+        else . + {isRequired: false} end
+        | if .name == "lint" then . + {checkSuite: {createdAt: "2026-12-05T06:12:00Z",
+            workflowRun: {event: "pull_request", workflow: {databaseId: 102}}}} else . end)
+    | del(.removals, .labelEvents)'
+}
+ADDC='.commits.nodes[0].commit.statusCheckRollup.contexts'
+stuck_of() { # jq filter applied to stuck_base(), then the verdict (and comments file, if any)
+  stuck_base | jq --argjson rw "$RW" 'def wf($id): {checkSuite: {workflowRun: {workflow: {databaseId: $id}}}};'"$1" >"$tmp/stuck.json"
+  out=$(bash "$SCRIPT" stuck-verdict "$tmp/stuck.json" ${2:+"$2"} 2>&1)
+  rc=$?
+}
+
+stuck_of '.'
+check 'stuck: auto-merge on two days, all required green, CLEAN, not queued: enqueue' ENQUEUE "$out"
+check '... exit 0' 0 "$rc"
+stuck_of '.mergeStateStatus = "BLOCKED"'
+check 'stuck: BLOCKED with every required check green (#4968): enqueue' ENQUEUE "$out"
+stuck_of '.mergeStateStatus = "HAS_HOOKS"'
+check 'stuck: HAS_HOOKS: enqueue' ENQUEUE "$out"
+stuck_of '.mergeStateStatus = "BEHIND"'
+check 'stuck: BEHIND: left alone' 'SKIP merge-state-behind' "$out"
+stuck_of 'del(.mergeStateStatus)'
+check 'stuck: merge state unreadable: left alone' 'SKIP merge-state-unknown' "$out"
+stuck_of ".mergeStateStatus = \"UNSTABLE\" | $ADDC.nodes += [{__typename: \"CheckRun\", name: \"community-pg\", status: \"COMPLETED\", conclusion: \"FAILURE\", startedAt: \"2026-12-05T06:20:00Z\", completedAt: \"2026-12-05T06:25:00Z\", isRequired: false}] | $ADDC.totalCount += 1"
+check 'stuck: a check that is not required failing, required all green (UNSTABLE): enqueue' ENQUEUE "$out"
+stuck_of '.isDraft = true'
+check 'stuck: a draft: left alone' 'SKIP draft' "$out"
+stuck_of '.isCrossRepository = true'
+check 'stuck: from a fork: left alone' 'SKIP from-fork' "$out"
+stuck_of '.labels.nodes += [{name: "Hold"}]'
+check 'stuck: held: left alone' 'SKIP held' "$out"
+stuck_of '.autoMergeRequest.enabledAt = "2026-12-07T11:40:00Z"'
+check 'stuck: auto-merge on for 20 minutes: GitHub may still queue it' 'SKIP auto-merge-recent' "$out"
+stuck_of '.autoMergeRequest.enabledAt = "2026-12-07T11:15:00Z"'
+check 'stuck: auto-merge on for 45 minutes: enqueue' ENQUEUE "$out"
+STUCK_MINUTES=60 stuck_of '.autoMergeRequest.enabledAt = "2026-12-07T11:15:00Z"'
+check 'stuck: STUCK_MINUTES=60 and 45 minutes: left alone' 'SKIP auto-merge-recent' "$out"
+STUCK_MINUTES=1h stuck_of '.autoMergeRequest.enabledAt = "2026-12-07T11:15:00Z"'
+check 'stuck: STUCK_MINUTES not a whole number: the default 30' ENQUEUE "$out"
+stuck_of '.autoMergeRequest.enabledAt = "yesterday"'
+check 'stuck: arming time unreadable: left alone' 'SKIP auto-merge-time-unknown' "$out"
+stuck_of '.autoMergeRequest = null'
+check 'stuck: auto-merge off: not this path' 'SKIP auto-merge-off' "$out"
+stuck_of '.isInMergeQueue = true'
+check 'stuck: already in the queue: nothing to do' 'SKIP queued' "$out"
+stuck_of '.mergeQueueEntry = {state: "QUEUED"}'
+check 'stuck: a queue entry: nothing to do' 'SKIP queued' "$out"
+stuck_of 'del(.isInMergeQueue)'
+check 'stuck: queue state unreadable: left alone' 'SKIP queue-entry-unknown' "$out"
+stuck_of "($ADDC.nodes[] | select(.name == \"test\")) |= (.status = \"IN_PROGRESS\" | .conclusion = null | .completedAt = null)"
+check 'stuck: a required check pending: a later sweep' 'SKIP checks-pending' "$out"
+stuck_of "($ADDC.nodes[] | select(.name == \"lint\") | .conclusion) = \"FAILURE\""
+check 'stuck: a required check failing: left alone' 'SKIP failing-checks' "$out"
+stuck_of "del($ADDC.nodes[] | select(.name == \"lint\")) | $ADDC.totalCount -= 1"
+check 'stuck: a required check missing: left alone' 'SKIP checks-missing' "$out"
+stuck_of "$ADDC.nodes += [{__typename: \"CheckRun\", name: \"only-github-requires-this\", status: \"QUEUED\", conclusion: null, startedAt: null, isRequired: true}] | $ADDC.totalCount += 1"
+check 'stuck: a check GitHub marks required, not in the list, pending: left alone' 'SKIP checks-pending' "$out"
+stuck_of "$ADDC.nodes += [{__typename: \"StatusContext\", context: \"ext-required\", state: \"FAILURE\", createdAt: \"2026-12-05T06:20:00Z\", isRequired: true}] | $ADDC.totalCount += 1"
+check 'stuck: a required commit status failing: left alone' 'SKIP failing-checks' "$out"
+stuck_of "$ADDC.totalCount = 500"
+check 'stuck: more check rows than were read: left alone' 'SKIP checks-unreadable' "$out"
+stuck_of "($ADDC.nodes[] | select(.name == \"test\") | .completedAt) = \"2026-12-07T11:55:00Z\""
+check 'stuck: the last required check went green 5 minutes ago: GitHub has its chance' 'SKIP checks-just-green' "$out"
+stuck_of "($ADDC.nodes[] | select(.name == \"test\")) |= del(.completedAt)"
+check 'stuck: when a required check finished is unreadable: left alone' 'SKIP checks-time-unknown' "$out"
+stuck_of '.mergeable = "CONFLICTING"'
+check 'stuck: conflicting: the conflict note path, not this one' 'SKIP conflicting' "$out"
+stuck_of '.mergeable = "UNKNOWN"'
+check 'stuck: mergeability unknown: a later sweep' 'SKIP mergeability-unknown' "$out"
+stuck_of '.headRefOid = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"'
+check 'stuck: the checks read are not for the current head: left alone' 'SKIP head-unknown' "$out"
+stuck_of ".events.nodes += [{__typename: \"AutoMergeDisabledEvent\", createdAt: \"2026-12-06T10:00:00Z\", reason: \"Manually disabled by user\", actor: $ME}]"
+check 'stuck: a person turned auto-merge off since it was armed: theirs' 'SKIP changed-by-hand-since' "$out"
+stuck_of ".events.nodes += [{__typename: \"AddedToMergeQueueEvent\", createdAt: \"2026-12-06T10:00:00Z\", actor: $ME}, {__typename: \"RemovedFromMergeQueueEvent\", createdAt: \"2026-12-06T10:05:00Z\", reason: \"manually removed\", actor: $ME}]"
+check 'stuck: a person dequeued it since it was armed: theirs' 'SKIP changed-by-hand-since' "$out"
+stuck_of ".events.nodes += [{__typename: \"RemovedFromMergeQueueEvent\", createdAt: \"2026-12-06T10:05:00Z\", reason: \"failed_checks\", actor: $BOT}]"
+check 'stuck: the queue took it out since it was armed: not the app, so left alone' 'SKIP changed-by-hand-since' "$out"
+stuck_of ".events.nodes += [{__typename: \"RemovedFromMergeQueueEvent\", createdAt: \"2026-12-06T10:05:00Z\", reason: \"manually removed\", actor: {login: \"dorkos-merge-tail[bot]\"}}]"
+check 'stuck: the merge-tail app took it out since: may enqueue' ENQUEUE "$out"
+stuck_of ".events.nodes += [{__typename: \"AutoMergeDisabledEvent\", createdAt: \"2026-12-06T10:00:00Z\", actor: null}]"
+check 'stuck: auto-merge turned off by an unreadable actor: counts as a person' 'SKIP changed-by-hand-since' "$out"
+stuck_of ".events.nodes = [{__typename: \"AutoMergeDisabledEvent\", createdAt: \"2026-12-05T06:00:00Z\", actor: $ME}, .events.nodes[0]]"
+check 'stuck: turned off BEFORE the current arming: does not count' ENQUEUE "$out"
+stuck_of '.events = null'
+check 'stuck: history unreadable: left alone' 'SKIP history-unknown' "$out"
+stuck_of "($ADDC.nodes[] | select(.name == \"not-held\") | .conclusion) = \"CANCELLED\""
+check 'stuck: a required check cancelled: not green' 'SKIP failing-checks' "$out"
+SUITES='.commits.nodes[0].commit.checkSuites'
+# #4054: the newest run of lint's workflow on this head has no lint job yet.
+stuck_of "$SUITES.nodes += [{createdAt: \"2026-12-06T09:00:00Z\", workflowRun: {event: \"pull_request\", workflow: {databaseId: 102}}}] | $SUITES.totalCount += 1"
+check 'stuck: green only on an older run of its workflow (#4054): not green' 'SKIP checks-pending' "$out"
+stuck_of "$SUITES.nodes += [{createdAt: \"2026-12-06T09:00:00Z\", workflowRun: {event: \"merge_group\", workflow: {databaseId: 102}}}] | $SUITES.totalCount += 1"
+check 'stuck: a newer run of that workflow for another event: still green' ENQUEUE "$out"
+stuck_of "$SUITES.totalCount = 80"
+check 'stuck: more check suites than were read: left alone' 'SKIP checks-unreadable' "$out"
+stuck_of '.state = "CLOSED"'
+check 'stuck: closed: left alone' 'SKIP not-open' "$out"
+stuck_of '.baseRefName = "release"'
+check 'stuck: not into main: left alone' 'SKIP base-not-main' "$out"
+stuck_of 'del(.autoMergeRequest)'
+check 'stuck: auto-merge not read: left alone' 'SKIP auto-merge-unknown' "$out"
+
+bash "$SCRIPT" comment "$HEAD" enqueued >"$tmp/nudged.txt"
+stuck_of '.' "$tmp/nudged.txt"
+check 'stuck: this head already nudged: one try a head' 'SKIP already-nudged' "$out"
+bash "$SCRIPT" comment "$HEAD" enqueue-failed >"$tmp/nudged.txt"
+stuck_of '.' "$tmp/nudged.txt"
+check 'stuck: a failed try counts as the one try' 'SKIP already-nudged' "$out"
+bash "$SCRIPT" comment "$HEAD" ejected >"$tmp/told.txt"
+stuck_of '.' "$tmp/told.txt"
+check 'stuck: the merge-main marker is not the enqueue marker' ENQUEUE "$out"
+bash "$SCRIPT" comment "$E" enqueued >"$tmp/nudged.txt"
+stuck_of '.' "$tmp/nudged.txt"
+check 'stuck: a nudge of an older head does not count' ENQUEUE "$out"
+REQUIRED_CHECKS=$tmp/nowhere.json stuck_of '.'
+check 'stuck: no required-check list: left alone' 'SKIP required-checks-unknown' "$out"
+
+out=$(bash "$SCRIPT" stuck-verdict "$tmp/bad.json" 2>&1)
+rc=$?
+check 'stuck-verdict, unreadable payload: a skip' 'SKIP unreadable-payload' "$out"
+check '... exit 2' 2 "$rc"
+
+out=$(bash "$SCRIPT" comment "$HEAD" enqueued)
+check 'the enqueue note carries its own per-head marker' yes "$(has "$out" "<!-- queue-reentry enqueue head=$HEAD -->")"
+check '... and not the merge-main marker' no "$(has "$out" "<!-- queue-reentry head=")"
+
+# --- sweep: the stuck-green path ----------------------------------------------
+
+# #21 the Dec 5 pattern; #22 armed 20 minutes ago (ruled out by the list);
+# #23 a required check still running; #24 BLOCKED with every required check
+# green, armed earlier than #21.
+fix=$tmp/fix-stuck
+mkdir -p "$fix"
+export FIX=$fix
+stuck_base | jq '.number = 21 | .id = "PR_21"' >"$fix/pr-21.json"
+stuck_base | jq '.number = 22 | .id = "PR_22" | .autoMergeRequest.enabledAt = "2026-12-07T11:40:00Z"' >"$fix/pr-22.json"
+stuck_base | jq ".number = 23 | .id = \"PR_23\" | ($ADDC.nodes[] | select(.name == \"test\")) |= (.status = \"IN_PROGRESS\" | .conclusion = null)" >"$fix/pr-23.json"
+stuck_base | jq '.number = 24 | .id = "PR_24" | .mergeStateStatus = "BLOCKED" | .autoMergeRequest.enabledAt = "2026-12-02T01:03:17Z"' >"$fix/pr-24.json"
+relist_all() {
+  jq -s '{data: {repository: {pullRequests: {pageInfo: {hasNextPage: false}, nodes: .}}}}' \
+    "$fix"/pr-*.json >"$fix/list.json"
+}
+relist_all
+
+sweep --dry-run
+check 'stuck dry run: #21 would be queued, with who armed it' yes "$(has "$out" 'PR #21 -> ENQUEUE: auto-merge armed by doriancollier at 2026-12-05T06:11:00Z, head '"$HEAD"' (dry run: not queued)')"
+check 'stuck dry run: nothing queued' no "$(has "$log" ENQUEUE)"
+check 'stuck dry run: nothing posted' no "$(has "$log" POST)"
+
+sweep
+check 'stuck sweep: exit 0' 0 "$rc"
+check 'stuck sweep: #21 queued once, pinned to the head it judged' 1 "$(grep -cx "ENQUEUE PR_21 $HEAD" <<<"$log")"
+check 'stuck sweep: #24 (BLOCKED, all green) queued once' 1 "$(grep -cx "ENQUEUE PR_24 $HEAD" <<<"$log")"
+check 'stuck sweep: oldest arming first' "24 21" "$(grep '^ENQUEUE' <<<"$log" | sed -E 's/ENQUEUE PR_([0-9]+).*/\1/' | tr '\n' ' ' | sed 's/ $//')"
+check 'stuck sweep: logs who armed it before the call' yes "$(has "$out" 'PR #21 -> ENQUEUE: auto-merge armed by doriancollier at 2026-12-05T06:11:00Z')"
+check 'stuck sweep: #21 marker written' yes "$(has "$(cat "$fix/comments-21.txt")" "<!-- queue-reentry enqueue head=$HEAD -->")"
+check 'stuck sweep: #22 armed 20 minutes ago: not even read' no "$(has "$log" 'STUCK 22')"
+check 'stuck sweep: #23 read, a check still running: not queued' "yes no" "$(has "$log" 'STUCK 23') $(has "$log" 'PR_23')"
+check 'stuck sweep: says why for #23' yes "$(has "$out" 'PR #23 -> SKIP checks-pending')"
+check 'stuck sweep: the ejection path did not read them' no "$(has "$log" 'DETAIL')"
+check 'stuck sweep: auto-merge never touched' no "$(has "$log" 'ENABLE')"
+check 'stuck sweep: counted' yes "$(has "$out" 'put in the queue: 2')"
+
+sweep
+check 'second stuck sweep: no second try on the same head' no "$(has "$log" ENQUEUE)"
+check '... no second note' no "$(has "$log" POST)"
+check '... says why' yes "$(has "$out" 'PR #21 -> SKIP already-nudged')"
+
+newhead() { # number, sha
+  jq --arg f "$2" '.headRefOid = $f | .commits.nodes[0].commit.oid = $f' "$fix/pr-$1.json" >"$fix/x" && mv "$fix/x" "$fix/pr-$1.json"
+}
+newhead 21 "$F"
+newhead 24 "$F"
+relist_all
+FAKE_REFUSE=PR_24 sweep
+check 'enqueue refused: the fixed warning line' yes "$(has "$out" "::warning title=queue-reentry::stuck-green enqueue failed #24 head=$F")"
+check "... then GitHub's error" yes "$(has "$out" 'PR #24: gh: Required status check "release-window" is expected.')"
+check '... tried once' 1 "$(grep -c '^ENQUEUE PR_24' <<<"$log")"
+check '... and keeps going with the others' 1 "$(grep -cx "ENQUEUE PR_21 $F" <<<"$log")"
+check '... exit 0' 0 "$rc"
+check '... the note says to turn auto-merge off and on' yes "$(has "$(cat "$fix/comments-24.txt")" 'Turn auto-merge off and on again')"
+check '... and carries the new head marker' yes "$(has "$(cat "$fix/comments-24.txt")" "<!-- queue-reentry enqueue head=$F -->")"
+sweep
+check 'after a refused try: no retry on the same head' no "$(has "$log" 'ENQUEUE PR_24')"
+
+G=9999999999999999999999999999999999999999
+newhead 21 "$G"
+relist_all
+FAKE_REFUSE=PR_21 FAKE_NOW_QUEUED=21 sweep
+check 'GitHub queued it by itself meanwhile: not a refusal' no "$(has "$out" 'enqueue failed #21')"
+check '... and says so' yes "$(has "$out" 'PR #21 -> already in the queue')"
+check '... and leaves no note' no "$(has "$log" 'POST 21')"
+check '... exit 0' 0 "$rc"
+
+FAKE_FAIL=comments sweep
+check 'stuck: comments unreadable: not queued' no "$(has "$log" ENQUEUE)"
+check '... exit 0' 0 "$rc"
+
+# Seven stuck at once: five tries a sweep, the rest named for the next.
+fix=$tmp/fix-cap
+mkdir -p "$fix"
+export FIX=$fix
+for n in 31 32 33 34 35 36 37; do
+  stuck_base | jq --argjson n "$n" '.number = $n | .id = "PR_\($n)" | .autoMergeRequest.enabledAt = "2026-12-05T06:\($n):00Z"' >"$fix/pr-$n.json"
+done
+relist_all
+STUCK_MAX_PER_SWEEP=2 sweep --dry-run
+check 'cap of 2 (dry run): two would be queued' 2 "$(grep -c 'dry run: not queued' <<<"$out")"
+check '... the rest deferred by name' yes "$(has "$out" 'deferred: #33 #34 #35 #36 #37')"
+STUCK_MAX_PER_SWEEP=five sweep --dry-run
+check 'cap not a whole number: a warning' yes "$(has "$out" '::warning::queue-reentry: not whole numbers, so the defaults are used: STUCK_MAX_PER_SWEEP')"
+check '... and the default 5' 5 "$(grep -c 'dry run: not queued' <<<"$out")"
+sweep
+check '7 eligible: 5 queued' 5 "$(grep -c '^ENQUEUE' <<<"$log")"
+check '... the 2 newest deferred to the next sweep' yes "$(has "$out" 'deferred: #36 #37')"
+check '... and left without a note' "no no" "$(has "$log" 'POST 36') $(has "$log" 'POST 37')"
+sweep
+check 'next sweep: the 2 deferred are queued' "ENQUEUE PR_36 $HEAD ENQUEUE PR_37 $HEAD" "$(grep '^ENQUEUE' <<<"$log" | tr '\n' ' ' | sed 's/ $//')"
 
 echo
 echo "queue-reentry fixtures: $pass passed, $fail failed"

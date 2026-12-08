@@ -15,7 +15,10 @@
  * - The write moves the agent's folder settings pin only through
  *   `withPersonRepin`, so another held edit in that file stays held (M4).
  * - One audit row names who asked, as they are, and who approved, with how
- *   their sign-in stood (M5).
+ *   their sign-in stood, in a field of its own (M5, DOR-5626).
+ * - The card names the agent being moved by name, which may not be the one
+ *   asking, and an account left to the default by what it resolves to now
+ *   (DOR-5626).
  * - Schedules that follow the agent are not asked again: who pays is not what
  *   a run does (DOR-5097).
  *
@@ -24,6 +27,7 @@
 import { z } from 'zod';
 import { readManifest } from '@dorkos/shared/manifest';
 import { AgentRuntimeSchema } from '@dorkos/shared/mesh-schemas';
+import { approvalSubjectPlace } from '@dorkos/shared/approval-schemas';
 import { EFFORT_LEVELS } from '@dorkos/shared/constants';
 import {
   CapabilityToolError,
@@ -35,11 +39,15 @@ import {
   type CapabilityHandlerContext,
 } from '../../capabilities/index.js';
 import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
-import { validateBoundaryOrDorkHome } from '../../../../lib/boundary.js';
+import { homeForShortFolders, validateBoundaryOrDorkHome } from '../../../../lib/boundary.js';
 import { agentSelectorSchema } from '../agent-file-inputs.js';
 import { describeExecutionChange, type AgentExecutionChange } from '../agent-execution.js';
-import type { AccountProposalVerdict, AgentAccountReach } from './agent-account-reach.js';
-import { AgentUpdateError, updateAgentManifest } from '../agent-updater.js';
+import type {
+  AccountProposalScope,
+  AccountProposalVerdict,
+  AgentAccountReach,
+} from './agent-account-reach.js';
+import { AGENT_CHANGED_MESSAGE, AgentUpdateError, updateAgentManifest } from '../agent-updater.js';
 import {
   agentUpdateFailure,
   jsonResult,
@@ -98,11 +106,19 @@ function judgeAccount(
   args: UpdateAgentExecutionArgs
 ): Promise<AccountProposalVerdict> {
   if (!reach) return Promise.resolve({ ok: false, reason: ACCOUNT_UNAVAILABLE });
-  return reach.judge(args.account ?? null, {
+  return reach.judge(args.account ?? null, scopeOf(target, args));
+}
+
+/** Where an account is judged and named: the target agent, on the runtime it would have. */
+function scopeOf(
+  target: { agentPath: string; manifest: Manifest },
+  args: UpdateAgentExecutionArgs
+): AccountProposalScope {
+  return {
     runtime: args.runtime ?? target.manifest.runtime,
     home: target.agentPath,
     agentId: target.manifest.id,
-  });
+  };
 }
 
 /**
@@ -164,10 +180,51 @@ export async function describeAgentExecutionApproval(
   }
   return describeExecutionChange(manifest, args, {
     account: {
-      from: deps.accountReach?.currentName(manifest.account) ?? 'the default',
+      from: await currentAccountWords(deps.accountReach, target, args),
       to: proposedAccountWords(args.account ?? null, verdict),
     },
   });
+}
+
+/**
+ * How a card names the account an agent runs on now: its label, or for none
+ * set, "the default (Main)" by what the default resolves to now (DOR-5626).
+ */
+async function currentAccountWords(
+  reach: AgentAccountReach | undefined,
+  target: { agentPath: string; manifest: Manifest },
+  args: UpdateAgentExecutionArgs
+): Promise<string> {
+  const named = reach?.currentName(target.manifest.account);
+  if (named) return named;
+  const resolved = await reach?.defaultName(scopeOf(target, args));
+  return resolved ? `the default (${resolved})` : 'the default';
+}
+
+/**
+ * The agent a card names: the one in the agent file at the folder the write
+ * resolves to, by its own name and id, and that folder, which the card shows
+ * in short form so a person can check it (DOR-5626). Never a directory's name for the folder the
+ * call sent: a link to another agent's folder changes that other agent.
+ *
+ * @param deps - Tool deps (`meshCore` for `agent_id` resolution).
+ * @param args - The call's arguments.
+ * @returns The agent, or `undefined` when it cannot be read.
+ */
+export async function describeAgentExecutionSubject(
+  deps: AgentToolDeps,
+  args: UpdateAgentExecutionArgs
+): Promise<{ label: string; id: string; place: string } | undefined> {
+  try {
+    const { agentPath, manifest } = await readTargetAgent(deps, args);
+    return {
+      label: manifest.displayName ?? manifest.name,
+      id: manifest.id,
+      place: agentPath,
+    };
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -187,6 +244,9 @@ export function createUpdateAgentExecutionHandler(deps: AgentToolDeps) {
     try {
       const target = await readTargetAgent(deps, args);
       const { agentPath, manifest } = target;
+      if (!isTheAgentTheCardNamed(context, manifest.id, agentPath)) {
+        return jsonResult({ error: AGENT_CHANGED_MESSAGE, code: 'AGENT_CHANGED' }, true);
+      }
       if (describeExecutionChange(manifest, args) === undefined) {
         return jsonResult({ error: NOTHING_TO_CHANGE, code: 'VALIDATION' }, true);
       }
@@ -196,7 +256,14 @@ export function createUpdateAgentExecutionHandler(deps: AgentToolDeps) {
         ...(args.effort !== undefined ? { effort: args.effort } : {}),
       };
       if (!changesAccount(manifest, args)) {
-        return jsonResult(await updateAgentManifest({ agentPath, body, meshCore: deps.meshCore }));
+        return jsonResult(
+          await updateAgentManifest({
+            agentPath,
+            body,
+            meshCore: deps.meshCore,
+            expectedId: manifest.id,
+          })
+        );
       }
       // The filter again, against the state now (M3): the switch, the row and
       // the project may all have moved since the card.
@@ -215,6 +282,7 @@ export function createUpdateAgentExecutionHandler(deps: AgentToolDeps) {
           body: { ...body, account: args.account ?? null },
           meshCore: deps.meshCore,
           accountApproved: true,
+          expectedId: manifest.id,
         })
       );
       const from = manifest.account ?? null;
@@ -228,7 +296,7 @@ export function createUpdateAgentExecutionHandler(deps: AgentToolDeps) {
           ...(context.mcpServer ? { mcpServer: context.mcpServer } : {}),
           ...(isTrustedCaller(context.trusted) ? { person: true } : {}),
         },
-        approver: approverOf(context),
+        approvedBy: approvedByOf(context),
         ...(context.approval?.via === 'approval'
           ? { approvalId: context.approval.approvalId }
           : {}),
@@ -240,16 +308,30 @@ export function createUpdateAgentExecutionHandler(deps: AgentToolDeps) {
   };
 }
 
-/** Who approved, with how their sign-in stood (M5): "Local operator, login off" is not a named person. */
-function approverOf(context: CapabilityHandlerContext): string {
+/**
+ * Whether the agent this write reached is the one the card named, by id and
+ * folder (DOR-5626). A folder can point at another agent between the card and
+ * the write; the approval is bound to the agent too, so this is the last check,
+ * at the write itself. A call no card was answered for has nothing to compare.
+ */
+function isTheAgentTheCardNamed(
+  context: CapabilityHandlerContext,
+  id: string,
+  agentPath: string
+): boolean {
+  const shown = context.approval?.via === 'approval' ? context.approval.subject : undefined;
+  if (!shown) return true;
+  return shown.id === id && shown.place === approvalSubjectPlace(agentPath, homeForShortFolders());
+}
+
+/** Who approved (M5): the signed-in account, or `null` for the local operator with login off. */
+function approvedByOf(context: CapabilityHandlerContext): string | null {
   const decidedBy = isTrustedCaller(context.trusted)
     ? context.trusted.decidedBy
     : context.approval?.via === 'approval'
       ? context.approval.decidedByUserId
       : undefined;
-  return decidedBy === undefined || decidedBy === 'Local operator'
-    ? 'Local operator, login off'
-    : `${decidedBy}, signed in`;
+  return decidedBy === undefined || decidedBy === 'Local operator' ? null : decidedBy;
 }
 
 /**
@@ -304,6 +386,11 @@ export function defineUpdateAgentExecution(requireDeps: (deps: CapabilityDeps) =
     // card's detail, read from the agent as it stands and bound into the
     // approval (`describeApprovalChange`).
     approvalDisplayFields: ['agent_id', 'cwd'],
+    // The card names the agent being moved, by id or by its folder (DOR-1929), and
+    // reads the name from the agent file the write changes (DOR-5626).
+    approvalSubject: { field: 'agent_id', kind: 'agent', folderField: 'cwd' },
+    describeApprovalSubject: (deps, input) =>
+      describeAgentExecutionSubject(requireDeps(deps), input as UpdateAgentExecutionArgs),
     describeApprovalChange: (deps, input) =>
       describeAgentExecutionApproval(requireDeps(deps), input as UpdateAgentExecutionArgs),
     surfaces: {

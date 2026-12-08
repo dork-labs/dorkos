@@ -73,7 +73,6 @@ vi.mock('../enumerate-mcp-servers.js', () => ({
   enumerateCodexMcpServers: vi.fn(async () => null),
 }));
 vi.mock('../scan-skill-commands.js', () => ({ scanSkillCommands: vi.fn(() => []) }));
-
 const configState = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 
 vi.mock('../../../core/config-manager.js', async (importOriginal) => {
