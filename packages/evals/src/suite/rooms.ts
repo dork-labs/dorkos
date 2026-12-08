@@ -105,7 +105,7 @@ import {
   finishTestTurns,
   clearRoomLead,
   haltRoom,
-  postAsAgent,
+  postAsAgentOrThrow,
   postToRoom,
   reactAsAgent,
   resetTestMode,
@@ -626,7 +626,7 @@ export const roomsToolPostIsTheOnlyReplyCase: EvalCase = {
         settleWhen: (collected) => observedTurns(collected).length >= 1,
         quietMs: 500,
       });
-      await postAsAgent({
+      await postAsAgentOrThrow({
         baseUrl: ctx.baseUrl,
         roomId: room.roomId,
         agentPath: agentDir(ctx.sandbox, 'ada'),
@@ -858,7 +858,7 @@ export const roomsDmToolPostLandsAndTriggersNobodyCase: EvalCase = {
         settleWhen: (collected) => observedTurns(collected).length >= 1,
         quietMs: 500,
       });
-      await postAsAgent({
+      await postAsAgentOrThrow({
         baseUrl: ctx.baseUrl,
         roomId: room.roomId,
         agentPath: agentDir(ctx.sandbox, 'ada'),

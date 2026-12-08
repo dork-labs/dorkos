@@ -827,15 +827,53 @@ export async function postAsAgent(opts: {
   roomId: string;
   agentPath: string;
   text: string;
-}): Promise<{ ok: boolean; code?: string }> {
+}): Promise<{
+  ok: boolean;
+  code?: string;
+  posted?: boolean;
+  reason?: string;
+  handedOff?: boolean;
+}> {
   const token = await mintAgentToken({ baseUrl: opts.baseUrl, agentPath: opts.agentPath });
   const res = await fetch(`${opts.baseUrl}/api/capabilities/rooms.post/invoke`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-DorkOS-Agent': token },
     body: JSON.stringify({ roomId: opts.roomId, text: opts.text }),
   });
-  const body = (await res.json().catch(() => ({}))) as { code?: string };
-  return res.ok ? { ok: true } : { ok: false, ...(body.code ? { code: body.code } : {}) };
+  const body = (await res.json().catch(() => ({}))) as {
+    code?: string;
+    posted?: boolean;
+    reason?: string;
+    handedOff?: boolean;
+  };
+  if (!res.ok) return { ok: false, ...(body.code ? { code: body.code } : {}) };
+  // A 200 can still say the post did not land (a stale read, a hand-off): carry
+  // that back so a case can fail on it instead of reading silence as success.
+  return {
+    ok: true,
+    ...(body.posted !== undefined ? { posted: body.posted } : {}),
+    ...(body.reason ? { reason: body.reason } : {}),
+    ...(body.handedOff !== undefined ? { handedOff: body.handedOff } : {}),
+  };
+}
+
+/**
+ * Post AS AN AGENT and fail loudly unless the post landed.
+ *
+ * The rooms evals that post through the tool used to ignore the answer, so a
+ * `200 { posted: false }` read as success and the case later failed with no
+ * cause in the log (DOR evals, Dec 8: two cases red on Linux CI only).
+ *
+ * @param opts - As {@link postAsAgent}.
+ * @throws When the call is refused or answers `posted: false`, naming the reason.
+ */
+export async function postAsAgentOrThrow(opts: Parameters<typeof postAsAgent>[0]): Promise<void> {
+  const r = await postAsAgent(opts);
+  if (r.ok && r.posted !== false) return;
+  throw new Error(
+    `post_to_room did not land: ok=${r.ok} code=${r.code ?? '-'} posted=${String(r.posted)} ` +
+      `reason=${r.reason ?? '-'} handedOff=${String(r.handedOff)}`
+  );
 }
 
 /**
