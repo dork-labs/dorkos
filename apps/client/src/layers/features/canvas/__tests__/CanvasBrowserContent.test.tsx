@@ -361,7 +361,7 @@ describe('CanvasBrowserContent — a dev server on this machine', () => {
   // are external targets, but they are still this server. Made-up addresses.
   it.each([
     ['its tunnel address', 'https://box.tail.ts.net/'],
-    ['its Wi-Fi address', 'http://192.168.1.20:4242/'],
+    ['its network address', 'http://192.168.1.20:4242/'],
     ['its hub address', 'https://hub.example.com/'],
   ])('frames this server by %s without same-origin powers', async (_what, url) => {
     seedOwnOrigins([

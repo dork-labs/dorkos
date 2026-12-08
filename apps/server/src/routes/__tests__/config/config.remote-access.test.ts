@@ -219,7 +219,7 @@ describe('the Remote Access switch (DOR-3650)', () => {
   const OTHER_DEVICES: readonly [string, Record<string, string>][] = [
     ['the own tunnel', { [VIA]: 'own-tunnel' }],
     ['managed remote access', { [VIA]: 'managed' }],
-    ['Wi-Fi', { [VIA]: 'lan' }],
+    ['network', { [VIA]: 'lan' }],
     ['a proxy on this computer', { 'x-forwarded-for': '203.0.113.9' }],
   ];
 
