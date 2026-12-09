@@ -27,6 +27,11 @@
 
 import { z } from 'zod';
 
+import {
+  WorkspaceSnapshotProperties,
+  WorkspaceSnapshotWireProperties,
+} from './telemetry-snapshot.js';
+
 /** Maximum length for the free-form string properties carried by an event. */
 const MAX_STRING_LEN = 64;
 
@@ -41,6 +46,7 @@ export const TELEMETRY_EVENT_NAMES = [
   'session_created',
   'first_run_completed',
   'instance_active',
+  'workspace_snapshot',
 ] as const;
 
 /** One of the curated {@link TELEMETRY_EVENT_NAMES}. */
@@ -159,6 +165,14 @@ export const TelemetryEventSchema = z.discriminatedUnion('event', [
       ...TELEMETRY_ENVELOPE_FIELDS,
     })
     .strict(),
+  // Its own send-time fields: `$process_person_profile` or, linked, a `$set` (DOR-5072).
+  z
+    .object({
+      event: z.literal('workspace_snapshot'),
+      properties: WorkspaceSnapshotWireProperties,
+      ...TELEMETRY_ENVELOPE_FIELDS,
+    })
+    .strict(),
 ]);
 
 /** A single fully-enveloped, registry-validated telemetry event. */
@@ -193,6 +207,9 @@ export const TelemetryEventInputSchema = z.discriminatedUnion('event', [
     .object({ event: z.literal('first_run_completed'), properties: FirstRunCompletedProperties })
     .strict(),
   z.object({ event: z.literal('instance_active'), properties: InstanceActiveProperties }).strict(),
+  z
+    .object({ event: z.literal('workspace_snapshot'), properties: WorkspaceSnapshotProperties })
+    .strict(),
 ]);
 
 /** The caller-supplied `{ event, properties }` half of a telemetry event. */
