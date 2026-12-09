@@ -1,9 +1,10 @@
 /**
  * @vitest-environment jsdom
  */
-import { describe, it, expect, vi, beforeEach, afterEach, beforeAll } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, act, fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { renderAtUrl } from '@/test-helpers/render-at-url';
 import type {
   InstallationUpdateCheck,
   InstallIntegrity,
@@ -172,27 +173,7 @@ function setUpdatesState(
 }
 
 // ---------------------------------------------------------------------------
-// Polyfills (pointer capture for Radix ripples, matchMedia for responsive)
-// ---------------------------------------------------------------------------
-
-beforeAll(() => {
-  Object.defineProperty(window, 'matchMedia', {
-    writable: true,
-    value: vi.fn().mockImplementation((query: string) => ({
-      matches: false,
-      media: query,
-      onchange: null,
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    })),
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Fixtures
+// Fixtures (matchMedia comes from test-setup.ts, the desktop answer)
 // ---------------------------------------------------------------------------
 
 function makeInstalled(overrides: Partial<InstalledPackage> = {}): InstalledPackage {
@@ -551,6 +532,25 @@ describe('InstalledPackagesView', () => {
       await user.click(screen.getByRole('button', { name: 'Updating Reviewer' }));
 
       expect(applyUpdates).not.toHaveBeenCalled();
+    });
+
+    it('confirms an update opened from a link, even one that runs nothing (DOR-3069)', async () => {
+      // Purpose: Security's Should on #5310. Any page can open the `update`
+      // link, so a link must land on the confirm and never apply by itself,
+      // even when a row's own button would update at once.
+      const user = userEvent.setup();
+      const quiet = staleCheck(REVIEWER, '1.3.0');
+      showRows([REVIEWER], [quiet]);
+
+      renderAtUrl(
+        <InstalledPackagesView />,
+        `/?update=${encodeURIComponent(REVIEWER.installPath)}`
+      );
+
+      const dialog = await screen.findByRole('dialog', { name: 'Update Reviewer?' });
+      expect(applyUpdates).not.toHaveBeenCalled();
+      await user.click(within(dialog).getByRole('button', { name: 'Update Reviewer' }));
+      expect(applyUpdates).toHaveBeenCalledWith([{ installation: REVIEWER, check: quiet }]);
     });
 
     it('moves focus to the row’s status line when its Update button leaves', async () => {

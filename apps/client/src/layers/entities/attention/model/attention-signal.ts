@@ -51,9 +51,13 @@ export type AttentionSignalKind =
   | 'extension-decision'
   | 'connection-confirmation'
   | 'browser-handoff'
-  | 'schedule-failure';
+  | 'schedule-failure'
+  | 'security-update';
 
 /**
+ * A security fix on offer for an installed package (DOR-3069) is counted by the
+ * Inbox only: it is about a package, not a session.
+ *
  * Repeated schedule failures are counted by the Inbox only. Their source is
  * durable run health; a success removes them without a separate dismiss state.
  *
@@ -70,6 +74,7 @@ export type HeadsUpSignalKind = Exclude<
   | 'connection-confirmation'
   | 'browser-handoff'
   | 'schedule-failure'
+  | 'security-update'
 >;
 
 /**
