@@ -61,6 +61,7 @@ import { createTrackedSpawn } from './tracked-spawn.js';
 import { sharedWarmProcessLedger } from './warm-process-ledger.js';
 import { validatedRecoveryRoute } from '../messaging/launch/required-launch.js';
 import { isCreditsClaudeRoot } from '../credits-root.js';
+import { isNeverUseClaudeFolder } from '../../../health/account-signin-policy.js';
 
 type RecoveryRoute = ReturnType<typeof validatedRecoveryRoute>;
 
@@ -199,6 +200,11 @@ export function createPumpLauncher(
   return ({ sessionId, prompt }): PumpQuery => {
     const plan = currentPlan();
     const root = plan.fingerprint.account.root;
+    // The plan was read before this launch waited for a warm slot, and a
+    // person can mark its folder never-use in that wait (DOR-3418). Asked
+    // again here, so no process starts on a folder already excluded.
+    if (!isCreditsClaudeRoot(root) && isNeverUseClaudeFolder(root))
+      throw new Error('This Claude folder is excluded in Runtimes.');
     const route = validatedRecoveryRoute(
       root,
       isCreditsClaudeRoot(root),

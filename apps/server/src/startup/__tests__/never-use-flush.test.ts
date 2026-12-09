@@ -192,6 +192,19 @@ describe('a never-use change', () => {
     expect(registry.warmth('busy-b')).toBe('warm');
   });
 
+  it('flushes nothing when the list excludes the same folders as before', async () => {
+    exclude();
+    await vi.waitFor(() => expect(watched).toHaveLength(2));
+
+    exclude();
+    accountSigninPolicy()!.removeFolder('acct-unknown');
+
+    // Bounds a negative: two event-loop turns, enough for a started flush to show.
+    await settle();
+    await settle();
+    expect(watched).toHaveLength(2);
+  });
+
   it('flushes nothing when the policy write fails', async () => {
     await registry.acquire('idle-b', onFolder(accountB)).warm();
     expect(await reader.hasTranscript(vault, SESSION)).toEqual({ exists: true, root: accountB });

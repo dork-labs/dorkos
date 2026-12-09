@@ -2,6 +2,7 @@
 covers:
   - 'fix(accounts): a never-use change flushes the root index, watcher roots and warm processes on that folder (DOR-3418)'
   - 'fix(accounts): a never-use flush re-derives first, keeps marks until close, and survives a failure (DOR-3418)'
+  - 'fix(accounts): a launch asks again whether its folder is never-use before it starts (DOR-3418)'
 ---
 
 ### Security
