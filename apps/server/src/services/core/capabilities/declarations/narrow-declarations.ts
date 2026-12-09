@@ -232,7 +232,7 @@ function assertCallerBar(
     fail('names person bar copy but not the person bar');
   }
   if (bar === undefined) return;
-  if (bar === 'chat-turn') return assertChatTurnBar(capability, fail);
+  if (bar === 'chat-turn' || bar === 'agent-shell') return assertChatTurnBar(capability, bar, fail);
   if (bar === 'program') return assertProgramBar(capability, fail);
   if (http!.audience !== 'person') fail('has a caller bar, so only a person may call it');
   if (bar === 'account-decision' && http!.ownerOnly === undefined) {
@@ -262,23 +262,27 @@ function assertCallerBar(
  * less: no person-only audience or hint, no MCP surface (the in-session tools
  * already know their chat), no network mode, and no confirm-first hold, which
  * carries a person's bar of its own. Another bar's own words are refused by
- * {@link assertCallerBar} before this runs.
+ * {@link assertCallerBar} before this runs. The `agent-shell` bar (DOR-5645) is the same bar
+ * for a command in the turn's shell, so it takes the same rules.
  *
  * @param capability - The capability being composed, declaring the bar.
+ * @param bar - Which of the two bars it declares.
  * @param fail - Throws naming what the declaration may not have.
  */
 function assertChatTurnBar(
   capability: Pick<CapabilityDefinition, 'network' | 'confirmFirst' | 'surfaces'>,
+  bar: 'chat-turn' | 'agent-shell',
   fail: (why: string) => never
 ): void {
   const { surfaces } = capability;
-  if (surfaces.http!.audience !== undefined) fail('has the chat-turn bar, so it has no audience');
-  if (surfaces.http!.agentsUse !== undefined) fail('has the chat-turn bar, so it names no hint');
-  if (surfaces.mcp !== undefined) fail('has the chat-turn bar, so it has no MCP surface');
-  if (capability.network !== undefined) fail('has the chat-turn bar, so it has no network mode');
-  if (capability.confirmFirst !== undefined) {
-    fail('has the chat-turn bar, so it has no confirm-first hold');
-  }
+  const has = `has the ${bar} bar, so it`;
+  if (surfaces.http!.audience !== undefined) fail(`${has} has no audience`);
+  if (surfaces.http!.agentsUse !== undefined) fail(`${has} names no hint`);
+  if (surfaces.mcp !== undefined) fail(`${has} has no MCP surface`);
+  // The shell's door is its own HTTP path only: no CLI verb beside it (DOR-5645).
+  if (bar === 'agent-shell' && surfaces.cli !== undefined) fail(`${has} has no CLI verb`);
+  if (capability.network !== undefined) fail(`${has} has no network mode`);
+  if (capability.confirmFirst !== undefined) fail(`${has} has no confirm-first hold`);
 }
 
 /**

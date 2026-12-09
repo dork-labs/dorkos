@@ -49,9 +49,24 @@ export const AuditVisibilitySchema = z
 /** An audit event's visibility class. */
 export type AuditVisibility = z.infer<typeof AuditVisibilitySchema>;
 
-/** Where an action came in. */
+/**
+ * Where an action came in. `flow-cli` is a connector call a command in an
+ * agent's own shell made through the agent-shell connector door (DOR-5645), so a
+ * reader can tell it from the same agent's MCP tool call.
+ */
 export const AuditSurfaceSchema = z
-  .enum(['app', 'http', 'mcp', 'cli', 'relay', 'task', 'bridge', 'runtime-tool', 'system'])
+  .enum([
+    'app',
+    'http',
+    'mcp',
+    'cli',
+    'relay',
+    'task',
+    'bridge',
+    'runtime-tool',
+    'system',
+    'flow-cli',
+  ])
   .openapi('AuditSurface');
 
 /** An audit event's surface. */

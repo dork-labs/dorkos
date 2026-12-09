@@ -56,10 +56,13 @@ import {
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
 import { ConnectorRegistry } from '../../registry.js';
 import { createServerPrincipal } from '../../principal/server-principal.js';
+import type { ServerPrincipalProof } from '../../../core/connections-lease/index.js';
+import { agentShellPart, type AgentShellHarness } from './allowance-harness-shell.js';
 import { ConnectorExecutionAuthorizationService } from '../../execution/authorization-service.js';
 import type { ConnectorExecutionBroker } from '../../execution/execution-broker.js';
 import type { ConnectorAccessQueryService } from '../../execution/access-query-service.js';
 import { connectorExecutionDomain } from '../../execution/execution-capabilities.js';
+import { agentShellDomain } from '../../agent-shell/agent-shell-capabilities.js';
 import { setLiveAllowanceReader } from '../allowance-preflight.js';
 
 export const OWNER = { kind: 'local_install', installationId: 'install-a' } as const;
@@ -141,8 +144,16 @@ function inputSchema(slug: string) {
 let counter = 0;
 const fresh = () => `allowance-writes-${(counter += 1)}`;
 
+/** One call that reached the app: what ran, under which surface, as whom. */
+export interface HarnessCall {
+  capabilityId: string;
+  operationRevisionId: string;
+  surface?: string;
+  principal?: ServerPrincipalProof;
+}
+
 /** What a test file reaches through the harness. */
-export interface AllowanceHarness {
+export interface AllowanceHarness extends AgentShellHarness {
   /** The test's database. */
   readonly db: Db;
   /** The fake provider's instance id. */
@@ -162,7 +173,7 @@ export interface AllowanceHarness {
   markedChat(
     origin?: AllowanceChainOrigin,
     source?: ReadMarkSource | null,
-    start?: { chat?: string; opts?: MessageOpts }
+    start?: { chat?: string; opts?: MessageOpts; mode?: string }
   ): Promise<string>;
   /** One write from the chat: ran, or the card's outcome, and how many cards wait. */
   write(
@@ -185,6 +196,12 @@ export interface AllowanceHarness {
   readonly approvalsSeen: unknown[];
   /** One `list_granted_operations` call from the chat, for one connection. */
   listOperations(chat: string, connectionId: string): Promise<unknown>;
+  /** Every call that reached the app, with the surface it was recorded under. */
+  calls(): HarnessCall[];
+  /** Run `fn` while each later call is at the app; `undefined` stops. */
+  setDuringCall(fn: (() => void) | undefined): void;
+  /** The chat's own runtime principal, as its MCP tools carry it. */
+  principalFor(chat: string): ServerPrincipalProof;
 }
 
 /** How a test file sets the harness up. */
@@ -205,7 +222,11 @@ export function useAllowanceHarness(options: AllowanceHarnessOptions = {}): Allo
   const origins = new Map<string, AllowanceChainOrigin>();
   let live: { teams: string[] } | undefined;
   let readsFail = false;
-  const calls: { capabilityId: string; operationRevisionId: string }[] = [];
+  const calls: HarnessCall[] = [];
+  // Runs while a call is at the app, as a turn ending mid-call would.
+  let duringCall: (() => void) | undefined;
+  // The agent-shell doors' reads and calls (DOR-5645), over this harness's registry.
+  const shellPart = agentShellPart(() => ({ registry, approvals }), principalFor, AGENT, TRACKER);
   const approvalsSeen: unknown[] = [];
   const lines: { eventType: string; metadata?: unknown }[] = [];
 
@@ -214,11 +235,16 @@ export function useAllowanceHarness(options: AllowanceHarnessOptions = {}): Allo
       capabilityId: string;
       target: { operationRevisionId: string; arguments: Record<string, unknown> };
       approval?: unknown;
+      surface?: string;
+      principal?: ServerPrincipalProof;
     }) => {
       calls.push({
         capabilityId: request.capabilityId,
         operationRevisionId: request.target.operationRevisionId,
+        surface: request.surface,
+        principal: request.principal,
       });
+      duringCall?.();
       if (request.capabilityId !== 'connectors.execute_read') approvalsSeen.push(request.approval);
       if (request.capabilityId === 'connectors.execute_read') {
         if (readsFail) throw new Error('the app answered with an error');
@@ -285,6 +311,8 @@ export function useAllowanceHarness(options: AllowanceHarnessOptions = {}): Allo
   beforeEach(() => {
     execute.mockClear();
     calls.length = 0;
+    shellPart.reset();
+    duringCall = undefined;
     approvalsSeen.length = 0;
     lines.length = 0;
     origins.clear();
@@ -362,7 +390,7 @@ export function useAllowanceHarness(options: AllowanceHarnessOptions = {}): Allo
       ownsAgent: () => false,
     });
     const broker = { execute } as unknown as ConnectorExecutionBroker;
-    registry = composeRegistry([connectorExecutionDomain], {
+    const deps: Record<string, unknown> = {
       connectorExecutionDeps: {
         authorization,
         broker,
@@ -379,7 +407,11 @@ export function useAllowanceHarness(options: AllowanceHarnessOptions = {}): Allo
         // The boot wiring itself, so a test fails if boot ever drops part of it.
         allowance: wireAllowanceGate(authorization, broker, db),
       },
-    } as never);
+      ...shellPart.deps,
+    };
+    registry = composeRegistry([connectorExecutionDomain, agentShellDomain], deps as never);
+    // Back-written, as boot does (`dorkos-registry.ts`): the agent-shell doors call through it.
+    deps.registry = registry;
     // After the boot wiring, which wires the real reader.
     if (!options.realOrigins) {
       setAllowanceChainOrigin((sessionId) => origins.get(sessionId) ?? 'unknown');
@@ -404,7 +436,7 @@ export function useAllowanceHarness(options: AllowanceHarnessOptions = {}): Allo
   async function markedChat(
     origin: AllowanceChainOrigin = 'team',
     source: ReadMarkSource | null = { kind: 'connector', connectionId: TRACKER },
-    start: { chat?: string; opts?: MessageOpts } = {}
+    start: { chat?: string; opts?: MessageOpts; mode?: string } = {}
   ) {
     const chat = start.chat ?? fresh();
     origins.set(chat, origin);
@@ -416,7 +448,7 @@ export function useAllowanceHarness(options: AllowanceHarnessOptions = {}): Allo
           yield { type: 'done', data: {} } as StreamEvent;
         },
       } as unknown as AgentRuntime,
-      () => 'acceptEdits'
+      () => start.mode ?? 'acceptEdits'
     );
     for await (const _event of runtime.sendMessage(chat, 'hi', start.opts)) {
       // drain
@@ -509,5 +541,11 @@ export function useAllowanceHarness(options: AllowanceHarnessOptions = {}): Allo
     destroy,
     approvalsSeen,
     listOperations,
+    ...shellPart.api,
+    setDuringCall(fn) {
+      duringCall = fn;
+    },
+    calls: () => [...calls],
+    principalFor,
   };
 }

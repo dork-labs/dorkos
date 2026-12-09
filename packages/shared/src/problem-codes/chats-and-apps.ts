@@ -205,6 +205,11 @@ export const CHAT_AND_APP_PROBLEM_CODES = [
     status: 403,
     title: 'Only a DorkOS chat’s own turn can read its messages.',
   },
+  /**
+   * A command in an agent's shell called after its chat's turn ended (the `agent-shell` bar,
+   * DOR-5645): its token is the chat's own, but nothing may act for a turn that is over.
+   */
+  { code: 'call_ended', status: 409, title: 'The chat turn this command ran in has ended.' },
   /** Every id that is not a message sent to the calling chat: one answer, whatever the reason. */
   {
     code: 'chat_message_not_found',

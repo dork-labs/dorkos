@@ -51,8 +51,12 @@ import { Hono } from 'hono';
 
 import type { CapabilityRegistry } from '../services/core/capabilities/index.js';
 import type { ApiEnv } from '../http/api-chain.js';
-import { dispatchCapability, type CapabilityDoorPorts } from './capability-dispatch.js';
-import { readJsonBody } from '@dorkos/http-kit';
+import {
+  dispatchCapability,
+  UNKNOWN_CAPABILITY,
+  type CapabilityDoorPorts,
+} from './capability-dispatch.js';
+import { problem, readJsonBody } from '@dorkos/http-kit';
 
 /**
  * Build the capability-invoke router over a composed registry.
@@ -76,13 +80,19 @@ export function createCapabilitiesInvokeRoutes(
   const router = new Hono<ApiEnv>();
   // A request with no body reads as none at all, as Express 5's `req.body`
   // did; capabilities with an empty input schema (`config.get`) accept `{}`.
-  router.post('/:id/invoke', (c) =>
-    dispatchCapability(c, {
+  router.post('/:id/invoke', (c) => {
+    const id = c.req.param('id');
+    // The agent-shell doors (DOR-5645) answer only on their own paths, which the network level
+    // refuses by path; here they read as an id no capability has.
+    if (registry.get(id)?.surfaces.http?.callerBar === 'agent-shell') {
+      return problem(c, 'unknown_capability', { detail: UNKNOWN_CAPABILITY });
+    }
+    return dispatchCapability(c, {
       registry,
-      id: c.req.param('id'),
+      id,
       input: readJsonBody(c, { emptyAs: {} }),
       ...(ports ? { ports } : {}),
-    })
-  );
+    });
+  });
   return router;
 }

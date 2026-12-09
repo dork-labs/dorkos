@@ -38,6 +38,7 @@ import { marketplaceDoorsDomain } from '../../marketplace/doors/marketplace-door
 import { defaultAgentDomain } from '../config/default-agent/default-agent-capability.js';
 import { connectorDomain } from '../../connectors/connector-capabilities.js';
 import { connectorExecutionDomain } from '../../connectors/execution/execution-capabilities.js';
+import { agentShellDomain } from '../../connectors/agent-shell/agent-shell-capabilities.js';
 import { connectorHoldDomain } from '../../connectors/execution/hold-capabilities.js';
 import { mcpDomain } from '../../mesh/mcp-capabilities.js';
 import { roomsDomain } from '../../rooms/room-capabilities.js';
@@ -261,6 +262,8 @@ export function composeDorkOsCapabilityRegistry(
   }
   if (deps.connectorDeps) domains.push(connectorDomain);
   if (deps.connectorExecutionDeps) domains.push(connectorExecutionDomain, connectorHoldDomain);
+  // On every server, so the document and the routes agree; with no connected apps they say so.
+  domains.push(agentShellDomain);
   if (deps.mcpDeps) domains.push(mcpDomain);
   // The MCP servers a person adds for every agent, on `/api/mcp-servers` (DOR-4978).
   if (deps.globalMcpPersonDeps) domains.push(globalMcpPersonDomain);
@@ -476,6 +479,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     connectorDomain,
     connectorExecutionDomain,
     connectorHoldDomain,
+    agentShellDomain,
     mcpDomain,
     globalMcpPersonDomain,
     telemetryDestinationDomain,

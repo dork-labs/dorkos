@@ -63,7 +63,8 @@ import {
 } from '../services/core/auth/sessions/network-level.js';
 import { networkTurnHeld } from '../services/core/auth/sessions/network-turn-ceiling.js';
 import { refuseNetworkUnlessOwnerLowers } from './network-owner-lowers.js';
-import { deviceIdOf } from '../services/core/auth/sessions/signed-in-devices.js';
+import { isAgentShellDoor } from './agent-shell-door.js';
+import { readGroupOf } from './read-group.js';
 import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import { logger } from '../lib/logger.js';
 import type { ApiEnv } from '../http/api-chain.js';
@@ -112,7 +113,7 @@ import { sessionAccountFacts } from '../services/core/member-checks/member-direc
 const STILL_STARTING = 'DorkOS is still starting. Try again in a moment.';
 
 /** What an id no capability has answers. */
-const UNKNOWN_CAPABILITY = 'No action has that id. List them with `dorkos capabilities`.';
+export const UNKNOWN_CAPABILITY = 'No action has that id. List them with `dorkos capabilities`.';
 
 /**
  * The capabilities whose call stops when its client goes away, as their hand
@@ -577,6 +578,7 @@ export function capabilityRequestFacts(
   let turnHeld: boolean | undefined;
   let manages: boolean | undefined;
   let origin: boolean | undefined;
+  let shellDoor: boolean | undefined;
   let frontDoor: ReturnType<typeof frontDoorRefusal> | null = null;
   const frontDoorAnswer = () =>
     frontDoor === null ? (frontDoor = frontDoorRefusal(facts)) : frontDoor;
@@ -624,20 +626,9 @@ export function capabilityRequestFacts(
     get trustedOrigin() {
       return (origin ??= isTrustedRequestOrigin(facts.headers.origin));
     },
+    get agentShellDoor() {
+      return (shellDoor ??= isAgentShellDoor(facts));
+    },
     personOnRestPath,
   });
-}
-
-/**
- * What a person's repeated reads are grouped by in the audit log (DOR-4978):
- * the sign-in's opaque device id, else the network address. Never a session
- * id, a key or anything the caller chose. Carried on the person proof to the
- * audit observer only, never into a handler's context.
- *
- * @param facts - The request's facts.
- */
-function readGroupOf(facts: RequestFacts): string {
-  const sessionId = facts.user?.sessionId;
-  if (sessionId) return `sign-in:${deviceIdOf(sessionId)}`;
-  return `address:${facts.peerAddress ?? 'unknown'}`;
 }

@@ -401,6 +401,15 @@ export const NETWORK_REFUSED_ROUTES: readonly NetworkRefusedRoute[] = [
     pattern: /^\/api\/community-connections\/[^/]+\/teammate-spend$/,
     reason: `Change spending limits ${ON_THE_COMPUTER}`,
   },
+  {
+    // A command in an agent's own shell reaches the chat's connected apps (DOR-5645). The
+    // `agent-shell` bar already refuses anything not from this computer; this row keeps the
+    // network level saying so too, on every method.
+    surface: 'front-door',
+    methods: 'all',
+    pattern: /^\/api\/shell(?:\/|$)/,
+    reason: `Agents use their connected apps from their shell only ${ON_THE_COMPUTER}`,
+  },
 ];
 
 /** One connection write the owner's own sign-in may make from the network. */

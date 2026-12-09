@@ -16,6 +16,7 @@ import { logger } from '../../../lib/logger.js';
 import { aliasTurnLevel } from '../../core/turn-power/turn-levels.js';
 import type { ConnectorTurnLeaseSupervisorHandle } from '../connectors/connector-turn-lease-supervisor.js';
 import { openTurnOrSkip, startConnectorLease } from '../connectors/open-connector-turn.js';
+import { registerChatPrincipal } from '../connectors/chat-principals.js';
 
 /** Inputs whose live values identify one Claude turn. */
 export interface ClaudeConnectorTurnContextOptions {
@@ -50,6 +51,7 @@ export class ClaudeConnectorTurnContext {
   private binding: OpenConnectorTurnResult | undefined;
   private revocation: Promise<void> | undefined;
   private supervisor: ConnectorTurnLeaseSupervisorHandle | undefined;
+  private leaveShell: (() => void) | undefined;
   private active = true;
 
   constructor(private readonly options: ClaudeConnectorTurnContextOptions) {}
@@ -90,6 +92,21 @@ export class ClaudeConnectorTurnContext {
         logger.warn('[ClaudeConnectorTurnContext] Producer retirement failed', { error });
       });
     };
+  }
+
+  /**
+   * Offer this turn's own principal to a command in its shell (the agent-shell connector door,
+   * DOR-5645) until the turn is revoked. The command gets exactly what this turn's MCP tools get:
+   * {@link resolvePrincipal}, which opens the binding on first use and throws once retired.
+   *
+   * @param chatId - The chat's DorkOS id.
+   * @param alsoAnswersTo - Whether the chat answers to another id (the SDK's, after a rekey).
+   */
+  offerToShell(chatId: string, alsoAnswersTo: (id: string) => boolean): void {
+    this.leaveShell = registerChatPrincipal(chatId, {
+      answersTo: (id) => id === chatId || alsoAnswersTo(id),
+      resolve: () => this.resolvePrincipal(),
+    });
   }
 
   /** Whether the broker's exact allowlist marks this as connector execution. */
@@ -144,6 +161,7 @@ export class ClaudeConnectorTurnContext {
    */
   async revoke(reason: RevokeConnectorTurnReason): Promise<void> {
     this.active = false;
+    this.leaveShell?.();
     this.toolTurn?.retire();
     this.toolTurn = undefined;
     this.supervisor?.stop();
@@ -244,6 +262,7 @@ export function claudeConnectorTurn(
     ownsCurrentTurn: () => session.connectorTurn === context,
   });
   session.connectorTurn = context;
+  context.offerToShell(turn.sessionId, (id) => id === turn.session.sdkSessionId);
   return context;
 }
 

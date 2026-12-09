@@ -17,6 +17,7 @@
  * @module services/core/capabilities/context/surface
  */
 import type { CapabilityInvocationContext } from '../registry.js';
+import type { CapabilityDefinition } from '../capability-definition.js';
 import { callerContext } from './caller.js';
 import { roomAuthorContext } from './room-author.js';
 import { callerBindingContext } from './caller-binding.js';
@@ -48,8 +49,28 @@ export function surfaceContext(supplied: CapabilityInvocationContext) {
     ...(supplied.signal ? { signal: supplied.signal } : {}),
     ...(supplied.connectorAgentId ? { connectorAgentId: supplied.connectorAgentId } : {}),
     ...(supplied.connectorSurface ? { connectorSurface: supplied.connectorSurface } : {}),
+    ...(supplied.auditSurface ? { auditSurface: supplied.auditSurface } : {}),
     ...callerContext(supplied),
     ...roomAuthorContext(supplied),
     ...callerBindingContext(supplied),
   };
+}
+
+/**
+ * How `runAsAgent` scopes a call's audit rows: in-session when it came through the in-session
+ * server, and the door it came through when that was not the MCP tools. A capability behind the
+ * `agent-shell` bar is always the shell's door (`flow-cli`, DOR-5645), so every row its call
+ * writes, the gate's and the inner call's included, says so.
+ *
+ * @param supplied - What the door handed `registry.invoke`.
+ * @param capability - The capability being invoked.
+ */
+export function agentScope(
+  supplied: CapabilityInvocationContext,
+  capability: Pick<CapabilityDefinition, 'surfaces'>
+) {
+  const surface =
+    supplied.auditSurface ??
+    (capability.surfaces.http?.callerBar === 'agent-shell' ? ('flow-cli' as const) : undefined);
+  return { inSession: supplied.mcpServer === 'in-session', ...(surface ? { surface } : {}) };
 }

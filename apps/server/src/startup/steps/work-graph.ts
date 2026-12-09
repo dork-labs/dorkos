@@ -24,6 +24,7 @@ import { setProcessTokenPort } from '../../services/runtimes/shared/references/p
 import { setWorkClaimRecorder } from '../../services/conversations/claims/work-claim-links.js';
 import { setProgramClaimRecorder } from '../../services/conversations/claims/program-claim-links.js';
 import { peekProjector } from '../../services/session/session-state-projector.js';
+import { chatPrincipalFor } from '../../services/runtimes/connectors/chat-principals.js';
 import {
   getWorkLinkStore,
   recordChatClaim,
@@ -88,12 +89,17 @@ export function wireClaimLinks(): () => void {
  * `work-graph.record-pr` reads the link store and the running turn's marks
  * besides. Every read happens at call time.
  *
+ * The agent-shell connector doors read the same chat check, and the live turn's own connector
+ * principal for the chat it resolved (`agentShellPrincipals`, DOR-5645): the one place that
+ * principal lookup is handed to the registry.
+ *
  * @param meshCore - The agent registry, read at call time since it starts later in boot.
- * @returns The `chatTurnDeps` and `workGraphDeps` the capability registry is composed with.
+ * @returns The `chatTurnDeps`, `workGraphDeps` and `agentShellPrincipals` the capability registry
+ *   is composed with.
  */
 export function chatTurnCapabilityDeps(
   meshCore: () => MeshCore | undefined
-): Required<Pick<CapabilityDeps, 'chatTurnDeps' | 'workGraphDeps'>> {
+): Required<Pick<CapabilityDeps, 'chatTurnDeps' | 'workGraphDeps' | 'agentShellPrincipals'>> {
   const chatTurnDeps: NonNullable<CapabilityDeps['chatTurnDeps']> = {
     agentIdForPath: (agentPath) => meshCore()?.getByPath(agentPath)?.id,
     resolveChat: (chatId) => getWorkLinkStore()?.resolveRekey(chatId) ?? chatId,
@@ -110,5 +116,6 @@ export function chatTurnCapabilityDeps(
   return {
     chatTurnDeps,
     workGraphDeps: { ...chatTurnDeps, store: getWorkLinkStore, marksOf },
+    agentShellPrincipals: { forChat: chatPrincipalFor },
   };
 }
