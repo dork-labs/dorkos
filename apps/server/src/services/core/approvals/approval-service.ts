@@ -70,7 +70,6 @@ import {
 } from './hook-reasks.js';
 import { isAlwaysOffered } from './always-offered.js';
 import {
-  subjectOfRow,
   toAnswerScope,
   toPendingApproval,
   type ApprovalRow,
@@ -610,7 +609,6 @@ export class ApprovalService {
       capabilityId: row.capabilityId,
       ...(row.requestedBy ? { requestedBy: row.requestedBy } : {}),
       ...(row.decidedByUserId ? { decidedByUserId: row.decidedByUserId } : {}),
-      ...subjectOfRow(row),
       ...(row.origin && !row.requestedBy ? { origin: row.origin } : {}),
       ...(row.authorityBindingDigest ? { authorityBindingDigest: row.authorityBindingDigest } : {}),
     };

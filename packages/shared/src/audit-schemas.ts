@@ -143,9 +143,11 @@ export const AuditLinksSchema = z
 export type AuditLinks = z.infer<typeof AuditLinksSchema>;
 
 /**
- * The person who said yes on the card an action waited for (DOR-5626): their
- * account, their name at the time, and whether they were signed in. `signedIn`
- * false is the owner at this computer with login off, not a named person.
+ * Who said yes on the card an action waited for (DOR-5626): their account,
+ * their name at the time, and whether they were signed in. `signedIn` false
+ * names no person: login was off, so nobody was signed in to say who answered.
+ * Its `accountId` is then the unidentified id (`unidentified`), never the
+ * owner's, and its name is "Local operator".
  */
 export const AuditApproverSchema = z
   .object({
