@@ -51,6 +51,11 @@ import { PublishProblemFieldsSchema } from './publish.js';
  * status and the fields it adds): `page_changed`, `source_changed`,
  * `not_publishable`, `publish_limit` and `approval_unavailable`.
  *
+ * One more is DorkOS Cloud's answer to a machine asking for its Publish key
+ * (`publish-credential.ts`): `publish_not_enabled` (`403`), DorkOS Publish is
+ * not open to this account. It is one answer whatever the reason, and says
+ * nothing about whether the account has published before.
+ *
  * A reader that parses with this package from before these codes (its
  * client included) does not read them as a `Problem`, because the code is not
  * one it knows, and sees a plain error for the status. The web app on a
@@ -109,6 +114,8 @@ export const ProblemCodeSchema = z
     'not_publishable',
     'publish_limit',
     'approval_unavailable',
+    // A machine asking DorkOS Cloud for its Publish key (`publish-credential.ts`).
+    'publish_not_enabled',
     // The server's own faults.
     'internal_error',
     'temporarily_unavailable',
