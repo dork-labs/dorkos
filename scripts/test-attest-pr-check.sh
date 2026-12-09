@@ -40,6 +40,8 @@ for ((i = 0; i < ${#args[@]}; i++)); do [ "${args[$i]}" = --jq ] && filter=${arg
 case "$*" in
   *"/compare/"*) f=compare ;;
   *"/check-runs"*) f=runs ;;
+  *"/actions/runs"*) f=wruns ;;
+  *"/pulls/"*"/files"*) f=files ;;
   *"/pulls/"*) f=pull ;;
   *) exit 1 ;;
 esac
@@ -51,11 +53,29 @@ export GH="$tmp/gh" GH_LOG="$tmp/gh.log" REPO=made-up/repo FX=$tmp/fx
 H=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 REF=refs/heads/gh-readonly-queue/main/pr-42-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 
-pull() { printf '{"state":"%s","head":{"sha":"%s"},"base":{"ref":"%s"}}' "${1:-open}" "${2:-$H}" "${3:-main}" >"$tmp/fx/pull"; }
-runs() { printf '{"check_runs":[%s]}' "$1" >"$tmp/fx/runs"; }
-cr() { # app status conclusion started
-  printf '{"app":{"id":%s},"status":"%s","conclusion":%s,"started_at":"%s","details_url":"u"}' "$1" "$2" "$3" "$4"
+pull() { # state head base [changed_files]
+  printf '{"state":"%s","head":{"sha":"%s"},"base":{"ref":"%s"},"changed_files":%s}' \
+    "${1:-open}" "${2:-$H}" "${3:-main}" "${4:-1}" >"$tmp/fx/pull"
 }
+prfiles() { # the PR's own files: "name" or "name<old-name" for a rename
+  local items="" f
+  for f in "$@"; do
+    if [[ "$f" == *"<"* ]]; then items="$items${items:+,}{\"filename\":\"${f%%<*}\",\"previous_filename\":\"${f#*<}\"}"
+    else items="$items${items:+,}{\"filename\":\"$f\"}"; fi
+  done
+  printf '[%s]' "$items" >"$tmp/fx/files"
+}
+runs() { printf '{"check_runs":[%s]}' "$1" >"$tmp/fx/runs"; }
+cr() { # app status conclusion started [check-suite id]
+  printf '{"app":{"id":%s},"status":"%s","conclusion":%s,"started_at":"%s","check_suite":{"id":%s},"details_url":"u"}' \
+    "$1" "$2" "$3" "$4" "${5:-7}"
+}
+wruns() { printf '{"workflow_runs":[%s]}' "$1" >"$tmp/fx/wruns"; }
+wr() { # check-suite id, event, path [pr number [pr base]]
+  printf '{"check_suite_id":%s,"event":"%s","path":"%s","pull_requests":[{"number":%s,"base":{"ref":"%s"}}]}' \
+    "$1" "$2" "$3" "${4:-42}" "${5:-main}"
+}
+prfiles apps/client/src/a.ts
 run() {
   : >"$GH_LOG"
   out=$("$SCRIPT" "$@" 2>"$tmp/err")
@@ -165,6 +185,87 @@ since .github/workflows/security-gate.yml
 runs "$(cr 15368 completed '"failure"' 2026-11-24T01:00:00Z)"
 run fixtures "$REF" "$B" fixtures
 check 'a failed PR-head run still does not attest' attested=false "$out"
+
+# A PR that changes how its own pass is made or judged: never reused.
+pull; runs "$(cr 15368 completed '"success"' 2026-11-24T01:00:00Z)"; since apps/client/src/app.tsx
+for f in .github/workflows/docs-openapi-check.yml .github/workflows/new.yml .github/actions/setup/action.yml \
+  scripts/scripts-test-scope.sh scripts/attest-pr-check.sh scripts/queue-repeat-guard.sh; do
+  pull open "$H" main 2; prfiles apps/client/src/a.ts "$f"
+  run openapi-fresh "$REF" "$B" openapi
+  check "the PR changes $f: not reused" attested=false "$out"
+done
+pull open "$H" main 2; prfiles apps/client/src/a.ts "scripts/renamed.sh<scripts/scripts-test-scope.sh"
+run openapi-fresh "$REF" "$B" openapi
+check 'a rename away from a self-judging script: not reused' attested=false "$out"
+pull open "$H" main 1; prfiles .github/workflows/x.yml
+run lint "$REF"
+check 'it holds without a scope too (any context)' attested=false "$out"
+pull open "$H" main 2; prfiles apps/client/src/a.ts
+run lint "$REF"
+check 'a file list shorter than changed_files: not reused' attested=false "$out"
+pull open "$H" main 3000; prfiles apps/client/src/a.ts
+run lint "$REF"
+check 'a PR of 3,000 files (list may be cut short): not reused' attested=false "$out"
+pull; prfiles apps/client/src/a.ts
+FAIL_ON=/files run lint "$REF"
+check 'an unreadable file list: not reused' attested=false "$out"
+check 'and exits 0' 0 "$rc"
+pull open "$H" main 2; prfiles apps/client/src/a.ts "scripts/attest-pr-check.sh<scripts/old.sh"
+run lint "$REF"
+check 'a rename onto a self-judging script: not reused' attested=false "$out"
+# A self-judging file first in a long list: a reader that stopped early could
+# SIGPIPE the writer and read as "no match" under pipefail.
+many=(.github/workflows/x.yml)
+for i in $(seq 1 2900); do many+=("apps/client/src/f$i.ts"); done
+pull open "$H" main "${#many[@]}"; prfiles "${many[@]}"
+run lint "$REF"
+check 'a workflow edit first among 2,901 files: not reused' attested=false "$out"
+pull; prfiles scripts/test-scripts-test-scope.sh
+run lint "$REF"
+check 'a look-alike name (a test of the scope script) is not self-judging' attested=true "$out"
+
+# With a workflow path, the passing run must be that workflow's pull_request run.
+WF=.github/workflows/docs-openapi-check.yml
+pull; prfiles apps/client/src/a.ts; since apps/client/src/app.tsx
+runs "$(cr 15368 completed '"success"' 2026-11-24T01:00:00Z 7)"
+wruns "$(wr 7 pull_request "$WF"),$(wr 8 pull_request .github/workflows/lint.yml)"
+run openapi-fresh "$REF" "$B" openapi "$WF"
+check "the pass is $WF's pull_request run: reused" attested=true "$out"
+check 'it reads the head'"'"'s workflow runs' yes "$(grep -qF "actions/runs?head_sha=$H" "$GH_LOG" && echo yes || echo no)"
+runs "$(cr 15368 completed '"success"' 2026-11-24T01:00:00Z 8)"
+run openapi-fresh "$REF" "$B" openapi "$WF"
+check 'a same-named job in another workflow: not reused' attested=false "$out"
+runs "$(cr 15368 completed '"success"' 2026-11-24T01:00:00Z 7)"
+wruns "$(wr 7 push "$WF")"
+run openapi-fresh "$REF" "$B" openapi "$WF"
+check 'that workflow, but not its pull_request run: not reused' attested=false "$out"
+wruns "$(wr 9 pull_request "$WF")"
+run openapi-fresh "$REF" "$B" openapi "$WF"
+check 'no workflow run for the passing check suite: not reused' attested=false "$out"
+wruns "$(wr 7 pull_request "$WF"),$(wr 7 pull_request "$WF")"
+run openapi-fresh "$REF" "$B" openapi "$WF"
+check 'two runs claiming one check suite: not reused' attested=false "$out"
+runs "$(cr 15368 completed '"success"' 2026-11-24T01:00:00Z null)"
+wruns "$(wr 7 pull_request "$WF")"
+run openapi-fresh "$REF" "$B" openapi "$WF"
+check 'a passing run with no check suite: not reused' attested=false "$out"
+runs "$(cr 15368 completed '"success"' 2026-11-24T01:00:00Z 7)"
+FAIL_ON=/actions/runs run openapi-fresh "$REF" "$B" openapi "$WF"
+check 'unreadable workflow runs: not reused' attested=false "$out"
+wruns "$(wr 7 pull_request "$WF" 43 main)"
+run openapi-fresh "$REF" "$B" openapi "$WF"
+check "that workflow's run, but for another PR on the same commit: not reused" attested=false "$out"
+wruns "$(wr 7 pull_request "$WF" 42 evil)"
+run openapi-fresh "$REF" "$B" openapi "$WF"
+check 'this PR number but another base: not reused' attested=false "$out"
+printf '{"workflow_runs":[{"check_suite_id":7,"event":"pull_request","path":"%s","pull_requests":[]}]}' "$WF" >"$tmp/fx/wruns"
+run openapi-fresh "$REF" "$B" openapi "$WF"
+check 'a run that names no pull request: not reused' attested=false "$out"
+wruns "$(wr 7 pull_request "$WF")"
+run openapi-fresh "$REF" "$B" openapi 'docs-openapi-check.yml'
+check 'a workflow path outside .github/workflows: not reused' attested=false "$out"
+run openapi-fresh "$REF" '' '' "$WF"
+check 'a workflow path without base and scope: not reused' attested=false "$out"
 
 echo "attest-pr-check fixtures: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
