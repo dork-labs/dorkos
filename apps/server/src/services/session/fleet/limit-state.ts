@@ -39,6 +39,28 @@ export function carryOverAllowed(launchOrigin: string | null): boolean {
 }
 
 /**
+ * The launch origins whose chats are agents' work, which core moves to
+ * another account by itself when their account runs out and nobody decided
+ * otherwise (`auto-handoff.ts`): one an agent started, one a mini app
+ * started, and a carry-over. A person's own chat (`interactive`, or from the
+ * web) is never moved without the person; it waits for their choice.
+ */
+const AGENT_WORK_ORIGINS: ReadonlySet<string> = new Set([
+  'agent-launch',
+  'extension-start',
+  'account-handoff',
+]);
+
+/**
+ * Whether a limited chat with this launch origin moves to another account by itself.
+ *
+ * @param launchOrigin - `session_metadata.launch_origin`, or `null` when none was recorded.
+ */
+export function movesByItself(launchOrigin: string | null): boolean {
+  return launchOrigin !== null && AGENT_WORK_ORIGINS.has(launchOrigin);
+}
+
+/**
  * The model the same account can keep going on when only one model's window
  * ran out and no advisor said otherwise: `sonnet` when the stopped window is
  * `seven_day_opus` or a `model:*` bucket that is not Sonnet's, else none.
