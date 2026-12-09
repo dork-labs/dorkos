@@ -163,8 +163,6 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
     CONNECTOR_GATE_FOLDED_IN,
   'GET /api/connectors/reviews skips ALL /api/connectors/*': CONNECTOR_GATE_FOLDED_IN,
   'GET /api/connectors/connections skips ALL /api/connectors/*': CONNECTOR_GATE_FOLDED_IN,
-  'GET /api/connectors/connections/:connectionId skips ALL /api/connectors/*':
-    CONNECTOR_GATE_FOLDED_IN,
   'DELETE /api/connectors/connections/:connectionId skips ALL /api/connectors/*':
     CONNECTOR_GATE_FOLDED_IN,
   'POST /api/connectors/connections/:connectionId/pause skips ALL /api/connectors/*':
@@ -184,6 +182,8 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
       'GET /api/connectors/connections/:connectionId/agent-allowances',
       'PUT /api/connectors/connections/:connectionId/agent-allowances/:agentId',
       'DELETE /api/connectors/connections/:connectionId/agent-allowances/:agentId',
+      'GET /api/connectors/connections/:connectionId/agent-allowances/:agentId/teams',
+      'GET /api/connectors/connections/:connectionId',
     ].map((door) => [`${door} skips ALL /api/connectors/*`, CONNECTOR_GATE_FOLDED_IN])
   ),
   // The providers group's own gate, and the one in front of every group, folded in the same way.

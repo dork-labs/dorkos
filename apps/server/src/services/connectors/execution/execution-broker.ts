@@ -120,6 +120,16 @@ export class ConnectorExecutionBroker {
         code: 'CONNECTOR_PREFLIGHT_REQUIRED',
       });
     }
+    // A person's own call only reads (the allowance team picker, DOR-5645): never a change.
+    if (
+      input.principal.claims.kind === 'operator' &&
+      input.capabilityId !== 'connectors.execute_read'
+    ) {
+      throw new CapabilityToolError({
+        error: 'Only an agent can change things in a connected app.',
+        code: 'CONNECTOR_CALLER_UNSUPPORTED',
+      });
+    }
     const logicalOperationId = ulid();
     const upstreamIdempotencyKey = `dorkos:${logicalOperationId}`;
     let attemptCount = 0;
