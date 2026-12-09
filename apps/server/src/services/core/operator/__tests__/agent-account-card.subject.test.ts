@@ -168,6 +168,17 @@ describe('a link that points at another agent after the card', () => {
     expect((await scoutOnDisk()).account).toBe('work');
   });
 
+  it('refuses at the write when the card found no agent there', async () => {
+    // The card was raised on a folder with no agent; one reached at the write is new.
+    const result = await createUpdateAgentExecutionHandler(DEPS)(
+      { cwd: link, account: 'client' },
+      { approval: { via: 'approval', approvalId: 'a-none', subjectBinding: null } }
+    );
+
+    expect(JSON.parse(result.content[0]!.text)).toMatchObject({ code: 'AGENT_CHANGED' });
+    expect((await onDisk()).account).toBe('work');
+  });
+
   it('refuses a folder holding a copy of the same agent somewhere else', async () => {
     // Same id, another real folder: only the folder tells them apart.
     const twinPath = path.join(root, 'twin');

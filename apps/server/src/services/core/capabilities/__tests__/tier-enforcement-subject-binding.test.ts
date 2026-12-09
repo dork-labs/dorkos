@@ -23,6 +23,8 @@ const ACTION = defineCapability({
   title: 'Demo move',
   description: 'A destructive capability used by the subject binding test.',
   tier: 'destructive',
+  area: null,
+  areaNote: 'A test capability; the card is what this test reads.',
   input: z.object({ cwd: z.string() }),
   output: z.unknown(),
   surfaces: { mcp: { toolName: 'demo_move', servers: ['external'] } },

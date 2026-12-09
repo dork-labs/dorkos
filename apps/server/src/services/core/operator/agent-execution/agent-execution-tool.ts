@@ -312,8 +312,9 @@ export function createUpdateAgentExecutionHandler(deps: AgentToolDeps) {
  * real folder, compared as they are (DOR-5626): the card's short form can be
  * the same for two folders. A folder can point at another agent between the
  * card and the write; the approval is bound to the agent too, so this is the
- * last check, at the write itself. A call no card was answered for, or a card
- * that named no agent, has nothing to compare.
+ * last check, at the write itself. A call no card was answered for has nothing
+ * to compare. A card that found no agent there (`null`) fits no agent: one
+ * found now means the folder changed after the card.
  */
 function isTheAgentTheCardNamed(
   context: CapabilityHandlerContext,
@@ -321,7 +322,8 @@ function isTheAgentTheCardNamed(
   agentPath: string
 ): boolean {
   const bound = context.approval?.via === 'approval' ? context.approval.subjectBinding : undefined;
-  if (!bound) return true;
+  if (bound === undefined) return true;
+  if (bound === null) return false;
   return bound.id === id && bound.place === agentPath;
 }
 
