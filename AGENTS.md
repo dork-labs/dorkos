@@ -121,7 +121,7 @@ Everything lands through a PR and the merge queue; repository rules reject direc
 
 - One topic, one PR. If an open PR must land first, stack on it with `gh stack` and merge the stack with `gh stack merge` from its top.
 - UI PRs: CI runs the affected browser smoke. Run a spec locally only to debug one, through `pnpm heavy`.
-- **A wait names an owner and a time** ("@x answers by 15:00"), never "someone should" (E31 in `meta/agent-etiquette.md`). Security's sign-off counts only for the head it names (`pr-gates` checks this); the cloud lens reviews every new head by itself, and Security never re-reads a rebase or a merge of main. QA and design review what merged, once a day.
+- **A wait names an owner and a time** ("@x answers by 15:00"), never "someone should" (E31 in `meta/agent-etiquette.md`). Security's sign-off counts only for the head it names (`pr-gates` checks this); the cloud lens reviews every new head by itself, so on our own PRs Security never re-reads a rebase or a merge of main. Where its signed review is the only path (below), it signs the new head. QA and design review what merged, once a day.
 
 ## Hard Rules
 
