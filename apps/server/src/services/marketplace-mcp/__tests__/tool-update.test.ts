@@ -213,7 +213,7 @@ describe('createUpdateHandler', () => {
       }),
     };
     const fetcher = {
-      fetchDorkosSidecar: vi.fn(async () => null),
+      readDorkosSidecar: vi.fn(async () => ({ kind: 'absent' as const })),
       fetchMarketplaceJson: vi.fn(async () => ({
         name: SOURCE.name,
         owner: { name: 'Fixture' },

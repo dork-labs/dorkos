@@ -164,6 +164,7 @@ export function enableLogin(): void {
 export interface FakeFetcher {
   fetchMarketplaceJson: Mock;
   fetchDorkosSidecar: Mock;
+  readDorkosSidecar: Mock;
   fetchAtCommit: Mock;
 }
 
@@ -274,6 +275,7 @@ export function useMarketplaceRoutes(): MarketplaceHarness {
     h.fetcher = {
       fetchMarketplaceJson: vi.fn().mockResolvedValue(SAMPLE_MARKETPLACE_JSON),
       fetchDorkosSidecar: vi.fn().mockResolvedValue(null),
+      readDorkosSidecar: vi.fn().mockResolvedValue({ kind: 'absent' }),
       fetchAtCommit: vi.fn().mockRejectedValue(new Error('no network in tests')),
     };
     h.installer = { preview: vi.fn(), install: vi.fn() };
