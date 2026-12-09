@@ -3,12 +3,18 @@ import { rmSync, writeFileSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { afterEach, expect, it } from 'vitest';
+import { trackAllowlist } from '../allowlist.ts';
 import { main } from '../cli.ts';
 import { runCensus } from '../census.ts';
 import { requiredWorkflowPaths } from '../gatemap.ts';
 import { replayGh } from '../gh.ts';
 import { loadHandFiles } from '../load.ts';
-import { checkLiveWorkflows, checkWorkflowIntent, UNREADABLE_CODE } from '../required-workflows.ts';
+import {
+  checkLiveWorkflows,
+  checkNoGateExceptions,
+  checkWorkflowIntent,
+  UNREADABLE_CODE,
+} from '../required-workflows.ts';
 import { RequiredChecksSchema } from '../schemas.ts';
 import { loadWorkflows } from '../workflows.ts';
 import { baseSpec, writeRepo, NOW } from './fixture.ts';
@@ -153,6 +159,49 @@ it.each([
   if (fault === 'matrix-if')
     Object.assign(wf.jobs[0]!, { isMatrix: true, checkName: null, if: false });
   expect(checkWorkflowIntent(files, workflows, NOW).length).toBeGreaterThan(0);
+});
+it('a reviewed allowlist entry for that exact job excuses its skip; nothing else does', () => {
+  const { files, workflows, source } = setup();
+  const wf = workflows.find((w) => w.path === source.path)!;
+  wf.jobs[0]!.if = false;
+  const entry = (job: string) => ({
+    workflow: 'lint.yml',
+    job,
+    kind: 'job-if' as const,
+    reason: 'r',
+  });
+  const allowFor = (job: string) =>
+    trackAllowlist([entry(job)], NOW, files.config.hand_files.census_allowlist);
+  // No tracker passed: no exceptions at all, as before (ledger 261031-204856).
+  expect(checkWorkflowIntent(files, workflows, NOW).length).toBeGreaterThan(0);
+  // The census's reviewed entry for this workflow and job: the skip is excused.
+  expect(checkWorkflowIntent(files, workflows, NOW, allowFor(wf.jobs[0]!.id))).toEqual([]);
+  // An entry for another job excuses nothing.
+  expect(
+    checkWorkflowIntent(files, workflows, NOW, allowFor('some-other-job')).length
+  ).toBeGreaterThan(0);
+  // The tracker still sees the entry as used, so the census's stale-entry check holds.
+  const used = allowFor(wf.jobs[0]!.id);
+  checkWorkflowIntent(files, workflows, NOW, used);
+  expect(used.leftovers()).toEqual([]);
+});
+it.each(['pr-gates.yml', 'not-held.yml', 'release-window.yml', 'PR-Gates.yml'])(
+  'refuses any allowlist entry naming the gate workflow %s',
+  (workflow) => {
+    const [refused] = checkNoGateExceptions(
+      [{ workflow, job: 'any', kind: 'job-if' }],
+      'ci/census-allowlist.yaml'
+    );
+    expect(refused).toMatchObject({ code: 'required-workflow/gate-exception' });
+  }
+);
+it('allows entries for other workflows', () => {
+  expect(
+    checkNoGateExceptions(
+      [{ workflow: 'docs-openapi-check.yml', job: 'attest', kind: 'job-if' }],
+      'ci/census-allowlist.yaml'
+    )
+  ).toEqual([]);
 });
 it('collector includes workflow-only required sources with no required context', () => {
   const { workflows, source } = setup();
