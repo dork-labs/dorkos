@@ -228,6 +228,7 @@ export const CONFIG_DISCLOSURE = {
   'notifications.sounds.turnEnd': 'expose',
   'notifications.notifyOnTurnCompleteWhileAway': 'expose',
   'notifications.browserPermissionPrimerDismissed': 'expose',
+  'marketplace.updateNotices': 'expose',
 
   'logging.level': 'expose',
   'logging.maxLogSizeKb': 'expose',

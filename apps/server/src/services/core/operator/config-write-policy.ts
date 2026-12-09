@@ -365,6 +365,9 @@ export const CONFIG_WRITE_POLICY = {
   'notifications.sounds.allClear': 'operator-only',
   'notifications.sounds.turnEnd': 'operator-only',
   'notifications.notifyOnTurnCompleteWhileAway': 'operator-only',
+  // Turning it down hides security fixes from the person (DOR-3069); `all` is
+  // in SAFEST_VALUES, so an agent may only turn it back up.
+  'marketplace.updateNotices': 'operator-only',
   'notifications.browserPermissionPrimerDismissed': 'operator-only',
 
   'logging.level': 'agent-writable',

@@ -1289,6 +1289,11 @@ export interface UpdateCheckResult {
    * DorkOS version or newer, so it is not offered (DOR-4254); `note` says so.
    */
   needsDorkosVersion?: string;
+  /**
+   * The releases this update reaches that its marketplace marks as security
+   * fixes, oldest first (DOR-3069). Only on an `update-available` check; never empty.
+   */
+  securityFixes?: Array<{ version: string; summary?: string }>;
 }
 
 /**

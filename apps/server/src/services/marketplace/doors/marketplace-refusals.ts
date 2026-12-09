@@ -51,6 +51,10 @@ export const MARKETPLACE_TOOL_REFUSALS = {
     code: 'internal_error',
     detail: "Couldn't list held-back packages. Try again.",
   },
+  MARKETPLACE_UPDATE_NOTICES_UNREAD: {
+    code: 'internal_error',
+    detail: "Couldn't read the update notices. Try again.",
+  },
   MARKETPLACE_DEV_LINKS_UNAVAILABLE: {
     code: 'temporarily_unavailable',
     detail: "Dev links aren't available on this server right now.",
@@ -111,6 +115,10 @@ export const MARKETPLACE_TOOL_REFUSALS = {
     alsoSays: [
       'An app with that name is already connected. Remove or rename it, then install again.',
     ],
+  },
+  MARKETPLACE_SKIP_NOT_OFFERED: {
+    code: 'precondition_failed',
+    detail: 'This security fix changed since you saw it. Check again, then decide.',
   },
   MARKETPLACE_PRECONDITION_FAILED: {
     code: 'precondition_failed',

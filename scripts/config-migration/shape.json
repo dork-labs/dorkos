@@ -151,6 +151,8 @@
   "logging.level": "\"debug\" | \"error\" | \"fatal\" | \"info\" | \"trace\" | \"warn\" (default)",
   "logging.maxLogFiles": "integer where {\"maximum\":30,\"minimum\":1} (default)",
   "logging.maxLogSizeKb": "integer where {\"maximum\":10240,\"minimum\":100} (default)",
+  "marketplace": "object (default)",
+  "marketplace.updateNotices": "\"all\" | \"off\" | \"security-only\" (default)",
   "mcp": "object (default)",
   "mcp.apiKey": "null | string (default)",
   "mcp.enabled": "boolean (default)",

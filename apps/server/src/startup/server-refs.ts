@@ -155,6 +155,8 @@ export interface ServerRefs {
   // Jittered beats (`lib/jittered-schedule.ts`), so linked computers do not call Cloud in step.
   managedAuthorityRecoveryInterval: JitteredSchedule | undefined;
   managedUsageMirrorRecoveryInterval: JitteredSchedule | undefined;
+  // The background marketplace update check (DOR-3069): its first wait, then its beat.
+  marketplaceUpdateNotices: { stop(): void } | undefined;
   // Stops the approval expiry sweep (DOR-1932). A function rather than a timer
   // handle because the sweep owns its own interval and hands back a closer.
   stopApprovalExpirySweep: (() => void) | undefined;
@@ -259,6 +261,7 @@ export function createServerRefs(): Omit<ServerRefs, BareServerRefs> {
     sessionAttachmentSweepInterval: undefined,
     managedAuthorityRecoveryInterval: undefined,
     managedUsageMirrorRecoveryInterval: undefined,
+    marketplaceUpdateNotices: undefined,
     stopApprovalExpirySweep: undefined,
     stopConnectorFreshness: undefined,
     terminalManager: undefined,

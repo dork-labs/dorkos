@@ -5305,6 +5305,15 @@ export const ServerConfigSchema = z
       })
       .optional()
       .openapi({ description: 'Task scheduler configuration' }),
+    marketplace: z
+      .object({
+        updateNotices: z.enum(['all', 'security-only', 'off']).openapi({
+          description:
+            'What the background update check tells the person: every update, only security fixes, or nothing',
+        }),
+      })
+      .optional()
+      .openapi({ description: 'Marketplace settings' }),
     logging: z
       .object({
         level: z

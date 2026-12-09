@@ -28,6 +28,7 @@ import type { UninstallFlow } from '../marketplace/flows/uninstall/uninstall.js'
 import type { UpdateFlow } from '../marketplace/flows/update.js';
 import type { GlobalConsentRecorder } from '../marketplace/consent/global-plugin-consent.js';
 import type { AskAboutWithheldGlobalPluginsOptions } from '../marketplace/consent/ask-withheld-global-plugins.js';
+import type { UpdateNoticeMode } from '../marketplace/update-notices/update-notices.js';
 import type { AgentScopeRef } from '../marketplace/installed-scanner.js';
 import type { NotifyPluginsChanged } from '../marketplace/types.js';
 import type { DevLinkService } from '../marketplace/dev-links/index.js';
@@ -84,6 +85,11 @@ export interface MarketplaceMcpDeps {
    * disabled — `marketplace_list_installed` reports global installs only.
    */
   listAgentScopes?: () => AgentScopeRef[];
+  /**
+   * The person's `marketplace.updateNotices` (DOR-3069), read fresh on every
+   * call. Absent reads as the default, `all`.
+   */
+  updateNoticeMode?: () => UpdateNoticeMode;
   /**
    * Creates and removes dev links (DOR-2696), shared with the HTTP routes.
    * Absent where the marketplace runs without extensions; `marketplace_link`
