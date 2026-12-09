@@ -26,6 +26,7 @@ covers:
   - 'fix(marketplace): an update link always opens the confirm, never applies by itself (DOR-3069)'
   - "fix(marketplace): the designer's three copy edits on the security-fix notices (DOR-3069)"
   - 'fix(marketplace): the background update check waits for its Inbox card (DOR-3069)'
+  - 'fix(marketplace): an unreadable dorkos.json keeps the security card it found before (DOR-3069)'
 ---
 
 ### Added
