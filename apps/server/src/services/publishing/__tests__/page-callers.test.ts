@@ -45,8 +45,33 @@ describe('naming the agent whose folder holds a source', () => {
     expect(answer).toMatchObject({ ok: false, payload: { code: 'PAGE_NOT_FOUND' } });
     expect(answer).toEqual(missing);
     expect(copies).toEqual([]);
+  });
+
+  it.each([
+    ['a program holding a key', AS_PROGRAM],
+    ['a caller no door could name', {}],
+  ])('refuses %s a publish or an update before any work (Security, PS5)', async (_who, context) => {
+    const page = await h.publish(AS_MAYA, NAMED);
+    copies.length = 0;
     const publish = { source: NAMED, expectDigest: '0'.repeat(64) };
-    expect(await h.call('page.publish', publish, context)).toEqual(missing);
+    const expect_ = {
+      waysIn: { list: false, password: false, link: false },
+      newestVersion: 1,
+      pinnedVersion: null,
+      shownDigest: '0'.repeat(64),
+      passwordGeneration: 0,
+    };
+    const update = { pageId: page.pageId, expectDigest: '0'.repeat(64), expect: expect_ };
+    for (const [id, input] of [
+      ['page.publish', publish],
+      ['page.update', update],
+    ] as const) {
+      expect(await h.call(id, input, context)).toMatchObject({
+        ok: false,
+        payload: { code: 'PAGE_PROGRAM_CANNOT_PUBLISH' },
+      });
+    }
+    expect(copies).toEqual([]);
   });
 
   it('lets an agent copy from its own folder, recorded under its id', async () => {

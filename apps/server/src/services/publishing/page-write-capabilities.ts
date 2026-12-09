@@ -49,13 +49,25 @@ import { pageDoor, recordedPage } from './page-read-capabilities.js';
 import { pageRowOf } from './page-view.js';
 import { PublishServiceRefusal, type PublishClient } from './publish-client.js';
 import { publishingDepsOf, type PublishingDeps } from './publishing-deps.js';
+import { isAgentCaller, isPersonCalling } from './page-copy.js';
 import {
   notPublishable,
   onService,
   pageChanged,
+  programCannotPublish,
   serviceRefusal,
   sourceChanged,
 } from './publishing-refusals.js';
+
+/**
+ * Refuse a program, or a caller no door names, before any work: only a person or
+ * an agent publishes, so a program never gets a page that copied nothing (Security, PS5).
+ *
+ * @param context - Who is calling.
+ */
+function onlyPersonOrAgent(context: CapabilityHandlerContext): void {
+  if (!isAgentCaller(context) && !isPersonCalling(context)) throw programCannotPublish();
+}
 
 /**
  * After DorkOS Publish saved a change: write the audit row, then the app's
@@ -131,6 +143,7 @@ export const pagePublishCapability = defineCapability({
     http: pageDoor('post', '/api/pages', { success: 201, location: '/api/pages/{pageId}' }),
   },
   invoke: async (deps, input, context) => {
+    onlyPersonOrAgent(context);
     const publishing = publishingDepsOf(deps);
     const client = await openClientFor(publishing, 'pages:publish');
     const copy = await copyPageSource(publishing, input.source, input.title, context);
@@ -201,6 +214,7 @@ export const pageUpdateCapability = defineCapability({
   output: PageUpdateOutputSchema,
   surfaces: { http: pageDoor('post', '/api/pages/{pageId}/versions') },
   invoke: async (deps, input, context) => {
+    onlyPersonOrAgent(context);
     const publishing = publishingDepsOf(deps);
     const client = await openClientFor(publishing, 'pages:publish');
     const { detail, record } = await recordedPage(publishing, client, input.pageId);

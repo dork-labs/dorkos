@@ -39,6 +39,7 @@ export const PUBLISHING_SENTENCES = {
   rateLimited: 'Too many publishing calls. Wait a moment, then try again.',
   agentNeeded: 'Name the agent whose folder holds it.',
   personOnly: 'Only a person can set the DorkOS Publish key, in Settings.',
+  programCannotPublish: 'A program can’t publish or update a page. A person or an agent can.',
   serviceError: 'DorkOS Publish couldn’t read that call. Nothing was saved.',
 } as const;
 
@@ -105,6 +106,10 @@ export const PUBLISHING_TOOL_REFUSALS: Readonly<Record<string, PublishingToolRef
   },
   PAGE_SOURCE_AGENT_NEEDED: { code: 'invalid_request', detail: PUBLISHING_SENTENCES.agentNeeded },
   PUBLISHING_KEY_PERSON_ONLY: { code: 'person_only', detail: PUBLISHING_SENTENCES.personOnly },
+  PAGE_PROGRAM_CANNOT_PUBLISH: {
+    code: 'forbidden',
+    detail: PUBLISHING_SENTENCES.programCannotPublish,
+  },
   PUBLISHING_SERVICE_ERROR: { code: 'internal_error', detail: PUBLISHING_SENTENCES.serviceError },
 };
 
@@ -161,6 +166,11 @@ export function agentNeeded(): CapabilityToolError {
 /** Only a person sets the key. */
 export function keyPersonOnly(): CapabilityToolError {
   return refuse('PUBLISHING_KEY_PERSON_ONLY', PUBLISHING_SENTENCES.personOnly);
+}
+
+/** `forbidden`: a caller that is neither a person nor an agent publishes nothing (Security, PS5). */
+export function programCannotPublish(): CapabilityToolError {
+  return refuse('PAGE_PROGRAM_CANNOT_PUBLISH', PUBLISHING_SENTENCES.programCannotPublish);
 }
 
 /** The copy maker's refusal, as the capability's. */
