@@ -936,7 +936,7 @@ describe('a marked turn on an agent at Full autonomy', () => {
   }
 
   it.each([
-    ['a Wi-Fi sign-in’s hold', 'runtime-default' as const],
+    ['a network sign-in’s hold', 'runtime-default' as const],
     ['a read-only cap', ['runtime-default', READ_ONLY_LEVEL] as const],
   ])('launches at the runtime’s Default for %s', async (_name, ceiling) => {
     const options = await launchAs(

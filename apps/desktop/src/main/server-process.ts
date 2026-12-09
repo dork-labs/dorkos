@@ -2,7 +2,7 @@ import { app, dialog } from 'electron';
 import log from 'electron-log';
 import { signInWindow, type WindowSignInOutcome } from './sign-in/window-sign-in';
 import { rememberSharingCardKey, sharingCardKeyFor } from './sign-in/sharing-card-key';
-import { SERVER_READY_PARENT_TIMEOUT_MS } from '../shared/boot-timeouts';
+import { watchStartup, type StartupMessage, type StartupWatchdog } from './startup-watchdog';
 import { chooseServerPort } from './server-port';
 import { spawnServer, type ServerChild } from './server-spawn';
 import { formatServerOutput } from './server-output';
@@ -27,6 +27,9 @@ import { describeLogLocation } from './log-location';
 
 /** How long a graceful shutdown gets before the child is killed outright. */
 const SHUTDOWN_GRACE_MS = 5_000;
+
+/** What a starting child says before `ready` (`startup-watchdog/`). */
+const STARTUP_MESSAGES: readonly StartupMessage[] = ['booting', 'migrating', 'migrated'];
 
 /**
  * What the supervised child is doing.
@@ -62,7 +65,7 @@ let expectedExit = false;
 let pendingStart: {
   resolve: () => void;
   reject: (err: Error) => void;
-  timeout: NodeJS.Timeout;
+  watchdog: StartupWatchdog;
 } | null = null;
 
 /** Callbacks waiting on the current child's exit (see {@link stopServer}). */
@@ -131,7 +134,7 @@ function withServerOutput(message: string, output: string[]): Error {
 
 /**
  * Settle the in-flight readiness wait exactly once, whichever way it went, and
- * drop its timeout. A no-op after the first call, so a child that reports
+ * drop its timers. A no-op after the first call, so a child that reports
  * ready and then dies during the same turn doesn't settle twice.
  *
  * @param err - The failure to reject with, or `null` for a successful start.
@@ -140,7 +143,7 @@ function settleStart(err: Error | null): void {
   const pending = pendingStart;
   if (!pending) return;
   pendingStart = null;
-  clearTimeout(pending.timeout);
+  pending.watchdog.stop();
   if (err) pending.reject(err);
   else pending.resolve();
 }
@@ -244,8 +247,8 @@ function reportCrash(code: number | null, output: string[], uptimeMs: number): v
  * @throws If a server is already running; if a pinned port is unavailable or no
  *   port in the scanned range is free (a `PortUnavailableError`, which
  *   `index.ts` shows without its usual "try restarting" preamble); if the child
- *   cannot be spawned; or if it exits or stays silent before signalling
- *   readiness (within {@link SERVER_READY_PARENT_TIMEOUT_MS}).
+ *   cannot be spawned; or if it exits, goes quiet, or runs out of time before
+ *   signalling readiness (`startup-watchdog/`).
  */
 export async function startServer(): Promise<number> {
   installSafetyNet();
@@ -268,17 +271,31 @@ export async function startServer(): Promise<number> {
 
   const started = child;
   await new Promise<void>((resolve, reject) => {
-    const timeout = setTimeout(
-      () =>
-        settleStart(
-          withServerOutput('The DorkOS server did not start in time.', started.recentErrors())
-        ),
-      SERVER_READY_PARENT_TIMEOUT_MS
-    );
-    pendingStart = { resolve, reject, timeout };
+    const watchdog = watchStartup((reason, logLine) => {
+      log.warn(`[server] ${logLine}`);
+      settleStart(withServerOutput(reason, started.recentErrors()));
+    });
+    pendingStart = { resolve, reject, watchdog };
 
     started.on('message', (msg: unknown) => {
-      if (!isReadyMessage(msg)) return;
+      // A big install boots for minutes, talking as it goes (`server-readiness.ts`).
+      const said = STARTUP_MESSAGES.find((type) => isChildMessage(msg, type));
+      if (said) {
+        if (!pendingStart || child !== started) return;
+        // CI's packaged smoke looks for the two data-update lines (`smoke-boot-log.ts`).
+        const steps = (msg as { pending?: unknown }).pending;
+        if (said === 'migrating') {
+          log.info(
+            `[server] Data update started (${typeof steps === 'number' ? steps : '?'} steps).`
+          );
+        } else if (said === 'migrated') {
+          log.info('[server] Data update finished.');
+        }
+        const step = (msg as { step?: unknown }).step;
+        pendingStart.watchdog.heard(said, typeof step === 'string' ? step : undefined);
+        return;
+      }
+      if (!isChildMessage(msg, 'ready')) return;
       // The ready message carries this process's sharing-card key.
       rememberSharingCardKey(started, msg);
       settleStart(null);
@@ -339,13 +356,13 @@ export function sharingCardKeyForWindow(): string | null {
   return sharingCardKeyFor(child);
 }
 
-/** Is this the child's "I'm serving" handshake message? */
-function isReadyMessage(msg: unknown): boolean {
+/** Is this a `{ type }` message from the child (`ready`, or a {@link StartupMessage})? */
+function isChildMessage(msg: unknown, type: string): boolean {
   return (
     typeof msg === 'object' &&
     msg !== null &&
     'type' in msg &&
-    (msg as { type: unknown }).type === 'ready'
+    (msg as { type: unknown }).type === type
   );
 }
 

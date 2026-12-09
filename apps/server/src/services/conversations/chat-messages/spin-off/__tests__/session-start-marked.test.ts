@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { AgentRuntime, TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { ceilingHoldsForOutsider } from '@dorkos/shared/permission-semantics';
-import { CLAUDE_CODE_CAPABILITIES } from '../../runtime-constants.js';
+import { CLAUDE_CODE_CAPABILITIES } from '../../../../runtimes/claude-code/runtime-constants.js';
 import { recordTurnLevels } from '../../../../core/turn-power/turn-levels.js';
 import { marksOfCeiling } from '../../../../core/turn-power/turn-marks.js';
 import { outsiderStartCeiling } from '../../../../conversations/chat-messages/spin-off/facts.js';

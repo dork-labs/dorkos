@@ -7,7 +7,7 @@ status: specified
 
 # Turns survive restarts: the build plan
 
-**Status:** Specified. Planning only; no code lands from this document.
+**Status:** Specified; being built. T1 to T19c have landed, except T17d; T17d, T20 (DOR-5223), DOR-5621 and DOR-5622 are open (DOR-5153 tracks them). Planning only; no code lands from this document.
 **Linear:** DOR-5153 (epic); the turn port DOR-5157 (blocked by DOR-4928), the run record DOR-5159, the outbox DOR-5160, recovery DOR-5161. Follow-on, not built here: DOR-5162. Feeds DOR-5163 (§3.6). Leaves a place for DOR-5187, DOR-5190 and DOR-5192.
 **Carries out:** ADR [`261124-150517`](../../decisions/261124-150517-turns-survive-restarts-run-record-outbox-capped-recovery.md). **Builds on:** ADRs `261124-150516`, `261124-152801`, `261124-174221` (proposed), ADR-0310, ADR-0255, `0264`, `260811-184735`, `260812-134510`, `260818-234541`, `260823-021312`, `260915-202228`, `260710-024641`, `261009-171114`, `261116-065134` (proposed), `261119-055020` (proposed), `261001-185204`.
 **Ideation:** [01-ideation.md](01-ideation.md).

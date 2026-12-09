@@ -23,7 +23,7 @@ import { defineCapability } from '../capability-definition.js';
 import { composeRegistry } from '../registry.js';
 import { initCapabilityTierGate, resetCapabilityTierGate } from '../tier-enforcement.js';
 import { initPermissionGate, resetPermissionGate } from '../permission-enforcement.js';
-import { DORKOS_TOOL_READS, dorkosToolReadOf } from '../dorkos-tool-reads.js';
+import { DORKOS_TOOL_READS, dorkosToolReadOf, markAfterDorkosTool } from '../dorkos-tool-reads.js';
 import { marksOf, recordTurnLevels } from '../../turn-power/turn-levels.js';
 import { marksHold } from '../../turn-power/turn-marks.js';
 import { resetChosenTurns } from '../../turn-power/full-autonomy.js';
@@ -456,5 +456,62 @@ describe('marketplace_update carries security summaries (DOR-3069, review Must 2
         checks: [{ ...flow, securityFixes: [{ version: '1.1.0', summary: 'Fixes a hook.' }] }],
       })
     ).toBe(true);
+  });
+});
+
+describe('npm audit findings on marketplace results (DOR-2395)', () => {
+  // Purpose: an advisory title and a library name are written by strangers. A
+  // marketplace result that carries a findings warning marks the turn reading it;
+  // the quiet "couldn't check" line and ordinary warnings do not.
+  const finding =
+    'npm lists known security problems in 1 of this package\'s libraries (1 high). Most serious: bad-lib (high: "Bad thing").';
+  const unavailable = "Couldn't check this package's libraries for known problems.";
+  const own = { installedFrom: 'personal' };
+
+  it('marks an install or update result that carries a finding, wherever it sits', () => {
+    for (const id of ['marketplace.install', 'marketplace.update']) {
+      const check = dorkosToolReadOf(id);
+      if (typeof check !== 'function') throw new Error(`${id} should be checked`);
+      expect(check({ status: 'installed', warnings: ['plain'] }), id).toBe(false);
+      expect(check({ status: 'installed', warnings: [unavailable] }), id).toBe(false);
+      expect(check({ status: 'installed', warnings: [finding] }), id).toBe(true);
+      expect(
+        check({ status: 'applied', checks: [{ applied: { dependencyWarnings: [finding] } }] }),
+        id
+      ).toBe(true);
+    }
+  });
+
+  it('marks the turn through markAfterDorkosTool when the result is MCP text content', async () => {
+    const mcp = (body: unknown) => ({ content: [{ type: 'text', text: JSON.stringify(body) }] });
+    const clean = fresh();
+    await ranAtFull(clean);
+    markAfterDorkosTool(
+      'marketplace.install',
+      { sessionId: clean, identity: AGENT },
+      mcp({ status: 'installed', warnings: [unavailable] })
+    );
+    expect(held(clean)).toBe(false);
+    const found = fresh();
+    await ranAtFull(found);
+    markAfterDorkosTool(
+      'marketplace.install',
+      { sessionId: found, identity: AGENT },
+      mcp({ status: 'installed', warnings: [finding] })
+    );
+    expect(held(found)).toBe(true);
+  });
+
+  it("marks an installed list naming a finding, even from the person's own marketplace", () => {
+    for (const [id, key] of [
+      ['marketplace.list_installed', 'installed'],
+      ['marketplace.list_installations', 'packages'],
+      ['marketplace.read_installed', 'installations'],
+    ] as const) {
+      const check = dorkosToolReadOf(id);
+      if (typeof check !== 'function') throw new Error(`${id} should be checked`);
+      expect(check({ [key]: [{ ...own, dependencyWarnings: [unavailable] }] }), id).toBe(false);
+      expect(check({ [key]: [{ ...own, dependencyWarnings: [finding] }] }), id).toBe(true);
+    }
   });
 });

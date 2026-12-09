@@ -524,6 +524,23 @@ function codePointLabel(ch: string): string {
 }
 
 /**
+ * How every warning that reports what npm's audit found in a package's
+ * libraries starts (DOR-2395, `services/marketplace/lib/npm-audit.ts` in the
+ * server). The warning carries outside text (library names and advisory
+ * titles), so the server marks the turn of an agent whose tool result holds a
+ * string starting with it (`core/capabilities/dorkos-tool-reads.ts`).
+ */
+export const NPM_AUDIT_FINDINGS_PREFIX = 'npm lists known security problems in';
+
+/**
+ * The one line an install's result carries when npm's audit couldn't check the
+ * package's libraries (DOR-2395). Said on that result only, never kept on the
+ * installed record; the app shows it in a neutral tone.
+ */
+export const NPM_AUDIT_UNAVAILABLE_WARNING =
+  "Couldn't check this package's libraries for known problems.";
+
+/**
  * Show every invisible or direction-changing character in a string a person is
  * about to approve, as a visible `<U+202E>` marker, so a command reads exactly
  * as it will run. Used wherever a package's command, argument or address is
@@ -1062,9 +1079,12 @@ export interface InstallResult {
   manifest: MarketplaceManifestSummary;
   warnings: string[];
   /**
-   * The subset of `warnings` describing npm dependency problems (DOR-1341).
-   * Persisted to the package's install-metadata sidecar, so the installed-package
-   * view keeps reporting an incomplete package after the toast is gone.
+   * The subset of `warnings` about the package's npm libraries: install
+   * problems (DOR-1341) and audit findings (DOR-2395, starting with
+   * {@link NPM_AUDIT_FINDINGS_PREFIX}), plus, on this result only, the line
+   * saying the audit couldn't check. The installer keeps the first two on the
+   * package's install-metadata sidecar, never the couldn't-check line, so the
+   * installed-package view keeps reporting them after the toast is gone.
    */
   dependencyWarnings?: string[];
   /**
@@ -1451,9 +1471,11 @@ export interface InstalledPackage {
   /** Capability counts — populated by the single-package endpoint only. */
   provides?: PackageProvides;
   /**
-   * Problems installing this package's npm libraries (DOR-1341). Present only
-   * when something went wrong, so the installed-package view can say the
-   * package is on disk but incomplete, and name the command that fixes it.
+   * What is wrong with this package's npm libraries: install problems
+   * (DOR-1341), and known security problems npm's audit found (DOR-2395,
+   * starting with {@link NPM_AUDIT_FINDINGS_PREFIX}); never the line saying
+   * the audit couldn't check. Present only when there is something to say,
+   * each with the command that helps.
    */
   dependencyWarnings?: string[];
   /**

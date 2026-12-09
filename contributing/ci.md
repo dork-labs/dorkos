@@ -87,7 +87,7 @@ Ruleset 19893973 is the **only** protection on `main`. Classic branch protection
 - `pr-gates`
 - `codex-sandbox-macos`
 - `harness`
-- Required workflow: dork-labs/dorkos, `.github/workflows/security-gate.yml` from `refs/heads/main` (organization rule; no bypass actors).
+- Required workflow: dork-labs/dorkos, `.github/workflows/docs-openapi-check.yml` from `refs/heads/main` (organization rule; no bypass actors).
 <!-- ci-steward:required-checks:end -->
 <!-- prettier-ignore-end -->
 
@@ -150,18 +150,22 @@ PR's files. An explicit pending/failure cannot use computed clearance. Incomplet
 file lists, the PR endpoint's 3,000-file cap and the compare endpoint's 300-file
 cap fail closed. Both sides of renames are checked. The initial bootstrap PR fails closed while base lacks the code.
 
-Enforcement requires **Require workflows to pass**, sourced from
-`dork-labs/dorkos` at `refs/heads/main`, path
-`.github/workflows/security-gate.yml`. A named `security-gate` context alone lets
-a PR replace its own workflow. `ci/required-checks.json` keeps main-sourced
-workflows separately from named contexts. Offline census validates their source
-and every job/trigger. `pnpm ci:census --live` also compares the organization rule,
-source repository identity, active enforcement, exact repository/main scope and
-visible empty bypass list. Missing rules or unreadable evidence fail. The daily
-collector uses the same live comparison; it correctly reports missing enforcement
-until the coordinator promotes the rule. No admin credential is added to Actions.
-The coordinator's rollout, source pin, local malicious-branch fixture and live
-proof requirements are in [Security gate promotion](../ci/security-gate-promotion.md).
+`security-gate` itself is not required, and its planned "from main" rule is closed as
+superseded (ledger 261209-095931): **`pr-gates`, run from main, is Security's merge gate.**
+
+**Required workflows from main.** A named status check alone lets a PR replace its own
+workflow, so some workflows are also required through an organization **Require
+workflows to pass** rule, sourced from `dork-labs/dorkos` at `refs/heads/main`: rule
+28474099 for `pr-gates`, `not-held` and `release-window`, and "DorkOS openapi-fresh from
+main" for `docs-openapi-check.yml`. `ci/required-checks.json` keeps main-sourced
+workflows separately from named contexts. Offline census validates their source and
+every job/trigger. `pnpm ci:census --live` also compares the organization rule, source
+repository identity, active enforcement, exact repository/main scope and visible empty
+bypass list. Missing rules or unreadable evidence fail. No admin credential is added to
+Actions. While a rule is in a ruleset, GitHub runs the ruleset's own copy of the workflow
+under another workflow id (`.github/scripts/required-workflow-runs.jq`), so find its runs
+by id, never by file. The original design record is
+[Security gate promotion](../ci/security-gate-promotion.md).
 
 The multi-entry queue chain and rebuild timing remain unproven until a real
 capture. Shared owner credentials still permit external approval posting;

@@ -212,10 +212,11 @@
         // the 3s panel was lying — it named a crash that had not happened, and
         // its "Try again" cancelled the in-flight download and restarted it from
         // zero, which is the DOR-1451 anti-pattern this file already refuses on
-        // the timeout path. Sixty seconds is also what the desktop shell's
-        // renderer-health watchdog waits before it acts on a window that has not
-        // painted (`LOADING_CEILING_MS` in `main/renderer-health/`), so the two
-        // now agree about how long "still loading" is allowed to last.
+        // the timeout path. The desktop shell's renderer-health watchdog waits
+        // longer, five minutes (`LOADING_CEILING_MS` in `main/renderer-health/`),
+        // before it acts on a window that has not painted: its server can be busy
+        // for minutes, and its rungs end in a relaunch. This panel ends in Try
+        // again, so it may speak first.
         function checkBoot() {
           if (disarmed || painted || mountedAlready()) return;
           if (document.readyState !== 'complete') {

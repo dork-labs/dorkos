@@ -209,8 +209,8 @@ describe('a message sent from the network', () => {
     await request(app())
       .post(`/api/sessions/${SESSION_ID}/messages`)
       .set('x-test-via', 'lan')
-      .send({ content: 'sent with no Wi-Fi sign-in' });
-    const ceiling = optsFor('sent with no Wi-Fi sign-in')?.permissionCeiling;
+      .send({ content: 'sent with no network sign-in' });
+    const ceiling = optsFor('sent with no network sign-in')?.permissionCeiling;
     expect(clampClaudeMode('bypassPermissions', ceiling!)).toBe('default');
   });
 

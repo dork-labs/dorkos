@@ -210,6 +210,7 @@
     "GET /api/connectors/connections",
     "GET /api/connectors/connections/:connectionId",
     "GET /api/connectors/connections/:connectionId/agent-allowances",
+    "GET /api/connectors/connections/:connectionId/agent-allowances/:agentId/teams",
     "GET /api/connectors/connections/:connectionId/disconnect-impact",
     "GET /api/connectors/connections/:connectionId/events/definitions",
     "GET /api/connectors/connections/:connectionId/events/source",

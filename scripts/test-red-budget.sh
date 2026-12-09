@@ -122,6 +122,10 @@ i 2 2026-11-27T08:00:00Z 2026-11-27T09:00:00Z 'main is red: Evals (macOS)'
 d
 check 'the nightly Evals red stretch does not count; a look-alike title does' 'WITHIN 4.1 1 60' "$out"
 fresh
+i 1 2026-11-25T12:00:00Z open 'main schedule is red: ci-steward'
+d
+check 'a scheduled workflow red streak does not count' 'WITHIN 0 0 0' "$out"
+fresh
 i 1 2026-11-27T01:00:00Z 2026-11-27T02:00:00Z 'main is red: test' "$BOT" no 2026-11-27T01:30:00Z
 d
 check 'no marker: the stretch starts at the issue creation' 'WITHIN 2 1 30' "$out"

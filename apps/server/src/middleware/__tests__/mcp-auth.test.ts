@@ -752,7 +752,7 @@ describe('honoMcpAuth — surface "a2a", login off', () => {
  */
 describe('honoMcpAuth — another device needs a key even with the password off', () => {
   const OTHER_DEVICES: Array<[string, Origin]> = [
-    ['a phone on the Wi-Fi', NETWORK],
+    ['a phone on the network', NETWORK],
     ['the own tunnel', OWN_TUNNEL],
     ['a same-host proxy that forwards', FORWARDED],
   ];
@@ -813,7 +813,7 @@ describe('honoMcpAuth — another device needs a key even with the password off'
   it.each([
     ['the own tunnel', OWN_TUNNEL],
     ['managed remote access', { ...THIS_COMPUTER, ingress: 'managed' } as Origin],
-    ['a phone on the Wi-Fi', NETWORK],
+    ['a phone on the network', NETWORK],
     ['a forwarding proxy', FORWARDED],
   ])(
     'never takes a sign-in cookie from %s, on /mcp or /a2a: only a key (DOR-3650)',

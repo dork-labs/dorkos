@@ -49,4 +49,6 @@ export const CONNECTOR_OWNER_DOOR_READS: Readonly<Record<string, DorkosToolRead>
   'connectors.list_agent_allowances': 'local',
   'connectors.allow_agent_writes': 'local',
   'connectors.stop_agent_allowance': 'local',
+  // The team picker's read: team names as the app (Linear) holds them.
+  'connectors.list_allowance_teams': 'outside',
 };

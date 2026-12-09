@@ -333,6 +333,10 @@ export function conformanceSampleInputs(
     'connectors.list_usage': {},
     'connectors.let_agent_back_in': { connectionId: 'conformance-connection', agentId: 'agent-a' },
     'connectors.list_agent_allowances': { connectionId: 'conformance-connection' },
+    'connectors.list_allowance_teams': {
+      connectionId: 'conformance-connection',
+      agentId: 'conformance-agent',
+    },
     'connectors.allow_agent_writes': {
       connectionId: 'conformance-connection',
       agentId: 'agent-a',

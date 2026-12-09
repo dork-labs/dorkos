@@ -33,11 +33,6 @@ const EXEMPT: Record<string, { reason: string; expires: string }> = {
       'never starts; required-workflows-on-label-pr.yml does its work on pull_request (ledger 261206-020000); deleted in the fast-follow',
     expires: '2026-12-11',
   },
-  '.github/workflows/dependabot-lockfile-repair.yml': {
-    reason:
-      'never starts; Dependabot lockfiles are repaired by hand until a fast-follow moves it off this event',
-    expires: '2026-12-11',
-  },
 };
 
 const workflows = loadWorkflows(REPO, '.github/workflows', (file, message) => {

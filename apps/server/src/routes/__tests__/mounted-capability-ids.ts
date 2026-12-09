@@ -81,6 +81,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'connectors.list_agent_allowances',
   'connectors.allow_agent_writes',
   'connectors.stop_agent_allowance',
+  'connectors.list_allowance_teams',
   'extensions.dismiss_approval',
   'extensions.remove',
   'extensions.forget_approval',

@@ -21,6 +21,7 @@ import {
   ConfirmUpdatesDialogShowcase,
   KeepFilesDialogShowcase,
 } from './MarketplaceUpdateShowcases';
+import { MarketplaceAuditShowcase } from './MarketplaceAuditShowcases';
 import { DevLinkShowcase } from './MarketplaceDevLinkShowcases';
 
 // The barrel first, then the leaves it does not carry — see the import rule in
@@ -570,6 +571,7 @@ export function MarketplaceShowcases() {
       <PermissionPreviewSectionShowcase />
       <SkillShellAllowsShowcase />
       <InstalledPackagesViewShowcase />
+      <MarketplaceAuditShowcase />
       <ConfirmUpdatesDialogShowcase />
       <KeepFilesDialogShowcase />
       <DevLinkShowcase />

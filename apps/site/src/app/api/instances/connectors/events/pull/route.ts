@@ -20,6 +20,9 @@ export async function POST(request: Request): Promise<Response> {
     await request.json().catch(() => null)
   );
   if (!parsed.success) return Response.json({ error: 'invalid_request' }, { status: 400 });
+  // `contentVersions` is accepted so a newer install can say it reads version 2
+  // (spec one-wake-and-watchers §10.2). Only version 1 content exists today, so
+  // every install is served version 1 whatever it lists.
   const protector = managedEventProtector();
   if (!protector) return Response.json({ error: 'events_unavailable' }, { status: 503 });
   try {

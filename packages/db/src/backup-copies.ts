@@ -222,6 +222,18 @@ parentPort.postMessage(ok === true);
 `;
 
 /**
+ * Where the server's own `better-sqlite3` lives, for a worker thread to load the
+ * same driver. The one load by a computed name in this package: the space
+ * image's import check (`image-imports.test.ts`) names this file, so every
+ * worker resolves its driver here.
+ *
+ * @throws When the driver cannot be resolved.
+ */
+export function sqliteDriverPath(): string {
+  return createRequire(import.meta.url).resolve('better-sqlite3');
+}
+
+/**
  * Whether a SQLite file passes `PRAGMA integrity_check`, opened read-only in a
  * worker thread. Anything that keeps the check from answering (the driver
  * can't be found, the worker fails) counts as not passing: the original stays.
@@ -229,7 +241,7 @@ parentPort.postMessage(ok === true);
 function passesIntegrityCheck(file: string): Promise<boolean> {
   let driver: string;
   try {
-    driver = createRequire(import.meta.url).resolve('better-sqlite3');
+    driver = sqliteDriverPath();
   } catch {
     return Promise.resolve(false);
   }

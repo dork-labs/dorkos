@@ -75,7 +75,7 @@ describe('requirePersonAtThisComputer', () => {
 
   it.each([
     ['the session relay', 'relay'],
-    ['plain-http Wi-Fi', 'lan'],
+    ['a plain-http network caller', 'lan'],
   ] as const)(
     'refuses a request through %s, even with the owner’s session',
     async (_l, ingress) => {
@@ -216,17 +216,17 @@ describe('refuseFrontDoorChange (DOR-2969)', () => {
   });
 
   it.each([
-    ['plain-http Wi-Fi', 'lan'],
+    ['a plain-http network caller', 'lan'],
     ['the session relay', 'relay'],
   ] as const)('refuses %s, with a sentence that says where to do it', async (_l, ingress) => {
     const refusal = refuseFrontDoorChange(
       await through(ingress, { user: OWNER_COOKIE }),
-      'Wi-Fi access'
+      'network access'
     );
     expect(refusal).toEqual({
       status: 403,
       code: NEEDS_PERSON_AT_THIS_COMPUTER,
-      error: 'Change Wi-Fi access on the computer DorkOS runs on.',
+      error: 'Change network access on the computer DorkOS runs on.',
     });
   });
 

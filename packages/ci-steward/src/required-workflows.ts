@@ -1,5 +1,5 @@
 /** Required workflow intent and read-only organization-rule reconciliation. */
-import { trackAllowlist } from './allowlist.ts';
+import { trackAllowlist, type AllowlistTracker } from './allowlist.ts';
 import type { Finding } from './finding.ts';
 import { BudgetExhausted, type Gh } from './gh.ts';
 import type { HandFiles } from './load.ts';
@@ -18,11 +18,43 @@ const finding = (message: string): Finding => ({
   fix: 'Restore the reviewed organization rule or land a ledgered intent change. Promotion requires a clean census --live; this command never edits GitHub.',
 });
 
-/** Local source identity and all required jobs, without silent-skip exceptions. */
+/**
+ * The gate workflows organization rule 28474099 requires from main. No census
+ * exception may name them: they decide every merge, so a skip there must never
+ * be excused (Security, Dec 9, ledger 261209-095931).
+ */
+export const NO_EXCEPTION_WORKFLOWS: readonly string[] = [
+  'pr-gates.yml',
+  'not-held.yml',
+  'release-window.yml',
+];
+
+/** Refuses any allowlist entry that names a gate workflow in NO_EXCEPTION_WORKFLOWS. */
+export function checkNoGateExceptions(
+  entries: readonly { workflow: string; job: string; kind: string }[],
+  allowlistPath: string
+): Finding[] {
+  return entries
+    .filter((e) => NO_EXCEPTION_WORKFLOWS.includes(e.workflow.toLowerCase()))
+    .map((e) => ({
+      code: 'required-workflow/gate-exception',
+      file: allowlistPath,
+      message: `${e.workflow} › ${e.job} (${e.kind}) excuses a skip in a gate workflow; the gate workflows take no exceptions.`,
+      fix: 'Delete the entry and make the job or step run on both pull_request and merge_group.',
+    }));
+}
+
+/**
+ * Local source identity and every job of each required workflow. A skip is an
+ * exception only where `allow` (the census's reviewed allowlist, ledger
+ * 261209-095931) names that exact workflow, job and site; without `allow`
+ * there are none.
+ */
 export function checkWorkflowIntent(
   files: HandFiles,
   workflows: readonly WorkflowModel[],
-  now: Date
+  now: Date,
+  allow: AllowlistTracker = trackAllowlist([], now, files.config.hand_files.census_allowlist)
 ): Finding[] {
   const out: Finding[] = [];
   const seen = new Set<string>();
@@ -53,7 +85,7 @@ export function checkWorkflowIntent(
         model.jobs.map((j) => j.id),
         files.config.hand_files.required_checks,
         files.config.default_branch,
-        trackAllowlist([], now, files.config.hand_files.census_allowlist)
+        allow
       )
     );
     for (const event of ['pull_request', 'merge_group']) {

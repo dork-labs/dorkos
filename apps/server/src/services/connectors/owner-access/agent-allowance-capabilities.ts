@@ -7,6 +7,8 @@
  *   confirms it's them (it lets an agent skip cards, so it is a raise)
  * - `connectors.stop_agent_allowance`: `DELETE …/agent-allowances/{agentId}`, at once (it only
  *   takes the yes back; this is the one-click undo)
+ * - `connectors.list_allowance_teams`: `GET …/agent-allowances/{agentId}/teams`, the app's teams
+ *   that agent can see, for the person's team picker (`access/allowance-teams.ts`)
  *
  * Behind the account-decision bar like every owner door (`resources/owner-capabilities.ts`):
  * person-only, with no MCP surface, so no agent tool, capability call or program can set, widen
@@ -24,6 +26,7 @@ import {
   ConnectorAgentAllowancePageSchema,
   ConnectorAgentAllowanceRequestSchema,
   ConnectorAgentAllowanceScopeSchema,
+  ConnectorAllowanceTeamsSchema,
   type ConnectorAgentAllowance,
 } from '@dorkos/shared/connector-agent-allowance-schemas';
 
@@ -33,8 +36,9 @@ import {
   type CapabilityDeps,
   type CapabilityDomain,
 } from '../../core/capabilities/capability-definition.js';
-import { keysetPage } from '../../../lib/paging/keyset-page.js';
+import { keysetPage, pageInOwnOrder } from '../../../lib/paging/keyset-page.js';
 import { ConnectorAgentAllowanceError } from '../access/agent-allowances.js';
+import { listAllowanceTeams } from '../access/allowance-teams.js';
 import {
   ConnectionId,
   OWNER_BAR,
@@ -190,6 +194,48 @@ export const stopAgentAllowanceCapability = defineCapability({
   },
 });
 
+/** `connectors.list_allowance_teams`: the teams an agent can see, for the person's picker. */
+export const listAllowanceTeamsCapability = defineCapability({
+  id: 'connectors.list_allowance_teams',
+  title: 'See the teams an agent could change without asking',
+  description:
+    'The Linear teams one agent can see on one connected account, read through that agent’s ' +
+    'own Read access, for picking the teams it may change without asking, by name, a page at ' +
+    'a time: pass `nextCursor` back as `cursor` for the next. Each page reads the app again, ' +
+    'so a team added or removed between pages can repeat or be missed. `available` is false ' +
+    'when they can’t be read. Only the owner of this DorkOS.',
+  tier: 'observe',
+  area: null,
+  areaNote: PERSON_ONLY_NOTE,
+  input: PageQuerySchema.extend({ connectionId: ConnectionId, agentId: AgentId }),
+  output: ConnectorAllowanceTeamsSchema,
+  surfaces: {
+    http: {
+      method: 'get',
+      path: '/api/connectors/connections/{connectionId}/agent-allowances/{agentId}/teams',
+      ...OWNER_BAR,
+    },
+  },
+  invoke: async (deps, { connectionId, agentId, ...query }, context) => {
+    const reads = connectionOwnerDepsOf(deps).teamReads;
+    const read = reads
+      ? await listAllowanceTeams(reads, ownerOf(context), connectionId, agentId)
+      : { connectionId, agentId, available: false, teams: [] };
+    const page = pageInOwnOrder(
+      `allowance-teams:${connectionId}:${agentId}`,
+      read.teams,
+      (team) => team.id,
+      query,
+      invalidCursor
+    );
+    return heldTo(ConnectorAllowanceTeamsSchema, {
+      ...read,
+      teams: page.items,
+      nextCursor: page.nextCursor,
+    });
+  },
+});
+
 /** The person's allowance doors, served on `/api/connectors` by the mount. */
 export const connectionAllowanceDomain: CapabilityDomain = {
   name: 'connectors',
@@ -198,5 +244,6 @@ export const connectionAllowanceDomain: CapabilityDomain = {
     listAgentAllowancesCapability,
     allowAgentWritesCapability,
     stopAgentAllowanceCapability,
+    listAllowanceTeamsCapability,
   ],
 };
