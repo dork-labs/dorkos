@@ -92,7 +92,7 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
     // One line for both canvas surfaces (DOR-3219 diet): the document table and
     // the browser tab are the same place to an agent.
     name: 'Canvas',
-    can: 'open files, diffs, widgets and pages, here or in a room; drive DorkOS pages (not real sites) that send you events.',
+    can: 'open files, diffs, widgets and pages; drive DorkOS pages (not real sites).',
     covers: [
       'ui.control',
       'ui.state',
@@ -132,7 +132,7 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
   },
   {
     name: 'Connected apps',
-    can: 'use them, ask for one, or give access up.',
+    can: 'use them, ask for one, give access up.',
     // `connectors.` also covers the owner's own account doors on `/api/connectors`
     // (`connectors.disconnect_impact`, `connectors.rename_connection`,
     // `connectors.remove_connection`, `connectors.get_sign_in`, `connectors.get_review`,
@@ -156,7 +156,7 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
     name: 'Tools',
     // The block is at its size budget, so the mini app story (DOR-4854) is not repeated here:
     // `create_extension` and `get_extension_api` carry all of it (`mini-app-story.ts`).
-    can: 'add or remove MCP servers and packages; build mini apps a person approves. A change reaches you next turn, in this chat: no restart.',
+    can: 'add or remove MCP servers, packages; build mini apps a person approves. Changes reach you next turn, no restart.',
     // `mcp.` also covers a person's doors for servers every agent gets
     // (`mcp.add_global_server`, `mcp.replace_global_server`, which wait on the
     // owner's "Confirm it's you", `mcp.remove_global_server` and the rest,
@@ -214,7 +214,7 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
   },
   {
     name: 'Tasks',
-    can: 'create, change, delete schedules; read runs; end a heartbeat.',
+    can: 'create, change, delete schedules; read runs; end heartbeats.',
     // Also the team page's list of what cannot wake (`heartbeat.wakers_off`, DOR-4978), and the
     // owner's answer to the credits offer (`heartbeat.choose_triage_credits`), person-only, so no
     // agent can call it. And the app's task and run reads (`tasks.view_*`, DOR-4978), and a
@@ -254,8 +254,14 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
     gate: 'always on',
   },
   {
+    name: 'Pages',
+    can: 'publish web files as a private page; update or take down.',
+    covers: ['page.'],
+    areas: ['pages'],
+  },
+  {
     name: 'To-dos',
-    can: "promises and to-dos: add, assign, read the team's, mark kept or dropped.",
+    can: "add, assign, read the team's, mark kept or dropped.",
     // Also the app's to-do reads and a person's to-do writes, "add a promise" among them
     // (DOR-4978): the writes are person-only, so no agent can call them.
     covers: ['todo_promises.', 'todos.'],
@@ -358,6 +364,9 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       // Where usage data goes (`telemetry.*`, DOR-5000) rides here with no words of its own:
       // each door is person-only, so no agent can call one.
       'telemetry.',
+      // The DorkOS Publish key (`publishing.*`, publish-and-share §13) rides here with no words
+      // of its own: each door is person-only, so no agent can call one.
+      'publishing.',
       // The DorkOS account's reads (link, plan, usage, offers, DOR-4978) ride here with no
       // words of their own: no MCP tool, reached through `dorkos call`.
       'cloud.',

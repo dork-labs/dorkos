@@ -396,6 +396,26 @@ interface HeldCall {
 }
 
 /**
+ * A `Location` for a created thing (`http.location`): each `{name}` filled from
+ * the answer's string field of that name, encoded. `undefined` when the surface
+ * declares none or the answer lacks a field it names.
+ *
+ * @param template - The surface's `location`, e.g. `/api/pages/{pageId}`.
+ * @param result - The capability's answer.
+ */
+export function locationOf(template: string | undefined, result: unknown): string | undefined {
+  if (!template || typeof result !== 'object' || result === null) return undefined;
+  const fields = result as Record<string, unknown>;
+  let missing = false;
+  const where = template.replace(/\{([^}]+)\}/g, (_, name: string) => {
+    const value = fields[name];
+    if (typeof value !== 'string' || value.length === 0) missing = true;
+    return encodeURIComponent(typeof value === 'string' ? value : '');
+  });
+  return missing ? undefined : where;
+}
+
+/**
  * Invoke one capability as one request's caller, and answer.
  *
  * @param c - The request the answer is for.
@@ -494,6 +514,8 @@ async function invokeAs(
     // A room author refusal wins over whatever the handler made of it.
     const refused = authorPass && roomAuthorRefusal(c, authorPass);
     if (refused) return refused;
+    const where = call.rest ? locationOf(capability?.surfaces.http?.location, result) : undefined;
+    if (where) c.header('Location', where);
     return success === 204 ? c.body(null, 204) : c.json(result, success);
   } catch (err) {
     const refused = authorPass && roomAuthorRefusal(c, authorPass);

@@ -15,7 +15,7 @@
 export const PERMISSION_STATES = ['blocked', 'ask', 'allowed'] as const;
 
 /**
- * The thirteen areas that take a state. `files` is separate: it takes a trust stop.
+ * The fourteen areas that take a state. `files` is separate: it takes a trust stop.
  *
  * `extensions` holds every tool a running extension adds (DOR-2685). It has no
  * static member: its actions join the live registry while their extension runs.
@@ -29,6 +29,10 @@ export const PERMISSION_STATES = ['blocked', 'ask', 'allowed'] as const;
  * `todos` holds an agent's to-do promise tools (DOR-3936). It is its own area
  * for the same reason: Allowed in every preset, so only a person's setting for
  * this area or one of its actions makes them ask or blocks them.
+ *
+ * `pages` holds publishing to DorkOS Publish (spec `publish-and-share` §8.1):
+ * Allowed in Trusted and Ask in Careful, so a person can stop an agent from
+ * publishing without touching anything else.
  */
 export const PERMISSION_AREA_IDS = [
   'rooms',
@@ -40,6 +44,7 @@ export const PERMISSION_AREA_IDS = [
   'extensions',
   'own_chat',
   'todos',
+  'pages',
   'settings',
   'safety',
   'permissions',

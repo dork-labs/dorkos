@@ -11,6 +11,7 @@
 import { CHAT_AND_APP_PROBLEM_CODES } from './chats-and-apps.js';
 import type { ProblemCodeDefinition } from './definition.js';
 import { GENERAL_PROBLEM_CODES } from './general.js';
+import { PUBLISHING_PROBLEM_CODES } from './publishing.js';
 import { SPACE_AND_COMPUTER_PROBLEM_CODES } from './spaces-and-computers.js';
 import { WORKSPACE_AND_ACCESS_PROBLEM_CODES } from './workspace-and-access.js';
 
@@ -22,4 +23,5 @@ export const ALL_PROBLEM_CODES = [
   ...CHAT_AND_APP_PROBLEM_CODES,
   ...WORKSPACE_AND_ACCESS_PROBLEM_CODES,
   ...SPACE_AND_COMPUTER_PROBLEM_CODES,
+  ...PUBLISHING_PROBLEM_CODES,
 ] as const satisfies readonly ProblemCodeDefinition[];

@@ -318,6 +318,18 @@ export interface HttpSurface {
    */
   success?: HttpSuccessStatus;
   /**
+   * The `Location` a created thing answers with on this path, built from the
+   * answer: each `{name}` filled from the answer's string field of that name,
+   * e.g. `/api/pages/{pageId}`. Sent only on this path, never on `/invoke`.
+   */
+  location?: string;
+  /**
+   * Refuse a body field that the path also fills when the two differ, rather
+   * than let the path's value win quietly (`400 invalid_request`). Opt-in:
+   * other surfaces keep the path-wins rule.
+   */
+  bodyMustMatchPath?: true;
+  /**
    * Only a person may call it (`person`): the dispatcher refuses an agent
    * caller with `403 person_only` before the handler runs, on this path and on
    * `POST /api/capabilities/{id}/invoke` alike. See {@link HttpAudience}.

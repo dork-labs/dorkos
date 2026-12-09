@@ -81,6 +81,7 @@ import type { WireMcpTasksAndSkillsResult } from './mcp-tasks-skills.js';
 import type { ServerRefs } from '../server-refs.js';
 import { globalMcpPersonDepsFor } from '../../services/mesh/global-mcp/global-mcp-person-capabilities.js';
 import { telemetryDestinationDepsFor } from './capability-wiring/telemetry-destination-deps.js';
+import { publishingDepsFor } from './capability-wiring/publishing-deps.js';
 import type { StartTelemetryExtensionsAndRuntimesResult } from './telemetry-extensions-runtimes.js';
 import { wirePrograms } from '../programs.js';
 import {
@@ -275,6 +276,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       ...globalMcpPersonDepsFor(deps, () => refs.meshCore),
       // Where usage data goes, on `/api/telemetry-destinations` (DOR-5000).
       ...telemetryDestinationDepsFor(telemetryDestinations),
+      ...publishingDepsFor(() => refs.meshCore), // published pages (publish-and-share §8)
       // The owner's programs (DOR-5313); building them sweeps and says the carried-over notice.
       // A revoke ends the program's claims at once (DOR-5463). The same hook, through the real
       // `program.revoke` and `wirePrograms`: `conversations/claims/__tests__/program-claim-doors.test.ts`.

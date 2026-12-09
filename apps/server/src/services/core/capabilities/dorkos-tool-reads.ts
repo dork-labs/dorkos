@@ -209,6 +209,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'work-graph.agent_chats': 'self',
   // An opened note marks when a line of it was saved while reading outside words.
   'memory.read': 'self',
+  // A published page marks when a version of it was saved by a turn that read outside words,
+  // as the app recorded it (spec publish-and-share §8.5).
+  'page.list': 'self',
+  'page.get': 'self',
   // Every to-do tool marks when a to-do it hands back carries a stranger's words, never for the
   // team's own, through one check (DOR-4666, `todos/todo-word-marks.ts`). `todos.*` are behind
   // `DORKOS_TODOS_ENABLED`.
@@ -406,6 +410,16 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'telemetry.remove_destination': 'local',
   'telemetry.test_destination': 'local',
   'telemetry.set_built_in_destination': 'local',
+  // Published pages (spec publish-and-share §8.5): a preview names files in a folder the
+  // caller may already read, and the writes answer the page the caller just saved. The
+  // key doors are a person's alone and never answer the key.
+  'page.preview': 'local',
+  'page.publish': 'local',
+  'page.update': 'local',
+  'page.take_down': 'local',
+  'publishing.key_status': 'local',
+  'publishing.set_key': 'local',
+  'publishing.clear_key': 'local',
   'rooms.post': 'local',
   'rooms.react': 'local',
   'rooms.merge': 'local',

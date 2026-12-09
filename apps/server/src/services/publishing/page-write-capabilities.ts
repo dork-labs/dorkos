@@ -1,0 +1,245 @@
+/**
+ * The page writes (spec `publish-and-share` §8.1, step PS5): publish a new
+ * private page, save a new version from its own source, and take it down.
+ *
+ * | Capability       | Path                                  | Direction |
+ * | ---------------- | ------------------------------------- | --------- |
+ * | `page.publish`   | `POST /api/pages` (`201`, `Location`) | none      |
+ * | `page.update`    | `POST /api/pages/{pageId}/versions`   | none      |
+ * | `page.take_down` | `DELETE /api/pages/{pageId}`          | `narrow`  |
+ *
+ * `page.publish` and `page.update` copy again and refuse with `source_changed`,
+ * carrying the new list, when the copy is not the list the publisher was shown
+ * (`expectDigest`), so nothing is saved. A new page is private: no input sets
+ * who may open it. Whether an update widens (§9.2) is PS6's; until then a call
+ * that changes what a shared page shows is refused by DorkOS Publish itself
+ * when the key lacks `pages:share`.
+ *
+ * Once DorkOS Publish has saved a change, the change is done: the audit row is
+ * written first, and a failure to save the app's own record of it is logged,
+ * never answered as a failure, which would invite the same publish twice.
+ *
+ * @module services/publishing/page-write-capabilities
+ */
+import { publishExpectOf } from '@dork-labs/cloud-api';
+import {
+  PageIdInputSchema,
+  PagePublishInputSchema,
+  PagePublishOutputSchema,
+  PageTakeDownOutputSchema,
+  PageUpdateInputSchema,
+  PageUpdateOutputSchema,
+  type PageRow,
+} from '@dorkos/shared/publishing-schemas';
+
+import { logError, logger } from '../../lib/logger.js';
+import { defineCapability } from '../core/capabilities/capability-definition.js';
+import type { CapabilityHandlerContext } from '../core/capabilities/registry.js';
+import {
+  openClient,
+  openClientFor,
+  provenanceOf,
+  recordPageAudit,
+  type PageAuditFacts,
+} from './page-access.js';
+import { copyPageSource } from './page-copy.js';
+import { pageDoor, recordedPage } from './page-read-capabilities.js';
+import { pageRowOf } from './page-view.js';
+import { PublishServiceRefusal, type PublishClient } from './publish-client.js';
+import { publishingDepsOf, type PublishingDeps } from './publishing-deps.js';
+import { onService, pageChanged, serviceRefusal, sourceChanged } from './publishing-refusals.js';
+
+/**
+ * After DorkOS Publish saved a change: write the audit row, then the app's
+ * record. A record that fails to save is logged; the call still succeeds.
+ *
+ * @param deps - The capabilities' deps.
+ * @param context - Who is calling.
+ * @param facts - The audit row.
+ * @param keep - Saves the app's record of the change.
+ */
+async function afterCommit(
+  deps: PublishingDeps,
+  context: CapabilityHandlerContext,
+  facts: PageAuditFacts,
+  keep: () => Promise<void>
+): Promise<void> {
+  recordPageAudit(deps, context, facts);
+  try {
+    await keep();
+  } catch (error) {
+    logger.warn('[publishing] a page change was saved, but not the app’s record of it', {
+      action: facts.action,
+      pageId: facts.pageId,
+      ...logError(error),
+    });
+  }
+}
+
+/**
+ * Run a change against a page as last read; a stale read answers
+ * `page_changed` carrying the page as it is now (§8.3).
+ *
+ * @param client - The client for this install's key.
+ * @param pageId - The page.
+ * @param run - The change.
+ */
+async function againstLivePage<T>(
+  client: PublishClient,
+  pageId: string,
+  run: () => Promise<T>
+): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (!(error instanceof PublishServiceRefusal) || error.code !== 'page_changed') {
+      throw serviceRefusal(error);
+    }
+    let live: PageRow | undefined;
+    try {
+      live = pageRowOf((await client.getPage(pageId)).page);
+    } catch {
+      live = undefined;
+    }
+    throw pageChanged(live);
+  }
+}
+
+/** `page.publish`: a new private page, from the list the publisher was shown. */
+export const pagePublishCapability = defineCapability({
+  id: 'page.publish',
+  title: 'Publish a page',
+  description:
+    'Save a copy of a source as a new published page, private to its owner, and answer its ' +
+    'link. Send the digest page.preview answered: when the files changed since, nothing is ' +
+    'saved and the new list comes back.',
+  tier: 'act',
+  area: 'pages',
+  input: PagePublishInputSchema,
+  output: PagePublishOutputSchema,
+  surfaces: {
+    http: pageDoor('post', '/api/pages', { success: 201, location: '/api/pages/{pageId}' }),
+  },
+  invoke: async (deps, input, context) => {
+    const publishing = publishingDepsOf(deps);
+    const client = await openClientFor(publishing, 'pages:publish');
+    const copy = await copyPageSource(publishing, input.source, input.title, context);
+    if (copy.preview.digest !== input.expectDigest) throw sourceChanged(copy.preview);
+    const title = copy.preview.title;
+    const done = await onService(() => client.publish(copy.files, { title }));
+    const page = pageRowOf(done.page);
+    const provenance = provenanceOf(publishing, context);
+    const facts: PageAuditFacts = {
+      action: 'page.published',
+      operation: 'create',
+      pageId: page.pageId,
+      title,
+      change: [{ field: 'version', after: done.version.version }],
+      summary: `Published “${title}”, private to its owner`,
+    };
+    await afterCommit(publishing, context, facts, () =>
+      publishing.records.saveVersion(page.pageId, {
+        source: copy.source,
+        version: done.version.version,
+        provenance,
+        deleted: done.deletedVersions,
+      })
+    );
+    return {
+      page,
+      pageId: page.pageId,
+      ref: page.ref,
+      link: page.link,
+      audience: 'owner' as const,
+      version: 1 as const,
+      files: copy.preview.files,
+      leftOut: copy.preview.leftOut,
+      versionsDeleted: done.deletedVersions,
+    };
+  },
+});
+
+/** `page.update`: a new version, copied again from the page's own source. */
+export const pageUpdateCapability = defineCapability({
+  id: 'page.update',
+  title: 'Save a new version of a published page',
+  description:
+    'Copy a published page`s source again and save it as a new version. Send the digest ' +
+    'page.preview answered for the page, and the page as page.get answered it (`expect`).',
+  tier: 'act',
+  area: 'pages',
+  input: PageUpdateInputSchema,
+  output: PageUpdateOutputSchema,
+  surfaces: { http: pageDoor('post', '/api/pages/{pageId}/versions') },
+  invoke: async (deps, input, context) => {
+    const publishing = publishingDepsOf(deps);
+    const client = await openClientFor(publishing, 'pages:publish');
+    const { detail, record } = await recordedPage(publishing, client, input.pageId);
+    const copy = await copyPageSource(publishing, record.source, detail.page.title, context);
+    if (copy.preview.digest !== input.expectDigest) throw sourceChanged(copy.preview);
+    const done = await againstLivePage(client, input.pageId, () =>
+      client.publish(copy.files, { pageId: input.pageId, expect: input.expect })
+    );
+    const version = done.version.version;
+    const provenance = provenanceOf(publishing, context);
+    const facts: PageAuditFacts = {
+      action: 'page.updated',
+      operation: 'modify',
+      pageId: input.pageId,
+      title: done.page.title,
+      change: [
+        { field: 'newestVersion', before: input.expect.newestVersion, after: version },
+        { field: 'shownVersion', before: detail.page.shownVersion, after: done.page.shownVersion },
+      ],
+      summary: `Saved version ${version} of “${done.page.title}”`,
+    };
+    await afterCommit(publishing, context, facts, () =>
+      publishing.records.saveVersion(input.pageId, {
+        source: record.source,
+        version,
+        provenance,
+        deleted: done.deletedVersions,
+      })
+    );
+    return {
+      page: pageRowOf(done.page),
+      version,
+      shown: done.page.shownVersion === version,
+      versionsDeleted: done.deletedVersions,
+    };
+  },
+});
+
+/** `page.take_down`: delete a page's files; its link then answers that it is gone. */
+export const pageTakeDownCapability = defineCapability({
+  id: 'page.take_down',
+  title: 'Take a published page down',
+  description:
+    'Take a published page down: DorkOS Publish deletes its files and its link answers that ' +
+    'the page is gone. It narrows who can open it, so it never needs a yes.',
+  tier: 'act',
+  area: 'pages',
+  // Taking a page down lets nobody new in (§9.2).
+  permissionDirectionForInput: () => 'narrow',
+  input: PageIdInputSchema,
+  output: PageTakeDownOutputSchema,
+  surfaces: { http: pageDoor('delete', '/api/pages/{pageId}') },
+  invoke: async (deps, { pageId }, context) => {
+    const publishing = publishingDepsOf(deps);
+    const client = await openClient(publishing);
+    const detail = await onService(() => client.getPage(pageId));
+    await againstLivePage(client, pageId, () =>
+      client.takeDown(pageId, publishExpectOf(detail.page))
+    );
+    const facts: PageAuditFacts = {
+      action: 'page.taken_down',
+      operation: 'remove',
+      pageId,
+      title: detail.page.title,
+      change: [{ field: 'page', before: 'published', after: 'taken down' }],
+      summary: `Took “${detail.page.title}” down`,
+    };
+    await afterCommit(publishing, context, facts, () => publishing.records.forget(pageId));
+    return { page: pageRowOf(detail.page), takenDown: true as const };
+  },
+});

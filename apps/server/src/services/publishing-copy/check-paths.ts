@@ -98,13 +98,17 @@ async function checkOne(
  * entry file needed. A missing root, or a listed file that is not there,
  * answers `not_found`. Writes nothing.
  *
- * @param opts - The root, the paths relative to it (`/`-separated), the data folder and the limits.
+ * `kind: 'doc'` reads a listed markdown file as the doc's source, as the walk
+ * does for a doc; every other rule is the same. Web files by default.
+ *
+ * @param opts - The root, the paths relative to it (`/`-separated), the data folder, the limits and the kind of page.
  */
 export async function checkPathsForPublish(opts: {
   root: string;
   paths: readonly string[];
   dorkHome: string;
   limits: PublishCopyLimits;
+  kind?: 'web_files' | 'doc';
 }): Promise<PublishCopyList | PublishCopyFailure> {
   const invalid = opts.paths.find(isInvalidListedPath);
   if (invalid !== undefined) {
@@ -112,7 +116,7 @@ export async function checkPathsForPublish(opts: {
   }
   const root = await realRoot(opts.root);
   if (root === null) return NOT_FOUND;
-  const state = newCopyState(root, opts, false);
+  const state = newCopyState(root, opts, opts.kind === 'doc');
   for (const rel of [...new Set(opts.paths)].sort()) {
     const failure = await checkOne(state, rel);
     if (failure) return failure;

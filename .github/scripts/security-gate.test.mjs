@@ -697,6 +697,10 @@ test('workflow path list covers Security’s complete list and both sides of ren
     'packages/shared/src/audit-schemas.ts',
     // A program's wire shapes, with its one-time key (DOR-5313 PR2).
     'packages/shared/src/program-schemas.ts',
+    // Published pages: the capabilities, the page reference and their wire shapes (publish-and-share PS5).
+    'apps/server/src/services/publishing/a.ts',
+    'packages/shared/src/dork-ref.ts',
+    'packages/shared/src/publishing-schemas.ts',
     // The programs' composition root: whose programs, the audit and the owner reader (DOR-5313 PR2).
     'apps/server/src/startup/programs.ts',
     // The work queue's and the to-dos' owner checks ask memberMay (member checks G7, DOR-5337).

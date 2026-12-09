@@ -461,7 +461,7 @@ Nothing answers a link that only works on this computer as if it were a publishe
 
 ### 8.6 The audit record
 
-Each call is recorded by the registry, as every capability is: the actor (person, agent or program), the chat, the action, `target_type: 'page'`, the page's id and title, the outcome, and `links` with `dork:page:<id>` and, when the call came from a turn, `dork:turn:<id>`. The `change` field holds the ways in before and after, the list entry added or removed, the version saved, the version pinned, or "taken down". It never holds a password, a handoff, a view pass or a file's contents. Visibility is `space`.
+Each call is recorded by the registry, as every capability is: the actor (person, agent or program), the chat, the action, `target_type: 'page'`, the page's id and title, the outcome, and `links` with `dork:page:<id>` and, when the call came from a turn, `dork:turn:<id>`. The `change` field holds the ways in before and after, the list entry added or removed, the version saved, the version pinned, or "taken down". It never holds a password, a handoff, a view pass or a file's contents. Visibility is `space`. Until the server issues turn ids, `links.refs` carries the calling chat's `dork:chat:` reference in its place (PS5); `dork:turn:` replaces it once turns have ids.
 
 **Secrets in answers and logs.** The password is write-once: it is never in `page.get`, `page.list` or the audit trail, and a reader gets `password: true` among the ways in and nothing derived from the secret. The account's key is a credential, never in an answer, a log or the audit trail. The handoff and the view pass are never logged, and the answers that carry them have `Cache-Control: no-store`.
 

@@ -1,0 +1,88 @@
+/**
+ * PP6, end to end (spec `publish-and-share` §5.2, §19): `page.publish` with the
+ * real copy port, the copy maker's real walk and its protected-files check
+ * wired as startup wires it, against DorkOS Publish's own test service. A
+ * secret in Juniper's folder never reaches the service, and the publisher is
+ * told each file left out. Made-up names and a made-up secret.
+ */
+import { promises as fs } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { registerPublishCopyCheck } from '../../../startup/publishing/publishing-copy.js';
+import { setProtectedAccountRoots } from '../../core/protected-paths/protected-path-roots.js';
+import { checkPathsForPublish, walkFolderForPublish } from '../../publishing-copy/index.js';
+import { createLocalCopyPort, type PublishCopyPort } from '../copy-port.js';
+import { JUNIPER_ID, asAgentAt, usePageHarness } from './page-fixtures.js';
+
+const SECRET_LINE = 'API_TOKEN=made-up-secret-in-dot-env';
+/** Built in pieces so no scanner reads this file as holding a key. */
+const PEM = (marker: string) =>
+  `-----BEGIN ${'PRIVATE'} KEY-----\n${marker}\n-----END ${'PRIVATE'} KEY-----\n`;
+const PEM_MARKER = 'madeUpDeployKeyBytes0001';
+const LINKED_MARKER = 'madeUpLinkedKeyBytes0002';
+
+let base = '';
+let agent = '';
+let real: PublishCopyPort | undefined;
+
+/** The real port, built once the temp folder exists. */
+const port: PublishCopyPort = { copy: (request) => real!.copy(request) };
+
+/** Write a file under a folder, making its folders. */
+async function put(root: string, rel: string, body: string): Promise<void> {
+  const file = path.join(root, ...rel.split('/'));
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.writeFile(file, body);
+}
+
+beforeAll(async () => {
+  setProtectedAccountRoots(() => []);
+  registerPublishCopyCheck();
+  base = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'publish-pp6-')));
+  agent = path.join(base, 'agents', 'juniper');
+  const dorkHome = path.join(base, 'dork-home');
+  await fs.mkdir(dorkHome);
+  real = createLocalCopyPort(dorkHome, {
+    walk: walkFolderForPublish,
+    checkPaths: checkPathsForPublish,
+  });
+  await put(agent, 'site/index.html', '<h1>Q3 deck</h1>');
+  await put(agent, 'site/.env', `${SECRET_LINE}\n`);
+  await put(agent, 'site/deploy.pem', PEM(PEM_MARKER));
+  await put(base, 'keys/deploy-key.txt', PEM(LINKED_MARKER));
+  if (process.platform === 'win32') return;
+  await fs.symlink(path.join(base, 'keys', 'deploy-key.txt'), path.join(agent, 'site', 'key.txt'));
+});
+
+afterAll(async () => {
+  await fs.rm(base, { recursive: true, force: true });
+});
+
+const h = usePageHarness({ copy: port, agents: {} });
+
+describe.skipIf(process.platform === 'win32')(
+  'publishing a folder that holds secrets (PP6)',
+  () => {
+    it('uploads none of their bytes, and names each file left out', async () => {
+      h.build({ agents: { [JUNIPER_ID]: agent } });
+      const published = await h.publish(asAgentAt(agent), { kind: 'web_files', path: 'site' });
+      expect(published.files).toEqual([
+        { path: 'index.html', size: 16, contentType: 'text/html; charset=utf-8' },
+      ]);
+      // The protected list is asked before the name rules, so the two secrets read as protected.
+      expect(published.leftOut).toEqual([
+        { path: '.env', reason: 'protected', words: 'a protected file' },
+        { path: 'deploy.pem', reason: 'protected', words: 'a protected file' },
+        { path: 'key.txt', reason: 'symlink', words: 'a link to another file' },
+      ]);
+      const blobs = [...h.service.heldBlobs('acct_maya').values()];
+      expect(blobs).toHaveLength(1);
+      const sent = blobs.map((bytes) => Buffer.from(bytes).toString('utf8')).join('\n');
+      for (const secret of [SECRET_LINE, 'made-up-secret', PEM_MARKER, LINKED_MARKER, 'PRIVATE']) {
+        expect(sent).not.toContain(secret);
+      }
+    });
+  }
+);
