@@ -41,6 +41,9 @@ import { registerUsageReporter } from '../../services/telemetry/reporters/usage-
 import { getCloudLinkManager } from '../../services/core/auth/cloud-link.js';
 import { isAnalyticsLinkedToAccount } from '../../services/core/auth/link-telemetry.js';
 import { startInstallFunnel } from '../../services/telemetry/reporters/install-funnel.js';
+import { installChannelOf } from '../../services/telemetry/reporters/lifecycle-events.js';
+import { choiceWasRegionGated } from '../../services/telemetry/reporters/telemetry-choice.js';
+import { currentDistribution } from '../../lib/distribution/index.js';
 import { workspaceSnapshotSources } from './capability-wiring/workspace-snapshot-sources.js';
 import { startUsageChannel } from '../../services/telemetry/reporters/usage-channel.js';
 import { registerServerErrorReporting } from '../../services/telemetry/reporters/error-reporter.js';
@@ -310,6 +313,9 @@ export async function startTelemetryExtensionsAndRuntimes(
         dorkHome,
         config: configManager,
         readWorkspaceCounts: workspaceSnapshotSources({ refs, db, dorkHome }),
+        dorkosVersion: SERVER_VERSION,
+        installChannel: installChannelOf(currentDistribution().kind),
+        regionGated: () => choiceWasRegionGated(channelDefault, configManager.get('telemetry')),
       });
       logger.info('[Telemetry] Usage reporter active (consent: opt-in, notice-gated)');
     },

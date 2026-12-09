@@ -20,13 +20,17 @@ Events sent to `/api/telemetry/events` share one envelope (`TelemetryEnvelopeSch
 
 ## Adding an event
 
-1. Write its strict schema next to its siblings (`telemetry-events.ts` for an event, or its own module like `heartbeat-telemetry.ts` for a payload with its own endpoint). Use enums, numbers and booleans. Every string needs `.max(64)` or less, or a `length` exemption with its reason: a pattern only narrows a string's shape and never counts as a length bound. The only formats allowed are `uuid` and `date-time`: never `z.email()` or `z.url()`. No transforms, pipes, `z.preprocess`, coercion, defaults or catches: what a sender checks must be exactly what it sends.
-2. Add the entry to `TELEMETRY_REGISTRY`, in the order the page should list it, and its wire type to `TelemetryWirePayloads`.
+1. Write its strict schema next to its siblings (`telemetry-product-events.ts` for a product event, wired into the usage union in `telemetry-events.ts`; or its own module like `heartbeat-telemetry.ts` for a payload with its own endpoint). Use enums, numbers and booleans. Every string needs `.max(64)` or less, or a `length` exemption with its reason: a pattern only narrows a string's shape and never counts as a length bound. The only formats allowed are `uuid` and `date-time`: never `z.email()` or `z.url()`. No transforms, pipes, `z.preprocess`, coercion, defaults or catches: what a sender checks must be exactly what it sends.
+2. Add the entry to `TELEMETRY_REGISTRY`, in the order the page should list it (product events go in `telemetry-registry-product.ts`), and its wire type to `TelemetryWirePayloads` (usage events get theirs from the usage union). Add a made-up example to the site's `ingest-examples.ts`: the ingest tests check that every usage event refuses an unknown key and a `$set`.
 3. In the sender, call `checkTelemetryPayload(name, payload, onDrop)` just before the send, and send what it returns; drop the payload when it returns `null`. It never throws and counts each drop (`telemetryDropCounts()`). In debug mode pass an `onDrop` that prints `formatTelemetryDrop(name, paths)`: field paths only, never values.
 4. Point the ingest route at the same entry and forward what it parsed, never the raw body. The events route looks each event up by name (`isTelemetryIngestEventName`, `parseTelemetryPayload`); a route with its own endpoint imports the schema. Never copy a schema into the site.
 5. Run `pnpm vitest run packages/shared/src/__tests__/telemetry-registry.test.ts`. It walks every schema and fails on a loose object, a key that names content (`prompt`, `path`, `url`, `email`, an agent's or a room's `name`, `token`, `env`, `input`, `output`, `tool`, `command`, `code` and the rest of `TELEMETRY_CONTENT_WORDS`), a string with no `max` of 64, a format other than an id or a time, a part that changes its input, or a field that takes anything.
 
 The /telemetry table updates itself from the registry. Change the page's prose by hand only when the event needs more than one line to explain.
+
+## The daily cap
+
+The usage reporter sends at most 60 usage events per install per UTC day (`USAGE_DAILY_CAP` in `usage-reporter.ts`). The count is kept in `telemetry-funnel.json` in the data directory, so a restart does not reset it. `instance_active` and `workspace_snapshot` are outside the cap: each already sends at most once a day. The daily ping (`heartbeat_sent`) has its own sender and is not counted either. An event over the cap is dropped whole and counted in a local debug log line; nothing is sent about it.
 
 ## Changing a field that ships
 

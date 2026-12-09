@@ -19,6 +19,8 @@
  *
  * @module commands/telemetry
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   isTelemetryDisabledByEnv,
@@ -31,6 +33,7 @@ import {
   type ChannelDefault,
   type Tier1Channel,
 } from '@dorkos/shared/telemetry-consent';
+import { TELEMETRY_CLI_CHOICE_FILENAME } from '@dorkos/shared/telemetry-product-events';
 import { cliDistribution } from '../../lib/distribution.js';
 import type { ConfigStore } from '../../config-commands.js';
 
@@ -73,6 +76,46 @@ export interface TelemetryDeps {
    * exactly what it printed before the ADR.
    */
   channelDefault?: ChannelDefault;
+  /**
+   * Leave (`true`) or clear (`false`) the note that sharing was turned on here,
+   * which the server reports once on its next start with sharing on. Left out
+   * in tests; the dispatcher writes it beside `config.json`.
+   */
+  noteChoice?: (turnedOn: boolean) => void;
+}
+
+/**
+ * Write or clear the command-line choice note beside `config.json` in
+ * `dorkHome`. Never throws: a note that cannot be written only goes unreported.
+ *
+ * @param dorkHome - The data directory.
+ * @param turnedOn - Whether sharing was just turned on.
+ */
+export function writeChoiceNote(dorkHome: string, turnedOn: boolean): void {
+  const file = path.join(dorkHome, TELEMETRY_CLI_CHOICE_FILENAME);
+  // Through a fresh temp file and a rename, so a link at the note's name is
+  // replaced, never written through.
+  const tmp = `${file}.${process.pid}.tmp`;
+  try {
+    if (turnedOn) {
+      fs.writeFileSync(tmp, '{}\n', { encoding: 'utf8', flag: 'wx' });
+      fs.renameSync(tmp, file);
+    } else {
+      fs.rmSync(file, { force: true });
+    }
+  } catch {
+    // Telemetry must never fail the command.
+    try {
+      fs.rmSync(tmp, { force: true });
+    } catch {
+      // Nothing more to do.
+    }
+  }
+}
+
+/** Whether a person's stored answer has the usage channel on. */
+function usageAnsweredOn(store: ConfigStore): boolean {
+  return store.getDot('telemetry.userHasDecided') === true && readConfigFlag(store, 'usage');
 }
 
 /** One line on what this build does for an install that never answered. */
@@ -187,6 +230,7 @@ function writeChannels(deps: TelemetryDeps, enabled: boolean, channel?: Telemetr
   const { store, io } = deps;
   const targets = channel ? [channel] : TELEMETRY_CHANNELS;
 
+  const usageWasOn = usageAnsweredOn(store);
   const written: Record<string, unknown> = { userHasDecided: true };
   for (const target of targets) written[CHANNEL_META[target].configKey] = enabled;
   // A first answer about one channel stores the unnamed Tier 1 channels off,
@@ -199,6 +243,9 @@ function writeChannels(deps: TelemetryDeps, enabled: boolean, channel?: Telemetr
     if (key !== 'userHasDecided') store.setDot(`telemetry.${key}`, value);
   }
   store.setDot('telemetry.userHasDecided', true);
+  // Only a turn ON is noted; turning sharing off sends nothing and clears it.
+  const usageIsOn = usageAnsweredOn(store);
+  if (usageIsOn !== usageWasOn) deps.noteChoice?.(usageIsOn);
 
   const verb = enabled ? 'Enabled' : 'Disabled';
   const scope = channel ? CHANNEL_META[channel].label.toLowerCase() : 'all telemetry channels';
@@ -375,7 +422,13 @@ export async function runTelemetryDispatcher(
       await import('../../../server/lib/distribution/channel-default.js');
     const store = initConfigManager(dorkHome) as unknown as ConfigStore;
     return runTelemetryCommand(
-      { store, env, io: consoleIo, channelDefault: channelDefaultHere() },
+      {
+        store,
+        env,
+        io: consoleIo,
+        channelDefault: channelDefaultHere(),
+        noteChoice: (turnedOn) => writeChoiceNote(dorkHome, turnedOn),
+      },
       subcommand,
       subArgs
     );

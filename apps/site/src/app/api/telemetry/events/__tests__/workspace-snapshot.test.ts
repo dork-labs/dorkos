@@ -1,6 +1,11 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { TelemetryEventName } from '@dorkos/shared/telemetry-events';
+import { TELEMETRY_REGISTRY } from '@dorkos/shared/telemetry-registry';
+
 import { resetEventsTelemetryRateLimit } from '@/lib/telemetry/events-rate-limit';
+
+import { EXAMPLES } from './ingest-examples';
 
 // `@/env` reads the PostHog key when it is first imported, so set it first
 // and import the route after.
@@ -116,23 +121,45 @@ describe('workspace_snapshot at the ingest (DOR-5072)', () => {
     expect(accepted).toBe(0);
     expect(forwarded).toBeNull();
   });
+});
 
-  it.each(['app_started', 'session_created', 'instance_active', 'first_run_completed'])(
-    'refuses $set on %s',
-    async (event) => {
-      const properties: Record<string, Record<string, unknown>> = {
-        app_started: { os: 'darwin-arm64', runtimesConfigured: 1 },
-        session_created: { runtime: 'claude-code' },
-        instance_active: {},
-        first_run_completed: {},
-      };
-      const { accepted, forwarded } = await send({
-        event,
-        properties: { ...properties[event], $set: { agents: '1' } },
-        ...ENVELOPE,
-      });
-      expect(accepted).toBe(0);
-      expect(forwarded).toBeNull();
-    }
-  );
+/**
+ * Every other usage event, as the registry lists it. Read from the registry,
+ * so a new usage event is covered here the moment it is registered.
+ */
+const OTHER_USAGE_EVENTS = TELEMETRY_REGISTRY.filter(
+  (entry) => entry.channel === 'usage' && entry.name !== 'workspace_snapshot'
+).map((entry) => entry.name as TelemetryEventName);
+
+describe('every other usage event at the ingest (DOR-5002)', () => {
+  it('covers each usage event the registry lists', () => {
+    expect(OTHER_USAGE_EVENTS.length).toBeGreaterThan(0);
+    for (const name of OTHER_USAGE_EVENTS) expect(EXAMPLES).toHaveProperty(name);
+  });
+
+  it.each(OTHER_USAGE_EVENTS)('accepts %s as it is sent', async (name) => {
+    const { accepted, forwarded } = await send(EXAMPLES[name]);
+    expect(accepted).toBe(1);
+    expect(forwarded).not.toBeNull();
+  });
+
+  it.each(OTHER_USAGE_EVENTS)('refuses $set on %s', async (name) => {
+    const example = EXAMPLES[name];
+    const { accepted, forwarded } = await send({
+      ...example,
+      properties: { ...example.properties, $set: { agents: '1' } },
+    });
+    expect(accepted).toBe(0);
+    expect(forwarded).toBeNull();
+  });
+
+  it.each(OTHER_USAGE_EVENTS)('refuses an unknown key on %s', async (name) => {
+    const example = EXAMPLES[name];
+    const { accepted, forwarded } = await send({
+      ...example,
+      properties: { ...example.properties, plan: 'pro' },
+    });
+    expect(accepted).toBe(0);
+    expect(forwarded).toBeNull();
+  });
 });

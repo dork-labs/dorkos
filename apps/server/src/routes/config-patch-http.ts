@@ -24,6 +24,13 @@ import { frontDoorStepUpPaths } from './config-step-up-paths.js';
 import { runFrontDoorWrite } from './front-door-step-up.js';
 import { getAccountUsageStore } from '../services/core/usage/current-usage-store.js';
 import { logger, logError } from '../lib/logger.js';
+import { channelDefaultHere } from '../lib/distribution/channel-default.js';
+import { resolveDorkHome } from '../lib/dork-home.js';
+import {
+  choiceSurfaceOf,
+  choiceWasRegionGated,
+  reportTelemetryChoice,
+} from '../services/telemetry/reporters/telemetry-choice.js';
 
 /**
  * How long a save that changed Claude Code's accounts waits for the usage store
@@ -111,6 +118,7 @@ export async function patchConfig(
     const run = async (confirming: RequestFacts): Promise<Response> => {
       try {
         const accountsBefore = claudeAccountFields();
+        const telemetryBefore = configManager.get('telemetry');
         const result = applyGuardedConfigWrite({
           patch,
           authority: authorityFor(confirming),
@@ -136,6 +144,14 @@ export async function patchConfig(
         for (const warning of result.warnings) {
           logger.warn(`[Config] ${warning}`);
         }
+        const telemetryAfter = configManager.get('telemetry');
+        reportTelemetryChoice({
+          before: telemetryBefore,
+          after: telemetryAfter,
+          surface: choiceSurfaceOf(patch),
+          regionGated: () => choiceWasRegionGated(channelDefaultHere(), telemetryAfter),
+          dorkHome: resolveDorkHome(),
+        });
 
         if (claudeAccountFields() !== accountsBefore) await awaitAccountReconcile();
 

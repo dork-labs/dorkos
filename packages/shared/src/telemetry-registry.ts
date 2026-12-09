@@ -38,12 +38,12 @@ import {
   AiGenerationEventSchema,
   ExceptionEventSchema,
   TELEMETRY_ENVELOPE_FIELDS,
-  TelemetryEventSchema,
   type AiGenerationEvent,
   type ExceptionEvent,
   type TelemetryEvent,
   type TelemetryEventName,
 } from './telemetry-events.js';
+import { PRODUCT_LIFECYCLE_ENTRIES, usageEventSchema } from './telemetry-registry-product.js';
 
 /**
  * How identifying an event may be. `anonymous-ok` events carry only the random
@@ -106,15 +106,13 @@ export type TelemetryDestinationTestEvent = z.infer<typeof TelemetryDestinationT
  */
 export const TelemetryEnvelopeSchema = z.strictObject(TELEMETRY_ENVELOPE_FIELDS);
 
+/** The exact wire type of each usage event, by name. */
+type UsageWirePayloads = { [N in TelemetryEventName]: Extract<TelemetryEvent, { event: N }> };
+
 /** The exact wire type of each registered event, by registry name. */
-export interface TelemetryWirePayloads {
+export interface TelemetryWirePayloads extends UsageWirePayloads {
   heartbeat_sent: HeartbeatPayload;
   package_installed: InstallTelemetryEvent;
-  app_started: Extract<TelemetryEvent, { event: 'app_started' }>;
-  session_created: Extract<TelemetryEvent, { event: 'session_created' }>;
-  first_run_completed: Extract<TelemetryEvent, { event: 'first_run_completed' }>;
-  instance_active: Extract<TelemetryEvent, { event: 'instance_active' }>;
-  workspace_snapshot: Extract<TelemetryEvent, { event: 'workspace_snapshot' }>;
   $exception: ExceptionEvent;
   $ai_generation: AiGenerationEvent;
   telemetry_destination_test: TelemetryDestinationTestEvent;
@@ -157,13 +155,6 @@ export interface TelemetryRegistryEntry {
   when: string;
   /** Why it is collected, in one plain line (shown on /telemetry). */
   why: string;
-}
-
-/** The wire schema of one usage event, taken from the usage union itself. */
-function usageEventSchema(name: TelemetryEventName): StrictObjectSchema {
-  const member = TelemetryEventSchema.options.find((option) => option.shape.event.value === name);
-  if (!member) throw new Error(`telemetry-registry: no usage event named ${name}`);
-  return member;
 }
 
 /** Every event DorkOS can send, in the order the /telemetry page lists them. */
@@ -235,6 +226,7 @@ export const TELEMETRY_REGISTRY: readonly TelemetryRegistryEntry[] = [
     when: 'At most once a day while DorkOS runs.',
     why: 'Shows, in rough ranges, how people set DorkOS up: agents, rooms, connections and mini apps.',
   },
+  ...PRODUCT_LIFECYCLE_ENTRIES,
   {
     name: '$exception',
     schema: ExceptionEventSchema,
