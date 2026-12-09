@@ -33,7 +33,11 @@ These are the rules. Where another document disagrees, this record wins.
 9. **Reaching a teammate's agent.** A teammate reaches another person's agent only through the space conversation. A mention runs that agent on its own home, at the level its owner set, with the teammate mark and the outsider mark. A big action comes to the owner as a card that names the teammate and the space, expires, and never offers "Always allow" (spec `team-spaces-on-cloud` §2, N3 and N4).
 10. **Your Mac from the web** goes through a session relay that carries chats only, and the Mac decides what it shares (ADR `261015-042933` rules 4 and 5).
 11. **The two sides talk over one contract**, and the permission gate across it follows ADR `261207-140706`.
-12. **Published pages live on DorkOS Publish**, a service of its own. A person's DorkOS in the cloud holds none (ADR `261125-183122`, amendment of 2026-11-30).
+12. **Published pages live on DorkOS Publish**, a hosted service of its own. It is apart from DorkOS Cloud's account service and from every person's DorkOS in the cloud, which holds no page (ADR `261125-183122`, amendment of 2026-11-30). These are the decided rules for the service. Its contract is merged; the service is being built and is not live (`contributing/architecture-target.md` §14).
+    - **What it holds:** published pages, and nothing else from a person's DorkOS. In its first stage a page is static and self-contained, and the service runs no server code. A published mini app's server half, in a sealed box, is a later stage of ADR `261125-183122`.
+    - **Each page is its own site.** It gets its own address, `<name>.dork.page`, which the browser treats as its own origin. Its content security policy lets it load only its own files, plus `data:` and `blob:`: no outside scripts, fonts, images or API calls. A link out still opens when someone clicks it.
+    - **Limits.** The service states its limits in every answer (`PublishLimits` in `packages/cloud-api`). In its first stage one version holds at most 1,000 files and 25 MB. Files may sit in folders, each with its own `index.html`. No service workers and no source maps. Dot-files and `node_modules` are refused.
+    - **Outside accounts wait** until the Public Suffix List holds its entry for `dork.page`. That entry is what stops one page from reading or setting another page's cookies.
 
 ### Retired sentences
 

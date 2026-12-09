@@ -12,6 +12,7 @@ import {
   globalSweepDirs,
 } from '../../services/marketplace/recovery/backup-janitor.js';
 import { logger, logError } from '../../lib/logger.js';
+import { bootProgress } from '../boot-watch/boot-progress.js';
 import { scanInstallationsAcrossScopes } from '../../services/marketplace/installed-scanner.js';
 import { migrateSavedCopies } from '../../services/marketplace/lib/saved-copies/migrate-saved-copies.js';
 import { withInstallTargetLock } from '../../services/marketplace/transaction.js';
@@ -434,6 +435,7 @@ export async function startTelemetryExtensionsAndRuntimes(
     .catch((err: unknown) =>
       logger.warn('[DorkOS] could not resume extension messages', { err: String(err) })
     );
+  bootProgress.mark('extensions and runtimes started');
   return {
     resolvedBoundary,
     telemetryDebug,

@@ -40,6 +40,7 @@ import { HomeStatesShowcases } from '../showcases/HomeStatesShowcases';
 import { ConnectionsShowcases } from '../showcases/ConnectionsShowcases';
 import { SpendingShowcases } from '../showcases/SpendingShowcases';
 import { WritesBackShowcases } from '../showcases/WritesBackShowcases';
+import { AgentAllowanceShowcases } from '../showcases/AgentAllowanceShowcases';
 import { PausedConnectionShowcases } from '../showcases/PausedConnectionShowcases';
 import { WorkLeftShowcases } from '../showcases/WorkLeftShowcases';
 import { TodosShowcases } from '../showcases/TodosShowcases';
@@ -135,6 +136,7 @@ export function HomeInboxPage() {
       <ConnectionsShowcases />
       <SpendingShowcases />
       <WritesBackShowcases />
+      <AgentAllowanceShowcases />
       <PausedConnectionShowcases />
       <CommunityHostingShowcases />
       <McpServerCardShowcases />

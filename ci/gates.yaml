@@ -181,9 +181,17 @@ gates:
     purpose: Fails when a Drizzle schema change ships without the migration it implies.
 
   # --- dependabot-lockfile-repair.yml ---
+  - id: wf.dependabot-lockfile-repair.find-pr
+    source: .github/workflows/dependabot-lockfile-repair.yml
+    purpose: Never gates a merge. On workflow_run, names the Dependabot PR a request run was for, read live, only when Dependabot raised it from this repository into main at that head; holds no secret.
   - id: wf.dependabot-lockfile-repair.repair-lockfile
     source: .github/workflows/dependabot-lockfile-repair.yml
     purpose: Restores the pnpm overrides block Dependabot drops from pnpm-lock.yaml, so its PRs can install at all.
+
+  # --- dependabot-lockfile-repair-request.yml ---
+  - id: wf.dependabot-lockfile-repair-request.request
+    source: .github/workflows/dependabot-lockfile-repair-request.yml
+    purpose: Never gates a merge. Does nothing on a Dependabot PR that changes a manifest or the lockfile; its finishing starts main's dependabot-lockfile-repair on workflow_run.
 
   # --- desktop-release.yml ---
   - id: wf.desktop-release.tag-is-on-main

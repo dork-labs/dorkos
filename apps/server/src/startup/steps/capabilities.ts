@@ -279,12 +279,12 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       // A revoke ends the program's claims at once (DOR-5463). The same hook, through the real
       // `program.revoke` and `wirePrograms`: `conversations/claims/__tests__/program-claim-doors.test.ts`.
       ...wirePrograms(db, { onRevoked: (keyId) => programClaims.service.endForKey(keyId) }),
-      // The owner's connection doors, behind the account-decision bar (DOR-4978): the
-      // same services the hand routes hold.
+      // The owner's doors (DOR-4978) on the hand routes' services; teams read as allowances do.
       connectionOwnerDeps: connectionOwnerDepsFor(
         built,
         refs.connectorAgentRequests,
-        managedCloudRefusalCode
+        managedCloudRefusalCode,
+        { authorization: connectorAuthorization, broker: connectorBroker, db }
       ),
       // The owner's access doors and the app keys, on the hand routes' instances (DOR-4978).
       connectionAccessDeps: built.connectionAccessDeps,

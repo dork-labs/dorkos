@@ -30,6 +30,7 @@ import { createMockHeartbeatTransport } from './mock-heartbeat-transport.js';
 import { createMockHubTransport, createMockSessionRelayTransport } from './mock-hub-transport.js';
 import { createMockConnectorSpendingTransport } from './mock-connector-spending-transport.js';
 import { createMockConnectorWritesBackTransport } from './mock-connector-writes-back-transport.js';
+import { createMockConnectorAgentAllowanceTransport } from './mock-connector-agent-allowance-transport.js';
 import { createMockWorkGraphTransport } from './mock-work-graph-transport.js';
 
 /** The methods {@link transportSliceMocks} covers. */
@@ -120,6 +121,7 @@ export function transportSliceMocks(): Pick<Transport, SliceMethods> &
   ReturnType<typeof createMockSessionRelayTransport> &
   ReturnType<typeof createMockConnectorSpendingTransport> &
   ReturnType<typeof createMockConnectorWritesBackTransport> &
+  ReturnType<typeof createMockConnectorAgentAllowanceTransport> &
   ReturnType<typeof createMockWorkGraphTransport> {
   return {
     ...createMockWorkGraphTransport(),
@@ -131,6 +133,7 @@ export function transportSliceMocks(): Pick<Transport, SliceMethods> &
     })),
     getSessionLocation: vi.fn().mockResolvedValue({ cwd: '/test/project' }),
     ...createMockConnectorWritesBackTransport(),
+    ...createMockConnectorAgentAllowanceTransport(),
     ...createMockHeartbeatTransport(),
     ...createMockComputerTransport(),
     ...createMockLocalBrowserTransport(),

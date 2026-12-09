@@ -94,6 +94,14 @@ tracked:
       main-red-alarm), over 7 days, from `gh run list -e schedule`
       (ledger 261206-030000). Read by hand; not computed by the daily
       collector.
+  - id: tracked.dependabot-repair-runs
+    unit: ratio
+    definition: >-
+      Share of Dependabot PR heads that change a manifest or the lockfile on
+      which dependabot-lockfile-repair's repair job runs to the end (a repair
+      pushed, or nothing to repair), rather than failing or never starting
+      (ledger 261208-150000). Read by hand from the runs; not computed by the
+      daily collector.
   - id: tracked.dependabot-npm-shards-finished
     unit: count
     definition: >-

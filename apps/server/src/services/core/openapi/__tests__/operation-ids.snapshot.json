@@ -165,6 +165,7 @@
   "GET /api/connectors/connections": "connectors.list_connections",
   "GET /api/connectors/connections/{connectionId}": "connectors.get_connection",
   "GET /api/connectors/connections/{connectionId}/agent-allowances": "connectors.list_agent_allowances",
+  "GET /api/connectors/connections/{connectionId}/agent-allowances/{agentId}/teams": "connectors.list_allowance_teams",
   "GET /api/connectors/connections/{connectionId}/disconnect-impact": "connectors.disconnect_impact",
   "GET /api/connectors/connections/{connectionId}/events/definitions": "connectors.listConnectionsEventsDefinitions",
   "GET /api/connectors/connections/{connectionId}/events/source": "connectors.getConnectionsEventsSource",
