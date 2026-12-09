@@ -19,7 +19,7 @@ An agent wakes in two ways:
 
 - **On a timer.** About every 30 minutes during working hours, and every 2 hours outside them. It
   checks more often while something it promised is due today, and less often when nothing has
-  changed for a day.
+  changed for a day. While it has an open promise, it checks at least every 30 minutes.
 - **When something happens.** Someone on your team names it in a room and it could not answer, a
   promise it made comes due, one of its scheduled tasks fails, one of its own chats fails, or one of
   its connections stops working.

@@ -28,16 +28,19 @@
  * A model turn starts only when the work's own turn ended normally
  * (`completed`). After a stop or a failure the completion is shown and
  * nothing more: the person stopped it, and DorkOS does not restart it behind
- * their back. A task a person stopped (or the ceiling stopped) never wakes.
+ * their back. A task a person stopped never wakes; one the ceiling stopped
+ * wakes the chat only through the shared ending report, below.
  *
  * ## The lesson from the Claude Code wake (DOR-2065)
  *
- * **Nothing here wakes on a clock.** A wake follows a completion and nothing
- * else, so a terminal that never ends — `pnpm dev`, a watcher — never wakes
- * the chat, let alone repeatedly. The only timer per task is the four-hour
- * ceiling ({@link BACKGROUND_CEILING_MS}), which stops the task and reports it
- * WITHOUT waking the model: a wake there would invite the agent to start the
- * same never-ending thing again, every four hours, for ever.
+ * **Nothing here wakes on a clock.** A wake from this tracker follows a
+ * completion and nothing else. The only timer per task is the four-hour
+ * ceiling ({@link BACKGROUND_CEILING_MS}), which stops the task and reports
+ * the ending (`reportBackgroundEnded`) without a wake of its own. The shared
+ * ending report then wakes the chat once (`runs/effects/background-wake.ts`),
+ * and never again in a row for work that wake's turn started, so a terminal
+ * that never ends — `pnpm dev`, a watcher — cannot wake the chat every four
+ * hours for ever.
  *
  * Losing the process is not a completion either. Measured on 0.154: a
  * background command OUTLIVES a killed `codex app-server`, so a crash is
