@@ -69,8 +69,9 @@ should run against.
   branches this is the norm: your branch renames a string, reshapes a component,
   or swaps a `<details>` for a Radix disclosure that unmounts its content — and
   another branch's tests assert the old copy or the old structure. Git reports
-  zero conflicts, because there are none. Hunt: run the FULL suite on a tree
-  holding both changes, not the affected subset. The deletion sweep below is the
+  zero conflicts, because there are none. Hunt (under `review:deep`; otherwise the merge
+  queue tests the combined tree): run the FULL suite on a tree holding both
+  changes, not the affected subset. The deletion sweep below is the
   diff-side half of the same problem, and it does work without a shell.
 - **A clean auto-merge that composes two correct changes into a bug**
   _[needs a shell]_. Two reviewed, individually-correct branches can land as one
@@ -320,7 +321,7 @@ produced a false green in this repo:
   collected tests — a bad reporter flag made every batch exit non-zero and read
   as 12 kills.
 
-For UI diffs, two standing requirements: **run the browser suite** — three UI
+For UI diffs, two standing requirements: **read the PR's `@smoke` result** (run a spec locally only to debug one, through `pnpm heavy`) — three UI
 branches in one night each broke `@smoke` specs that were invisible to unit
 tests and typecheck (the e2e page objects are part of the change, not downstream
 of it) — and treat **green browser tests as functional, not visual, evidence**:
