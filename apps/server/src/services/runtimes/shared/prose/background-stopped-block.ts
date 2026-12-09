@@ -1,7 +1,7 @@
 /**
  * The words of the one-time `background_stopped` note (DOR-3844): a person,
  * or DorkOS itself (with why), stopped this chat's background work since its
- * last turn. Kept with the other prose blocks;
+ * last turn, or a stopped turn's own work was stopped with it (DOR-3285). Kept with the other prose blocks;
  * `session/turn-cutoff/background-stopped.ts` owes it.
  *
  * @module services/runtimes/shared/prose/background-stopped-block
@@ -32,9 +32,11 @@ export function formatBackgroundStopped(data: BackgroundStoppedData): string {
       ? `${data.jobs} background ${data.jobs === 1 ? 'job' : 'jobs'} (commands or helper agents)`
       : 'the background commands and helper agents it had running';
   const who =
-    data.reason === undefined
-      ? `A person stopped all of this chat's background work at ${at}: ${what}.`
-      : `DorkOS stopped this chat's background work at ${at}, ${WHY[data.reason]}: ${what}.`;
+    data.cause === 'turn-stop'
+      ? `The turn that started it was stopped at ${at}, and DorkOS stopped its work with it: ${what}.`
+      : data.reason === undefined
+        ? `A person stopped all of this chat's background work at ${at}: ${what}.`
+        : `DorkOS stopped this chat's background work at ${at}, ${WHY[data.reason]}: ${what}.`;
   return (
     `${who} ${outcome} ` +
     'Do not wait for results from that work. Start it again only if it is still needed.'

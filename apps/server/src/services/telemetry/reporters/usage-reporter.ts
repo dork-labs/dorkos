@@ -32,6 +32,7 @@ import {
   type TelemetryEventInput,
 } from '@dorkos/shared/telemetry-events';
 import { checkTelemetryPayload } from '@dorkos/shared/telemetry-registry';
+import { workspaceSnapshotPersonSet } from '@dorkos/shared/telemetry-snapshot';
 
 import { getOrCreateInstanceId } from '../../../lib/instance-id.js';
 import { logger } from '../../../lib/logger.js';
@@ -247,9 +248,7 @@ export async function flushUsageEvents(): Promise<void> {
     for (const item of drained) {
       const candidate = {
         event: item.input.event,
-        properties: anonymous
-          ? { ...item.input.properties, $process_person_profile: false as const }
-          : item.input.properties,
+        properties: sendTimeProperties(item.input, anonymous),
         distinctId: s.instanceId,
         timestamp: item.timestamp,
         dorkosVersion: s.dorkosVersion,
@@ -268,6 +267,19 @@ export async function flushUsageEvents(): Promise<void> {
   } finally {
     if (state) state.flushing = false;
   }
+}
+
+/**
+ * An event's properties as they leave. Anonymous: `$process_person_profile:
+ * false`. Linked: unchanged, except `workspace_snapshot`, which also sets its
+ * own bucket values on the person (DOR-5072) and nothing else.
+ */
+function sendTimeProperties(input: TelemetryEventInput, anonymous: boolean) {
+  if (anonymous) return { ...input.properties, $process_person_profile: false as const };
+  if (input.event === 'workspace_snapshot') {
+    return { ...input.properties, $set: workspaceSnapshotPersonSet(input.properties) };
+  }
+  return input.properties;
 }
 
 /**

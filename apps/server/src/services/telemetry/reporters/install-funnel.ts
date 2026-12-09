@@ -14,6 +14,9 @@
  *   as plain properties a query can join to the site's copy event. Nothing here
  *   aliases or merges PostHog persons.
  * - `instance_active` — at most once per UTC day while DorkOS runs.
+ * - `workspace_snapshot` — at most once per UTC day, bucketed counts of how the
+ *   install is set up (`./workspace-snapshot`, DOR-5072). It waits for a later
+ *   check while the services it counts are still starting.
  *
  * **Consent.** Everything here goes through the usage reporter, which is only
  * registered when the channel's final consent is true: `telemetry.usage` on, no
@@ -42,12 +45,16 @@ import { z } from 'zod';
 import type { ConfigManager } from '../../core/config-manager.js';
 import { firstRunClosed } from '../../core/onboarding/first-run.js';
 import { isUsageReporterActive, reportUsageEvent } from './usage-reporter.js';
+import { buildWorkspaceSnapshot, type ReadWorkspaceCounts } from './workspace-snapshot.js';
 
 /** File name (under dorkHome) recording which funnel events were already sent. */
 export const FUNNEL_STATE_FILENAME = 'telemetry-funnel.json';
 
 /** How often a long-running server checks whether a new UTC day has begun. */
 export const INSTANCE_ACTIVE_CHECK_MS = 60 * 60 * 1000;
+
+/** How long after start the first snapshot check waits, so the services it counts are up. */
+export const SNAPSHOT_FIRST_CHECK_MS = 2 * 60 * 1000;
 
 /**
  * How long ago a first run can have ended and still be reported when no funnel
@@ -60,6 +67,7 @@ export const FIRST_RUN_REPORT_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 const FunnelStateSchema = z.object({
   firstRunReportedAt: z.string().nullable().default(null),
   lastActiveDay: z.string().nullable().default(null),
+  lastSnapshotDay: z.string().nullable().default(null),
 });
 
 type FunnelState = z.infer<typeof FunnelStateSchema>;
@@ -77,6 +85,10 @@ export interface InstallFunnelOptions {
   now?: () => Date;
   /** Day-check interval override (tests). Defaults to {@link INSTANCE_ACTIVE_CHECK_MS}. */
   checkIntervalMs?: number;
+  /** Reads the counts for `workspace_snapshot`. Without it, no snapshot is sent. */
+  readWorkspaceCounts?: ReadWorkspaceCounts;
+  /** First snapshot check delay override (tests). Defaults to {@link SNAPSHOT_FIRST_CHECK_MS}. */
+  snapshotFirstCheckMs?: number;
 }
 
 /** Read the funnel state, or `null` when there is no file (nothing recorded yet). */
@@ -153,7 +165,7 @@ export function startInstallFunnel(options: InstallFunnelOptions): () => void {
     endedAtBoot !== null &&
     now().getTime() - endedAtBoot > FIRST_RUN_REPORT_WINDOW_MS
   ) {
-    writeState(statePath, { firstRunReportedAt: now().toISOString(), lastActiveDay: null });
+    writeState(statePath, FunnelStateSchema.parse({ firstRunReportedAt: now().toISOString() }));
   }
 
   const reportFirstRunIfDue = (): void => {
@@ -185,17 +197,51 @@ export function startInstallFunnel(options: InstallFunnelOptions): () => void {
     writeState(statePath, { ...state, lastActiveDay: today });
   };
 
+  const readCounts = options.readWorkspaceCounts;
+  let snapshotRunning = false;
+  const reportSnapshotIfDue = async (): Promise<void> => {
+    if (!readCounts || snapshotRunning || !isUsageReporterActive()) return;
+    const today = now().toISOString().slice(0, 10);
+    if ((readState(statePath) ?? FunnelStateSchema.parse({})).lastSnapshotDay === today) return;
+    snapshotRunning = true;
+    try {
+      const counts = await readCounts();
+      // Not ready yet, or consent withdrawn while counting: try again later.
+      if (!counts || !isUsageReporterActive()) return;
+      const properties = buildWorkspaceSnapshot(counts, {
+        runtimes: config.get('runtimes'),
+        onboarding: config.get('onboarding'),
+      });
+      reportUsageEvent({ event: 'workspace_snapshot', properties });
+      const state = readState(statePath) ?? FunnelStateSchema.parse({});
+      writeState(statePath, { ...state, lastSnapshotDay: today });
+    } catch {
+      // Telemetry must never surface to the user; the next check tries again.
+    } finally {
+      snapshotRunning = false;
+    }
+  };
+
   reportFirstRunIfDue();
   reportActiveIfDue();
 
   const unsubscribe = config.onChange((change) => {
     if (change.sections.includes('onboarding')) reportFirstRunIfDue();
   });
-  const timer = setInterval(reportActiveIfDue, options.checkIntervalMs ?? INSTANCE_ACTIVE_CHECK_MS);
+  const timer = setInterval(() => {
+    reportActiveIfDue();
+    void reportSnapshotIfDue();
+  }, options.checkIntervalMs ?? INSTANCE_ACTIVE_CHECK_MS);
   timer.unref();
+  const firstSnapshot = setTimeout(
+    () => void reportSnapshotIfDue(),
+    options.snapshotFirstCheckMs ?? SNAPSHOT_FIRST_CHECK_MS
+  );
+  firstSnapshot.unref();
 
   return () => {
     unsubscribe();
     clearInterval(timer);
+    clearTimeout(firstSnapshot);
   };
 }

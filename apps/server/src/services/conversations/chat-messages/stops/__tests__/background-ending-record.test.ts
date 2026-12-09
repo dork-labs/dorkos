@@ -149,3 +149,12 @@ describe('reportBackgroundEnded', () => {
     expect(takeBackgroundStoppedForTurn([], 'chat-wren')).toBeNull();
   });
 });
+
+describe('the note after a stopped turn took its work with it', () => {
+  it('says the turn was stopped, never that a person stopped all of it', () => {
+    const words = formatBackgroundStopped({ answer: 'ended', at: AT, jobs: 2, cause: 'turn-stop' });
+    expect(words).toContain('2 background jobs');
+    expect(words).toMatch(/turn that started it was stopped/);
+    expect(words).not.toContain('A person stopped all');
+  });
+});

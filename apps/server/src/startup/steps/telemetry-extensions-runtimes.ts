@@ -41,6 +41,7 @@ import { registerUsageReporter } from '../../services/telemetry/reporters/usage-
 import { getCloudLinkManager } from '../../services/core/auth/cloud-link.js';
 import { isAnalyticsLinkedToAccount } from '../../services/core/auth/link-telemetry.js';
 import { startInstallFunnel } from '../../services/telemetry/reporters/install-funnel.js';
+import { workspaceSnapshotSources } from './capability-wiring/workspace-snapshot-sources.js';
 import { startUsageChannel } from '../../services/telemetry/reporters/usage-channel.js';
 import { registerServerErrorReporting } from '../../services/telemetry/reporters/error-reporter.js';
 import { registerAiMetadataReporter } from '../../services/telemetry/reporters/ai-metadata-reporter.js';
@@ -303,8 +304,13 @@ export async function startTelemetryExtensionsAndRuntimes(
         dorkosVersion: SERVER_VERSION,
       });
       // `app_started` now, `first_run_completed` once per install (with the
-      // dorkos.ai install ref, if any) and `instance_active` once a day (DOR-2862).
-      startInstallFunnel({ dorkHome, config: configManager });
+      // dorkos.ai install ref, if any) and `instance_active` once a day (DOR-2862),
+      // and `workspace_snapshot` once a day, read from `refs` when it runs (DOR-5072).
+      startInstallFunnel({
+        dorkHome,
+        config: configManager,
+        readWorkspaceCounts: workspaceSnapshotSources({ refs, db, dorkHome }),
+      });
       logger.info('[Telemetry] Usage reporter active (consent: opt-in, notice-gated)');
     },
   });

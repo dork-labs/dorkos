@@ -69,7 +69,7 @@ The marketplace install-count channel follows the same default as the daily ping
 
 DorkOS can send a short list of named, anonymous events so we can see which features actually get used and where people drop off. These are curated events, not a firehose: DorkOS never auto-captures your clicks or screens. Every event is defined in one place in the source (the shared event registry) and validated against a strict allowlist, so an event can only ever carry the exact fields listed below.
 
-Four events ship today:
+Five events ship today:
 
 | Event                 | When it fires                                             | What it carries                                                                                                                    |
 | --------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
@@ -77,10 +77,13 @@ Four events ship today:
 | `session_created`     | Once when a new chat with an agent is first run.          | `runtime` (which runtime owns the chat, like `claude-code`). Never the folder, the prompt, or the chat ID.                         |
 | `first_run_completed` | Once per install, the first time it can after setup ends. | The install tag, if your install command carried one (see below): `installRef`, `utmSource`, `utmCampaign`. Otherwise nothing.     |
 | `instance_active`     | At most once a day while DorkOS runs.                     | Nothing beyond the envelope.                                                                                                       |
+| `workspace_snapshot`  | At most once a day while DorkOS runs.                     | How your DorkOS is set up, in rough ranges (`0`, `1`, `2-5`, `6-20`, `21-50`, `51+`), never exact numbers or names. See below.     |
+
+`workspace_snapshot` carries a range for each of these counts: `agents` (not counting DorkBot), `agentsCreated7d` (agents added in the last 7 days), `rooms`, `directChats`, `roomPeople` (people in your rooms, not agents), `chatConnections` (Telegram and Slack), `connectedApps`, `schedules`, `beatsOn` (agents with a heartbeat scheduled), `workQueues`, `miniApps`, `packages` (marketplace packages installed for all agents) and `workspaces`. It also says which runtimes are on (`runtimesConfigured`: `claude-code`, `codex`, `opencode`), your default autonomy setting (`autonomyPreset`: `ask`, `act` or `autonomy`), and four yes/no facts: `cloudLinked`, `tunnelRunning`, `pushOn` and `onboardingFinished` (setup finished, not skipped). No names, paths or links.
 
 Each event is wrapped in the same anonymous envelope as everything else: your random `instanceId`, a timestamp, and your DorkOS version. Like the daily ping, it never includes your prompts, your code, file paths, your hostname or username, or anything from your chats.
 
-Each usage event also asks our analytics tool (PostHog) not to build a profile from it. The one exception: this install is linked to a DorkOS account and its usage data is tied to that account (below).
+Each usage event also asks our analytics tool (PostHog) not to build a profile from it. The one exception: this install is linked to a DorkOS account and its usage data is tied to that account (below). Then `workspace_snapshot` also saves its same ranges on your account's profile, and nothing else. If you use DorkOS on more than one computer, the newest snapshot wins.
 
 This channel follows the same default as the daily ping and install counts ([what each build does](#what-each-build-does)). Two things hold either way: nothing sends until after DorkOS has shown you the first-run notice, and you can turn it back off three ways, the same as every other channel:
 

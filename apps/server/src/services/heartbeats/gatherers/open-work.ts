@@ -29,8 +29,11 @@
 import type { TodoPromise } from '@dorkos/shared/todo-promise-schemas';
 import type { Change, GatherContext } from './types.js';
 
-/** How long a lane may sit idle before it counts as stalled. */
-export const LANE_STALL_MS = 2 * 60 * 60 * 1000;
+/**
+ * How long a lane may sit idle before it counts as stalled: the same half hour
+ * as an open promise, so a lane whose wake was lost is not left for two hours.
+ */
+export const LANE_STALL_MS = 30 * 60 * 1000;
 
 /** How long the agent may run no chat at all, with a promise open, before it counts. */
 export const IDLE_WITH_PROMISE_MS = 30 * 60 * 1000;

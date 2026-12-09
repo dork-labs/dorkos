@@ -193,6 +193,11 @@ export class SessionPumpRegistry {
   private readonly jumping = new Set<string>();
   /** Wakes waiting launches when the soonest reclaim grace ends (DOR-4498). */
   private graceWake?: ReturnType<typeof setTimeout>;
+  /**
+   * Sessions whose process closes when its turn ends ({@link closeWhere}), with
+   * the test that marked them, asked again before the close.
+   */
+  private readonly closeWhenWarm = new Map<string, (pump: SessionPump) => boolean>();
 
   /**
    * Build a registry that resolves every caller-supplied id through ONE
@@ -368,6 +373,43 @@ export class SessionPumpRegistry {
   }
 
   /**
+   * Close every warm, quiet process `pick` chooses now (DOR-3418: a folder
+   * marked never-use). One it chooses that is not ready to close is marked
+   * instead, and a running turn is never cut short:
+   *
+   * - running, starting, or opening a turn: it closes once it is next warm,
+   *   which for a turn is when that turn ends;
+   * - warm but still working (helpers, background tasks, a person's answer
+   *   awaited): it keeps its process, exactly as the idle reaper decides. It
+   *   closes at the end of its next turn, or when the idle reaper takes it:
+   *   once it has been quiet for a whole idle window, or once its work or its
+   *   wait on a person hits the four-hour ceiling. Nothing closes it sooner.
+   *
+   * The mark asks `pick` again before closing, and a pump `pick` no longer
+   * chooses loses it, so taking a folder off the list keeps its processes.
+   *
+   * @param pick - Whether this pump's process should go
+   * @returns The sessions whose process was closed now
+   */
+  async closeWhere(pick: (pump: SessionPump) => boolean): Promise<string[]> {
+    const closing: Array<Promise<string | undefined>> = [];
+    for (const [key, entry] of [...this.entries]) {
+      if (!pick(entry.pump)) {
+        this.closeWhenWarm.delete(key);
+        continue;
+      }
+      // A reap decides at once; only the process's close is awaited.
+      const reaping = this.reap(key, { quiet: true });
+      closing.push(reaping.then((done) => (done ? key : undefined)));
+      // Declined while it still holds a process: marked (see above). A reap
+      // going ahead dropped the entry, and with it any mark.
+      if (entry.pump.holdsProcess) this.closeWhenWarm.set(key, pick);
+    }
+    const closed = await Promise.all(closing);
+    return closed.filter((key): key is string => key !== undefined);
+  }
+
+  /**
    * Close every process this registry holds. Used by shutdown; a failure on one
    * session never stops the others, because the point is that nothing is left
    * running.
@@ -409,6 +451,7 @@ export class SessionPumpRegistry {
     const entry = this.entries.get(sessionId);
     if (entry) this.disarmIdle(entry);
     this.entries.delete(sessionId);
+    this.closeWhenWarm.delete(sessionId);
     // Releases the reservation too, so a launch that died between claiming a
     // slot and reaching WARMING cannot shrink the ceiling for good.
     this.slots.forget(sessionId);
@@ -449,10 +492,47 @@ export class SessionPumpRegistry {
     if (to === 'warm') {
       entry.warmSince = Date.now();
       this.armIdle(entry);
+      // Marked by `closeWhere`: after this transition, never inside it.
+      if (this.closeWhenWarm.has(sessionId)) {
+        setImmediate(() => {
+          void this.closeMarked(sessionId, entry);
+        });
+      }
       return;
     }
     entry.warmSince = undefined;
     this.disarmIdle(entry);
+  }
+
+  /**
+   * A marked pump reached WARM: close it if its mark still holds.
+   *
+   * The mark stays until the process closes. A reap can decline here: a pump
+   * that reached WARM by starting up while a message waited has that message's
+   * turn open by now, and one still working keeps its process. Either way it is
+   * asked again when it is next warm, so a decline never loses the mark.
+   *
+   * @param sessionId - The marked session
+   * @param entry - Its entry when it reached WARM
+   */
+  private async closeMarked(sessionId: string, entry: PumpEntry): Promise<void> {
+    if (this.entries.get(sessionId) !== entry) return;
+    const pick = this.closeWhenWarm.get(sessionId);
+    if (pick === undefined) return;
+    try {
+      // Started again on another folder, or the folder came off the list.
+      if (!pick(entry.pump)) {
+        this.closeWhenWarm.delete(sessionId);
+        return;
+      }
+      // Quiet: a decline here is expected, and it is asked again next time.
+      await this.reap(sessionId, { quiet: true });
+    } catch (err) {
+      logger.warn('[SessionPumpRegistry] a marked process did not close', {
+        session: sessionId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
   }
 
   /**
@@ -800,11 +880,15 @@ export class SessionPumpRegistry {
     // The last resort (DOR-2065, DOR-2717): a process holding for nothing but
     // background shells and session timers. Either can run for ever (a dev
     // server, a `/loop`), so twelve of them must not lock every other chat out.
-    // Never a helper, a Monitor or an owed delivery — those still refuse. No
-    // wake follows, so a chat holding a `/loop` is not relaunched for ever. The
-    // agent hears on its next turn: the CLI's own resume notice for a shell,
-    // and DorkOS's one-time note for a timer, which the CLI does not always
-    // give (DOR-3755, `dispatch/session-timers.ts`).
+    // Never a helper, a Monitor or an owed delivery — those still refuse. The
+    // reclaim itself wakes nobody (its woken turn would only reclaim the next
+    // slot), so a chat holding a `/loop` is not relaunched for ever. The agent
+    // hears on its next turn: DorkOS's note for the jobs, the CLI's own resume
+    // notice for a shell, and DorkOS's one-time note for a timer, which the CLI
+    // does not always give (DOR-3755, `dispatch/session-timers.ts`). A chat that
+    // ended its turn holding only timers, which leave no stop line, may still be
+    // woken once by the held-work watch
+    // (`conversations/chat-messages/report-back/held-work-watch.ts`).
     for (const sessionId of this.slots.leastRecentFirst(candidates)) {
       const entry = this.entries.get(sessionId);
       if (entry === undefined) continue;
@@ -817,6 +901,19 @@ export class SessionPumpRegistry {
     }
     return false;
   }
+}
+
+/**
+ * {@link SessionPumpRegistry.closeWhere} across every registry in this server.
+ *
+ * @param pick - Whether this pump's process should go
+ * @returns The sessions whose process was closed now
+ */
+export async function closeWarmPumpsWhere(pick: (pump: SessionPump) => boolean): Promise<string[]> {
+  const closed = await Promise.all(
+    [...liveRegistries].map((registry) => registry.closeWhere(pick))
+  );
+  return closed.flat();
 }
 
 /**

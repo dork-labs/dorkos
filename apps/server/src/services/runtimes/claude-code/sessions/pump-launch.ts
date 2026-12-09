@@ -61,6 +61,7 @@ import { createTrackedSpawn } from './tracked-spawn.js';
 import { sharedWarmProcessLedger } from './warm-process-ledger.js';
 import { validatedRecoveryRoute } from '../messaging/launch/required-launch.js';
 import { isCreditsClaudeRoot } from '../credits-root.js';
+import { claudeConfigDirEnv } from '../claude-config-dir.js';
 
 type RecoveryRoute = ReturnType<typeof validatedRecoveryRoute>;
 
@@ -199,6 +200,11 @@ export function createPumpLauncher(
   return ({ sessionId, prompt }): PumpQuery => {
     const plan = currentPlan();
     const root = plan.fingerprint.account.root;
+    // The plan was read before this launch waited for a warm slot, and a
+    // person can mark its folder never-use in that wait (DOR-3418). Asked
+    // again here, so no process starts on a folder already excluded:
+    // `claudeConfigDirEnv` refuses one, as it did when the plan was resolved.
+    claudeConfigDirEnv(root);
     const route = validatedRecoveryRoute(
       root,
       isCreditsClaudeRoot(root),
@@ -263,11 +269,12 @@ export function createPumpLaunchOptions(
   opts: MessageSenderOpts,
   currentPlan: () => PumpLaunchPlan,
   slot: LiveProcessSlot
-): Pick<SessionPumpOptions, 'launch' | 'credentialAccountRoot'> {
+): Pick<SessionPumpOptions, 'launch' | 'credentialAccountRoot' | 'accountRoot'> {
   return {
     launch: createPumpLauncher(session, opts, currentPlan, pumpLaunchCallbacks(slot)),
     credentialAccountRoot: () =>
       session.launchedPerToken ? undefined : session.launchedAccountRoot,
+    accountRoot: () => session.launchedAccountRoot ?? session.accountRoot,
   };
 }
 

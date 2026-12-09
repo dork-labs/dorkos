@@ -2,6 +2,11 @@
  * The cadence table, jitter, restart stagger and timers (spec `heartbeats` §3.2).
  */
 import { describe, expect, it, vi, afterEach } from 'vitest';
+import { createTestDb } from '@dorkos/test-utils/db';
+import { resolveWorkingHours } from '@dorkos/shared/working-hours';
+import type { TodoPromise } from '@dorkos/shared/todo-promise-schemas';
+import { cadenceFacts } from '../beat-plan.js';
+import { HeartbeatStore } from '../heartbeat-store.js';
 import {
   BEAT_INTERVALS,
   BeatScheduler,
@@ -20,6 +25,7 @@ function facts(overrides: Partial<CadenceFacts> = {}): CadenceFacts {
     consecutiveFailures: 0,
     pace: null,
     inFlight: false,
+    openWork: false,
     lastChangeAt: new Date(NOW - 60 * 60_000).toISOString(),
     withinHours: true,
     ...overrides,
@@ -53,6 +59,16 @@ describe('beatInterval: each row, first match wins', () => {
     );
   });
 
+  it('beats at least every 30 minutes while it has open work, off hours and idle too', () => {
+    // Purpose: fails if open work waits out a 2-hour beat before its stall is seen.
+    const quietDay = new Date(NOW - 25 * 60 * 60_000).toISOString();
+    expect(beatInterval(facts({ openWork: true, withinHours: false }), NOW)).toBe(30 * 60_000);
+    expect(beatInterval(facts({ openWork: true, lastChangeAt: quietDay }), NOW)).toBe(30 * 60_000);
+    expect(beatInterval(facts({ openWork: true, inFlight: true }), NOW)).toBe(
+      BEAT_INTERVALS.inFlight
+    );
+  });
+
   it('backs off to 2 hours after a day with no change', () => {
     const lastChangeAt = new Date(NOW - 25 * 60 * 60_000).toISOString();
     expect(beatInterval(facts({ lastChangeAt }), NOW)).toBe(BEAT_INTERVALS.idle);
@@ -61,6 +77,26 @@ describe('beatInterval: each row, first match wins', () => {
   it('beats every 30 minutes in working hours and every 2 hours outside them', () => {
     expect(beatInterval(facts({ withinHours: true }), NOW)).toBe(30 * 60_000);
     expect(beatInterval(facts({ withinHours: false }), NOW)).toBe(2 * 60 * 60_000);
+  });
+});
+
+describe('cadenceFacts: open work', () => {
+  it('is any open to-do, due today or not', () => {
+    const store = new HeartbeatStore(createTestDb());
+    const hoursFor = () => resolveWorkingHours({ timezone: 'UTC', workingHours: null });
+    const open = (promises: Partial<TodoPromise>[]) =>
+      cadenceFacts(
+        { store, hoursFor, todoPromises: { list: () => promises as TodoPromise[] } },
+        'agent-juno',
+        NOW
+      );
+    const nextWeek = new Date(NOW + 7 * 24 * 60 * 60_000).toISOString();
+    expect(open([{ id: 'c1', dueAt: nextWeek }])).toMatchObject({
+      openWork: true,
+      inFlight: false,
+    });
+    expect(open([{ id: 'c1', dueAt: null }])).toMatchObject({ openWork: true });
+    expect(open([])).toMatchObject({ openWork: false });
   });
 });
 
