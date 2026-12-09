@@ -67,7 +67,7 @@ Release a test as soon as it is fixed. `pnpm ci:status` shows the lane and flags
 
 - Each shard runs the suite, captures its exit code, and a gate asks whether every failure in the report is quarantined. One that is not fails the shard exactly as before.
 - The gate reads three numbers out of the same reports: the runner's own failed-test count, its own per-test walk, and the failures that belong to no test — a file that throws on import never becomes a failed _test_, so it is counted separately and can never be excused. A non-zero exit is excused only when the count is exactly the set the lane absorbed, so a crash, a dead server or a timeout does not ride out on a quarantined flake from the same run.
-- **The one hole, named:** a package whose process dies before writing any report at all is invisible to all three, and nothing downstream catches it. It is written up in `gateSuite`'s header and in `contributing/ci.md`.
+- **The one hole, named:** a package whose process dies before writing any report at all is invisible to all three, and nothing downstream catches it. It is written up in `gateSuite`'s header and in `contributing/ci-steward.md`.
 - The whole lane is printed in the job summary of every queue build that read it.
 - **Browser:** if a quarantined test does not run — missing from the reports, or collected and then skipped — the build fails. The lane must never be the reason a test silently stopped running.
 - **Vitest:** the same check is file-level. If a quarantined test's file contributes nothing to any shard, the build fails; a quarantined vitest test that stops running while its file still collects other tests is not caught. Prefer a browser quarantine when you have the choice.
