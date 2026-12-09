@@ -16,9 +16,13 @@
  * because the root script fans out through turbo; `bun test` is bun's own runner
  * and follows the one-file rule); `turbo` running one of those tasks;
  * `vite build` and `next build`; `docker build`, `docker buildx build` and
- * compose builds; `git commit` and `git push`, which run hooks; `cargo build`,
- * `test` and friends; and `make`. Asking any of these for `--version` or
- * `--help` is not. Everything else is light.
+ * compose builds; `cargo build`, `test` and friends; and `make`. Asking any of
+ * these for `--version` or `--help` is not. Everything else is light, `git
+ * commit` and `git push` included: the commit hook lints only the staged files
+ * (DOR-5629) and CI is the gate, so a commit waiting hours behind a build cost
+ * far more than it saved. Someone whose own hooks are heavy (a pre-push that
+ * runs the whole test suite) adds them back in `runtimes.loadGate.heavyCommands`:
+ * `add: ["git commit", "git push"]` ({@link HeavyCommandOverrides}).
  *
  * The reason given is the program's name alone ({@link jobLabel}), never its
  * arguments, because it is shown to other agents waiting in the same line.
@@ -133,7 +137,6 @@ const TEST_VALUE_FLAGS = new Set([
   '--selectProjects',
 ]);
 const VITEST_SUBCOMMANDS = new Set(['run', 'watch', 'dev', 'related', 'bench']);
-const GIT_HEAVY = new Set(['commit', 'push']);
 const CARGO_HEAVY = new Set([
   'build',
   'b',
@@ -284,7 +287,6 @@ const BUILT_IN = new Map<string, (verb: string, args: Words) => boolean>([
   ['next', (_verb, args) => splitSub(args, EMPTY).sub === 'build'],
   ['docker', (_verb, args) => dockerIsHeavy(args)],
   ['docker-compose', (_verb, args) => composeIsHeavy(args)],
-  ['git', (_verb, args) => GIT_HEAVY.has(splitSub(args, SUBCOMMAND_FLAGS.get('git')!).sub ?? '')],
   ['cargo', (_verb, args) => cargoIsHeavy(args)],
   ['make', () => true],
   ['gmake', () => true],

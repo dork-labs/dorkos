@@ -527,10 +527,9 @@ async function shutdownServices(reason: ShutdownReason = 'shutdown', onOpenCodeS
   if (refs.sessionAttachmentSweepInterval) clearInterval(refs.sessionAttachmentSweepInterval);
   refs.managedAuthorityRecoveryInterval?.stop();
   refs.managedUsageMirrorRecoveryInterval?.stop();
-  if (refs.stopApprovalExpirySweep) {
-    refs.stopApprovalExpirySweep();
-    refs.stopApprovalExpirySweep = undefined;
-  }
+  refs.marketplaceUpdateNotices?.stop();
+  refs.stopApprovalExpirySweep?.();
+  refs.stopApprovalExpirySweep = undefined;
   refs.stopConnectorFreshness?.();
   refs.stopConnectorFreshness = undefined;
   stopAgentMessageServices();

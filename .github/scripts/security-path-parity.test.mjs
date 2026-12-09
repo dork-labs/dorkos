@@ -270,6 +270,20 @@ const additions = [
   ['apps/server/src/startup/mac-home/mac-home.ts', 'apps/server/src/startup/mac-homes/mac-home.ts'],
   ['apps/server/src/lib/request-classifier.ts', 'apps/server/src/lib/request-classifiers.ts'],
   ['apps/server/src/lib/server-role.ts', 'apps/server/src/lib/server-roles.ts'],
+  // DOR-5405 (PS2): the copy maker decides which files of a folder a published page may hold,
+  // its protected-files check is handed in at startup, and its limits are config.
+  [
+    'apps/server/src/services/publishing-copy/walk-folder.ts',
+    'apps/server/src/services/publishing-copies/walk-folder.ts',
+  ],
+  [
+    'apps/server/src/startup/publishing/publishing-copy.ts',
+    'apps/server/src/startup/publishing/publishing-copy-old.ts',
+  ],
+  [
+    'packages/shared/src/config-schema/publishing.ts',
+    'packages/shared/src/config-schema/publishing-old.ts',
+  ],
 ];
 for (const [match, miss] of additions) {
   test(`new trust path and rename: ${match}`, () => {

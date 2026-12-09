@@ -19,7 +19,7 @@ function automated(): boolean {
 /**
  * Tell the server, once per mount, that the per-build sharing card rendered in
  * this window, with this browser's locale and time zone. Nothing is sent from
- * an automated page, and today's card never calls this.
+ * an automated page, and the opt-in card never calls this.
  */
 export function useReportCardShown(): void {
   const transport = useTransport();

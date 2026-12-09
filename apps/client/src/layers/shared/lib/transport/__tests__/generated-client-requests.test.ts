@@ -454,6 +454,9 @@ const plain: Record<string, () => Promise<unknown>> = {
   'POST /api/marketplace/packages/n/keep-files {"keepKey":"k"}': () =>
     market.keepPackageFiles('n', { keepKey: 'k' }),
   'GET /api/marketplace/sources?limit=200': () => market.listMarketplaceSources(),
+  'GET /api/marketplace/update-notices?limit=200': () => market.listUpdateNotices(),
+  'POST /api/marketplace/update-notices/skip {"installPath":"/p/flow","version":"1.4.2"}': () =>
+    market.skipSecurityUpdate('/p/flow', '1.4.2'),
   'POST /api/marketplace/sources {"name":"s","source":"github.com/o/r"}': () =>
     market.addMarketplaceSource({ name: 's', source: 'github.com/o/r' }),
   'POST /api/marketplace/sources/refreshes {"name":"a/b"}': () =>

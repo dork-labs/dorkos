@@ -84,6 +84,20 @@ export const MARKETPLACE_SECTIONS: PlaygroundSection[] = [
     keywords: ['npm', 'audit', 'vulnerability', 'security', 'libraries', 'install', 'warning'],
   },
   {
+    id: 'installed-security-fixes',
+    title: 'Installed security fixes',
+    page: 'marketplace',
+    category: 'Marketplace',
+    keywords: ['security', 'fix', 'skipped', 'update anyway', 'installed', 'update'],
+  },
+  {
+    id: 'securityupdatelist',
+    title: 'SecurityUpdateList',
+    page: 'marketplace',
+    category: 'Marketplace',
+    keywords: ['security', 'fix', 'inbox', 'needs you', 'skip', 'update', 'card'],
+  },
+  {
     id: 'confirmupdatesdialog',
     title: 'ConfirmUpdatesDialog',
     page: 'marketplace',

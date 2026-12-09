@@ -6,7 +6,7 @@ import { rssFeedAlternateTypes, twitterFromOpenGraph } from '@/lib/metadata';
 export const metadata: Metadata = {
   title: 'Marketplace privacy — DorkOS',
   description:
-    'How DorkOS handles install telemetry. Anonymous, off until you turn it on today. No PII. Anonymous install IDs. Open source pipeline.',
+    'How DorkOS handles install telemetry. Anonymous, and you are told first. No PII. Anonymous install IDs. Open source pipeline.',
   alternates: { canonical: '/marketplace/privacy', types: rssFeedAlternateTypes },
   openGraph: {
     title: 'Marketplace privacy — DorkOS',
@@ -44,7 +44,8 @@ export default function MarketplacePrivacyPage() {
             <li>
               <strong className="text-charcoal font-semibold">No name or email.</strong> Each event
               carries your install’s random ID (one per install, not per person). That ID is tied to
-              your DorkOS account only if you choose to link usage data to your account.
+              your DorkOS account only if this install is linked to a DorkOS account and sharing is
+              on (see the telemetry page).
             </li>
             <li>
               <strong className="text-charcoal font-semibold">
@@ -52,21 +53,17 @@ export default function MarketplacePrivacyPage() {
               </strong>
             </li>
             <li>
-              <strong className="text-charcoal font-semibold">Anonymous, and off today.</strong> It
-              is off until you turn it on, and anonymous when you do, unless you link usage data to
-              your account. DorkOS shows a first-run notice explaining it, and you can turn it back
-              off any time.
-            </li>
-            <li>
-              <strong className="text-charcoal font-semibold">Coming soon.</strong> The Mac app, the
-              Windows alpha, npm and the official Docker image will turn install counts on by
-              default, after telling you first (or asking first, in the EU, EEA, UK and
-              Switzerland). Builds from source stay off. If this install is linked to a DorkOS
-              account, the counts will be linked to it while sharing is on. If your settings already
-              have account linking off (the default today), it stays off, and the card shows it
-              unchecked. This is not in any release yet. The{' '}
+              <strong className="text-charcoal font-semibold">
+                Anonymous, and you are told first.
+              </strong>{' '}
+              From version 0.148.0, the Mac app, the Windows alpha, npm and the official Docker
+              image turn install counts on by default, after a notice or a card tells you. In the
+              EU, the EEA, the UK and Switzerland, or when DorkOS can’t tell where you are, nothing
+              is sent until you choose. Builds from source stay off until you turn them on. It is
+              anonymous unless this install is linked to a DorkOS account and your usage data is
+              tied to it. You can turn it off any time. The{' '}
               <Link
-                href="/telemetry#coming-soon"
+                href="/telemetry#each-build"
                 className="text-charcoal hover:text-brand-orange underline"
               >
                 telemetry page
@@ -127,8 +124,9 @@ export default function MarketplacePrivacyPage() {
         <div className="space-y-4">
           <h2 className="text-charcoal font-mono text-xl font-semibold">How to turn it off</h2>
           <p className="text-warm-gray text-base leading-relaxed">
-            Today install counts are off until you turn them on, and anonymous unless you link usage
-            data to your account. Turn them on or back off any time: run{' '}
+            Install counts are on by default in the builds we publish, after a notice or a card,
+            unless you are asked to choose first, and off in builds from source. Turn them on or
+            back off any time: run{' '}
             <span className="text-charcoal font-mono">
               dorkos telemetry enable --channel install
             </span>{' '}
@@ -138,8 +136,7 @@ export default function MarketplacePrivacyPage() {
             </span>
             , or use the Privacy and Data tab in DorkOS settings. Setting the environment variable{' '}
             <span className="text-charcoal font-mono">DO_NOT_TRACK=1</span> keeps install counts and
-            every other telemetry channel off, no matter what the settings say. That stays true when
-            the coming defaults arrive.
+            every other telemetry channel off, no matter what the settings say, on every build.
           </p>
         </div>
 

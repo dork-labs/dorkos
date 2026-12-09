@@ -57,9 +57,12 @@
  * still produce a proof and record that the card was shown. So can code that
  * runs inside the server process before it reports ready (a mini app's server
  * half), which could call the key's one-time mint first; the desktop window
- * then holds no key and its renders record nothing. It cannot answer
- * for the person, and nothing sends while the switch `CHANNEL_DEFAULTS_ACTIVE`
- * is off.
+ * then holds no key and its renders record nothing. It cannot answer for
+ * the person: a forged record never outweighs a stored answer, never beats
+ * `DO_NOT_TRACK` or `DORKOS_TELEMETRY_DISABLED`, and where the region needs
+ * the choice it is stored with `informed: false`, so nothing sends. Where the
+ * build informs, it can start sending for an install that never answered, as
+ * a notice on a terminal does too.
  *
  * @module routes/telemetry-card
  */

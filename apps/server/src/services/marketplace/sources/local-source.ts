@@ -23,10 +23,11 @@ import {
 } from '@dorkos/shared/bounded-read';
 import { isWithinDirectory } from '@dorkos/shared/paths';
 import type { Logger } from '@dorkos/shared/logger';
-import { parseDorkosSidecar, type DorkosSidecar } from '@dorkos/marketplace';
+import type { DorkosSidecar } from '@dorkos/marketplace';
 import { BoundaryError, validateBoundary } from '../../../lib/boundary.js';
 import { personalMarketplaceRoot, resolveDorkHome } from '../../../lib/dork-home.js';
 import type { MarketplaceSource } from '../types.js';
+import { parseFetchedSidecar } from './read-sidecar.js';
 
 /** Why a folder outside the directory boundary is not read. */
 const OUTSIDE_SENTENCE =
@@ -105,13 +106,5 @@ export async function readLocalDorkosSidecar(
     }
     return null;
   }
-  const parsed = parseDorkosSidecar(raw);
-  if (!parsed.ok) {
-    logger.warn('package-fetcher: local dorkos.json parse failed', {
-      marketplaceName: source.name,
-      error: parsed.error,
-    });
-    return null;
-  }
-  return parsed.sidecar;
+  return parseFetchedSidecar(raw, source.name, 'local dorkos.json', logger);
 }
