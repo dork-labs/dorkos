@@ -470,6 +470,15 @@ tracked:
       pressure and disk had room, over the window: the "memory had room" lines
       in the DorkOS server log and in pnpm heavy runs' output. Read by hand
       (ledger 261209-141953); not computed by the daily collector.
+  - id: tracked.auto-revert-open-to-merge
+    unit: minutes
+    definition: >-
+      Per pull request auto-revert opened (head `auto-revert/<sha12>`, author
+      dorkos-merge-tail[bot]), minutes from its opening to its merge, with no
+      person arming, signing off or re-running anything; the window's max. A
+      revert still open at the window's end counts until then, and one closed
+      unmerged counts as missed. Read by hand from the PRs and their timelines
+      (ledger 261209-180000); not computed by the daily collector.
 
 slo_metrics:
   - headroom

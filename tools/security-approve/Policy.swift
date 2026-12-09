@@ -91,6 +91,7 @@ let gatePathEntries = #"""
 ^scripts/(daily-release|classify-review-failure|review-gh|review-mode|security-verdict-check)\.sh$
 ^scripts/test-daily-release(-rehearse|-rebackmerge|-cut|-inputs)?\.sh$
 ^scripts/ci/(tag-is-on-main|release-branch-contents)\.sh$
+^scripts/ci/exact-revert-check\.sh$
 ^ci/security/
 ^scripts/check-design-tokens\.ts$
 ^scripts/design-tokens/

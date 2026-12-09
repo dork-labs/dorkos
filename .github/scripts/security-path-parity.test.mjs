@@ -176,6 +176,8 @@ const additions = [
   ['scripts/security-verdict-check.sh', 'scripts/test-security-verdict-check.sh'],
   ['scripts/ci/tag-is-on-main.sh', 'scripts/test-tag-is-on-main.sh'],
   ['scripts/ci/release-branch-contents.sh', 'scripts/test-release-branch-contents.sh'],
+  // pr-gates passes an exact auto-revert on this script's word (Dec 9); its fixtures stay ungated.
+  ['scripts/ci/exact-revert-check.sh', 'scripts/test-exact-revert-check.sh'],
   // The release tag and publish gate (#4660): what it runs, the gate script's fixtures,
   // the release-branch proof, the CLI publish step and the required set the gate reads.
   [
