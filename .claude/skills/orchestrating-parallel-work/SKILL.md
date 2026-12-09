@@ -96,6 +96,8 @@ Agent(
 
 # Keep working — validation, prep, user conversation.
 # A task notification re-invokes you when the agent completes.
+# Never end your turn while it still runs: when your own work is done,
+# wait for it in the same turn.
 # Use SendMessage with the agent's ID/name for follow-up questions
 # without losing its accumulated context.
 ```
@@ -123,8 +125,10 @@ priority:
 - **Same-domain sweeps travel together.** All the copy edits in one wave, all
   the layout fixes in another. Their conflicts are then resolved once, between
   siblings that know about each other, rather than repeatedly against strangers.
-- **Dependents after their dependency.** A batch that consumes another batch's
-  output waits for it, exactly as in Pattern 2.
+- **Dependents build ahead of their dependency.** A batch that consumes another
+  batch's output does not wait for it to merge: it builds locally on the expected
+  contract (stacked on that branch, `gh stack`) and pushes once the dependency
+  lands.
 - **File moves and renames last.** A move collides with every branch that has
   the file open, and it is the one change that cannot be rebased cheaply.
 - **Same-surface tickets land as one PR or a strict sequence.** When two or
@@ -151,13 +155,16 @@ Each batch runs the same chain, and no step is optional:
 3. **Verify locally** — targeted tests for every package touched **plus every
    test that renders a changed component**, typecheck and lint per package, and
    for UI work, drive the real surface rather than trusting the unit tests.
-4. **Adversarial review before the PR opens.** A _separate_ agent reviews the
-   branch against the repo's review rubric — in this repo `REVIEW.md` — and the
-   brief names the failure modes to hunt (`REVIEW.md` → "Failure modes worth
-   hunting by name"). A generic "review this branch" finds nothing; the named
-   shapes found roughly forty-five real defects pre-PR. The implementer fixes;
-   the reviewer re-verifies its own findings rather than accepting the fix
-   report.
+4. **Private security pass, and a review only where it is owed.** Every branch
+   gets a fresh helper running the `security-review` skill before the PR opens;
+   its findings stay off GitHub (the repo is public). Only a `review:deep` or
+   Security-path branch also gets an adversarial review before it opens: a
+   _separate_ agent reviews it against `REVIEW.md`, and the brief names the
+   failure modes to hunt (`REVIEW.md` → "Failure modes worth hunting by name").
+   A generic "review this branch" finds nothing; the named shapes found roughly
+   forty-five real defects pre-PR. The implementer fixes; the reviewer
+   re-verifies its own findings rather than accepting the fix report. Every
+   other branch opens and CI judges.
 5. **Finalize** — fragment, labels, push, PR. The mechanics (when a changelog
    fragment is owed, what `skip-changelog` / `review:light` / `review:deep` mean,
    review-before-open ordering, and how auto-merge behaves) belong to the
@@ -205,7 +212,8 @@ Each batch runs the same chain, and no step is optional:
   answers wrongly. A zero exit proves nothing, and the request silently no-ops
   while mergeability is unknown. In this repo nobody arms a PR by hand:
   `scripts/open-pr.sh` turns on auto-merge at open (`contributing/ci.md`, "Merging"), and
-  `gh pr merge --auto <n>` is only for re-queueing once after an ejection.
+  `gh pr merge --auto --match-head-commit <head-sha> <n>` is only for re-queueing
+  once after an ejection.
 - **Rebase deliberately.** When a branch falls behind, resolve to **both
   intents** — the incoming change and yours — rather than picking a side by
   reflex; when one side deleted what the other edited, the **deletion wins**, and

@@ -553,7 +553,7 @@ pnpm heavy pnpm check verify    # release row first; must pass at this exact hea
 
 printf 'Release vX.Y.Z\n' > "$TMPDIR/release-body.md"
 scripts/open-pr.sh --title "chore(release): vX.Y.Z" --body-file "$TMPDIR/release-body.md" --extra-label skip-changelog \
-  --hold "release vX.Y.Z: the release lead lifts this once RELEASE_HAND_PR names the head and the queue is empty"
+  --hold "release vX.Y.Z: the release lead lifts this by <HH:MM today> once RELEASE_HAND_PR names the head and the queue is empty"
 ```
 
 Then name the PR and its head (see "Naming the release PR" below).
@@ -589,9 +589,10 @@ longer lets a release through. Instead:
    Check that nothing is queued:
    `gh api graphql -f query='{repository(owner:"dork-labs",name:"dorkos"){mergeQueue(branch:"main"){entries{totalCount}}}}' --jq .data.repository.mergeQueue.entries.totalCount`
    prints `0`. Then remove the `hold` label, comment why, and run
-   `gh pr merge --auto <n>`. PRs that queue after it wait behind it and do not
-   affect it. If it is ejected anyway with "a release must go into the queue
-   alone", wait for the queue to empty and run `gh pr merge --auto <n>` again; a
+   `gh pr merge --auto --match-head-commit <the head SHA from step 1> <n>`. PRs that
+   queue after it wait behind it and do not affect it. If it is ejected anyway with
+   "a release must go into the queue alone", wait for the queue to empty and run the
+   same pinned command again; a
    `release-window` ejection never counts toward the repeat guard.
 4. **Once it merges, delete the variable:** `gh variable delete RELEASE_HAND_PR`.
    A value left behind prints a warning on every PR's `release-window` run.

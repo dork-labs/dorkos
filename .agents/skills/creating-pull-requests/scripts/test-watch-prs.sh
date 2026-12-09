@@ -133,6 +133,8 @@ for token in "${ACTIONABLE[@]}"; do
   remedy_lacks no_empty_commit_advice "$token" '(^|[^r] )push an empty commit|allow-empty'
   # merge-tail, arm-door and arm.sh are gone from main (DOR-5124)
   remedy_lacks no_retired_arming "$token" 'merge-tail|arm-door|arm\.sh'
+  # every hand arm pins the head it checked (--match-head-commit)
+  remedy_lacks no_unpinned_arm "$token" 'gh pr merge --auto [0-9<]'
 done
 # Informational tokens print no remedy: each line is a model wakeup.
 for token in MERGED CLOSED 'QUEUED(2)' PENDING; do
@@ -140,7 +142,7 @@ for token in MERGED CLOSED 'QUEUED(2)' PENDING; do
 done
 # The first failed-checks ejection is a WAIT, never an action on the branch.
 remedy_has wait_on_first_ejection 'EJECTED(failed_checks)' 'Do not push and do not rerun'
-remedy_has rearm_after_flake 'EJECTED(failed_checks)' 'gh pr merge --auto 1931'
+remedy_has rearm_after_flake 'EJECTED(failed_checks)' 'gh pr merge --auto --match-head-commit <head-sha> 1931'
 remedy_has first_ejection_cites_rate 'EJECTED(failed_checks)' '85%'
 remedy_has repeat_is_real 'EJECTED_REPEAT(failed_checks,2)' 'treat it as real'
 # The same check failing twice on one head is a regression only the queue sees
@@ -157,7 +159,7 @@ remedy_has failing_never_empty 'FAILING(test)' 'Never push an empty commit'
 remedy_lacks ejected_off_no_rearm 'AUTO_MERGE_OFF(ejected,2)' 'gh pr merge'
 remedy_has ejected_off_fix 'AUTO_MERGE_OFF(ejected,2)' 'fix it and push'
 # one ejection: read the job, then re-queue once if it is plainly not yours
-remedy_has ejected_once_requeue 'AUTO_MERGE_OFF(ejected,1)' 'gh pr merge --auto 1931'
+remedy_has ejected_once_requeue 'AUTO_MERGE_OFF(ejected,1)' 'gh pr merge --auto --match-head-commit <head-sha> 1931'
 remedy_has ejected_once_reads_job 'AUTO_MERGE_OFF(ejected,1)' 'Read the failing merge-group job first'
 # a manual or timed-out removal never comes with a command to re-queue
 remedy_lacks manual_no_rearm 'AUTO_MERGE_OFF(dequeued,manual)' 'gh pr merge'
@@ -173,7 +175,7 @@ remedy_has held_armed_disarm 'HELD_BY_LABEL(blocked,armed)' 'gh pr merge --disab
 remedy_has blind_names_checks 'WATCHER BLIND(3 cycles)' 'gh auth status'
 # Without a PR the placeholder stays readable.
 case "$("$SCRIPT" --remedy 'EJECTED(merge_conflict)')" in
-  *'gh pr merge --auto <n>'*) : ;;
+  *'gh pr merge --auto --match-head-commit <head-sha> <n>'*) : ;;
   *) echo "FAIL remedy_placeholder: expected '<n>' without a PR" >&2; fail=1 ;;
 esac
 
@@ -638,7 +640,7 @@ has() { # $1 name, $2 text, $3 fixed string that must appear
 lacks() { # $1 name, $2 text, $3 fixed string that must NOT appear
   case "$2" in *"$3"*) echo "FAIL $1: has '$3': $2" >&2; fail=1 ;; *) : ;; esac
 }
-has live_turns_it_on "$live" 'gh pr merge --auto 1931'
+has live_turns_it_on "$live" 'gh pr merge --auto --match-head-commit <head-sha> 1931'
 # Only the three sanctioned uses of `gh pr merge --auto` (contributing/ci.md).
 has live_after_ejection "$live" 'ejected for a failure plainly not yours'
 has live_pre_nov24 "$live" 'opened before Nov 24'
