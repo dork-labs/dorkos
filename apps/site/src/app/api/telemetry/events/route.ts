@@ -36,7 +36,10 @@
  * and a timestamp. `distinct_id` is the payload's own `distinctId` (the app's anonymous
  * per-install `instanceId`), never a user id. No event here ever creates an
  * alias or a person link: the install ref on `first_run_completed` is a plain
- * property, joined to the site's `hero_install_copy` in queries. Public payload docs:
+ * property, joined to the site's `hero_install_copy` in queries. The one person
+ * property write is `workspace_snapshot`'s `$set` (DOR-5072): the ingest accepts
+ * only the snapshot's own bucket values on a person, and forwards a `$set` it
+ * rebuilt from them, never the one it received. Public payload docs:
  * https://dorkos.ai/telemetry
  *
  * @module app/api/telemetry/events
@@ -53,6 +56,7 @@ import {
   type TelemetryIngestEventName,
   type TelemetryWirePayloads,
 } from '@dorkos/shared/telemetry-registry';
+import { workspaceSnapshotPersonSet } from '@dorkos/shared/telemetry-snapshot';
 
 import { env } from '@/env';
 import { consumeEventsTelemetryQuota } from '@/lib/telemetry/events-rate-limit';
@@ -120,7 +124,7 @@ export async function POST(request: Request): Promise<Response> {
     if (isTelemetryIngestEventName(name)) {
       // Forward what the schema parsed, never the raw body.
       const parsed = parseTelemetryPayload(name, raw);
-      if (parsed) valid.push(parsed);
+      if (parsed) valid.push(withRebuiltPersonSet(parsed));
       continue;
     }
     const feedback = FeedbackEventSchema.safeParse(raw);
@@ -135,6 +139,20 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   return Response.json({ ok: true, accepted: valid.length + validFeedback.length });
+}
+
+/**
+ * A `workspace_snapshot` with a `$set` leaves with a `$set` built here from the
+ * event's own checked fields, never the one it arrived with. The registry
+ * schema has already refused a `$set` with any other key, any other value, or
+ * beside `$process_person_profile`. Every other event passes through as parsed.
+ */
+function withRebuiltPersonSet(event: AcceptedEvent): AcceptedEvent {
+  if (event.event !== 'workspace_snapshot' || event.properties.$set === undefined) return event;
+  return {
+    ...event,
+    properties: { ...event.properties, $set: workspaceSnapshotPersonSet(event.properties) },
+  };
 }
 
 /**

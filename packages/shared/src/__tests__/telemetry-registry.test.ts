@@ -162,6 +162,7 @@ describe('the telemetry registry', () => {
       session_created: TelemetryEventSchema.options[1],
       first_run_completed: TelemetryEventSchema.options[2],
       instance_active: TelemetryEventSchema.options[3],
+      workspace_snapshot: TelemetryEventSchema.options[4],
       $exception: ExceptionEventSchema,
       $ai_generation: AiGenerationEventSchema,
       telemetry_destination_test: TelemetryDestinationTestEventSchema,

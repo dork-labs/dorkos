@@ -33,7 +33,7 @@ export function bucketCount(count: number): CountBucket {
   const n =
     count === Infinity ? count : Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
   const index = COUNT_UPPER_EDGES.findIndex((edge) => n <= edge);
-  return COUNT_BUCKETS[index === -1 ? COUNT_BUCKETS.length - 1 : index];
+  return (index === -1 ? undefined : COUNT_BUCKETS[index]) ?? '51+';
 }
 
 /**
@@ -59,5 +59,5 @@ const DURATION_UPPER_EDGES_MS = [1_000, 5_000, 30_000, 120_000, 600_000] as cons
 export function bucketDuration(durationMs: number): DurationBucket {
   const ms = durationMs > 0 ? durationMs : 0;
   const index = DURATION_UPPER_EDGES_MS.findIndex((edge) => ms < edge);
-  return DURATION_BUCKETS[index === -1 ? DURATION_BUCKETS.length - 1 : index];
+  return (index === -1 ? undefined : DURATION_BUCKETS[index]) ?? '10m+';
 }

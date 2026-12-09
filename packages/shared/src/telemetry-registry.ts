@@ -114,6 +114,7 @@ export interface TelemetryWirePayloads {
   session_created: Extract<TelemetryEvent, { event: 'session_created' }>;
   first_run_completed: Extract<TelemetryEvent, { event: 'first_run_completed' }>;
   instance_active: Extract<TelemetryEvent, { event: 'instance_active' }>;
+  workspace_snapshot: Extract<TelemetryEvent, { event: 'workspace_snapshot' }>;
   $exception: ExceptionEvent;
   $ai_generation: AiGenerationEvent;
   telemetry_destination_test: TelemetryDestinationTestEvent;
@@ -220,6 +221,19 @@ export const TELEMETRY_REGISTRY: readonly TelemetryRegistryEntry[] = [
     channel: 'usage',
     when: 'At most once a day while DorkOS runs.',
     why: 'Counts how many installs are in use each day.',
+  },
+  // Buckets only (`./telemetry-snapshot`). A linked install also sets the same
+  // values on its person; with several computers on one account, the newest
+  // snapshot wins field by field. `tunnelRunning` and `pushOn` are facts about
+  // a workspace, not about who someone is.
+  {
+    name: 'workspace_snapshot',
+    schema: usageEventSchema('workspace_snapshot'),
+    owner: 'analytics',
+    tier: 'anonymous-ok',
+    channel: 'usage',
+    when: 'At most once a day while DorkOS runs.',
+    why: 'Shows, in rough ranges, how people set DorkOS up: agents, rooms, connections and mini apps.',
   },
   {
     name: '$exception',
