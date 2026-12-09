@@ -51,7 +51,8 @@ import {
   heldWorkGoneWake,
   type BackgroundWakeDeps,
 } from '../../services/runs/effects/background-wake.js';
-import { ceilingForContinuation } from '../../services/core/turn-power/continuation-hold.js';
+import { ceilingForCarryOn } from '../../services/core/turn-power/carry-on-ceiling.js';
+import { DEFAULT_CWD } from '../../lib/resolve-root.js';
 import { peekProjector } from '../../services/session/session-state-projector.js';
 import {
   connectBackgroundEndingReporter,
@@ -255,9 +256,11 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
     wake: wakeChat,
     canonicalId: canonicalChatId,
     latestRun: (sessionId) => getRunRecord()?.store.listForChat(sessionId).at(-1),
-    ceilingOf: ceilingForContinuation,
-    // Where the chat runs, when this computer has seen it: the wake then starts only a stored chat.
-    cwdOf: (sessionId) => peekProjector(sessionId)?.cwd,
+    // Never stronger than the chat's latest turn: its hold and any teammate's limit.
+    ceilingOf: ceilingForCarryOn,
+    // Where the chat runs, else the default folder, as the sign-in resume does: the wake then
+    // starts only a chat still stored there.
+    cwdOf: (sessionId) => peekProjector(sessionId)?.cwd ?? DEFAULT_CWD,
   };
   const chatMessaging = wireChatMessaging({
     db,

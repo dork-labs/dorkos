@@ -2,6 +2,7 @@
 covers:
   - 'fix(server): wake a chat once when its background work ends with no turn after it'
   - 'fix(server): watch every turn that ends holding work, and never wake after a deliberate stop'
+  - "fix(server): a background wake runs no stronger than the chat's latest turn"
 ---
 
 ### Fixed

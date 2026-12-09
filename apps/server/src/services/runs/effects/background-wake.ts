@@ -30,9 +30,12 @@
  * room, a schedule or a heartbeat drives is left to it, as the restart wake
  * leaves a room's or a task's.
  *
- * A wake names the chat's folder when this computer knows it, and then starts
- * only in a chat still stored there: an event can outlive its chat, and a wake
- * must never make a new one.
+ * A wake always names the chat's folder (the one this computer last saw it
+ * in, else the default folder, as the sign-in resume does) and starts only in
+ * a chat still stored there: an event can outlive its chat, and a wake must
+ * never make a new one. It runs no stronger than the chat's latest turn: held
+ * when that turn was, and inside a teammate's limit when a teammate's room
+ * turn started its chain (`core/turn-power/carry-on-ceiling.ts`).
  *
  * Space side, beside the other wake sources' helpers (`wakes.ts`): the computer
  * side's hook only hands it the ending. Startup hands in the wake door and the
@@ -85,14 +88,15 @@ export interface BackgroundWakeDeps {
   /** The chat's latest run in the run record, if it has one. */
   latestRun: (sessionId: string) => LatestRun | undefined;
   /**
-   * The hold a turn nobody asked for carries in this chat (`ceilingForContinuation`, DOR-3037):
-   * held when the chat's latest turn was. Absent, the turn carries none.
+   * The ceiling a turn nobody asked for carries in this chat (`ceilingForCarryOn`): the chat's
+   * hold (DOR-3037) and the teammate's limit its latest turn ran under. Required: a wake must
+   * never run stronger than the turn that set the work going.
    */
-  ceilingOf?: (
+  ceilingOf: (
     sessionId: string
   ) => Pick<WakeRequest['start'], 'permissionCeiling' | 'continuationHold'>;
-  /** The folder this computer knows the chat runs in, if any. */
-  cwdOf?: (sessionId: string) => string | undefined;
+  /** The folder the chat runs in: where this computer last saw it, else the default folder. */
+  cwdOf: (sessionId: string) => string;
 }
 
 /** Why a chat is not woken, or null when it may be. */
@@ -124,20 +128,20 @@ async function wakeOnce(
       logger.info('[background-wake] not waking the chat', { sessionId: chat, because: why });
       return false;
     }
-    const cwd = deps.cwdOf?.(chat);
+    const cwd = deps.cwdOf(chat);
     return deps.wake({
       sourceKind: 'background',
       eventId: eventOf(chat),
-      ...(cwd ? { onlyIfChatExists: { cwd } } : {}),
+      onlyIfChatExists: { cwd },
       start: {
         sessionId: chat,
-        ...(cwd ? { cwd } : {}),
+        cwd,
         content,
         // Nobody asked: DorkOS carries the chat on, adding no power to it.
         origin: { kind: 'resume' },
         tier: 'owner',
-        // Held when the chat's latest turn was, as every turn nobody asked for is (DOR-3037).
-        ...deps.ceilingOf?.(chat),
+        // Never stronger than the chat's latest turn: its hold, and a teammate's limit.
+        ...deps.ceilingOf(chat),
       },
     });
   } catch (err) {

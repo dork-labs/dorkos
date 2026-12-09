@@ -23,6 +23,10 @@ import {
   takeBackgroundStoppedForTurn,
 } from '../../session/turn-cutoff/background-stopped.js';
 import { wakeHarness, type WakeHarness } from './wake-harness.js';
+import { ceilingCarrying } from '../../core/turn-power/turn-marks.js';
+import { lastTurnLevelOf } from '../../core/turn-power/turn-levels.js';
+import { ceilingForCarryOn } from '../../core/turn-power/carry-on-ceiling.js';
+import { noteTurnHold, setContinuationHoldDb } from '../../core/turn-power/continuation-hold.js';
 
 const EPOCH = '01BOOTEPOCHBGWAKE000000000';
 const AT = Date.UTC(2026, 11, 9, 9, 0, 0);
@@ -35,6 +39,8 @@ function deps(over: Partial<BackgroundWakeDeps> = {}): BackgroundWakeDeps {
     wake: wakeChat,
     canonicalId: async (id) => id,
     latestRun: (id) => h.record().store.listForChat(id).at(-1),
+    cwdOf: () => h.home,
+    ceilingOf: ceilingForCarryOn,
     ...over,
   };
 }
@@ -66,6 +72,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  setContinuationHoldDb(undefined);
   await h.dispose();
 });
 
@@ -160,6 +167,54 @@ describe('a chat whose background work DorkOS ended wakes once', () => {
     );
     await expect(onEnded(ending())).resolves.toBe(false);
     expect(wake).not.toHaveBeenCalled();
+  });
+});
+
+describe('a woken turn runs no stronger than the chat’s latest turn', () => {
+  it('carries a teammate’s limit into the turn it wakes', async () => {
+    // Purpose (Security): fails if a chat a teammate's room turn reached is woken at the owner's level.
+    const teammate = [{ roomId: 'room-ops', authorId: 'author-priya' }];
+    wakeChat({
+      sourceKind: 'signin',
+      eventId: 'teammate-turn',
+      start: {
+        sessionId: h.sessionId,
+        content: 'Priya asked for the build.',
+        origin: { kind: 'resume' },
+        tier: 'owner',
+        permissionCeiling: ceilingCarrying({ teammate }),
+      },
+    });
+    await drain();
+    expect(lastTurnLevelOf(h.sessionId)?.teammate).toEqual(teammate);
+    expect(await backgroundEndedWake(deps())(ending())).toBe(true);
+    await drain();
+    expect(h.answered.at(-1)).toBe(BACKGROUND_ENDED_WAKE_MESSAGE);
+    // The woken turn ran under the same teammate's limit, not the owner's full level.
+    expect(lastTurnLevelOf(h.sessionId)?.teammate).toEqual(teammate);
+  });
+
+  it('keeps both the chat’s hold and the teammate’s limit when both apply', async () => {
+    const teammate = [{ roomId: 'room-ops', authorId: 'author-priya' }];
+    setContinuationHoldDb(h.db);
+    expect(ceilingForCarryOn(h.sessionId)).toEqual({});
+    wakeChat({
+      sourceKind: 'signin',
+      eventId: 'teammate-held',
+      start: {
+        sessionId: h.sessionId,
+        content: 'Priya asked again.',
+        origin: { kind: 'resume' },
+        tier: 'owner',
+        permissionCeiling: ceilingCarrying({ teammate }),
+      },
+    });
+    await drain();
+    noteTurnHold(h.sessionId, true);
+    expect(ceilingForCarryOn(h.sessionId)).toEqual({
+      permissionCeiling: ['runtime-default', ceilingCarrying({ teammate })],
+      continuationHold: true,
+    });
   });
 });
 
