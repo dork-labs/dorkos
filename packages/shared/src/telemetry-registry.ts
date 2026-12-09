@@ -43,7 +43,11 @@ import {
   type TelemetryEvent,
   type TelemetryEventName,
 } from './telemetry-events.js';
-import { PRODUCT_LIFECYCLE_ENTRIES, usageEventSchema } from './telemetry-registry-product.js';
+import {
+  PRODUCT_LIFECYCLE_ENTRIES,
+  PRODUCT_WORK_ENTRIES,
+  usageEventSchema,
+} from './telemetry-registry-product.js';
 
 /**
  * How identifying an event may be. `anonymous-ok` events carry only the random
@@ -227,6 +231,7 @@ export const TELEMETRY_REGISTRY: readonly TelemetryRegistryEntry[] = [
     why: 'Shows, in rough ranges, how people set DorkOS up: agents, rooms, connections and mini apps.',
   },
   ...PRODUCT_LIFECYCLE_ENTRIES,
+  ...PRODUCT_WORK_ENTRIES,
   {
     name: '$exception',
     schema: ExceptionEventSchema,

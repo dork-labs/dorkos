@@ -37,6 +37,7 @@ import {
 } from './approval-carry.js';
 import { runTransaction } from '../transaction.js';
 import type { InstallRequest, InstallResult } from '../types.js';
+import { reportExtensionInstalled } from '../../../lib/telemetry-events/product-events.js';
 
 /**
  * Structural interface for the extension compiler dependency. Mirrors the
@@ -129,7 +130,7 @@ export class PluginInstallFlow {
   async install(
     packagePath: string,
     manifest: PluginPackageManifest,
-    opts: Pick<InstallRequest, 'projectPath' | 'ownership' | 'approvalCarry'>
+    opts: Pick<InstallRequest, 'projectPath' | 'ownership' | 'approvalCarry' | 'installRoot'>
   ): Promise<InstallResult> {
     const installRoot = computeInstallRoot(this.deps.dorkHome, manifest, opts.projectPath);
     // Only a plan the update made, for this very folder (DOR-4987).
@@ -177,8 +178,30 @@ export class PluginInstallFlow {
     // Runs after activation so a rolled-back install never disables the
     // restored prior install's extensions.
     await this.disableDroppedExtensions(priorExtensionIds, installRoot);
+    await this.reportNewExtensions(priorExtensionIds, installRoot, opts.installRoot !== undefined);
 
     return finish(result);
+  }
+
+  /**
+   * Report the anonymous `extension_installed` usage event (DOR-5002) once per
+   * mini app this install newly added, after the install is saved. An update
+   * (which names the install root it replaces) adds none. Never throws.
+   */
+  private async reportNewExtensions(
+    priorExtensionIds: string[],
+    installRoot: string,
+    isUpdate: boolean
+  ): Promise<void> {
+    if (isUpdate) return;
+    try {
+      const prior = new Set(priorExtensionIds);
+      for (const id of await discoverExtensionIds(installRoot)) {
+        if (!prior.has(id)) reportExtensionInstalled('marketplace');
+      }
+    } catch {
+      // Telemetry must never fail a completed install.
+    }
   }
 
   /**

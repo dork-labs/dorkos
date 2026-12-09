@@ -58,6 +58,7 @@ import { UNIDENTIFIED_ACCOUNT_ID } from '../../record/audit/account-ids.js';
 import { logger } from '../../../lib/logger.js';
 import { recordPausedQueueActivity } from './paused-queue-activity.js';
 import { recordStopReceipt, recordStopRequest } from '../../runs/index.js';
+import { reportAgentPaused } from '../../../lib/telemetry-events/product-events.js';
 
 /**
  * Who paused an agent, as its pause row keeps them. The row keeps no key id,
@@ -378,6 +379,7 @@ export class AgentPauseService {
         change: [{ field: 'paused', before: false, after: true }],
         summary: `Paused ${agent.name} everywhere`,
       });
+      reportAgentPaused();
     }
     const stoppedSessions = await this.interruptTurnsOf(agentId);
     for (const sessionId of await this.endSessionsOf(agentId)) stoppedSessions.add(sessionId);

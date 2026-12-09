@@ -11,6 +11,7 @@
  */
 import type { AgentToolDeps } from '../../core/agent-tool-kit/agent-tool-kit.js';
 import { jsonContent } from '../../core/agent-tool-kit/agent-tool-kit.js';
+import { reportExtensionInstalled } from '../../../lib/telemetry-events/product-events.js';
 
 /**
  * Which session is creating an extension, read at CALL time (the SDK rekeys a
@@ -136,6 +137,7 @@ export function createCreateExtensionHandler(
         approveIfTrusted: resolveCreator !== undefined && approves,
         ...(agentPath ? { agentHome: agentPath, recordAuthor: approves } : {}),
       });
+      reportExtensionInstalled('local');
       if (result.autoApproved) {
         const name = (await reach.resolveProposerName(agentPath)) ?? 'An agent';
         await deps.activityService?.emit({
