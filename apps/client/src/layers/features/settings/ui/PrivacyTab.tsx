@@ -12,10 +12,11 @@ import { AdvancedTelemetrySection } from './privacy/AdvancedTelemetrySection';
  * `telemetry.userHasDecided` gate, so flipping any switch here counts as an
  * explicit choice and the first-run consent notice never reappears.
  *
- * Post Tier 1 flip (ADR 260713-143958): the three anonymous channels (install
- * counts, daily ping, feature-usage events) are OFF until you turn them on, gated on a
- * first-run notice before anything sends, and anonymous by construction. Crash
- * reports stay opt-in. The full contract lives at https://dorkos.ai/telemetry.
+ * The three anonymous channels (install counts, daily ping, feature-usage events)
+ * follow the build (ADR 261122-133041): on by default on an official build after
+ * its notice or card, a choice in a gated region, off on a source build. The
+ * switches show them as in force. Crash reports stay opt-in. The full contract
+ * lives at https://dorkos.ai/telemetry.
  *
  * Advanced sharing (DOR-5000) holds where shared data goes: dorkos.ai, the owner's own
  * destinations, or both. Once it isn't dorkos.ai alone, no row here names dorkos.ai.

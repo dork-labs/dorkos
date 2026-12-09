@@ -156,7 +156,7 @@ export async function startTelemetryExtensionsAndRuntimes(
   // `server.listen` callback) all share this one captured `tier1SendGate`.
   // Sends begin on the next boot at the earliest.
   //
-  // The per-build default (ADR 261122-133041, off behind
+  // The per-build default (ADR 261122-133041, behind
   // `CHANNEL_DEFAULTS_ACTIVE`) reads this same pre-notice snapshot: a notice
   // or card recorded on THIS boot stands in for an answer from the next boot.
   const telemetryConfig = configManager.get('telemetry');

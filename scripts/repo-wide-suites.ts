@@ -49,6 +49,8 @@ export const REPO_WIDE_SUITES = [
   '__tests__/check-computer-wall.test.ts',
   '__tests__/check-design-tokens.test.ts',
   '__tests__/check-design-tokens-floors.test.ts',
+  // Reads AGENTS.md, .claude/, .agents/, .dork/, contributing/ and meta/ (DOR-5645).
+  'no-composio-cli/__tests__/check-no-composio-cli.test.ts',
   '__tests__/design-tokens-renames.test.ts',
   // Reads apps/server/src/services and the services import boundary's baseline (DOR-4924).
   '__tests__/check-import-boundary.test.ts',

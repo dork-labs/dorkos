@@ -332,6 +332,9 @@ const UpdateCheckResultSchema = z.object({
   latestVersionSource: z.enum(['package', 'index', 'commit']).optional(),
   note: z.string().optional(),
   needsDorkosVersion: z.string().optional(),
+  securityFixes: z
+    .array(z.object({ version: z.string(), summary: z.string().optional() }))
+    .optional(),
 });
 
 /** One npm library a package downloads, as its package.json declares it (DOR-2393). */
@@ -2407,6 +2410,10 @@ registry.registerPath({
     ),
   },
 });
+
+// `GET /api/marketplace/update-notices` and `POST /api/marketplace/update-notices/skip` are
+// `marketplace.list_update_notices` and `marketplace.skip_security_update`, described by the
+// mount (DOR-3069).
 
 // --- Marketplace dev links (DOR-2696) ---
 

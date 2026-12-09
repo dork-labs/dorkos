@@ -365,6 +365,9 @@ export const CONFIG_WRITE_POLICY = {
   'notifications.sounds.allClear': 'operator-only',
   'notifications.sounds.turnEnd': 'operator-only',
   'notifications.notifyOnTurnCompleteWhileAway': 'operator-only',
+  // Turning it down hides security fixes from the person (DOR-3069); `all` is
+  // in SAFEST_VALUES, so an agent may only turn it back up.
+  'marketplace.updateNotices': 'operator-only',
   'notifications.browserPermissionPrimerDismissed': 'operator-only',
 
   'logging.level': 'agent-writable',
@@ -620,6 +623,12 @@ export const CONFIG_WRITE_POLICY = {
   'uploads.maxFileSize': 'operator-only',
   'uploads.maxFiles': 'operator-only',
   'uploads.allowedTypes': 'operator-only',
+
+  // The copy maker's limits for a published page (DOR-5405, spec
+  // `publish-and-share` §5.7): only a person may raise them, and a person who
+  // lowered one keeps it across a wipe (`PROTECTIVE_CARRYOVERS`).
+  'publishing.limits.versionBytes': 'operator-only',
+  'publishing.limits.versionFiles': 'operator-only',
 
   // Where agent manifests are created. `agent-creator.ts` DOES boundary-check the
   // resolved path (403 on a violation), so this is not an unchecked write. It is

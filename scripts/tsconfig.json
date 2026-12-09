@@ -30,6 +30,7 @@
     "agent-hours/**/*.ts",
     "check-copy-spec-drift.ts",
     "config-migration/**/*.ts",
+    "no-composio-cli/**/*.ts",
     "vitest-flake-reporter.ts",
     "lib/load-wait.ts",
     "load-gate/**/*.ts",

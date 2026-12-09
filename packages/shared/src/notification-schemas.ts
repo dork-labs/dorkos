@@ -243,6 +243,10 @@ export const NOTIFICATION_KINDS = [
    * (DOR-5604), so the fold is off and some agents and connections are paused until it is back.
    */
   'install.id_missing',
+  /** A release a marketplace marks as a security fix is on offer for an installed package (DOR-3069). */
+  'marketplace.security_update',
+  /** The background check found new versions of installed packages (DOR-3829). */
+  'marketplace.updates_available',
 ] as const;
 
 /** What the app shows about DorkOS's check on agents' shell commands (DOR-3300). */

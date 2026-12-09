@@ -103,7 +103,7 @@ Rules today:
 
 ## The `/flow` Workflow
 
-`/flow` is the workflow engine. It lives in the marketplace repo (`dork-labs/marketplace`, `plugins/flow/`) and works here only once installed from the DorkOS Marketplace at project scope; there is no in-repo copy. All tracker I/O goes through its `linear-adapter` skill. The Linear team key is `DOR`. Reach Linear through the DorkOS Linear connection (the `connectors_*` tools) or Linear MCP, never the `artblocks` work account; the `composio` CLI is retired (DOR-5645). Reference: `contributing/flow-engine.md`.
+`/flow` is the workflow engine. It lives in the marketplace repo (`dork-labs/marketplace`, `plugins/flow/`) and works here only once installed from the DorkOS Marketplace at project scope; there is no in-repo copy. All tracker I/O goes through its `linear-adapter` skill. The Linear team key is `DOR`. Reach Linear by hand only through the DorkOS Linear connection: `connectors_list_granted_operations` lists the actions, and `connectors_execute_read` / `connectors_execute_write` run them, guarded and audited. Never through a shared `composio` command-line login: it skips that guard and its audit (DOR-5645; `scripts/no-composio-cli/check-no-composio-cli.ts` enforces it). Never the `artblocks` work account. Reference: `contributing/flow-engine.md`.
 
 **Filing an issue means triaging it** ([contributing/prioritization.md](contributing/prioritization.md)): a MoSCoW priority, a size, a project, proof, a "done when" and a duplicate check. Group small follow-ups from one PR in one parent issue.
 

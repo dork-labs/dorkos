@@ -70,6 +70,7 @@ import {
 import { installationUpdateName } from './update-selection.js';
 import { TtlMemo } from './update-memo.js';
 import { UpdateTargets } from './update-targets.js';
+import { securityFixesFor } from './update-security.js';
 import type {
   InstallationUpdatesRequest,
   InstallationUpdatesResult,
@@ -156,7 +157,11 @@ export class UpdateFlow {
   constructor(private readonly deps: UpdateFlowDeps) {
     const now = deps.now ?? Date.now;
     this.commitMemo = new TtlMemo(UPDATE_MEMO_TTL_MS, now);
-    this.targets = new UpdateTargets(deps, new TtlMemo(UPDATE_MEMO_TTL_MS, now));
+    this.targets = new UpdateTargets(
+      deps,
+      new TtlMemo(UPDATE_MEMO_TTL_MS, now),
+      new TtlMemo(UPDATE_MEMO_TTL_MS, now)
+    );
   }
 
   /**
@@ -466,6 +471,13 @@ export class UpdateFlow {
     const check = compareVersions(name, marketplace, installed, latest);
     if (target.kind === 'direct' && target.note) {
       check.note = joinNotes(target.note, check.note);
+    }
+    if (target.kind === 'marketplace' && check.status === 'update-available') {
+      const fixes = securityFixesFor(
+        check,
+        await this.targets.securityReleasesOf(target.marketplaceName, name)
+      );
+      if (fixes.length > 0) check.securityFixes = fixes;
     }
     return { check, request };
   }

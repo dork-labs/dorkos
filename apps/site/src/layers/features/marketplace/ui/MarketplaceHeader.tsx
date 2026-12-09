@@ -21,9 +21,10 @@ export function MarketplaceHeader() {
         command.
       </p>
       <p className="text-warm-gray-light mt-2 text-sm">
-        Today, install counts are off until you turn them on.{' '}
-        <Link href="/telemetry#coming-soon" className="underline">
-          What changes next
+        From version 0.148.0, official builds share anonymous install counts, after telling you
+        first.{' '}
+        <Link href="/telemetry#each-build" className="underline">
+          What each build does
         </Link>
         .{' '}
         <Link href="/marketplace/privacy" className="underline">

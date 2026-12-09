@@ -29,6 +29,7 @@ import { PERSONAL_MARKETPLACE_NAME } from '../../marketplace-mcp/personal-market
 import { NPM_AUDIT_FINDINGS_PREFIX } from '@dorkos/shared/marketplace-schemas';
 import { markCallerTurnOutsider, type CallerTurn } from './mark-caller-turn.js';
 import { CONNECTOR_OWNER_DOOR_READS } from './declarations/connector-door-reads.js';
+import { anySecuritySummary } from './declarations/security-summary-reads.js';
 
 /**
  * A check on what a tool returned: whether it holds outside text. For a hand-registered tool, the
@@ -232,10 +233,16 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'connectors.execute_write': 'self',
   'connectors.list_granted_operations': 'self',
   // ── Marks when a listed entry came from a third-party package ──────────────
-  'marketplace.list_installed': orAuditFinding(anyInstalledFromOutside('installed')),
+  // ...or carried a marketplace's security-fix summary (DOR-3069).
+  'marketplace.list_installed': orAuditFinding(
+    (returned) =>
+      anyInstalledFromOutside('installed')(returned) || anySecuritySummary('installed')(returned)
+  ),
   // The marketplace's reads on `/api/marketplace/*` (DOR-4978) mark the same way.
   'marketplace.list_installations': orAuditFinding(anyInstalledFromOutside('packages')),
   'marketplace.read_installed': orAuditFinding(anyInstalledFromOutside('installations')),
+  // A security fix's summary is the marketplace's words (DOR-3069).
+  'marketplace.list_update_notices': anySecuritySummary('security', 'skipped'),
   // A failed fetch's `reason` can carry git's stderr or a remote's `remote:` lines.
   'marketplace.list_sources': anySourceFetchReason,
   'marketplace.list_marketplaces': anySourceFetchReason,
@@ -281,7 +288,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'operator.sidebar_remove_from_group': 'local',
   // What a package's npm libraries were found to have (DOR-2395) is a stranger's words.
   'marketplace.install': orAuditFinding(),
-  'marketplace.update': orAuditFinding(),
+  // A person's skip answers with nothing (DOR-3069).
+  'marketplace.skip_security_update': 'local',
+  // ...and its checks carry a security fix's summary, the marketplace's words (DOR-3069).
+  'marketplace.update': orAuditFinding(anySecuritySummary('checks')),
   'marketplace.uninstall': 'local',
   'marketplace.create_package': 'local',
   'marketplace.link': 'local',
