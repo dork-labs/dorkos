@@ -561,11 +561,10 @@ Then name the PR and its head (see "Naming the release PR" below).
 Post the `pnpm check verify` result on the PR. No PM waiver.
 
 Agent shells inject `safe.bareRepository=explicit` through the `GIT_CONFIG_*`
-variables, and the script suites that build a bare test repo (for example
-`scripts/test-auto-revert.sh`) then fail locally but never in CI. Rerun the same
-command with those variables unset for that one command only, and keep both logs:
-`env -u GIT_CONFIG_COUNT -u GIT_CONFIG_KEY_0 -u GIT_CONFIG_VALUE_0 … pnpm heavy pnpm check verify`
-(unset every `KEY_n`/`VALUE_n` pair `GIT_CONFIG_COUNT` names).
+variables. Keep them set for `pnpm check verify`; never unset them. The script
+suites that build a bare test repo (for example `scripts/test-auto-revert.sh`) now
+set that same setting themselves, so they see it in CI too: a local failure there is
+a real failure to fix, not an agent-shell quirk to rerun around.
 
 **Do NOT tag yet** — the queue squashes, so the tag must go on the merged SHA.
 A UI-heavy release often breaks its own capture locators — budget one locator fix +
@@ -608,7 +607,7 @@ notes, **then** tag:
 
 ```bash
 git -C <main-checkout> pull --ff-only
-gh release create vX.Y.Z --draft --title "vX.Y.Z" --notes "Notes to follow."
+gh release create vX.Y.Z --draft --target <merged-squash-sha> --title "vX.Y.Z" --notes "Notes to follow."
 pnpm release:tag X.Y.Z <merged-squash-sha>
 ```
 
@@ -619,7 +618,9 @@ and needed a re-run). `release:tag` refuses while no Release exists for the tag.
 draft is private, so its placeholder notes show nowhere; 6.11 writes the real notes
 into it once the notes PR is live. If `release:tag` refuses, keep the draft for the
 retry (don't create a second one); if the release is abandoned, delete it with
-`gh release delete vX.Y.Z`.
+`gh release delete vX.Y.Z`. Always pass `--target` with the full 40-hex merged squash SHA, and
+never publish the draft before `release:tag` has pushed the tag: the tag must come
+only from `release:tag`, which runs the ship gate first.
 
 On this hand path the gate's P is the **merged squash**, not the base you cut
 from. Main is not frozen, so PRs may have merged between the base you cut from and

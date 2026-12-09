@@ -84,7 +84,7 @@ export function releaseTag(request: ReleaseTagRequest): string[] {
   if (!releaseExists(tag))
     throw new ReleaseGateRefusal(
       `No GitHub Release ${tag} yet (or gh could not read it). Create the draft first: ` +
-        `gh release create ${tag} --draft --title "${tag}" --notes "Notes to follow." ` +
+        `gh release create ${tag} --draft --target ${sha} --title "${tag}" --notes "Notes to follow." ` +
         `The tag push starts the Community image, which waits only ten minutes for the ` +
         `Release to attach its signed manifest.`
     );
