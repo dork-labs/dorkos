@@ -62,7 +62,7 @@ export function keepEscInSkipConfirm(event: {
   if (target?.closest?.(`[data-slot="${SKIP_CONFIRM_SLOT}"]`)) event.preventDefault();
 }
 
-/** The inline question before a skip. Focus starts on Keep it, and Esc keeps it. */
+/** The inline question before a skip. Focus starts on Don't skip, and Esc means it. */
 function SkipConfirm({
   update,
   pending,
@@ -78,9 +78,9 @@ function SkipConfirm({
   onKeep: () => void;
 }) {
   const keep = useRef<HTMLButtonElement>(null);
-  // Keep it is the safe answer, so focus starts there.
+  // Don't skip is the safe answer, so focus starts there.
   useEffect(() => keep.current?.focus(), []);
-  // Esc keeps it, from either button, without closing the Inbox behind it.
+  // Esc means Don't skip, from either button, without closing the Inbox behind it.
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Escape') return;
     event.stopPropagation();
@@ -120,7 +120,7 @@ function SkipConfirm({
           onClick={onKeep}
           onKeyDown={onKeyDown}
         >
-          Keep it
+          Don’t skip
         </Button>
         <Button
           variant="ghost"
@@ -130,7 +130,7 @@ function SkipConfirm({
           onClick={onSkip}
           onKeyDown={onKeyDown}
         >
-          Skip this fix
+          Skip {offered}
         </Button>
       </div>
     </div>

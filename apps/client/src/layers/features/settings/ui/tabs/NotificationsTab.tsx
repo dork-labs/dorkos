@@ -61,7 +61,7 @@ function UpdateNoticesRow() {
   return (
     <SettingRow
       label="Update notices"
-      description="Security fixes show in your Inbox; other updates in Activity and on Marketplace."
+      description="What you hear about updates to installed packages. Marketplace → Installed always shows every update."
     >
       <Select
         value={mode}

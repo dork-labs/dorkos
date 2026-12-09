@@ -24,6 +24,7 @@ covers:
   - 'refactor(server): keep dorkos-tool-reads and index.ts under the line limit after the merge (DOR-3069)'
   - 'feat(marketplace): security fixes and new versions reach the person in the Inbox, Activity and on Marketplace (DOR-3069, DOR-3829)'
   - 'fix(marketplace): an update link always opens the confirm, never applies by itself (DOR-3069)'
+  - "fix(marketplace): the designer's three copy edits on the security-fix notices (DOR-3069)"
 ---
 
 ### Added

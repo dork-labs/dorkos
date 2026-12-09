@@ -57,14 +57,14 @@ describe('SecurityUpdateList (DOR-3069)', () => {
     expect(onUpdate).toHaveBeenCalledWith(flow.installPath);
   });
 
-  it('asks again in place before it skips, with focus on Keep it', async () => {
+  it('asks again in place before it skips, with focus on Don’t skip', async () => {
     const { transport } = renderList([flow]);
 
     fireEvent.click(screen.getByRole('button', { name: 'Skip this version' }));
 
     expect(screen.getByText('Skip Flow v1.4.2?')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Keep it' })).toHaveFocus();
-    fireEvent.click(screen.getByRole('button', { name: 'Skip this fix' }));
+    expect(screen.getByRole('button', { name: 'Don’t skip' })).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Skip v1.4.2' }));
     await waitFor(() =>
       expect(transport.skipSecurityUpdate).toHaveBeenCalledWith(flow.installPath, '1.4.2')
     );
@@ -77,17 +77,17 @@ describe('SecurityUpdateList (DOR-3069)', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Skip this version' }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Skip this fix' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Skip v1.4.2' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent("isn't on offer as shown");
     expect(screen.getByText('Skip Flow v1.4.2?')).toBeInTheDocument();
   });
 
-  it('puts focus back on Skip this version when Keep it closes the confirm', async () => {
+  it('puts focus back on Skip this version when Don’t skip closes the confirm', async () => {
     renderList([flow]);
     fireEvent.click(screen.getByRole('button', { name: 'Skip this version' }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Keep it' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Don’t skip' }));
 
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Skip this version' })).toHaveFocus()
@@ -110,7 +110,7 @@ describe('SecurityUpdateList (DOR-3069)', () => {
     );
     const { rerender } = render(inPanel([flow]));
     fireEvent.click(screen.getByRole('button', { name: 'Skip this version' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Skip this fix' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Skip v1.4.2' }));
     await waitFor(() => expect(screen.getByTestId('inbox-panel')).toHaveFocus());
 
     rerender(inPanel([]));
@@ -130,7 +130,7 @@ describe('SecurityUpdateList (DOR-3069)', () => {
     const { transport } = renderList([flow]);
     fireEvent.click(screen.getByRole('button', { name: 'Skip this version' }));
 
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Keep it' }), { key: 'Escape' });
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Don’t skip' }), { key: 'Escape' });
 
     expect(screen.queryByText('Skip Flow v1.4.2?')).toBeNull();
     expect(screen.getByText('Security fix for Flow')).toBeInTheDocument();

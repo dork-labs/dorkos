@@ -98,7 +98,7 @@ export function SecurityUpdateListShowcase() {
   return (
     <PlaygroundSection
       title="SecurityUpdateList"
-      description="Needs you rows for security fixes on offer (DOR-3069). The marketplace’s summary is quoted as its words, plain text, cut on a word at 200 characters. Update… opens the Installed view’s own confirm; Skip this version asks again in place, with focus on Keep it."
+      description="Needs you rows for security fixes on offer (DOR-3069). The marketplace’s summary is quoted as its words, plain text, cut on a word at 200 characters. Update… opens the Installed view’s own confirm; Skip this version asks again in place, with focus on Don’t skip."
     >
       <ShowcaseLabel>
         Global install, and an install in a project with the longest copy

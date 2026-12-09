@@ -310,7 +310,7 @@ export function InboxBell() {
             align="end"
             side="bottom"
             className="w-[min(30rem,calc(100vw-1.5rem))]"
-            // Esc in a security fix's skip confirm means Keep it, never close
+            // Esc in a security fix's skip confirm means Don’t skip, never close
             // the Inbox: the popover hears Esc first, in the capture phase.
             onEscapeKeyDown={keepEscInSkipConfirm}
           >
