@@ -5,7 +5,13 @@
  *
  * @module services/marketplace/flows/update-types
  */
-import type { MarketplaceJson, PackageType, VersionSource } from '@dorkos/marketplace';
+import type {
+  DorkosSidecar,
+  MarketplaceJson,
+  PackageType,
+  SecurityRelease,
+  VersionSource,
+} from '@dorkos/marketplace';
 import type { Logger } from '@dorkos/shared/logger';
 import type { InstallIntegrity } from '@dorkos/shared/marketplace-schemas';
 import type {
@@ -66,6 +72,8 @@ export interface UpdateSourceManagerLike {
  */
 export interface UpdateFetcherLike {
   fetchMarketplaceJson(source: MarketplaceSource): Promise<MarketplaceJson>;
+  /** The source's `dorkos.json` sidecar, read leniently; `null` when absent or unreadable. */
+  fetchDorkosSidecar(source: MarketplaceSource): Promise<DorkosSidecar | null>;
   /** `git ls-remote` for one ref; a `tmp-<ms>` placeholder when it fails. */
   lookupCommitSha(cloneUrl: string, ref: string): Promise<string>;
 }
@@ -96,6 +104,12 @@ export interface UpdateCheckResult {
    * DorkOS version or newer, so it is not offered (DOR-4254); `note` says so.
    */
   needsDorkosVersion?: string;
+  /**
+   * The releases this update reaches that its marketplace marks as security
+   * fixes, oldest first (DOR-3069). Present only on an `update-available`
+   * check from a marketplace that marks one; never empty.
+   */
+  securityFixes?: SecurityRelease[];
 }
 
 /** A request to check one package. Advisory: applying goes through `UpdateFlow.applyPlan`. */
@@ -217,7 +231,7 @@ export interface UpdateFlowDeps {
   installer: InstallerLike;
   /** Source manager used to resolve marketplace names to sources. */
   sourceManager: UpdateSourceManagerLike;
-  /** Package fetcher used for marketplace.json documents and commit lookups. */
+  /** Package fetcher used for marketplace.json and dorkos.json documents and commit lookups. */
   fetcher: UpdateFetcherLike;
   /** Logger for diagnostic output. */
   logger: Logger;

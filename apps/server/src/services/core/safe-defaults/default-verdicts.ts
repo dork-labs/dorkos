@@ -546,11 +546,13 @@ export const SAFE_DEFAULTS: Readonly<Record<string, unknown>> = {
   'telemetry.install': false,
   'telemetry.heartbeat': false,
   'telemetry.usage': false,
+  // The person hears about every update, security fixes included (DOR-3069).
+  'marketplace.updateNotices': 'all',
   'telemetry.userHasDecided': false,
   'telemetry.lastPromptedVersion': null,
   'telemetry.errorReporting': false,
-  // Nothing is seeded (DOR-4999 part 2): no stored value is a no while the
-  // per-build default is off, and the switch stays off until Security signs.
+  // Nothing is seeded (DOR-4999 part 2): no stored value is a no on a source
+  // build, and follows `usage` on an official build (ADR 261122-133041).
   'telemetry.linkAnalyticsToAccount': undefined,
   'telemetry.aiMetadata': false,
   // The per-build default's shown marker (ADR 261122-133041) starts `null`:
