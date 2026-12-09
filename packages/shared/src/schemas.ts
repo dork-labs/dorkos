@@ -380,7 +380,8 @@ export type SessionLifecycle = z.infer<typeof SessionLifecycleSchema>;
  *
  * - `ask`: nothing until the operator picks (the default). `carryOver: false`
  *   says the session did not start here (a room, a schedule, a binding), so it
- *   can only wait for the reset.
+ *   can only wait for the reset. `kept: true` says a person cancelled a move
+ *   for this limit, so nothing moves the session by itself again.
  * - `auto`: the work carries over to account `target` at `fireAt` (ISO-8601).
  * - `waiting`: the operator (or the advisor) chose to wait for the reset.
  *   `resumeAt` is when to look again; `autoResume` whether the session then
@@ -391,7 +392,11 @@ export type SessionLifecycle = z.infer<typeof SessionLifecycleSchema>;
  */
 export const LimitPlanSchema = z
   .discriminatedUnion('mode', [
-    z.object({ mode: z.literal('ask'), carryOver: z.literal(false).optional() }),
+    z.object({
+      mode: z.literal('ask'),
+      carryOver: z.literal(false).optional(),
+      kept: z.literal(true).optional(),
+    }),
     z.object({
       mode: z.literal('auto'),
       target: z.string(),

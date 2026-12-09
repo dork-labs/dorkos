@@ -80,7 +80,7 @@ import {
   episodeKey,
   trackContinue,
 } from './continue-in-flight.js';
-import { installAutoHandoff, personKeptChat } from './auto-handoff.js';
+import { installAutoHandoff } from './auto-handoff.js';
 import { continueOnModel } from './continue-on-model.js';
 import type { CarryOverTurns } from './carry-over-launch.js';
 
@@ -523,13 +523,12 @@ export async function cancelAutoContinue(sessionId: string): Promise<LimitPlan> 
     if (!cancelled) throw new ContinueError(503, 'FLOW_UNREACHABLE', FLOW_UNREACHABLE_MESSAGE);
   }
   clearClaimedHandoff(stored.sessionId);
-  // The person keeps it here: core does not plan another move for this limit.
-  personKeptChat(stored.sessionId, stored.limit.since);
   // A plan that is no longer `auto` (the 10-minute fallback already asked
   // again, or the move was reported) means the cancel has nothing left to do:
-  // it succeeded, and the current plan is the answer.
+  // it succeeded, and the current plan is the answer. `kept`: the person keeps
+  // it here, so nothing moves it by itself for this limit, across a restart too.
   return writeAfterDeciding(stored, (latest) =>
-    latest.limit.plan.mode === 'auto' ? { mode: 'ask' } : null
+    latest.limit.plan.mode === 'auto' ? { mode: 'ask', kept: true } : null
   );
 }
 

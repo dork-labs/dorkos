@@ -27,7 +27,10 @@ import {
 import { logger } from '../lib/logger.js';
 import { configManager } from '../services/core/config-manager.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
-import { projectOfFolder } from '../services/core/usage/account-eligibility.js';
+import {
+  projectOfFolder,
+  type EligibilityConfigReader,
+} from '../services/core/usage/account-eligibility.js';
 import { coreRanking } from '../services/core/usage/account-ranking.js';
 import { getAccountUsageStore } from '../services/core/usage/current-usage-store.js';
 import {
@@ -155,6 +158,14 @@ export async function readTurnAccountFacts(
   }
 }
 
+/** Where {@link agentChatMoveTarget} reads the settings and a working folder's billing. */
+export interface AgentChatMoveEnv {
+  /** The settings: the account rules and `runtimes.agentsUseMainSignIn`. */
+  config: EligibilityConfigReader;
+  /** Whether a launch in this working folder is proved to bill each account's own plan. */
+  billsOwnPlan: (cwd: string) => boolean;
+}
+
 /**
  * The account an agent's chat that ran out of usage moves to now
  * (`session/fleet/auto-handoff.ts`), read from core's own ranking for the
@@ -164,18 +175,24 @@ export async function readTurnAccountFacts(
  * answers `null`.
  *
  * @param stored - The chat's stored limit: its folder and the account it ran out on.
+ * @param env - Where the settings and a folder's billing are read; this Mac's by default.
  */
 export async function agentChatMoveTarget(
-  stored: Pick<StoredSessionLimit, 'cwd' | 'limit'>
+  stored: Pick<StoredSessionLimit, 'cwd' | 'limit'>,
+  env: AgentChatMoveEnv = {
+    config: configManager,
+    billsOwnPlan: (cwd) => launchBillsOwnPlan({ cwd }),
+  }
 ): Promise<string | null> {
   try {
     const cwd = stored.cwd ?? '';
-    if (cwd !== '' && !launchBillsOwnPlan({ cwd })) return null;
+    if (cwd !== '' && !env.billsOwnPlan(cwd)) return null;
     const project = await projectOfFolder(cwd);
     const accounts = getAccountUsageStore()?.listAccounts(RUNTIME) ?? [];
-    return pickAgentChatAccount(coreRanking(RUNTIME, project), {
+    const runtimes = env.config.get('runtimes') as { agentsUseMainSignIn?: unknown } | undefined;
+    return pickAgentChatAccount(coreRanking(RUNTIME, project, env.config), {
       limitedAccountId: stored.limit.accountId,
-      mainForAgents: configManager.get('runtimes')?.agentsUseMainSignIn === true,
+      mainForAgents: runtimes?.agentsUseMainSignIn === true,
       agentsMayPick: (id) =>
         accounts.some((account) => account.id === id && account.routable && account.agentsMayPick),
     });

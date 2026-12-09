@@ -64,8 +64,8 @@ const SOURCE_RUNTIME = 'claude-code';
 
 export { CarryOverError } from './carry-over-error.js';
 
-/** Who moved the work: a person, or the account advisor. */
-export type CarryOverActor = 'person' | 'advisor';
+/** Who moved the work: a person, the account advisor, or DorkOS's own move of an agent's chat. */
+export type CarryOverActor = 'person' | 'advisor' | 'dorkos';
 
 /** What {@link carryOverSession} needs. */
 export interface CarryOverRequest {
@@ -193,7 +193,12 @@ export function recordCarryOverActivity(
   void activity
     .emit({
       actorType: entry.by === 'person' ? 'user' : 'system',
-      actorLabel: entry.by === 'person' ? 'You' : (entry.advisorId ?? 'Account advisor'),
+      actorLabel:
+        entry.by === 'person'
+          ? 'You'
+          : entry.by === 'dorkos'
+            ? 'DorkOS'
+            : (entry.advisorId ?? 'Account advisor'),
       category: 'agent',
       eventType: 'session.continued',
       resourceType: 'session',
@@ -430,7 +435,7 @@ async function launchCarriedSession(
   const agent = await verifiedAgent(source.sessionId, launch.meshCore);
   // Nobody is watching a move the advisor's plan made: it runs unattended, like
   // a timer-fired schedule, and counts against the cap on sessions nobody typed into.
-  const automatic = by === 'advisor';
+  const automatic = by !== 'person';
   // The seed carries the old chat's words, strangers' included, so the new chat starts with every
   // mark the old one carried, as a moved room seat does (DOR-3204, Security).
   launched.forgetCarriedWords = carryAccountMoveMarks(source.sessionId, newId);

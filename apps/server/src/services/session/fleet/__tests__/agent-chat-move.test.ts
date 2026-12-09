@@ -18,9 +18,9 @@ import {
   AGENT_MOVE_DELAY_MS,
   AGENT_MOVE_MAX_TRIES,
   installAgentLimitMoves,
-  personKeptChat,
   sweepAgentLimits,
 } from '../auto-handoff.js';
+import { cancelAutoContinue } from '../continue-service.js';
 
 const NOW = new Date('2026-11-10T12:00:00.000Z');
 const SINCE = '2026-11-10T11:59:00.000Z';
@@ -36,7 +36,8 @@ const pickTarget = vi.fn(async () => target);
 async function limitedChat(
   id: string,
   origin: string,
-  plan: LimitPlan = { mode: 'ask' }
+  plan: LimitPlan = { mode: 'ask' },
+  when: { since?: string; resetsAt?: string | null } = {}
 ): Promise<void> {
   await runtimeRegistry.persistSessionRuntime(id, 'claude-code', { kind: origin } as never);
   store.upsert({
@@ -44,8 +45,8 @@ async function limitedChat(
     limit: {
       accountId: 'acct-a',
       window: 'seven_day',
-      resetsAt: RESETS,
-      since: SINCE,
+      resetsAt: when.resetsAt === undefined ? RESETS : when.resetsAt,
+      since: when.since ?? SINCE,
       plan,
       scope: 'account',
       state: 'limited',
@@ -185,14 +186,61 @@ describe('chats that never move by themselves', () => {
     expect(planOf('flow-1')).toEqual({ mode: 'ask' });
   });
 
-  it('a chat whose move a person cancelled stays where it is', async () => {
+  it('a chat whose move a person cancelled stays where it is, across a restart', async () => {
     await limitedChat('lead-6', 'agent-launch');
     uninstall = installAgentLimitMoves({ pickTarget });
     await sweepAgentLimits();
     expect(planOf('lead-6')?.mode).toBe('auto');
-    personKeptChat('lead-6', SINCE);
-    await writePlan(readStoredLimit('lead-6')!, { mode: 'ask' });
+    await cancelAutoContinue('lead-6');
     await sweepAgentLimits();
-    expect(planOf('lead-6')).toEqual({ mode: 'ask' });
+    expect(planOf('lead-6')).toMatchObject({ mode: 'ask' });
+    // A restart forgets everything held in memory; the person's choice is on the plan.
+    uninstall();
+    uninstall = installAgentLimitMoves({ pickTarget });
+    await sweepAgentLimits();
+    expect(planOf('lead-6')).toMatchObject({ mode: 'ask' });
+    expect(pickTarget).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['its reset has passed', { resetsAt: '2026-11-10T06:00:00.000Z' }],
+    ['it ran out more than a week ago', { since: '2026-11-02T11:00:00.000Z', resetsAt: null }],
+  ])('a stale limit stays where it is: %s', async (_name, when) => {
+    await limitedChat('old-1', 'agent-launch', { mode: 'ask' }, when);
+    uninstall = installAgentLimitMoves({ pickTarget });
+    await sweepAgentLimits();
+    expect(planOf('old-1')).toEqual({ mode: 'ask' });
+    expect(pickTarget).not.toHaveBeenCalled();
+  });
+});
+
+describe('a chat that already moved once', () => {
+  /** `from` ran out and its work went on in `to`, a carry-over chat that is now out too. */
+  async function movedOnce(from: string, fromOrigin: string, to: string): Promise<void> {
+    await limitedChat(from, fromOrigin);
+    store.update(from, SINCE, { plan: { mode: 'continued', sessionId: to, accountId: 'acct-b' } });
+    await limitedChat(to, 'account-handoff');
+  }
+
+  it('a person’s chat, already moved once, stays', async () => {
+    await movedOnce('person-1', 'interactive', 'carried-1');
+    uninstall = installAgentLimitMoves({ pickTarget });
+    await sweepAgentLimits();
+    expect(planOf('carried-1')).toEqual({ mode: 'ask' });
+    expect(pickTarget).not.toHaveBeenCalled();
+  });
+
+  it('control: an agent’s chat, already moved once, moves again', async () => {
+    await movedOnce('agent-1', 'agent-launch', 'carried-2');
+    uninstall = installAgentLimitMoves({ pickTarget });
+    await sweepAgentLimits();
+    expect(planOf('carried-2')).toMatchObject({ mode: 'auto', target: 'acct-b' });
+  });
+
+  it('a carry-over whose first chat is unknown stays', async () => {
+    await limitedChat('carried-3', 'account-handoff');
+    uninstall = installAgentLimitMoves({ pickTarget });
+    await sweepAgentLimits();
+    expect(planOf('carried-3')).toEqual({ mode: 'ask' });
   });
 });

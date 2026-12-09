@@ -27,15 +27,19 @@
  * `ask` waits for a person: an agent's lead chat sat 87 hours on an out
  * account with three others free. So core writes such a chat an `auto` plan
  * itself, and the timer above carries the work on in a new chat on that
- * account, with a summary. Only an agent's work ({@link movesByItself}):
- * never a person's own chat, one that can only wait (`carryOver: false`), one
- * a mini app claimed, a plan anyone decided, or one whose move a person
- * cancelled ({@link personKeptChat}). The account is the injected
- * `pickTarget`'s. A chat already waiting when an account frees up, a setting
- * changes or the server starts is found by a sweep: on install, on each
- * injected trigger and every {@link AGENT_LIMIT_SWEEP_MS}. A move whose fire
- * failed (its plan went back to `ask`) is tried again only by a later sweep,
- * at most {@link AGENT_MOVE_MAX_TRIES} times per limit.
+ * account, with a summary. Only an agent's work, judged by the chat a chain
+ * of carry-overs began with ({@link chainRootOrigin}, {@link movesByItself}):
+ * never a person's own chat (moved once or not), one that can only wait
+ * (`carryOver: false`), one a mini app claimed, a plan anyone decided, one a
+ * person kept here by cancelling its move (`kept`, on the plan, so it
+ * survives a restart), or a stale limit (its reset passed, or older than
+ * {@link AGENT_LIMIT_MAX_AGE_MS}). The account is the injected `pickTarget`'s,
+ * asked again when the move fires. A chat already waiting when an account
+ * frees up, a setting changes or the server starts is found by a sweep: on
+ * install, on each injected trigger and every {@link AGENT_LIMIT_SWEEP_MS}. A
+ * move whose fire failed (its plan went back to `ask`) is tried again only by
+ * a later sweep, at most {@link AGENT_MOVE_MAX_TRIES} times per limit (counted
+ * in memory, so a restart may try again).
  *
  * @module services/session/fleet/auto-handoff
  */
@@ -67,7 +71,7 @@ import {
   readStoredLimit,
   writePlan,
 } from './limit-plans.js';
-import { movesByItself } from './limit-state.js';
+import { chainRootOrigin, movesByItself } from './limit-state.js';
 import { getSessionLimitStore, type StoredSessionLimit } from './session-limit-store.js';
 
 /** What the handoff needs from the app, read at the moment it fires. */
@@ -226,21 +230,26 @@ export function fireAutoHandoff(
     );
   }
   const { activity, launchDeps } = deps;
-  const target = plan.target;
+  // A move core planned itself is checked again by its own rule, never the
+  // advisor's ranking, so a person's change to the settings in the countdown holds.
+  const corePlanned = corePlans.get(stored.sessionId) === fireAt;
   // Marked in flight in this same synchronous step, like a person's continue.
   return trackContinue(
     key,
     (async (): Promise<ContinueSessionResponse> => {
       if (!mayCarryOver(stored)) return autoHandoffFailed(stored, 'launch origin');
       if (isAgentLaunchCapFull()) return autoHandoffFailed(stored, 'launch cap full');
-      if (!(await targetStillEligible(stored, target))) {
-        return autoHandoffFailed(stored, 'target no longer eligible');
-      }
+      const target = corePlanned
+        ? await corePickNow(stored)
+        : (await targetStillEligible(stored, plan.target))
+          ? plan.target
+          : null;
+      if (target === null) return autoHandoffFailed(stored, 'target no longer eligible');
       try {
         const newSessionId = await carryOverSession({
           source: stored,
           targetAccountId: target,
-          by: 'advisor',
+          by: corePlanned ? 'dorkos' : 'advisor',
           launch: launchDeps(),
           activity: activity(),
         });
@@ -296,10 +305,20 @@ export interface AgentLimitMoveDeps {
   sweepMs?: number;
 }
 
+/**
+ * The longest an agent chat's limit may stand and still move by itself: one
+ * weekly window. An older row is left from before (rows go only at a chat's
+ * next turn), and its work is not revived.
+ */
+export const AGENT_LIMIT_MAX_AGE_MS = 7 * 24 * 60 * 60_000;
+
 let moveDeps: AgentLimitMoveDeps | undefined;
 
-/** Per chat: the limit episode, how many moves core planned for it, and whether a person kept it. */
-const agentEpisodes = new Map<string, { since: string; tries: number; kept: boolean }>();
+/** Per chat: the limit episode and how many moves core planned for it. */
+const agentEpisodes = new Map<string, { since: string; tries: number }>();
+
+/** The `fireAt` of each move core planned itself, by chat. */
+const corePlans = new Map<string, string>();
 
 /** Chats whose move is being decided now, so a trigger and a write never decide twice. */
 const deciding = new Set<string>();
@@ -310,21 +329,44 @@ let lastSweepAt = 0;
 function agentEpisodeOf(stored: StoredSessionLimit) {
   const known = agentEpisodes.get(stored.sessionId);
   if (known && known.since === stored.limit.since) return known;
-  const fresh = { since: stored.limit.since, tries: 0, kept: false };
+  const fresh = { since: stored.limit.since, tries: 0 };
   agentEpisodes.set(stored.sessionId, fresh);
   return fresh;
 }
 
-/** Whether nobody decided this limit and it is an agent's chat, to move by itself. */
+/** Whether a limit's reset has passed, or it has stood longer than {@link AGENT_LIMIT_MAX_AGE_MS}. */
+function staleLimit(stored: StoredSessionLimit): boolean {
+  const now = limitClock().getTime();
+  const reset = stored.limit.resetsAt === null ? NaN : Date.parse(stored.limit.resetsAt);
+  if (Number.isFinite(reset) && reset <= now) return true;
+  const since = Date.parse(stored.limit.since);
+  return !Number.isFinite(since) || now - since > AGENT_LIMIT_MAX_AGE_MS;
+}
+
+/**
+ * Whether nobody decided this limit (no person kept it here), it is current,
+ * and the chat its chain began with is an agent's work, to move by itself.
+ */
 function waitsForADecision(stored: StoredSessionLimit): boolean {
   const plan = stored.limit.plan;
-  return (
-    plan.mode === 'ask' &&
-    plan.carryOver !== false &&
-    !stored.claimedBy &&
-    isClaudeCodeLimitNow(stored) &&
-    movesByItself(launchOriginOf(stored.sessionId))
-  );
+  if (plan.mode !== 'ask' || plan.carryOver === false || plan.kept === true) return false;
+  if (stored.claimedBy || staleLimit(stored) || !isClaudeCodeLimitNow(stored)) return false;
+  const root = chainRootOrigin(stored.sessionId, {
+    launchOrigin: launchOriginOf,
+    movedFrom: (id) => getSessionLimitStore()?.movedFrom(id),
+  });
+  return movesByItself(root);
+}
+
+/** The account core's own rule picks for a move it planned, asked again now; `null` when none. */
+async function corePickNow(stored: StoredSessionLimit): Promise<string | null> {
+  const pick = moveDeps?.pickTarget;
+  if (!pick) return null;
+  try {
+    return await pick(stored);
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -334,7 +376,7 @@ function waitsForADecision(stored: StoredSessionLimit): boolean {
 async function considerAgentMove(read: StoredSessionLimit, fromSweep: boolean): Promise<void> {
   if (!moveDeps || deciding.has(read.sessionId) || !waitsForADecision(read)) return;
   const episode = agentEpisodeOf(read);
-  if (episode.kept || episode.tries >= AGENT_MOVE_MAX_TRIES) return;
+  if (episode.tries >= AGENT_MOVE_MAX_TRIES) return;
   // A failed fire writes `ask` again: only a later sweep tries once more.
   if (episode.tries > 0 && !fromSweep) return;
   const { pickTarget } = moveDeps;
@@ -342,11 +384,13 @@ async function considerAgentMove(read: StoredSessionLimit, fromSweep: boolean): 
   try {
     const target = await pickTarget(read);
     if (target === null || target === read.limit.accountId) return;
+    // Stopped, or the episode moved on, while the pick was read.
+    if (!moveDeps || agentEpisodes.get(read.sessionId) !== episode) return;
     const latest = readStoredLimit(read.sessionId);
     if (!latest || latest.limit.since !== read.limit.since || !waitsForADecision(latest)) return;
-    if (episode.kept) return;
     episode.tries += 1;
     const fireAt = new Date(limitClock().getTime() + AGENT_MOVE_DELAY_MS).toISOString();
+    corePlans.set(latest.sessionId, fireAt);
     await writePlan(latest, { mode: 'auto', target, fireAt });
     logger.info('[auto-handoff] an agent’s chat out of usage moves to another account', {
       sessionId: latest.sessionId,
@@ -380,9 +424,9 @@ export async function sweepAgentLimits(): Promise<void> {
   sweepTimer = undefined;
   lastSweepAt = limitClock().getTime();
   const rows = store.list();
-  for (const id of [...agentEpisodes.keys()]) {
-    if (!rows.some((row) => row.sessionId === id)) agentEpisodes.delete(id);
-  }
+  const live = new Set(rows.map((row) => row.sessionId));
+  for (const id of [...agentEpisodes.keys()]) if (!live.has(id)) agentEpisodes.delete(id);
+  for (const id of [...corePlans.keys()]) if (!live.has(id)) corePlans.delete(id);
   for (const stored of rows) await considerAgentMove(stored, true);
 }
 
@@ -395,18 +439,6 @@ function requestSweep(): void {
     void sweepAgentLimits();
   }, delay);
   sweepTimer.unref?.();
-}
-
-/**
- * A person cancelled this chat's move: core leaves it where it is for the
- * rest of this limit.
- *
- * @param sessionId - The chat's limit row id.
- * @param since - The limit episode the person decided on.
- */
-export function personKeptChat(sessionId: string, since: string): void {
-  if (!moveDeps) return;
-  agentEpisodes.set(sessionId, { since, tries: AGENT_MOVE_MAX_TRIES, kept: true });
 }
 
 /**
@@ -433,6 +465,7 @@ export function installAgentLimitMoves(opts: AgentLimitMoveDeps): () => void {
     sweepTimer = undefined;
     lastSweepAt = 0;
     agentEpisodes.clear();
+    corePlans.clear();
     deciding.clear();
     moveDeps = undefined;
   };

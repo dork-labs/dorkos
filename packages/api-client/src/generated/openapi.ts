@@ -13959,6 +13959,8 @@ export interface components {
             mode: "ask";
             /** @enum {boolean} */
             carryOver?: false;
+            /** @enum {boolean} */
+            kept?: true;
         } | {
             /** @enum {string} */
             mode: "auto";

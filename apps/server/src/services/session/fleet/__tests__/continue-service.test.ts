@@ -972,7 +972,7 @@ describe('core’s automatic handoff', () => {
     adviseAuto();
     await limitedSession('src-1');
     expect(plan('src-1')?.mode).toBe('auto');
-    expect(await cancelAutoContinue('src-1')).toEqual({ mode: 'ask' });
+    expect(await cancelAutoContinue('src-1')).toEqual({ mode: 'ask', kept: true });
     await vi.advanceTimersByTimeAsync(120_000);
     expect(dispatchSessionMessage).not.toHaveBeenCalled();
   });
