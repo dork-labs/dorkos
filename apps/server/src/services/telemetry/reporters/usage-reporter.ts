@@ -20,6 +20,11 @@
  * Debug mode (`DORKOS_TELEMETRY_DEBUG`) lives in the dispatcher, which prints
  * each batch instead of sending it.
  *
+ * A daily cap ({@link USAGE_DAILY_CAP}) bounds how many events one install
+ * sends per UTC day. Its count is kept in the funnel record
+ * (`./funnel-state`), so a restart does not reset it. An event over the cap
+ * is dropped whole and counted in a local log line only.
+ *
  * Errors are swallowed everywhere — telemetry must never surface to the user or
  * destabilize the server.
  *
@@ -30,6 +35,7 @@ import {
   TelemetryEventInputSchema,
   type TelemetryEvent,
   type TelemetryEventInput,
+  type TelemetryEventName,
 } from '@dorkos/shared/telemetry-events';
 import { checkTelemetryPayload } from '@dorkos/shared/telemetry-registry';
 import { workspaceSnapshotPersonSet } from '@dorkos/shared/telemetry-snapshot';
@@ -38,6 +44,12 @@ import { getOrCreateInstanceId } from '../../../lib/instance-id.js';
 import { logger } from '../../../lib/logger.js';
 import { deliverTelemetry } from '../sink/telemetry-dispatch.js';
 import type { DeliverTelemetry } from '../sink/telemetry-kinds.js';
+import {
+  funnelStatePath,
+  readFunnelState,
+  recordRunEnded,
+  updateFunnelState,
+} from './funnel-state.js';
 
 /** Default gap between automatic flushes (60s). */
 export const USAGE_FLUSH_INTERVAL_MS = 60_000;
@@ -52,6 +64,18 @@ export const USAGE_QUEUE_MAX = 500;
 
 /** Max events sent in a single batch POST (matches the ingest's batch bound). */
 export const USAGE_BATCH_MAX = 100;
+
+/** Most usage events one install sends per UTC day. */
+export const USAGE_DAILY_CAP = 60;
+
+/**
+ * The once-a-day events, outside the cap: each already sends at most once a
+ * day, and counting them would let a busy day silence the daily count.
+ */
+const CAP_EXEMPT: ReadonlySet<TelemetryEventName> = new Set([
+  'instance_active',
+  'workspace_snapshot',
+]);
 
 /** A queued event: the caller-supplied half plus the capture timestamp. */
 interface QueuedEvent {
@@ -93,6 +117,8 @@ export interface UsageReporterOptions {
   flushIntervalMs?: number;
   /** Where batches go (tests). Defaults to {@link deliverTelemetry}. */
   deliver?: DeliverTelemetry;
+  /** Clock override for the daily cap (tests). */
+  now?: () => Date;
 }
 
 /** Live reporter state; `null` when not registered or consent is off. */
@@ -110,6 +136,12 @@ interface ReporterState {
   isConsentLive: () => boolean;
   /** See {@link UsageReporterOptions.isAnalyticsLinkedToAccount}. */
   isAnalyticsLinkedToAccount: () => boolean;
+  /** Clock for the cap's UTC day. */
+  now: () => Date;
+  /** Today's cap count, loaded from the funnel record on the first event. */
+  cap: { day: string; count: number } | null;
+  /** Events the cap dropped today, for the local log line. */
+  capDropped: number;
 }
 
 let state: ReporterState | null = null;
@@ -143,6 +175,9 @@ export function registerUsageReporter(options: UsageReporterOptions): void {
     flushing: false,
     isConsentLive: options.isConsentLive,
     isAnalyticsLinkedToAccount: options.isAnalyticsLinkedToAccount ?? (() => false),
+    now: options.now ?? (() => new Date()),
+    cap: null,
+    capDropped: 0,
   };
 
   const intervalMs = options.flushIntervalMs ?? USAGE_FLUSH_INTERVAL_MS;
@@ -202,6 +237,7 @@ export function reportUsageEvent(input: TelemetryEventInput): void {
   // typed. A malformed event is dropped, never sent.
   const parsed = TelemetryEventInputSchema.safeParse(input);
   if (!parsed.success) return;
+  if (!CAP_EXEMPT.has(parsed.data.event) && !withinDailyCap(state)) return;
 
   state.queue.push({ input: parsed.data, timestamp: new Date().toISOString() });
   // Bound the queue: drop the oldest overflow so a wedged endpoint can't grow
@@ -209,6 +245,41 @@ export function reportUsageEvent(input: TelemetryEventInput): void {
   if (state.queue.length > USAGE_QUEUE_MAX) {
     state.queue.splice(0, state.queue.length - USAGE_QUEUE_MAX);
   }
+}
+
+/**
+ * Count one event against today's cap, or refuse it when the cap is spent. The
+ * count is read from the funnel record once, then written through on each
+ * event, so a restart picks up where it left off and a new UTC day starts at
+ * zero. A record that cannot be read or written never blocks an event, and
+ * nothing here throws into the caller.
+ */
+function withinDailyCap(s: ReporterState): boolean {
+  try {
+    return countAgainstCap(s);
+  } catch {
+    return true;
+  }
+}
+
+/** The body of {@link withinDailyCap}. */
+function countAgainstCap(s: ReporterState): boolean {
+  const today = s.now().toISOString().slice(0, 10);
+  const file = funnelStatePath(s.dorkHome);
+  if (s.cap === null || s.cap.day !== today) {
+    const stored = readFunnelState(file);
+    s.cap = { day: today, count: stored?.capDay === today ? stored.capCount : 0 };
+    s.capDropped = 0;
+  }
+  if (s.cap.count >= USAGE_DAILY_CAP) {
+    s.capDropped += 1;
+    logger.debug(`[Telemetry] Daily usage cap reached; ${s.capDropped} dropped today`);
+    return false;
+  }
+  s.cap.count += 1;
+  const { day, count } = s.cap;
+  updateFunnelState(file, () => ({ capDay: day, capCount: count }));
+  return true;
 }
 
 /**
@@ -288,6 +359,7 @@ function sendTimeProperties(input: TelemetryEventInput, anonymous: boolean) {
  */
 export async function shutdownUsageReporter(): Promise<void> {
   if (!state) return;
+  recordRunEnded(funnelStatePath(state.dorkHome));
   if (state.timer) {
     clearTimeout(state.timer);
     state.timer = null;
