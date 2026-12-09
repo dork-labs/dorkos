@@ -1,0 +1,36 @@
+{
+ "schema": 1,
+ "id": "261209-141953",
+ "verdict": "pending",
+ "reason": "The after-window runs to 2026-12-16T16:31:54Z; the verdict is computed on 2026-12-17.",
+ "computed_at": "2026-12-09T18:47:03.917Z",
+ "hypothesis_hash": "c4e559ccf4ac68c8",
+ "metric": "tracked.gate-memory-admissions",
+ "anchor": "2026-12-09T16:31:54Z",
+ "prs": [
+  5434
+ ],
+ "baseline": {
+  "value": 0,
+  "source": "ledger"
+ },
+ "target": 10,
+ "min_n": 10,
+ "before": {
+  "from": "2026-12-02T16:31:54Z",
+  "to": "2026-12-09T16:31:54Z",
+  "n": 0,
+  "value": null
+ },
+ "after": {
+  "from": "2026-12-09T16:31:54Z",
+  "to": "2026-12-16T16:31:54Z",
+  "n": 0,
+  "value": null
+ },
+ "confounders": [
+  "261209-134003",
+  "261209-141952"
+ ],
+ "slo": null
+}

@@ -1,9 +1,9 @@
 {
  "schema": 1,
  "id": "261124-184623",
- "verdict": "pending",
- "reason": "The after-window runs to 2026-12-08T20:35:27Z; the verdict is computed on 2026-12-09.",
- "computed_at": "2026-12-08T16:29:09.040Z",
+ "verdict": "inconclusive",
+ "reason": "Confounded: 261202-201524, 261203-120505, 261204-060845, 261208-074515 changed the same gate inside the after-window (2026-11-24T20:35:27Z to 2026-12-08T20:35:27Z), so the movement cannot be attributed to this change alone.",
+ "computed_at": "2026-12-09T18:47:03.917Z",
  "hypothesis_hash": "f165e1855af663fe",
  "metric": "gate.wf.windows-custody-witness.x64-producer.duration_p90@pull_request",
  "anchor": "2026-11-24T20:35:27Z",
