@@ -121,6 +121,25 @@ export function conformanceSampleInputs(
 ): Record<string, Record<string, unknown>> {
   return {
     'operator.update_agent': { cwd: fixture.sandboxCwd, displayName: 'Conformance' },
+    // Published pages: no DorkOS Publish address is set here, so each answers no_account.
+    'page.preview': { pageId: 'conformance-page' },
+    'page.get': { pageId: 'conformance-page' },
+    'page.update': {
+      pageId: 'conformance-page',
+      expectDigest: 'a'.repeat(64),
+      expect: {
+        waysIn: { list: false, password: false, link: false },
+        newestVersion: 1,
+        pinnedVersion: null,
+        shownDigest: 'a'.repeat(64),
+        passwordGeneration: 0,
+      },
+    },
+    'page.take_down': { pageId: 'conformance-page' },
+    'page.publish': {
+      source: { kind: 'web_files', path: 'conformance' },
+      expectDigest: 'a'.repeat(64),
+    },
     // The tasks tools (C9a): the smallest valid call of each; the registry composes no task
     // store here, so each answers that Tasks is off, or its gate refuses it first.
     'tasks.create_task': { name: 'Conformance', prompt: 'x', reason: 'conformance' },

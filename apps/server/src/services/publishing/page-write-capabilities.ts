@@ -11,9 +11,10 @@
  * `page.publish` and `page.update` copy again and refuse with `source_changed`,
  * carrying the new list, when the copy is not the list the publisher was shown
  * (`expectDigest`), so nothing is saved. A new page is private: no input sets
- * who may open it. Whether an update widens (§9.2) is PS6's; until then a call
- * that changes what a shared page shows is refused by DorkOS Publish itself
- * when the key lacks `pages:share`.
+ * who may open it. Whether an update widens (§9.2) is PS6's, with its card;
+ * until then `page.update` refuses (`not_publishable`, reason `page_shared`)
+ * on any page someone other than its owner can open, so no call puts new
+ * content in front of other people unasked.
  *
  * Once DorkOS Publish has saved a change, the change is done: the audit row is
  * written first, and a failure to save the app's own record of it is logged,
@@ -34,6 +35,7 @@ import {
 
 import { logError, logger } from '../../lib/logger.js';
 import { defineCapability } from '../core/capabilities/capability-definition.js';
+import type { CapabilityDeps } from '../core/capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../core/capabilities/registry.js';
 import {
   openClient,
@@ -47,7 +49,13 @@ import { pageDoor, recordedPage } from './page-read-capabilities.js';
 import { pageRowOf } from './page-view.js';
 import { PublishServiceRefusal, type PublishClient } from './publish-client.js';
 import { publishingDepsOf, type PublishingDeps } from './publishing-deps.js';
-import { onService, pageChanged, serviceRefusal, sourceChanged } from './publishing-refusals.js';
+import {
+  notPublishable,
+  onService,
+  pageChanged,
+  serviceRefusal,
+  sourceChanged,
+} from './publishing-refusals.js';
 
 /**
  * After DorkOS Publish saved a change: write the audit row, then the app's
@@ -116,6 +124,8 @@ export const pagePublishCapability = defineCapability({
   tier: 'act',
   area: 'pages',
   input: PagePublishInputSchema,
+  approvalDisplayFields: ['source.path', 'source.agentId', 'source.kind', 'title'],
+  approvalSubject: { field: 'source.agentId', kind: 'agent' },
   output: PagePublishOutputSchema,
   surfaces: {
     http: pageDoor('post', '/api/pages', { success: 201, location: '/api/pages/{pageId}' }),
@@ -159,6 +169,22 @@ export const pagePublishCapability = defineCapability({
   },
 });
 
+/**
+ * The page a card is about, named by its title on DorkOS Publish, with its id
+ * beside it. A page that cannot be read leaves the card on the id alone.
+ *
+ * @param deps - The registry's dependency bag.
+ * @param pageId - The page.
+ */
+async function pageSubject(deps: CapabilityDeps, pageId: string) {
+  try {
+    const { page } = await (await openClient(publishingDepsOf(deps))).getPage(pageId);
+    return { label: page.title, id: pageId };
+  } catch {
+    return undefined;
+  }
+}
+
 /** `page.update`: a new version, copied again from the page's own source. */
 export const pageUpdateCapability = defineCapability({
   id: 'page.update',
@@ -169,12 +195,16 @@ export const pageUpdateCapability = defineCapability({
   tier: 'act',
   area: 'pages',
   input: PageUpdateInputSchema,
+  approvalDisplayFields: ['pageId'],
+  approvalSubject: { field: 'pageId', kind: 'page' },
+  describeApprovalSubject: (deps, { pageId }) => pageSubject(deps, pageId),
   output: PageUpdateOutputSchema,
   surfaces: { http: pageDoor('post', '/api/pages/{pageId}/versions') },
   invoke: async (deps, input, context) => {
     const publishing = publishingDepsOf(deps);
     const client = await openClientFor(publishing, 'pages:publish');
     const { detail, record } = await recordedPage(publishing, client, input.pageId);
+    if (Object.values(detail.page.waysIn).some(Boolean)) throw notPublishable('page_shared');
     const copy = await copyPageSource(publishing, record.source, detail.page.title, context);
     if (copy.preview.digest !== input.expectDigest) throw sourceChanged(copy.preview);
     const done = await againstLivePage(client, input.pageId, () =>
@@ -223,6 +253,9 @@ export const pageTakeDownCapability = defineCapability({
   permissionDirectionForInput: () => 'narrow',
   input: PageIdInputSchema,
   output: PageTakeDownOutputSchema,
+  approvalDisplayFields: ['pageId'],
+  approvalSubject: { field: 'pageId', kind: 'page' },
+  describeApprovalSubject: (deps, { pageId }) => pageSubject(deps, pageId),
   surfaces: { http: pageDoor('delete', '/api/pages/{pageId}') },
   invoke: async (deps, { pageId }, context) => {
     const publishing = publishingDepsOf(deps);

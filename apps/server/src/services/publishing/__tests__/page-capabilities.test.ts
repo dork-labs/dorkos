@@ -159,6 +159,27 @@ describe('publishing a folder of web files', () => {
     expect(other).toEqual(missing);
     expect(missing).toMatchObject({ payload: { code: 'PAGE_NOT_FOUND' } });
   });
+
+  it('refuses to update a page others can open, and saves nothing, until PS6 asks (§9.2)', async () => {
+    const published = await h.publish(AS_JUNIPER, DECK);
+    const { page } = ran(await h.call('page.get', { pageId: published.pageId }, AS_JUNIPER));
+    const { waysIn, newestVersion, pinnedVersion, shownDigest, passwordGeneration } = page;
+    const expect_ = { waysIn, newestVersion, pinnedVersion, shownDigest, passwordGeneration };
+    const shared = await h.service.fetch(
+      new Request(`${PUBLISH_ORIGIN}/v1/publish/pages/${published.pageId}/ways`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${MAYA_KEY}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ link: true, expect: expect_ }),
+      })
+    );
+    expect(shared.status).toBe(200);
+    folder['app.js'] = 'start(2)';
+    const payload = refused(await h.update(published.pageId, AS_JUNIPER));
+    expect(payload).toMatchObject({ code: 'PAGE_NOT_PUBLISHABLE', reason: 'page_shared' });
+    const after = ran(await h.call('page.get', { pageId: published.pageId }, AS_JUNIPER));
+    expect(after.page).toMatchObject({ newestVersion: 1, waysIn: { link: true } });
+    expect(h.audits.map((a) => a.input.action)).toEqual(['page.published']);
+  });
 });
 
 describe('the audit record (PP12, the PS5 half)', () => {

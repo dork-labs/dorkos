@@ -511,6 +511,8 @@ Widening gives someone new access. The gate decides it from the input alone: `pe
 
 PS6 makes the change, with a proof that a Careful agent's private update still asks and a Trusted agent's runs (PP38).
 
+Until PS6 lands, PS5 cannot raise that card, so `page.update` refuses (`not_publishable`, reason `page_shared`) on any page with a way in beyond its owner, before it copies anything. No call puts a new version in front of other people unasked while the card does not exist; PS6 replaces the refusal with the card.
+
 **The card's detail needs one more change.** Its before and after, the files of the version and the binding to the state shown come from `describeApprovalChange`, which today only a `destructive` capability may declare (`capability-definition.ts:307-310`, checked by the conformance suite). The rule becomes: "only a `destructive` capability, or a capability that declares a direction, may declare it". §18.8 lists the change.
 
 "Widening asks even at Full" (`capability-definition.ts:166-170`), so an agent's widening asks at every level, and a person's own call asks nothing: the person is the owner. A program, a caller with an API key, is not the person (item 10): its widening asks a person as an agent's does.

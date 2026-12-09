@@ -8353,7 +8353,8 @@
               "agent",
               "task",
               "room",
-              "agent_request"
+              "agent_request",
+              "page"
             ]
           },
           "label": {

@@ -16155,7 +16155,7 @@ export interface components {
         };
         ApprovalSubject: {
             /** @enum {string} */
-            kind: "agent" | "task" | "room" | "agent_request";
+            kind: "agent" | "task" | "room" | "agent_request" | "page";
             label: string;
             id: string;
             place?: string;
