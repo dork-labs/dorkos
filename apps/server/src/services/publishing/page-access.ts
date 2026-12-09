@@ -17,21 +17,94 @@ import { dorkReferenceOrNull } from '@dorkos/shared/dork-ref';
 import type { CapabilityHandlerContext } from '../core/capabilities/registry.js';
 import type { VersionProvenance } from './page-records.js';
 import { pageRef } from './page-view.js';
-import { createPublishClient, type PublishClient } from './publish-client.js';
+import {
+  createPublishClient,
+  PublishServiceRefusal,
+  type PublishClient,
+} from './publish-client.js';
 import type { PublishingDeps } from './publishing-deps.js';
+import type { PublishingKeyEntry } from './publishing-key.js';
 import { onService, publishingUnavailable } from './publishing-refusals.js';
+
+/** The key this install holds, and where it came from. */
+async function keptEntry(deps: PublishingDeps): Promise<PublishingKeyEntry | undefined> {
+  if (deps.keys.readEntry) return deps.keys.readEntry();
+  const key = await deps.keys.read();
+  return key ? { source: 'person', key } : undefined;
+}
+
+/** A client for one kept key, or `undefined` when no origin is set for it. */
+function clientFor(deps: PublishingDeps, entry: PublishingKeyEntry): PublishClient | undefined {
+  // An explicit `DORKOS_PUBLISH_URL` wins, for development.
+  const baseUrl = deps.serviceUrl() ?? (entry.source === 'cloud' ? entry.apiOrigin : undefined);
+  if (!baseUrl) return undefined;
+  return createPublishClient({
+    baseUrl,
+    key: entry.key,
+    ...(deps.fetch ? { fetch: deps.fetch } : {}),
+  });
+}
+
+/** A fresh key from DorkOS Cloud, as a kept entry; `undefined` when Cloud gave none. */
+async function fromCloud(deps: PublishingDeps): Promise<PublishingKeyEntry | undefined> {
+  const kept = await deps.cloudKey?.fetch();
+  return kept ? { source: 'cloud', ...kept } : undefined;
+}
+
+/** Whether DorkOS Publish refused the key itself. */
+function keyRefused(error: unknown): boolean {
+  return (
+    error instanceof PublishServiceRefusal &&
+    (error.code === 'invalid_token' || error.code === 'unauthenticated')
+  );
+}
+
+/**
+ * A client over a Cloud key that, the first time the service refuses that key,
+ * takes a new one and runs the refused call once more. Never more than once:
+ * a second refusal is the caller's `key_refused`. Another call may have kept a
+ * new key meanwhile; that one is used before Cloud is asked, since each ask
+ * ends the key before it.
+ */
+function renewingOnce(deps: PublishingDeps, first: PublishingKeyEntry, client: PublishClient) {
+  let current = client;
+  let renewed = false;
+  async function renew(): Promise<PublishClient | undefined> {
+    const kept = await keptEntry(deps);
+    const entry = kept && kept.key !== first.key ? kept : await fromCloud(deps);
+    return entry ? clientFor(deps, entry) : undefined;
+  }
+  const wrapped: Record<string, unknown> = {};
+  for (const name of Object.keys(client) as (keyof PublishClient)[]) {
+    wrapped[name] = async (...args: unknown[]) => {
+      const run = () => (current[name] as (...a: unknown[]) => Promise<unknown>)(...args);
+      try {
+        return await run();
+      } catch (error) {
+        if (renewed || !keyRefused(error)) throw error;
+        renewed = true;
+        const next = await renew();
+        if (!next) throw error;
+        current = next;
+        return run();
+      }
+    };
+  }
+  return wrapped as PublishClient;
+}
 
 /**
  * A client for this install's key, or `publishing_unavailable` `no_account`
- * when no key or no service is set.
+ * when no key or no service is set. On an install linked to DorkOS Cloud with
+ * no key kept, Cloud is asked for one first; a person's key is never replaced.
  *
  * @param deps - The capabilities' deps.
  */
 export async function openClient(deps: PublishingDeps): Promise<PublishClient> {
-  const baseUrl = deps.serviceUrl();
-  const key = await deps.keys.read();
-  if (!baseUrl || !key) throw publishingUnavailable('no_account');
-  return createPublishClient({ baseUrl, key, ...(deps.fetch ? { fetch: deps.fetch } : {}) });
+  const entry = (await keptEntry(deps)) ?? (await fromCloud(deps));
+  const client = entry ? clientFor(deps, entry) : undefined;
+  if (!entry || !client) throw publishingUnavailable('no_account');
+  return entry.source === 'cloud' && deps.cloudKey ? renewingOnce(deps, entry, client) : client;
 }
 
 /**

@@ -15,10 +15,12 @@ import type { MeshCore } from '@dorkos/mesh';
 
 import type { CapabilityDeps } from '../../../services/core/capabilities/capability-definition.js';
 import { markCallerTurnOutsider } from '../../../services/core/capabilities/mark-caller-turn.js';
+import { captureCloudV1Context } from '../../../services/core/cloud/v1-client.js';
 import { configManager } from '../../../services/core/config-manager.js';
 import { EncryptedFileCredentialStore } from '../../../services/core/credential-provider.js';
 import { turnReadOutsideWords } from '../../../services/core/turn-power/outsider-turn.js';
 import { recordAudit, runAsAgent } from '../../../services/record/audit/audit-trail.js';
+import { createCloudPublishKeySource } from '../../../services/publishing/cloud-publish-key.js';
 import {
   createLocalCopyPort,
   type PublishCopyLimits,
@@ -55,6 +57,7 @@ export function publishingDepsFor(
   meshCore: () => MeshCore | undefined
 ): Pick<CapabilityDeps, 'publishingDeps'> {
   const dorkHome = resolveDorkHome();
+  const keys = createPublishingKeyStore(new EncryptedFileCredentialStore(dorkHome));
   return {
     publishingDeps: {
       copy: createLocalCopyPort(dorkHome, {
@@ -62,8 +65,9 @@ export function publishingDepsFor(
         checkPaths: checkPathsForPublish,
       }),
       records: createPageRecordStore(dorkHome),
-      keys: createPublishingKeyStore(new EncryptedFileCredentialStore(dorkHome)),
+      keys,
       serviceUrl: () => env.DORKOS_PUBLISH_URL,
+      cloudKey: createCloudPublishKeySource({ keys, captureContext: captureCloudV1Context }),
       copyLimits: () => readCopyLimits((key) => configManager.getDot(key)),
       agentFolderOf: (agentId) => meshCore()?.agentRegistry.get(agentId)?.projectPath,
       agentIdOf: (folder) => meshCore()?.getByPath(folder)?.id,
