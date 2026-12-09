@@ -409,7 +409,7 @@ Publishing is defined once (ADR rule 6). Every capability is in the one registry
 
 **Ids and references.** In a path, `{pageId}` is the page's id. A body field `pageId` that differs from the path's answers `400 invalid_request`. A `dork:page:` reference is accepted only where there is no path id: the command line's `<page>` and the MCP tools' `pageId`. `link` in an answer is `https://<link key>.<content host>/`. It is given to the owner's agents too: a private page's link opens for nobody but the owner.
 
-**Take down is a true removal.** It is the contract's take-down. Afterwards DorkOS Publish answers `not_found` for the page, `GET /api/pages/{pageId}` answers `404` for every reader, and the page is in no list. Only a marker for the link remains on the service, so the link answers gone (PG9). The app's audit trail keeps its rows.
+**Take down is a true removal.** It is the contract's take-down. Its audit row also says whether the turn had read words from outside, and names who saved the page when that was someone other than the caller. Before Publish is offered beyond our own account, a takedown becomes instant to viewers and reversible for a window (Security's ruling on PS5), with its own step. Afterwards DorkOS Publish answers `not_found` for the page, `GET /api/pages/{pageId}` answers `404` for every reader, and the page is in no list. Only a marker for the link remains on the service, so the link answers gone (PG9). The app's audit trail keeps its rows.
 
 **Download.** The owner can always download a page (ADR rule 3): `GET /api/pages/{pageId}/versions/{version}/archive`, a hand route on the allowlist as category `bytes`, passes on the contract's one-zip download of that version, for the owner and the owner's agents (PS12).
 
@@ -461,7 +461,7 @@ Nothing answers a link that only works on this computer as if it were a publishe
 
 ### 8.6 The audit record
 
-Each call is recorded by the registry, as every capability is: the actor (person, agent or program), the chat, the action, `target_type: 'page'`, the page's id and title, the outcome, and `links` with `dork:page:<id>` and, when the call came from a turn, `dork:turn:<id>`. The `change` field holds the ways in before and after, the list entry added or removed, the version saved, the version pinned, or "taken down". It never holds a password, a handoff, a view pass or a file's contents. Visibility is `space`.
+Each call is recorded by the registry, as every capability is: the actor (person, agent or program), the chat, the action, `target_type: 'page'`, the page's id and title, the outcome, and `links` with `dork:page:<id>` and, when the call came from a turn, `dork:turn:<id>`. The `change` field holds the ways in before and after, the list entry added or removed, the version saved, the version pinned, or "taken down". It never holds a password, a handoff, a view pass or a file's contents. Visibility is `space`. Until the server issues turn ids, `links.refs` carries the calling chat's `dork:chat:` reference in its place (PS5); `dork:turn:` replaces it once turns have ids.
 
 **Secrets in answers and logs.** The password is write-once: it is never in `page.get`, `page.list` or the audit trail, and a reader gets `password: true` among the ways in and nothing derived from the secret. The account's key is a credential, never in an answer, a log or the audit trail. The handoff and the view pass are never logged, and the answers that carry them have `Cache-Control: no-store`.
 
@@ -510,6 +510,8 @@ Widening gives someone new access. The gate decides it from the input alone: `pe
 | The Permissions screen (`services/core/permissions/index.ts:86-88`): a capability with `describeApprovalChange` is shown as always asking | Shown as always asking                                             | Shown as always asking only when the capability declares no direction; a page capability shows its area's setting                                                                                |
 
 PS6 makes the change, with a proof that a Careful agent's private update still asks and a Trusted agent's runs (PP38).
+
+Until PS6 lands, PS5 cannot raise that card, so `page.update` refuses (`not_publishable`, reason `page_shared`) on any page with a way in beyond its owner, before it copies anything. No call puts a new version in front of other people unasked while the card does not exist; PS6 replaces the refusal with the card.
 
 **The card's detail needs one more change.** Its before and after, the files of the version and the binding to the state shown come from `describeApprovalChange`, which today only a `destructive` capability may declare (`capability-definition.ts:307-310`, checked by the conformance suite). The rule becomes: "only a `destructive` capability, or a capability that declares a direction, may declare it". §18.8 lists the change.
 

@@ -18,6 +18,9 @@ import { matchNetworkRefusedRoute } from '../sessions/network-level.js';
  * exactly as the baseline spells it.
  */
 const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
+  // Security's PS5 ruling (item 3): a take-down only takes a page off the web, so a device the
+  // owner let run agents keeps it; publishing a page, and the key, happen on the computer.
+  'Published pages: taking a page down, which lets nobody new in': ['DELETE /api/pages/:pageId'],
   'Chat: sending, steering and answering inside a chat, at the chat’s own level': [
     'POST /api/direct-chats',
     'POST /api/sessions/:id/opened',

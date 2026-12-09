@@ -136,6 +136,12 @@ export const AuditLinksSchema = z
     traceId: z.string().optional(),
     causedBy: z.string().optional(),
     connectorAttemptId: z.string().optional(),
+    /**
+     * The `dork:` references of what the event is about and where it came from: a
+     * published page's `dork:page:<id>` and the chat its turn ran in (spec
+     * `publish-and-share` §8.6). Never a link, a key or a password.
+     */
+    refs: z.array(z.string()).optional(),
   })
   .openapi('AuditLinks');
 

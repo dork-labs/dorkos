@@ -105,7 +105,7 @@ describe('buildDorkosAreasBlock', () => {
   });
 
   it('tells an agent that MCP changes apply next turn, and that browsers are DorkOS', () => {
-    expect(block).toContain('A change reaches you next turn, in this chat: no restart.');
+    expect(block).toContain('Changes reach you next turn, no restart.');
     expect(block).toContain('never send them to a terminal');
   });
 

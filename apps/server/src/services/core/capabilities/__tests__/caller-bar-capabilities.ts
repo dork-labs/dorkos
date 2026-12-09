@@ -59,6 +59,10 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'telemetry.set_built_in_destination': 'person',
   'telemetry.test_destination': 'person',
   'telemetry.update_destination': 'person',
+  // The DorkOS Publish key, a credential only a person sets (spec publish-and-share §13).
+  'publishing.key_status': 'person',
+  'publishing.set_key': 'person',
+  'publishing.clear_key': 'person',
   'space-computers.rename': 'person',
   'chat.view_received_message': 'chat-turn',
   'directory.create': 'person',

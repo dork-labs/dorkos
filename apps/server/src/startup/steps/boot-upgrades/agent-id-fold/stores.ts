@@ -437,6 +437,10 @@ export const AGENT_ID_STORES: Readonly<Record<string, AgentIdStore>> = {
     why: 'a browser page lease ends when the server stops; history as written',
   },
   'actions.jsonl': { outcome: 'kept', why: "the browser's action audit: history as written" },
+  'pages.json': {
+    outcome: 'kept',
+    why: "the app's half of each published page (DOR-4841): who saved a version is history as written, and a source under an old agent id only fails the next update closed",
+  },
   '${agentId}.json': {
     outcome: 'kept',
     why: "an agent computer's synced copy of an agent's facts (W11): named only by a minted id, which a fold never changes",

@@ -87,9 +87,11 @@ export const APPROVAL_SUBJECT_PLACE_MAX_LENGTH = 160;
  * an app, which one agent can approve for another (spec `agent-grant-autonomy`):
  * its label names the agent that asked and the app. A connected app's action is
  * not a subject kind: it needs the app, the account, the action and its
- * arguments, which {@link ApprovalServiceActionSchema} carries instead.
+ * arguments, which {@link ApprovalServiceActionSchema} carries instead. A published
+ * page has no resolver: the page capabilities name it themselves
+ * (`describeApprovalSubject`), by its title on DorkOS Publish.
  */
-export const APPROVAL_SUBJECT_KINDS = ['agent', 'task', 'room', 'agent_request'] as const;
+export const APPROVAL_SUBJECT_KINDS = ['agent', 'task', 'room', 'agent_request', 'page'] as const;
 
 /** What kind of thing an approval acts on. */
 export type ApprovalSubjectKind = (typeof APPROVAL_SUBJECT_KINDS)[number];

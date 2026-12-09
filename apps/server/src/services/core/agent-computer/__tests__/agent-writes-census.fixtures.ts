@@ -180,6 +180,23 @@ const TELEMETRY_DESTINATIONS_REFUSED: RefusedGroup = [
   ],
 ];
 
+/** Published pages (DOR-4841, PS5): the home's, never an agent computer's. */
+const PAGES_REFUSED: RefusedGroup = [
+  'published pages are the home’s: it holds the DorkOS Publish key and the page records',
+  [
+    'POST /api/page-previews',
+    'POST /api/pages',
+    'POST /api/pages/:pageId/versions',
+    'DELETE /api/pages/:pageId',
+  ],
+];
+
+/** The DorkOS Publish key (DOR-4841, PS5): a person's credential. */
+const PUBLISHING_KEY_REFUSED: RefusedGroup = [
+  'the DorkOS Publish key is a person’s credential, behind the person and front-door bars; no agent sets it',
+  ['PUT /api/publishing-key', 'DELETE /api/publishing-key'],
+];
+
 /** The groups above, in the census's refused list. */
 export const MOVED_REFUSED: readonly RefusedGroup[] = [
   CONNECTIONS_REFUSED,
@@ -191,4 +208,6 @@ export const MOVED_REFUSED: readonly RefusedGroup[] = [
   LOCAL_COMPUTER_REFUSED,
   PREPARED_CHAT_CONTROLS_REFUSED,
   TELEMETRY_DESTINATIONS_REFUSED,
+  PAGES_REFUSED,
+  PUBLISHING_KEY_REFUSED,
 ];

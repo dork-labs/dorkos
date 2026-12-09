@@ -334,5 +334,9 @@ export function createPublishTestService(options: PublishTestServiceOptions) {
       if (!w || w.state !== 'pending') throw new Error(`no pending request ${requestId}`);
       return store.decide(w, outcome);
     },
+    /** Every blob an account uploaded, by its hash. Test-only: for proving what was sent. */
+    heldBlobs(accountId: string): ReadonlyMap<string, Uint8Array> {
+      return new Map(store.blobsOf(accountId));
+    },
   };
 }

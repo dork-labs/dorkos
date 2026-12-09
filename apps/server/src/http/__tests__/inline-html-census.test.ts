@@ -29,6 +29,10 @@ type Why =
   | 'restricted-media';
 
 const REVIEWED: Record<string, { why: Why; note: string }> = {
+  'services/publishing/publish-client.ts': {
+    why: 'not-served',
+    note: 'Sets the content type of its own requests to DorkOS Publish (file bytes and JSON); it answers no request on this origin.',
+  },
   'services/publishing-copy/finish-copy.ts': {
     why: 'not-served',
     note: 'Reads a published copy`s HTML only to warn about outside loads; it serves nothing, and pages are served by DorkOS Publish on its own origin (publish-and-share §6).',

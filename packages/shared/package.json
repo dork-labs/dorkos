@@ -181,6 +181,10 @@
       "types": "./src/program-schemas.ts",
       "default": "./dist/program-schemas.js"
     },
+    "./publishing-schemas": {
+      "types": "./src/publishing-schemas.ts",
+      "default": "./dist/publishing-schemas.js"
+    },
     "./space-computers": {
       "types": "./src/space-computers.ts",
       "default": "./dist/space-computers.js"

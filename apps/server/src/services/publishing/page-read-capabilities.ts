@@ -1,0 +1,158 @@
+/**
+ * The page reads (spec `publish-and-share` §8.1, step PS5): the list a copy
+ * would hold, the owner's pages, and one page with its versions.
+ *
+ * | Capability     | Path                      | Read class |
+ * | -------------- | ------------------------- | ---------- |
+ * | `page.preview` | `POST /api/page-previews` | `local`    |
+ * | `page.list`    | `GET /api/pages`          | `self`     |
+ * | `page.get`     | `GET /api/pages/{pageId}` | `self`     |
+ *
+ * `page.list` and `page.get` mark the calling turn as one that read outside
+ * words when an answer holds a version a turn that read outside words saved,
+ * as the app recorded it (§8.5).
+ *
+ * @module services/publishing/page-read-capabilities
+ */
+import type { HttpSurface } from '@dorkos/shared/capabilities';
+import {
+  PageDetailSchema,
+  PageIdInputSchema,
+  PageListInputSchema,
+  PageListOutputSchema,
+  PagePreviewInputSchema,
+  PagePreviewSchema,
+} from '@dorkos/shared/publishing-schemas';
+
+import { defineCapability } from '../core/capabilities/capability-definition.js';
+import type { CapabilityHandlerContext } from '../core/capabilities/registry.js';
+import { openClient, openClientFor } from './page-access.js';
+import { copyPageSource } from './page-copy.js';
+import { holdsOutsideWords, pageRowOf, versionOf } from './page-view.js';
+import type { PublishClient } from './publish-client.js';
+import { publishingDepsOf, type PublishingDeps } from './publishing-deps.js';
+import { notPublishable, onService } from './publishing-refusals.js';
+
+/**
+ * A page door: published as `preview` until the app's publish flow ships
+ * (§10.4), never kept by a browser, since answers carry a page's link, and
+ * refusing a body `pageId` that is not the path's (§8.1, PP45).
+ */
+export function pageDoor(
+  method: HttpSurface['method'],
+  path: string,
+  extra: Partial<HttpSurface> = {}
+): HttpSurface {
+  return { method, path, stability: 'preview', noStore: true, bodyMustMatchPath: true, ...extra };
+}
+
+/**
+ * A page DorkOS Publish holds, with the app's record of its source; a page the
+ * app has no source for cannot be copied again.
+ *
+ * @param deps - The capabilities' deps.
+ * @param client - The client for this install's key.
+ * @param pageId - The page.
+ */
+export async function recordedPage(deps: PublishingDeps, client: PublishClient, pageId: string) {
+  const detail = await onService(() => client.getPage(pageId));
+  const record = await deps.records.get(pageId);
+  if (!record) throw notPublishable('source_unknown');
+  return { detail, record };
+}
+
+/** Mark the caller's turn when a record holds words from outside. */
+function markWhenOutside(
+  deps: PublishingDeps,
+  context: CapabilityHandlerContext,
+  outside: boolean
+): void {
+  if (outside) deps.markOutside(context);
+}
+
+/** `page.preview`: the list a copy would hold, before anything is sent. */
+export const pagePreviewCapability = defineCapability({
+  id: 'page.preview',
+  title: 'Preview a published page',
+  description:
+    'List the files a published page would hold, the files left out and why, and the digest ' +
+    'to publish with. Give a source (an agent copies from its own folder) or a pageId to copy ' +
+    'that page`s source again. Sends nothing.',
+  tier: 'observe',
+  area: 'pages',
+  input: PagePreviewInputSchema,
+  output: PagePreviewSchema,
+  surfaces: { http: pageDoor('post', '/api/page-previews') },
+  invoke: async (deps, input, context) => {
+    const publishing = publishingDepsOf(deps);
+    // The key is checked before any file is read (§8.4).
+    const client = await openClientFor(publishing, 'pages:publish');
+    if (input.pageId !== undefined) {
+      const { detail, record } = await recordedPage(publishing, client, input.pageId);
+      return (await copyPageSource(publishing, record.source, detail.page.title, context)).preview;
+    }
+    // The schema holds exactly one of `source` and `pageId`.
+    return (await copyPageSource(publishing, input.source!, input.title, context)).preview;
+  },
+});
+
+/** `page.list`: the owner's published pages, a page at a time. */
+export const pageListCapability = defineCapability({
+  id: 'page.list',
+  title: 'List published pages',
+  description:
+    'The owner`s published pages: each with its link, who can open it and which version it ' +
+    'shows. Private pages open for the owner alone.',
+  tier: 'observe',
+  area: 'pages',
+  input: PageListInputSchema,
+  output: PageListOutputSchema,
+  surfaces: { http: pageDoor('get', '/api/pages') },
+  invoke: async (deps, input, context) => {
+    const publishing = publishingDepsOf(deps);
+    const client = await openClient(publishing);
+    const list = await onService(() =>
+      client.listPages({
+        ...(input.cursor ? { cursor: input.cursor } : {}),
+        ...(input.limit ? { limit: input.limit } : {}),
+      })
+    );
+    // One read of the records for the whole list.
+    const records = await publishing.records.all();
+    const outside = list.items.some((page) => holdsOutsideWords(records[page.id]));
+    markWhenOutside(publishing, context, outside);
+    return { items: list.items.map(pageRowOf), nextCursor: list.nextCursor };
+  },
+});
+
+/** `page.get`: one page, its versions, the shown version's files and its source. */
+export const pageGetCapability = defineCapability({
+  id: 'page.get',
+  title: 'Read a published page',
+  description:
+    'One published page: who can open it, its versions (who saved each, from which chat, and ' +
+    'when), the files of the version it shows, and what it was copied from.',
+  tier: 'observe',
+  area: 'pages',
+  input: PageIdInputSchema,
+  output: PageDetailSchema,
+  surfaces: { http: pageDoor('get', '/api/pages/{pageId}') },
+  invoke: async (deps, { pageId }, context) => {
+    const publishing = publishingDepsOf(deps);
+    const client = await openClient(publishing);
+    const detail = await onService(() => client.getPage(pageId));
+    const shown = await onService(() => client.versionFiles(pageId, detail.page.shownVersion));
+    const record = await publishing.records.get(pageId);
+    markWhenOutside(publishing, context, holdsOutsideWords(record));
+    return {
+      page: pageRowOf(detail.page),
+      versions: detail.versions.map((version) => versionOf(version, record)),
+      shownFiles: shown.files.map((file) => ({
+        path: file.path,
+        size: file.bytes,
+        contentType: file.contentType,
+      })),
+      source: record?.source ?? null,
+    };
+  },
+});

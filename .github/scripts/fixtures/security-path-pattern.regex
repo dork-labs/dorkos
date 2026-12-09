@@ -186,6 +186,8 @@
 ^packages/shared/src/wire/
 ^packages/shared/src/(permission-semantics|config-permissions|agent-browser|agent-runtime|untrusted-text|approval-schemas|extension-approval-schemas|cloud-origin|activity-schemas|capabilities|work-graph-reads|audit-schemas)\.ts$
 ^packages/shared/src/program-schemas\.ts$
+^apps/server/src/services/publishing/
+^packages/shared/src/(dork-ref|publishing-schemas)\.ts$
 ^packages/shared/src/telemetry-(consent|region)\.ts$
 ^apps/server/src/lib/distribution/
 ^packages/cli/scripts/build-stamp\.ts$

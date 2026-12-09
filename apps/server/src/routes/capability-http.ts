@@ -317,6 +317,24 @@ function requestInput(c: Context<ApiEnv>, surface: HttpSurface): unknown {
 }
 
 /**
+ * A body field the path also fills, sent with another value (spec
+ * `publish-and-share` §8.1, PP45): its name, so the call is refused rather
+ * than run on the path's value while the caller meant the body's.
+ */
+function bodyDisagreesWithPath(c: Context<ApiEnv>, surface: HttpSurface): string | undefined {
+  if (!surface.bodyMustMatchPath) return undefined;
+  if (surface.method !== 'post' && surface.method !== 'put' && surface.method !== 'patch') {
+    return undefined;
+  }
+  const body = readJsonBody(c, { emptyAs: {} });
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return undefined;
+  const fields = body as Record<string, unknown>;
+  return pathSegments(surface.path)
+    .map((segment) => [surface.params?.[segment] ?? segment, c.req.param(segment)] as const)
+    .find(([field, value]) => field in fields && String(fields[field]) !== value)?.[0];
+}
+
+/**
  * Build the mount: one route per capability with an `http` surface, at its
  * full path, for `app.route('/', …)`.
  *
@@ -353,6 +371,10 @@ export function createCapabilityHttpRoutes(deps: CapabilityHttpDeps): Hono<ApiEn
       // started on this one (no mesh, say): not here, rather than "unknown".
       if (registry && !registry.get(served.id)) {
         return problem(c, 'unknown_capability', { detail: NOT_ON_THIS_COMPUTER });
+      }
+      const clash = bodyDisagreesWithPath(c, surface);
+      if (clash) {
+        return problem(c, 'invalid_request', { detail: `The body's ${clash} isn't the path's.` });
       }
       return dispatchCapability(c, {
         registry,
