@@ -462,7 +462,14 @@ tracked:
       The longest stretch one heavy-job slot was held by a job whose process
       tree used next to no CPU, over the window: from the holder's own "used
       next to no CPU" line and the waiters' "longest held" notices. Read by
-      hand (ledger 261209-134003); not computed by the daily collector.
+      hand (ledger 261209-141952); not computed by the daily collector.
+  - id: tracked.gate-memory-admissions
+    unit: count
+    definition: >-
+      Heavy jobs the load gate started past its slot count because memory,
+      pressure and disk had room, over the window: the "memory had room" lines
+      in the DorkOS server log and in pnpm heavy runs' output. Read by hand
+      (ledger 261209-141953); not computed by the daily collector.
 
 slo_metrics:
   - headroom

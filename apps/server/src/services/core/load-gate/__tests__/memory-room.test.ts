@@ -6,20 +6,23 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fixedLoadSource } from '../load-source.js';
 import {
+  ROOMY_DISK_MIN_GB,
+  ROOMY_FREE_MIN_PERCENT,
   ROOMY_MAX_RUNNING,
   ROOMY_SETTLE_MS,
   parseMemoryPressure,
-  parseSwapUsed,
+  parsePressureLevel,
   roomForAnother,
   type MemoryReading,
 } from '../memory-room.js';
 import { TicketQueue } from '../ticket-queue.js';
 
 const NOW = Date.UTC(2026, 11, 9, 12);
-const ROOMY: MemoryReading = { freePercent: 57, swapUsedMb: 2_048 };
+const ROOMY: MemoryReading = { freePercent: 57, pressureLevel: 1, diskFreeGb: 200 };
 const SETTLED = NOW - ROOMY_SETTLE_MS;
 
 describe('readings', () => {
@@ -31,29 +34,34 @@ describe('readings', () => {
     expect(parseMemoryPressure('no such line')).toBeNull();
   });
 
-  it('reads the swap in use sysctl vm.swapusage prints, in MB', () => {
-    expect(parseSwapUsed('total = 17408.00M  used = 15761.25M  free = 1646.75M  (encrypted)')).toBe(
-      15_761.25
-    );
-    expect(parseSwapUsed('total = 4.00G  used = 1.50G  free = 2.50G')).toBe(1_536);
-    expect(parseSwapUsed('total = 0.00M  used = 0.00M  free = 0.00M')).toBe(0);
-    expect(parseSwapUsed('garbage')).toBeNull();
+  it('reads the pressure level sysctl kern.memorystatus_vm_pressure_level prints', () => {
+    expect(parsePressureLevel('1\n')).toBe(1);
+    expect(parsePressureLevel('4')).toBe(4);
+    expect(parsePressureLevel('normal')).toBeNull();
   });
 });
 
 describe('roomForAnother', () => {
   const read = (reading: MemoryReading | null) => () => reading;
 
-  it('lets one more start while memory is free, swap is low and the last start has settled', () => {
+  it('lets one more start while memory is free, pressure is normal, disk is free and the last start has settled', () => {
     expect(roomForAnother(read(ROOMY), [SETTLED], NOW)).toBe(true);
-    expect(roomForAnother(read({ freePercent: 40, swapUsedMb: null }), [SETTLED], NOW)).toBe(true);
+    // Off macOS there is no pressure level; free memory decides alone.
+    expect(
+      roomForAnother(read({ ...ROOMY, freePercent: 40, pressureLevel: null }), [SETTLED], NOW)
+    ).toBe(true);
   });
 
-  it('waits when free memory is under 40% or swap in use is 12 GB or more', () => {
-    expect(roomForAnother(read({ freePercent: 39, swapUsedMb: 0 }), [SETTLED], NOW)).toBe(false);
-    expect(roomForAnother(read({ freePercent: 90, swapUsedMb: 12_288 }), [SETTLED], NOW)).toBe(
-      false
-    );
+  it('waits when free memory is under 40%, pressure is raised, or disk is under the floor', () => {
+    expect(roomForAnother(read({ ...ROOMY, freePercent: 39 }), [SETTLED], NOW)).toBe(false);
+    expect(roomForAnother(read({ ...ROOMY, pressureLevel: 2 }), [SETTLED], NOW)).toBe(false);
+    expect(roomForAnother(read({ ...ROOMY, diskFreeGb: 49 }), [SETTLED], NOW)).toBe(false);
+    expect(roomForAnother(read({ ...ROOMY, diskFreeGb: null }), [SETTLED], NOW)).toBe(false);
+  });
+
+  it('takes a disk floor from its caller', () => {
+    expect(roomForAnother(read({ ...ROOMY, diskFreeGb: 60 }), [SETTLED], NOW, 80)).toBe(false);
+    expect(roomForAnother(read({ ...ROOMY, diskFreeGb: 60 }), [SETTLED], NOW, 20)).toBe(true);
   });
 
   it('waits when memory cannot be read', () => {
@@ -70,6 +78,14 @@ describe('roomForAnother', () => {
     const atCap = Array.from({ length: ROOMY_MAX_RUNNING }, () => SETTLED);
     expect(roomForAnother(counted, atCap, NOW)).toBe(false);
     expect(reads).toBe(0);
+  });
+
+  it("keeps the repo order line's numbers (ci/config.yaml local.heavy_second_*)", () => {
+    const here = path.dirname(fileURLToPath(import.meta.url));
+    const config = fs.readFileSync(path.join(here, '../../../../../../../ci/config.yaml'), 'utf8');
+    const value = (key: string) => Number(new RegExp(`^\\s+${key}: (\\d+)`, 'm').exec(config)?.[1]);
+    expect(ROOMY_FREE_MIN_PERCENT).toBe(value('heavy_second_free_min_pct'));
+    expect(ROOMY_DISK_MIN_GB).toBe(value('heavy_second_disk_min_gb'));
   });
 });
 

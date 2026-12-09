@@ -131,7 +131,7 @@ describe('waitForSlot', () => {
   });
 
   it('starts a second job beside the first once it has settled and memory has room', async () => {
-    const { gate, time, loadSource, queue } = setup(4);
+    const { gate, time, loadSource, queue, lines } = setup(4);
     const first = track(gate.waitForSlot({ job: 'pnpm' }));
     await settle();
     expect(first.slot?.outcome).toBe('ran');
@@ -140,13 +140,16 @@ describe('waitForSlot', () => {
     // Memory that cannot be read makes no room: the one slot holds.
     await time.step(2 * MINUTE);
     expect(second.slot).toBeUndefined();
-    loadSource.setMemory({ freePercent: 39, swapUsedMb: 0 });
+    loadSource.setMemory({ freePercent: 39, pressureLevel: 1, diskFreeGb: 200 });
     await time.step(POLL);
     expect(second.slot).toBeUndefined();
-    loadSource.setMemory({ freePercent: 60, swapUsedMb: 1_024 });
+    expect(lines).toEqual([]);
+    loadSource.setMemory({ freePercent: 60, pressureLevel: 1, diskFreeGb: 200 });
     await time.step(POLL);
     expect(second.slot?.outcome).toBe('ran');
     expect(queue.runningCount()).toBe(2);
+    // One countable line per job memory let in, naming the program only.
+    expect(lines).toEqual(['[LoadGate] A tsc job started beside 1 running: memory had room']);
     first.slot!.release();
     second.slot!.release();
   });

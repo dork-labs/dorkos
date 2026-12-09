@@ -34,7 +34,7 @@
  * person can override one run: `DORKOS_LOAD_GATE_SLOTS`, `DORKOS_LOAD_GATE_MAX_LOAD`,
  * `DORKOS_LOAD_GATE_HARD_CAP_MINUTES`, `DORKOS_LOAD_GATE_POLL_MS`,
  * `DORKOS_LOAD_GATE_LOAD` (a fixed five-minute load), `DORKOS_LOAD_GATE_MEMORY`
- * (a fixed `<free %> <swap MB>`), `DORKOS_LOAD_GATE_IDLE_MINUTES` and
+ * (a fixed `<free %> <pressure level> <disk GB>`), `DORKOS_LOAD_GATE_IDLE_MINUTES` and
  * `DORKOS_LOAD_GATE_DIR` (the folder). `DORKOS_LOAD_GATE_LINE=0`, checked by the
  * shell wrapper, skips the line and keeps the repo's own lock.
  *
@@ -58,9 +58,12 @@
  *   lease, as the server's own slots are (`beatUntil` in `load-gate.ts`), so a
  *   job that never ends cannot hold the machine forever.
  * - ONE MORE WHILE MEMORY ALLOWS: once every slot is taken, the first in line
- *   may still start by the server's own rule (`memory-room.ts`).
+ *   may still start by the server's own rule (`memory-room.ts`), with the disk
+ *   floor `ci/config.yaml` sets (`local.heavy_second_disk_min_gb`), and says so.
  * - AN IDLE JOB GIVES ITS SLOT BACK: one whose process tree has used next to no
- *   CPU for 10 minutes (`process-tree.ts`). It is never stopped or signalled.
+ *   CPU for 10 minutes (`process-tree.ts`; never a `docker` job, whose work runs
+ *   in the daemon). It is never stopped or signalled; if it gets busy again,
+ *   outside the line, it is told once.
  *
  * ## Signals
  *
@@ -87,7 +90,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { IDLE_MINUTES, idleWatcher, readAncestors } from './process-tree.ts';
+import { IDLE_EXEMPT_JOBS, IDLE_MINUTES, idleWatcher, readAncestors } from './process-tree.ts';
 
 const TAG = '[load-gate]';
 const MS_PER_MINUTE = 60_000;
@@ -189,11 +192,16 @@ interface LabelModule {
   jobLabel: (word: string) => string;
 }
 /** Free memory in percent and swap in use in MB, as `memory-room.ts` reads them. */
-type Memory = { freePercent: number; swapUsedMb: number | null };
+type Memory = { freePercent: number; pressureLevel: number | null; diskFreeGb: number | null };
 type RoomRule = (runningSince: readonly number[]) => boolean;
 interface MemoryModule {
   readSystemMemory: () => Memory | null;
-  roomForAnother: (read: () => Memory | null, since: readonly number[], now: number) => boolean;
+  roomForAnother: (
+    read: () => Memory | null,
+    since: readonly number[],
+    now: number,
+    diskMinGb?: number
+  ) => boolean;
 }
 interface SchemaModule {
   LoadGateSettingsSchema: {
@@ -276,13 +284,39 @@ export function programWord(command: readonly string[]): string {
 }
 
 /**
- * A fixed memory reading from `<free %> <swap MB>`, for a test; `undefined` otherwise.
+ * A fixed reading from `<free %> <pressure level> <disk GB>`, for a test; `undefined` otherwise.
  *
  * @param value - `DORKOS_LOAD_GATE_MEMORY`.
  */
 export function fixedMemory(value: string | undefined): Memory | undefined {
-  const match = /^(\d+(?:\.\d+)?) (\d+(?:\.\d+)?)$/.exec(value ?? '');
-  return match ? { freePercent: Number(match[1]), swapUsedMb: Number(match[2]) } : undefined;
+  const match = /^(\d+(?:\.\d+)?) (\d+) (\d+(?:\.\d+)?)$/.exec(value ?? '');
+  if (!match) return undefined;
+  return {
+    freePercent: Number(match[1]),
+    pressureLevel: Number(match[2]),
+    diskFreeGb: Number(match[3]),
+  };
+}
+
+/**
+ * The free disk a second job needs, from `ci/config.yaml` (`local.heavy_second_disk_min_gb`).
+ *
+ * @param configText - The file's text.
+ * @returns Gigabytes, or `undefined` when the line is not there.
+ */
+export function diskFloorGb(configText: string): number | undefined {
+  const match = /^\s+heavy_second_disk_min_gb:\s*(\d+(?:\.\d+)?)\s*(?:#.*)?$/m.exec(configText);
+  return match ? Number(match[1]) : undefined;
+}
+
+/** This checkout's `ci/config.yaml` disk floor; `undefined` (the server's default) when unreadable. */
+function repoDiskFloorGb(): number | undefined {
+  try {
+    const file = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../ci/config.yaml');
+    return diskFloorGb(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return undefined;
+  }
 }
 
 /** A short, fixed name for what went wrong: an error code or class, never a message. */
@@ -385,8 +419,14 @@ async function takeTurn(command: readonly string[]): Promise<Turn | null> {
     const fixedLoad = envNumber(env.DORKOS_LOAD_GATE_LOAD, true);
     const fiveMinuteLoad = (): number => fixedLoad ?? os.loadavg()[1] ?? 0;
     const memory = fixedMemory(env.DORKOS_LOAD_GATE_MEMORY);
-    const roomForMore: RoomRule = (since) =>
-      room.roomForAnother(() => memory ?? room.readSystemMemory(), since, Date.now());
+    const diskMinGb = repoDiskFloorGb();
+    let besides = -1;
+    const roomForMore: RoomRule = (since) => {
+      const read = (): Memory | null => memory ?? room.readSystemMemory();
+      const yes = room.roomForAnother(read, since, Date.now(), diskMinGb);
+      besides = yes ? since.length : -1;
+      return yes;
+    };
     const pollMs = envInt(env.DORKOS_LOAD_GATE_POLL_MS) ?? DEFAULT_POLL_MS;
 
     let settings = readSettings();
@@ -426,11 +466,16 @@ async function takeTurn(command: readonly string[]): Promise<Turn | null> {
       const load = fiveMinuteLoad();
       const limits = { slots: settings.slots, load, maxLoad: settings.maxLoad, roomForMore };
       queue.beat(ticket);
+      besides = -1;
       let result = queue.tryAcquire(ticket, limits);
       if (result === 'lost') {
         // Its file went (a temp cleaner, a missed lease): back in at its own number.
         queue.rejoin(ticket);
         result = queue.tryAcquire(ticket, limits);
+      }
+      if (result === 'slot' && besides >= 0) {
+        // One line per job memory let in, so how often it happens can be counted.
+        say(`a ${job} job started beside ${besides} running: memory had room.`);
       }
       if (result === 'slot' || result === 'let-through') break;
       const waitedMs = Date.now() - startedAt;
@@ -480,6 +525,20 @@ async function takeTurn(command: readonly string[]): Promise<Turn | null> {
 }
 
 /**
+ * After an idle job gave its slot back: say once if it gets busy again, now
+ * outside the line (its tree counts as holding a slot, so it never queues).
+ */
+function watchOutside(job: string, state: (now: number) => string, pollMs: number): void {
+  const outside = setInterval(() => {
+    if (state(Date.now()) !== 'working') return;
+    clearInterval(outside);
+    say(`this ${job} job is busy again, outside the line: other heavy jobs may run beside it.`);
+  }, pollMs);
+  // The command's own exit decides when this process ends.
+  outside.unref();
+}
+
+/**
  * Run the command in the foreground, holding `turn` while it runs.
  *
  * @param command - The command and its arguments.
@@ -503,7 +562,8 @@ function runCommand(
       MS_PER_MINUTE;
     let nextAlert = ranAt + alertAfterMs;
     const idleMs = minutesSetting(env.DORKOS_LOAD_GATE_IDLE_MINUTES, IDLE_MINUTES) * MS_PER_MINUTE;
-    const wentIdle = idleWatcher(() => state.child?.pid, idleMs);
+    const watched = turn !== null && !IDLE_EXEMPT_JOBS.has(turn.job);
+    const idleState = idleWatcher(() => state.child?.pid, idleMs);
     const giveBack = (): void => {
       if (given) return;
       given = true;
@@ -516,12 +576,13 @@ function runCommand(
     };
     const timer = setInterval(() => {
       try {
-        if (turn && wentIdle(Date.now())) {
+        if (turn && watched && idleState(Date.now()) === 'idle') {
           giveBack();
           say(
             `this ${turn.job} job used next to no CPU for ${Math.round(idleMs / MS_PER_MINUTE)} min, ` +
               'so it gave its heavy-job slot to the next in line. It keeps running; nothing was stopped.'
           );
+          watchOutside(turn.job, idleState, turn.pollMs);
           return;
         }
         // The holder's own output is the one place it will be seen: alert only.

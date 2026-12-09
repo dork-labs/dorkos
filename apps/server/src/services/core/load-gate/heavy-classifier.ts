@@ -20,7 +20,9 @@
  * these for `--version` or `--help` is not. Everything else is light, `git
  * commit` and `git push` included: the commit hook lints only the staged files
  * (DOR-5629) and CI is the gate, so a commit waiting hours behind a build cost
- * far more than it saved.
+ * far more than it saved. Someone whose own hooks are heavy (a pre-push that
+ * runs the whole test suite) adds them back in `runtimes.loadGate.heavyCommands`:
+ * `add: ["git commit", "git push"]` ({@link HeavyCommandOverrides}).
  *
  * The reason given is the program's name alone ({@link jobLabel}), never its
  * arguments, because it is shown to other agents waiting in the same line.

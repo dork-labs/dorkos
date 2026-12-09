@@ -9,11 +9,15 @@
  * ## An idle holder gives its slot back
  *
  * On Dec 8-9, 2026 a demo held the machine's one heavy-job slot for four hours,
- * the hard cap, while builders waited behind it. A job whose whole process tree has used next to no CPU (under
- * {@link IDLE_CPU_SHARE} of one core) for {@link IDLE_MINUTES} minutes is not a
- * heavy job any more, so its turn gives the slot back ({@link idleWatcher}). The
- * job itself is never stopped or signalled: it keeps running, outside the line.
- * "Next to no" rather than none, because an idle server's timers still tick.
+ * the hard cap, while builders waited behind it. A job whose whole process tree
+ * has used next to no CPU (under {@link IDLE_CPU_SHARE} of one core) for
+ * {@link IDLE_MINUTES} minutes is not a heavy job any more, so its turn gives the
+ * slot back ({@link idleWatcher}). The job itself is never stopped or signalled:
+ * it keeps running, outside the line, and if it gets busy again the turn says so
+ * once (it does not queue again: its own tree already counts as holding a slot,
+ * `DORKOS_HEAVY_SLOT_HELD`, so it never waits). "Next to no" rather than none,
+ * because an idle server's timers still tick. Jobs whose work runs outside their
+ * own tree are left out ({@link IDLE_EXEMPT_JOBS}).
  *
  * @module scripts/load-gate/process-tree
  */
@@ -25,6 +29,14 @@ export const IDLE_MINUTES = 10;
 export const IDLE_CPU_SHARE = 0.01;
 /** How often the tree's CPU time is read: once a minute, or a tenth of a shorter idle window. */
 export const IDLE_SAMPLE_MS = 60_000;
+/**
+ * Programs whose work runs in another process tree: `docker build` hands the build to the
+ * Docker daemon, so the client this turn started sits idle while the machine works hard.
+ */
+export const IDLE_EXEMPT_JOBS: ReadonlySet<string> = new Set(['docker', 'docker-compose']);
+
+/** How a tree did over its latest reading: idle for a whole window, a burst of work, or neither. */
+export type IdleState = 'idle' | 'working' | 'quiet';
 const MAX_ANCESTORS = 64;
 const PS_TIMEOUT_MS = 5_000;
 const MS_PER_SECOND = 1_000;
@@ -170,8 +182,10 @@ export function readAncestors(parent: number): Set<number> | null {
 }
 
 /**
- * Tells, reading by reading, when a process tree has gone idle: it did less than
- * an allowance of CPU work over a whole window. Work is what each pid used since
+ * Tells, reading by reading, when a process tree has gone idle (it did less than
+ * an allowance of CPU work over a whole window) or did a burst of work (more than
+ * the allowance within one). Each verdict starts a new window, so slow ticking
+ * never adds up to a burst across windows. Work is what each pid used since
  * the last reading; a pid seen for the first time (or whose time went down: a
  * new process under a reused pid) counts with everything it has used. A reading
  * that could not be had starts the window again, so an unknown never evicts.
@@ -197,12 +211,13 @@ export class IdleWatch {
    *
    * @param at - When it was taken, in ms.
    * @param tree - Seconds used by each pid in the tree, or `null` when unreadable.
-   * @returns Whether the tree has now been idle for the whole window.
+   * @returns `idle` once a whole window passed under the allowance, `working` when this reading
+   *   took the window past it, `quiet` otherwise (the first reading and unreadable ones too).
    */
-  observe(at: number, tree: ReadonlyMap<number, number> | null): boolean {
+  observe(at: number, tree: ReadonlyMap<number, number> | null): IdleState {
     if (tree === null) {
       this.quietSince = undefined;
-      return false;
+      return 'quiet';
     }
     let work = 0;
     for (const [pid, cpu] of tree) {
@@ -211,20 +226,21 @@ export class IdleWatch {
     }
     const first = this.quietSince === undefined;
     this.last = new Map(tree);
-    if (first || this.quietWork + work > this.allowanceSeconds) {
+    const burst = !first && this.quietWork + work > this.allowanceSeconds;
+    this.quietWork += work;
+    const idle = !first && !burst && at - this.quietSince! >= this.idleMs;
+    if (first || burst || idle) {
       this.quietSince = at;
       this.quietWork = 0;
-      return false;
     }
-    this.quietWork += work;
-    return at - this.quietSince! >= this.idleMs;
+    return burst ? 'working' : idle ? 'idle' : 'quiet';
   }
 }
 
 /**
- * A check to call on every beat of a held turn: `true` once the job's tree has
- * been idle for `idleMs`. It reads the table at most once a sample period, and
- * never while the job has no pid yet.
+ * A check to call on every beat of a turn: how the job's tree did, judged over
+ * windows of `idleMs` ({@link IdleWatch}). It reads the table at most once a
+ * sample period, and never while the job has no pid yet (`quiet` in between).
  *
  * @param rootPid - The job's own pid, once it has one.
  * @param idleMs - How long the tree must stay idle.
@@ -237,13 +253,13 @@ export function idleWatcher(
     const table = readTable('pid=,ppid=,time=');
     return table === null ? null : treeCpu(root, table);
   }
-): (now: number) => boolean {
+): (now: number) => IdleState {
   const watch = new IdleWatch(idleMs);
   const every = Math.min(IDLE_SAMPLE_MS, idleMs / 10);
   let nextSample = Number.NEGATIVE_INFINITY;
   return (now) => {
     const root = rootPid();
-    if (root === undefined || now < nextSample) return false;
+    if (root === undefined || now < nextSample) return 'quiet';
     nextSample = now + every;
     return watch.observe(now, readTree(root));
   };

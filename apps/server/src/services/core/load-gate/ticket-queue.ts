@@ -408,10 +408,13 @@ export class TicketQueue {
     const more = ask && limits.roomForMore?.(running.map((marker) => marker.acquiredAt)) === true;
     const slots = more ? running.length + 1 : limits.slots;
     if (index >= slots - running.length) return 'wait';
-    const taken = new Set(running.map((marker) => marker.name));
+    // Every name in the folder, an unreadable marker's too. Only the first free one is tried: a
+    // job that loses it to another process waits a poll, so one count never starts two jobs.
+    const taken = new Set(this.rawNames());
     for (let slot = 0; slot < slots; slot += 1) {
       const name = `slot-${slot}.json`;
-      if (taken.has(name) || !this.claim(name, this.markerFor(ticket))) continue;
+      if (taken.has(name)) continue;
+      if (!this.claim(name, this.markerFor(ticket))) return 'wait';
       this.hold(ticket, name);
       return 'slot';
     }

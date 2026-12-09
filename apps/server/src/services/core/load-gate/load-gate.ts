@@ -420,12 +420,23 @@ export function createLoadGate(options: LoadGateOptions): LoadGate {
 
   const sharedLine = (ticket: Ticket): Line => ({
     attempt: (settings, load, waitedMs) => {
+      let besides = -1;
       const result = acquireOnce(ticket, {
         slots: settings.slots,
         load,
         maxLoad: settings.maxLoad,
-        roomForMore: (since) => roomForAnother(() => loadSource.memory(), since, now()),
+        roomForMore: (since) => {
+          const room = roomForAnother(() => loadSource.memory(), since, now());
+          besides = room ? since.length : -1;
+          return room;
+        },
       });
+      // One line per job memory let in, so how often it happens can be counted.
+      if (result === 'slot' && besides >= 0) {
+        log(
+          `[LoadGate] ${jobPhrase(ticket.job)} started beside ${besides} running: memory had room`
+        );
+      }
       if (result === 'slot') return heldSlot(ticket, 'ran', waitedMs, settings);
       if (result !== 'let-through') return null;
       // Not "by a person": any program running as this user can write the mark. The route a
