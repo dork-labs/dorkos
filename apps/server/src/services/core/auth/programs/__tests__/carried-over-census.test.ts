@@ -34,7 +34,10 @@
  * PR2 changed no other capability's declaration, so the set without the
  * `program.*` rows, which are never in it, was PR1's. Later steps join it only
  * by a reviewed edit there: the computer record's two reads
- * (`space-computers.*`, W5) answer a key with the narrowed view. What a listed door
+ * (`space-computers.*`, W5) answer a key with the narrowed view, and the page
+ * doors (`page.*`, PS5) take a program as a caller that is not the person, as
+ * spec `publish-and-share` §9 has it; the DorkOS Publish key's doors
+ * (`publishing.*`) stay out, refused by their handler. What a listed door
  * answers is out of scope: the hand-route reads PR2 takes away
  * (`clearsTheAgentBar`) have their rows in
  * `routes/__tests__/program-guarded-reads.test.ts`, and the read answers in
@@ -73,6 +76,7 @@ import { conformancePersonDoorDeps } from '../../../capabilities/__tests__/capab
 import { conformanceSampleInputs } from '../../../capabilities/__tests__/capability-conformance-samples.js';
 import { telemetryDestinationDomain } from '../../../../telemetry/sink/destination-capabilities.js';
 import { programDomain } from '../program-capabilities.js';
+import { publishingDomain } from '../../../../publishing/index.js';
 
 /** The domains that hold every person-barred capability, with stand-in deps. */
 const BARRED_DOMAINS = [
@@ -81,6 +85,7 @@ const BARRED_DOMAINS = [
   directoryDomain,
   spaceComputersDomain,
   telemetryDestinationDomain,
+  publishingDomain,
 ];
 
 const SNAPSHOT = new URL('./carried-over-reach.snapshot.json', import.meta.url);

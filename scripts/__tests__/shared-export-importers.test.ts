@@ -54,6 +54,8 @@ const SERVER_ONLY_KEYS: Record<string, string> = {
     "A contract, so it stays in shared for good: a linked computer's re-key with its hub after the hub signed everyone out, and the bytes the computer signs with the key the hub pinned. The hub and the computer both live in the server today; the contract is what lets them run on two machines.",
   'space-computers':
     "The computer record's public shapes (spec space-computer-contract §8, DOR-5168): the views `/api/space-computers` answers with, which the app's sidebar grouped by computer reads (item 13), and the closed list of what a link code makes a computer. Only the server reads them until item 13 lands.",
+  'publishing-schemas':
+    "The page and DorkOS Publish key shapes `/api/pages`, `/api/page-previews` and `/api/publishing-key` answer with (spec publish-and-share §8.1, PS5). The app's pages screens and its Settings key field (PS10) read them; only the server does until PS10 lands, and this line goes then.",
   'room-session-copy':
     "A shared home between the space side and the computer side of the computer wall (T10a, DOR-5221): the room's place rule (rooms/repo) and a room turn's launch (session/turn-port) ask the same question of a chat's folder. Both sides live in the server today.",
   'session-activity':
