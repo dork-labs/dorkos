@@ -49,6 +49,9 @@ export const marketplaceKeys = {
   // a decision binds (DOR-2306). Under `installed`, so whatever refreshes the
   // installed list refreshes this too.
   heldBack: () => [...marketplaceKeys.all, 'installed', 'held-back'] as const,
+  // Under `installed`, so whatever refreshes the installed list refreshes the
+  // notices too: an update installed drops its card (DOR-3069).
+  updateNotices: () => [...marketplaceKeys.all, 'installed', 'update-notices'] as const,
 
   // Every dev link and its state (DOR-2696). Under `installed`, so whatever
   // refreshes the installed list (install, uninstall, link, unlink, a reload)
