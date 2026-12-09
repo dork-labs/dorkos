@@ -15,7 +15,11 @@ import {
 import { setComputerReads } from '../../services/core/computer-reads/computer-reads.js';
 import { setTurnPreparer } from '../../services/session/turn-port/preparers.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
-import { readTurnAccountFacts } from '../turn-account-facts.js';
+import {
+  accountRoomSignals,
+  agentChatMoveTarget,
+  readTurnAccountFacts,
+} from '../turn-account-facts.js';
 import { predictLaunchBillsPerToken } from '../../services/runtimes/claude-code/messaging/per-token-billing.js';
 import { resolveTurnRuntimeType } from '../../services/runtimes/shared/resolve-agent-runtime-type.js';
 import { runRoomFilesStep } from '../../services/rooms/turn-door/room-files.js';
@@ -102,6 +106,7 @@ import {
   startLimitPlanning,
   installContinueService,
   installResumeService,
+  installAgentLimitMoves,
 } from '../../services/session/index.js';
 import {
   probeForReset,
@@ -461,7 +466,15 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
       // own. An account it cannot probe is still confirmed from store readings.
       probe: probeForReset,
     });
+    // An agent's chat whose account ran out moves to another by itself, now
+    // and whenever an account may have room again. After the continue
+    // service, whose automatic handoff fires the move.
+    const stopAgentMoves = installAgentLimitMoves({
+      pickTarget: agentChatMoveTarget,
+      triggers: accountRoomSignals(),
+    });
     refs.stopSessionContinuation = () => {
+      stopAgentMoves();
       uninstallResume();
       stopPlanning();
       uninstallContinue();
