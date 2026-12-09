@@ -61,7 +61,11 @@ import { stampHistory } from './chat-message-stamps.js';
 import { setChatReportBack } from './chat-message-current.js';
 import { reportStartedAtFromStore, reportTargetFromStore } from './report-back/report-target.js';
 import { randomUUID } from 'node:crypto';
-import { ChatReportBack, type RoomSeatReport } from './chat-report-back.js';
+import {
+  ChatReportBack,
+  type ChatReportBackDeps,
+  type RoomSeatReport,
+} from './chat-report-back.js';
 import type { ChatReadDeps } from './chat-read.js';
 import { notifyUndeliveredReport } from './report-undelivered.js';
 import { resolveAgentIdForPath } from '../../mesh/agent-path-lookup.js';
@@ -242,6 +246,8 @@ export interface WireChatMessagingDeps {
   roomSessionPlace: () => RoomSessionPlacePort | undefined;
   /** The turn port a message starts its turn through (T6b). */
   turns?: ChatTurnPort;
+  /** Wakes a spin-off whose "still working" work ended with no turn after it. */
+  wakeHeld?: ChatReportBackDeps['wakeHeld'];
 }
 
 /**
@@ -293,7 +299,7 @@ export function wireChatMessaging(deps: WireChatMessagingDeps): {
     emitActivity: emitChatActivity,
     operatorName: readOperatorDisplayName,
   });
-  wireChatReportBack(service, deps.store);
+  wireChatReportBack(service, deps.store, deps.wakeHeld);
   setQueuedChatCeilingResolver((messageId) => service.ceilingForQueuedMessage(messageId));
   setQueuedChatHoldResolver((messageId) => rowsCarryHold(deps.store.listByQueueMessage(messageId)));
   setQueuedChatJoiner((fromRowId, toRowId) => {
@@ -428,11 +434,13 @@ export async function deliverToRoomSeat(
  *
  * @param service - The chat-message service the reports are sent through.
  * @param store - The chat-message store.
+ * @param wakeHeld - Wakes a chat whose "still working" work ended with no turn after it.
  * @returns A function that stops listening.
  */
 export function wireChatReportBack(
   service: ChatMessageService,
-  store: ChatMessageStore
+  store: ChatMessageStore,
+  wakeHeld?: ChatReportBackDeps['wakeHeld']
 ): () => void {
   const reportBack = new ChatReportBack({
     outbox: store.handoffOutbox,
@@ -451,6 +459,7 @@ export function wireChatReportBack(
     statusOf: (sessionId) => peekProjector(sessionId)?.getStatus() ?? null,
     history: chatHistoryOf,
     toRoomSeat: (parentSessionId, report) => deliverToRoomSeat(parentSessionId, report),
+    ...(wakeHeld ? { wakeHeld } : {}),
     onUndelivered: (report) =>
       notifyUndeliveredReport(report, {
         titleOf: chatTitleOf,

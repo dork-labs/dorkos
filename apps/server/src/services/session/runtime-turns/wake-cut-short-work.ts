@@ -15,11 +15,12 @@
  *
  * ## Only after a restart
  *
- * A process DorkOS takes back while the server runs (the four-hour ceiling, an
- * eviction, a crash) is NOT woken: a shell that never ends would be reaped and
- * woken every four hours for ever, and a crash wake could spend the chat's one
- * automatic relaunch. Those simply clear the record, and the CLI's own notice
- * reaches the agent on its next turn.
+ * This wake is only for work a restart stopped. Work DorkOS takes back while
+ * the server runs (the four-hour ceiling, a slot reclaim) wakes its chat once
+ * through the ending's own report (`runs/effects/background-wake.ts`),
+ * never twice in a row for a shell that never ends. A crash is not woken: a
+ * crash wake could spend the chat's one automatic relaunch. It clears the
+ * record, and the CLI's own notice reaches the agent on its next turn.
  *
  * ## Through the run record
  *

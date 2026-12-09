@@ -1257,8 +1257,9 @@ export class PersistentDispatch {
         // A resume point the CLI could not find would kill every relaunch (DOR-4590).
         dropMissingResumeAnchor(session, crash.error, key);
         bundle.recovery.handleCrash(stopRequested ? { ...crash, stopRequested } : crash);
-        // Only a restart wakes a chat. The CLI's own "stopped" notice reaches
-        // the agent on its next turn.
+        // A crash is not DorkOS ending the work, and its recovery may relaunch
+        // the process: the record is cleared, and the CLI's own "stopped"
+        // notice reaches the agent on its next turn.
         this.clearBackgroundWork(key, bundle);
       },
       onStateChange: (change) => {
@@ -1280,8 +1281,10 @@ export class PersistentDispatch {
         // Work still held when DorkOS ends the process dies with it. Only a
         // shutdown keeps the record, for the next boot to wake the chat; every
         // other ending (the ceiling, an eviction, a replace, a slot reclaim)
-        // clears it, and the chat is told why (`onWorkEnded`, DOR-3844).
-        // Waking for those could loop on a shell that never ends, every four hours.
+        // clears it, and the chat is told why (`onWorkEnded`, DOR-3844). The
+        // ceiling and a reclaim wake the chat once through that same report
+        // (`runs/effects/background-wake.ts`), which never wakes twice in
+        // a row for a shell that never ends.
         if (change.to === 'reaped' || (change.to === 'cold' && !shuttingDown)) {
           this.clearBackgroundWork(key, bundle);
         }

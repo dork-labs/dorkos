@@ -43,6 +43,12 @@ import {
 } from '../../services/conversations/chat-messages/chat-message-wiring.js';
 import { backgroundEndingWriter } from '../../services/conversations/chat-messages/stops/background-stop-record.js';
 import { backgroundEndingReport } from '../../services/session/turn-cutoff/background-ended.js';
+import {
+  backgroundEndedWake,
+  heldWorkGoneWake,
+  type BackgroundWakeDeps,
+} from '../../services/runs/effects/background-wake.js';
+import { ceilingForContinuation } from '../../services/core/turn-power/continuation-hold.js';
 import { connectBackgroundEndingReporter } from '../../services/runtimes/shared/background/background-endings.js';
 import { setSpinOffTurnPort } from '../../services/conversations/chat-messages/startup/spin-off-startup.js';
 import { getRunRecord, handOverTurn, turnPort, wakeChat } from '../../services/runs/index.js';
@@ -236,6 +242,14 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
   // launches under. Wired before any runtime turn can run, so a row adopted
   // after a restart already finds its ceiling.
   const chatMessageStore = new ChatMessageStore(db);
+  // A chat whose background work ended with no turn after it is woken once, through the run
+  // record; never twice in a row for work a wake's own turn set going.
+  const backgroundWakes: BackgroundWakeDeps = {
+    wake: wakeChat,
+    canonicalId: canonicalChatId,
+    latestRun: (sessionId) => getRunRecord()?.store.listForChat(sessionId).at(-1),
+    ceilingOf: ceilingForContinuation,
+  };
   const chatMessaging = wireChatMessaging({
     db,
     store: chatMessageStore,
@@ -243,10 +257,12 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
     roomSessionPlace: () => refs.roomSessionPlacePort,
     // A chat message starts its turn through the turn port (T6b).
     turns: { handOver: handOverTurn, port: turnPort },
+    wakeHeld: heldWorkGoneWake(backgroundWakes),
   });
   // The computer side's view of those rows: a rekey carries them, a history reads stops.
   wireChatRowsPort(chatMessageStore);
-  // When DorkOS itself ends a chat's background work, the chat keeps a line saying why (DOR-3844).
+  // When DorkOS itself ends a chat's background work, the chat keeps a line saying why (DOR-3844),
+  // and the ceiling or a slot reclaim wakes it once so its agent hears.
   // A line saved before its close whose outcome a stop cut off says some may still run.
   chatMessageStore.settlePendingBackgroundStops();
   connectBackgroundEndingReporter(
@@ -255,7 +271,8 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
         store: chatMessageStore,
         canonicalId: canonicalChatId,
         announce: emitChatActivity,
-      })
+      }),
+      backgroundEndedWake(backgroundWakes)
     )
   );
   // A spin-off's first turn starts through the turn port (T6).

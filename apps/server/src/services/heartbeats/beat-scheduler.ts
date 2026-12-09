@@ -28,6 +28,8 @@ export const BEAT_INTERVALS = {
   failing: 2 * HOUR,
   /** Something it owns is in flight. */
   inFlight: 10 * MINUTE,
+  /** It has open work: at most this long, so a stall is seen within the hour. */
+  openWork: 30 * MINUTE,
   /** No beat found any change for a day. */
   idle: 2 * HOUR,
   /** Inside its working hours. */
@@ -50,6 +52,8 @@ export interface CadenceFacts {
   pace: { everyMinutes: number; untilIso: string } | null;
   /** An open to-do due today, or a turn of its own still running. */
   inFlight: boolean;
+  /** Any open to-do, due or not: work a stall check must not wait hours to see. */
+  openWork: boolean;
   /** When a beat last found a change (ISO 8601), or null. */
   lastChangeAt: string | null;
   /** Whether now is inside its chain person's working hours. */
@@ -68,6 +72,9 @@ export function beatInterval(facts: CadenceFacts, now: number): number {
     return facts.pace.everyMinutes * MINUTE;
   }
   if (facts.inFlight) return BEAT_INTERVALS.inFlight;
+  // Open work outranks the off-hours and quiet-day backoffs: a stalled lane or promise is
+  // seen at the next beat, and a beat that finds nothing new runs no model (§3.2).
+  if (facts.openWork) return BEAT_INTERVALS.openWork;
   // `lastChangeAt` is stamped at the first beat too, so a quiet day is measured
   // from when the agent started beating, not from never.
   const lastChange = facts.lastChangeAt ? Date.parse(facts.lastChangeAt) : NaN;

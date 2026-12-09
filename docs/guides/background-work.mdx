@@ -35,6 +35,8 @@ DorkOS keeps the agent open while any of that is still going. When the work fini
 
 DorkOS keeps an agent open this way for up to four hours, counting only time the computer is awake. With nothing running, DorkOS closes an idle agent after five minutes and opens it again on your next message.
 
+If DorkOS stops the work itself, after those four hours or to free room for another chat, the chat gets one short note as its next turn, so the agent can start the work again or tell you. Work the agent started in that turn doesn't wake the chat a second time when it stops.
+
 ### When DorkOS restarts
 
 The agent closes, and its background work stops with it. When DorkOS is back, the chat gets one short note as its next turn. The note tells the agent the work stopped, so it can start it again or tell you.
@@ -67,7 +69,7 @@ The command keeps running. When it finishes, the chat picks up again on its own:
 - After three pickups in a row with no message from you, the chat waits for you.
 - In a room, a finished command shows in the chat, and the room carries on at its next turn.
 
-You can stop a command from the task bar above the chat box. DorkOS stops one that is still running four hours after its reply, without waking the chat.
+You can stop a command from the task bar above the chat box. DorkOS stops one that is still running four hours after its reply, and the chat gets one short note as its next turn. Work started in that turn doesn't wake the chat again when it stops.
 
 ### When DorkOS restarts
 

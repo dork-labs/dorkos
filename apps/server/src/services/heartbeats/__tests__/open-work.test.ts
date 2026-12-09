@@ -1,5 +1,5 @@
 /**
- * Open work gone quiet (DOR-3674): a lane idle for 2h, or an open promise with no chat running
+ * Open work gone quiet (DOR-3674): a lane idle for 30 min, or an open promise with no chat running
  * for 30 min, is a named work change; fresh activity is not; one stall wakes at most twice.
  */
 import { describe, expect, it } from 'vitest';
@@ -54,8 +54,10 @@ const LANE: OpenLane = {
 const PROMISE = { id: 'c1', what: 'Send the release notes' } as TodoPromise;
 
 describe('a lane gone quiet', () => {
-  it('is work, named by its chat and since when, after 2h idle', async () => {
-    const quietSince = NOW - LANE_STALL_MS - 5 * 60 * 1000;
+  it('is work, named by its chat and since when, after 30 min idle', async () => {
+    // Purpose: fails if a quiet lane waits two hours again before its agent hears.
+    expect(LANE_STALL_MS).toBe(30 * 60 * 1000);
+    const quietSince = NOW - 31 * 60 * 1000;
     const changes = await openWorkChanges(
       ctx(),
       [],
@@ -77,7 +79,7 @@ describe('a lane gone quiet', () => {
     const fresh = await openWorkChanges(
       ctx(),
       [],
-      reader({ lanes: [LANE], lastActive: { [LANE.sessionId]: NOW - HOUR } })
+      reader({ lanes: [LANE], lastActive: { [LANE.sessionId]: NOW - 10 * 60 * 1000 } })
     );
     const running = await openWorkChanges(
       ctx(),
@@ -93,11 +95,11 @@ describe('a lane gone quiet', () => {
   });
 
   it('counts from its start, or from when this process began watching, never earlier', async () => {
-    const young = { ...LANE, startedAt: iso(NOW - HOUR) };
+    const young = { ...LANE, startedAt: iso(NOW - 10 * 60 * 1000) };
     const afterRestart = await openWorkChanges(
       ctx(),
       [],
-      reader({ lanes: [LANE], watchingSince: NOW - 30 * 60 * 1000 })
+      reader({ lanes: [LANE], watchingSince: NOW - 10 * 60 * 1000 })
     );
     expect(await openWorkChanges(ctx(), [], reader({ lanes: [young] }))).toEqual([]);
     expect(afterRestart).toEqual([]);
@@ -108,8 +110,8 @@ describe('a lane gone quiet', () => {
     const lane = reader({ lanes: [LANE], lastActive: { [LANE.sessionId]: quietSince } });
     const keyAt = async (at: number) => (await openWorkChanges(ctx(at), [], lane))[0]!.key;
 
-    const first = await keyAt(quietSince + 2 * HOUR + 1);
-    const second = await keyAt(quietSince + 4 * HOUR + 1);
+    const first = await keyAt(quietSince + LANE_STALL_MS + 1);
+    const second = await keyAt(quietSince + 2 * LANE_STALL_MS + 1);
     const later = await keyAt(quietSince + 30 * HOUR);
     expect(first).not.toBe(second);
     expect(later).toBe(second);

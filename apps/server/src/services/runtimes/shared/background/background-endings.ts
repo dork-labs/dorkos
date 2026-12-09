@@ -7,8 +7,9 @@
  * background tracker and transport.
  *
  * Startup connects what an ending owes (`session/turn-cutoff/background-ended.ts`):
- * the one-time note to the chat's next turn, and the saved line the chat
- * shows. Runtimes depend on this hook only, never on the session side.
+ * the one-time note to the chat's next turn, the saved line the chat shows,
+ * and for the ceiling or a reclaim one wake so that turn comes. Runtimes
+ * depend on this hook only, never on the session side.
  *
  * Each ending is reported twice under one key (chat, reason, `at`): first
  * `pending`, BEFORE the work is closed, so the fact is saved even if the
