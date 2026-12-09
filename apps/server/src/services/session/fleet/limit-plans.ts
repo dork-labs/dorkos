@@ -95,12 +95,8 @@ export function readStoredLimit(sessionId: string): StoredSessionLimit | undefin
   return store.get(limitRowId(sessionId)) ?? store.get(sessionId);
 }
 
-/**
- * The session's recorded launch origin, or `null` when unknown or unreadable.
- *
- * @param sessionId - The session.
- */
-export function launchOriginOf(sessionId: string): string | null {
+/** The session's recorded launch origin, or `null` when unknown or unreadable. */
+function launchOriginOf(sessionId: string): string | null {
   try {
     return runtimeRegistry.getSessionLaunchOrigin(sessionId);
   } catch {

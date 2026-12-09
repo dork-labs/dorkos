@@ -496,12 +496,6 @@
                 "enum": [
                   false
                 ]
-              },
-              "kept": {
-                "type": "boolean",
-                "enum": [
-                  true
-                ]
               }
             },
             "required": [

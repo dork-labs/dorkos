@@ -525,10 +525,9 @@ export async function cancelAutoContinue(sessionId: string): Promise<LimitPlan> 
   clearClaimedHandoff(stored.sessionId);
   // A plan that is no longer `auto` (the 10-minute fallback already asked
   // again, or the move was reported) means the cancel has nothing left to do:
-  // it succeeded, and the current plan is the answer. `kept`: the person keeps
-  // it here, so nothing moves it by itself for this limit, across a restart too.
+  // it succeeded, and the current plan is the answer.
   return writeAfterDeciding(stored, (latest) =>
-    latest.limit.plan.mode === 'auto' ? { mode: 'ask', kept: true } : null
+    latest.limit.plan.mode === 'auto' ? { mode: 'ask' } : null
   );
 }
 
