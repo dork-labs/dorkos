@@ -33,9 +33,10 @@
  * shipped defaults. Read again on every check, as the server does. Tests and a
  * person can override one run: `DORKOS_LOAD_GATE_SLOTS`, `DORKOS_LOAD_GATE_MAX_LOAD`,
  * `DORKOS_LOAD_GATE_HARD_CAP_MINUTES`, `DORKOS_LOAD_GATE_POLL_MS`,
- * `DORKOS_LOAD_GATE_LOAD` (a fixed five-minute load) and `DORKOS_LOAD_GATE_DIR`
- * (the folder). `DORKOS_LOAD_GATE_LINE=0`, checked by the shell wrapper, skips
- * the line and keeps the repo's own lock.
+ * `DORKOS_LOAD_GATE_LOAD` (a fixed five-minute load), `DORKOS_LOAD_GATE_MEMORY`
+ * (a fixed `<free %> <swap MB>`), `DORKOS_LOAD_GATE_IDLE_MINUTES` and
+ * `DORKOS_LOAD_GATE_DIR` (the folder). `DORKOS_LOAD_GATE_LINE=0`, checked by the
+ * shell wrapper, skips the line and keeps the repo's own lock.
  *
  * ## The rules, the gate's own
  *
@@ -56,6 +57,10 @@
  * - A held slot is refreshed until a lease past the hard cap, then left to its
  *   lease, as the server's own slots are (`beatUntil` in `load-gate.ts`), so a
  *   job that never ends cannot hold the machine forever.
+ * - ONE MORE WHILE MEMORY ALLOWS: once every slot is taken, the first in line
+ *   may still start by the server's own rule (`memory-room.ts`).
+ * - AN IDLE JOB GIVES ITS SLOT BACK: one whose process tree has used next to no
+ *   CPU for 10 minutes (`process-tree.ts`). It is never stopped or signalled.
  *
  * ## Signals
  *
@@ -77,11 +82,12 @@
  *
  * @module scripts/load-gate/turn
  */
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { IDLE_MINUTES, idleWatcher, readAncestors } from './process-tree.ts';
 
 const TAG = '[load-gate]';
 const MS_PER_MINUTE = 60_000;
@@ -91,11 +97,10 @@ const LEASE_MS = 30_000;
 const NOTICE_EVERY_MS = 60_000;
 // A holder is told after this long, then again every HOLD_ALERT_EVERY (Nov 30:
 // a hung test held the one slot 69 min while 20 jobs waited). Alert only: a
-// long real build and a hung test look alike from here, so nothing is stopped.
+// long real build and a busy hung test look alike from here, so nothing is
+// stopped. An idle job gives its slot back instead (`process-tree.ts`).
 const HOLD_ALERT_MINUTES = 45;
 const HOLD_ALERT_EVERY_MINUTES = 15;
-const MAX_ANCESTORS = 64;
-const PS_TIMEOUT_MS = 5_000;
 const STOP_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
 
 /** What this process is doing, which decides what a signal means. */
@@ -169,7 +174,7 @@ interface Queue {
   runningSince(): number[];
   tryAcquire(
     ticket: QueueTicket,
-    limits: { slots: number; load: number; maxLoad: number }
+    limits: { slots: number; load: number; maxLoad: number; roomForMore?: RoomRule }
   ): 'slot' | 'let-through' | 'wait' | 'lost';
   forceAcquire(ticket: QueueTicket): void;
   release(ticket: QueueTicket): void;
@@ -183,6 +188,13 @@ interface QueueModule {
 interface LabelModule {
   jobLabel: (word: string) => string;
 }
+/** Free memory in percent and swap in use in MB, as `memory-room.ts` reads them. */
+type Memory = { freePercent: number; swapUsedMb: number | null };
+type RoomRule = (runningSince: readonly number[]) => boolean;
+interface MemoryModule {
+  readSystemMemory: () => Memory | null;
+  roomForAnother: (read: () => Memory | null, since: readonly number[], now: number) => boolean;
+}
 interface SchemaModule {
   LoadGateSettingsSchema: {
     safeParse(value: unknown): { success: true; data: ParsedLoadGate } | { success: false };
@@ -193,6 +205,7 @@ interface SchemaModule {
 // Computed, so the scripts typecheck does not follow them into the server's tree.
 const QUEUE_MODULE = '../../apps/server/src/services/core/load-gate/ticket-queue.js';
 const LABEL_MODULE = '../../apps/server/src/services/core/load-gate/job-label.js';
+const MEMORY_MODULE = '../../apps/server/src/services/core/load-gate/memory-room.js';
 // Through the entry, not `config-schema/runtime-settings.js`: entering at the
 // leaf trips a circular import (`RuntimesConfigSchema` before initialization).
 const SCHEMA_MODULE = '../../packages/shared/src/config-schema.js';
@@ -263,55 +276,13 @@ export function programWord(command: readonly string[]): string {
 }
 
 /**
- * Each pid's parent, from `ps -A -o pid=,ppid=` output.
+ * A fixed memory reading from `<free %> <swap MB>`, for a test; `undefined` otherwise.
  *
- * @param psOutput - What `ps` printed: one `pid ppid` pair per line.
+ * @param value - `DORKOS_LOAD_GATE_MEMORY`.
  */
-export function parentMap(psOutput: string): Map<number, number> {
-  const parents = new Map<number, number>();
-  for (const line of psOutput.split('\n')) {
-    const match = /^\s*(\d+)\s+(\d+)\s*$/.exec(line);
-    if (match) parents.set(Number(match[1]), Number(match[2]));
-  }
-  return parents;
-}
-
-/**
- * Every ancestor of a process, nearest first, or `null` when the chain cannot be
- * followed to the top (a pid `ps` did not list, or more than {@link MAX_ANCESTORS}).
- *
- * @param parent - The process's own parent, where the walk starts.
- * @param parents - Each pid's parent.
- */
-export function ancestorsFrom(
-  parent: number,
-  parents: ReadonlyMap<number, number>
-): Set<number> | null {
-  const found = new Set<number>();
-  let at = parent;
-  while (at > 1) {
-    if (found.has(at) || found.size >= MAX_ANCESTORS) return null;
-    found.add(at);
-    const next = parents.get(at);
-    if (next === undefined) return null;
-    at = next;
-  }
-  return found;
-}
-
-/** This process's ancestors from one `ps` call, which names pids and signals nothing; `null` when unreadable. */
-function readAncestors(): Set<number> | null {
-  try {
-    const out = execFileSync('ps', ['-A', '-o', 'pid=,ppid='], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-      timeout: PS_TIMEOUT_MS,
-      maxBuffer: 16 * 1024 * 1024,
-    });
-    return ancestorsFrom(process.ppid, parentMap(out));
-  } catch {
-    return null;
-  }
+export function fixedMemory(value: string | undefined): Memory | undefined {
+  const match = /^(\d+(?:\.\d+)?) (\d+(?:\.\d+)?)$/.exec(value ?? '');
+  return match ? { freePercent: Number(match[1]), swapUsedMb: Number(match[2]) } : undefined;
 }
 
 /** A short, fixed name for what went wrong: an error code or class, never a message. */
@@ -388,12 +359,13 @@ interface Turn {
 async function takeTurn(command: readonly string[]): Promise<Turn | null> {
   const env = process.env;
   try {
-    const [{ TicketQueue, DEFAULT_LEASE_MS }, { jobLabel }, { LoadGateSettingsSchema }] =
-      (await Promise.all([import(QUEUE_MODULE), import(LABEL_MODULE), import(SCHEMA_MODULE)])) as [
-        QueueModule,
-        LabelModule,
-        SchemaModule,
-      ];
+    const [{ TicketQueue, DEFAULT_LEASE_MS }, { jobLabel }, { LoadGateSettingsSchema }, room] =
+      (await Promise.all([
+        import(QUEUE_MODULE),
+        import(LABEL_MODULE),
+        import(SCHEMA_MODULE),
+        import(MEMORY_MODULE),
+      ])) as [QueueModule, LabelModule, SchemaModule, MemoryModule];
     const readSettings = (): TurnSettings => {
       let section: unknown;
       try {
@@ -412,6 +384,9 @@ async function takeTurn(command: readonly string[]): Promise<Turn | null> {
     };
     const fixedLoad = envNumber(env.DORKOS_LOAD_GATE_LOAD, true);
     const fiveMinuteLoad = (): number => fixedLoad ?? os.loadavg()[1] ?? 0;
+    const memory = fixedMemory(env.DORKOS_LOAD_GATE_MEMORY);
+    const roomForMore: RoomRule = (since) =>
+      room.roomForAnother(() => memory ?? room.readSystemMemory(), since, Date.now());
     const pollMs = envInt(env.DORKOS_LOAD_GATE_POLL_MS) ?? DEFAULT_POLL_MS;
 
     let settings = readSettings();
@@ -422,7 +397,7 @@ async function takeTurn(command: readonly string[]): Promise<Turn | null> {
     });
     const owners = queue.runningOwners();
     if (owners.length > 0) {
-      const ancestors = readAncestors();
+      const ancestors = readAncestors(process.ppid);
       if (ancestors === null) {
         say('could not tell whether this run is inside a running heavy job — not waiting in line.');
         return null;
@@ -449,7 +424,7 @@ async function takeTurn(command: readonly string[]): Promise<Turn | null> {
         return null;
       }
       const load = fiveMinuteLoad();
-      const limits = { slots: settings.slots, load, maxLoad: settings.maxLoad };
+      const limits = { slots: settings.slots, load, maxLoad: settings.maxLoad, roomForMore };
       queue.beat(ticket);
       let result = queue.tryAcquire(ticket, limits);
       if (result === 'lost') {
@@ -527,6 +502,8 @@ function runCommand(
       minutesSetting(env.DORKOS_LOAD_GATE_HOLD_ALERT_EVERY_MINUTES, HOLD_ALERT_EVERY_MINUTES) *
       MS_PER_MINUTE;
     let nextAlert = ranAt + alertAfterMs;
+    const idleMs = minutesSetting(env.DORKOS_LOAD_GATE_IDLE_MINUTES, IDLE_MINUTES) * MS_PER_MINUTE;
+    const wentIdle = idleWatcher(() => state.child?.pid, idleMs);
     const giveBack = (): void => {
       if (given) return;
       given = true;
@@ -539,6 +516,14 @@ function runCommand(
     };
     const timer = setInterval(() => {
       try {
+        if (turn && wentIdle(Date.now())) {
+          giveBack();
+          say(
+            `this ${turn.job} job used next to no CPU for ${Math.round(idleMs / MS_PER_MINUTE)} min, ` +
+              'so it gave its heavy-job slot to the next in line. It keeps running; nothing was stopped.'
+          );
+          return;
+        }
         // The holder's own output is the one place it will be seen: alert only.
         if (turn && Date.now() >= nextAlert) {
           nextAlert = Date.now() + alertEveryMs;

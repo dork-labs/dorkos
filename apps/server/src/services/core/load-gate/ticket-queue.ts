@@ -34,10 +34,10 @@
  *
  * Tickets moved to the front first, the most recent move first (a front mark's
  * file time); then urgent ones; then the rest; by number within each. Only the
- * first `slots - running` tickets may start, so a later ticket never overtakes
- * an earlier one for a free slot. A let-through ticket skips both the load check and the slot count, because a
- * person asked for exactly that job to run now; while it runs it still counts as
- * running for everyone behind it.
+ * first `slots - running` tickets may start (one more while memory allows, {@link
+ * AcquireLimits.roomForMore}), so a later ticket never overtakes an earlier one
+ * for a free slot. A let-through ticket skips the load check and the slot count,
+ * as a person asked for that job to run now; it still counts as running.
  *
  * ## Owners that went away, and owners that went quiet
  *
@@ -150,6 +150,8 @@ export interface AcquireLimits {
   load: number;
   /** The load at or above which jobs wait. */
   maxLoad: number;
+  /** Once every slot is taken: whether one more may start, given when each running job started. */
+  roomForMore?: (runningSince: readonly number[]) => boolean;
 }
 
 /**
@@ -379,20 +381,14 @@ export class TicketQueue {
     return this.running().map((marker) => marker.pid);
   }
 
-  /**
-   * When each running job took its slot, in ms since the epoch, let-through ones
-   * included. The repo's heavy runs show the longest hold in their waiting notice
-   * and warn a holder that keeps its slot too long (`scripts/load-gate/turn.ts`):
-   * a hung test held the one slot for 69 minutes on 2026-11-30 while 20 jobs
-   * waited, and nobody in line could see how long it had been.
-   */
+  /** When each running job took its slot (ms since the epoch), for the longest hold `turn.ts` shows. */
   runningSince(): number[] {
     return this.running().map((marker) => marker.acquiredAt);
   }
 
   /**
-   * Start the job if its turn has come: within the first free slots, below the
-   * load limit, with a slot to take. A let-through ticket starts regardless.
+   * Start the job if its turn has come: within the first free slots (or one more
+   * that memory makes room for), below the load limit. A let-through one always.
    *
    * @param ticket - The caller's own ticket.
    * @param limits - The slot count and load to judge against.
@@ -407,9 +403,13 @@ export class TicketQueue {
     }
     if (limits.load >= limits.maxLoad) return 'wait';
     const running = this.running();
-    if (index >= limits.slots - running.length) return 'wait';
+    // Only the first in line can take the one more, so only it asks (a memory read).
+    const ask = index === 0 && running.length >= limits.slots;
+    const more = ask && limits.roomForMore?.(running.map((marker) => marker.acquiredAt)) === true;
+    const slots = more ? running.length + 1 : limits.slots;
+    if (index >= slots - running.length) return 'wait';
     const taken = new Set(running.map((marker) => marker.name));
-    for (let slot = 0; slot < limits.slots; slot += 1) {
+    for (let slot = 0; slot < slots; slot += 1) {
       const name = `slot-${slot}.json`;
       if (taken.has(name) || !this.claim(name, this.markerFor(ticket))) continue;
       this.hold(ticket, name);

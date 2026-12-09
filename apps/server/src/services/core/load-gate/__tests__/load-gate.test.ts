@@ -130,6 +130,27 @@ describe('waitForSlot', () => {
     expect(queue.runningCount()).toBe(0);
   });
 
+  it('starts a second job beside the first once it has settled and memory has room', async () => {
+    const { gate, time, loadSource, queue } = setup(4);
+    const first = track(gate.waitForSlot({ job: 'pnpm' }));
+    await settle();
+    expect(first.slot?.outcome).toBe('ran');
+    const second = track(gate.waitForSlot({ job: 'tsc' }));
+    await settle();
+    // Memory that cannot be read makes no room: the one slot holds.
+    await time.step(2 * MINUTE);
+    expect(second.slot).toBeUndefined();
+    loadSource.setMemory({ freePercent: 39, swapUsedMb: 0 });
+    await time.step(POLL);
+    expect(second.slot).toBeUndefined();
+    loadSource.setMemory({ freePercent: 60, swapUsedMb: 1_024 });
+    await time.step(POLL);
+    expect(second.slot?.outcome).toBe('ran');
+    expect(queue.runningCount()).toBe(2);
+    first.slot!.release();
+    second.slot!.release();
+  });
+
   it('runs the job anyway at the hard cap, and logs only its program', async () => {
     settings.maxWaitMinutes = 1;
     settings.hardCapMinutes = 3;

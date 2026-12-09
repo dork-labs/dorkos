@@ -448,6 +448,21 @@ tracked:
       nor was the PR's last build), among all queue builds in the window.
       Read by hand from the Actions runs API (ledger 261130-212813); not
       computed by the daily collector.
+  - id: tracked.gate-light-job-wait
+    unit: minutes
+    definition: >-
+      Median time an agent's git commit or git push waited in the machine's
+      load gate before it ran, over the window: the waits the gate's wait
+      notices and the chats' load-wait statuses show for those commands. Read
+      by hand from the chats and the server log (ledger 261209-134003); not
+      computed by the daily collector.
+  - id: tracked.gate-slot-idle-minutes
+    unit: minutes
+    definition: >-
+      The longest stretch one heavy-job slot was held by a job whose process
+      tree used next to no CPU, over the window: from the holder's own "used
+      next to no CPU" line and the waiters' "longest held" notices. Read by
+      hand (ledger 261209-134003); not computed by the daily collector.
 
 slo_metrics:
   - headroom
