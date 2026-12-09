@@ -25,10 +25,9 @@ covers:
   - 'feat(marketplace): security fixes and new versions reach the person in the Inbox, Activity and on Marketplace (DOR-3069, DOR-3829)'
   - 'fix(marketplace): an update link always opens the confirm, never applies by itself (DOR-3069)'
   - "fix(marketplace): the designer's three copy edits on the security-fix notices (DOR-3069)"
+  - 'fix(marketplace): the background update check waits for its Inbox card (DOR-3069)'
 ---
 
 ### Added
 
 - Marketplace authors can mark a release as a security fix in `dorkos.json`, and the update check says when an update includes one, even a release it skips past (DOR-3069).
-- DorkOS checks your installed packages for updates in the background, every few hours. A security fix sends you a notification; other new versions add one row to Activity (DOR-3069, DOR-3829).
-- A security fix on offer is a card in your Inbox, with Update… and Skip this version. Marketplace counts the packages with an update, and Settings → Notifications → Update notices chooses what you hear about (DOR-3069, DOR-3829).
