@@ -20,8 +20,8 @@ import {
 } from '../update-notices.js';
 import { readNotices, UPDATE_NOTICES_FILE } from '../notices-file.js';
 
-/** What the fake marketplace offers, by package name. */
-type Offers = Record<string, { latest: string; fixes?: SecurityRelease[] }>;
+/** What the fake marketplace offers, by package name; `unknown` when the check can't answer. */
+type Offers = Record<string, { latest: string; fixes?: SecurityRelease[]; unknown?: true }>;
 
 describe('update notices (DOR-3069, DOR-3829)', () => {
   let dorkHome: string;
@@ -45,14 +45,14 @@ describe('update notices (DOR-3069, DOR-3829)', () => {
           const name = record.package.name;
           const offer = offers[name];
           const installed = record.declaredVersion ?? '';
-          const update = offer !== undefined && offer.latest !== installed;
+          const update = offer !== undefined && !offer.unknown && offer.latest !== installed;
           return {
             packageName: name,
             installedVersion: installed,
-            latestVersion: offer?.latest ?? installed,
+            latestVersion: update ? offer.latest : installed,
             hasUpdate: update,
             marketplace: 'garden-market',
-            status: update ? 'update-available' : 'current',
+            status: offer?.unknown ? 'unknown' : update ? 'update-available' : 'current',
             installPath: record.package.installPath,
             type: 'plugin',
             scope: 'global',
@@ -108,6 +108,40 @@ describe('update notices (DOR-3069, DOR-3829)', () => {
     expect(view.security.map((s) => [s.packageName, s.securityFixes])).toEqual([
       ['flow', [{ version: '1.4.2', summary: 'Fixes a hook.' }]],
     ]);
+  });
+
+  it('keeps a security card standing when a later check cannot answer', async () => {
+    // Purpose: Security's Should on #5309. A failed check used to drop the
+    // installation from the record, so the card and badge vanished until the
+    // next good check. What the last good check said stands instead, untold again.
+    await install('flow', '1.4.1');
+    offers.flow = { latest: '1.4.2', fixes: [{ version: '1.4.2', summary: 'Fixes a hook.' }] };
+    await runUpdateNoticeCheck(deps);
+
+    offers.flow = { ...offers.flow, unknown: true };
+    await runUpdateNoticeCheck(deps);
+
+    const view = await readUpdateNotices(deps);
+    expect(view.security.map((s) => [s.packageName, s.latestVersion])).toEqual([['flow', '1.4.2']]);
+    expect(view.behindCount).toBe(1);
+    expect(raisedKinds()).toEqual(['marketplace.security_update', 'marketplace.updates_available']);
+  });
+
+  it('drops a kept entry once a check answers again', async () => {
+    // Purpose: a kept entry is only what the last good check said; the next
+    // good answer replaces it, so a fix that was withdrawn stops showing.
+    await install('flow', '1.4.1');
+    offers.flow = { latest: '1.4.2', fixes: [{ version: '1.4.2' }] };
+    await runUpdateNoticeCheck(deps);
+    offers.flow = { ...offers.flow, unknown: true };
+    await runUpdateNoticeCheck(deps);
+
+    offers.flow = { latest: '1.4.1' };
+    await runUpdateNoticeCheck(deps);
+
+    const view = await readUpdateNotices(deps);
+    expect(view.security).toEqual([]);
+    expect(view.behindCount).toBe(0);
   });
 
   it('batches updates that are not security fixes into one quiet row', async () => {

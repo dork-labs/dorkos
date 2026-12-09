@@ -145,13 +145,19 @@ export async function runUpdateNoticeCheck(
   // queue, so a person's skip never waits on it.
   const records = await scanUpdateView(deps, undefined);
   const { checks } = await deps.updateFlow.planInstallations({ installations: records });
-  const updates = checks.filter((c) => c.status === 'update-available').map(noticed);
+  const answered = checks.filter((c) => c.status === 'update-available').map(noticed);
+  const unanswered = new Set(
+    checks.filter((c) => c.status === 'unknown').map((c) => c.installPath)
+  );
   const installed = new Set(records.map((r) => r.package.installPath));
 
   return serialized(async () => {
     // The person may have turned notices off while the marketplaces answered.
     if (deps.mode() === 'off') return undefined;
     const previous = await readNotices(deps.dorkHome);
+    // A check that couldn't answer this time keeps what the last one said, so
+    // a failed check never hides a security fix until the next good one.
+    const updates = [...answered, ...previous.updates.filter((u) => unanswered.has(u.installPath))];
     // Forget what was said about an installation that is gone, so a fresh
     // install of the same package is told about afresh.
     const notified = pick(previous.notified, installed);
