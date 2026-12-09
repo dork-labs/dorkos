@@ -36,6 +36,12 @@ export const UPDATE_NOTICE_PERIOD_MS = 6 * 60 * 60 * 1000;
 export const FIRST_UPDATE_NOTICE_MS = 10 * 60 * 1000;
 
 /**
+ * Off for the 0.148.0 release: the check ships with its Inbox card, skip and
+ * Settings row (#5310), and is turned on in the release after it, on its own.
+ */
+export const UPDATE_NOTICES_RUN = false;
+
+/**
  * The deps every notices caller shares, from the marketplace's own.
  *
  * @param marketplace - The marketplace deps the server built.
@@ -60,7 +66,7 @@ export function updateNoticeDeps(marketplace: MarketplaceMcpDeps): UpdateNoticeD
 export function startUpdateNotices(
   marketplace: MarketplaceMcpDeps | undefined
 ): { stop(): void } | undefined {
-  if (!marketplace || !checksRegistry()) return undefined;
+  if (!UPDATE_NOTICES_RUN || !marketplace || !checksRegistry()) return undefined;
   const deps = updateNoticeDeps(marketplace);
   const check = () =>
     runUpdateNoticeCheck(deps).catch((error: unknown) => {
