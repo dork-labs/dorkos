@@ -193,6 +193,9 @@ let gatePathEntries = #"""
 ^apps/server/src/services/rooms/room-turn-runner\.ts$
 ^apps/server/src/services/rooms/turn-door/
 ^apps/server/src/services/runs/
+^apps/server/src/services/publishing-copy/
+^apps/server/src/startup/publishing/publishing-copy\.ts$
+^packages/shared/src/config-schema/publishing\.ts$
 ^apps/server/src/services/runtimes/claude-code/(warm-ceiling|sessions/persistent-dispatch|sessions/dispatch/asks-between-turns|sessions/session-turn-windows)\.ts$
 ^apps/server/src/services/runtimes/claude-code/messaging/classifier-context\.ts$
 ^apps/server/src/services/runtimes/claude-code/sessions/frames/

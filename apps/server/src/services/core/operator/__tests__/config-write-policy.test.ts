@@ -192,6 +192,9 @@ describe('CONFIG_WRITE_POLICY drift guard', () => {
       'profile.displayNameSource.agentName',
       'profile.displayNameSource.kind',
       'providers',
+      // How much one published page may copy off this machine (DOR-5405).
+      'publishing.limits.versionBytes',
+      'publishing.limits.versionFiles',
       'relay.dataDir',
       'relay.maxAgentTurnsPerAgentPerHour',
       'relay.maxAgentTurnsTotalPerHour',

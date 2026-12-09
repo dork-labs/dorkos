@@ -162,6 +162,12 @@
     "workingHours": null
   },
   "providers": {},
+  "publishing": {
+    "limits": {
+      "versionBytes": 1000000,
+      "versionFiles": 100
+    }
+  },
   "relay": {
     "dataDir": null,
     "enabled": true,

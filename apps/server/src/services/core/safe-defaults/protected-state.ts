@@ -262,6 +262,16 @@ export const PROTECTIVE_CARRYOVERS: readonly ProtectiveCarryover[] = [
     reason: 'A tightened cap on how many files one upload may carry.',
   },
   {
+    path: 'publishing.limits.versionBytes',
+    direction: 'lower',
+    reason: 'A tightened cap on how many bytes one published page may copy (DOR-5405).',
+  },
+  {
+    path: 'publishing.limits.versionFiles',
+    direction: 'lower',
+    reason: 'A tightened cap on how many files one published page may copy (DOR-5405).',
+  },
+  {
     path: 'runtimes.maxAgentChats',
     direction: 'lower',
     reason:

@@ -284,9 +284,9 @@ describe('CONFIG_MIGRATIONS append-only pins (DOR-1222 regression guard)', () =>
     // lowered it by retiring three keys the upgrade floor left as no-ops;
     // DOR-4891 raised it by one ('0.140.0', which never reaches the helper),
     // DOR-5033 by one ('0.142.0'), DOR-5164 by one ('0.143.0'), DOR-5190 by
-    // one ('0.145.0'), DOR-4999 by one ('0.146.0') and DOR-5000 by one
-    // ('0.147.0'); none reaches it.
-    expect(Object.keys(bodies)).toHaveLength(60);
+    // one ('0.145.0'), DOR-4999 by one ('0.146.0'), DOR-5000 by one
+    // ('0.147.0') and DOR-5405 by one ('0.148.0'); none reaches it.
+    expect(Object.keys(bodies)).toHaveLength(61);
 
     const reaching = Object.keys(bodies).filter((key) =>
       reachedDeclarations(bodies[key]!, pool).includes('describeLoadError')
