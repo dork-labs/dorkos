@@ -264,13 +264,25 @@ export const pageTakeDownCapability = defineCapability({
     await againstLivePage(client, pageId, () =>
       client.takeDown(pageId, publishExpectOf(detail.page))
     );
+    // A take-down can't be undone yet, so its row says whose page it was and whether the
+    // turn had read outside words (Security's PS5 ruling; a restore window comes later).
+    const actor = provenanceOf(publishing, context);
+    // The page is already down: a record that can't be read only leaves the row shorter.
+    const record = await publishing.records.get(pageId).catch(() => undefined);
+    const savers = new Set(Object.values(record?.versions ?? {}).map((v) => v.savedBy));
+    const others = [...savers].filter((r): r is string => r !== null && r !== actor.savedBy);
     const facts: PageAuditFacts = {
       action: 'page.taken_down',
       operation: 'remove',
       pageId,
       title: detail.page.title,
-      change: [{ field: 'page', before: 'published', after: 'taken down' }],
+      change: [
+        { field: 'page', before: 'published', after: 'taken down' },
+        { field: 'turnReadOutsideWords', after: actor.readOutsideWords },
+        ...(others.length ? [{ field: 'savedBy', before: others }] : []),
+      ],
       summary: `Took “${detail.page.title}” down`,
+      refs: others,
     };
     await afterCommit(publishing, context, facts, () => publishing.records.forget(pageId));
     return { page: pageRowOf(detail.page), takenDown: true as const };

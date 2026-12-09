@@ -83,6 +83,8 @@ export interface PageAuditFacts {
   readonly title: string;
   readonly change: readonly AuditChange[];
   readonly summary: string;
+  /** More `dork:` references to link, such as who saved a page another caller took down. */
+  readonly refs?: readonly string[];
 }
 
 /**
@@ -107,7 +109,7 @@ export function recordPageAudit(
     outcome: 'ok',
     change: [...facts.change],
     links: {
-      refs: [pageRef(facts.pageId), ...(chat ? [chat] : [])],
+      refs: [pageRef(facts.pageId), ...(chat ? [chat] : []), ...(facts.refs ?? [])],
       ...(context.approval?.via === 'approval' ? { approvalId: context.approval.approvalId } : {}),
     },
     visibility: 'space',

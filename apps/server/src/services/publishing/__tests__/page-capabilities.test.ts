@@ -183,6 +183,20 @@ describe('publishing a folder of web files', () => {
 });
 
 describe('the audit record (PP12, the PS5 half)', () => {
+  it('records on a take-down whose page it was and whether the turn read outside words', async () => {
+    const published = await h.publish(AS_JUNIPER, DECK);
+    h.readOutside = true;
+    ran(await h.call('page.take_down', { pageId: published.pageId }, AS_MAYA));
+    const row = h.audits.find((a) => a.input.action === 'page.taken_down')?.input;
+    expect(row?.change).toEqual(
+      expect.arrayContaining([
+        { field: 'turnReadOutsideWords', after: true },
+        { field: 'savedBy', before: [`dork:agent:${JUNIPER_ID}`] },
+      ])
+    );
+    expect(row?.links?.refs).toContain(`dork:agent:${JUNIPER_ID}`);
+  });
+
   it('records publish, update and take-down from Juniper`s turn and from Maya, with refs and no secret', async () => {
     let edits = 0;
     for (const [context, source] of [

@@ -350,12 +350,13 @@ export const NETWORK_REFUSED_ROUTES: readonly NetworkRefusedRoute[] = [
     reason: `Change sign-ins and keys ${ON_THE_COMPUTER}`,
   },
   {
-    // Publishing puts a copy of this computer's files on the web, with the account's
-    // DorkOS Publish key (DOR-4841): a page is previewed, published, updated and taken
-    // down, and the key set or removed, where the owner is.
+    // Publishing puts a copy of this computer's files on the web with the account's
+    // DorkOS Publish key (DOR-4841): a preview, a publish and a new version, and the
+    // key set or removed, happen where the owner is. A take-down only takes a page
+    // off the web, so it follows the usual rule (Security, PS5 item 3).
     surface: 'publishing',
     methods: 'writes',
-    pattern: /^\/api\/(?:pages|page-previews|publishing-key)(?:\/|$)/,
+    pattern: /^\/api\/(?:(?:page-previews|publishing-key)(?:\/|$)|pages(?:\/[^/]+\/versions)?$)/,
     reason: `Publish pages and change the DorkOS Publish key ${ON_THE_COMPUTER}`,
   },
   {

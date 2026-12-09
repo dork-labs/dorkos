@@ -409,7 +409,7 @@ Publishing is defined once (ADR rule 6). Every capability is in the one registry
 
 **Ids and references.** In a path, `{pageId}` is the page's id. A body field `pageId` that differs from the path's answers `400 invalid_request`. A `dork:page:` reference is accepted only where there is no path id: the command line's `<page>` and the MCP tools' `pageId`. `link` in an answer is `https://<link key>.<content host>/`. It is given to the owner's agents too: a private page's link opens for nobody but the owner.
 
-**Take down is a true removal.** It is the contract's take-down. Afterwards DorkOS Publish answers `not_found` for the page, `GET /api/pages/{pageId}` answers `404` for every reader, and the page is in no list. Only a marker for the link remains on the service, so the link answers gone (PG9). The app's audit trail keeps its rows.
+**Take down is a true removal.** It is the contract's take-down. Its audit row also says whether the turn had read words from outside, and names who saved the page when that was someone other than the caller. Before Publish is offered beyond our own account, a takedown becomes instant to viewers and reversible for a window (Security's ruling on PS5), with its own step. Afterwards DorkOS Publish answers `not_found` for the page, `GET /api/pages/{pageId}` answers `404` for every reader, and the page is in no list. Only a marker for the link remains on the service, so the link answers gone (PG9). The app's audit trail keeps its rows.
 
 **Download.** The owner can always download a page (ADR rule 3): `GET /api/pages/{pageId}/versions/{version}/archive`, a hand route on the allowlist as category `bytes`, passes on the contract's one-zip download of that version, for the owner and the owner's agents (PS12).
 

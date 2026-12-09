@@ -122,7 +122,7 @@ const REFUSED: readonly [NetworkRefusedSurface, string, string][] = [
   ['api-keys', 'POST', '/api/config/mcp/reveal-token'],
   ['api-keys', 'POST', '/api/config/mcp/rotate-token'],
   ['front-door', 'PUT', '/api/connectors/providers/composio/credential'],
-  ['publishing', 'PUT', '/api/publishing-key'],
+  ['publishing', 'POST', '/api/pages/p1/versions'],
   ['host', 'POST', '/api/agents/agent-1/todo-promises'],
   ['sign-out-all', 'DELETE', '/api/devices/sessions'],
   ['sign-out-all', 'POST', '/api/auth/revoke-sessions'],
