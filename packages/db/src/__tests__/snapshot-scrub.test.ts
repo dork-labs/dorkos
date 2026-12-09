@@ -10,7 +10,7 @@ import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createDb, runMigrations, type Db } from '../index.js';
 import { snapshotBeforeMigrations, snapshotDaily, snapshotSqlite } from '../backup.js';
-import { scrubSnapshot } from '../snapshot-scrub.js';
+import { scrubSnapshot, scrubSnapshotOffThread } from '../snapshot-scrub.js';
 
 /** Made-up memory, long enough to find in raw file bytes. */
 const SECRET_TEXT = 'Made-up memory: the launch moved to Tuesday, and oat milk only.';
@@ -232,5 +232,40 @@ describe('nothing around a snapshot keeps the text either', () => {
     const before = readFileSync(file);
     expect(() => snapshotSqlite(db.$client, file)).toThrow(/already exists/);
     expect(readFileSync(file).equals(before)).toBe(true);
+  });
+});
+
+// The worker carries its own copy of the scrub's SQL; these cases keep the two in step.
+describe.each([
+  ['on the thread', async (file: string) => scrubSnapshot(file)],
+  ['in a worker', scrubSnapshotOffThread],
+])('scrubbing %s', (_where, scrub) => {
+  it('empties the text out of a copy, counts kept', async () => {
+    const file = join(dir, 'copy.db');
+    db.$client.prepare('VACUUM INTO ?').run(file);
+    await scrub(file);
+    expect(readSnapshot(file)).toEqual({
+      bodies: 0,
+      parts: [{ body_hash: HASH, bytes: 64, tokens_estimate: 16 }],
+      rawHasText: false,
+    });
+  });
+
+  it('leaves a copy with an empty text table byte for byte as it was', async () => {
+    db.$client.exec('DELETE FROM turn_context_bodies');
+    const file = join(dir, 'copy.db');
+    db.$client.prepare('VACUUM INTO ?').run(file);
+    const before = readFileSync(file);
+    await scrub(file);
+    expect(readFileSync(file).equals(before)).toBe(true);
+  });
+
+  it('leaves a database with no such table exactly as it was', async () => {
+    const other = new Database(join(dir, 'store.db'));
+    other.exec("CREATE TABLE notes (text TEXT); INSERT INTO notes VALUES ('kept')");
+    other.close();
+    const before = readFileSync(join(dir, 'store.db'));
+    await scrub(join(dir, 'store.db'));
+    expect(readFileSync(join(dir, 'store.db')).equals(before)).toBe(true);
   });
 });

@@ -57,6 +57,7 @@
   "marketplace.list_held_back GET /api/marketplace/held-back (observe)",
   "marketplace.list_installations GET /api/marketplace/installed (observe)",
   "marketplace.list_sources GET /api/marketplace/sources (observe)",
+  "marketplace.list_update_notices GET /api/marketplace/update-notices (observe)",
   "marketplace.prune_cache POST /api/marketplace/cache/prune (act)",
   "marketplace.read_installed GET /api/marketplace/installed/{name} (observe)",
   "marketplace.review_held_back POST /api/marketplace/held-back/{name}/review (act)",

@@ -284,6 +284,9 @@ export const OPERATOR_ONLY_STAKES: readonly OperatorOnlyStakeGroup[] = [
       'telemetry.channelNotice.cardShown',
       // Whether consented data also goes to dorkos.ai (DOR-5000).
       'telemetry.destinations.alsoSendToDorkos',
+      // How much one published page may copy off this machine (DOR-5405).
+      'publishing.limits.versionBytes',
+      'publishing.limits.versionFiles',
       // Which backend holds what every agent remembers. Filed here rather than
       // under `code` because the stake is where the NOTES end up, not what runs:
       // `'builtin'` keeps them in a file on this machine, and any other id keeps
@@ -456,6 +459,8 @@ export const OPERATOR_ONLY_STAKES: readonly OperatorOnlyStakeGroup[] = [
       'notifications.browserPermissionPrimerDismissed',
       // Which room is told nothing is running while work is open (DOR-3675).
       'heartbeats.idleAlertRoomId',
+      // Whether the person hears about package updates and security fixes (DOR-3069).
+      'marketplace.updateNotices',
     ],
   },
 ];

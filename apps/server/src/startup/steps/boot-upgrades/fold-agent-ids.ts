@@ -37,6 +37,7 @@ import { MANIFEST_DIR, MANIFEST_FILE, readManifest } from '@dorkos/shared/manife
 import { rekeyAgentRows, type Db } from '@dorkos/db';
 import { patchJsonFile, writeBackFoldedId, type AgentIdSet } from '@dorkos/mesh';
 import { logger } from '../../../lib/logger.js';
+import { bootProgress } from '../../boot-watch/boot-progress.js';
 import { configManager } from '../../../services/core/config-manager.js';
 import {
   forbidInstanceIdCreation,
@@ -126,6 +127,8 @@ export async function foldAgentIdsOnBoot(
       });
     }
   }
+  // The move above is synchronous: the boot beat could not run through it.
+  bootProgress.mark('agent ids folded');
   return result;
 }
 

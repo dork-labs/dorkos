@@ -68,6 +68,7 @@ import { env } from './env.js';
 import { claimDataDirectory } from './startup/steps/data-directory.js';
 import { registerClaudeCodeFacts } from './startup/register-claude-code-facts.js';
 import { openConfigAndDatabase } from './startup/steps/config-and-database.js';
+import { bootProgress } from './startup/boot-watch/boot-progress.js';
 import { raiseExistingChatsOnBoot } from './startup/steps/boot-upgrades/raise-existing-chats.js';
 import { recordKeptFromAutoMovesOnBoot } from './startup/steps/boot-upgrades/record-kept-from-auto-moves.js';
 import {
@@ -159,6 +160,8 @@ const mainRequestAdmission = new MainRequestAdmission();
 const workspaceReconcilerLifecycle = new WorkspaceReconcilerLifecycle();
 
 async function start() {
+  // First: the desktop app reads a quiet boot as a hung one (`boot-progress.ts`).
+  bootProgress.start();
   /**
    * Which optional routers this boot actually mounted, reported as ONE line.
    *
@@ -194,12 +197,17 @@ async function start() {
     ...upToDataDirectory,
     ...(await openConfigAndDatabase(refs, upToDataDirectory)),
   };
-  const { db, dbPath } = upToDatabase;
+  const { db, dbPath, endMigrationPhase } = upToDatabase;
   // Standing permissions are retired and their table is dropped by the next
   // migration; the live ones are recorded first, so the permission sweep can
   // write one history line for each once the Activity log exists.
-  captureLiveStandingGrants(db, dorkHome, logger, standingGrantLicence);
-  runMigrations(db);
+  try {
+    captureLiveStandingGrants(db, dorkHome, logger, standingGrantLicence);
+    runMigrations(db);
+  } finally {
+    // Closes the desktop app's data-update pause the snapshot opened (`migration-phase.ts`).
+    endMigrationPhase();
+  }
   // Only now may the settings the capture read go: see `retireStandingGrantSettings`.
   try {
     configManager.retireStandingGrantSettings();
@@ -365,6 +373,7 @@ async function start() {
     listen: () => createFrontDoorServer(frontDoor).listen(PORT, host),
     onListening: (server) => {
       logger.info(`[DorkOS] server running on http://${host}:${PORT}`);
+      bootProgress.ready();
 
       // One upgrade listener for the whole server (ADR 260805-041016): the three
       // durable event streams plus the embedded terminal's byte channel. A second
@@ -514,18 +523,13 @@ async function shutdownServices(reason: ShutdownReason = 'shutdown', onOpenCodeS
   await refs.connectorRuntimeMcpListener?.close();
   refs.connectorRuntimeMcpListener = undefined;
   if (refs.healthCheckInterval) clearInterval(refs.healthCheckInterval);
-  if (refs.dailySnapshotInterval) {
-    clearInterval(refs.dailySnapshotInterval);
-  }
-  if (refs.sessionAttachmentSweepInterval) {
-    clearInterval(refs.sessionAttachmentSweepInterval);
-  }
+  if (refs.dailySnapshotInterval) clearInterval(refs.dailySnapshotInterval);
+  if (refs.sessionAttachmentSweepInterval) clearInterval(refs.sessionAttachmentSweepInterval);
   refs.managedAuthorityRecoveryInterval?.stop();
   refs.managedUsageMirrorRecoveryInterval?.stop();
-  if (refs.stopApprovalExpirySweep) {
-    refs.stopApprovalExpirySweep();
-    refs.stopApprovalExpirySweep = undefined;
-  }
+  refs.marketplaceUpdateNotices?.stop();
+  refs.stopApprovalExpirySweep?.();
+  refs.stopApprovalExpirySweep = undefined;
   refs.stopConnectorFreshness?.();
   refs.stopConnectorFreshness = undefined;
   stopAgentMessageServices();
@@ -646,6 +650,7 @@ start().catch(async (err) => {
       cleanupError
     );
   }
+  bootProgress.stop();
   stopAgentMessageServices();
   // A later startup failure must not leave the owned offline listener running.
   await testComposioFixture?.close();

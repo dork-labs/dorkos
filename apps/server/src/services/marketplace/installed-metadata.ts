@@ -95,14 +95,16 @@ export interface InstallMetadata {
    */
   sourceKey?: SourceKey;
   /**
-   * Problems installing the package's npm libraries (DOR-1341), kept verbatim
-   * so the installed-package view can keep showing them with their remedy.
+   * What is wrong with the package's npm libraries, kept verbatim so the
+   * installed-package view can keep showing it with its remedy: install
+   * problems (DOR-1341) or known security problems npm's audit found
+   * (DOR-2395); never the line saying the audit couldn't check, which belongs
+   * to that install's result only.
    *
-   * A dependency failure warns rather than failing the install, which means the
-   * package is on disk and usable but incomplete — a state that outlives the
-   * toast a person dismissed, and that nothing else on disk records. Absent or
-   * empty means the libraries installed cleanly (or none were declared). A
-   * reinstall rewrites the sidecar, so a repaired package stops reporting.
+   * Neither fails the install, so the package is on disk and usable, and the
+   * state outlives the toast a person dismissed; nothing else on disk records
+   * it. Absent or empty means nothing to report. A reinstall rewrites the
+   * sidecar, so a repaired package stops reporting.
    */
   dependencyWarnings?: string[];
   /**

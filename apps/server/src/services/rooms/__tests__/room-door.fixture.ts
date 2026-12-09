@@ -31,6 +31,8 @@ import {
 } from '../../runs/index.js';
 import type { RoomService } from '../room-service.js';
 import { runRoomFilesStep } from '../turn-door/room-files.js';
+// A room turn's relay-triggered settings ask the computer (T17c): the real reads, for each test.
+import '../../runs/__tests__/real-computer-reads.setup.js';
 
 /** The plain request the space face would build for a room's run. */
 export function roomRequestOf(input: StartTurnInput, runId: string): TurnStartRequest {

@@ -8,6 +8,7 @@ import {
   ConnectorReceiveScopeSchema,
   CreateConnectionEventSubscriptionSchema,
   ConnectorEventGrantSelectionSchema,
+  ManagedConnectorEventPullRequestSchema,
 } from '../connector-event-schemas.js';
 
 const scope = {
@@ -193,5 +194,21 @@ describe('program receive visibility contracts', () => {
         subscriptions: Array.from({ length: 101 }, () => row),
       }).success
     ).toBe(false);
+  });
+});
+
+describe('managed event pull contract', () => {
+  it('accepts a pull with no content versions, which means version 1 only', () => {
+    expect(ManagedConnectorEventPullRequestSchema.parse({ limit: 5 })).toEqual({ limit: 5 });
+  });
+  it('accepts the versions an install reads, always including version 1', () => {
+    expect(
+      ManagedConnectorEventPullRequestSchema.parse({ limit: 5, contentVersions: [1, 2] })
+        .contentVersions
+    ).toEqual([1, 2]);
+    for (const contentVersions of [[], [2], [3], [1, 2, 2], ['2']])
+      expect(
+        ManagedConnectorEventPullRequestSchema.safeParse({ limit: 5, contentVersions }).success
+      ).toBe(false);
   });
 });

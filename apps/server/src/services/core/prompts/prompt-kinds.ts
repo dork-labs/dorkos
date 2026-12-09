@@ -2,8 +2,9 @@
  * The registry of prompt kinds: each kind of moment where DorkOS may ask a person before an agent
  * acts, with its default answer, where a person changes it, and the switch that changes it.
  *
- * One entry today (DOR-4794): a connected-app write back to the one app a marked turn read. The
- * server decides each kind in one place (`apps/server/src/services/core/prompts/should-ask.ts`).
+ * Two entries today: a connected-app write back to the one app a marked turn read (DOR-4794), and a
+ * Linear write by an agent a person let change issues there without asking (DOR-5645). The server
+ * decides each kind in one place (`apps/server/src/services/core/prompts/should-ask.ts`).
  *
  * ## Floors carry no switch
  *
@@ -13,10 +14,11 @@
  *
  * ## Switches are a person's alone
  *
- * A switch is either a key in the person's config or a field on one connected app's row. Either
- * way only a person may set it: a config switch must be an operator-only config path, and a
- * connection switch has one writer, reached only from an operator-only route. The server's
- * census test fails when a switch appears that an agent could reach.
+ * A switch is a key in the person's config, a field on one connected app's row, or a person's yes
+ * for one agent on one app (`connectors/access/agent-allowances.ts`). Each way only a person may
+ * set it: a config switch must be an operator-only config path, a connection switch has one writer
+ * reached only from an operator-only route, and an allowance is set only through its person-only
+ * doors. The server's census tests fail when a switch appears that an agent could reach.
  *
  * @module services/core/prompts/prompt-kinds
  */
@@ -48,6 +50,10 @@ export type PromptKindSwitch =
       readonly store: 'connection';
       /** The column on `connections`, as the database names it. */
       readonly field: string;
+    }
+  | {
+      /** A person's yes for one agent on one app, set through person-only doors (DOR-5645). */
+      readonly store: 'agent-allowance';
     };
 
 /** What every kind carries. */
@@ -96,6 +102,16 @@ export const PROMPT_KINDS = {
     switch: { store: 'connection', field: 'writes_back_unasked' },
     auditKind: 'agent.same_source_write',
     rowCopy: 'An agent that only read an app writes back to it without asking.',
+  },
+  'connector.write.agent-allowance': {
+    key: 'connector.write.agent-allowance',
+    engine: 'capability',
+    default: 'ask',
+    floor: false,
+    settingsHome: { page: 'permissions', group: 'sending-outside' },
+    switch: { store: 'agent-allowance' },
+    auditKind: 'agent.allowance_write',
+    rowCopy: 'An agent you allowed changes Linear issues in chosen teams without asking.',
   },
 } as const satisfies Record<string, PromptKind>;
 

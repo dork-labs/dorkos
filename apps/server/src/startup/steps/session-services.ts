@@ -8,7 +8,11 @@
  * @module startup/steps/session-services
  */
 import { createComputerTurnPort } from '../../services/session/turn-port/computer-turn-port.js';
-import { setComputerTurnPort } from '../../services/session/turn-port/index.js';
+import {
+  getComputerTurnPort,
+  setComputerTurnPort,
+} from '../../services/session/turn-port/index.js';
+import { setComputerReads } from '../../services/core/computer-reads/computer-reads.js';
 import { setTurnPreparer } from '../../services/session/turn-port/preparers.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { readTurnAccountFacts } from '../turn-account-facts.js';
@@ -174,6 +178,8 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
       meshCore: () => refs.meshCore,
       roomSessionPlace: () => refs.roomSessionPlacePort,
       todoLaunch,
+      // What the space side asks this computer about a start (T17c).
+      registry: runtimeRegistry,
       // A room's turn launches on its own path (T10): the registry and the runtime ladder.
       roomLaunch: {
         runtimes: runtimeRegistry,
@@ -205,6 +211,9 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
       runtimeOf: (sessionId) => runtimeRegistry.resolveForSession(sessionId),
     })
   );
+  // The space side asks this face for how a turn would start (T17c): launchFacts,
+  // folderMayHoldTurns and chatBusy, through the port the domains share.
+  setComputerReads(getComputerTurnPort);
   // A room turn's worktree refresh, run when the turn launches, by name (`room-files`).
   setTurnPreparer('room-files', (preparation, sessionId) =>
     runRoomFilesStep(preparation, sessionId)

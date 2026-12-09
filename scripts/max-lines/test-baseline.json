@@ -224,7 +224,7 @@
     "apps/server/src/services/runtimes/claude-code/__tests__/sdk-scenarios.ts": 591,
     "apps/server/src/services/runtimes/claude-code/folder-settings/__tests__/folder-allows.binary.test.ts": 866,
     "apps/server/src/services/runtimes/claude-code/folder-settings/__tests__/folder-config-launch.test.ts": 602,
-    "apps/server/src/services/runtimes/claude-code/mcp-tools/__tests__/session-tools.test.ts": 2024,
+    "apps/server/src/services/conversations/chat-messages/spin-off/__tests__/session-tools.test.ts": 2024,
     "apps/server/src/services/runtimes/claude-code/messaging/__tests__/launch-resolver-credits.test.ts": 507,
     "apps/server/src/services/runtimes/claude-code/messaging/__tests__/launch-resolver-options.test.ts": 997,
     "apps/server/src/services/runtimes/claude-code/messaging/__tests__/repo-config-switches.binary.test.ts": 583,

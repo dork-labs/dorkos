@@ -4786,6 +4786,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/marketplace/update-notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List update notices
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     What the background update check found: each security fix on offer that the person has not installed or skipped (`security`, paged), the ones they skipped, and how many packages have an update they hear about, under the `marketplace.updateNotices` setting. A summary is the marketplace's own words. A page at a time, in the list’s own order: pass `nextCursor` back as `cursor` for the next page. One added or removed while paging can repeat or be missed.
+         */
+        get: operations["marketplace.list_update_notices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/marketplace/cache/prune": {
         parameters: {
             query?: never;
@@ -4846,6 +4868,28 @@ export interface paths {
          *     Give an install made before DorkOS recorded a package's files its installed-files record, from the exact commit it was installed at, only when that commit matches the installed files byte for byte. Otherwise nothing is written and the answer says why (DOR-2320). Also sorts the files an update kept unproven. 502 when its git remote can’t be reached.
          */
         post: operations["marketplace.check_files"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/marketplace/update-notices/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Skip a security fix
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Stop showing a security fix the background update check found, until a newer security release is on offer. The person only. Send `installPath` and `version` exactly as the notice listed them; a version the last check did not offer is refused.
+         */
+        post: operations["marketplace.skip_security_update"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5705,6 +5749,28 @@ export interface paths {
          *     Take back the yes that let one agent change issues in one connected app without asking. Its changes there ask again from its next one. Only the owner of this DorkOS.
          */
         delete: operations["connectors.stop_agent_allowance"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connectors/connections/{connectionId}/agent-allowances/{agentId}/teams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * See the teams an agent could change without asking
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     The Linear teams one agent can see on one connected account, read through that agent’s own Read access, for picking the teams it may change without asking, by name, a page at a time: pass `nextCursor` back as `cursor` for the next. Each page reads the app again, so a team added or removed between pages can repeat or be missed. `available` is false when they can’t be read. Only the owner of this DorkOS.
+         */
+        get: operations["connectors.list_allowance_teams"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -15940,6 +16006,7 @@ export interface components {
             power: "adds" | "none";
             risks: components["schemas"]["MarketplaceRisk"][];
             unchangedCount: number;
+            unchangedLibraryCount?: number;
             note?: string;
         };
         MarketplaceRisk: {
@@ -18667,6 +18734,19 @@ export interface components {
             allowed: boolean;
             changed: boolean;
         };
+        ConnectorAllowanceTeams: {
+            connectionId: string;
+            agentId: string;
+            available: boolean;
+            teams: components["schemas"]["ConnectorAllowanceTeam"][];
+            /** @description Pass as `cursor` for the next page; null on the last one. */
+            nextCursor: string | null;
+        };
+        ConnectorAllowanceTeam: {
+            id: string;
+            name: string;
+            key: string | null;
+        };
         ExtensionListPage: {
             extensions: components["schemas"]["ExtensionListItem"][];
             /** @description Pass as `cursor` for the next page; null on the last one. */
@@ -18699,7 +18779,7 @@ export interface components {
             meta?: string;
         };
         /** @enum {string} */
-        NotificationKind: "step-up.remote-refused" | "ask.pending" | "schedule.parked" | "schedule.armed_by_agent" | "approval.pending" | "session.error" | "turn.completed" | "run.completed" | "dm.received" | "mention.received" | "agent.note" | "dead-letter.created" | "agent.unreachable" | "signin.required" | "update.installed" | "report.daily" | "account.limited" | "account.reset" | "credits.refused" | "extension.approval" | "extension.decision" | "extension.stopped" | "extension.work_not_started" | "turn.restarted" | "community.owner-replacement" | "community.teammate-limit" | "community.teammate-limits-reset" | "spending.near-limit" | "spending.limit-reached" | "spending.meter-reset" | "browser.handoff" | "heartbeat.credits-offer" | "connector.destructive_pending" | "connector.destructive_executed" | "connector.access_narrowed" | "connector.write_available" | "mcp-server.tool_added" | "mcp-server.reserved_name" | "web.new_device" | "computer.duplicate" | "signin.check_added" | "signin.check_removed" | "agent.secret_files" | "agent.folder_rules_too_long" | "program.carried_over" | "account.signin_review" | "shell.check_down" | "report.undelivered" | "todo.changed" | "install.id_missing";
+        NotificationKind: "step-up.remote-refused" | "ask.pending" | "schedule.parked" | "schedule.armed_by_agent" | "approval.pending" | "session.error" | "turn.completed" | "run.completed" | "dm.received" | "mention.received" | "agent.note" | "dead-letter.created" | "agent.unreachable" | "signin.required" | "update.installed" | "report.daily" | "account.limited" | "account.reset" | "credits.refused" | "extension.approval" | "extension.decision" | "extension.stopped" | "extension.work_not_started" | "turn.restarted" | "community.owner-replacement" | "community.teammate-limit" | "community.teammate-limits-reset" | "spending.near-limit" | "spending.limit-reached" | "spending.meter-reset" | "browser.handoff" | "heartbeat.credits-offer" | "connector.destructive_pending" | "connector.destructive_executed" | "connector.access_narrowed" | "connector.write_available" | "mcp-server.tool_added" | "mcp-server.reserved_name" | "web.new_device" | "computer.duplicate" | "signin.check_added" | "signin.check_removed" | "agent.secret_files" | "agent.folder_rules_too_long" | "program.carried_over" | "account.signin_review" | "shell.check_down" | "report.undelivered" | "todo.changed" | "install.id_missing" | "marketplace.security_update" | "marketplace.updates_available";
         /** @enum {string} */
         NotificationTier: "blocking" | "notable" | "quiet";
         NotificationSubject: {
@@ -19061,7 +19141,7 @@ export interface components {
             recent: components["schemas"]["WorkItem"][];
         };
         /** @enum {string|null} */
-        WorkQueueHold: "stopped" | "daily-cap" | "disk" | "load" | "accounts" | "signed-out" | "chat-cap" | "permission" | "agent-paused" | "agent-missing" | null;
+        WorkQueueHold: "stopped" | "daily-cap" | "disk" | "load" | "accounts" | "signed-out" | "chat-waiting" | "permission" | "agent-paused" | "agent-missing" | null;
         WorkItem: {
             id: string;
             agentId: string;
@@ -20265,6 +20345,14 @@ export interface components {
                 /** @description Number of task run history records to retain */
                 retentionCount: number;
             };
+            /** @description Marketplace settings */
+            marketplace?: {
+                /**
+                 * @description What the background update check tells the person: every update, only security fixes, or nothing
+                 * @enum {string}
+                 */
+                updateNotices: "all" | "security-only" | "off";
+            };
             /** @description Logging configuration */
             logging?: {
                 /** @description Log verbosity level (fatal, error, warn, info, debug, trace) */
@@ -20394,7 +20482,7 @@ export interface components {
                 /** @description Whether the AI-run metadata bridge is on (Tier 2, opt-in, default false): per-turn model/token/timing/cost, never content */
                 aiMetadata?: boolean;
                 /**
-                 * @description This build's per-build sharing default (ADR 261122-133041): `off` (always, while the switch is off) shows today's card; `inform` and `choice` pick the first-run card's variant
+                 * @description This build's per-build sharing default (ADR 261122-133041): `off` (a source build, the operator's default off, or a kill switch) shows the opt-in card; `inform` and `choice` pick the first-run card's variant
                  * @enum {string}
                  */
                 channelDefault?: "off" | "choice" | "inform";
@@ -35477,6 +35565,10 @@ export interface operations {
                             latestVersionSource?: "package" | "index" | "commit";
                             note?: string;
                             needsDorkosVersion?: string;
+                            securityFixes?: {
+                                version: string;
+                                summary?: string;
+                            }[];
                         }[];
                     };
                 };
@@ -35543,6 +35635,10 @@ export interface operations {
                             latestVersionSource?: "package" | "index" | "commit";
                             note?: string;
                             needsDorkosVersion?: string;
+                            securityFixes?: {
+                                version: string;
+                                summary?: string;
+                            }[];
                             installPath: string;
                             /** @enum {string} */
                             type: "agent" | "plugin" | "skill-pack" | "adapter" | "shape";
@@ -35677,6 +35773,18 @@ export interface operations {
                                     usesArguments: boolean;
                                 }[];
                             } | null;
+                            /** @description On every update-available check: the npm libraries the new version downloads. Shown, not sent back: the content hash binds them. */
+                            npmDependencies?: {
+                                name: string;
+                                range: string;
+                                optional?: boolean;
+                            }[];
+                            /** @description The npm libraries the installed copy declares now. Set only when the install's integrity vouches for its package.json; absent means every library is new. */
+                            installedNpmDependencies?: {
+                                name: string;
+                                range: string;
+                                optional?: boolean;
+                            }[];
                         }[];
                     };
                 };
@@ -35866,6 +35974,10 @@ export interface operations {
                             latestVersionSource?: "package" | "index" | "commit";
                             note?: string;
                             needsDorkosVersion?: string;
+                            securityFixes?: {
+                                version: string;
+                                summary?: string;
+                            }[];
                             installPath: string;
                             /** @enum {string} */
                             type: "agent" | "plugin" | "skill-pack" | "adapter" | "shape";
@@ -36002,6 +36114,18 @@ export interface operations {
                                     usesArguments: boolean;
                                 }[];
                             } | null;
+                            /** @description On every update-available check: the npm libraries the new version downloads. Shown, not sent back: the content hash binds them. */
+                            npmDependencies?: {
+                                name: string;
+                                range: string;
+                                optional?: boolean;
+                            }[];
+                            /** @description The npm libraries the installed copy declares now. Set only when the install's integrity vouches for its package.json; absent means every library is new. */
+                            installedNpmDependencies?: {
+                                name: string;
+                                range: string;
+                                optional?: boolean;
+                            }[];
                         }[];
                     };
                 };
@@ -48244,6 +48368,159 @@ export interface operations {
             };
         };
     };
+    "marketplace.list_update_notices": {
+        parameters: {
+            query?: {
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List update notices result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        mode: "all" | "security-only" | "off";
+                        checkedAt?: string;
+                        security: {
+                            installPath?: string;
+                            packageName: string;
+                            marketplace: string;
+                            installedVersion: string;
+                            latestVersion: string;
+                            /** @enum {string} */
+                            scope: "global" | "agent-local" | "override";
+                            agentPath?: string;
+                            agentName?: string;
+                            securityFixes: {
+                                version: string;
+                                summary?: string;
+                            }[];
+                        }[];
+                        skipped: {
+                            installPath?: string;
+                            packageName: string;
+                            marketplace: string;
+                            installedVersion: string;
+                            latestVersion: string;
+                            /** @enum {string} */
+                            scope: "global" | "agent-local" | "override";
+                            agentPath?: string;
+                            agentName?: string;
+                            securityFixes: {
+                                version: string;
+                                summary?: string;
+                            }[];
+                            skippedFix: string;
+                        }[];
+                        behindCount: number;
+                        /** @description Pass as `cursor` for the next page; null on the last one. */
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "marketplace.prune_cache": {
         parameters: {
             query?: never;
@@ -48555,6 +48832,121 @@ export interface operations {
                 };
             };
             /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "marketplace.skip_security_update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    installPath: string;
+                    version: string;
+                };
+            };
+        };
+        responses: {
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description Skip a security fix result */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: the last check did not offer that version. */
             412: {
                 headers: {
                     [name: string]: unknown;
@@ -56885,6 +57277,126 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConnectorAgentAllowanceChange"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "connectors.list_allowance_teams": {
+        parameters: {
+            query?: {
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description The connected account’s id. */
+                connectionId: string;
+                /** @description The agent. */
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description See the teams an agent could change without asking result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorAllowanceTeams"];
                 };
             };
             /** @description A person must allow the call first; nothing ran */

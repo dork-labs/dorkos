@@ -41,6 +41,7 @@ import { resolveAgentIdForPath } from '../../mesh/agent-path-lookup.js';
 import { logger } from '../../../lib/logger.js';
 import type { AcceptedExtensionTool, ExtensionToolCheck } from '@dorkos/extension-api/tool-check';
 import { toolHandleProblem } from './tool-handle-rules.js';
+import { closeCall, openCall } from './open-calls.js';
 import { outsidePersonRequest } from '../person-record/person-record.js';
 
 /**
@@ -381,7 +382,14 @@ export class RunningExtensionTools {
     } catch {
       agentId = null;
     }
-    const call: ExtensionToolCall = Object.freeze({ signal: controller.signal, agentId });
+    // The chat comes from the surface's binding (`context.sessionId`), never the input.
+    const callId = openCall({
+      extensionId: this.extensionId,
+      toolName: tool.name,
+      sessionId: context.sessionId,
+      agentId,
+    });
+    const call: ExtensionToolCall = Object.freeze({ signal: controller.signal, agentId, callId });
 
     try {
       const outcome = await Promise.race([
@@ -422,6 +430,7 @@ export class RunningExtensionTools {
       throw toolError(`${name} stopped while this ran.`, EXTENSION_TOOL_ERROR_CODES.stopped);
     } finally {
       clearTimeout(timer);
+      closeCall(callId);
       this.stopController.signal.removeEventListener('abort', onStop);
       context.signal?.removeEventListener('abort', onCancel);
       // A handler still running after its call ended is told to stop.

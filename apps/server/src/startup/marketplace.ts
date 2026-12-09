@@ -89,6 +89,7 @@ import { operatorAudience } from '../services/notifications/notification-entitle
 import { currentServerRole } from '../lib/server-role.js';
 import { isPersonalComputer } from '../services/core/server-role/role-checks.js';
 import { marketplaceOffReason } from '../routes/marketplace-off.js';
+import { updateNoticeMode } from './marketplace-notices/start-update-notices.js';
 
 /** What starting the marketplace needs from the startup that came before it. */
 export interface MarketplaceStartupDeps {
@@ -564,6 +565,7 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
       consent: globalConsentRecorder,
       onPluginsChanged,
       listAgentScopes,
+      updateNoticeMode,
       devLinks: devLinkService,
       cacheRetention: marketplaceCacheRetention,
       heldBackCards,

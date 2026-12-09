@@ -180,7 +180,18 @@ for path in \
   packages/api-client/src/generated/openapi.ts \
   scripts/export-openapi.ts \
   apps/site/scripts/generate-api-docs.ts \
-  .github/workflows/docs-openapi-check.yml; do
+  .github/workflows/docs-openapi-check.yml \
+  scripts/scripts-test-scope.sh \
+  scripts/attest-pr-check.sh \
+  package.json \
+  pnpm-lock.yaml \
+  apps/site/package.json \
+  apps/server/package.json \
+  packages/shared/package.json \
+  VERSION \
+  scripts/lib/openapi-version.ts \
+  scripts/lib/sse-event-table.ts \
+  packages/marketplace/src/index.ts; do
   expect_mode openapi true "openapi-fresh reads $path" "$path"
 done
 expect_mode openapi false 'outside the generators and their output' apps/client/src/a.ts contributing/ci.md docs/guides/a.mdx

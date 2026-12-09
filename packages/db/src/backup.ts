@@ -46,7 +46,7 @@ import fs from 'fs';
 import path from 'path';
 import type { Db } from './index.js';
 import { migrationsFolder } from './migrations-folder.js';
-import { scrubSnapshot } from './snapshot-scrub.js';
+import { scrubSnapshot, scrubSnapshotOffThread } from './snapshot-scrub.js';
 import {
   inspectSnapshot,
   isSnapshotPartialBase,
@@ -260,8 +260,8 @@ export async function snapshotSqliteInSteps(
       copy.close();
     }
     // Emptied before it takes its name, so no file at a snapshot's name ever
-    // holds recorded turn text (DOR-4001).
-    scrubSnapshot(partial);
+    // holds recorded turn text (DOR-4001). Off the main thread: its VACUUM is minutes on a big copy.
+    await scrubSnapshotOffThread(partial);
     fs.renameSync(partial, destPath);
   } catch (err) {
     try {

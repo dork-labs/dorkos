@@ -30,19 +30,35 @@
  * and a caller that names no turn (an external `/mcp` client) never qualifies. Sends elsewhere,
  * the destructive cancel window, the spend ask and every raise are untouched.
  *
+ * ## `connector.write.agent-allowance` (DOR-5645)
+ *
+ * A Linear write by an agent a person let change issues there unasked: the rule is in
+ * `agent-allowance.ts`. {@link connectorWriteAnswer} asks both connector kinds, for the DorkOS
+ * gate's card; {@link allowanceAllows} asks the allowance alone, for a runtime's own gate before
+ * the tool runs and for an archive's cancel window, on the tool's own preflight.
+ *
  * @module services/core/prompts/should-ask
  */
 import { PROMPT_KINDS, type PromptDecision, type PromptKindKey } from './prompt-kinds.js';
 import { sessionPath } from '@dorkos/shared/session-link';
 import type { ActivityService } from '../../record/activity/activity-service.js';
-import { primaryOf } from '../../session/resolution/session-key-registry.js';
-import { readSourcesOf } from '../turn-power/live-outsider-turns.js';
-import { roomTurnReadOutsideWords } from '../turn-power/outside-words.js';
 import { turnReadOutsideWords } from '../turn-power/outsider-turn.js';
-import { lastTurnLevelOf } from '../turn-power/turn-levels.js';
-import { turnStart } from '../turn-power/turn-start-marks.js';
+import { everyMarkFrom } from '../turn-power/marks-from.js';
 import type { ConnectorGateFacts } from './connector-gate-facts.js';
 import { writesBackSupported } from './writes-back-toolkits.js';
+import {
+  ALLOWANCE_ARCHIVE_ACTION,
+  ALLOWANCE_WRITE_ACTION,
+  allowanceWhy,
+  recordAllowance,
+  setAllowanceActivity,
+  type AgentAllowanceFacts,
+  type AllowanceWhy,
+} from './agent-allowance.js';
+import { connectorGateFacts } from './connector-gate-facts.js';
+import type { CapabilityPreflightResult } from '../capabilities/registry.js';
+import type { ServerPrincipalProof } from '../connections-lease/index.js';
+import type { AgentAllowanceTool } from '@dorkos/shared/connector-agent-allowance-schemas';
 
 export type { ConnectorGateFacts } from './connector-gate-facts.js';
 
@@ -65,6 +81,8 @@ export interface SameSourceWriteFacts extends ConnectorGateFacts {
 export interface PromptKindFacts {
   /** A connected-app write in a marked turn. */
   'connector.write.marked-same-source': SameSourceWriteFacts;
+  /** A Linear write by an agent a person let change issues there unasked. */
+  'connector.write.agent-allowance': AgentAllowanceFacts;
 }
 
 /** Why a kind answered as it did, for logs and tests; never shown to a person. */
@@ -77,7 +95,8 @@ export type ShouldAskWhy =
   | 'no-verified-turn'
   | 'marked-by-something-else'
   | 'not-marked'
-  | 'only-this-app';
+  | 'only-this-app'
+  | AllowanceWhy;
 
 /** A kind's answer for one call. */
 export interface ShouldAskAnswer {
@@ -100,16 +119,96 @@ export function shouldAsk<K extends PromptKindKey>(
   kind: K,
   facts: PromptKindFacts[K]
 ): ShouldAskAnswer {
-  if (!Object.prototype.hasOwnProperty.call(PROMPT_KINDS, kind) || !isSameSourceKind(kind)) {
+  if (!Object.prototype.hasOwnProperty.call(PROMPT_KINDS, kind)) {
     return { decision: 'ask', why: 'unknown-kind' };
   }
-  const why = sameSourceWhy(facts);
+  if (kind === 'connector.write.agent-allowance') {
+    const allowanceFacts = facts as AgentAllowanceFacts;
+    const why = allowanceWhy(allowanceFacts);
+    recordAllowance(allowanceFacts, why, PROMPT_KINDS[kind].auditKind);
+    return { decision: why === 'allowed' ? 'allow' : PROMPT_KINDS[kind].default, why };
+  }
+  if (!isSameSourceKind(kind)) return { decision: 'ask', why: 'unknown-kind' };
+  const why = sameSourceWhy(facts as SameSourceWriteFacts);
   // The gate calls this only where its card would show, so a call whose named turns are all clean
   // means the gate was marked through something it can't name (the agent's other running turns):
   // `not-marked` keeps the kind's default with the rest (Security, DOR-4794 Should 1).
   if (why !== 'only-this-app') return { decision: PROMPT_KINDS[kind].default, why };
-  recordAllowed(kind, facts);
+  recordAllowed(kind, facts as SameSourceWriteFacts);
   return { decision: 'allow', why };
+}
+
+/**
+ * The DorkOS gate's answer for a connected-app write it would card: `allow` when either connector
+ * kind lets it through (a write back to the one app the turn read, or an agent's allowance), the
+ * kinds' default otherwise. Each kind writes its own Activity line.
+ *
+ * @param facts - What the call is decided on, from what the server verified.
+ */
+export function connectorWriteAnswer(
+  facts: SameSourceWriteFacts & AgentAllowanceFacts
+): PromptDecision {
+  if (shouldAsk('connector.write.marked-same-source', facts).decision === 'allow') return 'allow';
+  // An archive is decided at its cancel window, which skips this gate when it allows.
+  if (facts.action.id !== ALLOWANCE_WRITE_ACTION) return 'ask';
+  return shouldAsk('connector.write.agent-allowance', facts).decision;
+}
+
+/** The two tools an allowance covers calls of: a write, or a destructive call (an archive). */
+export type AllowanceTool = AgentAllowanceTool;
+
+/**
+ * Whether an agent's allowance lets one call through unasked, decided on the tool's own preflight
+ * result by the same rule at every gate.
+ *
+ * @param tool - The tool the call runs: the write tool, or the destructive tool for an archive.
+ * @param preflight - That tool's preflight for this exact call, as the agent in this turn.
+ * @param identity - The calling agent, for the Activity line.
+ * @param gate - `runtime` or `probe` for a runtime's own gate, asked before the tool runs
+ *   (`AgentAllowanceFacts.gate`); absent for DorkOS's.
+ */
+export function allowanceAllows(
+  tool: AllowanceTool,
+  preflight: CapabilityPreflightResult,
+  identity?: { agentPath: string; displayName?: string },
+  gate?: 'runtime' | 'probe'
+): boolean {
+  const { allowance } = connectorGateFacts(preflight);
+  const facts = {
+    action: { id: tool },
+    ...(gate ? { gate } : {}),
+    ...(identity ? { identity } : {}),
+    ...(allowance ? { allowance } : {}),
+  };
+  return shouldAsk('connector.write.agent-allowance', facts).decision === 'allow';
+}
+
+/**
+ * The answer a runtime's own gate asks before its card (`runtimes/allowance-card.ts`): the tool's
+ * own preflight, then {@link allowanceAllows}. Boot wires it with the real preflight.
+ *
+ * @param preflight - Runs the tool's own preflight for one call, as the turn's principal.
+ */
+export function allowanceCardCheck(
+  preflight: (
+    principal: ServerPrincipalProof,
+    tool: AllowanceTool,
+    input: unknown
+  ) => Promise<CapabilityPreflightResult>
+): (
+  principal: ServerPrincipalProof,
+  tool: AllowanceTool,
+  input: unknown,
+  agent?: { agentPath: string; displayName?: string }
+) => Promise<boolean> {
+  // An archive's cancel-window step always decides it again and writes its line: this one is silent.
+  return async (principal, tool, input, agent) =>
+    allowanceAllows(
+      tool,
+      await preflight(principal, tool, input),
+      agent,
+      tool === ALLOWANCE_ARCHIVE_ACTION ? 'probe' : 'runtime'
+    );
 }
 
 /** Whether a key is the same-source kind, the only one this module decides today. */
@@ -143,24 +242,6 @@ function sameSourceWhy(facts: SameSourceWriteFacts): ShouldAskWhy {
   return explained ? 'only-this-app' : 'marked-by-something-else';
 }
 
-/**
- * Whether every outsider mark on one turn is explained by a recorded read of connection C: it
- * started clean in this process (no carried mark, continuation or hold), its level is its own (not
- * read from the agent's other running turns), its latest room turn added no outside-words note,
- * and every source its reads recorded is C. An unsourced mark records an unknown source, so it
- * fails the last check. A turn with no read record does not qualify either.
- */
-function everyMarkFrom(sessionId: string, connectionId: string): boolean {
-  if (lastTurnLevelOf(sessionId) === undefined) return false;
-  if (turnStart(sessionId) !== 'clean') return false;
-  if (roomTurnReadOutsideWords(sessionId)) return false;
-  const sources = readSourcesOf(primaryOf(sessionId));
-  return (
-    sources.length > 0 &&
-    sources.every((source) => source.kind === 'connector' && source.connectionId === connectionId)
-  );
-}
-
 /** Where the Activity line goes; wired at boot. */
 let activity: Pick<ActivityService, 'emit'> | undefined;
 
@@ -171,6 +252,7 @@ let activity: Pick<ActivityService, 'emit'> | undefined;
  */
 export function setShouldAskActivity(next: Pick<ActivityService, 'emit'> | undefined): void {
   activity = next;
+  setAllowanceActivity(next);
 }
 
 /** The one Activity line for a call a kind let through. Never throws, never names arguments. */

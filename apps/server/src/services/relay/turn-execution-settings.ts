@@ -47,13 +47,14 @@
  */
 import type { ExecutionSettingsResolver, TurnExecutionSettings } from '@dorkos/relay';
 import { LEDGER_RUNTIMES, type LedgerRuntime } from '@dorkos/shared/account-usage';
+import type { LaunchFacts } from '@dorkos/shared/turn-launch-facts';
 import { logger } from '../../lib/logger.js';
 import { runtimeRegistry } from '../core/runtime-registry.js';
 import { sessionAgentById } from '../core/agent-identity/session-agent.js';
 import { checkAccountLaunch } from '../core/usage/account-ranking.js';
 import { getAccountUsageStore } from '../core/usage/current-usage-store.js';
 import { resolveAccountRef } from '../core/usage/runtime-accounts.js';
-import { resolveUnattendedSessionDefaults } from '../session/index.js';
+import { launchFacts } from '../core/computer-reads/computer-reads.js';
 
 /**
  * Build the resolver the built-in relay adapter asks before every turn.
@@ -86,18 +87,15 @@ export function createTurnExecutionSettingsResolver(): ExecutionSettingsResolver
     // failed read means no agent: the server's configured defaults alone.
     const agentDirectory = named ?? (await sessionAgentById(sessionId).catch(() => undefined));
     const stored = await readStoredSettings(sessionId);
-    // `has` first, because `get` THROWS on an unregistered type and this
-    // resolver promises never to. It could not happen while the runtime was
-    // fixed at boot; it can now that it arrives per call, and a runtime nothing
-    // declares is the same "no preference" every other absent tier is.
-    const declared = runtimeRegistry.has(runtimeType)
-      ? runtimeRegistry.get(runtimeType).getCapabilities().settings
-      : undefined;
-    const ladder = await resolveUnattendedSessionDefaults({
-      runtimeType,
-      ...(agentDirectory ? { agentPath: agentDirectory } : {}),
-      ...(declared ? { declared } : {}),
-    });
+    // The model and effort a turn nobody is watching would take on this runtime,
+    // asked of the computer: it knows which runtime declares what, and an
+    // unregistered runtime is the same "no preference" every other absent tier is.
+    // With no answer there is no ladder, and the stored row alone speaks.
+    const ladder: Pick<LaunchFacts, 'model' | 'effort'> =
+      (await launchFacts({
+        runtime: runtimeType,
+        ...(agentDirectory ? { agent: agentDirectory } : {}),
+      })) ?? {};
     // Picked out by name rather than spread, in both halves: `SessionSettings`
     // also admits a permission mode (the attended callers ask the ladder for
     // one, and a stored row usually holds one), and neither may travel back to

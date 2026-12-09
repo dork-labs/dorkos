@@ -1,16 +1,7 @@
 import { useState, type ReactNode } from 'react';
-import {
-  Trash2,
-  FolderOpen,
-  Bot,
-  Shapes,
-  AlertTriangle,
-  FileCheck2,
-  FolderPlus,
-} from 'lucide-react';
+import { Trash2, FolderOpen, Bot, Shapes, FileCheck2, FolderPlus } from 'lucide-react';
 import { toast } from 'sonner';
 import {
-  disclosesAnything,
   type AggregatedPackage,
   type InstallIntegrity,
   type InstalledPackage,
@@ -39,6 +30,7 @@ import {
   type RowUpdateState,
   type StaleInstallation,
 } from '../lib/installed-updates';
+import { rowUpdateNeedsConfirm } from '../lib/update-libraries';
 import { PackageTypeBadge } from './PackageTypeBadge';
 import { PackageLoadingSkeleton } from './PackageLoadingSkeleton';
 import { PackageEmptyState } from './PackageEmptyState';
@@ -51,7 +43,7 @@ import { KeepFilesDialog, type UnprovenFiles } from './KeepFilesDialog';
 import { LinkFolderDialog } from './LinkFolderDialog';
 import { UnlinkDialog } from './UnlinkDialog';
 import { DevLinkActionButtons, DevLinkDetails } from './DevLinkRow';
-import { HeldBackNotice, UpdateButton } from './InstalledRowParts';
+import { DependencyWarningNote, HeldBackNotice, UpdateButton } from './InstalledRowParts';
 import { useDevLinkActions } from '../model/use-dev-link-actions';
 
 /** The kept files an installation's integrity lists, if any (DOR-2322). */
@@ -219,17 +211,16 @@ function PackageRow({
             onKeepFiles={onKeepFilesClick}
           />
         )}
-        {/* A package whose npm libraries did not install is on disk and usable
-            but incomplete, and that outlives the toast the person dismissed at
-            install time. The note carries its own remedy, so it is shown in
-            full rather than summarised (DOR-1341). */}
+        {/* What is wrong with the package's npm libraries: ones that did not
+            install (DOR-1341), or known security problems npm's audit found
+            (DOR-2395); never the couldn't-check line. Either outlives the toast
+            the person dismissed at install time. Each note carries its own
+            remedy, so it is shown in full rather than summarised; a finding
+            is amber only in its counts sentence. */}
         {dependencyWarnings.length > 0 && (
           <div className="mt-1 space-y-0.5">
             {dependencyWarnings.map((warning) => (
-              <p key={warning} className="text-status-warning-fg flex items-start gap-1 text-xs">
-                <AlertTriangle className="mt-0.5 size-3 shrink-0" aria-hidden />
-                <span>{warning}</span>
-              </p>
+              <DependencyWarningNote key={warning} warning={warning} />
             ))}
           </div>
         )}
@@ -536,13 +527,11 @@ export function InstalledPackagesView() {
                 onUpdateClick={() => {
                   if (updateState.kind !== 'update-available') return;
                   const item = { installation: pkg, check: updateState.check };
-                  // A new version that runs anything on its own is confirmed
-                  // first, with what it runs listed; one that runs nothing
-                  // updates straight away (DOR-2306).
+                  // A new version that runs anything on its own, or adds an
+                  // npm library, is confirmed first with it listed; one that
+                  // does neither updates straight away (DOR-2306, DOR-2393).
                   if (
-                    disclosesAnything(updateState.check.disclosed) ||
-                    updateState.check.extensions === undefined ||
-                    updateState.check.extensions.length > 0
+                    rowUpdateNeedsConfirm(updateState.check, integrityByPath?.get(pkg.installPath))
                   ) {
                     setConfirmingUpdate([item]);
                   } else {

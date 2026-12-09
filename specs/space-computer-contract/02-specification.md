@@ -7,7 +7,7 @@ status: specified
 
 # The contract over the wire: the build plan
 
-**Status:** Specified. Planning only; no code lands from this document.
+**Status:** Specified; being built. W1 to W8 and W11 have landed (DOR-5163 tracks the rest). Planning only; no code lands from this document.
 **Linear:** epic DOR-5152. The wire operations DOR-5163; the hello DOR-5164; the permission gate across the wire DOR-5166; `computer-local` on the contract DOR-5167; the computer record DOR-5168; adding a machine DOR-5169; a Mac as the home DOR-5170. Also DOR-3367 (an agent on another computer sees only the tools that can run for it), DOR-2346 (lock ownership that does not depend on the transport) and DOR-2874 (one computer runs an agent at a time; its step DOR-2883).
 **Carries out:** ADR [`261124-150516`](../../decisions/261124-150516-space-side-and-computer-side-one-contract-two-entries.md) for the wire. **Builds on:** ADRs `261125-113808` (each agent has one home), `261124-194115` (a Mac is the home of its private space), `261015-042933` (hubs, space servers and agent computers), `261122-173853` (one space model), `261124-150517` (turns survive restarts).
 **Parts of this folder:** [01-ideation.md](01-ideation.md); [design-permission-gate.md](design-permission-gate.md) (called "the gate note" here). **Earlier steps:** step 5, [`turns-survive-restarts/02-specification.md`](../turns-survive-restarts/02-specification.md), whose build steps are named T1 to T20 here; step 6, [`computer-side-starts-alone/02-specification.md`](../computer-side-starts-alone/02-specification.md), whose build steps are C1 to C23 and whose ports are P1 to P6.

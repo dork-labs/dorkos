@@ -21,6 +21,7 @@ import { CapabilityToolError } from '../../core/capabilities/mcp-envelope.js';
 import { isServerPrincipal } from '../principal/server-principal.js';
 import type { ServerPrincipalProof } from '../../core/connections-lease/index.js';
 import { SERVICE_CATALOG_TOOL_NAME } from '@dorkos/shared/connections-lease';
+import type { AgentAllowanceTool } from '@dorkos/shared/connector-agent-allowance-schemas';
 import {
   ConnectorAccessQueryError,
   type ConnectorAccessQueryService,
@@ -28,7 +29,11 @@ import {
 import type { ConnectorExecutionAuthorizationService } from './authorization-service.js';
 import type { ConnectorExecutionBroker } from './execution-broker.js';
 import type { DestructiveHoldService } from './destructive-hold.js';
-import { cancelWindowFor } from './destructive-hold-window.js';
+import { allowanceMayRunUnasked, cancelWindowFor } from './destructive-hold-window.js';
+import {
+  preflightWithAllowance,
+  type AllowancePreflightDeps,
+} from '../access/allowance-preflight.js';
 import { outsideWordsNote } from '../../core/turn-power/marked-turn-copy.js';
 import { markCallerTurnOutsider } from '../../core/capabilities/mark-caller-turn.js';
 import type { HeldActionOutcome } from '../../notifications/connector-hold-notifications.js';
@@ -73,6 +78,18 @@ export interface ConnectorExecutionCapabilityDeps {
    * write upgrade. Absent, lists carry the note that names no level.
    */
   readonly operationsNote?: (agentId: string, connectionId: string, toolkit: string) => string;
+  /**
+   * What a write's or destructive call's preflight reads an agent's allowance through: the database
+   * and who started the chat's chain (DOR-5645, `access/allowance-preflight.ts`), and whether the
+   * allowance lets one archive run with no card or cancel window. Absent, every call asks.
+   */
+  readonly allowance?: Pick<AllowancePreflightDeps, 'db' | 'origin'> & {
+    /** The allowance rule for one destructive call, on its preflight (`should-ask.ts`). */
+    readonly archiveAllowed?: (
+      preflight: CapabilityPreflightResult,
+      identity?: { agentPath: string; displayName?: string }
+    ) => boolean;
+  };
 }
 
 function requireRequestService(deps: ConnectorExecutionCapabilityDeps) {
@@ -216,13 +233,23 @@ function executionCapability(
     // id beside its principal-bound discovery tools from
     // CONNECTOR_RUNTIME_CAPABILITY_IDS instead.
     surfaces: {},
-    preflight: async (deps, input, context) =>
-      requireExecutionDeps(deps).authorization.preflight({
+    preflight: async (deps, input, context) => {
+      const executionDeps = requireExecutionDeps(deps);
+      const principal = requirePrincipal(context);
+      const agent = context.connectorAgentId;
+      // A write or destructive call also reads what an agent's allowance is decided on (DOR-5645).
+      if (classification !== 'read' && executionDeps.allowance) {
+        const { authorization, broker, allowance } = executionDeps;
+        const reads = { authorization, broker, db: allowance.db, origin: allowance.origin };
+        return preflightWithAllowance(reads, id as AgentAllowanceTool, input, principal, agent);
+      }
+      return executionDeps.authorization.preflight({
         capabilityId: id,
         target: input,
-        principal: requirePrincipal(context),
-        ...(context.connectorAgentId ? { requestedAgentId: context.connectorAgentId } : {}),
-      }),
+        principal,
+        ...(agent ? { requestedAgentId: agent } : {}),
+      });
+    },
     // Only the destructive class waits out a cancel window; see
     // `destructive-hold-window.ts` for who is held and who keeps the card.
     ...(classification === 'destructive'
@@ -232,7 +259,18 @@ function executionCapability(
             _input: unknown,
             context: CapabilityInvocationContext,
             preflight: CapabilityPreflightResult
-          ) => cancelWindowFor(requireExecutionDeps(deps).holds, context, preflight),
+          ) => {
+            const { allowance, holds } = requireExecutionDeps(deps);
+            // An archive a person's yes covers runs now, with no card and no window (DOR-5645),
+            // where the window's own rules would let it run (`allowanceMayRunUnasked`).
+            const allowed = allowance?.archiveAllowed;
+            const mayRun = allowed !== undefined && (await allowanceMayRunUnasked(context));
+            if (mayRun && allowed(preflight, context.identity)) {
+              const authorityBindingDigest = preflight.authorityBinding.approvalScope.digest;
+              return async () => ({ via: 'allowance' as const, authorityBindingDigest });
+            }
+            return cancelWindowFor(holds, context, preflight);
+          },
         }
       : {}),
     invoke: async (deps, input, context) => {
@@ -263,7 +301,9 @@ function executionCapability(
         // A read hands the turn someone else's text, whatever came back (DOR-3969). Every read,
         // not a list of apps: nearly every read carries text someone else wrote. The mark names
         // the account, so a write back to that same account alone can skip the ask (DOR-4794).
-        if (classification === 'read') {
+        // A write's answer is that app's text too (DOR-5646): the connection the preflight
+        // verified, never the one the arguments name. A destructive call keeps its generic mark.
+        if (classification !== 'destructive') {
           markCallerTurnOutsider(context, { kind: 'connector', connectionId });
         }
       }
@@ -319,6 +359,7 @@ const listGrantedOperations = defineCapability({
       const listed = withOperationSpending(
         await connectorDeps.access.listRuntimeOperations(principal, input.connectionId)
       );
+      markListedOperations(context, input.connectionId, listed.connectionId);
       // An empty list is refused above, so the first action names the app.
       const toolkit = listed.operations[0]?.toolkit;
       if (!toolkit) return listed;
@@ -327,10 +368,27 @@ const listGrantedOperations = defineCapability({
         outsideLevelsListNote(toolkit, false);
       return { ...listed, note };
     } catch (error) {
+      markCallerTurnOutsider(context, { kind: 'dorkos-tool' });
       return accessError(error);
     }
   },
 });
+
+/**
+ * Mark the turn after an operations list (DOR-5646): the operations and their schemas are the
+ * provider's catalog text, so the turn takes the connection's own source when the access check
+ * answered for exactly the connection asked about, and a generic one otherwise.
+ */
+function markListedOperations(
+  context: Parameters<typeof markCallerTurnOutsider>[0],
+  asked: string,
+  answered: string
+): void {
+  markCallerTurnOutsider(
+    context,
+    answered === asked ? { kind: 'connector', connectionId: answered } : { kind: 'dorkos-tool' }
+  );
+}
 
 const ConnectorRequestStatusInputSchema = z.object({ requestId: z.string().min(1) }).strict();
 

@@ -419,11 +419,12 @@ export type GrantedApproval =
    */
   | { via: 'permission'; source: PermissionSource }
   /**
-   * A connected-app action waited out its cancel window and nobody cancelled
-   * it (spec `trusted-by-default-flip` §5.6). Bound to the authority it was held
-   * with, so the broker refuses it for any other action or account.
+   * A connected-app action waited out its cancel window and nobody cancelled it (spec
+   * `trusted-by-default-flip` §5.6), bound to its authority: the broker refuses it elsewhere.
    */
-  | { via: 'hold'; holdId: string; authorityBindingDigest: string };
+  | { via: 'hold'; holdId: string; authorityBindingDigest: string }
+  /** A Linear archive a person's yes covers (DOR-5645), bound to its authority the same way. */
+  | { via: 'allowance'; authorityBindingDigest: string };
 
 /**
  * What the gate decided, discriminated by `outcome`.

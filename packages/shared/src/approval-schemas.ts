@@ -532,6 +532,12 @@ export const MarketplacePackageSummarySchema = z
     risks: z.array(MarketplaceRiskSchema),
     /** Update only: things it already runs that stay exactly the same. */
     unchangedCount: z.number().int().min(0),
+    /**
+     * Update only: npm libraries it already downloads, declared the same way
+     * (DOR-2393). Counted apart from {@link unchangedCount}: a library is not
+     * something the package runs on its own. Absent from older servers.
+     */
+    unchangedLibraryCount: z.number().int().min(0).optional(),
     /** Update only: one line said for the whole package, shown under its verdict. */
     note: z.string().max(4_000).optional(),
   })

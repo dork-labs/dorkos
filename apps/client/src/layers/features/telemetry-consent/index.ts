@@ -3,8 +3,9 @@
  *
  * The first-run sharing card, in three variants (ADR 261122-133041):
  *
- * - `opt-in` ({@link TelemetryConsentMoment}): today's invitation, on every
- *   build while the per-build default is off. Every channel is off until the
+ * - `opt-in` ({@link TelemetryConsentMoment}): the invitation, on every build
+ *   whose per-build default is off (source builds, `DORKOS_TELEMETRY_DEFAULT=off`,
+ *   a kill switch). Every channel is off until the
  *   person says yes (ADR 260727-182651).
  * - `inform` ({@link TelemetryInformMoment}): an official build outside the
  *   gated regions, where sharing is on by default once the card has shown.

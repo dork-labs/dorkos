@@ -140,6 +140,8 @@ describe('CONFIG_WRITE_POLICY drift guard', () => {
       // (spec `keep-awake`).
       'keepAwake.wakeForScheduledTasks',
       'keepAwake.whileAgentsWork',
+      // Turning it down hides security fixes from the person (DOR-3069).
+      'marketplace.updateNotices',
       'mcp.apiKey',
       'mcp.enabled',
       'mcp.rateLimit.enabled',
@@ -192,6 +194,9 @@ describe('CONFIG_WRITE_POLICY drift guard', () => {
       'profile.displayNameSource.agentName',
       'profile.displayNameSource.kind',
       'providers',
+      // How much one published page may copy off this machine (DOR-5405).
+      'publishing.limits.versionBytes',
+      'publishing.limits.versionFiles',
       'relay.dataDir',
       'relay.maxAgentTurnsPerAgentPerHour',
       'relay.maxAgentTurnsTotalPerHour',

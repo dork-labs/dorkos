@@ -16,6 +16,7 @@ import { strictestOrigin, type ChainOrigin } from '@dorkos/shared/turn-start-car
 import { ceilingHoldsForOutsider } from '@dorkos/shared/permission-semantics';
 import { primaryOf } from '../../session/resolution/session-key-registry.js';
 import { isOwnersCleanTurn } from './held-chat-mark.js';
+import { readSourcesOf, type ReadMarkSource } from './live-outsider-turns.js';
 
 /** How many conversations are remembered. */
 const MEMORY = 10_000;
@@ -62,6 +63,16 @@ export function turnStart(sessionId: string): TurnStart {
   const ids = [sessionId, primaryOf(sessionId)];
   if (ids.some((id) => starts.get(id) === true)) return 'marked';
   return ids.some((id) => starts.get(id) === false) ? 'clean' : 'unknown';
+}
+
+/**
+ * Every source the chat's current turn read outside text from (`live-outsider-turns.ts`), under
+ * any id the chat answers to here.
+ *
+ * @param sessionId - The chat, by any id it answers to here.
+ */
+export function chatReadSources(sessionId: string): readonly ReadMarkSource[] {
+  return readSourcesOf(primaryOf(sessionId));
 }
 
 /**
@@ -113,6 +124,28 @@ const pendingRoom = new Map<string, ChainOrigin>();
  * forgets it.
  */
 const strangerSeats = new Map<string, true>();
+/**
+ * Room seat chats this process saw born: their first turn launched here, with no row before it
+ * (Security's condition 1 on switching the allowance on). Only such a seat's room turn can be
+ * `team`. A seat older than the process, one evicted from here, or one that ran a `stranger` turn
+ * reads `unknown` at best, because its history may hold a stranger's words that
+ * {@link strangerSeats} no longer remembers (a restart, an eviction). A durable flag would let an
+ * older seat be `team` again; until then this fails closed.
+ */
+const seatsBornHere = new Map<string, true>();
+
+/**
+ * Note that a room seat chat's first turn is launching in this process, so its whole history is
+ * this process's to know. Called as a room turn starts whose launch found the chat had no row yet
+ * (`roomTurn.firstTurn`).
+ *
+ * @param sessionId - The seat chat, by the id its first turn is sent under.
+ */
+export function noteSeatBornHere(sessionId: string): void {
+  // A seat that already ran a stranger's turn is never clean again, however its launch read.
+  if ([sessionId, primaryOf(sessionId)].some((id) => strangerSeats.has(id))) return;
+  rememberOrigin(seatsBornHere, sessionId, true);
+}
 
 /** Set a key as the newest, dropping the oldest past the bound. */
 function rememberOrigin<T>(map: Map<string, T>, key: string, origin: T): void {
@@ -136,11 +169,20 @@ export function noteRoomChainOrigin(turnId: string, origin: ChainOrigin): void {
   rememberOrigin(pendingRoom, turnId, origin);
 }
 
-/** A room turn's origin on its seat's chat: once a chat ran a `stranger` turn, it stays so. */
+/**
+ * A room turn's origin on its seat's chat: once a chat ran a `stranger` turn, it stays so; and it
+ * is `team` only on a seat born in this process ({@link seatsBornHere}).
+ */
 function roomOriginOnSeat(sessionId: string, origin: ChainOrigin): ChainOrigin {
-  if (origin === 'stranger') rememberOrigin(strangerSeats, sessionId, true);
-  const ids = [sessionId, primaryOf(sessionId)];
-  return ids.some((id) => strangerSeats.has(id)) ? 'stranger' : origin;
+  const ids = [...new Set([sessionId, primaryOf(sessionId)])];
+  if (origin === 'stranger') {
+    rememberOrigin(strangerSeats, sessionId, true);
+    // Never clean again, even once the stranger note is evicted.
+    for (const id of ids) seatsBornHere.delete(id);
+  }
+  if (ids.some((id) => strangerSeats.has(id))) return 'stranger';
+  if (origin === 'team' && !ids.some((id) => seatsBornHere.has(id))) return 'unknown';
+  return origin;
 }
 
 /**
@@ -195,6 +237,7 @@ export function noteChainOriginAtStart(
   const pending = turnId === undefined ? undefined : pendingRoom.get(turnId);
   if (turnId !== undefined) pendingRoom.delete(turnId);
   let origin = originAtStart(sessionId, opts, level, pending);
+  if (opts?.roomTurn?.firstTurn === true) noteSeatBornHere(sessionId);
   if (opts?.roomTurn !== undefined) origin = roomOriginOnSeat(sessionId, origin);
   // Words another chat staged ride this turn as context: not the owner's alone, whoever sent it.
   const staged = opts?.additionalContext?.some((entry) => entry.kind === 'staged_context');
@@ -242,6 +285,10 @@ export function chainOriginOf(sessionId: string): ChainOrigin {
 export function aliasChainOrigin(from: string, to: string): void {
   // The same chat under a new id keeps a stranger's words.
   if (from !== to && strangerSeats.has(from)) rememberOrigin(strangerSeats, to, true);
+  // A renamed seat born here is still that seat, unless the new id ran a stranger's turn.
+  if (from !== to && seatsBornHere.has(from) && !strangerSeats.has(to)) {
+    rememberOrigin(seatsBornHere, to, true);
+  }
   const origin = origins.get(from);
   if (from === to || origin === undefined) return;
   const existing = origins.get(to);
@@ -270,9 +317,13 @@ export function carryChainOrigin(from: string, to: string): void {
   );
 }
 
-/** Forget every chain origin, stranger seat and pending room note, as a restart does. For tests. */
+/**
+ * Forget every chain origin, stranger seat, seat born here and pending room note, as a restart
+ * does. For tests.
+ */
 export function resetChainOrigins(): void {
   origins.clear();
   pendingRoom.clear();
   strangerSeats.clear();
+  seatsBornHere.clear();
 }

@@ -11,6 +11,10 @@ name: main-red-alarm
 # closed issues are the record of main's red time. The nightly Evals run guards
 # no merge and runs on main only by schedule, so it is read by its schedule
 # runs, and its issues stay out of the red budget.
+# Every other workflow with scheduled runs on main is found on each poll and
+# gets a "main schedule is red: <workflow>" issue, naming its owner, once its
+# newest 2 schedule runs in a row are red; those issues stay out of the red
+# budget too, and never escalate (Dec 8).
 #
 # It replaces the laptop alarm, whose DorkOS schedule needed a person's
 # approval and never ran: main's full browser run was red from Nov 26 to
@@ -82,4 +86,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          # Find the other scheduled workflows on cron and manual polls and
+          # after a scheduled run, not after every push run (API budget).
+          DISCOVER: ${{ (github.event_name != 'workflow_run' || github.event.workflow_run.event == 'schedule') && '1' || '0' }}
         run: bash scripts/main-red-alarm.sh act

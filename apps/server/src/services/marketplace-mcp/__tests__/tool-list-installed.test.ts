@@ -357,11 +357,15 @@ describe('createListInstalledHandler — checkUpdates', () => {
       ],
     }));
     const lookupCommitSha = vi.fn(async () => 'a'.repeat(40));
+    const fetchDorkosSidecar = vi.fn(async () => ({
+      schemaVersion: 1 as const,
+      plugins: { flow: { securityReleases: [{ version: '1.1.0', summary: 'Fixes a hook.' }] } },
+    }));
     const list = vi.fn(async () => [source]);
     const get = vi.fn(async () => source);
     // Every way the update check can reach the network, or the marketplace
     // configuration it would read to get there.
-    network = [resolveLatest, fetchMarketplaceJson, lookupCommitSha, list, get];
+    network = [resolveLatest, fetchMarketplaceJson, fetchDorkosSidecar, lookupCommitSha, list, get];
     deps = {
       dorkHome,
       logger: buildLogger(),
@@ -369,7 +373,7 @@ describe('createListInstalledHandler — checkUpdates', () => {
         dorkHome,
         installer: { resolveLatest, update: vi.fn(), preview: vi.fn() },
         sourceManager: { list, get },
-        fetcher: { fetchMarketplaceJson, lookupCommitSha },
+        fetcher: { fetchMarketplaceJson, fetchDorkosSidecar, lookupCommitSha },
         logger: buildLogger(),
       }),
     } as unknown as MarketplaceMcpDeps;
@@ -403,6 +407,10 @@ describe('createListInstalledHandler — checkUpdates', () => {
       version: '1.0.0',
       update: { status: 'update-available', latestVersion: '1.2.0', hasUpdate: true },
     });
+    // The update reaches a marked release, so an agent can tell the person (DOR-3069).
+    expect(byName.get('flow')!.update.securityFixes).toEqual([
+      { version: '1.1.0', summary: 'Fixes a hook.' },
+    ]);
     expect(byName.get('helper')!.update).toMatchObject({
       status: 'unknown',
       hasUpdate: false,

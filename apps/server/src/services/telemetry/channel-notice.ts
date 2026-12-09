@@ -10,9 +10,9 @@
  *
  * The rules:
  *
- * - Nothing is recorded while the per-build default is `off` (always, until
- *   the switch turns on), under an env kill switch, or once the person has
- *   answered. Today's card never reports at all.
+ * - Nothing is recorded while the per-build default is `off` (a source build,
+ *   or the switch off), under an env kill switch, or once the person has
+ *   answered. The opt-in card never reports at all.
  * - The viewing browser's locale and time zone count with the server's own:
  *   if either needs the choice, the showing was the choice, and `informed`
  *   is `false`.

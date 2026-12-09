@@ -38,6 +38,7 @@ import {
   resolveOpenCodeExecutable,
 } from './providers/check-dependencies.js';
 import type { OpenCodeClientProvider } from './sessions/session-mapper.js';
+import { prepareOpenCodeConfigDeps } from './providers/config-deps.js';
 import {
   OPENCODE_LABEL,
   OpenCodeSwitchPendingError,
@@ -566,6 +567,8 @@ export class OpenCodeServerManager implements OpenCodeClientProvider {
       grant,
       this.sessionEnvironment.plugin()
     );
+    await prepareOpenCodeConfigDeps(env, binary); // OpenCode's own plugin install, before boot
+    attempt?.checkCurrent();
     if (attempt && (!managedOnly || selected?.source === 'managed')) {
       this.running = plan;
       const url = await attempt.start(

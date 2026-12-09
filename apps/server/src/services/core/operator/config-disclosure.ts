@@ -228,6 +228,7 @@ export const CONFIG_DISCLOSURE = {
   'notifications.sounds.turnEnd': 'expose',
   'notifications.notifyOnTurnCompleteWhileAway': 'expose',
   'notifications.browserPermissionPrimerDismissed': 'expose',
+  'marketplace.updateNotices': 'expose',
 
   'logging.level': 'expose',
   'logging.maxLogSizeKb': 'expose',
@@ -355,6 +356,11 @@ export const CONFIG_DISCLOSURE = {
   'uploads.maxFileSize': 'expose',
   'uploads.maxFiles': 'expose',
   'uploads.allowedTypes': 'expose',
+
+  // The copy maker's limits for a published page (DOR-5405): two plain
+  // numbers, so an agent can say why a folder is too big to publish.
+  'publishing.limits.versionBytes': 'expose',
+  'publishing.limits.versionFiles': 'expose',
 
   'agents.defaultDirectory': 'expose',
   'agents.defaultAgent': 'expose',
