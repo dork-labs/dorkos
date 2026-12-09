@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { approvalSubjectPlace } from '@dorkos/shared/approval-schemas';
 import { readManifest, writeManifest } from '@dorkos/shared/manifest';
 import type { AgentManifest } from '@dorkos/shared/mesh-schemas';
 
@@ -62,6 +63,21 @@ const swapLink = () => {
 
 const scoutOnDisk = async () => (await readManifest(scoutPath))!;
 
+/** The handler's context once a card for Deputy at `place` was approved, as the gate hands it on. */
+const grantedFor = (approvalId: string, place: string) => ({
+  approval: {
+    via: 'approval' as const,
+    approvalId,
+    subjectBinding: { id: SEED.id, place },
+  },
+});
+
+/** A copy of Deputy in a folder of its own. */
+const copyOfDeputyAt = async (folder: string) => {
+  fs.mkdirSync(path.join(folder, '.dork'), { recursive: true });
+  await writeManifest(folder, SEED);
+};
+
 describe('the card names the agent the write changes', () => {
   it('names the agent being moved, not the one asking, with its folder', async () => {
     await call({ cwd: world.agentPath, account: 'client' });
@@ -84,6 +100,18 @@ describe('the card names the agent the write changes', () => {
     const card = world.approvals.listPending()[0]!;
     expect(card.subject).toMatchObject({ label: 'Deputy', id: SEED.id, place: world.agentPath });
     expect(card.summary).not.toContain('Impostor');
+  });
+
+  it('shows a control or direction character in the folder as a visible mark', async () => {
+    const folder = path.join(root, 'scribe\u202Eolleh\u0007');
+    await copyOfDeputyAt(folder);
+
+    await call({ cwd: folder, account: 'client' });
+
+    const { place } = world.approvals.listPending()[0]!.subject!;
+    expect(place).toBe(path.join(root, 'scribe<U+202E>olleh<U+0007>'));
+    expect(place).not.toContain('\u202E');
+    expect(place).not.toContain('\u0007');
   });
 });
 
@@ -132,7 +160,7 @@ describe('a link that points at another agent after the card', () => {
 
     const result = await createUpdateAgentExecutionHandler(DEPS)(
       { cwd: link, account: 'client' },
-      { approval: { via: 'approval', approvalId: card.approvalId, subject: card.subject } }
+      grantedFor(card.approvalId, world.agentPath)
     );
 
     expect(result.isError).toBe(true);
@@ -143,8 +171,7 @@ describe('a link that points at another agent after the card', () => {
   it('refuses a folder holding a copy of the same agent somewhere else', async () => {
     // Same id, another real folder: only the folder tells them apart.
     const twinPath = path.join(root, 'twin');
-    fs.mkdirSync(path.join(twinPath, '.dork'), { recursive: true });
-    await writeManifest(twinPath, SEED);
+    await copyOfDeputyAt(twinPath);
     const args = { cwd: link, account: 'client' };
     const asked = await call(args);
     const card = world.approvals.listPending()[0]!;
@@ -153,13 +180,41 @@ describe('a link that points at another agent after the card', () => {
     fs.symlinkSync(twinPath, link);
 
     await call({ ...args, approvalToken: asked.payload.approvalToken });
-    const direct = await createUpdateAgentExecutionHandler(DEPS)(args, {
-      approval: { via: 'approval', approvalId: card.approvalId, subject: card.subject },
-    });
+    const direct = await createUpdateAgentExecutionHandler(DEPS)(
+      args,
+      grantedFor(card.approvalId, world.agentPath)
+    );
 
     expect(JSON.parse(direct.content[0]!.text)).toMatchObject({ code: 'AGENT_CHANGED' });
     expect((await readManifest(twinPath))!.account).toBe('work');
     expect((await onDisk()).account).toBe('work');
+  });
+
+  it('compares the real folders, not the short form two long folders can share', async () => {
+    // Two copies of Deputy whose folders differ only before the part the card keeps.
+    const tail = `${'deep/'.repeat(36)}deputy`;
+    const first = path.join(root, 'a', tail);
+    const second = path.join(root, 'b', tail);
+    await copyOfDeputyAt(first);
+    await copyOfDeputyAt(second);
+    expect(approvalSubjectPlace(first, undefined)).toBe(approvalSubjectPlace(second, undefined));
+    fs.unlinkSync(link);
+    fs.symlinkSync(first, link);
+    const args = { cwd: link, account: 'client' };
+    await call(args);
+    const card = world.approvals.listPending()[0]!;
+    expect(card.subject?.place).toBe(approvalSubjectPlace(first, undefined));
+    fs.unlinkSync(link);
+    fs.symlinkSync(second, link);
+
+    const result = await createUpdateAgentExecutionHandler(DEPS)(
+      args,
+      grantedFor(card.approvalId, first)
+    );
+
+    expect(JSON.parse(result.content[0]!.text)).toMatchObject({ code: 'AGENT_CHANGED' });
+    expect((await readManifest(second))!.account).toBe('work');
+    expect((await readManifest(first))!.account).toBe('work');
   });
 
   it('refuses at the file itself when it holds another agent than the one checked', async () => {

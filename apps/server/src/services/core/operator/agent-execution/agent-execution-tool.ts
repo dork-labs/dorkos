@@ -27,7 +27,6 @@
 import { z } from 'zod';
 import { readManifest } from '@dorkos/shared/manifest';
 import { AgentRuntimeSchema } from '@dorkos/shared/mesh-schemas';
-import { approvalSubjectPlace } from '@dorkos/shared/approval-schemas';
 import { EFFORT_LEVELS } from '@dorkos/shared/constants';
 import {
   CapabilityToolError,
@@ -39,7 +38,7 @@ import {
   type CapabilityHandlerContext,
 } from '../../capabilities/index.js';
 import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
-import { homeForShortFolders, validateBoundaryOrDorkHome } from '../../../../lib/boundary.js';
+import { validateBoundaryOrDorkHome } from '../../../../lib/boundary.js';
 import { agentSelectorSchema } from '../agent-file-inputs.js';
 import { describeExecutionChange, type AgentExecutionChange } from '../agent-execution.js';
 import type {
@@ -310,18 +309,20 @@ export function createUpdateAgentExecutionHandler(deps: AgentToolDeps) {
 
 /**
  * Whether the agent this write reached is the one the card named, by id and
- * folder (DOR-5626). A folder can point at another agent between the card and
- * the write; the approval is bound to the agent too, so this is the last check,
- * at the write itself. A call no card was answered for has nothing to compare.
+ * real folder, compared as they are (DOR-5626): the card's short form can be
+ * the same for two folders. A folder can point at another agent between the
+ * card and the write; the approval is bound to the agent too, so this is the
+ * last check, at the write itself. A call no card was answered for, or a card
+ * that named no agent, has nothing to compare.
  */
 function isTheAgentTheCardNamed(
   context: CapabilityHandlerContext,
   id: string,
   agentPath: string
 ): boolean {
-  const shown = context.approval?.via === 'approval' ? context.approval.subject : undefined;
-  if (!shown) return true;
-  return shown.id === id && shown.place === approvalSubjectPlace(agentPath, homeForShortFolders());
+  const bound = context.approval?.via === 'approval' ? context.approval.subjectBinding : undefined;
+  if (!bound) return true;
+  return bound.id === id && bound.place === agentPath;
 }
 
 /** Who approved (M5): the signed-in account, or `null` for the local operator with login off. */

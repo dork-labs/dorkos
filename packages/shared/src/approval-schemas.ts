@@ -133,7 +133,7 @@ export type ApprovalSubject = z.infer<typeof ApprovalSubjectSchema>;
  * A subject's folder as a card shows it (DOR-5626): a folder in this
  * computer's home in short form (`~/agents/scribe`), anyone else's folder as it
  * is, and a long one cut from the front, since a folder is checked by its end.
- * One function for the card and for the check at the write, so the two agree.
+ * For display only: the write compares the real folder, never this.
  *
  * @param folder - The absolute folder.
  * @param home - This computer's home folder, when known.
@@ -204,7 +204,23 @@ export const ApprovalServiceRecipientSchema = z
 export type ApprovalServiceRecipient = z.infer<typeof ApprovalServiceRecipientSchema>;
 
 /** Control (C0, C1) and format characters, plus the line and paragraph separators. */
-const HIDDEN_RECIPIENT_CHARACTERS = /[\p{Cc}\p{Cf}\u{2028}\u{2029}]/gu;
+const HIDDEN_APPROVAL_CHARACTERS = /[\p{Cc}\p{Cf}\u{2028}\u{2029}]/gu;
+
+/**
+ * Text for a card with every control, direction or other invisible format
+ * character shown as a visible `<U+…>` marker, so it reads as it is. Not cut:
+ * a recipient ({@link inertRecipientText}) and a subject's folder (DOR-5626)
+ * each cut to their own cap afterwards.
+ *
+ * @param text - Text from outside DorkOS, as it is.
+ * @returns The same text with each such character replaced by its marker.
+ */
+export function revealHiddenApprovalText(text: string): string {
+  return text.replace(
+    HIDDEN_APPROVAL_CHARACTERS,
+    (ch) => `<U+${ch.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}>`
+  );
+}
 
 /**
  * A recipient made inert for the card (DOR-4592): every hidden character shown
@@ -217,10 +233,7 @@ const HIDDEN_RECIPIENT_CHARACTERS = /[\p{Cc}\p{Cf}\u{2028}\u{2029}]/gu;
  * @returns The text to show, and whether the cap had to shorten it.
  */
 export function inertRecipientText(text: string): { text: string; shortened: boolean } {
-  const shown = text.replace(
-    HIDDEN_RECIPIENT_CHARACTERS,
-    (ch) => `<U+${ch.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}>`
-  );
+  const shown = revealHiddenApprovalText(text);
   if (shown.length <= APPROVAL_SERVICE_RECIPIENT_MAX_LENGTH) {
     return { text: shown, shortened: false };
   }
