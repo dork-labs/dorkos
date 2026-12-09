@@ -469,12 +469,13 @@ export interface InstallResult {
    */
   installDigest?: string;
   /**
-   * The subset of {@link InstallResult.warnings} describing npm dependency
-   * problems (DOR-1341). Carried separately because these are the warnings
-   * that outlive the install: the installer persists them to the package's
-   * `install-metadata.json` sidecar, and the installed-package view keeps
-   * showing them until a reinstall clears them. A toast the person dismissed
-   * is not a record of a package that is still missing its libraries.
+   * The subset of {@link InstallResult.warnings} about the package's npm
+   * libraries: install problems (DOR-1341), audit findings (DOR-2395), and
+   * the audit's couldn't-check line. Carried separately because the first two
+   * outlive the install: the installer persists them to the package's
+   * `install-metadata.json` sidecar (never the couldn't-check line,
+   * `recordableDependencyWarnings`), and the installed-package view keeps
+   * showing them until a reinstall clears them.
    */
   dependencyWarnings?: string[];
   /**

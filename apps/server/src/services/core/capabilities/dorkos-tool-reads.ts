@@ -26,6 +26,7 @@
  * @module services/core/capabilities/dorkos-tool-reads
  */
 import { PERSONAL_MARKETPLACE_NAME } from '../../marketplace-mcp/personal-marketplace.js';
+import { NPM_AUDIT_FINDINGS_PREFIX } from '@dorkos/shared/marketplace-schemas';
 import { markCallerTurnOutsider, type CallerTurn } from './mark-caller-turn.js';
 import { CONNECTOR_OWNER_DOOR_READS } from './declarations/connector-door-reads.js';
 
@@ -116,6 +117,29 @@ const anyInstalledFromOutside =
       )
     );
   };
+
+/** How deep {@link holdsAuditFinding} looks into a result before it stops and marks. */
+const AUDIT_SEARCH_DEPTH = 8;
+
+/**
+ * Whether a marketplace result carries what npm's audit found (DOR-2395): a library's name and an
+ * advisory's title, both written by strangers. Searched anywhere in the result, since installs,
+ * updates and installed lists put the warning in different places; a result too deep to search
+ * marks.
+ */
+function holdsAuditFinding(value: unknown, depth = 0): boolean {
+  if (typeof value === 'string') return value.startsWith(NPM_AUDIT_FINDINGS_PREFIX);
+  if (!value || typeof value !== 'object') return false;
+  if (depth >= AUDIT_SEARCH_DEPTH) return true;
+  const children = Array.isArray(value) ? value : Object.values(value);
+  return children.some((child) => holdsAuditFinding(child, depth + 1));
+}
+
+/** A check that also marks a result carrying an npm audit finding. */
+const orAuditFinding =
+  (check?: ReturnsOutsideText): ReturnsOutsideText =>
+  (returned) =>
+    holdsAuditFinding(returned) || (check?.(returned) ?? false);
 
 /** Every DorkOS tool an agent can reach, by capability id or hand-registered tool name. */
 export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
@@ -208,10 +232,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'connectors.execute_write': 'self',
   'connectors.list_granted_operations': 'self',
   // ── Marks when a listed entry came from a third-party package ──────────────
-  'marketplace.list_installed': anyInstalledFromOutside('installed'),
+  'marketplace.list_installed': orAuditFinding(anyInstalledFromOutside('installed')),
   // The marketplace's reads on `/api/marketplace/*` (DOR-4978) mark the same way.
-  'marketplace.list_installations': anyInstalledFromOutside('packages'),
-  'marketplace.read_installed': anyInstalledFromOutside('installations'),
+  'marketplace.list_installations': orAuditFinding(anyInstalledFromOutside('packages')),
+  'marketplace.read_installed': orAuditFinding(anyInstalledFromOutside('installations')),
   // A failed fetch's `reason` can carry git's stderr or a remote's `remote:` lines.
   'marketplace.list_sources': anySourceFetchReason,
   'marketplace.list_marketplaces': anySourceFetchReason,
@@ -255,8 +279,9 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'operator.config_patch': 'local',
   'operator.sidebar_add_to_group': 'local',
   'operator.sidebar_remove_from_group': 'local',
-  'marketplace.install': 'local',
-  'marketplace.update': 'local',
+  // What a package's npm libraries were found to have (DOR-2395) is a stranger's words.
+  'marketplace.install': orAuditFinding(),
+  'marketplace.update': orAuditFinding(),
   'marketplace.uninstall': 'local',
   'marketplace.create_package': 'local',
   'marketplace.link': 'local',

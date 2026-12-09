@@ -441,8 +441,21 @@ describe('PluginInstallFlow', () => {
    * argv assertion.
    */
   describe.skipIf(process.platform === 'win32')('npm dependencies', () => {
-    /** Put an executable stub named `npm` at the front of `PATH`. */
-    async function stubNpm(script: string): Promise<void> {
+    /** A clean `npm audit --json` answer, so a test measures only the install step. */
+    const CLEAN_AUDIT = JSON.stringify({
+      vulnerabilities: {},
+      metadata: { vulnerabilities: { info: 0, low: 0, moderate: 0, high: 0, critical: 0 } },
+    });
+
+    /**
+     * Put an executable stub named `npm` at the front of `PATH`. `npm audit`
+     * prints `audit` (clean by default); anything else runs `script`.
+     */
+    async function stubNpm(script: string, audit = CLEAN_AUDIT): Promise<void> {
+      script = script.replace(
+        '#!/bin/sh\n',
+        `#!/bin/sh\nif [ "$1" = audit ]; then echo '${audit}'; exit 1; fi\n`
+      );
       const binDir = await mkdtemp(path.join(tmpdir(), 'install-plugin-npm-stub-'));
       cleanupDirs.push(binDir);
       const stub = path.join(binDir, 'npm');
@@ -474,6 +487,38 @@ describe('PluginInstallFlow', () => {
       expect(await pathExists(path.join(installRoot, 'node_modules', 'zod', 'index.js'))).toBe(
         true
       );
+    });
+
+    it('keeps what npm audit found on the result and the installed record (DOR-2395)', async () => {
+      const audit = JSON.stringify({
+        vulnerabilities: {
+          'bad-lib': { severity: 'high', via: [{ title: 'Bad thing', severity: 'high' }] },
+          'meh-lib': { severity: 'low', via: [{ title: 'Meh', severity: 'low' }] },
+          'meh-lib-2': { severity: 'low', via: ['meh-lib'] },
+        },
+        metadata: { vulnerabilities: { info: 0, low: 2, moderate: 0, high: 1, critical: 0 } },
+      });
+      await stubNpm(
+        '#!/bin/sh\nmkdir -p node_modules/zod\necho ok > node_modules/zod/index.js\n',
+        audit
+      );
+      const deps = await buildDeps();
+      cleanupDirs.push(deps.dorkHome);
+      const manifest = buildManifest({ name: 'audited' });
+      const pkgPath = await stagePackage({
+        manifest,
+        packageJson: { name: 'audited', dependencies: { zod: '^4.3.6' } },
+      });
+      cleanupDirs.push(pkgPath);
+
+      const result = await new PluginInstallFlow(deps).install(pkgPath, manifest, {});
+
+      expect(result.ok).toBe(true);
+      expect(result.warnings).toHaveLength(1);
+      expect(result.warnings[0]).toContain('1 high, 2 low');
+      expect(result.warnings[0]).toContain('bad-lib (high: "Bad thing")');
+      // The record the installer persists to install-metadata.json.
+      expect(result.dependencyWarnings).toEqual(result.warnings);
     });
 
     it('still installs the package, with a warning, when npm fails', async () => {
