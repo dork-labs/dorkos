@@ -4,12 +4,7 @@ title: A label change no longer re-runs release-window, and security-gate dates 
 kind: incident-fix
 status: proposed
 actor: agent
-gates:
-  [
-    wf.required-workflows-on-label.rerun,
-    wf.required-workflows-on-label-pr.rerun,
-    wf.security-gate.security-gate,
-  ]
+gates: [wf.required-workflows-on-label-pr.rerun, wf.security-gate.security-gate]
 prs: []
 hypothesis:
   metric: tracked.escaped
@@ -28,3 +23,5 @@ re-runs its failed runs when a freeze lifts. And `lastRequiredCheck` now reads e
 passes that ends in its newest result. A re-run that passes again changes nothing Security saw, so it
 no longer makes a label look older; a check that turns green after the label still refuses it.
 Revert if a label goes on before a required check's result changed and the gate accepts it.
+
+Dec 8, 2026: `wf.required-workflows-on-label.rerun` dropped from `gates`; that workflow is deleted and its twin, still listed, carries the same change (ledger 261208-120500).

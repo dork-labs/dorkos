@@ -2,7 +2,7 @@
 id: 261201-181215
 title: A label change re-runs the required workflows' runs on the pull request's head
 kind: incident-fix
-status: proposed
+status: reverted
 actor: agent
 gates: [wf.required-workflows-on-label.rerun]
 prs: []
@@ -21,3 +21,5 @@ the workflow (`pull_request_target`, actions: write only, no checkout, no secret
 latest completed run of each id in main's required-workflow-runs.jq on the pull request's head. Ids with a
 run in progress are left alone. Any doubt re-runs nothing. Revert if a label change ever re-runs a run
 outside the fixed set.
+
+Retired Dec 8, 2026: `required-workflows-on-label.yml` is deleted (it has not started since Dec 2). Its `pull_request` twin `required-workflows-on-label-pr.yml` carries the same step; see ledger 261208-120500.
