@@ -380,7 +380,7 @@ One ordered list, by what each step needs and unlocks. No dates. Steps 1 to 19 a
 16. **One space model, two stores, one proof they agree** ([the space side](#3-the-space-side), steps 3 and 4). Needs 12. `work_links` gets its contract with the rest (DOR-5139).
 17. **One message system** ([Conversations](#6-conversations-and-delivery)). Needs 5, for delivery records.
 18. **Playbooks** ([Conversations](#6-conversations-and-delivery)): a person picks how a team of agents works, and DorkOS holds the rules (epic DOR-5156; the spec is DOR-5181). Needs 4 and 6 (every act of working together is a capability on every runtime, behind one gate), 5 (the turn port and the run record) and 17 (every chat is a conversation, so work can move). The first three playbooks are DorkOS's own. Spec `specs/playbooks/`; stage 1 needs step 6's C9b, C10, C11 and C12c, step 5's T9, T10 and T15, and item 17's MS2 and MS3 for the seat a placed thread works in; stage 2, moving work, needs step 5's T6 and item 17's MS12 and MS19.
-19. **Publish and share** ([Publish and share](#14-publish-and-share)): a mini app or a doc published as a page on DorkOS Publish, a service of its own; a published mini app is a live app. Its first stage needs only DorkOS Publish's contract and the service, which stand apart from the app; the app as a client needs 1 and 2 (capabilities and a reference kind); sharing with a space's members also needs 12 and a space with more than one person (11 or 15). Beside 14 to 18.
+19. **Publish and share** ([Publish and share](#14-publish-and-share)): a mini app or a doc published as a page on DorkOS Publish, a service of its own; a published mini app is a live app. Its first stage needs only DorkOS Publish's contract and the service, which stand apart from the app; the app as a client needs 1 and 2 (capabilities and a reference kind); sharing with a space's members also needs 12 and a space with more than one person (11 or 15). Beside 14 to 18. The contract is built and the service is up for static pages; the app as a client is not built.
 
 **Engineering tracks around the list.**
 
@@ -418,7 +418,7 @@ If you see one of these stated as the plan, it is out of date.
 
 ## 14. Publish and share
 
-**Today.** What agents make stays inside the DorkOS that made it. A mini app opens only in the app that installed it; its server half, when it has one, runs there in the server's own process by default, or as a limited process of its own when its manifest asks for one (`services/extensions/`, `services/extensions/isolation/`). The canvas shows a doc in a room to the room's members, and in a person's own chat to that person (`services/canvas/`); nothing serves either one to a person outside. Remote access is the owner's own way in to their app, not a way to publish.
+**Today.** What agents make stays inside the DorkOS that made it. A mini app opens only in the app that installed it; its server half, when it has one, runs there in the server's own process by default, or as a limited process of its own when its manifest asks for one (`services/extensions/`, `services/extensions/isolation/`). The canvas shows a doc in a room to the room's members, and in a person's own chat to that person (`services/canvas/`); nothing serves either one to a person outside. Remote access is the owner's own way in to their app, not a way to publish. DorkOS Publish, the hosted service for published pages, exists for static pages; what it holds, its limits and its rules for each page are ADR `261207-140705` rule 12. Its contract is in `packages/cloud-api` (`publish.ts`). The app side is not built: no DorkOS publishes to it yet (DOR-5302).
 
 **Target.** A person or an agent publishes a mini app or a doc as a **published page**: a saved, versioned copy with a link. A published mini app is a live app that anyone it is shared with can use, with no DorkOS of their own.
 
@@ -426,15 +426,15 @@ If you see one of these stated as the plan, it is out of date.
 - **One home, always on.** A page lives on DorkOS Publish, a hosted service of its own, on the person's account. Later a DorkOS server a person runs can be a page's home by answering the same contract. A page has no second copy that drifts, and its owner can download it or take it down. Pages stay up while a person's DorkOS sleeps, so nothing wakes for a viewer. A person's DorkOS in the cloud holds no published page.
 - **Private first.** A new page opens for its owner alone. Who else can open it is a set of ways in, and any one is enough: people on its list (single addresses, or a whole email domain), a password, or anyone with the link. A space's members and listing in public come later.
 - **An agent may publish; an agent needs a yes to widen.** In DorkOS, publish, update, list and take down are capabilities, so the command line, the HTTP API and agent tools come from one definition; they make the copy, ask for the yes and record it, then call DorkOS Publish's contract. Widening who can open a page gives new access, so an agent needs a yes from the Owner or its manager. An agent outside DorkOS uses DorkOS Publish's own MCP server, where a widening comes back as a link a signed-in person approves.
-- **A live app, in a sealed box.** A published mini app's page half runs in the viewer's browser, in a sandbox, served from a web address apart from the app. Its server half, when it has one, runs on DorkOS Publish in a sealed box of its own, with its own data and its own limits. A published doc has no code.
+- **A live app, in a sealed box.** A published mini app's page half runs in the viewer's browser, on the page's own origin, under ADR `261207-140705` rule 12. The first stage runs no server code. From step 6 below, a server half runs on DorkOS Publish in a sealed box of its own, with its own data and its own limits. A published doc has no code.
 - **None of the publisher's power.** From its box a published mini app cannot reach the publisher's private space, agents, connections, sign-ins or secrets. The publisher may grant it one named thing at a time when publishing. Whatever arrives through a grant is words from outside.
 - **The viewer's own account for the viewer's own things.** A page that shows a viewer's own live data, or acts for them, uses the viewer's DorkOS and connections, with the viewer's yes.
 - **A viewer can take a copy** into their own space. Code from someone else still needs a yes.
 
 **How we get there.**
 
-1. The contract: how a client publishes, updates, lists, sets who can open, pins and takes down a page on DorkOS Publish, in `packages/cloud-api` (DOR-5568). The cloud home's content host, its page report and its take-down command come out first (DOR-5569).
-2. The service's first stage, on DorkOS Cloud's side: static pages and docs, versions under one link, and the three ways in. Our own accounts only, each with a key given out by hand. From the first day nobody publishes without an account, every page asks not to be indexed, and one switch takes a page or an account down.
+1. The contract: how a client publishes, updates, lists, sets who can open, pins and takes down a page on DorkOS Publish, in `packages/cloud-api` (DOR-5568). The cloud home's content host, its page report and its take-down command come out first (DOR-5569). Done.
+2. The service's first stage, on DorkOS Cloud's side: static pages and docs, versions under one link, and the three ways in. Set up for our own accounts. Our own accounts only, each with a key given out by hand. Outside accounts also wait on the Public Suffix List entry (ADR `261207-140705` rule 12). From the first day nobody publishes without an account, every page asks not to be indexed, and one switch takes a page or an account down.
 3. DorkOS Publish's own MCP server, a thin layer over the contract, so an agent outside DorkOS can publish.
 4. The app as a client: the capabilities make the copy, ask for the yes and write the audit record, then call the contract. With this a person with only a Mac can publish, once they have an account on the hosted service.
 5. Sign-in with the hosted account replaces keys.
@@ -445,7 +445,7 @@ If you see one of these stated as the plan, it is out of date.
 
 **Open:** who owns a page an agent published or one made from a team space's doc; what the sealed box is built from and what it may reach. The specification settles each, and the operator decides.
 
-**Decided by.** ADR `261125-183122` and its amendment of 2026-11-30 (pages live on DorkOS Publish). The cases it added on 2026-11-25 to `261015-042933`, `261124-194115` and `261125-113808` are withdrawn. It builds on `261006-235238`, `261122-173853` and `261124-150519`.
+**Decided by.** ADR `261125-183122` and its amendment of 2026-11-30 (pages live on DorkOS Publish); ADR `261207-140705` rule 12 (what DorkOS Publish holds and how it serves a page). The cases it added on 2026-11-25 to `261015-042933`, `261124-194115` and `261125-113808` are withdrawn. It builds on `261006-235238`, `261122-173853` and `261124-150519`.
 
 ## Open questions
 
