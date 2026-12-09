@@ -29,6 +29,7 @@ import { PERSONAL_MARKETPLACE_NAME } from '../../marketplace-mcp/personal-market
 import { NPM_AUDIT_FINDINGS_PREFIX } from '@dorkos/shared/marketplace-schemas';
 import { markCallerTurnOutsider, type CallerTurn } from './mark-caller-turn.js';
 import { CONNECTOR_OWNER_DOOR_READS } from './declarations/connector-door-reads.js';
+import { anySecuritySummary } from './declarations/security-summary-reads.js';
 
 /**
  * A check on what a tool returned: whether it holds outside text. For a hand-registered tool, the
@@ -117,25 +118,6 @@ const anyInstalledFromOutside =
       )
     );
   };
-
-/**
- * Whether any entry under any of `keys` carries a security fix with a
- * marketplace's summary, its own or under `update` (DOR-3069): those are the
- * marketplace's words, whichever marketplace the package came from.
- */
-const anySecuritySummary =
-  (...keys: string[]): ReturnsOutsideText =>
-  (returned) =>
-    keys.some((key) => {
-      const entries = (returned as Record<string, unknown> | null)?.[key];
-      return (
-        Array.isArray(entries) &&
-        entries.some((entry: { securityFixes?: unknown; update?: { securityFixes?: unknown } }) => {
-          const fixes = entry?.securityFixes ?? entry?.update?.securityFixes;
-          return Array.isArray(fixes) && fixes.some((fix) => typeof fix?.summary === 'string');
-        })
-      );
-    });
 
 /** How deep {@link holdsAuditFinding} looks into a result before it stops and marks. */
 const AUDIT_SEARCH_DEPTH = 8;

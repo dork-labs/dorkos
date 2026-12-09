@@ -11,6 +11,7 @@ covers:
   - 'fix(marketplace): CI on the update notices (DOR-3069)'
   - 'fix(marketplace): the update notices read as the designer approved on #5310: display names, v-versions, the arrow body, and a list in the body (DOR-3069, DOR-3829)'
   - 'fix(marketplace): a failed update check keeps the security card it found before (DOR-3069)'
+  - 'refactor(server): keep dorkos-tool-reads and index.ts under the line limit after the merge (DOR-3069)'
 ---
 
 ### Added
