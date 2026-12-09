@@ -624,6 +624,12 @@ export const CONFIG_WRITE_POLICY = {
   'uploads.maxFiles': 'operator-only',
   'uploads.allowedTypes': 'operator-only',
 
+  // The copy maker's limits for a published page (DOR-5405, spec
+  // `publish-and-share` §5.7): only a person may raise them, and a person who
+  // lowered one keeps it across a wipe (`PROTECTIVE_CARRYOVERS`).
+  'publishing.limits.versionBytes': 'operator-only',
+  'publishing.limits.versionFiles': 'operator-only',
+
   // Where agent manifests are created. `agent-creator.ts` DOES boundary-check the
   // resolved path (403 on a violation), so this is not an unchecked write. It is
   // operator-only for a narrower reason: it is the default home for every agent

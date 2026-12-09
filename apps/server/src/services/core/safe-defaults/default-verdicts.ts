@@ -472,6 +472,10 @@ export const SAFE_DEFAULTS: Readonly<Record<string, unknown>> = {
   // Upload size and count caps are real limits at their defaults.
   'uploads.maxFileSize': 10485760,
   'uploads.maxFiles': 10,
+  // The copy maker's limits for one published page (DOR-5405): real bounds,
+  // at the most DorkOS Publish's contract states.
+  'publishing.limits.versionBytes': 1000000,
+  'publishing.limits.versionFiles': 100,
   // Spin-off chats running at once: the fixed number it was before it became a
   // setting (DOR-3413), a real bound at its default.
   'runtimes.maxAgentChats': 8,
