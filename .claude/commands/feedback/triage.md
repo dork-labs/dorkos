@@ -1,7 +1,7 @@
 ---
 description: Process the user-feedback queue — triage new reports, keep the status mirror honest, and (at release time only) send the shipped emails
 argument-hint: '[--sweep]'
-allowed-tools: Read, Bash(composio:*), Bash(gh:*), Bash(curl:*), Bash(python3:*), Bash(node:*), AskUserQuestion
+allowed-tools: Read, mcp__dorkos__connectors_execute_read, mcp__dorkos__connectors_execute_write, Bash(gh:*), Bash(curl:*), Bash(python3:*), Bash(node:*), AskUserQuestion
 category: operations
 ---
 
@@ -51,9 +51,14 @@ Ground rules that protect reporters (from the process design debate,
   reporter's "your report shipped" email, and for a GitHub mirror it is the
   moment their shipped reply comes due. Never move one to Done to tidy the
   board. Decline is **Canceled**.
-- All tracker I/O goes through `composio … --account dorkos`. Read relations
-  ONLY via `LINEAR_RUN_QUERY_OR_MUTATION` GraphQL (`LINEAR_GET_LINEAR_ISSUE`
-  returns `relations: null` and would silently report "nothing linked").
+- All tracker I/O goes through the DorkOS Linear connection
+  (`connectors_execute_read` / `connectors_execute_write`) or Linear MCP. The
+  composio CLI is retired here. The reads below are written as GraphQL; the
+  connection has no raw GraphQL operation, so run them through Linear MCP, or
+  step 0's read through the connection's `LINEAR_LIST_ISSUES_BY_TEAM_ID` with
+  `include_archived: true`. Read relations ONLY through a read that returns
+  them (`LINEAR_GET_LINEAR_ISSUE` returns `relations: null` and would silently
+  report "nothing linked").
 - The FB team id is `81f94d0d-8c04-424c-affc-b8462769c6b0`; scope every read
   through `team(id:)` — list slugs are workspace-wide.
 - Every word a reporter reads (a decline email, a GitHub comment) follows
@@ -124,11 +129,26 @@ about issues that are already closed, and an open-only read cannot see them.
 
 Now the FB side:
 
-```bash
-composio execute LINEAR_RUN_QUERY_OR_MUTATION --account dorkos -d '{"query_or_mutation":
-"query { team(id: \"81f94d0d-8c04-424c-affc-b8462769c6b0\") { issues(first: 100, includeArchived: true)
-{ pageInfo { hasNextPage endCursor } nodes { identifier title description state { name type } } } } }",
-"variables": {}}'
+```graphql
+query {
+  team(id: "81f94d0d-8c04-424c-affc-b8462769c6b0") {
+    issues(first: 100, includeArchived: true) {
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      nodes {
+        identifier
+        title
+        description
+        state {
+          name
+          type
+        }
+      }
+    }
+  }
+}
 ```
 
 Three things about that read, each of which has a way of going wrong quietly:
@@ -137,7 +157,7 @@ Three things about that read, each of which has a way of going wrong quietly:
   Canceled or the archive is still a mirror. Skipping those states re-files a
   shipped report and greets its reporter a second time.
 - **Page it.** If `pageInfo.hasNextPage` is true, run it again with
-  `after: \"<endCursor>\"` and keep going until it is false. A truncated read
+  `after: "<endCursor>"` and keep going until it is false. A truncated read
   looks like an empty one, and an empty one re-files everything.
 - It is the only read that needs the full descriptions, which is why the GitHub
   calls above stay lean.
@@ -247,19 +267,18 @@ it unchanged.
 
 ### Step 1: work the FB queue
 
-Pull the queue (one call; note the double `data` nesting in results):
+Pull the queue (one call, through Linear MCP: it needs `relations`):
 
-```bash
-composio execute LINEAR_RUN_QUERY_OR_MUTATION --account dorkos -d '{"query_or_mutation":
-"query { team(id: \"81f94d0d-8c04-424c-affc-b8462769c6b0\") { issues(first: 50, includeArchived: false,
-filter: { state: { type: { in: [\"triage\",\"backlog\",\"unstarted\",\"started\"] } } })
+```graphql
+query { team(id: "81f94d0d-8c04-424c-affc-b8462769c6b0") { issues(first: 50, includeArchived: false,
+filter: { state: { type: { in: ["triage","backlog","unstarted","started"] } } })
 { pageInfo { hasNextPage endCursor }
 nodes { identifier title description createdAt state { name type }
-relations { nodes { type relatedIssue { identifier state { type } } } } } } }", "variables": {}}'
+relations { nodes { type relatedIssue { identifier state { type } } } } } } }
 ```
 
 Page this one too: while `pageInfo.hasNextPage` is true, run it again with
-`after: \"<endCursor>\"`. Fifty is a ceiling, not a promise, and a queue cut off
+`after: "<endCursor>"`. Fifty is a ceiling, not a promise, and a queue cut off
 at fifty reads like a queue that is done.
 
 This is the only read that returns `relations`, which is why the "decided as a

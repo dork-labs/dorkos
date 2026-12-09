@@ -297,15 +297,15 @@ remedy() {
   local token=$1 n=${2:-<n>} text=""
   case "$token" in
     'EJECTED(failed_checks)')
-      text="Ejected by a failed check in the merge queue. Most of these (85% over 30 days) pass unchanged on re-entry. Do not push and do not rerun. Read the failing merge-group job first: if it covers a package you changed, run its tests locally and fix only if they fail. If the failure is not yours (the same job red on main or in other groups, or a flaky or infra error in its log), re-queue it once yourself: gh pr merge --auto $n. Green PR checks do not prove it is not yours: the browser tests run only in the queue." ;;
+      text="Ejected by a failed check in the merge queue. Most of these (85% over 30 days) pass unchanged on re-entry. Do not push and do not rerun. Read the failing merge-group job first: if it covers a package you changed, run its tests locally and fix only if they fail. If the failure is not yours (the same job red on main or in other groups, or a flaky or infra error in its log), re-queue it once yourself: gh pr merge --auto --match-head-commit <head-sha> $n. Green PR checks do not prove it is not yours: the browser tests run only in the queue." ;;
     EJECTED_REPEAT*)
-      text="Ejected again for failed checks with no new commit in between. Find the failing job in each merge-group run: gh run list --event merge_group -L 100 --json headBranch,name,conclusion,databaseId, keeping rows whose headBranch contains pr-$n-. The same job each time: treat it as real and do not re-queue it; it is a regression only the queue can see. Read the log, reproduce it locally, fix and push. Only if that job is red on main too, wait for the fix there, then re-queue it once. Different jobs: likely flaky, so re-queue it once: gh pr merge --auto $n." ;;
+      text="Ejected again for failed checks with no new commit in between. Find the failing job in each merge-group run: gh run list --event merge_group -L 100 --json headBranch,name,conclusion,databaseId, keeping rows whose headBranch contains pr-$n-. The same job each time: treat it as real and do not re-queue it; it is a regression only the queue can see. Read the log, reproduce it locally, fix and push. Only if that job is red on main too, wait for the fix there, then re-queue it once. Different jobs: likely flaky, so re-queue it once: gh pr merge --auto --match-head-commit <head-sha> $n." ;;
     'EJECTED(merge_conflict)' | 'EJECTED(invalid_merge_commit)' | 'EJECTED(git_tree_invalid)')
-      text="Rebase onto origin/main and push once. The ejection turned auto-merge off, so once the new head's checks are green, re-queue it once: gh pr merge --auto $n." ;;
+      text="Rebase onto origin/main and push once. The ejection turned auto-merge off, so once the new head's checks are green, re-queue it once: gh pr merge --auto --match-head-commit <head-sha> $n." ;;
     'EJECTED(manual)')
       text="Someone took this PR out of the queue on purpose. Read the timeline and comments, and do not put it back yourself." ;;
     'EJECTED(checks_timed_out)')
-      text="The queue timed out waiting for checks: a queue or runner stall, not your PR. Do not push and do not rerun. Once the stall clears, re-queue it once: gh pr merge --auto $n. If it repeats, check githubstatus.com." ;;
+      text="The queue timed out waiting for checks: a queue or runner stall, not your PR. Do not push and do not rerun. Once the stall clears, re-queue it once: gh pr merge --auto --match-head-commit <head-sha> $n. If it repeats, check githubstatus.com." ;;
     EJECTED*)
       text="Read the PR timeline for the reason before acting. Do not push to re-roll the queue." ;;
     CONFLICTING)
@@ -315,7 +315,7 @@ remedy() {
     CANCELLED*)
       text="A check was cancelled, and a cancelled check is not a pass, so the PR cannot merge while it stands. Re-run that run once: gh run rerun <run-id>." ;;
     STUCK_UNMERGEABLE)
-      text="A dead queue entry that will never merge. If it is still here after 10 minutes, clear it with the dequeue recipe in the creating-pull-requests skill, then gh pr merge --auto $n." ;;
+      text="A dead queue entry that will never merge. If it is still here after 10 minutes, clear it with the dequeue recipe in the creating-pull-requests skill, then gh pr merge --auto --match-head-commit <head-sha> $n." ;;
     STALLED_IN_QUEUE*)
       text="Queued far longer than normal (the queue's p90 is about 55 minutes): a queue or runner stall, not your PR. Do not push, rerun or re-queue. Check githubstatus.com and the merge_group runs." ;;
     'HELD_BY_LABEL(hold,armed)')
@@ -329,7 +329,7 @@ remedy() {
     UNRESOLVED_THREADS*)
       text="Unresolved review threads, outdated ones included. Nothing waits on them: once auto-merge is on, this PR merges with them open. Address or resolve them." ;;
     'AUTO_MERGE_OFF(ejected,1)')
-      text="Auto-merge went off when the queue ejected this head for failed checks. Read the failing merge-group job first: if it covers a package you changed, run its tests locally and fix only if they fail. If it is plainly not yours, re-queue it once: gh pr merge --auto $n. If you choose to wait (the same job is red on main), leave this PR out of the relaunch." ;;
+      text="Auto-merge went off when the queue ejected this head for failed checks. Read the failing merge-group job first: if it covers a package you changed, run its tests locally and fix only if they fail. If it is plainly not yours, re-queue it once: gh pr merge --auto --match-head-commit <head-sha> $n. If you choose to wait (the same job is red on main), leave this PR out of the relaunch." ;;
     'AUTO_MERGE_OFF(ejected,'*)
       text="The queue ejected this head for failed checks more than once with no new commit in between. If the same job failed each time, it is real: read the log, reproduce it locally, fix it and push. Do not re-queue it. Only if that job is red on main too, wait for the fix there and leave this PR out of the relaunch." ;;
     'AUTO_MERGE_OFF(dequeued,manual)')
@@ -344,7 +344,7 @@ remedy() {
       local absent
       absent=$(auto_merge_absent)
       if [ -z "$absent" ]; then
-        text="Green, but auto-merge is off, so nothing will merge it. Turn it on once (gh pr merge --auto $n) only if it was ejected for a failure plainly not yours or your own push disarmed it, opened before Nov 24, or a draft you marked ready or a hold you lifted; main requires not-held, release-window and pr-gates, so a hold, a freeze or a missing Security sign-off still stops the merge. Otherwise say so on the PR. Never merge it directly."
+        text="Green, but auto-merge is off, so nothing will merge it. Turn it on once (gh pr merge --auto --match-head-commit <head-sha> $n) only if it was ejected for a failure plainly not yours or your own push disarmed it, opened before Nov 24, or a draft you marked ready or a hold you lifted; main requires not-held, release-window and pr-gates, so a hold, a freeze or a missing Security sign-off still stops the merge. Otherwise say so on the PR. Never merge it directly."
       else
         [ "$absent" = unreadable ] && absent="the auto-merge gates (origin/main:ci/required-checks.json is unreadable here)"
         text="Green, and auto-merge is not live yet: main does not require $absent. Until it does, the maintainer merges it. Do not arm, queue or merge it yourself. Tell whoever you report to that it is ready, then stop watching it."
