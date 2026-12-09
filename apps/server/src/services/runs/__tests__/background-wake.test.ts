@@ -11,6 +11,7 @@ import type { BackgroundEnding } from '@dorkos/shared/agent-runtime';
 import { wakeChat } from '../index.js';
 import {
   BACKGROUND_ENDED_WAKE_MESSAGE,
+  BACKGROUND_MAY_REMAIN_WAKE_MESSAGE,
   HELD_WORK_GONE_WAKE_MESSAGE,
   backgroundEndedWake,
   heldWorkGoneWake,
@@ -69,21 +70,35 @@ afterEach(async () => {
 });
 
 describe('a chat whose background work DorkOS ended wakes once', () => {
-  it.each(['ceiling', 'reclaim'] as const)(
-    'a %s ending wakes the chat, and its turn takes the "stopped" note',
-    async (reason) => {
-      // Purpose: fails if the ending still only leaves a note that nothing ever reads.
-      await backgroundEndingReport(undefined, backgroundEndedWake(deps()))(ending({ reason }));
-      await vi.waitFor(() => expect(backgroundWakes()).toHaveLength(1));
-      await drain();
-      expect(h.answered).toEqual([BACKGROUND_ENDED_WAKE_MESSAGE]);
-      expect(backgroundRuns()).toMatchObject([
-        { startKey: `wake:background:ended:${h.sessionId}:${reason}:${AT}`, ending: 'completed' },
-      ]);
-      // The woken turn took the note the ending owed it.
-      expect(takeBackgroundStoppedForTurn([], h.sessionId)).toBeNull();
-    }
-  );
+  it('a ceiling ending wakes the chat, and its turn takes the "stopped" note', async () => {
+    // Purpose: fails if the ending still only leaves a note that nothing ever reads.
+    await backgroundEndingReport(undefined, backgroundEndedWake(deps()))(ending());
+    await vi.waitFor(() => expect(backgroundWakes()).toHaveLength(1));
+    await drain();
+    expect(h.answered).toEqual([BACKGROUND_ENDED_WAKE_MESSAGE]);
+    expect(backgroundRuns()).toMatchObject([
+      { startKey: `wake:background:ended:${h.sessionId}:ceiling:${AT}`, ending: 'completed' },
+    ]);
+    // The woken turn took the note the ending owed it.
+    expect(takeBackgroundStoppedForTurn([], h.sessionId)).toBeNull();
+  });
+
+  it('never says the work stopped when some of it may still run', async () => {
+    expect(await backgroundEndedWake(deps())(ending({ outcome: 'may-remain' }))).toBe(true);
+    await drain();
+    expect(h.answered).toEqual([BACKGROUND_MAY_REMAIN_WAKE_MESSAGE]);
+    expect(BACKGROUND_MAY_REMAIN_WAKE_MESSAGE).not.toMatch(/stopped/);
+  });
+
+  it('wakes only a chat that is still stored, in its own folder', async () => {
+    // Purpose: fails if a wake for a deleted chat could start a new one.
+    await backgroundEndedWake(deps({ cwdOf: () => h.home }))(ending());
+    const [effect] = backgroundWakes();
+    expect(JSON.parse(effect!.payloadJson)).toMatchObject({
+      start: { cwd: h.home },
+      onlyIfChatExists: { cwd: h.home },
+    });
+  });
 
   it('wakes the chat by its canonical id, once, however often one ending is told', async () => {
     const onEnded = backgroundEndedWake(deps({ canonicalId: async () => h.sessionId }));
@@ -100,6 +115,7 @@ describe('a chat whose background work DorkOS ended wakes once', () => {
   it.each([
     ['a pause, which meant to stop the agent', { reason: 'pause' }],
     ['a credits unlink', { reason: 'credits' }],
+    ['a slot reclaim, whose woken turn would only reclaim the next slot', { reason: 'reclaim' }],
     ['an ending not yet settled', { outcome: 'pending' }],
     ['an ending that took no jobs', { jobs: 0 }],
   ] as const)('wakes nobody for %s', async (_name, over) => {
@@ -136,6 +152,7 @@ describe('a chat whose background work DorkOS ended wakes once', () => {
   it.each([
     ['a room', { kind: 'room', externalAuthor: false }],
     ['a schedule', { kind: 'schedule' }],
+    ['a heartbeat', { kind: 'heartbeat' }],
   ] as const)('leaves a chat %s drives to it', async (_name, origin) => {
     const wake = vi.fn(() => true);
     const onEnded = backgroundEndedWake(

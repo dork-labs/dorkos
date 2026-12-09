@@ -8,9 +8,9 @@
  *   never report. Owed once the outcome is known, before the line is settled;
  * - the saved line the chat shows (`chat-messages/stops/background-stop-record.ts`),
  *   keyed once per chat and ending so it survives a restart and is written once;
- * - for the endings DorkOS chose for its own upkeep, one wake, so that next turn
- *   comes (`runs/effects/background-wake.ts`, handed in by startup). Asked for
- *   after the note is owed, so the woken turn takes it.
+ * - for the four-hour ceiling, one wake, so that next turn comes
+ *   (`runs/effects/background-wake.ts`, handed in by startup). Asked for after
+ *   the note is owed, so the woken turn takes it.
  *
  * @module services/session/turn-cutoff/background-ended
  */
@@ -40,4 +40,19 @@ export function backgroundEndingReport(
     if (!wake) return saved;
     return Promise.all([saved, wake(ending)]).then(() => undefined);
   };
+}
+
+/**
+ * The reporter startup connects for a Stop that ended its own turn's background
+ * jobs (DOR-3285): the same one-time note, saying the stopped turn took them.
+ *
+ * @returns The reporter.
+ */
+export function turnWorkStoppedReport(): (stopped: {
+  sessionId: string;
+  jobs: number;
+  at: number;
+}) => void {
+  return ({ sessionId, jobs, at }) =>
+    noteBackgroundStopped(sessionId, { answer: 'ended', at, jobs, cause: 'turn-stop' });
 }

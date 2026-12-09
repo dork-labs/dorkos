@@ -28,7 +28,7 @@
  * a session timer that is not yet due up again there.
  *
  * A note, not a wake: a wake would relaunch a `/loop` chat for ever. Background
- * jobs the same ending took do wake the chat once (`runs/effects/background-wake.ts`).
+ * jobs the ceiling took do wake the chat once (`runs/effects/background-wake.ts`).
  *
  * The same ending owes the chat a line when it took background jobs with it
  * (DOR-3844, {@link reportWorkEnded}): the pump saves which ending it was (the

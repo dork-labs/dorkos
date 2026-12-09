@@ -6,16 +6,19 @@
  * (`runs/index.ts` `wakeChat`, source `background`), keyed by the chat and the
  * event so a second telling saves nothing:
  *
- * - **DorkOS ended the work itself** ({@link backgroundEndedWake}): the
- *   four-hour ceiling or a slot reclaim, settled, with jobs. Every runtime
- *   reports those through one hook (`runtimes/shared/background/background-endings.ts`),
- *   so this covers them all. The woken turn takes the `background_stopped` note
- *   the same ending owed it first (`session/turn-cutoff/background-ended.ts`). A pause or a credits
- *   unlink ended the work on purpose and wakes nobody; a shutdown reports no
- *   ending, and the next boot wakes the chat itself (`runs/recovery/lost-work.ts`).
- * - **Work a finished turn held went away** ({@link heldWorkGoneWake}) and no
- *   later turn ran: a spin-off's report watches for it after saying "still
- *   working" (`conversations/chat-messages/report-back/held-work-watch.ts`).
+ * - **DorkOS ended the work at the four-hour ceiling** ({@link backgroundEndedWake}),
+ *   settled, with jobs. Every runtime reports its endings through one hook
+ *   (`runtimes/shared/background/background-endings.ts`), so this covers them
+ *   all. The woken turn takes the `background_stopped` note the same ending
+ *   owed it first (`session/turn-cutoff/background-ended.ts`). A pause or a
+ *   credits unlink ended the work on purpose and wakes nobody. A slot reclaim
+ *   only leaves its note: it happens when every slot is full, so its woken turn
+ *   would reclaim the next chat's slot, and that chat's wake the next. A
+ *   shutdown reports no ending, and the next boot wakes the chat itself
+ *   (`runs/recovery/lost-work.ts`).
+ * - **Work a turn ended holding went away** ({@link heldWorkGoneWake}) and no
+ *   later turn ran, in any chat: a helper died, a process crashed, a delivery
+ *   expired (`conversations/chat-messages/report-back/held-work-watch.ts`).
  *
  * ## It never loops
  *
@@ -24,7 +27,12 @@
  * background wake's own is not woken again: the work that ended was set going
  * by that wake's turn, or by nothing since. Any other run in the chat (a
  * person's message, another chat's, a to-do) starts the count over. A chat a
- * room or a schedule drives is left to it, as the restart wake leaves it.
+ * room, a schedule or a heartbeat drives is left to it, as the restart wake
+ * leaves a room's or a task's.
+ *
+ * A wake names the chat's folder when this computer knows it, and then starts
+ * only in a chat still stored there: an event can outlive its chat, and a wake
+ * must never make a new one.
  *
  * Space side, beside the other wake sources' helpers (`wakes.ts`): the computer
  * side's hook only hands it the ending. Startup hands in the wake door and the
@@ -36,10 +44,15 @@ import type { BackgroundEnding } from '@dorkos/shared/agent-runtime';
 import { wakeStartKey, type TurnOrigin, type WakeRequest } from '@dorkos/shared/turn-port';
 import { logError, logger } from '../../../lib/logger.js';
 
-/** What the agent reads when DorkOS ended its chat's background work. Agent-facing, plain and short. */
+/** What the agent reads when DorkOS stopped its chat's background work. Agent-facing, plain and short. */
 export const BACKGROUND_ENDED_WAKE_MESSAGE =
   "DorkOS stopped this chat's background work before it finished. " +
   'Check what you were waiting on and carry on.';
+
+/** The same, when DorkOS could not confirm all of it stopped: it never says "stopped". */
+export const BACKGROUND_MAY_REMAIN_WAKE_MESSAGE =
+  "DorkOS tried to end this chat's background work before it finished, and some of it " +
+  'may still be running. Check what you were waiting on and carry on.';
 
 /** What the agent reads when work its last turn waited on ended and nothing woke the chat. */
 export const HELD_WORK_GONE_WAKE_MESSAGE =
@@ -50,7 +63,10 @@ export const HELD_WORK_GONE_WAKE_MESSAGE =
 const BACKGROUND_WAKE_KEY = wakeStartKey('background', '');
 
 /** The endings DorkOS chose for its own upkeep, which owe the chat a wake. */
-const WAKING_ENDINGS: ReadonlySet<BackgroundEnding['reason']> = new Set(['ceiling', 'reclaim']);
+const WAKING_ENDINGS: ReadonlySet<BackgroundEnding['reason']> = new Set(['ceiling']);
+
+/** Chats something else drives: their own turns come from it. */
+const DRIVEN: ReadonlySet<TurnOrigin['kind']> = new Set(['room', 'schedule', 'heartbeat']);
 
 /** The chat's latest run, as much of it as the guard reads. */
 export interface LatestRun {
@@ -75,13 +91,14 @@ export interface BackgroundWakeDeps {
   ceilingOf?: (
     sessionId: string
   ) => Pick<WakeRequest['start'], 'permissionCeiling' | 'continuationHold'>;
+  /** The folder this computer knows the chat runs in, if any. */
+  cwdOf?: (sessionId: string) => string | undefined;
 }
 
 /** Why a chat is not woken, or null when it may be. */
 function declined(last: LatestRun | undefined): string | null {
   if (last?.startKey?.startsWith(BACKGROUND_WAKE_KEY)) return 'its latest turn was such a wake';
-  if (last?.origin?.kind === 'room' || last?.origin?.kind === 'schedule')
-    return `a ${last.origin.kind} drives it`;
+  if (last?.origin && DRIVEN.has(last.origin.kind)) return `a ${last.origin.kind} drives it`;
   return null;
 }
 
@@ -107,11 +124,14 @@ async function wakeOnce(
       logger.info('[background-wake] not waking the chat', { sessionId: chat, because: why });
       return false;
     }
+    const cwd = deps.cwdOf?.(chat);
     return deps.wake({
       sourceKind: 'background',
       eventId: eventOf(chat),
+      ...(cwd ? { onlyIfChatExists: { cwd } } : {}),
       start: {
         sessionId: chat,
+        ...(cwd ? { cwd } : {}),
         content,
         // Nobody asked: DorkOS carries the chat on, adding no power to it.
         origin: { kind: 'resume' },
@@ -127,13 +147,14 @@ async function wakeOnce(
 }
 
 /**
- * The wake owed when DorkOS ended a chat's background work itself: once per
- * settled ceiling or reclaim ending that took jobs, keyed
- * `ended:<chat>:<reason>:<at>`.
+ * The wake owed when DorkOS ended a chat's background work at the ceiling:
+ * once per settled ending that took jobs, keyed `ended:<chat>:<reason>:<at>`.
  *
  * @param deps - The wake door and the reads.
  */
-export function backgroundEndedWake(deps: BackgroundWakeDeps) {
+export function backgroundEndedWake(
+  deps: BackgroundWakeDeps
+): (ending: BackgroundEnding) => Promise<boolean> {
   return async (ending: BackgroundEnding): Promise<boolean> => {
     if (ending.outcome === 'pending' || ending.jobs <= 0) return false;
     if (!WAKING_ENDINGS.has(ending.reason)) return false;
@@ -141,18 +162,22 @@ export function backgroundEndedWake(deps: BackgroundWakeDeps) {
       deps,
       ending.sessionId,
       (chat) => `ended:${chat}:${ending.reason}:${ending.at}`,
-      BACKGROUND_ENDED_WAKE_MESSAGE
+      ending.outcome === 'ended'
+        ? BACKGROUND_ENDED_WAKE_MESSAGE
+        : BACKGROUND_MAY_REMAIN_WAKE_MESSAGE
     );
   };
 }
 
 /**
- * The wake owed when work a chat's finished turn held went away and no later
+ * The wake owed when work a chat's turn ended holding went away and no later
  * turn ran: once per watch, keyed `held:<chat>:<since>`.
  *
  * @param deps - The wake door and the reads.
  */
-export function heldWorkGoneWake(deps: BackgroundWakeDeps) {
+export function heldWorkGoneWake(
+  deps: BackgroundWakeDeps
+): (sessionId: string, since: number) => Promise<boolean> {
   return (sessionId: string, since: number): Promise<boolean> =>
     wakeOnce(deps, sessionId, (chat) => `held:${chat}:${since}`, HELD_WORK_GONE_WAKE_MESSAGE);
 }

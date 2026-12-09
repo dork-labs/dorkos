@@ -34,8 +34,11 @@
  *   back to its words only if the later turn said nothing;
  * - the work is released with no turn open: this one goes;
  * - {@link DEFER_MAX_MS} passes and the work runs on: it goes saying so, and the
- *   turn that finishes the work reports as usual. If the work ends with no turn
- *   after it, the chat is woken once (`report-back/held-work-watch.ts`).
+ *   turn that finishes the work reports as usual.
+ *
+ * Every chat whose turn ends holding work, a spin-off or not, is also watched on
+ * its own clock, and woken once if the work goes with no turn after it
+ * (`report-back/held-work-watch.ts`).
  *
  * The report and a later turn's cannot both go for one ending: the wait lives in
  * one entry per chat, a turn's end takes it, and the send re-reads it after the
@@ -96,7 +99,7 @@ import {
 } from './report-back/report-words.js';
 import { deliverReport } from './report-back/deliver-report.js';
 import { isBusy, isHolding, stoppedByParent } from './report-back/report-chat-state.js';
-import { HeldWorkWatch } from './report-back/held-work-watch.js';
+import { HeldWorkWatch, type HeldWatchHooks } from './report-back/held-work-watch.js';
 
 export { lastTurnText } from './report-back/report-text.js';
 export { reasonOf } from './report-back/report-reason.js';
@@ -191,11 +194,8 @@ export interface ChatReportBackDeps {
    * is a seat and the report did not reach it.
    */
   toRoomSeat?: (parentSessionId: string, report: RoomSeatReport) => Promise<boolean>;
-  /**
-   * Wake a chat whose "still working" work ended with no turn after it, once per watch
-   * (`heldWorkGoneWake`). Absent, nothing watches.
-   */
-  wakeHeld?: (sessionId: string, since: number) => boolean | Promise<boolean>;
+  /** Wakes a chat whose held work ended with no turn after it, once. Absent, nothing watches. */
+  held?: HeldWatchHooks;
   /** Wait (tests make it immediate). */
   delay?: (ms: number) => Promise<void>;
   /** Run something later, without holding the process open (tests run it by hand). */
@@ -392,8 +392,8 @@ export class ChatReportBack {
     window: TurnWindow = { to: this.now() }
   ): Promise<ReportReason | null> {
     if (this.stopped) return null;
-    // A turn ran after "still working": it speaks for the work now.
-    this.held.forget(sessionId);
+    // Any chat, before the spin-off check: a turn that ends holding work is watched.
+    void this.held.turnEnded(sessionId, ended);
     const target = this.deps.reportTargetOf(sessionId);
     if (!target) return null;
     const reason = reasonOf(ended);
@@ -630,7 +630,6 @@ export class ChatReportBack {
       return;
     }
     await this.report(sessionId, target, reason, entry.marks, text, undefined, entry.jobId);
-    if (reason === 'holding') this.held.watch(sessionId);
   }
 
   /**
