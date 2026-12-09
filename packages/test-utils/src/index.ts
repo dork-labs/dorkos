@@ -34,6 +34,7 @@ export * from './mock-heartbeat-transport.js';
 export * from './mock-hub-transport.js';
 export * from './mock-connector-spending-transport.js';
 export * from './mock-connector-writes-back-transport.js';
+export * from './mock-connector-agent-allowance-transport.js';
 export * from './mock-remote-access.js';
 export * from './mock-todos.js';
 export * from './mock-global-mcp.js';

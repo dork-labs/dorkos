@@ -50,8 +50,11 @@ const MAX_TEAMS = 250;
 /** The longest name or key kept. */
 const MAX_TEXT = 200;
 
-/** Control and text-direction characters, which could make one name look like another. */
-const HIDDEN = /[\p{Cc}\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu;
+/**
+ * Control, zero-width, text-direction and tag characters, which could make one name look like
+ * another in a picker that grants writes.
+ */
+const HIDDEN = /[\p{Cc}\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF\u{E0000}-\u{E007F}]/gu;
 
 /** A name or key as the person sees it: visible characters only, trimmed and cut to size. */
 const shown = (text: string) => text.replace(HIDDEN, '').trim().slice(0, MAX_TEXT);

@@ -53,6 +53,7 @@ import type { LoadGateTransport } from './transport-load-gate.js';
 import type { QueuedChatTransport } from './transport-queued-chat.js';
 import type { ConnectorSpendingTransport } from './transport-connector-spending.js';
 import type { ConnectorWritesBackTransport } from './transport-connector-writes-back.js';
+import type { ConnectorAgentAllowanceTransport } from './transport-connector-agent-allowances.js';
 import type { BackupsTransport } from './transport-backups.js';
 import type { SessionLocationTransport } from './transport-session-locations.js';
 import type { DorkLinkTransport } from './transport-dork-links.js';
@@ -108,6 +109,7 @@ export interface TransportSlices
     QueuedChatTransport,
     ConnectorSpendingTransport,
     ConnectorWritesBackTransport,
+    ConnectorAgentAllowanceTransport,
     BackupsTransport,
     SessionLocationTransport,
     DorkLinkTransport,
