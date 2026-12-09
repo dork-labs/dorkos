@@ -123,15 +123,17 @@ describe('reading a chat and a start', () => {
     });
   });
 
-  it('reads a chat whose first turn waits for a free slot as started (T6)', () => {
+  it('reads a chat whose first turn waits for a free slot as started, and says it waits (T6, T17c)', () => {
     const waiting = {
       sessionId: 's1',
       status: 'waiting',
       waiting: { reason: 'machine_full', place: 1 },
     };
-    expect(startResultFrom(answer(waiting), null)).toMatchObject({
+    expect(startResultFrom(answer(waiting), null)).toEqual({
       kind: 'started',
       sessionId: 's1',
+      accountId: null,
+      waiting: true,
     });
   });
 

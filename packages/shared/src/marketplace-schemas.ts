@@ -25,6 +25,7 @@
  *
  * @module shared/marketplace-schemas
  */
+import semver from 'semver';
 import { z } from 'zod';
 import { ApprovedPermissionSetSchema, ExtensionApprovedSourceSchema } from './config-schema.js';
 import type { PermissionMode } from './schemas.js';
@@ -523,6 +524,23 @@ function codePointLabel(ch: string): string {
 }
 
 /**
+ * How every warning that reports what npm's audit found in a package's
+ * libraries starts (DOR-2395, `services/marketplace/lib/npm-audit.ts` in the
+ * server). The warning carries outside text (library names and advisory
+ * titles), so the server marks the turn of an agent whose tool result holds a
+ * string starting with it (`core/capabilities/dorkos-tool-reads.ts`).
+ */
+export const NPM_AUDIT_FINDINGS_PREFIX = 'npm lists known security problems in';
+
+/**
+ * The one line an install's result carries when npm's audit couldn't check the
+ * package's libraries (DOR-2395). Said on that result only, never kept on the
+ * installed record; the app shows it in a neutral tone.
+ */
+export const NPM_AUDIT_UNAVAILABLE_WARNING =
+  "Couldn't check this package's libraries for known problems.";
+
+/**
  * Show every invisible or direction-changing character in a string a person is
  * about to approve, as a visible `<U+202E>` marker, so a command reads exactly
  * as it will run. Used wherever a package's command, argument or address is
@@ -602,6 +620,168 @@ export interface PreviewNpmDependency {
    * to fail without failing the install.
    */
   optional?: boolean;
+}
+
+/**
+ * The longest npm library name a card shows. npm refuses a longer name, so a
+ * real library is never cut; past it the text is a package author's, not npm's.
+ */
+export const NPM_LIBRARY_NAME_SHOWN_MAX = 214;
+
+/** The longest npm version range a card shows; a real range is far shorter. */
+export const NPM_LIBRARY_RANGE_SHOWN_MAX = 80;
+
+/**
+ * A library name or range as a card shows it: at most `max` characters, with
+ * `…` where it was cut. Both come from the package's own `package.json`, so
+ * they are the author's words; the caller still escapes the result
+ * (`JSON.stringify` and {@link revealHiddenCharacters} on the server, plain
+ * text in the client) so it cannot forge the sentence around it.
+ *
+ * @param value - The name or range exactly as declared.
+ * @param max - {@link NPM_LIBRARY_NAME_SHOWN_MAX} or {@link NPM_LIBRARY_RANGE_SHOWN_MAX}.
+ */
+export function capLibraryText(value: string, max: number): string {
+  const chars = [...value];
+  return chars.length <= max ? value : `${chars.slice(0, max).join('')}…`;
+}
+
+/** How a new version's npm libraries compare with the installed copy's (DOR-2393). */
+export interface NpmLibraryChanges {
+  /**
+   * Libraries whose name the installed copy does not declare, or whose spec
+   * moved where either side is not a version range (a git, GitHub, tarball,
+   * `file:`, `link:` or `npm:` alias spec): that is a different library.
+   */
+  added: PreviewNpmDependency[];
+  /**
+   * Libraries the installed copy declares with another version range, or that
+   * flipped between required and optional, and the installed range.
+   */
+  changed: Array<{ library: PreviewNpmDependency; was: string; wasOptional: boolean }>;
+  /** Libraries declared the same way by both. */
+  unchanged: PreviewNpmDependency[];
+}
+
+/** Whether a spec is a plain semver version range (`^4.1.0`, `~2`, `1.x`). */
+const isVersionRange = (spec: string): boolean => semver.validRange(spec) !== null;
+
+/**
+ * Compare a new version's npm libraries with the installed copy's. With no
+ * installed list (the installed copy could not be vouched for), every library
+ * is added: a list nobody can trust must never make a library look old.
+ *
+ * Only a move between two version ranges is a change of the same library.
+ * Any other spec (a git or GitHub repo, a tarball URL, `file:`, `link:`, an
+ * `npm:` alias) names WHERE the code comes from, so moving to or from one is
+ * New: it forces the app's confirm and is marked New on every card. The
+ * PM's "a range change does not force the confirm" covers version ranges only.
+ *
+ * @param next - The libraries the new version downloads, in declaration order.
+ * @param installed - The libraries the installed copy declares, when vouched for.
+ */
+export function compareNpmLibraries(
+  next: readonly PreviewNpmDependency[],
+  installed: readonly PreviewNpmDependency[] | undefined
+): NpmLibraryChanges {
+  const before = new Map((installed ?? []).map((lib) => [lib.name, lib.range]));
+  const optionalOf = new Map((installed ?? []).map((lib) => [lib.name, Boolean(lib.optional)]));
+  const changes: NpmLibraryChanges = { added: [], changed: [], unchanged: [] };
+  for (const library of next) {
+    const was = installed ? before.get(library.name) : undefined;
+    const flipped = installed ? optionalOf.get(library.name) !== Boolean(library.optional) : false;
+    if (was === undefined) changes.added.push(library);
+    else if (was !== library.range && !(isVersionRange(was) && isVersionRange(library.range))) {
+      changes.added.push(library);
+    } else if (was !== library.range || flipped) {
+      changes.changed.push({ library, was, wasOptional: optionalOf.get(library.name) === true });
+    } else changes.unchanged.push(library);
+  }
+  return changes;
+}
+
+/** A library name or spec, capped, quoted and escaped, with hidden characters shown. */
+const quotedLibraryText = (value: string, max: number): string =>
+  revealHiddenCharacters(JSON.stringify(capLibraryText(value, max)));
+
+/** How a library changed, for {@link describeNpmLibrary}. */
+export interface NpmLibraryWas {
+  /** The installed spec. */
+  was: string;
+  /** Whether the installed copy declared it optional. */
+  wasOptional: boolean;
+}
+
+/**
+ * `"zod" (version "^4.3.6")`: one library as every text surface writes it
+ * (the approval cards and the CLI). The parentheses name the version and,
+ * where they apply, `optional`, what it was (`was "^4.0.0"`), and a flip
+ * between required and optional (`now optional` / `now required`).
+ *
+ * @param library - The library, as its package declares it.
+ * @param change - For a changed library: what the installed copy declared.
+ */
+export function describeNpmLibrary(library: PreviewNpmDependency, change?: NpmLibraryWas): string {
+  const flipped = change !== undefined && change.wasOptional !== Boolean(library.optional);
+  const parts = [`version ${quotedLibraryText(library.range, NPM_LIBRARY_RANGE_SHOWN_MAX)}`];
+  if (library.optional && !flipped) parts.push('optional');
+  if (change) parts.push(`was ${quotedLibraryText(change.was, NPM_LIBRARY_RANGE_SHOWN_MAX)}`);
+  if (flipped) parts.push(library.optional ? 'now optional' : 'now required');
+  return `${quotedLibraryText(library.name, NPM_LIBRARY_NAME_SHOWN_MAX)} (${parts.join(', ')})`;
+}
+
+/**
+ * `N npm libraries it already downloads stay the same`, said on its own line,
+ * never folded into what the package runs.
+ *
+ * @param count - How many libraries are declared the same way.
+ */
+export function describeUnchangedLibraries(count: number): string {
+  return count === 1
+    ? '1 npm library it already downloads stays the same'
+    : `${count.toLocaleString('en-US')} npm libraries it already downloads stay the same`;
+}
+
+/**
+ * One line per library an update's new version adds or changes, and one line
+ * counting the ones that stay the same, unindented. Shared by the update
+ * card's full text and `dorkos update --apply`, so both say the same thing.
+ *
+ * @param next - The libraries the new version downloads.
+ * @param installed - The installed copy's, only when it was vouched for.
+ */
+export function describeUpdateLibraryLines(
+  next: readonly PreviewNpmDependency[],
+  installed: readonly PreviewNpmDependency[] | undefined
+): string[] {
+  const { added, changed, unchanged } = compareNpmLibraries(next, installed);
+  return [
+    ...added.map((library) => `downloads the new npm library ${describeNpmLibrary(library)}`),
+    ...changed.map(
+      ({ library, was, wasOptional }) =>
+        `downloads the npm library ${describeNpmLibrary(library, { was, wasOptional })}`
+    ),
+    ...(unchanged.length > 0 ? [describeUnchangedLibraries(unchanged.length)] : []),
+  ];
+}
+
+/**
+ * Whether an install's integrity check vouches that one of its files is still
+ * the one the install put there: the install is clean, the check was not cut
+ * short, and the file is neither one the person customized nor one an update
+ * kept without proof of whose it was (DOR-2393). Anything else, including no
+ * answer yet, is not proof.
+ *
+ * @param integrity - The install's integrity, when verification answered.
+ * @param file - The file, relative to the install folder (e.g. `package.json`).
+ */
+export function vouchesForFile(integrity: InstallIntegrity | undefined, file: string): boolean {
+  return (
+    integrity?.status === 'clean' &&
+    integrity.truncated !== true &&
+    !integrity.customized.includes(file) &&
+    !(integrity.unproven?.files.includes(file) ?? false)
+  );
 }
 
 /**
@@ -899,9 +1079,12 @@ export interface InstallResult {
   manifest: MarketplaceManifestSummary;
   warnings: string[];
   /**
-   * The subset of `warnings` describing npm dependency problems (DOR-1341).
-   * Persisted to the package's install-metadata sidecar, so the installed-package
-   * view keeps reporting an incomplete package after the toast is gone.
+   * The subset of `warnings` about the package's npm libraries: install
+   * problems (DOR-1341) and audit findings (DOR-2395, starting with
+   * {@link NPM_AUDIT_FINDINGS_PREFIX}), plus, on this result only, the line
+   * saying the audit couldn't check. The installer keeps the first two on the
+   * package's install-metadata sidecar, never the couldn't-check line, so the
+   * installed-package view keeps reporting them after the toast is gone.
    */
   dependencyWarnings?: string[];
   /**
@@ -1106,6 +1289,11 @@ export interface UpdateCheckResult {
    * DorkOS version or newer, so it is not offered (DOR-4254); `note` says so.
    */
   needsDorkosVersion?: string;
+  /**
+   * The releases this update reaches that its marketplace marks as security
+   * fixes, oldest first (DOR-3069). Only on an `update-available` check; never empty.
+   */
+  securityFixes?: Array<{ version: string; summary?: string }>;
 }
 
 /**
@@ -1168,6 +1356,19 @@ export interface InstallationUpdateCheck extends UpdateCheckResult {
   installedDisclosed?: DisclosedEffects | null;
   /** Each bundled mini app's declarations, as staged; absent on older servers. */
   extensions?: PermissionPreview['extensions'];
+  /**
+   * The npm libraries the new version downloads, as staged (DOR-2393). Shown,
+   * never bound: {@link contentHash} already binds the new `package.json`.
+   * Absent on older servers.
+   */
+  npmDependencies?: PreviewNpmDependency[];
+  /**
+   * The npm libraries the installed copy declares, read from its install root,
+   * so a confirm step can say which library is new. The server sets it ONLY
+   * when the install's integrity vouches for its `package.json`
+   * ({@link vouchesForFile}); absent means every library counts as New.
+   */
+  installedNpmDependencies?: PreviewNpmDependency[];
 }
 
 /**
@@ -1270,9 +1471,11 @@ export interface InstalledPackage {
   /** Capability counts — populated by the single-package endpoint only. */
   provides?: PackageProvides;
   /**
-   * Problems installing this package's npm libraries (DOR-1341). Present only
-   * when something went wrong, so the installed-package view can say the
-   * package is on disk but incomplete, and name the command that fixes it.
+   * What is wrong with this package's npm libraries: install problems
+   * (DOR-1341), and known security problems npm's audit found (DOR-2395,
+   * starting with {@link NPM_AUDIT_FINDINGS_PREFIX}); never the line saying
+   * the audit couldn't check. Present only when there is something to say,
+   * each with the command that helps.
    */
   dependencyWarnings?: string[];
   /**

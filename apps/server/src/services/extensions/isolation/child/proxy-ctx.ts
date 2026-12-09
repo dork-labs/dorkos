@@ -346,15 +346,20 @@ export function createProxyCtx(deps: ProxyCtxDeps): ProxyCtx {
       expose(
         'tools.handle',
         {
-          // The host calls `tool` with the input and who is calling; the
-          // handler gets the in-process call shape, with this call's signal.
+          // The host calls `tool` with the input, who is calling and the call's
+          // id; the handler gets the in-process call shape, with this call's
+          // signal. A missing id reads as '', which matches no open call.
           resolve: (method, signal) =>
             method === 'tool'
               ? (input: unknown, meta: unknown) => {
-                  const agentId = (meta as { agentId?: unknown } | null)?.agentId;
+                  const { agentId, callId } = (meta ?? {}) as Record<string, unknown>;
                   return run(
                     input,
-                    Object.freeze({ signal, agentId: typeof agentId === 'string' ? agentId : null })
+                    Object.freeze({
+                      signal,
+                      agentId: typeof agentId === 'string' ? agentId : null,
+                      callId: typeof callId === 'string' ? callId : '',
+                    })
                   );
                 }
               : undefined,

@@ -201,7 +201,9 @@ test.describe('Agent browser Back and Forward in the panel', () => {
     await expect(back).toBeEnabled();
     // Forward sits in the row, or in the ⋯ menu below 480px of chrome (spec §12).
     await expect.poll(() => browser.forwardEnabled()).toBe(false);
-    await expect(browser.controls.getByText(/coming soon/i)).toHaveCount(0);
+    // No placeholder label in the controls. `\s+` keeps the copy-spec gate from
+    // pairing this with site copy that says the same words (DOR-4999).
+    await expect(browser.controls.getByText(/coming\s+soon/i)).toHaveCount(0);
     await back.click();
     await expect(
       browser.controls.getByRole('button', { name: 'Address: northwind.example/fares' })

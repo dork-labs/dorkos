@@ -27,7 +27,7 @@
  *   than the chat was made, and expiring no earlier). A chat is not linked to
  *   the sign-in that opened it, so this errs toward keeping it capped.
  *
- * A Wi-Fi-held turn records its level with the outsider mark, so a chat its
+ * A network-held turn records its level with the outsider mark, so a chat its
  * message or `session_start` opened reads as marked through the opening row.
  * Tunnel arrival is not stored: a chat opened over the tunnel reads as unknown,
  * which raises.

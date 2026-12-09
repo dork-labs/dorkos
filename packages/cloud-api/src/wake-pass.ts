@@ -28,12 +28,15 @@ import {
  *   space; the reason is a closed list with one member today, `mention`. A
  *   later use adds a holder kind and a reason here, and never a second way to
  *   wake a hub.
- * - **A space's pass** is minted for one space and handed only to it, and it
- *   wakes one hub and does nothing else. The service cannot tell who presents
- *   a pass; that it serves one space comes from the hub handing it to that
- *   space alone. A hub mints one for each team space it joins whose wake
- *   setting lets members wake it, never for the Community Space. A space never
- *   wakes a person's own computer: only a hub mints passes.
+ * - **A space's pass is held by one space and checked for one hub.** The hub
+ *   hands it to one space alone, and that custody is the only thing tying it
+ *   to that space: the service cannot tell who presents a pass and never
+ *   checks the holder. What the service does check is the hub: a pass wakes
+ *   only the hub it was minted for, and only when presented at that hub's own
+ *   address. It wakes that hub and does nothing else. A hub mints one for each
+ *   team space it joins whose wake setting lets members wake it, never for the
+ *   Community Space. A space never wakes a person's own computer: only a hub
+ *   mints passes.
  *
  * Every use of a pass is recorded by the service with the time, the holder and
  * whether it woke the hub, never with the pass's value.

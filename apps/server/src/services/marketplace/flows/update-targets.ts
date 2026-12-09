@@ -6,7 +6,12 @@
  *
  * @module services/marketplace/flows/update-targets
  */
-import type { MarketplaceJson, MarketplaceJsonEntry } from '@dorkos/marketplace';
+import type {
+  DorkosSidecar,
+  MarketplaceJson,
+  MarketplaceJsonEntry,
+  SecurityRelease,
+} from '@dorkos/marketplace';
 import type { MarketplaceSource } from '../types.js';
 import type { InstallationRecord } from '../installed-scanner.js';
 import type { TtlMemo } from './update-memo.js';
@@ -22,22 +27,49 @@ export type UpdateTarget =
   | { kind: 'direct'; source: string; note?: string }
   | { kind: 'none'; note: string };
 
-/** Finds each package's reinstall source, reading each marketplace index once per memo window. */
+/**
+ * Finds each package's reinstall source, reading each marketplace index once
+ * per memo window, and the security releases its marketplace marks.
+ */
 export class UpdateTargets {
   /**
    * Build the finder.
    *
    * @param deps - The source list, the index fetcher and the logger.
    * @param indexMemo - The memo of marketplace indexes, one per source.
+   * @param sidecarMemo - The memo of `dorkos.json` sidecars, one per source.
    */
   constructor(
     private readonly deps: Pick<UpdateFlowDeps, 'sourceManager' | 'fetcher' | 'logger'>,
-    private readonly indexMemo: TtlMemo<MarketplaceJson>
+    private readonly indexMemo: TtlMemo<MarketplaceJson>,
+    private readonly sidecarMemo: TtlMemo<DorkosSidecar | null>
   ) {}
 
-  /** Forget every memoized index, so the next check reads it again. */
+  /** Forget every memoized index and sidecar, so the next check reads them again. */
   clearMemo(): void {
     this.indexMemo.clear();
+    this.sidecarMemo.clear();
+  }
+
+  /**
+   * The security releases one marketplace marks for a package (DOR-3069),
+   * read from that marketplace's own sidecar, so a mark in one marketplace
+   * never applies to a package another one supplies. A source that is gone,
+   * or a sidecar that can't be read, marks nothing.
+   *
+   * @param marketplaceName - The marketplace the update would come from.
+   * @param packageName - The package, as that marketplace lists it.
+   */
+  async securityReleasesOf(
+    marketplaceName: string,
+    packageName: string
+  ): Promise<SecurityRelease[] | undefined> {
+    const source = await this.deps.sourceManager.get(marketplaceName);
+    if (!source?.enabled) return undefined;
+    const sidecar = await this.sidecarMemo.get(source.name, () =>
+      this.deps.fetcher.fetchDorkosSidecar(source)
+    );
+    return sidecar?.plugins[packageName]?.securityReleases;
   }
 
   /**

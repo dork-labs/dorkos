@@ -311,7 +311,7 @@ describe('a person renaming an agent (DOR-3156)', () => {
   });
 
   it('refuses renaming an agent over plain-http network, and keeps your own handle open there', async () => {
-    const { roomId, me, ana } = await channelWithAgents('Plain Wi-Fi');
+    const { roomId, me, ana } = await channelWithAgents('Plain network');
     via.lan = true;
 
     const agent = await request(testServer)
@@ -332,7 +332,7 @@ describe('a person renaming an agent (DOR-3156)', () => {
   });
 
   it('renames an agent from the network once the connection is encrypted (DOR-3173)', async () => {
-    const { ana } = await channelWithAgents('Secure Wi-Fi');
+    const { ana } = await channelWithAgents('Secure network');
     via.lan = true;
     via.encrypted = true;
 

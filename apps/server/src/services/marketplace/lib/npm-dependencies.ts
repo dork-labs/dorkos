@@ -49,6 +49,13 @@
  *   the staging directory is removed. npm's own `.bin` shims resolve inside the
  *   tree and survive.
  *
+ * ## Known problems in the libraries
+ *
+ * After a successful install, `npm-audit.ts` asks npm's audit whether any of
+ * the libraries that landed have known security problems, under the same
+ * containment (DOR-2395). What it finds is one more warning, never a refusal;
+ * when it cannot answer, the warning is one quiet line saying so.
+ *
  * ## Failure policy
  *
  * A dependency problem warns, it does not fail the install. The package's own
@@ -68,6 +75,7 @@ import { PACKAGE_TEXT_MAX_BYTES, readPackageFileWithin } from '@dorkos/shared/bo
 import type { Logger } from '@dorkos/shared/logger';
 import { EFFECT_BEARING_PATHS } from '@dorkos/marketplace';
 import { childEnvironment } from '@dorkos/shared/child-environment';
+import { auditStagedNpmDependencies, type NpmAuditRunner } from './npm-audit.js';
 
 /** How long one dependency install may run before it is killed. */
 export const NPM_INSTALL_TIMEOUT_MS = 120_000;
@@ -150,7 +158,10 @@ export type NpmInstallRunner = (command: NpmInstallCommand) => Promise<NpmInstal
  *
  * The rest are hygiene: `--omit=dev` keeps build-time tooling out of an
  * installed package, and `--no-audit --no-fund --loglevel=error` cut the output
- * down to what actually went wrong.
+ * down to what actually went wrong. `--no-audit` only stops npm printing its
+ * own audit summary into this run's output: the known-problems check runs as
+ * its own `npm audit --json` afterwards, so its answer can be read and said
+ * plainly (`npm-audit.ts`, DOR-2395).
  *
  * @param dir - Absolute path to the staged package root (npm's cwd).
  * @returns The command, arguments, and working directory to run.
@@ -175,10 +186,13 @@ export function npmInstallCommand(dir: string): NpmInstallCommand {
 /**
  * Read the dependencies a package declares from its root `package.json`.
  *
- * Both `dependencies` and `optionalDependencies` are returned, because npm
- * installs both by default and the preview would under-report the fetch by
- * naming only the first. Optional entries carry `optional: true`. `devDependencies`
- * are excluded, matching the `--omit=dev` the installer runs with.
+ * `dependencies`, `optionalDependencies` and `peerDependencies` are returned,
+ * because npm installs all three by default (peers too, under `--omit=dev`)
+ * and the preview would under-report the fetch otherwise. Optional entries
+ * carry `optional: true`; for a name in both maps the optional spec wins, as
+ * it does in npm. A peer is listed as a plain dependency, unless
+ * `peerDependenciesMeta` marks it optional, which npm does not install
+ * (DOR-2393). `devDependencies` are excluded, matching `--omit=dev`.
  *
  * Only the package root is consulted — nested workspaces are deliberately not
  * chased, which is also what `--no-workspaces` enforces at install time, so the
@@ -190,8 +204,9 @@ export function npmInstallCommand(dir: string): NpmInstallCommand {
  * package whose actual contents are fine.
  *
  * @param packageRoot - Absolute path to the package root directory.
- * @returns Every declared runtime dependency, `dependencies` first, in
- *   declaration order. A name in both maps is reported once, as required.
+ * @returns Every runtime dependency npm installs, `dependencies` first, then
+ *   optional, then peers, each in declaration order. A name in several maps is
+ *   reported once: as optional when it is optional, else where it came first.
  */
 export async function readNpmDependencies(packageRoot: string): Promise<NpmDependency[]> {
   let parsed: unknown;
@@ -208,21 +223,35 @@ export async function readNpmDependencies(packageRoot: string): Promise<NpmDepen
     return [];
   }
   if (!parsed || typeof parsed !== 'object') return [];
-  const manifest = parsed as { dependencies?: unknown; optionalDependencies?: unknown };
-
-  const dependencies: NpmDependency[] = [];
-  const seen = new Set<string>();
-  const collect = (declared: unknown, optional: boolean): void => {
-    if (!declared || typeof declared !== 'object') return;
-    for (const [name, range] of Object.entries(declared as Record<string, unknown>)) {
-      if (typeof range !== 'string' || seen.has(name)) continue;
-      seen.add(name);
-      dependencies.push(optional ? { name, range, optional: true } : { name, range });
-    }
+  const manifest = parsed as {
+    dependencies?: unknown;
+    optionalDependencies?: unknown;
+    peerDependencies?: unknown;
+    peerDependenciesMeta?: unknown;
   };
-  collect(manifest.dependencies, false);
-  collect(manifest.optionalDependencies, true);
-  return dependencies;
+
+  // A Map keeps declaration order: re-setting a name keeps its first place.
+  const dependencies = new Map<string, NpmDependency>();
+  const entries = (declared: unknown): [string, string][] =>
+    declared && typeof declared === 'object'
+      ? Object.entries(declared as Record<string, unknown>).filter(
+          (entry): entry is [string, string] => typeof entry[1] === 'string'
+        )
+      : [];
+  for (const [name, range] of entries(manifest.dependencies)) {
+    if (!dependencies.has(name)) dependencies.set(name, { name, range });
+  }
+  // npm lets an optional entry override a required one of the same name.
+  for (const [name, range] of entries(manifest.optionalDependencies)) {
+    dependencies.set(name, { name, range, optional: true });
+  }
+  // `--omit=dev` still installs the root's peers, except those marked optional.
+  const peerMeta = (manifest.peerDependenciesMeta ?? {}) as Record<string, { optional?: unknown }>;
+  for (const [name, range] of entries(manifest.peerDependencies)) {
+    if (dependencies.has(name) || peerMeta[name]?.optional === true) continue;
+    dependencies.set(name, { name, range });
+  }
+  return [...dependencies.values()];
 }
 
 /**
@@ -244,8 +273,11 @@ export async function readNpmDependencies(packageRoot: string): Promise<NpmDepen
  * naming the command to run by hand, which the install result carries to the UI
  * and the installed-package sidecar keeps afterwards.
  *
+ * After a successful install the libraries are audited for known problems
+ * (`npm-audit.ts`), which may add one warning.
+ *
  * @param opts - Staging directory, the path the package will end up at (named
- *   in the warning), a logger, and an optional runner override for tests.
+ *   in the warning), a logger, and optional runner overrides for tests.
  * @returns Zero warnings on a clean install or when nothing needed installing;
  *   one warning per problem otherwise.
  */
@@ -258,6 +290,8 @@ export async function installStagedNpmDependencies(opts: {
   logger: Logger;
   /** Runner override. Defaults to the real `spawn`-backed runner. */
   run?: NpmInstallRunner;
+  /** Audit runner override (DOR-2395). Defaults to the real `npm audit`. */
+  audit?: NpmAuditRunner;
 }): Promise<string[]> {
   // Unconditional, and before the "are there dependencies?" check: a package
   // that declares none can still ship a hostile `.npmrc`, and it would sit at
@@ -294,12 +328,24 @@ export async function installStagedNpmDependencies(opts: {
     return [warning];
   }
 
+  const warnings: string[] = [];
   const escaped = await stripEscapingSymlinks(opts.stagingDir, opts.logger);
-  if (escaped.length === 0) return [];
-
-  const warning = formatEscapedLinkWarning(escaped);
-  opts.logger.warn(`[marketplace/npm] ${warning}`);
-  return [warning];
+  if (escaped.length > 0) {
+    const warning = formatEscapedLinkWarning(escaped);
+    opts.logger.warn(`[marketplace/npm] ${warning}`);
+    warnings.push(warning);
+  }
+  // Only after a successful install: the lockfile npm just wrote is what the
+  // audit reads, and a failed install has already said why (DOR-2395).
+  warnings.push(
+    ...(await auditStagedNpmDependencies({
+      stagingDir: opts.stagingDir,
+      installPath: opts.installPath,
+      logger: opts.logger,
+      run: opts.audit,
+    }))
+  );
+  return warnings;
 }
 
 /**

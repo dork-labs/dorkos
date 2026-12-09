@@ -31,10 +31,7 @@ import type {
   SessionStartResult,
 } from '../conversations/chat-messages/spin-off/session-tools.js';
 import { reasonOf } from '../conversations/chat-messages/chat-report-back.js';
-import {
-  isAgentLaunchCapFull,
-  resolveRuntimeTypeForNewSession,
-} from '../session/launch/launch-session.js';
+import { launchFacts } from '../core/computer-reads/computer-reads.js';
 import {
   onProjectorRekey,
   onProjectorTurnBoundary,
@@ -115,7 +112,14 @@ export function startResultFrom(
     // A queued start has no calling chat, so it never reads a claim off its brief and never
     // meets another chat's (DOR-3690). Were it to, that chat is not one the item started.
     if (started.status === 'already-running') return { kind: 'refused', message: started.note };
-    return { kind: 'started', sessionId: started.sessionId, accountId };
+    // The chat exists and its first turn waits for a free slot: it is running as
+    // far as the queue is concerned, and the page shows the queue as held.
+    return {
+      kind: 'started',
+      sessionId: started.sessionId,
+      accountId,
+      ...(started.status === 'waiting' ? { waiting: true as const } : {}),
+    };
   }
   const { code, error } = body as { code?: string; error?: string };
   switch (code) {
@@ -154,7 +158,13 @@ export function wireWorkQueue(deps: WorkQueueWiringDeps): WorkQueueWiring {
 
   const startChat = async (agent: QueueAgent, item: AgentWorkItemRow): Promise<StartResult> => {
     const cwd = item.cwd ?? agent.agentPath;
-    const runtimeType = await resolveRuntimeTypeForNewSession({ agentPath: agent.agentPath, cwd });
+    // The runtime a new chat of this agent would start on in this folder, asked of
+    // the computer. No answer means nothing can judge the start.
+    const facts = await launchFacts({ agent: agent.agentPath, newChat: { folder: cwd } });
+    if (!facts) {
+      return { kind: 'refused', message: 'This computer cannot say which runtime to start on.' };
+    }
+    const runtimeType = facts.runtime;
     const runtime = runtimeRegistry.get(runtimeType);
     const modes = runtime.getCapabilities().permissionModes;
     if (!modes?.supported)
@@ -215,7 +225,6 @@ export function wireWorkQueue(deps: WorkQueueWiringDeps): WorkQueueWiring {
     store,
     isLeader: () => lock.isLeaderNow,
     machineHold: () => machineHold(deps.dorkHome),
-    chatCapFull: isAgentLaunchCapFull,
     agentOf,
     mayStartChat: async (agent) => {
       const permission = await resolveCallPermission({

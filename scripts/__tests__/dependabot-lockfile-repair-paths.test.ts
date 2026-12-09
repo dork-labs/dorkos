@@ -1,5 +1,7 @@
 /**
- * Drift guard for `.github/workflows/dependabot-lockfile-repair.yml` (DOR-4458).
+ * Drift guard for `.github/workflows/dependabot-lockfile-repair.yml` and its
+ * trigger, `dependabot-lockfile-repair-request.yml` (DOR-4458; since Dec 8, 2026
+ * the paths live in the request workflow, ledger 261208-150000).
  *
  * Dependabot's security updates open a PR per workspace directory ("bump hono
  * in /apps/space") that edits only that package's `package.json` and leaves
@@ -24,10 +26,14 @@ const workflow = readFileSync(
   path.join(repo, '.github/workflows/dependabot-lockfile-repair.yml'),
   'utf8'
 );
+const request = readFileSync(
+  path.join(repo, '.github/workflows/dependabot-lockfile-repair-request.yml'),
+  'utf8'
+);
 
-/** The `paths:` entries under `on.pull_request_target`, quotes stripped. */
+/** The `paths:` entries under the request workflow's `on.pull_request`, quotes stripped. */
 function triggerPaths(): string[] {
-  const block = workflow.split(/^on:\n/m)[1]?.split(/^\S/m)[0] ?? '';
+  const block = request.split(/^on:\n {2}pull_request:\n/m)[1]?.split(/^\S/m)[0] ?? '';
   const list = block.split(/^ {4}paths:\n/m)[1] ?? '';
   return [...list.matchAll(/^ {6}- '?([^'\n]+)'?$/gm)].map((m) => m[1] as string);
 }
@@ -75,8 +81,34 @@ describe('dependabot-lockfile-repair trigger', () => {
     }
   });
 
+  it("starts only from the request workflow, on main's copy", () => {
+    expect(workflow).toMatch(
+      /^on:\n {2}workflow_run:\n {4}workflows: \[dependabot-lockfile-repair-request\]\n {4}types: \[completed\]$/m
+    );
+    expect(request).toMatch(/^name: dependabot-lockfile-repair-request$/m);
+    expect(request).toMatch(/^permissions: \{\}$/m);
+  });
+
   it('keeps the actor gate and the resolver-only run that make the wider trigger safe', () => {
-    expect(workflow).toContain("if: github.event.pull_request.user.login == 'dependabot[bot]'");
+    expect(workflow).toContain(
+      "if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.actor.login == 'dependabot[bot]' && github.event.workflow_run.triggering_actor.login == 'dependabot[bot]'"
+    );
+    // find-pr's live checks: the part of the gate only a live read provides.
+    for (const line of [
+      '[ "$author" = "dependabot[bot]" ] || nothing',
+      '[ "$repo" = "$REPO" ] && [ "$base" = "main" ] && [ "$state" = "open" ] || nothing',
+      '[ "$ref" = "$HEAD_BRANCH" ] || nothing',
+      '[ "$sha" = "$HEAD_SHA" ] || nothing',
+      'select(.head.sha == $h and .base.ref == "main")',
+    ]) {
+      expect(workflow, line).toContain(line);
+    }
+    expect(workflow).toContain("if: needs.find-pr.outputs.number != ''");
+    // The concurrency group sits on the repair job, after the gate, keyed on the PR.
+    expect(workflow).not.toMatch(/^concurrency:/m);
+    expect(workflow).toContain(
+      'group: dependabot-lockfile-repair-${{ needs.find-pr.outputs.number }}'
+    );
     expect(workflow).toContain(
       'run: pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts'
     );

@@ -184,9 +184,10 @@ describe('RunningExtensionTools', () => {
     }
   });
 
-  it('runs a handler with the parsed input and only signal and agentId', async () => {
-    // Purpose: the handler learns which agent called and nothing else — no
-    // session id, cwd or proof object — and its result reaches the caller.
+  it('runs a handler with the parsed input and only signal, agentId and callId', async () => {
+    // Purpose: the handler learns which agent called and its call's opaque id,
+    // and nothing else — no session id, cwd or proof object — and its result
+    // reaches the caller.
     registerEveryFolderAsHome();
     setAgentPathLookup({ getByPath: () => ({ id: 'agent-ulid-1' }) });
     const seen: unknown[] = [];
@@ -208,7 +209,7 @@ describe('RunningExtensionTools', () => {
     );
     expect(result).toEqual({ found: 2 });
     expect(seen[0]).toEqual({ q: 'invoice' });
-    expect(seen[1]).toEqual(['agentId', 'signal']);
+    expect(seen[1]).toEqual(['agentId', 'callId', 'signal']);
     expect(seen[2]).toBe('agent-ulid-1');
   });
 

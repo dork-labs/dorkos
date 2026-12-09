@@ -56,6 +56,9 @@ import {
 } from '../session/origin/session-started-by-store.js';
 import { disposeProjector } from '../session/session-state-projector.js';
 import { setRunAgentResolver } from '../session/turn-port/index.js';
+import { useRealComputerReads } from '../runs/__tests__/computer-reads.fixture.js';
+
+useRealComputerReads();
 
 const world = useRealRoomTurnDoor();
 const dorkHome = join(REAL_ROOT, '.dork');

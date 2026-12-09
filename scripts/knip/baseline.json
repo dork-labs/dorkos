@@ -996,7 +996,6 @@
     "[\"exports\",\"apps/desktop/src/main/window-state.ts\",[\"isMeaningfullyVisible\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/desktop/src/main/window-state.ts\",[\"shapeWindowState\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/desktop/src/main/window-state.ts\",[\"validateWindowState\",\"\",\"\",\"\"]]": 1,
-    "[\"exports\",\"apps/desktop/src/shared/boot-timeouts.ts\",[\"SERVER_READY_TIMEOUT_MS\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/desktop/src/shared/fallback-page.ts\",[\"FALLBACK_PAGE_SOURCE_DIR\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/desktop/src/shared/step-up-page.ts\",[\"STEP_UP_PAGE_SOURCE_DIR\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/desktop/src/shared/stopped-page.ts\",[\"STOPPED_PAGE_SOURCE_DIR\",\"\",\"\",\"\"]]": 1,

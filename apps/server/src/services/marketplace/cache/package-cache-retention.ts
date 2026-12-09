@@ -52,6 +52,7 @@ import {
   readProjectInstalls,
   type ProjectInstallRecord,
 } from '../lib/project-install-index.js';
+import { forgetAnchors } from '../lib/records/record-anchors.js';
 import {
   subpathDigest,
   type CachedPackage,
@@ -450,6 +451,10 @@ export class PackageCacheRetention {
       keepRule(entries, trees)
     );
     await forgetProjectInstalls(this.deps.dorkHome, goneProjectInstalls);
+    await forgetAnchors(
+      this.deps.dorkHome,
+      goneProjectInstalls.map((install) => install.installRoot)
+    );
     for (const { entry, error } of failed) {
       this.deps.logger.warn('[Marketplace] could not remove an unused cached package', {
         packageName: entry.packageName,

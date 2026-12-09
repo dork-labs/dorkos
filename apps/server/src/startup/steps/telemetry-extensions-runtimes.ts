@@ -12,6 +12,7 @@ import {
   globalSweepDirs,
 } from '../../services/marketplace/recovery/backup-janitor.js';
 import { logger, logError } from '../../lib/logger.js';
+import { bootProgress } from '../boot-watch/boot-progress.js';
 import { scanInstallationsAcrossScopes } from '../../services/marketplace/installed-scanner.js';
 import { migrateSavedCopies } from '../../services/marketplace/lib/saved-copies/migrate-saved-copies.js';
 import { withInstallTargetLock } from '../../services/marketplace/transaction.js';
@@ -155,7 +156,7 @@ export async function startTelemetryExtensionsAndRuntimes(
   // `server.listen` callback) all share this one captured `tier1SendGate`.
   // Sends begin on the next boot at the earliest.
   //
-  // The per-build default (ADR 261122-133041, off behind
+  // The per-build default (ADR 261122-133041, behind
   // `CHANNEL_DEFAULTS_ACTIVE`) reads this same pre-notice snapshot: a notice
   // or card recorded on THIS boot stands in for an answer from the next boot.
   const telemetryConfig = configManager.get('telemetry');
@@ -434,6 +435,7 @@ export async function startTelemetryExtensionsAndRuntimes(
     .catch((err: unknown) =>
       logger.warn('[DorkOS] could not resume extension messages', { err: String(err) })
     );
+  bootProgress.mark('extensions and runtimes started');
   return {
     resolvedBoundary,
     telemetryDebug,

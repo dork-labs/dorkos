@@ -294,6 +294,28 @@ describe('a refusal after the secret was sent', () => {
     expect(r.refusals).toEqual(['unrecognised', 'unrecognised', 'unrecognised']);
   });
 
+  it('asks to re-key on each dial the home refused for its secret, saying which way', () => {
+    const r = rig();
+    r.home = 409;
+    r.dialer.keepUp();
+    r.wait(4 * SECOND);
+    expect(r.dials.length).toBeGreaterThan(0);
+    expect(r.rekeysAsked).toEqual(r.dials.map(() => 409));
+    expect(r.dialer.homeProblem).toBe('unrecognised');
+    const unknown = rig();
+    unknown.home = 401;
+    unknown.dialer.keepUp();
+    unknown.wait(4 * SECOND);
+    expect(unknown.rekeysAsked).toEqual(unknown.dials.map(() => 401));
+    const missing = rig();
+    missing.home = 404;
+    missing.dialer.keepUp();
+    missing.wait(4 * SECOND);
+    expect(missing.dials.length).toBeGreaterThan(0);
+    expect(missing.rekeysAsked).toEqual([]);
+    for (const each of [r, unknown, missing]) each.dialer.close();
+  });
+
   it('counts every dial the home’s address refused, for its home to hear of, and nothing else', () => {
     const r = rig();
     r.home = 401;

@@ -13,7 +13,11 @@
  * @module commands/marketplace-installed
  */
 import { parseArgs } from 'node:util';
-import type { DevLinkState, InstalledPackage } from '@dorkos/shared/marketplace-schemas';
+import {
+  NPM_AUDIT_FINDINGS_PREFIX,
+  type DevLinkState,
+  type InstalledPackage,
+} from '@dorkos/shared/marketplace-schemas';
 import { readAllPages } from '../lib/read-all-pages.js';
 import { placeOf } from '../lib/installation-label.js';
 import { printError, printJson, renderTable } from '../lib/operator-output.js';
@@ -111,13 +115,27 @@ function devLinkNoteOf(pkg: InstalledPackage): string | undefined {
     : `dev link → ${path} (${DEV_LINK_TROUBLE[state]})`;
 }
 
+/**
+ * What a package's kept library warnings say: libraries that did not install,
+ * and what npm's audit found in the ones that did (DOR-2395), told apart by
+ * the audit's own opening words.
+ */
+function libraryNotesOf(pkg: InstalledPackage): string[] {
+  const warnings = pkg.dependencyWarnings ?? [];
+  const findings = warnings.filter((w) => w.startsWith(NPM_AUDIT_FINDINGS_PREFIX));
+  return [
+    ...(findings.length < warnings.length ? ['libraries incomplete'] : []),
+    ...(findings.length > 0 ? ['known library problems'] : []),
+  ];
+}
+
 /** The short notes a row carries, in a fixed order. */
 function notesOf(pkg: InstalledPackage): string {
   return [
     devLinkNoteOf(pkg),
     pkg.linked && 'linked',
     pkg.scope === 'override' && 'overrides global',
-    pkg.dependencyWarnings && pkg.dependencyWarnings.length > 0 && 'libraries incomplete',
+    ...libraryNotesOf(pkg),
   ]
     .filter(Boolean)
     .join(', ');

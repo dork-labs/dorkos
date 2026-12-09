@@ -3,12 +3,23 @@
  *
  * @module server/services/rooms/repo/room-launch-step
  */
-import { isTurnInFlight } from '../../session/index.js';
+import { chatBusy } from '../../core/computer-reads/computer-reads.js';
 import { editBaselineStore } from '../../diff/index.js';
-import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { agentFacingName } from '../room-context.js';
 import type { RoomTriggerDeps } from '../service/room-trigger-deps.js';
 import { roomTurnLaunchStep, type RoomTurnLaunch, type RoomTurnPlace } from './room-turn-place.js';
+
+/**
+ * Whether anything at all is running in a chat on this computer, a turn with no
+ * run (a summary) and a runtime still holding the chat included. A computer that
+ * gives no answer counts as running, and a read that fails rejects, which the
+ * caller counts as running: the safe answer is to leave the copy alone.
+ *
+ * @param sessionId - The chat, by any id it has held.
+ */
+export async function isChatRunning(sessionId: string): Promise<boolean> {
+  return (await chatBusy(sessionId)) ?? true;
+}
 
 /**
  * The launch-time step for a turn granted a copy of the room's files, as the
@@ -42,8 +53,7 @@ export function roomLaunchStepFor(
           const bound = deps.store.getRoomSession(roomId, authorId);
           return bound ? [bound, ...deps.store.sessionLedger.retiredIdsFor(bound)] : [];
         },
-        isTurnInFlight: async (sessionId) =>
-          isTurnInFlight(sessionId, await runtimeRegistry.resolveForSession(sessionId)),
+        isTurnInFlight: isChatRunning,
         worktrees,
         // Named from the room log, never from git (spec `agent-home-desk` §6.2).
         describeCommits: (shas) => {

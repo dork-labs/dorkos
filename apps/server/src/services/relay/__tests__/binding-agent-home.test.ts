@@ -24,6 +24,9 @@ import {
 } from '../../core/agent-identity/__tests__/agent-home-fixture.js';
 import { BindingSubsystem } from '../binding-subsystem.js';
 import type { AdapterMeshCoreLike } from '../adapter-manager.js';
+import { useRealComputerReads } from '../../runs/__tests__/computer-reads.fixture.js';
+
+useRealComputerReads();
 
 let scratch: string;
 let agent: string;

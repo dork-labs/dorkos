@@ -141,6 +141,34 @@ d . 2026-11-26T11:50:00Z
 check 'Nov 26: one poll after the red run, the stretch is opened from 10:31' \
   "RED $(s 12) 12 2026-11-26T10:31:00Z 79 17 found" "$out"
 
+# Scheduled workflows found on main (Dec 8): a streak of 2, and no STILL-RED.
+fresh
+r 1 success 2026-11-25T03:00:00Z
+r 2 failure 2026-11-26T03:00:00Z
+d '. + {streak: 2, escalate: false}'
+check 'streak 2: one red run after a green is not enough' 'QUIET red-short' "$out"
+r 3 cancelled 2026-11-26T15:00:00Z
+r 4 timed_out 2026-11-27T03:00:00Z
+d '. + {streak: 2, escalate: false}' 2026-11-27T04:00:00Z
+check 'streak 2: two red runs in a row (a cancelled one passed over) opens from the first' \
+  "RED $(s 2) 2 2026-11-26T03:00:00Z 1500 4 found" "$out"
+fresh
+r 1 failure 2026-11-26T03:00:00Z
+r 2 success 2026-11-26T15:00:00Z
+r 3 failure 2026-11-27T03:00:00Z
+d '. + {streak: 2, escalate: false}' 2026-11-27T04:00:00Z
+check 'streak 2: red, green, red is not a streak' 'QUIET red-short' "$out"
+fresh
+r 1 failure 2026-11-26T03:00:00Z
+r 2 failure 2026-11-27T03:00:00Z
+issue 50 2026-11-26T03:00:00Z "$(s 1)"
+d '. + {streak: 2, escalate: false}' 2026-11-28T00:00:00Z
+check 'no escalation: red for a day with an issue open says nothing' 'QUIET red-noted' "$out"
+d '. + {escalate: "no"}' 2026-11-28T00:00:00Z
+check 'only escalate false turns escalation off' "STILL-RED 50 2700 2" "$out"
+d '. + {streak: "two"}' 2026-11-28T00:00:00Z
+check 'a streak that is not a number counts as 1' "STILL-RED 50 2700 2" "$out"
+
 echo 'not json' >"$tmp/f.json"
 "$SCRIPT" decide "$tmp/f.json" >/dev/null 2>&1
 check 'unreadable facts: exit 2' 2 "$?"
@@ -196,7 +224,13 @@ case "$*" in
     f=runs-$(sed -n 's#.*/actions/workflows/\([^/]*\)/runs.*#\1#p' <<<"$*")
     [ -f "$FX/$f" ] || { [ -f "$FX/runs-unreadable" ] && exit 1; echo '[]'; exit 0; }
     ;;
-  *"/commits/"*"/pulls"*) f=pulls ;;
+  *"/actions/runs?branch=main&event=schedule&"*)
+    printf '%s\n' "$*" >>"$FX/reads"
+    [ -f "$FX/schedule-unreadable" ] && exit 1
+    f=schedule-runs
+    [ -f "$FX/$f" ] || { echo '[]'; exit 0; }
+    ;;
+  *"/commits/"*"/pulls"*) printf '%s\n' "$*" >>"$FX/reads"; f=pulls ;;
   *) echo "stub gh: unexpected $*" >&2; exit 1 ;;
 esac
 [ -f "$FX/$f" ] || { echo "stub gh: no fixture $f" >&2; exit 1; }
@@ -233,7 +267,7 @@ reset_act() {
   touch "$FX/label"
 }
 run_act() {
-  (cd "$tmp" && PATH="$tmp/bin:$PATH" NOW="${1:-$NOW}" REPO=made-up/repo WRITES="$tmp/writes" BODIES="$tmp/bodies" FX="$FX" \
+  (cd "$tmp" && PATH="$tmp/bin:$PATH" NOW="${1:-$NOW}" REPO=made-up/repo WRITES="$tmp/writes" BODIES="$tmp/bodies" FX="$FX" DISCOVER="${DISCOVER_T:-1}" \
     bash "$SCRIPT" act) >"$tmp/act.out" 2>"$tmp/act.err"
   rc=$?
 }
@@ -363,6 +397,84 @@ check 'Evals red: one issue' \
   'api --method POST repos/made-up/repo/issues -f title=main is red: Evals -f body=@1 -f labels[]=main-red' "$(writes)"
 check 'Evals red: the body names its schedule run' yes \
   "$(line 1 '`Evals` is red on main: its newest completed schedule run failed.')"
+
+# --- scheduled workflows found on main (Dec 8) ---
+sched_fx() { # "name|file" per workflow: one schedule run each, as the list API returns them
+  local json='[]' spec
+  for spec in "$@"; do
+    json=$(jq --arg n "${spec%%|*}" --arg p ".github/workflows/${spec#*|}" '. + [{name: $n, path: $p}]' <<<"$json")
+  done
+  jq -n --argjson r "$json" '{workflow_runs: $r}' >"$FX/schedule-runs"
+}
+reset_act
+sched_fx 'ci-steward|ci-steward.yml' 'Evals|evals.yml' 'ci-steward|ci-steward.yml' 'bad`name|x.yml' 'odd|dynamic/thing'
+runs_fx ci-steward.yml '1 success 2026-11-25T05:00:00Z' '2 failure 2026-11-26T05:00:00Z'
+run_act
+check 'found workflow, one red run: no write' '0 ' "$rc $(writes)"
+check 'found workflow: read by its schedule runs on main, once' 1 \
+  "$(grep -c 'repos/made-up/repo/actions/workflows/ci-steward.yml/runs?branch=main&event=schedule&' "$FX/reads")"
+check 'a workflow WORKFLOWS reads by schedule is not read twice' 1 \
+  "$(grep -c 'repos/made-up/repo/actions/workflows/evals.yml/runs' "$FX/reads")"
+check 'names or paths outside the safe shape are skipped' 0 \
+  "$(grep -c 'workflows/x.yml\|workflows/thing' "$FX/reads")"
+check 'found workflow: polled with a streak' 'ci-steward: QUIET red-short' "$(grep '^ci-steward:' "$tmp/act.out")"
+check 'one page of fewer than 100 runs: no second page' 1 "$(grep -c 'event=schedule&per_page=100&page=' "$FX/reads")"
+
+reset_act
+sched_fx 'ci-steward|ci-steward.yml' 'codeql|codeql.yml'
+runs_fx ci-steward.yml '1 success 2026-11-25T05:00:00Z' '2 failure 2026-11-26T05:00:00Z' '3 failure 2026-11-26T11:00:00Z'
+runs_fx codeql.yml '4 failure 2026-11-20T05:00:00Z' '5 failure 2026-11-26T05:00:00Z'
+run_act
+check 'two red in a row: one issue each, no PR lookup, no assignee' \
+  'api --method POST repos/made-up/repo/issues -f title=main schedule is red: ci-steward -f body=@1 -f labels[]=main-red
+api --method POST repos/made-up/repo/issues -f title=main schedule is red: codeql -f body=@2 -f labels[]=main-red' "$(writes)"
+check 'schedule RED body: the marker first' "<!-- main-red-alarm since=2026-11-26T05:00:00Z sha=$(s 2) notified=none -->" "$(body 1 | head -n 1)"
+check 'schedule RED body: the streak' yes "$(line 1 '`ci-steward` is red on main: its newest 2 or more completed schedule runs in a row failed.')"
+check 'schedule RED body: the default owner' yes "$(line 1 '- Owner: ci-steward')"
+check 'schedule RED body: an owner from the table' yes "$(line 2 '- Owner: security-auditor')"
+check 'schedule RED body: first and newest red runs' 'yes yes' \
+  "$(line 1 '- First red run: https://github.com/made-up/repo/actions/runs/2') $(line 1 '- Newest red run: https://github.com/made-up/repo/actions/runs/3')"
+check 'schedule RED body: no green in the window says so' yes "$(has 2 'or earlier: no green schedule run is in the 100 newest')"
+check 'schedule RED body: out of the red budget, and no PR line' 'yes no' \
+  "$(has 1 'It counts toward no red budget.') $(has 1 'Merged PR')"
+check 'schedule RED: no merged-PR lookup' 0 "$(grep -c '/commits/' "$FX/reads")"
+: >"$tmp/writes"
+: >"$FX/reads"
+DISCOVER_T=0 run_act
+check 'DISCOVER=0: no schedule list read, no schedule issue' '0 0 ' \
+  "$rc $(grep -c 'repo/actions/runs?branch=main&event=schedule' "$FX/reads") $(writes)"
+
+reset_act
+sched_fx 'ci-steward|ci-steward.yml'
+runs_fx ci-steward.yml '2 failure 2026-11-24T05:00:00Z' '3 failure 2026-11-25T05:00:00Z'
+issue_fx 80 'main schedule is red: ci-steward' "<!-- main-red-alarm since=2026-11-24T05:00:00Z sha=$(s 2) notified=none -->"
+run_act
+check 'an open schedule issue red for days: no comment, no assignee' '0 ' "$rc $(writes)"
+runs_fx ci-steward.yml '2 failure 2026-11-24T05:00:00Z' '3 failure 2026-11-25T05:00:00Z' '4 success 2026-11-26T05:00:00Z 1 2026-11-26T05:20:00Z'
+run_act
+check 'green again: comment and close' \
+  'api --method POST repos/made-up/repo/issues/80/comments -f body=@1
+api --method PATCH repos/made-up/repo/issues/80 -f state=closed -f state_reason=completed' "$(writes)"
+
+reset_act
+issue_fx 81 'main is red: ci-steward' "<!-- main-red-alarm since=2026-11-24T05:00:00Z sha=$(s 2) notified=none -->"
+sched_fx 'ci-steward|ci-steward.yml'
+runs_fx ci-steward.yml '2 failure 2026-11-24T05:00:00Z' '3 failure 2026-11-25T05:00:00Z'
+run_act
+check 'a main-is-red issue is not a schedule issue: a schedule issue opens' \
+  'api --method POST repos/made-up/repo/issues -f title=main schedule is red: ci-steward -f body=@1 -f labels[]=main-red' "$(writes)"
+
+reset_act
+jq -n '{workflow_runs: [range(100) | {name: "ci-steward", path: ".github/workflows/ci-steward.yml"}]}' >"$FX/schedule-runs"
+run_act
+check 'a full page reads the next, up to three pages' 3 "$(grep -c 'event=schedule&per_page=100&page=' "$FX/reads")"
+
+reset_act
+touch "$FX/schedule-unreadable"
+runs_fx test.yml '5 failure 2026-11-26T11:00:00Z'
+run_act
+check 'schedule runs unreadable: exit 2, after the listed workflows were handled' \
+  '2 api --method POST repos/made-up/repo/issues -f title=main is red: test -f body=@1 -f labels[]=main-red' "$rc $(writes)"
 
 reset_act
 run_act yesterday

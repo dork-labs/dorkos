@@ -68,6 +68,12 @@
       "reason": "The section's TSDoc names Wi-Fi as one of the networks the access switch covers, beside a wired cable and a VPN (DOR-5598). It is the real wireless network, not the old name for the feature."
     },
     {
+      "path": "apps/site/src/layers/features/marketing/lib/features.ts",
+      "terms": ["wi-fi"],
+      "contains": "You lose Wi-Fi mid-run",
+      "reason": "A marketing line about a laptop dropping off its wireless network mid-run and the chat reconnecting (DOR-5598). It is the real wireless network, not the old name for the access feature."
+    },
+    {
       "path": "apps/client/src/layers/features/dashboard-sidebar/ui/SidebarSearchPill.tsx",
       "terms": ["conversation"],
       "contains": "Find a conversation",

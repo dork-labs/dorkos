@@ -1034,7 +1034,7 @@ test('GitHub client reads named rulesets and paginates check runs', async (t) =>
   assert.equal((await api.checkRuns('head1'))[0].name, 'test');
   assert.match(urls[0], /\/rulesets\?per_page=100$/);
   assert.match(urls[1], /\/rulesets\/7$/);
-  assert.match(urls[2], /\/commits\/head1\/check-runs\?per_page=100$/);
+  assert.match(urls[2], /\/commits\/head1\/check-runs\?filter=all&per_page=100$/);
 });
 
 test('same SHA with a different base cannot reuse a no-security-paths approval', async () => {
@@ -1081,14 +1081,23 @@ test('fork verifier passes docs-only status written by trusted initializer', asy
 
 test('privileged initializer is confined to main, never the fork head or a base branch', () => {
   const initializer = initializerWorkflow;
-  assert.match(initializer, /^ {2}pull_request_target:/m);
+  const request = readFileSync(
+    new URL('../workflows/security-review-request.yml', import.meta.url),
+    'utf8'
+  );
+  // GitHub refuses pull_request_target on public repos since Dec 2, 2026: main's copy
+  // starts on workflow_run after the PR's security-review-request run, or on a dispatch.
+  assert.doesNotMatch(initializer, /^ {2}(pull_request|pull_request_target):/m);
   assert.doesNotMatch(workflow, /^ {2}pull_request_target:/m);
+  assert.match(initializer, /^ {2}workflow_run:\n {4}workflows: \[security-review-request\]$/m);
   assert.match(initializer, /ref: refs\/heads\/main$/m);
   assert.doesNotMatch(initializer, /pull_request.head|npm|pnpm/);
   assert.match(
-    initializer,
-    /pull_request_target:\n {4}types: \[opened, synchronize, reopened, edited, labeled, unlabeled\]/
+    request,
+    /^ {2}pull_request:\n {4}types: \[opened, synchronize, reopened, edited, labeled, unlabeled\]\n {4}branches: \[main\]$/m
   );
+  assert.match(request, /^name: security-review-request$/m);
+  assert.match(request, /^permissions: \{\}$/m);
 });
 
 test('docs-only fork verifier can beat initialization without a permanent red check', async () => {

@@ -404,18 +404,17 @@ describe('main decides, never the PR', () => {
       new URL('../workflows/security-review-initialize.yml', import.meta.url),
       'utf8'
     );
-    assert.match(
-      yaml,
-      /^ {2}pull_request_target:\n {4}types: \[opened, synchronize, reopened, edited, labeled, unlabeled\]$/m
-    );
+    // Main's copy only: workflow_run and workflow_dispatch both run the default branch's file.
+    assert.match(yaml, /^ {2}workflow_run:\n {4}workflows: \[security-review-request\]$/m);
+    assert.match(yaml, /^ {2}workflow_dispatch:$/m);
     assert.match(yaml, /^ {2}merge_group:$/m);
-    assert.doesNotMatch(yaml, /^ {2}pull_request:/m);
+    assert.doesNotMatch(yaml, /^ {2}(pull_request|pull_request_target):/m);
     const refs = [...yaml.matchAll(/^\s+ref: (.+)$/gm)].map((m) => m[1]);
     assert.deepEqual(refs, ['refs/heads/main', '${{ github.event.merge_group.base_sha }}']);
-    // Only PRs into main run it; the queue path is unchanged.
+    // A dispatch runs only from main; a PR into another base is refused by the script.
     assert.match(
       yaml,
-      /^ {2}pull_request_target:\n {4}types: \[[^\]]+\]\n {4}branches: \[main\]$/m
+      /github\.event_name == 'workflow_dispatch' && github\.ref == 'refs\/heads\/main'/
     );
     assert.doesNotMatch(yaml, /pull_request\.base\.sha/);
     assert.equal([...yaml.matchAll(/persist-credentials: false/g)].length, 2);

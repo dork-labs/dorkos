@@ -168,6 +168,8 @@ describe('checkShipProof', () => {
 });
 
 describe('release:tag', () => {
+  const releaseExists = () => true;
+
   beforeEach(() => {
     if (git('tag', '--list', 'v1.2.3')) git('tag', '-d', 'v1.2.3');
     if (git('ls-remote', '--tags', 'origin', 'refs/tags/v1.2.3'))
@@ -177,7 +179,13 @@ describe('release:tag', () => {
   it('never moves an existing tag', () => {
     git('tag', '-a', 'v1.2.3', '-m', 'Release v1.2.3', other);
     expect(() =>
-      releaseTag({ version: '1.2.3', sha: release, cwd: repo, gate: fakeGate(release) })
+      releaseTag({
+        version: '1.2.3',
+        sha: release,
+        cwd: repo,
+        gate: fakeGate(release),
+        releaseExists,
+      })
     ).toThrow('v1.2.3 already exists here. Never move a release tag.');
     expect(git('rev-parse', 'v1.2.3^{commit}')).toBe(other);
   });
@@ -187,7 +195,13 @@ describe('release:tag', () => {
     await writeFile(hook, '#!/bin/sh\nexit 1\n', { mode: 0o755 });
     try {
       expect(() =>
-        releaseTag({ version: '1.2.3', sha: release, cwd: repo, gate: fakeGate(release) })
+        releaseTag({
+          version: '1.2.3',
+          sha: release,
+          cwd: repo,
+          gate: fakeGate(release),
+          releaseExists,
+        })
       ).toThrow();
       expect(git('tag', '--list', 'v1.2.3')).toBe('');
     } finally {
@@ -197,7 +211,13 @@ describe('release:tag', () => {
 
   it('tags and pushes nothing when the gate refuses the commit', () => {
     expect(() =>
-      releaseTag({ version: '1.2.3', sha: release, cwd: repo, gate: fakeGate(other) })
+      releaseTag({
+        version: '1.2.3',
+        sha: release,
+        cwd: repo,
+        gate: fakeGate(other),
+        releaseExists,
+      })
     ).toThrow(`No ship proof for 1.2.3 at ${release}`);
     expect(git('tag', '--list', 'v1.2.3')).toBe('');
     expect(git('ls-remote', '--tags', 'origin')).toBe('');
@@ -205,18 +225,42 @@ describe('release:tag', () => {
 
   it('tags the exact commit and pushes the tag once the gate says SHIP', () => {
     const gate = fakeGate(release);
-    const lines = releaseTag({ version: '1.2.3', sha: release, cwd: repo, gate });
+    const lines = releaseTag({ version: '1.2.3', sha: release, cwd: repo, gate, releaseExists });
     expect(lines[0]).toMatch('PASS');
     expect(git('rev-parse', 'v1.2.3^{commit}')).toBe(release);
     expect(git('ls-remote', '--tags', 'origin', 'refs/tags/v1.2.3')).toMatch('refs/tags/v1.2.3');
-    expect(() => releaseTag({ version: '1.2.3', sha: release, cwd: repo, gate })).toThrow(
-      'already exists'
-    );
+    expect(() =>
+      releaseTag({ version: '1.2.3', sha: release, cwd: repo, gate, releaseExists })
+    ).toThrow('already exists');
+  });
+
+  it('tags nothing until the GitHub Release exists, so the Community job can attach to it', () => {
+    const gate = fakeGate(release);
+    const asked: string[] = [];
+    expect(() =>
+      releaseTag({
+        version: '1.2.3',
+        sha: release,
+        cwd: repo,
+        gate,
+        releaseExists: (tag) => (asked.push(tag), false),
+      })
+    ).toThrow('No GitHub Release v1.2.3 yet');
+    expect(asked).toEqual(['v1.2.3']);
+    expect(gate.calls).toEqual([]);
+    expect(git('tag', '--list', 'v1.2.3')).toBe('');
+    expect(git('ls-remote', '--tags', 'origin')).toBe('');
   });
 
   it('refuses a commit whose VERSION is another version', () => {
     expect(() =>
-      releaseTag({ version: '1.2.4', sha: release, cwd: repo, gate: fakeGate(release) })
+      releaseTag({
+        version: '1.2.4',
+        sha: release,
+        cwd: repo,
+        gate: fakeGate(release),
+        releaseExists,
+      })
     ).toThrow('is version 1.2.3, not 1.2.4');
   });
 });

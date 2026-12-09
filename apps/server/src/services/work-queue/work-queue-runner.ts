@@ -43,7 +43,7 @@ export type ChatState =
 
 /** What trying to start a chat came to. */
 export type StartResult =
-  | { kind: 'started'; sessionId: string; accountId: string | null }
+  | { kind: 'started'; sessionId: string; accountId: string | null; waiting?: true }
   /** Nothing started, so the item stays in line. */
   | { kind: 'held'; hold: WorkQueueHold }
   /** Nothing started and trying again will not help. */
@@ -64,8 +64,6 @@ export interface WorkQueueRunnerDeps {
   isLeader(): boolean;
   /** The machine limit in force, or null. */
   machineHold(): Promise<WorkQueueHold | null>;
-  /** Whether every slot under the chat cap is taken. */
-  chatCapFull(): boolean;
   /** The agent with this id, or undefined when it is not registered. */
   agentOf(agentId: string): QueueAgent | undefined;
   /** Whether this agent may start a chat right now without anyone being asked. */
@@ -172,7 +170,7 @@ export class WorkQueueRunner {
 
     const everyone = this.deps.store.allStopped()
       ? 'stopped'
-      : ((await this.deps.machineHold()) ?? (this.deps.chatCapFull() ? 'chat-cap' : null));
+      : ((await this.deps.machineHold()) ?? null);
     if (everyone) {
       for (const queue of queues) this.holds.set(queue.agentId, everyone);
       return;
@@ -222,6 +220,9 @@ export class WorkQueueRunner {
           accountId: result.accountId,
           startedAt: this.deps.now().toISOString(),
         });
+        // Its first turn waits for a free slot: the chat is the item's, and the
+        // queue shows as held until the pass that finds it running.
+        if (result.waiting) this.holds.set(agentId, 'chat-waiting');
         return true;
       case 'held':
         this.deps.store.release(item, day);

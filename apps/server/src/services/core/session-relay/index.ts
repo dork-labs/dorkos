@@ -52,6 +52,7 @@ import { linkOverPipe, type PipeLinkTicket } from './link/link-over-pipe.js';
 import type { LinkToHubResult } from './relay-link.js';
 import { currentServerRole } from '../../../lib/server-role.js';
 import { SessionRelayRequestServer } from './relay-request-server.js';
+import { rekeyWithHubOnce } from './dialer/relay-rekey.js';
 
 export type { SessionRelayWiring } from './live-deps.js';
 
@@ -254,6 +255,8 @@ export function createSessionRelayDialer(
     onRefusedDial: () => {
       if (attachedNow()) homeRefusalRun().note();
     },
+    // The hub signed everyone out: re-key with this computer's own key.
+    onRekeyNeeded: (status) => void rekeyWithHubOnce(status === 409 ? 'asked' : 'unknown-secret'),
     report: () => wiring?.report ?? null,
     connect,
   });

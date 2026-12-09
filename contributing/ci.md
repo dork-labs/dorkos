@@ -42,7 +42,7 @@ This guide covers everything between an agent's edit and a change on `main`: the
 | Your PR is behind `main`                                                                                                              | Nothing                                                                                                                                                         | The queue tests the combined tree; being behind blocks nothing                                                   |
 | A PR check failed and it is yours                                                                                                     | Fix and push                                                                                                                                                    |                                                                                                                  |
 | A PR check failed and it is not yours (red elsewhere, infra)                                                                          | `gh run rerun <run-id> --failed`, once                                                                                                                          | One job, not a 19-to-25-job round                                                                                |
-| Your PR was ejected from the queue for failed checks, first time                                                                      | Read the failing job; once it is plainly not yours, re-queue once: `gh pr merge --auto <n>`                                                                     | 85% re-pass unchanged                                                                                            |
+| Your PR was ejected from the queue for failed checks, first time                                                                      | Read the failing job; once it is plainly not yours, re-queue once: `gh pr merge --auto --match-head-commit <sha> <n>`                                           | 85% re-pass unchanged                                                                                            |
 | Same check ejected it twice on the same head commit                                                                                   | Stop re-queueing. It is a regression only the queue can see: read the log, fix, push                                                                            | The queue tests your change on top of everything ahead of it; `queue-repeat-guard.yml` takes it out again anyway |
 | The queue itself is broken or backed up                                                                                               | Say so; do not push, rerun or re-queue                                                                                                                          | Load is the problem. Incident mode (freeze, shed, break-glass) is phase 1b                                       |
 | A run sits in `queued` and looks stuck                                                                                                | Leave it. Never cancel a queued run and re-run it                                                                                                               | Queued means waiting for a runner; a re-run goes to the back of the line (about 55 a week did this, Oct 23–30)   |
@@ -87,7 +87,7 @@ Ruleset 19893973 is the **only** protection on `main`. Classic branch protection
 - `pr-gates`
 - `codex-sandbox-macos`
 - `harness`
-- Required workflow: dork-labs/dorkos, `.github/workflows/security-gate.yml` from `refs/heads/main` (organization rule; no bypass actors).
+- Required workflow: dork-labs/dorkos, `.github/workflows/docs-openapi-check.yml` from `refs/heads/main` (organization rule; no bypass actors).
 <!-- ci-steward:required-checks:end -->
 <!-- prettier-ignore-end -->
 
@@ -121,9 +121,20 @@ against a different base. Missing or stale membership fails closed.
 
 Both verifier legs check out the event's immutable base commit and have only
 contents/statuses/pull-requests read permission. Only `security-review-initialize.yml` can write,
-from trusted base code: on `pull_request_target` it writes the `security-review` verdict on every
-label, push and edit (`.github/scripts/security-verdict.mjs`), and on `merge_group` it writes the
-queue's verdict on the group's SHA. It comments once per observed
+from trusted base code: it writes the `security-review` verdict on every label, push and edit
+(`.github/scripts/security-verdict.mjs`), and on `merge_group` it writes the queue's verdict on the
+group's SHA. For a PR it starts on `workflow_run`, when the PR's `security-review-request.yml` run
+finishes, because GitHub refuses to start `pull_request_target` on a public repository since
+Dec 2, 2026 (ledger `261208-100255`; a test in `packages/ci-steward` refuses a new
+`pull_request_target` workflow). Then it re-runs that head's failed `security-gate` run.
+A run that never starts posts no red check, so nothing showed that break for six days.
+`scripts/ci/gate-start-alarm.sh` now names, each hour, any run that ended in `startup_failure`, any
+run stuck in the queue for an hour, and any gate that never ran on a fresh PR head; an hourly
+DorkOS schedule sends its lines to the PM (ledger `261208-120500`).
+**To judge a PR again with no push** (a missing or stale verdict, `security-gate` saying "verdict
+not yet written"): `gh workflow run security-review-initialize.yml -R dork-labs/dorkos -f pr=<number> -f sha=<head sha>`.
+It runs main's copy, and judges nothing unless the PR's head is still that sha, and needs write access to the repository. A fork PR
+is judged only this way. It comments once per observed
 SHA/state transition, recording that observation's status author and ID. Replacing
 a status with the same state adds no comment. It never renders `target_url`.
 After Security approves, rerun the PR verifier. While a PR is only waiting (no
@@ -143,18 +154,22 @@ PR's files. An explicit pending/failure cannot use computed clearance. Incomplet
 file lists, the PR endpoint's 3,000-file cap and the compare endpoint's 300-file
 cap fail closed. Both sides of renames are checked. The initial bootstrap PR fails closed while base lacks the code.
 
-Enforcement requires **Require workflows to pass**, sourced from
-`dork-labs/dorkos` at `refs/heads/main`, path
-`.github/workflows/security-gate.yml`. A named `security-gate` context alone lets
-a PR replace its own workflow. `ci/required-checks.json` keeps main-sourced
-workflows separately from named contexts. Offline census validates their source
-and every job/trigger. `pnpm ci:census --live` also compares the organization rule,
-source repository identity, active enforcement, exact repository/main scope and
-visible empty bypass list. Missing rules or unreadable evidence fail. The daily
-collector uses the same live comparison; it correctly reports missing enforcement
-until the coordinator promotes the rule. No admin credential is added to Actions.
-The coordinator's rollout, source pin, local malicious-branch fixture and live
-proof requirements are in [Security gate promotion](../ci/security-gate-promotion.md).
+`security-gate` itself is not required, and its planned "from main" rule is closed as
+superseded (ledger 261209-095931): **`pr-gates`, run from main, is Security's merge gate.**
+
+**Required workflows from main.** A named status check alone lets a PR replace its own
+workflow, so some workflows are also required through an organization **Require
+workflows to pass** rule, sourced from `dork-labs/dorkos` at `refs/heads/main`: rule
+28474099 for `pr-gates`, `not-held` and `release-window`, and "DorkOS openapi-fresh from
+main" for `docs-openapi-check.yml`. `ci/required-checks.json` keeps main-sourced
+workflows separately from named contexts. Offline census validates their source and
+every job/trigger. `pnpm ci:census --live` also compares the organization rule, source
+repository identity, active enforcement, exact repository/main scope and visible empty
+bypass list. Missing rules or unreadable evidence fail. No admin credential is added to
+Actions. While a rule is in a ruleset, GitHub runs the ruleset's own copy of the workflow
+under another workflow id (`.github/scripts/required-workflow-runs.jq`), so find its runs
+by id, never by file. The original design record is
+[Security gate promotion](../ci/security-gate-promotion.md).
 
 The multi-entry queue chain and rebuild timing remain unproven until a real
 capture. Shared owner credentials still permit external approval posting;
@@ -232,7 +247,7 @@ Nothing that reaches `main` reaches it with less checking. The queue runs the fu
 
 Runs with no label, and agents' own commands, never read the order file. CI never does.
 
-**The disk floor is 25 GB free** on a shared Mac. Under it, start no heavy run and no new worktree install, and free space first: remove merged worktrees (`scripts/worktree-janitor.sh`), then `pnpm store prune` (removing a worktree alone frees little, because pnpm hard-links its packages). A second heavy run beside the first needs twice the floor, 50 GB (`local.heavy_second_disk_min_gb` in `ci/config.yaml`), because two jobs fill the disk twice as fast. Briefs, heartbeats and skills cite this number and never set their own.
+**The disk floor is 25 GB free** on a shared Mac. Under it, start no heavy run and no new worktree install, and free space first: remove merged worktrees (`scripts/worktree-janitor.sh`), then, only when no other worktree is building, `pnpm store prune` (removing a worktree alone frees little, because pnpm hard-links its packages). A second heavy run beside the first needs twice the floor, 50 GB (`local.heavy_second_disk_min_gb` in `ci/config.yaml`), because two jobs fill the disk twice as fast. Briefs, heartbeats and skills cite this number and never set their own.
 
 **What still uses the older host-wide lock.** Three things do not join the gate, and take one of `local.heavy_run_slots` (3) slots in `/tmp/dorkos-heavy-locks-<uid>` instead: the commit gate's `lint`, a bare `turbo build`, `typecheck`, `test` or `lint` (each depends on `@dorkos/heavy-slot#slot`, which holds a slot for the turbo process's life through `scripts/heavy-turbo-slot.mjs`; a workspace task so that a root `package.json` edit does not change every build hash, DOR-4190), and any job whose gate turn could not start: no `tsx` (a fresh worktree before `pnpm install`), an unusable gate folder, or a helper that died or did not reach the line within `DORKOS_LOAD_GATE_START_SECONDS` (60). A slot is an exclusive `flock` held by a sidecar for the run's life, so a holder that dies in any way frees it at once. The directory is used only if it is a real directory you own (DOR-3509). A waiter prints each holder's pid, age, command and directory. Waiting is bounded (`local.heavy_lock_wait_seconds` for the commit gate, `local.heavy_job_wait_seconds` for a job); a wait that runs out runs the command anyway with a `lock_timeout` note. A job on this lock also reads the one-minute load first: over `local.heavy_max_load` (24; 16 for `--tests`) it waits up to 10 minutes, then exits 75. The commit gate is never load-checked and never refuses, because a gate that refuses gets skipped. A nested call and CI never wait. Fixtures: `scripts/test-heavy-run-lock.sh` and `scripts/test-load-gate-turn.sh`. Why any of this exists: several agents each running a full sweep panicked this box on 2026-10-24 (DOR-3274), and the load reached 93 on 2026-11-11.
 
@@ -279,7 +294,7 @@ A ratchet is a count held in a committed baseline file that may only fall: files
 - **Every required check must report on `merge_group`.** A required check that fires only on `pull_request` blocks the queue forever. Any new required check needs `merge_group:` in its `on:` list, and the census enforces it (the deadlock invariant below).
 - **Some checks stay PR-only on purpose.** Fragment _coverage_ needs the PR's labels and number, which the `merge_group` payload does not carry, so it is answered before queueing and not re-asked. Fragment _validity_ does re-run in the queue. This is sound only because a PR cannot enter the queue until its required checks pass on the PR, and neither its labels nor its diff can change afterwards.
 - **A skipped job satisfies a required context.** A job-level `if:` that skips posts a _skipped_ check run, and GitHub counts skipped as passing. Never "fix" a required check by making it skip.
-- **An ejection is usually not your fault.** 22% of PRs are ejected at least once; 85% of failed-checks ejections (209 of 247 over 30 days) re-pass with no change. The first response to one is to read the failing job without pushing or rerunning, and to re-queue once (`gh pr merge --auto <n>`) when it is plainly not yours. Green PR checks are not evidence that it is not yours: the queue tests your change on top of everything ahead of it, which the PR never ran. **If the same check fails again on the same head commit, stop re-queueing:** it is a regression that only the queue can see, so read the log and push a fix. PR #1964 was re-armed unchanged four times after one browser assertion broke, and cost 17 queue builds, its own and every PR stacked behind it. `queue-repeat-guard.yml` (`scripts/queue-repeat-guard.sh`) now takes such a head back out of the queue on entry, whoever queued it; the `requeue-ok` label lets it through when the failures were `main`'s. The one exception is the same check red on `main` too, a break that landed there: wait for the fix on `main`, then re-queue (`gh pr merge --auto <n>`). When the queue itself took a PR out, `queue-reentry.yml` (`scripts/queue-reentry.sh`) turns auto-merge back on once the head is green and mergeable, at most twice per head and never after a person's dequeue, a `hold` or a repeat failure; a PR that conflicts with `main` gets one comment asking its author to merge `main`. The same sweep comments once per head on any PR with auto-merge on that conflicts with `main`: GitHub runs no checks, review or Security verdict on a conflicting PR (adding `re-review` does nothing), so merge `main` into the branch (a merge, not a rebase) and push, and everything resumes by itself. And when GitHub leaves a PR out of the queue although auto-merge has been on for 30 minutes and every required check is green (#4968; seven PRs on Dec 5–7), the sweep enqueues it once per head and leaves a note; a PR someone took out or turned auto-merge off on is left alone.
+- **An ejection is usually not your fault.** 22% of PRs are ejected at least once; 85% of failed-checks ejections (209 of 247 over 30 days) re-pass with no change. The first response to one is to read the failing job without pushing or rerunning, and to re-queue once (`gh pr merge --auto --match-head-commit <sha> <n>`) when it is plainly not yours. Green PR checks are not evidence that it is not yours: the queue tests your change on top of everything ahead of it, which the PR never ran. **If the same check fails again on the same head commit, stop re-queueing:** it is a regression that only the queue can see, so read the log and push a fix. PR #1964 was re-armed unchanged four times after one browser assertion broke, and cost 17 queue builds, its own and every PR stacked behind it. `queue-repeat-guard.yml` (`scripts/queue-repeat-guard.sh`) now takes such a head back out of the queue on entry, whoever queued it; the `requeue-ok` label lets it through when the failures were `main`'s. The one exception is the same check red on `main` too, a break that landed there: wait for the fix on `main`, then re-queue (`gh pr merge --auto --match-head-commit <sha> <n>`). When the queue itself took a PR out, `queue-reentry.yml` (`scripts/queue-reentry.sh`) turns auto-merge back on once the head is green and mergeable, at most twice per head and never after a person's dequeue, a `hold` or a repeat failure; a PR that conflicts with `main` gets one comment asking its author to merge `main`. The same sweep comments once per head on any PR with auto-merge on that conflicts with `main`: GitHub runs no checks, review or Security verdict on a conflicting PR (adding `re-review` does nothing), so merge `main` into the branch (a merge, not a rebase) and push, and everything resumes by itself. And when GitHub leaves a PR out of the queue although auto-merge has been on for 30 minutes and every required check is green (#4968; seven PRs on Dec 5–7), the sweep enqueues it once per head and leaves a note; a PR someone took out or turned auto-merge off on is left alone.
 - **A jump is not free.** Enqueueing with `jump: true` (GraphQL `enqueuePullRequest`, the path `ci-fix` PRs use) puts a PR ahead of every waiting PR, and GitHub documents that it also tears down and rebuilds every entry already testing ([managing a merge queue](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue#jumping-to-the-top-of-the-queue)), so each jump costs those builds again.
 - **Dependent PRs stack; everything else branches from `origin/main`.** One topic, one PR. Before starting, check for an open PR on the same files or one that must land first; if there is one, stack on it with `gh stack` (gh 2.90+). A stack merges only with `gh stack merge` run on its top PR, which sends every layer through the queue together. **Never turn on auto-merge for a layer whose base is not `main`:** it would merge into the branch below and skip the queue (`open-pr.sh` only opens against `main`). Opening a stacked PR: the `creating-pull-requests` skill.
 
@@ -337,7 +352,7 @@ The canary closes it. `test.yml`, `browser-test.yml`, `typecheck.yml` and `lint.
 
 ## Merging: auto-merge at open, the PR-side gates, and the door
 
-**Nobody arms a PR any more (DOR-5124, Nov 24).** `scripts/open-pr.sh` turns on auto-merge when a PR opens, because main requires `not-held`, `release-window` and `pr-gates`. GitHub queues the PR as soon as every required check is green, and the merge queue runs the full unit-test sweep and the browser smoke (the full unit and browser suites run on `main` after merge). `arm.sh`, `arm-door.yml`, `merge-tail.yml`'s arming and the local arm sweep are retired. `gh pr merge --auto <n>` (the merge guard allows it) has three uses: re-queueing once after an ejection, a PR opened before Nov 24, and a draft marked ready or a PR whose `hold` was lifted, by whoever readied it or lifted the hold. Outside contributors cannot turn on auto-merge; a maintainer does it after the Security sign-off below.
+**Nobody arms a PR any more (DOR-5124, Nov 24).** `scripts/open-pr.sh` turns on auto-merge when a PR opens, because main requires `not-held`, `release-window` and `pr-gates`. GitHub queues the PR as soon as every required check is green, and the merge queue runs the full unit-test sweep and the browser smoke (the full unit and browser suites run on `main` after merge). `arm.sh`, `arm-door.yml`, `merge-tail.yml`'s arming and the local arm sweep are retired. A hand arm, `gh pr merge --auto --match-head-commit <sha> <n>` (the merge guard allows it), has three uses: re-queueing once after an ejection, and a draft marked ready or a PR whose `hold` was lifted, by whoever readied it or lifted the hold. `<sha>` is the head you checked, so GitHub refuses the arm if the head already moved. Then arm the new head and let `pr-gates` decide; on our own PRs nothing goes back to a reviewer by hand. Outside contributors cannot turn on auto-merge; a maintainer does it after the Security sign-off below.
 
 **The PR-side gates.** Each runs on `pull_request` and `merge_group` with no path filter or job-level `if:`, and checks out main's copy of its script, never the PR's. Each script's `--help` says what to do about a red:
 
@@ -353,6 +368,15 @@ The canary closes it. `test.yml`, `browser-test.yml`, `typecheck.yml` and `lint.
 
 **Only Security's `label-pr.sh` adds or removes `security-*` labels and posts its signed review marker; no agent touches them by hand.** A `security-reviewed` label by itself is not a sign-off; `pr-gates` notes it and keeps waiting for the signed marker or the cloud verdict. If you think a PR needs a review, ask Security. Fork PRs get no automatic review (no secrets), so they wait for Security's signed review.
 
+**How Security spends its time on our own PRs** (Security, Dec 9). The cloud lens reviews every push, and that is the gate. On top of it, Security:
+
+- reads a project's plan once, before the work starts, not once per PR;
+- reads a PR at most once, and only when someone asks or the change opens a new path for outsiders;
+- never re-reads a rebase or a merge of main: the lens reviews the new head, and that is enough;
+- never asks for a `hold` that waits on Security. It reviews the riskiest merges in a batch afterwards and fixes forward.
+
+Security still signs by hand for outside contributions, Dependabot, and while the lens is down.
+
 **A second credential for the cloud review (DOR-5189, decision `261130-131206`).** The cloud verdict leans on one outside account, the Claude subscription behind `CLAUDE_CODE_OAUTH_TOKEN`, and `ci/gates.yaml` says so (`outside_account` and `second_path` on the review's and `pr-gates`' entries; the census fails an entry with the first and not the second). When the first run ends on a usage limit, `claude-code-review.yml` runs the same review once more, in the same job, on `CLAUDE_CODE_OAUTH_TOKEN_FALLBACK` (a sign-in from a different account) or, if that is not set, `CLAUDE_REVIEW_API_KEY` (a metered key only this review reads; never `ANTHROPIC_API_KEY`, which the evals use). Main's `scripts/classify-review-failure.sh` decides (`fallback` mode), so only a real usage limit starts it. The second attempt reuses the first's environment, prompt, allowed bots and tool flags by YAML alias, and `scripts/test-review-classifier.sh` pins its whole text. The verdict and the check read whichever attempt ran last. With neither secret set, nothing changes. When both are out, the check stays red and the PR's comment names when the limit resets (`resets` mode) and says Security can sign the head; the signed marker stays an exception path, never the plan. A usage limit hit after real work and reported only in the model's own text is not detected, by design, so that case still waits for the retries below.
 
 **The door.** `queue-repeat-guard.yml` reads every merge-queue entry and takes out a head that already failed the same required check in two queue builds (see the queue section above). It fails open.
@@ -363,7 +387,7 @@ The mechanism is a label rather than a workflow dispatch because dispatching nee
 
 - Open a PR with `scripts/open-pr.sh` (fixtures: `scripts/test-open-pr.sh`), never a bare `gh pr create`: it runs the open-PR cap, computes `review:light`/`review:deep`, `skip-changelog` and `needs-design` from the diff, adds the provenance line and applies every label at creation. `.claude/hooks/pr-create-guard.mjs` refuses `gh pr create` and REST or GraphQL PR creates in Claude Code (fixtures: `scripts/test-pr-create-guard.sh`).
 - The provenance line traces a PR to the chat that opened it, for example `<!-- agent:provenance {"v":2,"harness":"claude-code","surface":"dorkos","account":"claude2","chat":"dork:chat:bb423f8f"} -->`. `open-pr.sh` builds it as a public line with `scripts/provenance/provenance-line.ts`, which derives `surface`: `dorkos` in a DorkOS turn, `ci` in CI, else `bare-cli`. `chat` is the first 8 characters of the session id (`DORKOS_SESSION_ID`, or under Claude Code `CLAUDE_CODE_SESSION_ID`, which names the session's transcript, `~/.claude*/projects/<cwd-slug>/<session-id>.jsonl`). `account` is which Claude config dir (`~/.claude2` is `claude2`). A DorkOS turn adds `agent` and `space`. Nothing else goes in: no paths, hostnames or tokens. A field it cannot read is left out and named in the script's output; when the CLI cannot run (no `pnpm install`), the PR still opens with `{"v":2}` and a warning.
-- A `hold` always carries a reason: a comment starting `hold:` saying why and who lifts it (`scripts/open-pr.sh --hold "<reason>"` posts it). The advisory `hold-reason` workflow (`scripts/hold-reason-check.sh`) flags a held PR without one, for every harness. On 2026-11-20 holds with no owner left 19 PRs stuck for 9 hours.
+- A `hold` always carries a reason: a comment starting `hold:` saying why, which working agent or person lifts it, and by when (`scripts/open-pr.sh --hold "<reason>"` posts it). The owner must be someone working now, not a role nobody fills. A hold older than 24 hours goes to Dorian, with the reason and a recommendation. The advisory `hold-reason` workflow (`scripts/hold-reason-check.sh`) flags a held PR with no `hold:` comment, for every harness; it does not check the owner or the time. On 2026-11-20 holds with no owner left 19 PRs stuck for 9 hours.
 - Apply `hold` to keep a green PR from merging: `not-held` is required, so the label stops auto-merge and fails the queue entry by itself.
 - Only the required checks and the door bind. The Claude review's findings and open threads do not, except its Security lens through `pr-gates`, so a PR can merge with non-Security findings open. Fix forward.
 
@@ -580,7 +604,7 @@ gh pr update-branch <n>
 # ❌ Merge around the queue
 gh pr merge <n> --admin
 # ✅ Open with scripts/open-pr.sh, which turns on auto-merge; the required checks gate it
-gh pr merge --auto <n>   # only to re-queue after an ejection, or for a PR opened before Nov 24
+gh pr merge --auto --match-head-commit <sha> <n>   # only to re-queue once after an ejection, for a draft made ready, or after lifting a hold
 
 # ❌ Ask classic protection which checks are required (retired; returned 6 of 9)
 gh api repos/{owner}/{repo}/branches/main/protection
@@ -592,7 +616,7 @@ gh api repos/{owner}/{repo}/rules/branches/main
 - ❌ A job-level `if:` that skips a required check. ✅ Run and pass explicitly; a skipped run satisfies the requirement.
 - ❌ Editing the ruleset, then writing the ledger. ✅ Ledger and `ci/required-checks.json` first.
 - ❌ A pipeline change with "should be faster" as its reason. ✅ One catalogue metric, a baseline, a target, a date.
-- ❌ Pushing or rerunning on the first failed-checks ejection. ✅ Read the failing job, then re-queue once with `gh pr merge --auto <n>` when it is plainly not yours.
+- ❌ Pushing or rerunning on the first failed-checks ejection. ✅ Read the failing job, then re-queue once with `gh pr merge --auto --match-head-commit <sha> <n>` when it is plainly not yours.
 - ❌ Re-queueing again after the same check failed twice on the same head. ✅ Stop: it is a real regression only the queue can see. Read the log, fix, push.
 - ❌ Cancelling a queued run and re-running it. ✅ Leave it: queued means waiting for a runner, and a re-run goes to the back of the line.
 
@@ -600,7 +624,7 @@ gh api repos/{owner}/{repo}/rules/branches/main
 
 ### A required check sits "Expected: waiting for status to be reported"
 
-**Cause:** the workflow did not run for this event: a `paths:` filter, a missing `merge_group:` trigger, or a conflicting PR (GitHub runs no workflows when it cannot build the test-merge commit). **Fix:** rebase if conflicting; otherwise the workflow is wrong, and the census should have caught it. Fix the workflow with a ledger entry.
+**Cause:** the workflow did not run for this event: a `paths:` filter, a missing `merge_group:` trigger, or a conflicting PR (GitHub runs no workflows when it cannot build the test-merge commit). **Fix:** merge `main` into the branch if conflicting (a merge, not a rebase); otherwise the workflow is wrong, and the census should have caught it. Fix the workflow with a ledger entry.
 
 ### "CI Steward census" is red in `typecheck`
 

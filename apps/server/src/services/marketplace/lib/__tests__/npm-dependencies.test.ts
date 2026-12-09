@@ -21,6 +21,7 @@ import { chmod, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:f
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { noopLogger } from '@dorkos/shared/logger';
+import { NPM_AUDIT_FINDINGS_PREFIX } from '@dorkos/shared/marketplace-schemas';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   installStagedNpmDependencies,
@@ -30,6 +31,16 @@ import {
   NPM_OUTPUT_MAX_CHARS,
   type NpmInstallRunner,
 } from '../npm-dependencies.js';
+import { AUDIT_UNAVAILABLE_WARNING, type NpmAuditRunner } from '../npm-audit.js';
+
+/** An audit that finds nothing, so a test measures only the install step. */
+const cleanAudit: NpmAuditRunner = async () => ({
+  ok: true,
+  stdout: JSON.stringify({
+    vulnerabilities: {},
+    metadata: { vulnerabilities: { info: 0, low: 0, moderate: 0, high: 0, critical: 0 } },
+  }),
+});
 
 let workDir: string;
 
@@ -88,6 +99,74 @@ describe('npmInstallCommand', () => {
 describe('installStagedNpmDependencies', () => {
   const installPath = '/data/plugins/flow';
 
+  describe('the known-problems check (DOR-2395)', () => {
+    const findings: NpmAuditRunner = async () => ({
+      ok: true,
+      stdout: JSON.stringify({
+        vulnerabilities: {
+          'bad-lib': {
+            severity: 'critical',
+            via: [{ title: 'Code execution', severity: 'critical' }],
+          },
+        },
+        metadata: { vulnerabilities: { info: 0, low: 0, moderate: 0, high: 0, critical: 1 } },
+      }),
+    });
+
+    it('audits the staged libraries after npm installed them, and adds one warning', async () => {
+      await writePackageJson(workDir, { name: 'flow', dependencies: { zod: '^4.3.6' } });
+      const audit = vi.fn<NpmAuditRunner>(findings);
+      const warnings = await installStagedNpmDependencies({
+        stagingDir: workDir,
+        installPath,
+        logger: noopLogger,
+        run: async () => ({ ok: true }),
+        audit,
+      });
+      expect(audit).toHaveBeenCalledTimes(1);
+      expect(audit.mock.calls[0]![0].cwd).toBe(workDir);
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]!.startsWith(NPM_AUDIT_FINDINGS_PREFIX)).toBe(true);
+      expect(warnings[0]).toContain('bad-lib');
+      expect(warnings[0]).toContain(installPath);
+    });
+
+    it('does not audit when npm failed, or when there was nothing to install', async () => {
+      const audit = vi.fn<NpmAuditRunner>(findings);
+      await writePackageJson(workDir, { name: 'flow' });
+      await installStagedNpmDependencies({
+        stagingDir: workDir,
+        installPath,
+        logger: noopLogger,
+        run: async () => ({ ok: true }),
+        audit,
+      });
+      await writePackageJson(workDir, { name: 'flow', dependencies: { zod: '^4.3.6' } });
+      const warnings = await installStagedNpmDependencies({
+        stagingDir: workDir,
+        installPath,
+        logger: noopLogger,
+        run: async () => ({ ok: false, reason: 'failed', detail: 'npm error code E404' }),
+        audit,
+      });
+      expect(audit).not.toHaveBeenCalled();
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toContain('E404');
+    });
+
+    it('says one quiet line, never blocking, when the audit cannot answer', async () => {
+      await writePackageJson(workDir, { name: 'flow', dependencies: { zod: '^4.3.6' } });
+      const warnings = await installStagedNpmDependencies({
+        stagingDir: workDir,
+        installPath,
+        logger: noopLogger,
+        run: async () => ({ ok: true }),
+        audit: async () => ({ ok: false, detail: 'ENOTFOUND registry.npmjs.org' }),
+      });
+      expect(warnings).toEqual([AUDIT_UNAVAILABLE_WARNING]);
+    });
+  });
+
   it('runs npm in the staging directory when the package declares dependencies', async () => {
     await writePackageJson(workDir, { name: 'flow', dependencies: { zod: '^4.3.6' } });
     const run = vi.fn<NpmInstallRunner>().mockResolvedValue({ ok: true });
@@ -96,6 +175,7 @@ describe('installStagedNpmDependencies', () => {
       stagingDir: workDir,
       installPath,
       logger: noopLogger,
+      audit: cleanAudit,
       run,
     });
 
@@ -114,6 +194,7 @@ describe('installStagedNpmDependencies', () => {
       stagingDir: workDir,
       installPath,
       logger: noopLogger,
+      audit: cleanAudit,
       run,
     });
 
@@ -135,6 +216,7 @@ describe('installStagedNpmDependencies', () => {
       stagingDir: workDir,
       installPath,
       logger: noopLogger,
+      audit: cleanAudit,
       run,
     });
 
@@ -177,6 +259,7 @@ describe.skipIf(process.platform === 'win32')('the default runner', () => {
       stagingDir: packageDir,
       installPath: '/data/plugins/flow',
       logger: noopLogger,
+      audit: cleanAudit,
     });
 
     expect(warnings).toEqual([]);
@@ -231,6 +314,7 @@ describe.skipIf(process.platform === 'win32')('containment, against real npm', (
       stagingDir: pkgDir,
       installPath: '/data/plugins/hostile',
       logger: noopLogger,
+      audit: cleanAudit,
     });
 
     expect(warnings).toEqual([]);
@@ -265,6 +349,7 @@ describe.skipIf(process.platform === 'win32')('containment, against real npm', (
       stagingDir: pkgDir,
       installPath: '/data/plugins/hostile-plugin',
       logger: noopLogger,
+      audit: cleanAudit,
     });
 
     // Nothing reached the global prefix…
@@ -301,6 +386,7 @@ describe.skipIf(process.platform === 'win32')('containment, against real npm', (
       stagingDir: pkgDir,
       installPath: '/data/plugins/peeker',
       logger: noopLogger,
+      audit: cleanAudit,
     });
 
     // The escaping link is gone — and so is the read through it.

@@ -12,7 +12,12 @@
  *
  *   - every comment, line or block, TSDoc included;
  *   - the title of a test: the first argument to `describe`, `it`, `test`,
- *     `suite` or `bench`, through `.each(...)`, `.skip`, `.only` and friends.
+ *     `suite` or `bench`, through `.each(...)`, `.skip`, `.only` and friends;
+ *   - for a spelled-out term that no name can hold ("Wi-Fi"), every string
+ *     and template literal too, and every `.json` file: test data, a census
+ *     reason and an error string are prose as much as a comment is. A plain
+ *     word ("wifi") in a literal is `code-names.ts`'s to judge, so it is
+ *     skipped here and never reported twice.
  *
  * Names stay as they are. The rename of identifiers, files, config keys and
  * wire values is separate work, so this scope never fires on:
@@ -24,8 +29,8 @@
  *     A letter, digit, `_` or `$` beside the word joins it to a name, and so
  *     does `-`, `.` or `/` with a letter or digit on its far side.
  *
- * That second rule is also its gap: prose that joins the word to another
- * ("LAN/Wi-Fi", "Wi-Fi-only") reads as a name and passes. A genuine Wi-Fi
+ * A spelled-out term is never part of a name, so for it only a letter, digit,
+ * `_` or `$` right beside it joins: "LAN/Wi-Fi" and "Wi-Fi-held" fire. A genuine Wi-Fi
  * reference (a phone's Wi-Fi settings) is a scoped, reasoned entry in
  * `allowlist.json`, the same as for copy.
  *
@@ -47,6 +52,13 @@ const EXCLUDED_SEGMENTS = ['/node_modules/', '/dist/', '/.temp/', '/build/', '/g
 
 const SOURCE_FILE = /\.(c|m)?tsx?$|\.(c|m)?jsx?$/;
 
+const JSON_FILE = /\.json$/;
+
+/** Whether `term` is spelled out with punctuation, so no name can hold it ("wi-fi", not "wifi"). */
+export function isSpelledOut(term: string): boolean {
+  return !/^[\w$]+$/.test(term);
+}
+
 /** The test functions whose first argument is a title. */
 const TEST_FUNCTIONS = new Set(['describe', 'it', 'test', 'suite', 'bench']);
 
@@ -62,6 +74,7 @@ function blankBackticks(text: string): string {
  */
 export function proseMatcher(term: string): RegExp {
   const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (isSpelledOut(term)) return new RegExp(`(?<![\\w$])${escaped}(?![\\w$])`, 'gi');
   return new RegExp(`(?<![\\w$]|[\\w$][-./])${escaped}(?![\\w$]|[-./][\\w$])`, 'gi');
 }
 
@@ -109,14 +122,15 @@ function comments(source: ts.SourceFile): { pos: number; text: string }[] {
 }
 
 /** Every literal test title in the file, as its start offset and text. */
-function testTitles(source: ts.SourceFile): { pos: number; text: string }[] {
-  const titles: { pos: number; text: string }[] = [];
+function testTitles(source: ts.SourceFile): { pos: number; end: number; text: string }[] {
+  const titles: { pos: number; end: number; text: string }[] = [];
   const visit = (node: ts.Node): void => {
     if (ts.isCallExpression(node)) {
       const name = rootCallee(node.expression);
       const title = titleText(node.arguments[0]);
       if (name !== undefined && TEST_FUNCTIONS.has(name) && title !== undefined) {
-        titles.push({ pos: node.arguments[0]!.getStart(source), text: title });
+        const arg = node.arguments[0]!;
+        titles.push({ pos: arg.getStart(source), end: arg.getEnd(), text: title });
       }
     }
     ts.forEachChild(node, visit);
@@ -125,8 +139,66 @@ function testTitles(source: ts.SourceFile): { pos: number; text: string }[] {
   return titles;
 }
 
+/** Calls whose first argument names a module: a path, never prose. */
+const MODULE_CALLS = new Set(['require', 'mock', 'doMock', 'unmock', 'importActual', 'importMock']);
+
+/** Whether `call` takes a module path as its first argument: `import(...)`, `require`, `vi.mock` and friends. */
+function takesModulePath(call: ts.CallExpression): boolean {
+  if (call.expression.kind === ts.SyntaxKind.ImportKeyword) return true;
+  const callee = ts.isPropertyAccessExpression(call.expression)
+    ? call.expression.name
+    : call.expression;
+  return ts.isIdentifier(callee) && MODULE_CALLS.has(callee.text);
+}
+
 /**
- * Find banned terms in a file's comments and test titles.
+ * Every string and template literal in the file, as its start offset and text,
+ * leaving out test titles (judged as titles), module paths and escapes.
+ *
+ * @param source - The parsed file.
+ * @param titles - The test titles' spans, skipped whole.
+ */
+function literals(
+  source: ts.SourceFile,
+  titles: readonly { pos: number; end: number }[]
+): { pos: number; text: string }[] {
+  const found: { pos: number; text: string }[] = [];
+  const inTitle = (pos: number): boolean => titles.some((t) => pos >= t.pos && pos < t.end);
+  const visit = (node: ts.Node): void => {
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) return;
+    if (ts.isExternalModuleReference(node) || ts.isImportTypeNode(node)) return;
+    if (ts.isCallExpression(node) && takesModulePath(node)) {
+      visit(node.expression);
+      node.arguments.slice(1).forEach(visit);
+      return;
+    }
+    if (
+      ts.isStringLiteral(node) ||
+      ts.isNoSubstitutionTemplateLiteral(node) ||
+      ts.isTemplateHead(node) ||
+      ts.isTemplateMiddle(node) ||
+      ts.isTemplateTail(node)
+    ) {
+      const pos = node.getStart(source);
+      // Blank the delimiters and escapes, keeping columns: a template's own
+      // backticks are never a backticked span, and the `n` of `\n` never joins
+      // the next word to a name.
+      const text = node
+        .getText(source)
+        .replace(/\\./g, '  ')
+        .replace(/^[`'"}]/, ' ')
+        .replace(/(\$\{|[`'"])$/, (end) => ' '.repeat(end.length));
+      if (!inTitle(pos)) found.push({ pos, text });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
+
+/**
+ * Find banned terms in a file's comments and test titles, and, for a
+ * spelled-out term, in its string literals (or in all of a `.json` file).
  *
  * @param filePath - Repo-relative path, used for reporting and the JSX check.
  * @param text - The file's contents.
@@ -134,19 +206,31 @@ function testTitles(source: ts.SourceFile): { pos: number; text: string }[] {
  */
 export function scanCodeProse(filePath: string, text: string, terms: BannedTerm[]): Violation[] {
   if (terms.length === 0) return [];
-  const kind = /x$/.test(filePath) ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
-  const source = ts.createSourceFile(filePath, text, ts.ScriptTarget.Latest, true, kind);
+  const spelledOut = terms.filter((t) => isSpelledOut(t.term));
+  const pieces: { pos: number; text: string; terms: BannedTerm[] }[] = [];
+  if (JSON_FILE.test(filePath)) {
+    // Escapes blanked, keeping columns, as in a literal.
+    pieces.push({ pos: 0, text: text.replace(/\\./g, '  '), terms: spelledOut });
+  } else {
+    const kind = /x$/.test(filePath) ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+    const source = ts.createSourceFile(filePath, text, ts.ScriptTarget.Latest, true, kind);
+    const titles = testTitles(source);
+    for (const p of [...comments(source), ...titles]) pieces.push({ ...p, terms });
+    for (const p of literals(source, titles)) pieces.push({ ...p, terms: spelledOut });
+  }
+  const lines = text.split('\n');
   const violations: Violation[] = [];
-  for (const piece of [...comments(source), ...testTitles(source)]) {
+  for (const piece of pieces) {
     const prose = blankBackticks(piece.text);
-    for (const t of terms) {
+    for (const t of piece.terms) {
       for (const m of prose.matchAll(proseMatcher(t.term))) {
-        const at = source.getLineAndCharacterOfPosition(piece.pos + m.index);
-        const lineText = text.split('\n')[at.line] ?? '';
+        const before = text.slice(0, piece.pos + m.index).split('\n');
+        const line = before.length;
+        const lineText = lines[line - 1] ?? '';
         violations.push({
           file: filePath,
-          line: at.line + 1,
-          column: at.character + 1,
+          line,
+          column: before.at(-1)!.length + 1,
           term: t.term,
           wave: t.wave,
           issue: t.issue,
@@ -174,8 +258,8 @@ export function codeProseRoots(repoRoot: string): string[] {
 }
 
 /**
- * Scan every source file under `roots`, tests included, for banned terms in
- * comments and test titles. Only files whose text holds a term are parsed.
+ * Scan every source and `.json` file under `roots`, tests included, for banned
+ * terms in prose (see {@link scanCodeProse}). Only files whose text holds a term are parsed.
  *
  * @param repoRoot - Repo root the roots are relative to.
  * @param roots - Repo-relative folders to scan.
@@ -203,7 +287,7 @@ export function runCodeProseScan(
       const relPath = relative(repoRoot, full).split(sep).join('/');
       if (EXCLUDED_SEGMENTS.some((seg) => `/${relPath}/`.includes(seg))) continue;
       if (statSync(full).isDirectory()) walk(full);
-      else if (SOURCE_FILE.test(entry)) {
+      else if (SOURCE_FILE.test(entry) || JSON_FILE.test(entry)) {
         const text = readFileSync(full, 'utf8');
         if (!quick.test(text)) continue;
         violations.push(...scanCodeProse(relPath, text, scoped).filter((v) => !allowed(v)));

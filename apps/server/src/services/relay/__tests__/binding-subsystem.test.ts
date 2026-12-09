@@ -24,6 +24,13 @@ vi.mock('../../core/runtime-registry.js', () => ({
     getDefaultType: () => getDefaultType(),
     getSessionRuntimeType: async () => 'claude-code',
     has: (type: string) => registeredTypes.includes(type),
+    getAllCapabilities: () =>
+      Object.fromEntries(
+        registeredTypes.map((type) => [
+          type,
+          { settings: { configSection: 'claudeCode', supportsEffort: true, sections: [] } },
+        ])
+      ),
     persistSessionRuntime: (...args: unknown[]) => persistSessionRuntime(...args),
     getSessionSettings: () => Promise.resolve(null),
     get: () => ({
@@ -38,6 +45,9 @@ import { BindingSubsystem } from '../binding-subsystem.js';
 import { BindingStore } from '../binding-store.js';
 import { BindingRouter } from '../binding-router.js';
 import type { AdapterMeshCoreLike } from '../adapter-manager.js';
+import { useRealComputerReads } from '../../runs/__tests__/computer-reads.fixture.js';
+
+useRealComputerReads();
 
 /** A runtime that records the sessions (and options) it was asked to create. */
 function fakeRuntime(type: string) {

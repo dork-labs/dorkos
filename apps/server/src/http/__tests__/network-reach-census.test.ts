@@ -294,7 +294,7 @@ function splitEntry(entry: string): [string, string] {
 }
 
 describe('a proof resolves to a runnable test', () => {
-  const title = 'refuses a raise from Wi-Fi on the REST path';
+  const title = 'refuses a raise from the network on the REST path';
   it.each([
     ['a plain it', `it('${title}', async () => {});`, true],
     ['a plain test', `test("${title}", () => {});`, true],

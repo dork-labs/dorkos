@@ -51,6 +51,7 @@ import { disclosesAnything } from '@dorkos/shared/marketplace-schemas';
 import { logger } from '../../lib/logger.js';
 import type { ApprovableUpdate } from '../marketplace/flows/update-installed.js';
 import { describeUpdatesInFull, UPDATE_DETAIL_MAX_LENGTH } from './update-approval-detail.js';
+import { describeInstallLibraries } from './npm-library-lines.js';
 import type { MarketplaceCardInput } from '../core/approvals/approval-storable.js';
 import { planMarketplaceCard } from './approval-summary-card.js';
 import { describePackageInFull } from '../marketplace/preview/extension-disclosure.js';
@@ -606,6 +607,8 @@ function describeInstallInFull(req: ConfirmationRequest): string {
     ...(agent && req.projectPath ? [`A new agent, in ${JSON.stringify(req.projectPath)}.`] : []),
     '',
     ...describePackageInFull(disclosedEffectsOf(req.preview), req.preview?.extensions, where),
+    // The libraries it downloads: shown, bound by the content hash (DOR-2393).
+    ...describeInstallLibraries(req.preview?.npmDependencies ?? []),
   ];
   return lines.join('\n');
 }

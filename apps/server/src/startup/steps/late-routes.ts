@@ -24,6 +24,7 @@ import { env } from '../../env.js';
 import { checkA2aExposure } from '../../services/core/auth/exposure-guard.js';
 import { hasAnyUser } from '../../services/core/auth/index.js';
 import { logger } from '../../lib/logger.js';
+import { bootProgress } from '../boot-watch/boot-progress.js';
 import { startMarketplace } from '../marketplace.js';
 import { TerminalManager } from '../../services/terminal/index.js';
 import type { WireMcpTasksAndSkillsResult } from './mcp-tasks-skills.js';
@@ -367,4 +368,5 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
   deps.terminal = refs.terminalManager;
   mountedRouters.push('terminal');
   logger.info('[DorkOS] routes mounted', { routers: mountedRouters.join(' ') });
+  bootProgress.mark('routes mounted');
 }
