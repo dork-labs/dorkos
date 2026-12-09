@@ -96,6 +96,8 @@ export const REPO_WIDE_SUITES = [
   '__tests__/gray-matter-import-boundary.test.ts',
   // Reads apps/server/eslint.config.js, server source and .claude/rules/dork-home.md (DOR-4940).
   '__tests__/homedir-carve-out-census.test.ts',
+  // Reads ci/config.yaml for the second job's disk floor.
+  '__tests__/load-gate-turn.test.ts',
   // Reads ci/config.yaml, the root package.json and vitest.config.ts.
   '__tests__/load-wait.test.ts',
   '__tests__/loopback-dial-boundary.test.ts',
@@ -182,7 +184,7 @@ export const HERMETIC_SUITES = [
   '__tests__/harness-smoke.test.ts',
   '__tests__/heavy-turbo-slot.test.ts',
   '__tests__/knip-ratchet.test.ts',
-  '__tests__/load-gate-turn.test.ts',
+  '__tests__/load-gate-process-tree.test.ts',
   '__tests__/local-gate-shape.test.ts',
   '__tests__/local-worker-cap.test.ts',
   '__tests__/neon-preview-sweep.test.ts',
