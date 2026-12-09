@@ -32,7 +32,6 @@ import { MainRequestAdmission } from './services/core/lifecycle/main-request-adm
 import { initBoundary } from './lib/boundary.js';
 import { logger } from './lib/logger.js';
 import { registerClaudeCodeFacts } from './startup/register-claude-code-facts.js';
-import { registerPublishCopyCheck } from './startup/publishing/publishing-copy.js';
 import { foldAgentIdsOnBoot } from './startup/steps/boot-upgrades/fold-agent-ids.js';
 import { wireComputerAsks } from './startup/computer-asks.js';
 import { wirePersonGate } from './startup/person-gate.js';
@@ -122,7 +121,6 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
   // First, as in `start()` (DOR-4928): until Claude Code's folder facts are registered the
   // protected-path policy refuses every path and turn code honours no agent file's runtime.
   registerClaudeCodeFacts();
-  registerPublishCopyCheck();
   // The computer side asks and records consent, and reads agent facts, through
   // the space side, and checks a person and this computer's owner through the
   // front door, as in `start()`.

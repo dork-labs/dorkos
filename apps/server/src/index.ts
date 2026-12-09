@@ -67,7 +67,6 @@ import { aggregateSessionList } from './services/session/catalog/aggregate-sessi
 import { env } from './env.js';
 import { claimDataDirectory } from './startup/steps/data-directory.js';
 import { registerClaudeCodeFacts } from './startup/register-claude-code-facts.js';
-import { registerPublishCopyCheck } from './startup/publishing/publishing-copy.js';
 import { openConfigAndDatabase } from './startup/steps/config-and-database.js';
 import { bootProgress } from './startup/boot-watch/boot-progress.js';
 import { raiseExistingChatsOnBoot } from './startup/steps/boot-upgrades/raise-existing-chats.js';
@@ -187,7 +186,6 @@ async function start() {
   // are registered the protected-path policy refuses every path and turn code honours no
   // agent file's runtime.
   registerClaudeCodeFacts();
-  registerPublishCopyCheck();
   const upToDataDirectory = { ...fromIndex, ...(await claimDataDirectory(refs, fromIndex)) };
   const { dorkHome } = upToDataDirectory;
 
