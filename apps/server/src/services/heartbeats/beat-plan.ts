@@ -174,7 +174,7 @@ export interface CadenceDeps {
 /**
  * The facts the cadence table reads for an agent at a moment (§3.2). "In
  * flight" is an open to-do due today in its chain person's zone, or a turn
- * of its own still running.
+ * of its own still running; "open work" is any open to-do at all.
  *
  * @param deps - The store, hours and to-dos.
  * @param agentId - The agent.
@@ -184,11 +184,10 @@ export function cadenceFacts(deps: CadenceDeps, agentId: string, now: number): C
   const state = deps.store.getState(agentId);
   const hours = deps.hoursFor(agentId);
   const today = zonedDay(new Date(now), hours.timezone);
+  const open = deps.todoPromises.list({ agentId, state: 'open' }, 200);
   const inFlight =
     deps.ownTurnRunning?.(agentId) === true ||
-    deps.todoPromises
-      .list({ agentId, state: 'open' }, 200)
-      .some((c) => c.dueAt !== null && zonedDay(new Date(c.dueAt), hours.timezone) === today);
+    open.some((c) => c.dueAt !== null && zonedDay(new Date(c.dueAt), hours.timezone) === today);
   let pace: CadenceFacts['pace'];
   try {
     pace = state?.pace ? (JSON.parse(state.pace) as CadenceFacts['pace']) : null;
@@ -199,6 +198,7 @@ export function cadenceFacts(deps: CadenceDeps, agentId: string, now: number): C
     consecutiveFailures: state?.consecutiveFailures ?? 0,
     pace,
     inFlight,
+    openWork: open.length > 0,
     lastChangeAt: state?.lastChangeAt ?? null,
     withinHours: isWithinWorkingHours(new Date(now), hours),
   };

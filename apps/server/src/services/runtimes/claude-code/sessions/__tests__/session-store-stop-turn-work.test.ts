@@ -15,6 +15,12 @@ import { SessionStore } from '../session-store.js';
 import { endTurnTasks } from '../../sdk/turn-work-stop.js';
 import { STOP_ACK_TIMEOUT_MS } from '../bounded-control.js';
 import type { AgentSession } from '../../agent-types.js';
+import {
+  resetBackgroundStopped,
+  takeBackgroundStoppedForTurn,
+} from '../../../../session/turn-cutoff/background-stopped.js';
+import { turnWorkStoppedReport } from '../../../../session/turn-cutoff/background-ended.js';
+import { connectTurnWorkStoppedReporter } from '../../../shared/background/background-endings.js';
 
 /** What the stop path ingested into the session's projector. */
 const ingested = vi.hoisted(() => [] as Array<{ sessionId: string; event: unknown }>);
@@ -195,6 +201,31 @@ describe('endTurnTasks (DOR-3285)', () => {
       ],
     });
     expect([...session.leftRunningTasks!.keys()]).toEqual(['tail', 'unknown']);
+  });
+
+  it('tells the next turn the work it stopped ended with the stopped turn', async () => {
+    // Purpose: fails if an agent whose helpers a Stop ended waits on them for ever.
+    resetBackgroundStopped();
+    connectTurnWorkStoppedReporter(turnWorkStoppedReport());
+    const { query } = fakeQuery({ stopTask: (id) => (id === 'tail' ? 'rejects' : 'acks') });
+    const session = sessionWith([
+      ['build', 'pnpm build'],
+      ['tests', 'pnpm test'],
+      ['tail', 'tail -f server.log'],
+    ]);
+
+    await endTurnTasks('s-1', session, query, vi.fn());
+
+    expect(takeBackgroundStoppedForTurn([], 's-1')).toEqual({
+      answer: 'ended',
+      at: expect.any(Number),
+      jobs: 2,
+      cause: 'turn-stop',
+    });
+    // Nothing stopped, nothing owed.
+    await endTurnTasks('s-2', sessionWith([['tail', 'tail -f x']]), query, vi.fn());
+    expect(takeBackgroundStoppedForTurn([], 's-2')).toBeNull();
+    connectTurnWorkStoppedReporter(undefined);
   });
 
   it('emits nothing when every command stopped', async () => {
