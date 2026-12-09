@@ -14,6 +14,7 @@ import {
   onNeverUseFoldersChange,
 } from '../services/health/account-signin-policy.js';
 import { applyNeverUseChange } from '../services/runtimes/claude-code/account-switch.js';
+import { logger } from '../lib/logger.js';
 
 /**
  * Run the runtime's never-use flush after every saved change, one at a time so
@@ -24,6 +25,13 @@ import { applyNeverUseChange } from '../services/runtimes/claude-code/account-sw
 export function wireNeverUseFlush(): () => void {
   let chain = Promise.resolve();
   return onNeverUseFoldersChange(() => {
-    chain = chain.then(() => applyNeverUseChange(isNeverUseClaudeFolder));
+    // Caught here, so one failed flush never stops the ones after it.
+    chain = chain
+      .then(() => applyNeverUseChange(isNeverUseClaudeFolder))
+      .catch((err: unknown) => {
+        logger.warn('[never-use-flush] a flush failed', {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
   });
 }

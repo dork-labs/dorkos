@@ -22,7 +22,10 @@ import {
   shutdownSessionPumps,
   type AcquirePumpOptions,
 } from '../../services/runtimes/claude-code/sessions/session-pump-registry.js';
-import { FakeQuery, initMessage } from '../../services/runtimes/claude-code/sessions/__tests__/fake-pump-query.js';
+import {
+  FakeQuery,
+  initMessage,
+} from '../../services/runtimes/claude-code/sessions/__tests__/fake-pump-query.js';
 
 const SESSION = '0f9a6c1e-5b0d-4a4e-9a51-3c7d2e8b1f40';
 
@@ -75,7 +78,8 @@ beforeEach(() => {
   accountA = path.join(tmp, 'claude-active');
   accountB = path.join(tmp, '.claude');
   vault = path.join(tmp, 'work');
-  for (const dir of [path.join(accountA, 'projects'), vault]) fs.mkdirSync(dir, { recursive: true });
+  for (const dir of [path.join(accountA, 'projects'), vault])
+    fs.mkdirSync(dir, { recursive: true });
   vi.stubEnv('HOME', tmp);
   vi.stubEnv('USERPROFILE', tmp);
   vi.stubEnv('CLAUDE_CONFIG_DIR', accountA);
@@ -140,6 +144,35 @@ describe('a never-use change', () => {
     expect(registry.warmth('idle-a')).toBe('warm');
   });
 
+  it('closes a process that was starting for a message once that turn ends', async () => {
+    let query: FakeQuery | undefined;
+    const pump = registry.acquire('cold-b', {
+      ...onFolder(accountB),
+      // Reports ready only when the test says, so the exclusion lands mid-start.
+      launch: () => {
+        query = new FakeQuery();
+        return query;
+      },
+    });
+    const sending = pump.dispatch([{ content: 'hi', messageId: 'msg-cold' }]);
+    await vi.waitFor(() => expect(query).toBeDefined());
+    expect(registry.warmth('cold-b')).toBe('warming');
+    exclude();
+    await vi.waitFor(() => expect(watched).toHaveLength(2));
+    // The flush ran while the process was still starting: that is the case under test.
+    expect(registry.warmth('cold-b')).toBe('warming');
+
+    query!.emit(initMessage());
+    await sending;
+    // The close asked for when it reached warm met the message's turn already
+    // open; the turn is not cut short.
+    await settle();
+    expect(registry.warmth('cold-b')).toBe('running');
+
+    pump.endTurn();
+    await vi.waitFor(() => expect(registry.warmth('cold-b')).toBe('cold'));
+  });
+
   it('taking the folder off the list adds it back and keeps its processes', async () => {
     const busy = registry.acquire('busy-b', onFolder(accountB));
     await busy.warm();
@@ -153,6 +186,7 @@ describe('a never-use change', () => {
     expect(watched[2]).toContain(path.join(accountB, 'projects'));
     expect(await reader.hasTranscript(vault, SESSION)).toEqual({ exists: true, root: accountB });
     busy.endTurn();
+    // Bounds a negative: a close after the turn would run within these turns.
     await settle();
     await settle();
     expect(registry.warmth('busy-b')).toBe('warm');
@@ -168,6 +202,7 @@ describe('a never-use change', () => {
 
     expect(exclude).toThrow();
 
+    // Bounds a negative: two event-loop turns, enough for a started flush to show.
     await settle();
     await settle();
     expect(registry.warmth('idle-b')).toBe('warm');

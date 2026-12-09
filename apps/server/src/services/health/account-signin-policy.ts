@@ -250,6 +250,7 @@ export class AccountSigninPolicy {
       ...FolderSchema.parse({ ...folder, path: resolved }),
       ...(real !== null && real !== resolved ? { realPath: real } : {}),
     });
+    const before = excludedSpellings(this.value.neverUseFolders);
     this.save({
       ...this.value,
       neverUseFolders: [
@@ -257,15 +258,15 @@ export class AccountSigninPolicy {
         entry,
       ],
     });
-    notifyNeverUseChange();
+    if (excludedSpellings(this.value.neverUseFolders) !== before) notifyNeverUseChange();
   }
   removeFolder(accountId: string): void {
-    const before = this.value.neverUseFolders.length;
+    const before = excludedSpellings(this.value.neverUseFolders);
     this.save({
       ...this.value,
       neverUseFolders: this.value.neverUseFolders.filter((item) => item.accountId !== accountId),
     });
-    if (this.value.neverUseFolders.length !== before) notifyNeverUseChange();
+    if (excludedSpellings(this.value.neverUseFolders) !== before) notifyNeverUseChange();
   }
   private save(value: Policy): void {
     const next = PolicySchema.parse(value);
@@ -293,6 +294,19 @@ function realPathOf(folder: string): string | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Every spelling the never-use list excludes, in a stable order: what
+ * {@link AccountSigninPolicy.neverUses} reads. The same string always means the
+ * same answer, so re-adding a folder unchanged flushes nothing; a different
+ * string may still mean the same answer, which costs only a spare flush.
+ */
+function excludedSpellings(folders: Policy['neverUseFolders']): string {
+  return folders
+    .flatMap((folder) => (folder.realPath ? [folder.path, folder.realPath] : [folder.path]))
+    .sort()
+    .join('\n');
 }
 
 /**
