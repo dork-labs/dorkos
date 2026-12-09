@@ -28,9 +28,22 @@
 import { z } from 'zod';
 
 import {
+  AgentApprovalAnsweredProperties,
+  AgentApprovalRequestedProperties,
+  AgentCreatedProperties,
+  AgentPausedProperties,
   AppUpdatedProperties,
+  ChatOpenedProperties,
+  ConnectionGrantedProperties,
+  ConnectionRemovedProperties,
+  ExtensionInstalledProperties,
+  McpServerAddedProperties,
+  MessageSentProperties,
   OnboardingCompletedProperties,
   OnboardingStepCompletedProperties,
+  RoomCreatedProperties,
+  ScheduleCreatedProperties,
+  ScheduleRunCompletedProperties,
   ServerRestartedProperties,
   TELEMETRY_RUNTIMES,
   TelemetryChoiceMadeProperties,
@@ -60,6 +73,19 @@ export const TELEMETRY_EVENT_NAMES = [
   'onboarding_completed',
   'telemetry_choice_made',
   'server_restarted',
+  'agent_created',
+  'agent_paused',
+  'agent_approval_requested',
+  'agent_approval_answered',
+  'chat_opened',
+  'room_created',
+  'message_sent',
+  'connection_granted',
+  'connection_removed',
+  'mcp_server_added',
+  'extension_installed',
+  'schedule_created',
+  'schedule_run_completed',
 ] as const;
 
 /** One of the curated {@link TELEMETRY_EVENT_NAMES}. */
@@ -215,6 +241,19 @@ export const TelemetryEventSchema = z.discriminatedUnion('event', [
   usageWire('onboarding_completed', OnboardingCompletedProperties),
   usageWire('telemetry_choice_made', TelemetryChoiceMadeProperties),
   usageWire('server_restarted', ServerRestartedProperties),
+  usageWire('agent_created', AgentCreatedProperties),
+  usageWire('agent_paused', AgentPausedProperties),
+  usageWire('agent_approval_requested', AgentApprovalRequestedProperties),
+  usageWire('agent_approval_answered', AgentApprovalAnsweredProperties),
+  usageWire('chat_opened', ChatOpenedProperties),
+  usageWire('room_created', RoomCreatedProperties),
+  usageWire('message_sent', MessageSentProperties),
+  usageWire('connection_granted', ConnectionGrantedProperties),
+  usageWire('connection_removed', ConnectionRemovedProperties),
+  usageWire('mcp_server_added', McpServerAddedProperties),
+  usageWire('extension_installed', ExtensionInstalledProperties),
+  usageWire('schedule_created', ScheduleCreatedProperties),
+  usageWire('schedule_run_completed', ScheduleRunCompletedProperties),
 ]);
 
 /** A single fully-enveloped, registry-validated telemetry event. */
@@ -257,6 +296,19 @@ export const TelemetryEventInputSchema = z.discriminatedUnion('event', [
   usageInput('onboarding_completed', OnboardingCompletedProperties),
   usageInput('telemetry_choice_made', TelemetryChoiceMadeProperties),
   usageInput('server_restarted', ServerRestartedProperties),
+  usageInput('agent_created', AgentCreatedProperties),
+  usageInput('agent_paused', AgentPausedProperties),
+  usageInput('agent_approval_requested', AgentApprovalRequestedProperties),
+  usageInput('agent_approval_answered', AgentApprovalAnsweredProperties),
+  usageInput('chat_opened', ChatOpenedProperties),
+  usageInput('room_created', RoomCreatedProperties),
+  usageInput('message_sent', MessageSentProperties),
+  usageInput('connection_granted', ConnectionGrantedProperties),
+  usageInput('connection_removed', ConnectionRemovedProperties),
+  usageInput('mcp_server_added', McpServerAddedProperties),
+  usageInput('extension_installed', ExtensionInstalledProperties),
+  usageInput('schedule_created', ScheduleCreatedProperties),
+  usageInput('schedule_run_completed', ScheduleRunCompletedProperties),
 ]);
 
 /** The caller-supplied `{ event, properties }` half of a telemetry event. */

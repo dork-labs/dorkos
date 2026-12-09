@@ -73,6 +73,7 @@ import { auditCrossAgentTask, capModeAtAgentLevel } from '../approvals/cross-age
 import { scheduledTaskCreateApproval } from '../approvals/task-approval-receipt.js';
 import { taskPermissionRulesRefusal } from '../task-permission-rules.js';
 import { declareTask } from '../../core/turn-power/declared-readers.js';
+import { reportScheduleCreated } from '../../../lib/telemetry-events/product-events.js';
 
 /**
  * An ungranted agent create may preserve only these known modes. In particular,
@@ -635,6 +636,8 @@ export async function createScheduledTask(
   }
   // The row fallback reads no file, so it says so in DorkOS's own record here (DOR-3969).
   if (data.readsOutsideText === true) declareTask(schedule);
+  // Anonymous usage (DOR-5002): its rough cadence and whether it is an agent's.
+  reportScheduleCreated(data.cron, data.target);
 
   // Both row paths hardcode `status: 'active'`, so parking is a patch after the
   // fact. It has to happen BEFORE the register below, or the task fires while it

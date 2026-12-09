@@ -37,7 +37,11 @@ import {
 import { SERVER_VERSION } from '../../lib/version.js';
 import { registerDorkosCommunityTelemetry } from '../../services/marketplace/telemetry/telemetry-reporter.js';
 import { logConfigWrite } from '../../services/core/operator/config-write.js';
-import { registerUsageReporter } from '../../services/telemetry/reporters/usage-reporter.js';
+import {
+  registerUsageReporter,
+  reportUsageEvent,
+} from '../../services/telemetry/reporters/usage-reporter.js';
+import { setProductEventSink } from '../../lib/telemetry-events/product-events.js';
 import { getCloudLinkManager } from '../../services/core/auth/cloud-link.js';
 import { isAnalyticsLinkedToAccount } from '../../services/core/auth/link-telemetry.js';
 import { startInstallFunnel } from '../../services/telemetry/reporters/install-funnel.js';
@@ -294,6 +298,9 @@ export async function startTelemetryExtensionsAndRuntimes(
   // Starts now when consent held at boot, or the moment the person's own answer
   // turns usage on mid-run (DOR-5018): a fresh install's first run happens on
   // its first boot, so a boot-only start never sent `first_run_completed`.
+  // Product events from every service reach the reporter through this one
+  // sink; the reporter's own consent check decides whether any leaves.
+  setProductEventSink(reportUsageEvent);
   startUsageChannel({
     consentedAtBoot: usageConsent,
     usageOn,

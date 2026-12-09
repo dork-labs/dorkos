@@ -40,6 +40,7 @@ import { readMcpJsonServers, resolveMcpJsonConnection } from './mcp-json.js';
 import { runProbe, settledWithin, ADD_PROBE_BUDGET_MS } from './agent-mcp-probe.js';
 import { ensureAgentBrowserStateFile } from './agent-browser-preset.js';
 import { guardAgentBrowsers } from '../browser/agent-browser-guard.js';
+import { reportMcpServerAdded } from '../../lib/telemetry-events/product-events.js';
 
 /** The HTTP header a managed-MCP OAuth access token is injected under. */
 const AUTHORIZATION_HEADER = 'Authorization';
@@ -408,6 +409,7 @@ export class AgentMcpServerService {
     const next = [...manifest.mcpServers, entry];
     await this.persist(projectPath, manifest, next);
     if (probe && !learnedInTime) this.learnFromLateProbe(opts.agentId, opts.name, probe);
+    reportMcpServerAdded('local');
     return next;
   }
 
@@ -501,6 +503,7 @@ export class AgentMcpServerService {
     };
     const next = [...manifest.mcpServers, entry];
     await this.persist(projectPath, manifest, next);
+    reportMcpServerAdded('project');
     return next;
   }
 

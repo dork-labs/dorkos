@@ -18,6 +18,7 @@ import {
   and,
   connectionAccessLevels,
   connectionOperationGrants,
+  connections,
   eq,
   EVERY_AGENT_GRANT_SUBJECT_ID,
   inArray,
@@ -25,6 +26,8 @@ import {
   type DbTransaction,
 } from '@dorkos/db';
 import type { ConnectorAccessLevel } from '@dorkos/shared/connector-schemas';
+
+import { reportConnectionGranted } from '../../../lib/telemetry-events/product-events.js';
 
 /** Who a level is for: one named agent, or every agent the owner has. */
 export type AccessLevelSubject =
@@ -125,6 +128,7 @@ export interface RecordAccessLevelInput {
  */
 export function recordAccessLevel(tx: DbTransaction, input: RecordAccessLevelInput): void {
   const columns = subjectColumns(input.subject);
+  const before = levelRow(tx, input.connectionId, columns)?.level;
   if (!input.level) {
     tx.delete(connectionAccessLevels)
       .where(
@@ -158,6 +162,63 @@ export function recordAccessLevel(tx: DbTransaction, input: RecordAccessLevelInp
       },
     })
     .run();
+  if (LEVEL_RANK[input.level] > (before ? LEVEL_RANK[before] : 0)) {
+    noteGrant(tx, input.connectionId, columns, input.level);
+  }
+}
+
+/** How much each level lets an agent do, to tell a grant from a narrowing. */
+const LEVEL_RANK: Record<ConnectorAccessLevel, number> = { read: 1, 'read-write': 2 };
+
+/** One subject's stored level row on a connection, if any. */
+function levelRow(
+  tx: DbTransaction,
+  connectionId: string,
+  columns: ReturnType<typeof subjectColumns>
+): { level: ConnectorAccessLevel } | undefined {
+  return tx
+    .select({ level: connectionAccessLevels.level })
+    .from(connectionAccessLevels)
+    .where(
+      and(
+        eq(connectionAccessLevels.connectionId, connectionId),
+        eq(connectionAccessLevels.subjectType, columns.subjectType),
+        eq(connectionAccessLevels.subjectId, columns.subjectId)
+      )
+    )
+    .get();
+}
+
+/**
+ * Report the anonymous `connection_granted` usage event (DOR-5002) once the
+ * write's synchronous transaction has finished, and only if the level it wrote
+ * is still there: a transaction that rolled back reports nothing. The app is
+ * read here, and only a name on the fixed list leaves the computer. Never
+ * throws into the write.
+ */
+function noteGrant(
+  tx: DbTransaction,
+  connectionId: string,
+  columns: ReturnType<typeof subjectColumns>,
+  level: ConnectorAccessLevel
+): void {
+  try {
+    const toolkit = tx
+      .select({ toolkit: connections.toolkit })
+      .from(connections)
+      .where(eq(connections.id, connectionId))
+      .get()?.toolkit;
+    queueMicrotask(() => {
+      try {
+        if (levelRow(tx, connectionId, columns)?.level !== level) return;
+        reportConnectionGranted(toolkit ?? 'other', level);
+      } catch {
+        // Telemetry must never surface to the user.
+      }
+    });
+  } catch {
+    // Telemetry must never fail the write it counts.
+  }
 }
 
 /**

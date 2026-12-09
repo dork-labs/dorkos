@@ -45,6 +45,7 @@ import { logConfigWrite } from './operator/config-write.js';
 import { notifyAgentCreated } from './agent-created-hook.js';
 import { ScaffoldLedger } from '../../lib/scaffold-ledger.js';
 import { logger } from '../../lib/logger.js';
+import { reportAgentCreated } from '../../lib/telemetry-events/product-events.js';
 import { stagePackageContents } from '../marketplace/lib/stage-package.js';
 import { creatorField } from '../heartbeats/reports-to.js';
 import { chooseHeartbeatTemplate, seedHeartbeatFile } from '../heartbeats/heartbeat-file.js';
@@ -688,6 +689,13 @@ export async function createAgentWorkspace(
         // first from a manifest derived from the pointers scaffolded above
         // (DOR-1901); this is the only place it is ever set.
         workspaceProjectedByPipeline: true,
+      });
+    // Anonymous usage (DOR-5002): after the agent exists, once per new agent.
+    if (!alreadyRegistered)
+      reportAgentCreated({
+        templateSource: opts.template,
+        runtime: manifest.runtime,
+        fromMarketplace: internal.marketplace === true,
       });
 
     result = {

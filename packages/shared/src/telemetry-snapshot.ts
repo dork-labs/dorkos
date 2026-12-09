@@ -26,7 +26,7 @@ import { z } from 'zod';
 import { COUNT_BUCKETS } from './telemetry-buckets.js';
 
 /** Re-exported so a sender buckets with the same edges the schema checks. */
-export { bucketCount } from './telemetry-buckets.js';
+export { bucketCount, bucketDuration } from './telemetry-buckets.js';
 
 /** The agent runtimes a snapshot can say are on. */
 export const SNAPSHOT_RUNTIMES = ['claude-code', 'codex', 'opencode'] as const;
