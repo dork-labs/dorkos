@@ -128,6 +128,19 @@ OPENAPI_PATTERNS=(
   '^scripts/export-openapi\.ts$'
   '^apps/site/scripts/generate-api-docs\.ts$'
   '^\.github/workflows/docs-openapi-check\.yml$'
+  # The scripts that decide its scope and its reuse in the queue.
+  '^scripts/scripts-test-scope\.sh$'
+  '^scripts/attest-pr-check\.sh$'
+  # What the generators run with: the script lines and dependency versions
+  # (zod-to-openapi, fumadocs), the version stamped into the spec, the
+  # helpers docs:export-api runs, and packages the route registry imports.
+  '^package\.json$'
+  '^pnpm-lock\.yaml$'
+  '^apps/(server|site)/package\.json$'
+  '^packages/shared/package\.json$'
+  '^VERSION$'
+  '^scripts/lib/(openapi-version|sse-event-table)\.ts$'
+  '^packages/marketplace/'
 )
 
 mode=${1:-harness}
