@@ -99,8 +99,17 @@ export const HEARTBEAT_DEADLINE_MS = 10_000;
  * iframe answered the wider question `true` for as long as it was open, and
  * waiting on that deferred a genuine renderer failure for this whole minute
  * before the ladder's first rung (DOR-2046).
+ *
+ * **Five minutes, because the main frame loads from this app's own server**, and
+ * that server can be busy rather than broken: its daily snapshot scrubs a copy
+ * of the database in one synchronous step, which holds it for a minute or more
+ * on a big install, right after it starts. A page load caught behind that
+ * answers nothing until it ends. At a one-minute ceiling the ladder would reach
+ * a relaunch (which stops the server) within about three: one rung a minute,
+ * reasoned from this module's timers, not measured on a real freeze. No rung
+ * can speed up a busy server; waiting can.
  */
-export const LOADING_CEILING_MS = 60_000;
+export const LOADING_CEILING_MS = 5 * 60_000;
 
 /** Rung 1: reload. */
 const RUNG_RELOAD = 1;

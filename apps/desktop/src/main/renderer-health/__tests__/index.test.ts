@@ -408,6 +408,17 @@ describe('a slow load is not a failed load', () => {
     expect(existsSync(join(ctx.userData, 'renderer-health.json'))).toBe(false);
   });
 
+  // The page loads from the app's own server, which its daily snapshot can hold
+  // for minutes right after it starts. A rung cannot hurry it; rung 3 stops it.
+  it('waits out a server that answers nothing for four and a half minutes', async () => {
+    fetchingMainFrame(true);
+
+    await vi.advanceTimersByTimeAsync(4.5 * 60_000);
+
+    expect(ctx.win.webContents.reload).not.toHaveBeenCalled();
+    expect(existsSync(join(ctx.userData, 'renderer-health.json'))).toBe(false);
+  });
+
   it('gives up on a fetch that hangs instead of finishing', async () => {
     fetchingMainFrame(true);
 
