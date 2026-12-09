@@ -492,6 +492,49 @@ A program is one of the owner's API keys, with what the owner set for it: a leve
 - **Where they answer.** A program is an API key, so the four doors are refused from the network, reads included, as `/api/auth/api-key/*` is (`services/core/auth/sessions/network-level.ts`), and an agent computer, where nobody signs in, refuses their writes.
 - The CLI's one verb is `dorkos program list`. A call carrying a key is that program, and one from an agent's shell carries its token; both are told "Programs are managed in the app, in Settings." Settings → Login & security → Programs lists them, makes them and changes them.
 
+## Published pages (`/api/pages`, `/api/page-previews`)
+
+A published page is a copy of an agent's files that DorkOS Publish serves at a link of its own (spec `publish-and-share` §8, §10). The capabilities live in `apps/server/src/services/publishing/`, on the `pages` permission area ("Published pages"), and each one is projected three ways from the one registry entry: the HTTP route below, a `dorkos page` verb, and an MCP tool on both servers (`in-session` and `external`), with the same gate, area, audit record and approval binding.
+
+| Operation          | Method and path                     | `operationId`    | CLI                            | MCP tool         | Stability |
+| ------------------ | ----------------------------------- | ---------------- | ------------------------------ | ---------------- | --------- |
+| Preview a copy     | `POST /api/page-previews`           | `page.preview`   | `dorkos page preview <path>`   | `page_preview`   | preview   |
+| Publish            | `POST /api/pages`                   | `page.publish`   | `dorkos page publish <path>`   | `page_publish`   | preview   |
+| Save a new version | `POST /api/pages/{pageId}/versions` | `page.update`    | `dorkos page update <page>`    | `page_update`    | preview   |
+| List               | `GET /api/pages`                    | `page.list`      | `dorkos page list`             | `page_list`      | preview   |
+| Read one           | `GET /api/pages/{pageId}`           | `page.get`       | `dorkos page show <page>`      | `page_get`       | preview   |
+| Take down          | `DELETE /api/pages/{pageId}`        | `page.take_down` | `dorkos page take-down <page>` | `page_take_down` | preview   |
+
+The rest of the spec's §10.1 lands with its own steps: the ways in, the list, a new password, who opened it and the pin with sharing (PS6), the version download (`GET /api/pages/{pageId}/versions/{version}/archive`, a hand route of category `bytes`) with PS12, and the owner's view link (`page.view_link`, person-only, no MCP surface) with the handoff of §7. Each joins this table when it is built.
+
+- **Ids and references.** `{pageId}` is the page's id on DorkOS Publish. A body `pageId` that differs from the path's answers `400 invalid_request`. A `dork:page:<id>` reference is accepted only where there is no path id: the command line's `<page>`. `link` in an answer is the page's link; a private page's link opens for nobody but its owner.
+- **Publish and update preview first.** `page.preview` answers the list a copy would hold (`files`, `leftOut` with why, `warnings`, `fileCount`, `totalBytes`) and its `digest`. `page.publish` and `page.update` copy again and send nothing when the copy's digest is not the `expectDigest` they were given (`412 source_changed`, carrying the new list). `page.update` also takes `expect`, the page as `page.get` answered it (the contract's `PublishPageExpectSchema`); a page that moved since answers `412 page_changed` with the page as it is now. `dorkos page publish` and `update` make both calls for you.
+- **A new page is private.** `page.publish` takes no audience field and answers `201` with `Location: /api/pages/{pageId}` and `audience: 'owner'`. Until sharing lands (PS6), `page.update` refuses a page anyone but its owner can open (`422 not_publishable`, reason `page_shared`).
+- **Take down is a true removal.** Afterwards `GET /api/pages/{pageId}` answers `404` for every reader and the page is in no list. It narrows who can open the page, so it never needs a yes.
+- **Read classes.** `page.get` and `page.list` are `self`: the calling turn is marked as one that read outside words when an answer holds a version a turn that had read outside words saved. `page.preview` is `local`.
+- **No answer is kept by a browser.** Every page door answers with `Cache-Control: no-store`, since answers carry a page's link.
+- **The account key.** `GET`, `PUT` and `DELETE /api/publishing-key` (`publishing.key_status`, `publishing.set_key`, `publishing.clear_key`) are person-only doors behind the person bar, with no CLI verb and no MCP surface: the key is a credential, never in an answer, a log or the audit trail.
+
+**Shapes** are in `packages/shared/src/publishing-schemas.ts`: the source union (`web_files` with `path`, `doc` with a `.md` `path` or a `canvasDocumentId`, `mini_app` with `extensionId`, and `agentId` beside a path only when a person names whose folder), each input and output, and the problem extensions. The source union is strict: an unknown field is refused.
+
+**Errors** are problem documents, and a refusal saves nothing. Five codes are new, in `packages/shared/src/problem-codes/publishing.ts`:
+
+| Code                     | Status | When                                                                                                                                        |
+| ------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `publishing_unavailable` | 409    | This install has no working key for DorkOS Publish; `reason` is `no_account`, `key_refused` or `key_lacks_ability`, `offer` may be `canvas` |
+| `source_changed`         | 412    | The copy's digest is not `expectDigest`; carries the new list as `preview`                                                                  |
+| `page_changed`           | 412    | The page's live state is not the call's `expect`; carries the page as it is now                                                             |
+| `not_publishable`        | 422    | The source cannot be a page yet, with `reason` and, for one file, `path`                                                                    |
+| `publish_limit`          | 422    | Over a fixed limit, with `limit` and `max`                                                                                                  |
+
+The rest are the existing codes: `400 invalid_request`, `403 forbidden` (the caller's `pages` area is Blocked), `404 not_found` (no such page, a page taken down, or one this caller may not read, with one body for all three), `429 rate_limited` and `503 temporarily_unavailable` (DorkOS Publish did not answer), each with `Retry-After`. A refusal from DorkOS Publish is passed on in the app's own shape; its `scope_required` answers `publishing_unavailable` with reason `key_lacks_ability`.
+
+**Stability.** Every operation is `preview` until the app's publish flow and list ship (PS10), because later steps may still add a `reason`. They become `stable` in that pull request; after that, a change is a breaking change.
+
+**DorkOS Publish's own calls** are the contract's, documented in `packages/cloud-api` (`src/publish.ts`), not in this API document; nor are the content host's own routes and the page files it serves.
+
+> **For people who build on links: what a link answers** (spec §6.4). A page with `link` on answers `200` with the shown version's files. A page with its list or password on, and no valid view pass, answers `200` with the content host's way-in form, which names nothing of the page but its title. A page with no way in on, an unknown link key, and a name that is not one all answer the same `404`, "There's no page at this address.", so a link its holder may not open looks exactly like a link to nothing: the same status and bytes for every path, and the same `405` for every method other than `GET` and `HEAD`. A link that was taken down answers `410`, "This page was taken down.", with `Clear-Site-Data: "cache", "storage"`.
+
 ## Connected apps lists (`/api/connectors/*`)
 
 These lists page (DOR-4982): `cursor` (the last page's `nextCursor`) and `limit` (1–200, default 50) in, `nextCursor` back (`null` on the last page). A cursor this list did not give, or one given under other filters, is refused `400`, never read as page one.
