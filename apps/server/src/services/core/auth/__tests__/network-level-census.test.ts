@@ -120,8 +120,8 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
       'POST /api/extensions/:id/decisions/:decisionId/action',
       'PUT /api/connectors/sessions/:sessionId/connections/:connectionId',
     ],
-  // DOR-4999. Not a read-ish mark: once the switch CHANNEL_DEFAULTS_ACTIVE is
-  // on, this record decides whether an informed install starts sending.
+  // DOR-4999. Not a read-ish mark: with the switch CHANNEL_DEFAULTS_ACTIVE on,
+  // this record decides whether an informed install starts sending.
   'The first-run sharing card: records that a person saw it, which gates sending once the per-build default is on; counts only with a signed-in session or the desktop app’s key':
     ['POST /api/sharing-card/shown'],
   'Read-ish marks: read cursors, dismissals, views and previews that change no power': [

@@ -69,7 +69,7 @@ export interface TelemetryDeps {
   io: TelemetryCommandIO;
   /**
    * This build's per-build default (ADR 261122-133041), `off` when left out.
-   * While it is `off` (always, until the switch turns on) status prints
+   * While it is `off` (a source build, or `DORKOS_TELEMETRY_DEFAULT=off`) status prints
    * exactly what it printed before the ADR.
    */
   channelDefault?: ChannelDefault;
@@ -239,10 +239,13 @@ export function runTelemetryDisable(deps: TelemetryDeps, channel?: TelemetryChan
 export const HELP_TEXT = `
 Usage: dorkos telemetry <subcommand>
 
-See and control what anonymous data DorkOS sends. The anonymous daily ping,
-install counts, and feature-usage events are off until you turn them on. Crash
-reports are a separate choice. Env kill switches DO_NOT_TRACK and
-DORKOS_TELEMETRY_DISABLED force every channel off, beating this config.
+See and control what anonymous data DorkOS sends: a daily ping, install counts,
+and feature-usage events. Official builds share them by default, after a notice
+or card. In the EU, EEA, UK and Switzerland, or when DorkOS can't tell where
+you are, nothing is sent until you choose. Builds from source share nothing until
+you turn it on. Crash reports are always a separate choice. Env kill switches
+DO_NOT_TRACK and DORKOS_TELEMETRY_DISABLED force every channel off, beating
+this config.
 
 Subcommands:
   status                 Show each channel's state and any env override

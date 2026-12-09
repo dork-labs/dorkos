@@ -2,10 +2,10 @@
  * First-run telemetry notice + boot ordering (ADR 260713-143958 Phase 2, posture
  * revised by 260727-182651).
  *
- * The anonymous channels (heartbeat, install, feature usage) are opt-IN: they
- * send nothing until a person turns them on. The notice still runs first, and
- * the send gate below still holds every channel until it has been shown, so the
- * ordering guarantee survives the posture change as a second gate.
+ * On a source build the anonymous channels (heartbeat, install, feature usage)
+ * are opt-IN: they send nothing until a person turns them on. The notice still
+ * runs first, and the send gate below still holds every channel until it has
+ * been shown, so the ordering guarantee survives as a second gate.
  *
  * This module owns two pure pieces so the boot sequence in `index.ts` stays thin
  * and the ordering is unit-testable:
@@ -20,7 +20,7 @@
  *    (what could be shared, the payload doc link, and how to turn it on).
  *
  * On an official build where the per-build default applies (ADR
- * 261122-133041, off behind `CHANNEL_DEFAULTS_ACTIVE`), the decision picks
+ * 261122-133041, behind `CHANNEL_DEFAULTS_ACTIVE`), the decision picks
  * {@link formatChannelTelemetryNotice} instead and says whether to record
  * `telemetry.channelNotice`: only when the notice reached a person (a TTY, or
  * the Docker image's log). That record is what stands in for an answer, from
