@@ -7,6 +7,8 @@
  * @module services/core/capabilities/__tests__/bypass-identity
  */
 
+import { AGENT_SHELL_SEAM_EFFECTS } from './agent-shell-seam.js';
+
 /** One protected effect and the production modules allowed to reach it. */
 export interface ProtectedEffect {
   /** What the guard protects, in one line, for the failure message. */
@@ -70,4 +72,5 @@ export const IDENTITY_PROTECTED_EFFECTS: ProtectedEffect[] = [
       'services/core/capabilities/context/caller-binding.ts': 'the definition itself',
     },
   },
+  ...AGENT_SHELL_SEAM_EFFECTS,
 ];

@@ -197,9 +197,16 @@ const PUBLISHING_KEY_REFUSED: RefusedGroup = [
   ['PUT /api/publishing-key', 'DELETE /api/publishing-key'],
 ];
 
+/** The agent-shell doors (DOR-5645): they reach connected apps, and connections are the hub's. */
+const AGENT_SHELL_REFUSED: RefusedGroup = [
+  'an agent shell’s connected-app calls reach connections, which are the hub’s',
+  ['POST /api/shell/connector-reads', 'POST /api/shell/connector-writes'],
+];
+
 /** The groups above, in the census's refused list. */
 export const MOVED_REFUSED: readonly RefusedGroup[] = [
   CONNECTIONS_REFUSED,
+  AGENT_SHELL_REFUSED,
   FILE_BROWSER_REFUSED,
   PROGRAMS_REFUSED,
   PROGRAM_CLAIMS_REFUSED,

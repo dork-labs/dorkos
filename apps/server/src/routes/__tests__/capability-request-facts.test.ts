@@ -81,6 +81,7 @@ describe('context.request', () => {
     expect(seen?.request).toBeDefined();
     expect(Object.keys(seen!.request!).sort()).toEqual([
       'accountOwner',
+      'agentShellDoor',
       'atThisComputerWithoutProgramKey',
       'clearsAgentBar',
       'fromNetwork',

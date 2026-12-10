@@ -69,4 +69,8 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'work-claims.create_program_claim': 'program',
   'work-claims.delete_program_claim': 'program',
   'work-claims.list_program_claims': 'program',
+  // The only three capabilities behind the agent-shell bar (DOR-5645).
+  'connectors.shell_list_granted_operations': 'agent-shell',
+  'connectors.shell_execute_read': 'agent-shell',
+  'connectors.shell_execute_write': 'agent-shell',
 };

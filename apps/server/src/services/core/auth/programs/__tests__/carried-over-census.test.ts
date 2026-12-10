@@ -15,7 +15,9 @@
  *   proof, and `personCaller` mints none for a request that presents a key;
  * - the account-decision bar: its pass is the owner's alone, and the
  *   `chat-turn` bar wants a chat's own live turn (an agent token), so the
- *   registry's `callerBarContext` refuses a key at either;
+ *   registry's `callerBarContext` refuses a key at either; the `agent-shell`
+ *   bar (DOR-5645) wants that too, and only through its own door, which a
+ *   request carrying a key never is;
  * - the `program` bar (DOR-5463) admits exactly a key: a program's claims on
  *   work are its own to take, so those doors are reached on purpose;
  * - a confirm-first hold with no condition: it waits for the owner's password
@@ -128,6 +130,7 @@ type Verdict =
   | 'person-proof'
   | 'account-decision'
   | 'chat-turn'
+  | 'agent-shell'
   | 'held'
   | 'person-bar'
   | 'handler'
@@ -152,7 +155,11 @@ async function verdictOf(
     if (refusesTheCaller(error)) return 'person-proof';
     throw error;
   }
-  if (http.callerBar === 'account-decision' || http.callerBar === 'chat-turn') {
+  if (
+    http.callerBar === 'account-decision' ||
+    http.callerBar === 'chat-turn' ||
+    http.callerBar === 'agent-shell'
+  ) {
     try {
       await callerBarContext(capability, {}, {});
     } catch (error) {

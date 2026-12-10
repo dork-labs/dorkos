@@ -199,6 +199,13 @@ export interface CapabilityRequestFacts {
    */
   readonly trustedOrigin: boolean;
   /**
+   * Whether the request is a command in an agent's own shell on this computer and nothing a
+   * browser or another computer could send (`isAgentShellDoor`, `routes/agent-shell-door.ts`): this computer, not the
+   * network, no program credential, and no cookie, `Origin` or `Sec-Fetch-Site`. Only the
+   * `agent-shell` caller bar reads it (DOR-5645).
+   */
+  readonly agentShellDoor: boolean;
+  /**
    * Whether this call is a person's read on the capability's own REST path:
    * that path minted its person proof for an `observe` call (`personCaller`)
    * and the request carried no program credential at all, no `x-api-key` and
