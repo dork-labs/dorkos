@@ -2,6 +2,15 @@
 # No tracked code may name one person's machine: their home folder or a drive
 # that only exists on their desk.
 #
+# --help
+# Purpose: fail when tracked code names one person's home folder or drive.
+# Runs in: the required `typecheck` and `policy` jobs (typecheck.yml).
+# To fix:  use os.tmpdir(), an env var (DORKOS_TEST_HOMES) or a placeholder
+#          like /Users/kai; a file that must name the machine goes in ALLOWED
+#          here, with its reason.
+# Usage:   bash scripts/check-machine-paths.sh
+# --help end
+#
 # WHY. On 2026-12-09 an external SSD came unplugged. Two tests had its mount
 # path written in (`/Volumes/ext-ssd-1/...`), and macOS leaves an unwritable
 # folder behind where a drive was, so both failed on that Mac and on nothing
@@ -22,6 +31,9 @@
 #   bash scripts/check-machine-paths.sh
 
 set -uo pipefail
+
+gate_help="$(dirname "$0")/lib/gate-help.sh"
+[ ! -r "$gate_help" ] || . "$gate_help"
 
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 
