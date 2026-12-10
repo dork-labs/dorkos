@@ -6,8 +6,6 @@ import { AgentManifestSchema } from '@dorkos/shared/mesh-schemas';
 import { writeManifest } from '@dorkos/shared/manifest';
 import { seedAgentFace } from '@dorkos/shared/agent-face';
 
-const DRIVE = '/Volumes/ext-ssd-1';
-const EXTERNAL_ROOT = path.join(DRIVE, 'dork-os/test-homes');
 const MARKER = '.dorkos-recorded-demo';
 const STAMP = '2026-11-13T12:00:00.000Z';
 
@@ -55,16 +53,20 @@ function inside(root: string, target: string): boolean {
   );
 }
 
-/** Prefer the mounted media drive; otherwise use the system temporary directory. */
+/**
+ * Where demo homes go: `DORKOS_TEST_HOMES` when a machine wants them on a
+ * roomier disk, the system temporary directory otherwise. Never one person's
+ * drive path: an unplugged drive leaves an unwritable mount folder behind.
+ */
 export function demoHomeRoot(): string {
-  if (!fs.existsSync(DRIVE)) return fs.realpathSync(os.tmpdir());
-  // Refuse a redirected test-homes folder before writing anything beneath it.
-  let existing = EXTERNAL_ROOT;
-  while (!fs.existsSync(existing)) existing = path.dirname(existing);
-  if (!inside(fs.realpathSync(DRIVE), fs.realpathSync(existing)))
-    throw new Error('Demo homes must stay on the demo drive.');
-  fs.mkdirSync(EXTERNAL_ROOT, { recursive: true, mode: 0o700 });
-  return fs.realpathSync(EXTERNAL_ROOT);
+  // eslint-disable-next-line no-restricted-syntax -- the standalone harness has no env.ts
+  const configured = process.env.DORKOS_TEST_HOMES;
+  if (!configured) return fs.realpathSync(os.tmpdir());
+  const root = path.resolve(configured);
+  if (inside(path.join(os.userInfo().homedir, '.dork'), root))
+    throw new Error('Demo homes cannot live in the real DorkOS folder.');
+  fs.mkdirSync(root, { recursive: true, mode: 0o700 });
+  return fs.realpathSync(root);
 }
 
 /** Create a NEW, private demo home; never reuse, delete or mark an existing folder. */

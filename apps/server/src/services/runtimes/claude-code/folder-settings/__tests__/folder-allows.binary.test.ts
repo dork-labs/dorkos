@@ -42,10 +42,8 @@ import {
 } from '../../tool-gate/folder-settings-files.js';
 
 const BINARY = resolveBundledClaudeBinary();
-/** Throwaway HOME roots on the evidence drive when mounted, never the real account. */
-const TEST_HOMES = fs.existsSync('/Volumes/ext-ssd-1/dork-os')
-  ? '/Volumes/ext-ssd-1/dork-os/test-homes/2026-11-02-dor-3651'
-  : os.tmpdir();
+/** Throwaway HOME roots (never one person's drive path), never the real account. */
+const TEST_HOMES = process.env.DORKOS_TEST_HOMES || os.tmpdir();
 fs.mkdirSync(TEST_HOMES, { recursive: true });
 const PROBE = 'probe-file';
 const COMMAND = `touch ${PROBE}`;
@@ -891,8 +889,10 @@ describe.skipIf(BINARY === null)('folder settings below Full (DOR-5237), part 2'
       '-m',
       'start'
     );
-    git(root, 'clone', '-q', '--bare', seed, 'bare.git');
-    git(path.join(root, 'bare.git'), 'worktree', 'add', '-q', path.join(root, 'wt'));
+    const bare = path.join(root, 'bare.git');
+    git(root, 'clone', '-q', '--bare', seed, bare);
+    // --git-dir: `safe.bareRepository=explicit` refuses a bare repo found by its folder.
+    git(root, `--git-dir=${bare}`, 'worktree', 'add', '-q', path.join(root, 'wt'));
     const cwd = path.join(root, 'wt', 'sub');
     fs.mkdirSync(cwd);
     expect(await alwaysAllowLandsIn(cwd)).toEqual([cwd]);
