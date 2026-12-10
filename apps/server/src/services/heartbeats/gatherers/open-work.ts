@@ -52,7 +52,7 @@ export interface OpenLane {
 /** What open-work reads, besides the agent's promises. */
 export interface OpenWorkReader {
   /** The lanes the agent started that are recent enough to still be its work. */
-  lanesOf(agent: GatherContext['agent'], now: Date): Promise<OpenLane[]>;
+  lanesOf(agent: Pick<GatherContext['agent'], 'projectPath'>, now: Date): Promise<OpenLane[]>;
   /** Whether a chat is mid-turn right now. */
   isRunning(sessionId: string): boolean;
   /** When a chat was last seen active (ms), or undefined when this process never saw it. */
@@ -73,6 +73,48 @@ export interface OpenWorkReader {
 function nudgeOf(idleMs: number, firstAfterMs: number, periodMs: number): number {
   if (idleMs < firstAfterMs) return 0;
   return Math.min(MAX_NUDGES, 1 + Math.floor((idleMs - firstAfterMs) / periodMs));
+}
+
+/** When a lane went quiet (ms): its last activity, never before it started or before watching. */
+function laneQuietSince(lane: OpenLane, reader: OpenWorkReader, floor: number): number {
+  const started = Date.parse(lane.startedAt);
+  return Math.max(
+    reader.lastActiveAt(lane.sessionId) ?? floor,
+    Number.isNaN(started) ? floor : started
+  );
+}
+
+/**
+ * Whether the agent has a lane its beats still have to watch: one running now, or one quiet
+ * for less than its last nudge ({@link MAX_NUDGES} stall periods). A lane this process has
+ * never seen run, started before it began watching, does not count. The cadence reads it
+ * (`beat-plan.ts`), so such an agent beats every half hour; once every nudge for the stall
+ * has been due, the lane stops counting and the agent falls back to its usual cadence.
+ *
+ * @param agent - The agent.
+ * @param now - Now.
+ * @param reader - Where lanes and chat activity are read.
+ * @param ownBeatSessions - The agent's own beat chats, which are never its lanes.
+ */
+export async function lanesPending(
+  agent: Pick<GatherContext['agent'], 'projectPath'>,
+  now: Date,
+  reader: OpenWorkReader,
+  ownBeatSessions: ReadonlySet<string>
+): Promise<boolean> {
+  const floor = reader.watchingSince();
+  for (const lane of await reader.lanesOf(agent, now)) {
+    if (ownBeatSessions.has(lane.sessionId)) continue;
+    if (reader.isRunning(lane.sessionId)) return true;
+    // Seen by nobody since a restart and older than it: its quiet time is unknown, and counting
+    // it from the restart would put every agent with a lane from the last three days on the
+    // half-hour beat at once.
+    const started = Date.parse(lane.startedAt);
+    if (reader.lastActiveAt(lane.sessionId) === undefined && !(started >= floor)) continue;
+    const idle = now.getTime() - laneQuietSince(lane, reader, floor);
+    if (idle < LANE_STALL_MS * MAX_NUDGES) return true;
+  }
+  return false;
 }
 
 /** One stalled item, as a change. */
@@ -105,11 +147,7 @@ export async function openWorkChanges(
 
   for (const lane of await reader.lanesOf(ctx.agent, ctx.now)) {
     if (ctx.ownBeatSessions.has(lane.sessionId) || reader.isRunning(lane.sessionId)) continue;
-    const started = Date.parse(lane.startedAt);
-    const since = Math.max(
-      reader.lastActiveAt(lane.sessionId) ?? floor,
-      Number.isNaN(started) ? floor : started
-    );
+    const since = laneQuietSince(lane, reader, floor);
     const nudge = nudgeOf(now - since, LANE_STALL_MS, LANE_STALL_MS);
     if (nudge === 0) continue;
     changes.push(

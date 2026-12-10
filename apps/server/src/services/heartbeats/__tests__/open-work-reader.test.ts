@@ -61,9 +61,13 @@ describe('the lanes an agent started', () => {
     started(db, 'too-old', 'juno-chat', LANE_OPEN_MS + 60 * 1000);
     started(db, 'no-parent', null, 60 * 60 * 1000);
     started(db, 'an-extension', 'juno-chat', 60 * 60 * 1000, 'extension');
+    const asked: string[] = [];
     const built = createOpenWorkReader(db, {
       runs: quietRuns,
-      agentPathOf: async (id) => owners[id] ?? null,
+      agentPathOf: async (id) => {
+        asked.push(id);
+        return owners[id] ?? null;
+      },
       now: () => NOW,
     });
     stop = built.stop;
@@ -75,6 +79,9 @@ describe('the lanes an agent started', () => {
         startedAt: new Date(NOW - 3_600_000).toISOString(),
       },
     ]);
+    // The heartbeat scan reads lanes every few minutes: a known starting chat is not asked again.
+    await built.reader.lanesOf(JUNO, new Date(NOW));
+    expect(asked.sort()).toEqual(['juno-chat', 'otto-chat']);
   });
 
   it('counts a lane started from a chat launched with only the agent’s folder (DOR-5038)', async () => {
