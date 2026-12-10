@@ -116,10 +116,46 @@ describe('PluginInstallFlow', () => {
 
   describe('a plugin that keeps its apps for all agents (DOR-3539)', () => {
     const appManifest = { id: 'shared-app', name: 'Shared app', version: '0.1.0' };
+    /** Install `scoped-plugin` for all agents, carrying its app. */
+    const installShared = (dorkHome: string) =>
+      mkdir(path.join(dorkHome, 'plugins', 'scoped-plugin', '.dork', 'extensions', 'shared-app'), {
+        recursive: true,
+      });
 
-    it('leaves the apps out of a project install, and enables nothing', async () => {
+    it('keeps the apps in a project install while nothing installed for all agents carries them', async () => {
       const deps = await buildDeps();
       cleanupDirs.push(deps.dorkHome);
+      const projectPath = await mkdtemp(path.join(tmpdir(), 'install-plugin-proj-'));
+      cleanupDirs.push(projectPath);
+      const manifest = buildManifest({
+        name: 'scoped-plugin',
+        extensions: ['shared-app'],
+        extensionScope: 'global',
+      });
+      const pkgPath = await stagePackage({
+        manifest,
+        extensions: [{ id: 'shared-app', manifest: appManifest }],
+      });
+      cleanupDirs.push(pkgPath);
+
+      await new PluginInstallFlow(deps).install(pkgPath, manifest, { projectPath });
+
+      const app = path.join(
+        projectPath,
+        '.dork',
+        'plugins',
+        'scoped-plugin',
+        '.dork',
+        'extensions'
+      );
+      expect(await pathExists(path.join(app, 'shared-app'))).toBe(true);
+      expect(deps.extensionManager.enable).toHaveBeenCalledWith('shared-app');
+    });
+
+    it('leaves the apps out of a project install while an install for all agents carries them, and enables nothing', async () => {
+      const deps = await buildDeps();
+      cleanupDirs.push(deps.dorkHome);
+      await installShared(deps.dorkHome);
       const projectPath = await mkdtemp(path.join(tmpdir(), 'install-plugin-proj-'));
       cleanupDirs.push(projectPath);
       const manifest = buildManifest({
@@ -168,6 +204,7 @@ describe('PluginInstallFlow', () => {
     it("never turns the app off for every agent when a project copy that carried it is reinstalled, and forgets that copy's approval", async () => {
       const deps = await buildDeps();
       cleanupDirs.push(deps.dorkHome);
+      await installShared(deps.dorkHome);
       const projectPath = await mkdtemp(path.join(tmpdir(), 'install-plugin-proj-'));
       cleanupDirs.push(projectPath);
       const flow = new PluginInstallFlow(deps);

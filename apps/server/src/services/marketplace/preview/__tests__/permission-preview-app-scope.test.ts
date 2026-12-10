@@ -77,7 +77,20 @@ describe('PermissionPreviewBuilder', () => {
         extensionScope: 'global',
       });
 
-    it('lists none of its apps for a project install, and says where they come from', async () => {
+    /** Install `scoped-suite` for all agents at `version`, carrying its app. */
+    async function installShared(version: string) {
+      const root = join(dorkHome, 'plugins', 'scoped-suite');
+      await mkdir(join(root, '.dork', 'extensions', 'scoped-app'), { recursive: true });
+      await writeInstallMetadata(root, {
+        name: 'scoped-suite',
+        version,
+        type: 'plugin',
+        installedAt: '2026-01-01T00:00:00.000Z',
+      });
+    }
+
+    it('lists none of its apps for a project install while an install for all agents carries them', async () => {
+      await installShared('2.0.0');
       const projectPath = await mkdtemp(join(tmpdir(), 'permission-preview-project-'));
       try {
         const manifest = scoped('2.0.0');
@@ -91,11 +104,11 @@ describe('PermissionPreviewBuilder', () => {
         expect(preview.externalHosts).toEqual([]);
         expect(preview.fileChanges.some((f) => f.path.includes('extensions'))).toBe(false);
         expect(preview.fileChanges.length).toBeGreaterThan(0);
+        // Same version: nothing to say.
         expect(preview.appsLeftOut).toEqual({
           version: '2.0.0',
-          sharedVersion: null,
-          description:
-            "This installs Scoped Suite for this agent only, without its app. Scoped Suite's app comes with installing Scoped Suite for all agents.",
+          sharedVersion: '2.0.0',
+          description: '',
         });
         expect(detector.detect).toHaveBeenCalledWith(expect.objectContaining({ omitApps: true }));
       } finally {
@@ -103,13 +116,25 @@ describe('PermissionPreviewBuilder', () => {
       }
     });
 
+    it('keeps and lists its apps for a project install when nothing is installed for all agents', async () => {
+      const projectPath = await mkdtemp(join(tmpdir(), 'permission-preview-project-'));
+      try {
+        const manifest = scoped('2.0.0');
+        const pkgPath = await createFixturePackage(pkgRoot, manifest, {
+          extensions: [{ id: 'scoped-app' }],
+        });
+
+        const preview = await builder.build(pkgPath, manifest, { projectPath });
+
+        expect(preview.extensions.map((e) => e.id)).toEqual(['scoped-app']);
+        expect(preview.appsLeftOut).toBeUndefined();
+      } finally {
+        await rm(projectPath, { recursive: true, force: true });
+      }
+    });
+
     it('compares with the version installed for all agents', async () => {
-      await writeInstallMetadata(join(dorkHome, 'plugins', 'scoped-suite'), {
-        name: 'scoped-suite',
-        version: '1.0.0',
-        type: 'plugin',
-        installedAt: '2026-01-01T00:00:00.000Z',
-      });
+      await installShared('1.0.0');
       const projectPath = await mkdtemp(join(tmpdir(), 'permission-preview-project-'));
       try {
         const manifest = scoped('2.0.0');
