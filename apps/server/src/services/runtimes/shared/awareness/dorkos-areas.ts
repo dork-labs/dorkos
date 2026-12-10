@@ -328,6 +328,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
     covers: [
       'approvals.withdraw',
       'operator.config_',
+      // How many agent chats run at once (DOR-3441 follow-up) is a setting with its own action.
+      'runtimes.set_max_agent_chats',
       'operator.check_update',
       // One agent's permissions and level (`permissions.view_agent*`, DOR-4978), any agent's,
       // and the permission history, a page at a time (`permissions.view_history`, DOR-4982).

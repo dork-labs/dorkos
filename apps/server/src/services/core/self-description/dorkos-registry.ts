@@ -94,6 +94,7 @@ import {
   runtimesAccountToolsDomain,
 } from '../operator/agent-tools/account-agent-capabilities.js';
 import { runtimesUsageBreakdownDomain } from '../operator/agent-tools/usage-breakdown-capability.js';
+import { runtimesMaxAgentChatsDomain } from '../operator/agent-chats/max-agent-chats-capability.js';
 import {
   CAPABILITY_SERVICES,
   type CapabilityService,
@@ -368,9 +369,11 @@ export function composeDorkOsCapabilityRegistry(
   domains.push(meshAgentToolsDomain);
   // Unconditional too (C9b): the account tools and `create_agent`, which refuse with nothing wired,
   // and who used an account's window (DOR-3590), which refuses the same way.
+  // And how many agent chats run at once, by the agent's access level (DOR-3441 follow-up).
   domains.push(
     runtimesAccountToolsDomain,
     runtimesUsageBreakdownDomain,
+    runtimesMaxAgentChatsDomain,
     agentsCreateAgentToolsDomain
   );
   // Unconditional too (C9b): the mini app builder tools. The extension system has no switch, so
@@ -469,6 +472,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     meshAgentToolsDomain,
     runtimesAccountToolsDomain,
     runtimesUsageBreakdownDomain,
+    runtimesMaxAgentChatsDomain,
     agentsCreateAgentToolsDomain,
     extensionBuilderToolsDomain,
     relayMessageAgentToolsDomain,

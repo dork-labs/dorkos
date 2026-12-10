@@ -208,13 +208,23 @@ import { CLOUD_REMOTE_WRITE_POLICY } from '../remote/remote-config-policy.js';
 import { ONBOARDING_WRITE_POLICY } from './onboarding-write-policy.js';
 
 /**
+ * The permission actions a config leaf can be routed to: the leaf's changes
+ * follow that action's own rule at every settings door.
+ */
+export type ConfigWriteAction = 'runtimes.set_max_agent_chats';
+
+/**
  * Whether an agent may write one config leaf through `config_patch`.
  *
  * - `agent-writable` — a preference. An agent may change it on the user's word.
  * - `operator-only` — changing it removes or widens a security control, so the
  *   agent surface refuses it and the person changes it in Settings themselves.
+ * - a {@link ConfigWriteAction} id — the leaf follows that action's rule, which
+ *   reads the agent's access level. Every general door (`config_patch`,
+ *   `PATCH /api/config`, `dorkos config set`) applies the same rule, so none of
+ *   them is a way around the action (`agent-chats/max-agent-chats.ts`).
  */
-export type ConfigWriteAccess = 'agent-writable' | 'operator-only';
+export type ConfigWriteAccess = 'agent-writable' | 'operator-only' | ConfigWriteAction;
 
 /**
  * Every leaf of `UserConfigSchema`, classified for the AGENT write surface. Keys
@@ -895,9 +905,11 @@ export const CONFIG_WRITE_POLICY = {
   // person sets it, like `scheduler.maxConcurrentRuns`.
   'runtimes.claudeCode.maxWarmProcesses': 'operator-only',
   // How many spin-off chats may run at once (DOR-3413): the bound that keeps
-  // agents from launching agents until the machine falls over. An agent that
-  // could raise it would be raising its own limit, so only a person may.
-  'runtimes.maxAgentChats': 'operator-only',
+  // agents from launching agents until the machine falls over. It follows the
+  // agent's access level through its own action (DOR-3441 follow-up): a raise
+  // asks unless that action is Allowed, a turn that read outside words never
+  // raises it, 64 is the most, and anyone may lower it (`agent-chats/max-agent-chats.ts`).
+  'runtimes.maxAgentChats': 'runtimes.set_max_agent_chats',
   // An agent would be granting itself the person's own sign-in (DOR-5190).
   'runtimes.agentsUseMainSignIn': 'operator-only',
   // The machine load gate (DOR-4209) is the person's. An agent that could switch it off,

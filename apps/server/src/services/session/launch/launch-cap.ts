@@ -125,6 +125,15 @@ export function adoptCappedLaunch(owner: LaunchOwner, reservation?: LaunchReserv
 }
 
 /**
+ * How many agent chats hold a slot right now. Can be above
+ * {@link agentLaunchMaxLive} after the cap is lowered: running chats finish,
+ * and new ones wait.
+ */
+export function agentLaunchSlotsInUse(): number {
+  return cappedSlots.size;
+}
+
+/**
  * Whether every slot under {@link agentLaunchMaxLive} is taken right now.
  */
 export function isAgentLaunchCapFull(): boolean {

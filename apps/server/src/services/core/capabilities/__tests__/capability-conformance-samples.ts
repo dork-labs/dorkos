@@ -160,6 +160,8 @@ export function conformanceSampleInputs(
     // The account tools and create_agent (C9b): with nothing wired, each answers that.
     'runtimes.probe_account_usage': { account: 'default' },
     'runtimes.read_account_usage_breakdown': { account: 'default' },
+    // A lower: never asks, so the handler runs and writes (DOR-3441 follow-up).
+    'runtimes.set_max_agent_chats': { value: 4 },
     'agents.create_agent': { name: 'conformance-agent' },
     ...conformanceStartInputs(fixture.sandboxCwd),
     // The mini app builder tools (C9b): with no extension manager, each answers that.

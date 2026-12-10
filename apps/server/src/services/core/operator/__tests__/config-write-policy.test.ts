@@ -23,6 +23,7 @@ import {
   findOperatorOnlyPaths,
 } from '../config-write-policy.js';
 import { OPERATOR_ONLY_STAKES } from '../operator-only-stakes.js';
+import { MAX_AGENT_CHATS_PATH, maxAgentChatsInPatch } from '../agent-chats/max-agent-chats.js';
 import { describeOperatorOnlyRefusal } from '../operator-only-refusal.js';
 import { patchForPath } from './config-write-policy/config-write-policy.fixtures.js';
 
@@ -278,9 +279,6 @@ describe('CONFIG_WRITE_POLICY drift guard', () => {
       'runtimes.loadGate.maxLoad',
       'runtimes.loadGate.maxWaitMinutes',
       'runtimes.loadGate.slots',
-      // How many spin-off chats may run at once: an agent would be raising its
-      // own limit (DOR-3413).
-      'runtimes.maxAgentChats',
       'runtimes.opencode.baseURL',
       'runtimes.opencode.binaryPath',
       'runtimes.opencode.defaultTrustStop',
@@ -400,9 +398,12 @@ describe('the wipe floor: the write policy is at least as protective as recovery
     // needs to be readable from the red.
     const carryovers = PROTECTIVE_CARRYOVERS.map((entry) => entry.path);
     expect(carryovers.length).toBeGreaterThan(20);
-    const writableAnyway = carryovers.filter(
-      (path) => CONFIG_WRITE_POLICY[path as keyof typeof CONFIG_WRITE_POLICY] !== 'operator-only'
-    );
+    // A leaf routed to its own action (agent chats at once, DOR-3441 follow-up)
+    // is not writable anyway: every door holds an agent's raise to that action.
+    const writableAnyway = carryovers.filter((path) => {
+      const access = CONFIG_WRITE_POLICY[path as keyof typeof CONFIG_WRITE_POLICY];
+      return access !== 'operator-only' && access !== 'runtimes.set_max_agent_chats';
+    });
     expect(writableAnyway).toEqual([]);
   });
 
@@ -425,6 +426,10 @@ describe('the wipe floor: the write policy is at least as protective as recovery
     // "found nothing" is indistinguishable from "allowed". This drives the real
     // matcher with the real patch shape for each carryover leaf.
     for (const { path } of PROTECTIVE_CARRYOVERS) {
+      if (path === MAX_AGENT_CHATS_PATH) {
+        expect(maxAgentChatsInPatch(patchForPath(path)), `unguarded: ${path}`).toBeDefined();
+        continue;
+      }
       expect(findOperatorOnlyPaths(patchForPath(path)), `unguarded: ${path}`).toContain(path);
     }
   });
