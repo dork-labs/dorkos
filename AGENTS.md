@@ -117,11 +117,11 @@ If compaction fires mid-`/flow`, keep verbatim: the work item id and title, stag
 
 ## Pull Requests
 
-Everything lands through a PR and the merge queue; repository rules reject direct pushes to `main`. Open PRs with `scripts/open-pr.sh` from a worktree branch based on `origin/main`. It adds `skip-changelog` and the review label from the diff. Review labels and flow: `creating-pull-requests` skill; the reviewer rubric is `REVIEW.md`.
+Everything lands through a PR and the merge queue; repository rules reject direct pushes to `main`. Open PRs only with `scripts/open-pr.sh`, from a worktree branch based on `origin/main`: it sets the labels from the diff and turns on auto-merge. Review labels and flow: `creating-pull-requests` skill; the reviewer rubric is `REVIEW.md`; merging, holds and Security's part: [contributing/ci.md](contributing/ci.md), "Merging".
 
 - One topic, one PR. If an open PR must land first, stack on it with `gh stack` and merge the stack with `gh stack merge` from its top.
 - UI PRs: CI runs the affected browser smoke. Run a spec locally only to debug one, through `pnpm heavy`.
-- **A wait names an owner and a time** ("@x answers by 15:00"), never "someone should" (E31 in `meta/agent-etiquette.md`). Security's sign-off counts only for the head it names (`pr-gates` checks this); the cloud lens reviews every new head by itself, so on our own PRs Security never re-reads a rebase or a merge of main. Where its signed review is the only path (below), it signs the new head. QA and design review what merged, once a day.
+- **A wait names an owner and a time** ("@x answers by 15:00"), never "someone should" (E31 in `meta/agent-etiquette.md`).
 
 ## Hard Rules
 
@@ -145,19 +145,17 @@ Vitest, with tests in `__tests__/` beside the source. Patterns: `.claude/rules/t
 
 The full guide is [contributing/ci.md](contributing/ci.md). What you must know:
 
-- **Change the pipeline as an experiment.** Every pipeline change carries a ledger entry in `ci/ledger/` with a hypothesis (`stewarding-ci-pipeline` skill).
-- **`main` merges through a merge queue, with no human approval.** Don't update a branch to satisfy a gate; being behind blocks nothing.
-- **Required checks** come from `ci/required-checks.json`. Each must report on both `pull_request` and `merge_group`, with no path filter that can skip it.
-- **Done means open the PR; CI judges.** Locally only the git hooks run; `pnpm check preopen`/`pnpm check verify` are optional, for debugging.
-- **Open PRs only with `scripts/open-pr.sh`.** It turns on auto-merge, so a PR merges once every required check is green, including `pr-gates` (Security's sign-off: the cloud review's Security lens or Security's signed review; a label alone is not one). Apart from Security's sign cases below, no PR waits for a local review: Security reads a project's plan once, before the work, and sweeps the day's merges after. Never merge directly or with admin rights (`.claude/hooks/merge-guard.mjs` refuses that). Use the `hold` label, with a `hold:` comment naming a working owner and a time, to keep a green PR from merging; a hold older than 24h goes to @dorkos-pm, who takes to Dorian only what needs him.
-- **Only Security's `label-pr.sh` adds or removes `security-*` labels.** No PR needs one to merge. Security signs only where the cloud lens can't settle a PR: Dependabot and fork PRs, outside PRs changing workflows, scripts, manifests or lockfiles, edits to the review's own workflow, lens outages, and a lens false alarm Security confirms. Those PRs wait for Security's signed review.
-- **A red is not a reason to add load.** After a first queue ejection, read the failing job; once it's plainly not yours, re-queue it once with `gh pr merge --auto --match-head-commit <sha> <n>`. The same check failing again at the same head is real: read the log and push a fix. Don't push empty commits.
-- **Heavy local runs** (full verify, full suites, builds, installs, Playwright, Docker) wait in the load gate: `pnpm heavy <command>`. Exit 75 means try again later. Start nothing heavy while free disk is under the floor in `contributing/ci.md`.
+- **`main` merges through a merge queue, with no human approval.** Done means open the PR; CI judges. Being behind `main` blocks nothing, so never update a branch to satisfy a gate. `pnpm check preopen`/`pnpm check verify` are optional, for debugging.
+- **`pr-gates` is Security's gate:** the cloud review's Security lens, or Security's signed review where the lens can't settle a PR (Dependabot and fork PRs, outside PRs changing workflows, scripts, manifests or lockfiles, edits to the review's own workflow, lens outages, a confirmed lens false alarm). No PR waits for a label or a local review. Security reads a project's plan once and reviews merges in batches afterwards, off the merge path. Only Security's `label-pr.sh` touches `security-*` labels.
+- **Never merge directly or with admin rights** (`.claude/hooks/merge-guard.mjs` refuses it). A hand arm is always `gh pr merge --auto --match-head-commit <sha> <n>`. Keep a green PR from merging with the `hold` label and a `hold:` comment naming a working owner and a time; a hold older than 24h goes to @dorkos-pm, who takes to Dorian only what needs him.
+- **A red is not a reason to add load.** After a first queue ejection, read the failing job; once it's plainly not yours, re-queue it once (the hand arm above). The same check failing again at the same head is real: read the log and push a fix. Don't push empty commits.
+- **Change the pipeline as an experiment:** a ledger entry in `ci/ledger/` with a hypothesis (`stewarding-ci-pipeline` skill). Every required check reports on both `pull_request` and `merge_group`, with no path filter.
+- **Heavy local runs** (builds, multi-file tests, typechecks, installs, Playwright, Docker) wait in the load gate: `pnpm heavy <command>`. Exit 75 means try again later. `git commit` and `git push` are light. Start nothing heavy while free disk is under the floor in `contributing/ci.md`.
 - **Don't print full process command lines** (`ps -ww`, `ps aux`, `pgrep -a`); they can show tokens.
 - **A throwaway test server gets a throwaway home:** a temp `DORK_HOME`, `DORKOS_TEST_RUNTIME=true`, and `HOME` and `CLAUDE_CONFIG_DIR` pointed inside the temp folder. Keep that folder outside the repo. The temp `HOME` is only for a server or a `claude` binary you start directly.
-- **Never run `pnpm`, `npx`, `yarn` or `corepack` with `HOME`, `XDG_*` or `PNPM_HOME` overridden**, not even through `pnpm heavy`. Under a fake home the package manager cannot find its pinned version and installs itself there; when that home is inside the repo it does so again without end, which took the Mac down twice on 2026-11-25. Inside a test, set a fake home with `vi.stubEnv`.
+- **Never run `pnpm`, `npx`, `yarn` or `corepack` with `HOME`, `XDG_*` or `PNPM_HOME` overridden**, not even through `pnpm heavy`. Under a fake home the package manager installs itself there, and inside the repo it does so without end and takes the Mac down. Inside a test, set a fake home with `vi.stubEnv`.
 - **Test data uses made-up names only**, not a real person, account or email.
-- **A release never holds main.** Other PRs keep merging while a release is cut and published; the ship gate re-proves the tagged commit. `MERGE_FREEZE` is for incidents only. Heavy local runs the release doesn't name still wait for it.
+- **A release never holds main.** `MERGE_FREEZE` is for incidents only.
 
 ## Signing outward writes
 
