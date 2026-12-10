@@ -12,8 +12,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
-import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
-import type { StreamEvent } from '@dorkos/shared/types';
 import { eq, sessionMetadata as chats, type Db } from '@dorkos/db';
 import type { AccountUsage } from '@dorkos/shared/account-usage';
 import type { AccountAdvisor } from '@dorkos/extension-api/server';
@@ -55,7 +53,11 @@ import { disposeProjector, getOrCreateProjector } from '../../session-state-proj
 import { SessionLimitStore, setSessionLimitStore } from '../session-limit-store.js';
 import { planNewLimit, refreshLimitState, startLimitPlanning, writePlan } from '../limit-plans.js';
 import { fireAutoHandoff } from '../auto-handoff.js';
-import { lastTurnLevelOf, recordTurnLevels } from '../../../core/turn-power/turn-levels.js';
+import { lastTurnLevelOf } from '../../../core/turn-power/turn-levels.js';
+import {
+  TEAMMATE_LIMIT,
+  ranUnder,
+} from '../../../core/turn-power/__tests__/teammate-turn.fixture.js';
 import { setContinuationHoldDb } from '../../../core/turn-power/continuation-hold.js';
 import {
   cancelAutoContinue,
@@ -869,21 +871,7 @@ describe('core’s automatic handoff', () => {
 
   it('holds an automatic move to the runtime default when the turn that ran out was (DOR-3037)', async () => {
     adviseAuto();
-    const seam = recordTurnLevels(
-      {
-        type: 'claude-code',
-        getCapabilities: () => CLAUDE_CODE_CAPABILITIES,
-        async *sendMessage() {
-          yield { type: 'done', data: {} } as StreamEvent;
-        },
-      } as unknown as AgentRuntime,
-      () => 'bypassPermissions'
-    );
-    for await (const _event of seam.sendMessage('src-1', 'hi', {
-      permissionCeiling: 'runtime-default',
-    })) {
-      // drain
-    }
+    await ranUnder('src-1', 'runtime-default');
     await limitedSession('src-1');
     await vi.advanceTimersByTimeAsync(60_000);
     await vi.waitFor(() => expect(dispatchSessionMessage).toHaveBeenCalledTimes(1));
@@ -892,23 +880,22 @@ describe('core’s automatic handoff', () => {
     );
   });
 
+  it('keeps an automatic move inside a teammate’s limit when their room turn started the chain', async () => {
+    // Purpose (Security): fails if the advisor's move runs a teammate's chain at the owner's level.
+    adviseAuto();
+    await ranUnder('src-1', TEAMMATE_LIMIT);
+    await limitedSession('src-1');
+    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.waitFor(() => expect(dispatchSessionMessage).toHaveBeenCalledTimes(1));
+    const call = vi.mocked(dispatchSessionMessage).mock.calls[0]![0];
+    expect(call.permissionCeiling).toEqual(TEAMMATE_LIMIT);
+    // A plain hold: the new chat reads the old one's words in its seed.
+    expect(call).not.toHaveProperty('continuationHold');
+  });
+
   it('carries a stranger-reached chat’s marks to the chat that replaces it, held plainly (DOR-3204)', async () => {
     adviseAuto();
-    const seam = recordTurnLevels(
-      {
-        type: 'claude-code',
-        getCapabilities: () => CLAUDE_CODE_CAPABILITIES,
-        async *sendMessage() {
-          yield { type: 'done', data: {} } as StreamEvent;
-        },
-      } as unknown as AgentRuntime,
-      () => 'bypassPermissions'
-    );
-    for await (const _event of seam.sendMessage('src-1', 'hi', {
-      permissionCeiling: 'runtime-default',
-    })) {
-      // drain
-    }
+    await ranUnder('src-1', 'runtime-default');
     await limitedSession('src-1');
     await vi.advanceTimersByTimeAsync(60_000);
     await vi.waitFor(() => expect(dispatchSessionMessage).toHaveBeenCalledTimes(1));

@@ -211,7 +211,9 @@ describe('resumeAfterMcpSignin', () => {
     installRunRecord(db, { epoch: '01BOOTEPOCHSIGNIN000000000' });
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    // A free turn of the owner's, so no test's teammate turn is the next test's latest.
+    await ranUnder(SESSION_ID);
     uninstallRunRecord();
     setContinuationHoldDb(undefined);
     disposeProjector(SESSION_ID);
@@ -262,7 +264,6 @@ describe('resumeAfterMcpSignin', () => {
     // Purpose (Security): fails if a sign-in wakes a teammate's chain at the owner's full level.
     await ranUnder(SESSION_ID, TEAMMATE_LIMIT);
     resumeAfterMcpSignin(EVENT, wakeChat, NOW);
-    await ranUnder(SESSION_ID);
     const [woken] = wakes().map(({ wake }) => wake.start);
     expect(woken!.permissionCeiling).toEqual(TEAMMATE_LIMIT);
   });

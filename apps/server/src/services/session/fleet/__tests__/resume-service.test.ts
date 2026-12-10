@@ -54,6 +54,7 @@ import {
   TEAMMATE_LIMIT,
   ranUnder,
 } from '../../../core/turn-power/__tests__/teammate-turn.fixture.js';
+import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import { planNewLimit, startLimitPlanning, writePlan } from '../limit-plans.js';
 import { continueSession, installContinueService, waitForReset } from '../continue-service.js';
 import {
@@ -348,17 +349,24 @@ describe('waiting for the reset', () => {
     expect(dispatchSessionMessage).toHaveBeenCalledTimes(1);
   });
 
-  it.each([
-    ['to the runtime default when the turn that ran out was held (DOR-3037)', 'runtime-default'],
-    ['inside a teammate’s limit when their room turn started its chain', TEAMMATE_LIMIT],
-  ] as const)('holds the resume %s', async (_name, ceiling) => {
+  /** The one automatic resume of a chat whose latest turn ran under a ceiling. */
+  async function resumeAfter(ceiling: TurnPermissionCeiling) {
     await ranUnder('s-held', ceiling);
     await waitingSession('s-held');
     recordReading('main', MOVED_ON);
     await vi.advanceTimersByTimeAsync(TO_RESET);
-    const [opts] = vi.mocked(dispatchSessionMessage).mock.calls[0];
-    expect(opts).toMatchObject({ sessionId: 's-held', permissionCeiling: ceiling });
-    expect(opts.continuationHold).toBe(ceiling === 'runtime-default' ? true : undefined);
+    return vi.mocked(dispatchSessionMessage).mock.calls[0]![0];
+  }
+
+  it('holds the resume to the runtime default when the turn that ran out was held (DOR-3037)', async () => {
+    const opts = await resumeAfter('runtime-default');
+    expect(opts).toMatchObject({ permissionCeiling: 'runtime-default', continuationHold: true });
+  });
+
+  it('keeps the resume inside a teammate’s limit when their room turn started its chain', async () => {
+    const opts = await resumeAfter(TEAMMATE_LIMIT);
+    expect(opts.permissionCeiling).toEqual(TEAMMATE_LIMIT);
+    expect(opts.continuationHold).toBeUndefined();
   });
 
   it('runs a resume whose chat has no turn on record at its own level (DOR-3203)', async () => {

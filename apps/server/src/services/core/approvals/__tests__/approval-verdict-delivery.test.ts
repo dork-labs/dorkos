@@ -93,7 +93,9 @@ beforeEach(() => {
   record = getRunRecord()!;
 });
 
-afterEach(() => {
+afterEach(async () => {
+  // A free turn of the owner's, so no test's teammate turn is the next test's latest.
+  await ranUnder(SESSION_ID);
   uninstallRunRecord();
   setContinuationHoldDb(undefined);
   disposeProjector(SESSION_ID);
@@ -148,7 +150,6 @@ describe('deliverApprovalVerdict', () => {
     // Purpose (Security): fails if an approval's answer wakes a teammate's chain at the owner's level.
     await ranUnder(SESSION_ID, TEAMMATE_LIMIT);
     deliverApprovalVerdict(approvals, askAndAnswer(), wakeChat);
-    await ranUnder(SESSION_ID);
     const [woken] = wakes().map(({ wake }) => wake.start);
     expect(woken!.permissionCeiling).toEqual(TEAMMATE_LIMIT);
   });

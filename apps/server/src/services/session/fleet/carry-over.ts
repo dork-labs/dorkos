@@ -32,7 +32,7 @@ import { getAccountUsageStore } from '../../core/usage/current-usage-store.js';
 import { configManager } from '../../core/config-manager.js';
 import { assertAccountEligible, projectOfFolder } from '../../core/usage/account-eligibility.js';
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
-import { heldBoundFor } from '../../core/turn-power/continuation-hold.js';
+import { ceilingForAutomaticMove } from '../../core/turn-power/carry-on-ceiling.js';
 import { CarryOverError } from './carry-over-error.js';
 import { startCarriedTurn, type CarryOverTurns } from './carry-over-launch.js';
 import { carryAccountMoveMarks } from '../../core/turn-power/seat-marks.js';
@@ -443,10 +443,11 @@ async function launchCarriedSession(
   // when the chat's latest turn was (DOR-3037): nobody asked, and the seed
   // carries that turn's words on. A person's own continue here runs as asked.
   // A plain hold, never a continuation's: this turn READS those words in its
-  // seed, so it is marked and recorded as held like the turn that read them.
+  // seed, so it is marked and recorded as held like the turn that read them. The advisor's move
+  // also stays inside the limit of a teammate whose room turn started the chain.
   // A chat that only carried outside words on moves marked, at its own level (DOR-3390).
   const ceiling =
-    launch.permissionCeiling ?? (automatic ? heldBoundFor(source.sessionId) : undefined);
+    launch.permissionCeiling ?? (automatic ? ceilingForAutomaticMove(source.sessionId) : undefined);
   // Past this point only the launch path can distinguish refusal from a lost receipt.
   const onNotStarted = launched.onNotStarted;
   launched.onNotStarted = undefined;

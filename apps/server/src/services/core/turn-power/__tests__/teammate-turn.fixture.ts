@@ -8,11 +8,10 @@ import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-
 import { recordTurnLevels } from '../turn-levels.js';
 import { ceilingCarrying } from '../turn-marks.js';
 
-/** The teammate whose room turn started the chain: a made-up room and author. */
-export const TEAMMATE = [{ roomId: 'room-ops', authorId: 'author-priya' }];
-
-/** The ceiling a turn in that teammate's chain runs under: their limit and meter. */
-export const TEAMMATE_LIMIT: TurnPermissionCeiling = ceilingCarrying({ teammate: TEAMMATE })!;
+/** The ceiling a turn in a teammate's chain runs under (a made-up room and author): their limit and meter. */
+export const TEAMMATE_LIMIT: TurnPermissionCeiling = ceilingCarrying({
+  teammate: [{ roomId: 'room-ops', authorId: 'author-priya' }],
+})!;
 
 /**
  * Record that the chat's latest turn ran under a ceiling; with none, a free turn of the owner's.
