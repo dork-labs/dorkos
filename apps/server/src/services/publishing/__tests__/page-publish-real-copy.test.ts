@@ -122,7 +122,7 @@ describe('publishing a doc (PP24)', () => {
     expect(page).toContain('<img src="pics/chart.png" alt="chart">');
     expect(page).toContain('<a href="https://cdn.example/remote.png" rel="noopener noreferrer">');
     expect(page).toContain('<a href="https://example.com" rel="noopener noreferrer">site</a>');
-    expect(page).toContain('Published with DorkOS. Not DorkOS itself.');
+    expect(page).toContain('<strong>Made with DorkOS, not by DorkOS.</strong>');
     // The tags are dropped; the words between them stay as plain text.
     expect(page).toContain('<p>Hello alert("doc-script") </p>');
     for (const unsafe of ['<script', 'onerror', 'javascript:', '# The Q3 plan']) {

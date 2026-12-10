@@ -36,8 +36,16 @@ import { gfmFromMarkdown } from 'mdast-util-gfm';
 import { toHast } from 'mdast-util-to-hast';
 import { gfm } from 'micromark-extension-gfm';
 
-/** The fixed line on every page DorkOS Publish writes (§6.3). */
-export const DOC_SERVED_BY = 'Published with DorkOS. Not DorkOS itself.';
+/**
+ * The fixed footer on every doc page (§6.3, PP46): whose the page is, in two
+ * lines. Server text only; nothing of the markdown ever reaches it.
+ */
+export const DOC_FOOTER = {
+  /** The first line, shown bold. */
+  madeWith: 'Made with DorkOS, not by DorkOS.',
+  /** The second line, before the report link. */
+  whoWrote: "Someone using DorkOS made this page. DorkOS didn't write or check it.",
+} as const;
 
 /** Where "Report this page" leads, on the page's own origin (§6.5). */
 export const DOC_REPORT_PATH = '/_dorkos/report';
@@ -351,6 +359,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2em 0}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .footnotes{font-size:.875em;color:var(--muted);border-top:1px solid var(--line);margin-top:2em}
 footer{max-width:46rem;margin:0 auto;padding:1rem 1.25rem 2rem;border-top:1px solid var(--line);font-size:.8125em;color:var(--muted)}
+footer p{margin:0 0 .25em}
 footer a{color:inherit}
 `.trim();
 
@@ -409,9 +418,12 @@ export function renderDocPage(opts: {
         el('body', {}, [
           el('main', {}, content.children as ElementContent[]),
           el('footer', {}, [
-            { type: 'text', value: `${DOC_SERVED_BY} ` },
-            el('a', { href: DOC_REPORT_PATH, rel: ['noopener', 'noreferrer'] }, [
-              { type: 'text', value: 'Report this page' },
+            el('p', {}, [el('strong', {}, [{ type: 'text', value: DOC_FOOTER.madeWith }])]),
+            el('p', {}, [
+              { type: 'text', value: `${DOC_FOOTER.whoWrote} ` },
+              el('a', { href: DOC_REPORT_PATH, rel: ['noopener', 'noreferrer'] }, [
+                { type: 'text', value: 'Report this page' },
+              ]),
             ]),
           ]),
         ]),

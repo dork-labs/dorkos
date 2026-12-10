@@ -15,7 +15,7 @@ import {
   DOC_REPORT_PATH,
   DOC_SCHEMA,
   DOC_MARKDOWN_MAX_BYTES,
-  DOC_SERVED_BY,
+  DOC_FOOTER,
   docPicturePath,
   docRenderRefusal,
   docPicturePaths,
@@ -202,6 +202,8 @@ describe('the allow-list on its own, on a tree the markdown step could never mak
     ['a style', { style: 'color:red' }, 'style'],
     ['a class it did not write', { className: ['dorkos-footer'] }, 'class'],
     ['an id it did not write', { id: 'footer' }, 'id'],
+    ['a name, which could clobber a global', { name: 'location' }, 'name'],
+    ['an id spelled like its own, with more after', { id: 'user-content-x" onclick="y' }, 'id'],
     ['a javascript address', { href: 'javascript:alert(1)' }, 'href'],
     ['a vbscript address', { href: 'vbscript:alert(1)' }, 'href'],
     ['a data address', { href: 'data:text/html,x' }, 'href'],
@@ -303,7 +305,13 @@ describe('what a doc keeps (PP39, §5.4)', () => {
   it('writes the fixed line, the report link and noindex, and no script at all', () => {
     const html = render('# Hello');
     expect(html.startsWith('<!doctype html>')).toBe(true);
-    expect(html).toContain(`<footer>${DOC_SERVED_BY} <a href="${DOC_REPORT_PATH}"`);
+    expect(html).toContain(
+      `<footer><p><strong>${DOC_FOOTER.madeWith}</strong></p><p>${DOC_FOOTER.whoWrote} <a href="${DOC_REPORT_PATH}"`
+    );
+    expect(DOC_FOOTER.madeWith).toBe('Made with DorkOS, not by DorkOS.');
+    expect(DOC_FOOTER.whoWrote).toBe(
+      "Someone using DorkOS made this page. DorkOS didn't write or check it."
+    );
     expect(html).toContain('<meta name="robots" content="noindex">');
     expect(html).toContain('<title>Hello</title>');
     expect(html).not.toMatch(/<script/i);
