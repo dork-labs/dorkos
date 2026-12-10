@@ -90,6 +90,16 @@ describe('minimal replay demo boot', () => {
     }
   });
 
+  it('puts demo homes under DORKOS_TEST_HOMES when set, never in the real account folder', async () => {
+    const roomy = fs.mkdtempSync(path.join(os.tmpdir(), 'test-homes-'));
+    homes.push(roomy);
+    vi.stubEnv('DORKOS_TEST_HOMES', path.join(roomy, 'nested'));
+    const home = await createDemoHome(fixture);
+    expect(path.dirname(home.root)).toBe(fs.realpathSync(path.join(roomy, 'nested')));
+    vi.stubEnv('DORKOS_TEST_HOMES', path.join(os.userInfo().homedir, '.dork', 'demo-homes'));
+    await expect(createDemoHome(fixture)).rejects.toThrow('real DorkOS');
+  });
+
   it('does not inherit credentials or scheduler and outbound overrides', () => {
     vi.stubEnv('ANTHROPIC_API_KEY', 'made-up-key');
     vi.stubEnv('DORKOS_TASKS_ENABLED', 'true');
