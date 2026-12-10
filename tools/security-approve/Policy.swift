@@ -90,7 +90,7 @@ let gatePathEntries = #"""
 ^scripts/(arm-door|qa-real-data|design-ok|queue-repeat-guard|queue-reentry|queue-supersede|pr-gates-check|security-findings)\.sh$
 ^scripts/(daily-release|classify-review-failure|review-gh|review-mode|security-verdict-check)\.sh$
 ^scripts/test-daily-release(-rehearse|-rebackmerge|-cut|-inputs)?\.sh$
-^scripts/ci/(tag-is-on-main|release-branch-contents)\.sh$
+^scripts/ci/(tag-is-on-main|release-branch-contents|exact-revert-check)\.sh$
 ^ci/security/
 ^scripts/check-design-tokens\.ts$
 ^scripts/design-tokens/
