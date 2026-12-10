@@ -35,8 +35,14 @@ import {
   getRunRecord,
   handOverTurn,
   installRunRecord,
+  recordStopReceipt,
+  recordStopRequest,
   turnPort,
+  type StopRequestRef,
 } from '../../services/runs/index.js';
+import { setTurnUsageOutsideWordsCheck } from '../../services/runs/turn-usage/turn-usage-capability.js';
+import { setChatStopRecord } from '../../services/conversations/chat-messages/sending/recorded-stop.js';
+import { turnReadOutsideWords } from '../../services/core/turn-power/outsider-turn.js';
 import { setRoomTurnDoor } from '../../services/rooms/turn-door/door.js';
 import { reportLostChatMessage } from '../../services/conversations/chat-messages/chat-message-current.js';
 import { knownChatCwd } from '../../services/core/runtime-seam/live-runtime-cwd.js';
@@ -218,8 +224,14 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
     move: continueOnRuntime,
     links: (chatId) => chatLinkLines(chatId, accountMoveInto),
   });
-  // The turn usage meter counts DorkOS's own tools as the audit trail tells them (DOR-5015).
+  // The turn usage meter counts DorkOS's own tools as the audit trail tells them, a chat stop
+  // is written on its run, and the usage read knows a turn that read outside words (DOR-5015).
   setDorkosToolTest(isDorkosTool);
+  setChatStopRecord({
+    request: (sessionId) => recordStopRequest(sessionId, { via: 'stop' }),
+    receipt: (request, receipt) => recordStopReceipt(request as StopRequestRef | undefined, receipt),
+  });
+  setTurnUsageOutsideWordsCheck((sessionId, agentPath) => turnReadOutsideWords(sessionId, agentPath));
   const runs = installRunRecord(db, {
     epoch: ulid(),
     extensionStarts: localExtensionSource(db),

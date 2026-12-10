@@ -3,10 +3,31 @@
  * writes it (`routes/session-interrupt.ts`), so every reader of the run (how
  * it ended, how its usage is counted, DOR-5015) knows a stop was asked for.
  *
+ * The run record lives in another domain, so start-up hands its two writes in
+ * ({@link setChatStopRecord}); until then a stop is asked for without a record.
+ *
  * @module services/conversations/chat-messages/sending/recorded-stop
  */
 import type { InterruptReceipt } from '@dorkos/shared/types';
-import { recordStopReceipt, recordStopRequest } from '../../../runs/index.js';
+
+/** Writes a stop request on the chat's live run, and later its receipt. */
+export interface ChatStopRecord {
+  /** Write the request; returns what to hand back with the receipt. */
+  request(sessionId: string): unknown;
+  /** Write the receipt beside the request `request` returned. */
+  receipt(request: unknown, receipt: InterruptReceipt): void;
+}
+
+let record: ChatStopRecord | undefined;
+
+/**
+ * Hand in the run record's stop writes (start-up, `core-stores.ts`).
+ *
+ * @param next - The writes, or `undefined` to forget them.
+ */
+export function setChatStopRecord(next: ChatStopRecord | undefined): void {
+  record = next;
+}
 
 /**
  * Write the stop on the chat's live run, ask the runtime, then write its receipt.
@@ -19,8 +40,8 @@ export async function stopWithRecord(
   sessionId: string,
   interrupt: () => Promise<InterruptReceipt>
 ): Promise<InterruptReceipt> {
-  const stoppedRun = recordStopRequest(sessionId, { via: 'stop' });
+  const written = record?.request(sessionId);
   const receipt = await interrupt();
-  recordStopReceipt(stoppedRun, receipt);
+  record?.receipt(written, receipt);
   return receipt;
 }

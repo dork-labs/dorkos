@@ -221,6 +221,31 @@ const SAMPLES: Record<string, readonly unknown[]> = {
   ],
   TurnUsageModelSchema: ['anthropic/claude-sonnet-4', 'gpt-5.1-codex'],
   TurnToolKindCountsSchema: [{}, { shell: 2, mcp: 1 }],
+  TurnUsageGroupingSchema: ['agent', 'chat', 'model', 'runtime', 'day'],
+  TurnUsageGroupSchema: [
+    {
+      key: null,
+      name: null,
+      removed: false,
+      turns: 1,
+      inputTokens: 0,
+      outputTokens: 5,
+      cacheReadTokens: 0,
+      cacheCreationTokens: 0,
+      costUsd: 0,
+      durationMs: 40,
+      toolCalls: 0,
+    },
+  ],
+  TurnUsageReportSchema: [
+    {
+      groupBy: 'day',
+      from: '2026-11-01T00:00:00.000Z',
+      to: '2026-12-01T00:00:00.000Z',
+      groups: [],
+      nextCursor: null,
+    },
+  ],
 };
 
 /** Every Zod schema the module exports, by export name. */

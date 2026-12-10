@@ -324,6 +324,7 @@
   "GET /api/rooms/{id}/repo/status": "rooms.getRepoStatus",
   "GET /api/rooms/{id}/sessions": "rooms.getSessions",
   "GET /api/runs/account-waits": "runs.account_waits",
+  "GET /api/runs/turn-usage": "runs.turn_usage",
   "GET /api/runtime-control/capabilities": "runtime-control.capabilities",
   "GET /api/runtimes/claude-code/account-eligibility": "runtimes.account_eligibility",
   "GET /api/runtimes/claude-code/accounts/found": "runtimes.found_accounts",

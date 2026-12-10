@@ -16,8 +16,9 @@ import { index, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core
  * allowed to may clear them all. Never sent anywhere: not to telemetry, not
  * to a custom telemetry destination.
  *
- * Only `apps/server/src/services/runs/turn-usage/turn-usage-store.ts` reads or writes
- * this table.
+ * Only `apps/server/src/services/runs/turn-usage/turn-usage-store.ts` writes
+ * this table; the grouped read joins it to `turn_runs` in the run store's
+ * `run-queries.ts`.
  */
 export const turnUsage = sqliteTable(
   'turn_usage',

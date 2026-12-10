@@ -41,6 +41,7 @@ import { readerFor } from '../record/audit/audit-capabilities.js';
 import { auditTrail, recordAudit } from '../record/audit/audit-trail.js';
 import { readableSessionIds } from '../record/audit/session-visibility.js';
 import { getRunRecord } from './index.js';
+import { turnUsageCapability } from './turn-usage/turn-usage-capability.js';
 
 /** The most runs one page holds. */
 export const CHAT_RUNS_PAGE_LIMIT = 200;
@@ -198,5 +199,6 @@ export const runsDomain: CapabilityDomain = {
       surfaces: { http: { method: 'delete', path: '/api/runs/turn-usage' } },
       invoke: async () => clearTurnUsage(),
     }),
+    turnUsageCapability,
   ],
 };

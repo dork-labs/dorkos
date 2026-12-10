@@ -384,6 +384,7 @@
     "GET /api/rooms/:id/sessions",
     "GET /api/rooms/threads",
     "GET /api/runs/account-waits",
+    "GET /api/runs/turn-usage",
     "GET /api/runtime-control/capabilities",
     "GET /api/runtimes/:type/accounts/usage",
     "GET /api/runtimes/:type/credential",

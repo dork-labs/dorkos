@@ -203,6 +203,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'runs.chat_runs',
   'runs.account_waits',
   'runs.clear_turn_usage',
+  'runs.turn_usage',
   'sessions.runtime_move_targets',
   'sessions.continue_on_runtime',
   'sessions.links',

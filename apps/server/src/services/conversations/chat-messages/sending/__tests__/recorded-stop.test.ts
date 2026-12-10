@@ -6,10 +6,16 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { eq, turnRuns, type Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
-import { installRunRecord, recordStopRequest, uninstallRunRecord } from '../../../../runs/index.js';
+import {
+  installRunRecord,
+  recordStopReceipt,
+  recordStopRequest,
+  uninstallRunRecord,
+  type StopRequestRef,
+} from '../../../../runs/index.js';
 import type { RunStore } from '../../../../runs/run-store.js';
 import { turnFacts } from '../../../../session/turn-port/facts.js';
-import { stopWithRecord } from '../recorded-stop.js';
+import { setChatStopRecord, stopWithRecord } from '../recorded-stop.js';
 
 const EPOCH = '01BOOTEPOCH000000000000000';
 const CHAT = 'chat-demo-stop';
@@ -35,9 +41,15 @@ function runningRun(): string {
 beforeEach(() => {
   db = createTestDb();
   runs = installRunRecord(db, { epoch: EPOCH, ownerHolds: () => true });
+  // As start-up wires it (`core-stores.ts`).
+  setChatStopRecord({
+    request: (sessionId) => recordStopRequest(sessionId, { via: 'stop' }),
+    receipt: (request, receipt) => recordStopReceipt(request as StopRequestRef | undefined, receipt),
+  });
 });
 
 afterEach(() => {
+  setChatStopRecord(undefined);
   uninstallRunRecord();
 });
 
