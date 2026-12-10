@@ -415,6 +415,8 @@
   "tunnel.authtoken": "null | string (default)",
   "tunnel.domain": "null | string (default)",
   "tunnel.enabled": "boolean (default)",
+  "turnUsage": "object (default)",
+  "turnUsage.retentionMonths": "integer where {\"maximum\":120,\"minimum\":1} (default)",
   "ui": "object (default)",
   "ui.communityNavigation": "object (default)",
   "ui.communityNavigation.owners": "array where {\"maxItems\":16} (default)",

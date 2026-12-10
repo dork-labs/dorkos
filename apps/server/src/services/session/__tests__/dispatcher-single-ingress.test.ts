@@ -116,13 +116,6 @@ const ALLOWED = new Map<string, string>([
       'a turn that showed nothing, and starts nothing of its own.',
   ],
   [
-    'apps/server/src/services/core/runtime-seam/report-turn-usage.ts',
-    'The turn usage report (DOR-5004), a decorator on the same terms as the ' +
-      'empty-turn report: registered at the same seam (`RuntimeRegistry.register`), ' +
-      'it wraps the generator a caller already asked for, re-yields every event ' +
-      'untouched, and starts nothing of its own.',
-  ],
-  [
     'apps/server/src/services/record/audit/record-tool-use.ts',
     'The audit wrap (spec `audit-trail` PR3), a decorator on the same terms as the ' +
       'keep-awake one: registered at the same seam (`RuntimeRegistry.register`), it ' +

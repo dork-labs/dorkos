@@ -127,6 +127,8 @@ import { startForwardingRuntimes } from '../reads/forwarding-runtimes.js';
 import { localExtensionSource } from '../computers/extension-starts.js';
 import { currentServerRole } from '../../lib/server-role.js';
 import { requireRecordSink } from '../../services/session/turn-port/index.js';
+import { setDorkosToolTest } from '../../services/session/turn-port/usage/run-usage.js';
+import { isDorkosTool } from '../../services/record/audit/record-tool-use.js';
 import { RoomTurnAnswers } from '../../services/rooms/turn-answers/turn-answers.js';
 import { setStoredUsageLimitReader } from '../../services/rooms/notices/usage-limit.js';
 import { exposeDesktopCardKeyMint } from '../../services/telemetry/desktop-card-key.js';
@@ -216,6 +218,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
     move: continueOnRuntime,
     links: (chatId) => chatLinkLines(chatId, accountMoveInto),
   });
+  // The turn usage meter counts DorkOS's own tools as the audit trail tells them (DOR-5015).
+  setDorkosToolTest(isDorkosTool);
   const runs = installRunRecord(db, {
     epoch: ulid(),
     extensionStarts: localExtensionSource(db),

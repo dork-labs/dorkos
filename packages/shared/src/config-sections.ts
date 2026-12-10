@@ -84,6 +84,27 @@ export const ActivityConfigSchema = z
   })
   .default(() => ({ retentionDays: 365 }));
 
+/** The shortest the turn usage ledger may keep its history, in months. */
+export const TURN_USAGE_MIN_RETENTION_MONTHS = 1;
+
+/**
+ * The turn usage ledger (DOR-5015, DOR-5017): what each agent turn on this
+ * computer used. A whole top-level section on purpose, like `activity`: conf
+ * writes a new section into every stored config on its own, so the field
+ * needs no migration. The default is declared twice, here and in the section
+ * literal below, and the two must agree.
+ */
+export const TurnUsageConfigSchema = z
+  .object({
+    /**
+     * Months of turn usage history to keep; older rows are pruned at start-up
+     * and once a day. At least a month, so a setting can never wipe the
+     * history the way a clear would.
+     */
+    retentionMonths: z.number().int().min(TURN_USAGE_MIN_RETENTION_MONTHS).max(120).default(13),
+  })
+  .default(() => ({ retentionMonths: 13 }));
+
 /**
  * How the desktop app reaches the network (DOR-3361). A whole top-level section
  * on purpose, like `keepAwake`: conf writes a new section into every stored

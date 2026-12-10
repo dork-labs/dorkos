@@ -70,8 +70,6 @@ const SERVER_ONLY_KEYS: Record<string, string> = {
     "A contract, so it stays in shared for good: the tools port's context, list entries, answers and refusals, between a runtime's turn and the space side's tools (spec computer-side-starts-alone §5.1, DOR-5484). An agent computer's tools.list and tools.call carry the same shapes (W12); both ends live in the server today.",
   'wire/read-answers':
     "A contract, so it stays in shared for good: what a home takes from a computer's answer to each read, the allow list Security's R1 to R5 rule (spec space-computer-contract §6.2, DOR-5289). The home and the computer both live in the server today; the contract is what lets them run on two machines.",
-  'turn-port':
-    'A contract, so it stays in shared for good: the one between the space side and the computer side (ADR 261124-150516). Both live in the server today; the contract is what lets them part.',
   'entity-ref':
     'A pure reference parser, so it stays in shared for good: other workspaces import it from here (the work graph), and @dorkos/db stores the same spelling.',
   'room-export-schemas':

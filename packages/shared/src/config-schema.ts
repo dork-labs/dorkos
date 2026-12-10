@@ -73,6 +73,7 @@ import {
   KeepAwakeConfigSchema,
   NetworkConfigSchema,
   RemoteAccessConfigSchema,
+  TurnUsageConfigSchema,
   RemoteComputersConfigSchema,
   ServerConfigSchema,
 } from './config-sections.js';
@@ -147,6 +148,7 @@ export {
 } from './config-schema/ui-prefs.js';
 export type { ShapeUserPrefs, StatusBarPin, StatusBarPrefs } from './config-schema/ui-prefs.js';
 export { DEFAULT_AGENTS_DIRECTORY } from './config-schema/tooling.js';
+export { TURN_USAGE_MIN_RETENTION_MONTHS } from './config-sections.js';
 export {
   PublishingConfigSchema,
   PUBLISHING_LIMIT_MAX,
@@ -800,6 +802,8 @@ export const UserConfigSchema = z.object({
   heartbeats: HeartbeatsConfigSchema,
   /** The Activity feed (`config-sections.ts`). */
   activity: ActivityConfigSchema,
+  /** The turn usage ledger's retention (`config-sections.ts`, DOR-5017). */
+  turnUsage: TurnUsageConfigSchema,
   /** Company certificates the desktop app trusts (`config-sections.ts`). */
   network: NetworkConfigSchema,
   /** Whether other devices may reach DorkOS at all (`config-sections.ts`, DOR-3650). */

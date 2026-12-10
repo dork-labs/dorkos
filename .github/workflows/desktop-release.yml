@@ -540,7 +540,15 @@ jobs:
       # NO dependency cache, restored or saved (DOR-4635, DOR-4695; see the first
       # install in this file).
 
-      - run: pnpm install --frozen-lockfile
+      # Bash with PSModulePath unset, not the default pwsh. @posthog/cli 0.18.12's
+      # postinstall unzips with Windows PowerShell 5.1 (powershell.exe). Started
+      # from pwsh 7, it inherits pwsh's PSModulePath, loads pwsh's Archive module
+      # and fails: "Cannot find an overload for ExtractToDirectory and the
+      # argument count: 3" (v0.148.0, run 48570525290, twice). harness-windows
+      # runs the same install under bash (on windows-latest) and passes.
+      - name: Install dependencies
+        shell: bash
+        run: env -u PSModulePath pnpm install --frozen-lockfile
 
       - name: Build desktop app
         # Through turbo (not a bare pnpm --filter run) so workspace
@@ -615,10 +623,10 @@ jobs:
           fi
           echo "ELECTRON_BUILDER_ICONS_TOOLSET_DIR=${dir}/icons-bundle" >> "$GITHUB_ENV"
 
-      # windows-latest's default `run:` shell is pwsh; the multi-line
+      # The Windows runner's default `run:` shell is pwsh; the multi-line
       # `cd && npx …` scripts below use POSIX syntax, so pin bash explicitly
       # (GitHub Actions runs it via the Git for Windows bash that ships on
-      # windows-latest — no extra setup needed) to keep these steps
+      # the runner — no extra setup needed) to keep these steps
       # byte-for-byte comparable with the macOS job's steps.
       #
       # Unsigned for the alpha (see
@@ -845,9 +853,17 @@ jobs:
           gh release upload "$tag" --repo "$GITHUB_REPOSITORY" \
             mac/*.dmg mac/*.zip mac/*.blockmap mac/latest-mac.yml \
             --clobber
-          win=(win/*.exe win/latest.yml win/*.blockmap)
-          if [ ${#win[@]} -gt 0 ]; then
-            gh release upload "$tag" --repo "$GITHUB_REPOSITORY" "${win[@]}" --clobber
+          # Windows is non-gating: attach its files only when the installer and
+          # latest.yml are both there (one without the other breaks auto-update).
+          # A literal latest.yml is never passed when it is absent: nullglob
+          # keeps a missing literal, and gh then fails the whole step.
+          win=(win/*.exe win/*.blockmap)
+          if [ -f win/latest.yml ] && compgen -G 'win/*.exe' >/dev/null; then
+            gh release upload "$tag" --repo "$GITHUB_REPOSITORY" "${win[@]}" win/latest.yml --clobber
+          elif [ ${#win[@]} -gt 0 ] || [ -e win/latest.yml ]; then
+            echo "::warning::Windows files are incomplete (need an .exe and latest.yml); none were attached."
+          else
+            echo "No Windows files; the release goes out macOS-only."
           fi
 
       # Flip the draft release (created by /system:release Phase 6.11 with

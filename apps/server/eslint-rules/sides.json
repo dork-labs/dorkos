@@ -302,6 +302,7 @@
       "turnEffects",
       "turnRunBindings",
       "turnRuns",
+      "turnUsage",
       "unclaimedChats",
       "user",
       "verification",

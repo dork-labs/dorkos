@@ -13,11 +13,10 @@ import { holdAwakeDuringTurns } from '../keep-awake/hold-during-turn.js';
 import { recordTurnLevels } from '../turn-power/turn-levels.js';
 import { boundToAgentLevel } from '../turn-power/agent-level-bound.js';
 import { meterTeammateTurns } from '../turn-power/teammate-turn-cost.js';
-import { isDorkosTool, recordToolUse } from '../../record/audit/record-tool-use.js';
+import { recordToolUse } from '../../record/audit/record-tool-use.js';
 import { holdPausedAgents, isSessionPaused } from '../../mesh/pause/hold-paused-turns.js';
 import { keepAwakeService } from '../keep-awake/keep-awake-service.js';
 import { reportEmptyTurns } from './report-empty-turns.js';
-import { reportTurnUsage } from './report-turn-usage.js';
 
 /** What the seam reads about a session from the registry that stores it. */
 export interface SessionReads {
@@ -51,10 +50,6 @@ export interface SessionReads {
  * 2. **The teammate meter** reads what each turn a teammate started cost, for
  *    that space's monthly limit (DOR-2956). It passes every other turn through
  *    untouched, and sees a teammate's turn whether or not tracing is on.
- * 2b. **The turn usage report** (DOR-5004) sends one `agent_turn_completed`
- *    per turn after it ends. Always present, inside tracing, because tracing
- *    leaves the runtime unwrapped when it is off; consent is checked at the
- *    send, never here.
  * 3. **Tracing** covers every runtime call when debug tracing is on, and leaves
  *    the runtime untouched (zero overhead) when off, so no span code leaks into
  *    the runtime adapters.
@@ -89,17 +84,14 @@ export function decorateRuntime(runtime: AgentRuntime, sessions: SessionReads): 
       recordToolUse(
         watchRuntimeSignin(
           traceRuntime(
-            reportTurnUsage(
-              meterTeammateTurns(
-                boundToAgentLevel(
-                  recordTurnLevels(recordTurnStarters(reportEmptyTurns(runtime)), storedModeOf),
-                  {
-                    storedModeOf,
-                    ...(recordedAgentOf ? { recordedAgentOf } : {}),
-                  }
-                )
-              ),
-              isDorkosTool
+            meterTeammateTurns(
+              boundToAgentLevel(
+                recordTurnLevels(recordTurnStarters(reportEmptyTurns(runtime)), storedModeOf),
+                {
+                  storedModeOf,
+                  ...(recordedAgentOf ? { recordedAgentOf } : {}),
+                }
+              )
             )
           )
         )

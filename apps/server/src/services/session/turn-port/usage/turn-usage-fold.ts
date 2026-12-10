@@ -1,17 +1,18 @@
 /**
- * Folds one turn's events into what `agent_turn_completed` needs (DOR-5004),
- * the same way for every runtime.
+ * Folds one run's turn into what it used, the same way for every runtime: the
+ * one harvest both the `usage` run fact (the turn usage ledger, DOR-5015) and
+ * `agent_turn_completed` (DOR-5004) are built from.
  *
  * Each event is reduced the moment it passes: a status event to its numbers, a
  * tool call to its kind, an error to a few flags. No prompt, no output, no
- * error message and no tool name is kept; the model id is the one string, and
- * it becomes a family when the record is built.
+ * error message and no tool name is kept; the model id is the one string. The
+ * ledger keeps it as it is; the telemetry event sends only its family.
  *
  * How a turn ended follows the settlement rule in `@dorkos/shared/run-outcome`
  * (the last window decides; a stop is not a failure; a recovered error is not
  * a failure), read from the reason and the error's code alone.
  *
- * @module services/core/runtime-seam/turn-usage-fold
+ * @module services/session/turn-port/usage/turn-usage-fold
  */
 import {
   isAbsolvingTerminalReason,
@@ -26,7 +27,21 @@ import {
   type TelemetryTurnEnding,
   type TurnUsageHarvest,
 } from '@dorkos/shared/telemetry-product-events';
+import type { TurnToolKindCounts } from '@dorkos/shared/turn-port';
 import type { StreamEvent } from '@dorkos/shared/types';
+
+/**
+ * What one turn used: the telemetry harvest, plus what only the local ledger
+ * keeps. The extra fields never reach `buildTurnUsageRecord`'s output.
+ */
+export interface RunUsageHarvest extends TurnUsageHarvest {
+  /** Turn-total tokens read from a prompt cache, when the runtime reported them. */
+  cacheReadTokens?: number;
+  /** Turn-total tokens written to a prompt cache, when the runtime reported them. */
+  cacheCreationTokens?: number;
+  /** How many calls of each tool kind the turn started. */
+  toolCallsByKind: TurnToolKindCounts;
+}
 
 /** The error codes that mean the account ran into a usage limit. */
 const LIMIT_ERROR_CODES: ReadonlySet<string> = new Set(['rate_limit', 'credits_unavailable']);
@@ -59,7 +74,7 @@ export interface TurnUsageFold {
   /** Fold one event. Never throws. */
   see(event: StreamEvent): void;
   /** The harvest, once the stream has ended. */
-  harvest(end: StreamEnd, durationMs: number, stopRequested: boolean): TurnUsageHarvest;
+  harvest(end: StreamEnd, durationMs: number, stopRequested: boolean): RunUsageHarvest;
 }
 
 /** A finite, non-negative number, or `undefined`. */
@@ -82,14 +97,18 @@ export function createTurnUsageFold(options: TurnUsageFoldOptions): TurnUsageFol
   let outputTokens: number | undefined;
   let turnCostUsd: number | undefined;
   let statusCostUsd: number | undefined;
+  let cacheReadTokens: number | undefined;
+  let cacheCreationTokens: number | undefined;
   let summedOutput: number | undefined;
   let summedCost: number | undefined;
+  let summedCacheRead: number | undefined;
+  let summedCacheCreation: number | undefined;
   /** OpenCode may announce one finished message twice; each is summed once. */
   const summedMessages = new Set<string>();
   let cacheUsed = false;
   const toolCallIds = new Set<string>();
   let unnamedToolCalls = 0;
-  const toolKinds = new Set<TelemetryToolKind>();
+  const toolCallsByKind = new Map<TelemetryToolKind, number>();
   // The open window's ending, reset when a window reopens.
   let open = true;
   let terminalReason: string | undefined;
@@ -103,6 +122,9 @@ export function createTurnUsageFold(options: TurnUsageFoldOptions): TurnUsageFol
     outputTokens = count(data.turnOutputTokens) ?? outputTokens;
     turnCostUsd = count(data.turnCostUsd) ?? turnCostUsd;
     statusCostUsd = count(data.costUsd) ?? statusCostUsd;
+    // Turn totals; a status's own cache figures describe one request's window.
+    cacheReadTokens = count(data.turnCacheReadTokens) ?? cacheReadTokens;
+    cacheCreationTokens = count(data.turnCacheCreationTokens) ?? cacheCreationTokens;
     if ((count(data.cacheReadTokens) ?? 0) > 0 || (count(data.cacheCreationTokens) ?? 0) > 0) {
       cacheUsed = true;
     }
@@ -110,23 +132,35 @@ export function createTurnUsageFold(options: TurnUsageFoldOptions): TurnUsageFol
     if (sumsMessages) {
       const output = count(data.outputTokens);
       const cost = count(data.costUsd);
+      const cacheRead = count(data.cacheReadTokens);
+      const cacheCreation = count(data.cacheCreationTokens);
       // Numbers only: the same finished message announced again has the same ones.
-      const message = [output, cost, data.contextTokens, data.cacheReadTokens].join('|');
+      const message = [output, cost, data.contextTokens, cacheRead, cacheCreation].join('|');
       if ((output !== undefined || cost !== undefined) && !summedMessages.has(message)) {
         summedMessages.add(message);
         if (output !== undefined) summedOutput = (summedOutput ?? 0) + output;
         if (cost !== undefined) summedCost = (summedCost ?? 0) + cost;
+        if (cacheRead !== undefined) summedCacheRead = (summedCacheRead ?? 0) + cacheRead;
+        if (cacheCreation !== undefined) {
+          summedCacheCreation = (summedCacheCreation ?? 0) + cacheCreation;
+        }
       }
     }
   };
 
   const seeToolCall = (data: Record<string, unknown>): void => {
-    if (typeof data.toolCallId === 'string') toolCallIds.add(data.toolCallId);
-    else unnamedToolCalls += 1;
+    if (typeof data.toolCallId === 'string') {
+      // A call announced twice is one call, of one kind.
+      if (toolCallIds.has(data.toolCallId)) return;
+      toolCallIds.add(data.toolCallId);
+    } else unnamedToolCalls += 1;
     const name = typeof data.toolName === 'string' ? data.toolName : '';
-    toolKinds.add(
-      telemetryToolKind(options.runtime, name, name !== '' && options.isDorkosTool(name))
+    const kind = telemetryToolKind(
+      options.runtime,
+      name,
+      name !== '' && options.isDorkosTool(name)
     );
+    toolCallsByKind.set(kind, (toolCallsByKind.get(kind) ?? 0) + 1);
   };
 
   const seeError = (data: Record<string, unknown>): void => {
@@ -184,17 +218,24 @@ export function createTurnUsageFold(options: TurnUsageFoldOptions): TurnUsageFol
           ? turnCostUsd
           : (turnCostUsd ?? statusCostUsd);
       const output = sumsMessages ? (outputTokens ?? summedOutput) : outputTokens;
+      const cacheRead = sumsMessages ? (cacheReadTokens ?? summedCacheRead) : cacheReadTokens;
+      const cacheCreation = sumsMessages
+        ? (cacheCreationTokens ?? summedCacheCreation)
+        : cacheCreationTokens;
       return {
         runtime: options.runtime,
         ending: ending(end, stopRequested),
         durationMs,
         ...(inputTokens !== undefined ? { inputTokens } : {}),
         ...(output !== undefined ? { outputTokens: output } : {}),
+        ...(cacheRead !== undefined ? { cacheReadTokens: cacheRead } : {}),
+        ...(cacheCreation !== undefined ? { cacheCreationTokens: cacheCreation } : {}),
         cacheUsed,
         ...(costUsd !== undefined ? { costUsd } : {}),
         ...(model !== undefined ? { model } : {}),
         toolCalls: toolCallIds.size + unnamedToolCalls,
-        toolKinds,
+        toolKinds: new Set(toolCallsByKind.keys()),
+        toolCallsByKind: Object.fromEntries(toolCallsByKind),
       };
     },
   };
