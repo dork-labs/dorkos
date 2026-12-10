@@ -302,6 +302,8 @@
           "hold_not_waiting",
           "chat_token_required",
           "call_ended",
+          "linear_query_refused",
+          "linear_query_too_large",
           "chat_message_not_found",
           "reports_to_cycle",
           "terminal_limit",
@@ -92414,7 +92416,7 @@
           "Connectors"
         ],
         "summary": "Run a read from an agent’s shell",
-        "description": "**Preview.** This operation may change in any release.\n\nRun one granted read operation on one connected account. Only for a command in a DorkOS chat’s own shell, during that chat’s turn, by its agent token.",
+        "description": "**Preview.** This operation may change in any release.\n\nRun one granted read operation on one connected account, or one read-only Linear query on a Linear account this agent holds Read on. Only for a command in a DorkOS chat’s own shell, during that chat’s turn, by its agent token.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -92432,12 +92434,28 @@
                   "arguments": {
                     "type": "object",
                     "additionalProperties": {}
+                  },
+                  "linearQuery": {
+                    "type": "object",
+                    "properties": {
+                      "document": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 65536
+                      },
+                      "variables": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      }
+                    },
+                    "required": [
+                      "document"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
-                  "connectionId",
-                  "operationRevisionId",
-                  "arguments"
+                  "connectionId"
                 ],
                 "additionalProperties": false
               }

@@ -210,6 +210,17 @@ export const CHAT_AND_APP_PROBLEM_CODES = [
    * DOR-5645): its token is the chat's own, but nothing may act for a turn that is over.
    */
   { code: 'call_ended', status: 409, title: 'The chat turn this command ran in has ended.' },
+  /**
+   * A Linear query from an agent's shell broke a read-only rule (DOR-5645): nothing was sent to
+   * Linear. The refusal names the rule in `rule`.
+   */
+  {
+    code: 'linear_query_refused',
+    status: 400,
+    title: 'That Linear query isn’t one read-only query within the limits.',
+  },
+  /** Linear's answer to a query was over the size cap; none of it was kept. */
+  { code: 'linear_query_too_large', status: 502, title: 'Linear’s answer was too large.' },
   /** Every id that is not a message sent to the calling chat: one answer, whatever the reason. */
   {
     code: 'chat_message_not_found',

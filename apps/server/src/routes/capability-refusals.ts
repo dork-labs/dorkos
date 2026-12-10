@@ -50,6 +50,7 @@ import { TEAM_TOOL_REFUSALS } from '../services/identity/team-capabilities.js';
 import { CANVAS_DOC_TOOL_REFUSALS } from '../services/canvas/doc-channel/doors/doc-read-refusals.js';
 import { CONTINUE_OPTIONS_TOOL_REFUSALS } from '../services/core/runtime-doors/continue-options-capability.js';
 import { PUBLISHING_TOOL_REFUSALS } from '../services/publishing/publishing-refusals.js';
+import { LINEAR_QUERY_TOOL_REFUSALS } from '../services/connectors/execution/linear-query/linear-query-refusals.js';
 import {
   CAPABILITY_SERVICES,
   serviceOffSentence,
@@ -79,8 +80,9 @@ interface Refusal {
    * The refusal's own fields sent beside the sentence as extension members, when
    * a client needs them to recover (a stale save's file as it is now). Only the
    * names listed here, and only string values or one flat object of strings, are
-   * sent. Two entries use it, `FILE_CHANGED_SINCE_OPENED` (`files.save`) and
-   * `CHAT_ALREADY_BOUND` (the chat route writes); {@link codesThatCarry} pins that.
+   * sent. Three entries use it, `FILE_CHANGED_SINCE_OPENED` (`files.save`),
+   * `CHAT_ALREADY_BOUND` (the chat route writes) and `LINEAR_QUERY_REFUSED` (the rule a
+   * checked Linear query broke, DOR-5645); {@link codesThatCarry} pins that.
    */
   readonly carries?: readonly string[];
   /**
@@ -386,6 +388,8 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   ...RELAY_SETUP_TOOL_REFUSALS,
   // The chat route writes kept the hand routes' codes and sentences (A1 ruling R6).
   ...CHAT_ROUTE_TOOL_REFUSALS,
+  // The shell's checked Linear query (DOR-5645): a refusal carries only its rule's name.
+  ...LINEAR_QUERY_TOOL_REFUSALS,
   // A project's agent-file status kept its hand route's codes and sentences (DOR-4978).
   ...HARNESS_TOOL_REFUSALS,
   // The claim feed kept its hand routes' codes and sentences (DOR-4978).

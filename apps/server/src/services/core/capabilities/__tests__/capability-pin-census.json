@@ -51,6 +51,7 @@
   "connectors.disconnect_connection tier=act area=- audience=person mcp=-",
   "connectors.disconnect_impact tier=observe area=- audience=person mcp=-",
   "connectors.execute_destructive tier=destructive area=- audience=- mcp=-",
+  "connectors.execute_linear_query tier=observe area=- audience=- mcp=-",
   "connectors.execute_read tier=observe area=- audience=- mcp=-",
   "connectors.execute_write tier=act area=- audience=- mcp=-",
   "connectors.get_agent_request_sign_in tier=observe area=- audience=person mcp=-",

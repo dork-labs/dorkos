@@ -57,6 +57,7 @@ import {
   type CapabilityDoorPorts,
 } from './capability-dispatch.js';
 import { problem, readJsonBody } from '@dorkos/http-kit';
+import { LINEAR_QUERY_CAPABILITY_ID } from '../services/connectors/execution/linear-query/linear-query-capability.js';
 
 /**
  * Build the capability-invoke router over a composed registry.
@@ -83,8 +84,12 @@ export function createCapabilitiesInvokeRoutes(
   router.post('/:id/invoke', (c) => {
     const id = c.req.param('id');
     // The agent-shell doors (DOR-5645) answer only on their own paths, which the network level
-    // refuses by path; here they read as an id no capability has.
-    if (registry.get(id)?.surfaces.http?.callerBar === 'agent-shell') {
+    // refuses by path; here they read as an id no capability has. So does the checked Linear
+    // query, which only the shell read door reaches.
+    if (
+      registry.get(id)?.surfaces.http?.callerBar === 'agent-shell' ||
+      id === LINEAR_QUERY_CAPABILITY_ID
+    ) {
       return problem(c, 'unknown_capability', { detail: UNKNOWN_CAPABILITY });
     }
     return dispatchCapability(c, {

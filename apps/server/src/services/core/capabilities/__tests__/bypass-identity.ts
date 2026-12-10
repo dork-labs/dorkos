@@ -8,6 +8,7 @@
  */
 
 import { AGENT_SHELL_SEAM_EFFECTS } from './agent-shell-seam.js';
+import { LINEAR_QUERY_SEAM_EFFECTS } from './linear-query-seam.js';
 
 /** One protected effect and the production modules allowed to reach it. */
 export interface ProtectedEffect {
@@ -73,4 +74,5 @@ export const IDENTITY_PROTECTED_EFFECTS: ProtectedEffect[] = [
     },
   },
   ...AGENT_SHELL_SEAM_EFFECTS,
+  ...LINEAR_QUERY_SEAM_EFFECTS,
 ];

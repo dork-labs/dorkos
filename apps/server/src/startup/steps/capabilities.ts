@@ -51,6 +51,7 @@ import { agentScopedPrincipals } from '../agent-tool-reach/agent-scoped-principa
 import { nativeToolTurns } from '../agent-tool-reach/native-tool-turns.js';
 import { createConnectorRuntimeMcpServer } from '../../services/connectors/execution/runtime-mcp-server.js';
 import { wireAllowanceGate } from './capability-wiring/allowance-gate.js';
+import { recordLinearQuery } from './capability-wiring/linear-query-audit.js';
 import { resolveToolVisibilityFor } from '../../services/runtimes/shared/permission-tool-filter.js';
 import {
   connectorRuntimeConsumer,
@@ -114,6 +115,7 @@ export interface ComposeCapabilitiesInput extends ConnectionOwnerServices {
   connectorRegistry: WireCoreStoresResult['connectorRegistry'];
   connectorOperatorQueries: WireConnectorServicesResult['connectorOperatorQueries'];
   connectorAuthorization: WireConnectorServicesResult['connectorAuthorization'];
+  linearQueryAuthorization: WireConnectorServicesResult['linearQueryAuthorization'];
   connectorBroker: WireDocDeliveryResult['connectorBroker'];
   connectorAccess: WireDocDeliveryResult['connectorAccess'];
   connectorHolds: WireDocDeliveryResult['connectorHolds'];
@@ -161,6 +163,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
     connectorRegistry,
     connectorOperatorQueries,
     connectorAuthorization,
+    linearQueryAuthorization,
     connectorBroker,
     connectorAccess,
     connectorHolds,
@@ -256,6 +259,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       connectorExecutionDeps: {
         authorization: connectorAuthorization,
         broker: connectorBroker,
+        // The shell's checked Linear query (DOR-5645).
+        linearQuery: { authorization: linearQueryAuthorization, audit: recordLinearQuery },
         access: connectorAccess,
         ...(refs.connectorAgentRequests && { requests: refs.connectorAgentRequests }),
         holds: connectorHolds,

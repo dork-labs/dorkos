@@ -43,9 +43,9 @@ import type {
   ManagedConnectorAuthorityCommandStatus,
   ManagedConnectorExecutionReceipt,
   ManagedConnectorExecutionReceiptStatus,
-  ManagedConnectorExecutionRequest,
   ManagedConnectorExecutionResponse,
 } from '@dorkos/shared/connector-managed-schemas';
+import type { ManagedExecutionRequest } from './cloud-link/managed-execution-request.js';
 import type {
   ManagedConnectorUsageRequest,
   ManagedConnectorUsageResponse,
@@ -871,7 +871,7 @@ export class CloudLinkManager {
 
   /** Execute one managed attempt and observe any returned authoritative receipt. */
   async executeManagedConnectorOperation(
-    request: ManagedConnectorExecutionRequest,
+    request: ManagedExecutionRequest,
     signal: AbortSignal
   ): Promise<ManagedConnectorExecutionResponse> {
     const response = await this.withManagedConnectorToken((accessToken) =>

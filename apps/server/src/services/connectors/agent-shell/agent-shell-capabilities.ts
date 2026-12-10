@@ -7,7 +7,9 @@
  * kind, no CLI verb): list one account's granted operations, run one read, run one write. None
  * runs a destructive operation. Each is a thin door: it takes the calling chat's own runtime
  * principal for this one call and runs the real `connectors.list_granted_operations`,
- * `connectors.execute_read` or `connectors.execute_write` through the registry with it. So the
+ * `connectors.execute_read` or `connectors.execute_write` through the registry with it. The read
+ * door also takes one read-only Linear query in place of an exact action, and runs it through the
+ * surface-less `connectors.execute_linear_query`, which only this door reaches. So the
  * allowance, the grants, the marked-turn holds, the outside-words marks (with the connection's own
  * source), the spending rules, the approval card and the audit row are the MCP path's own, keyed
  * on the same capability ids; only the audit row's surface differs (`flow-cli`).
@@ -32,6 +34,10 @@ import type { CapabilityHandlerContext } from '../../core/capabilities/index.js'
 import type { ServerPrincipalProof } from '../../core/connections-lease/index.js';
 import { sessionAccountFacts } from '../../core/member-checks/member-directory.js';
 import { isServerPrincipal } from '../principal/server-principal.js';
+import {
+  LINEAR_QUERY_CAPABILITY_ID,
+  LinearQueryInputSchema,
+} from '../execution/linear-query/linear-query-capability.js';
 import { logger } from '../../../lib/logger.js';
 
 /** The ids of the three doors. */
@@ -95,7 +101,8 @@ async function shellPrincipal(
 /** One door onto one real connector capability. */
 function shellDoor<Input extends z.ZodType, Output extends z.ZodType>(spec: {
   id: (typeof AGENT_SHELL_CAPABILITY_IDS)[number];
-  target: string;
+  /** The real capability this door runs, chosen by the input's shape. */
+  target: (input: z.infer<Input>) => string;
   title: string;
   description: string;
   input: Input;
@@ -123,8 +130,9 @@ function shellDoor<Input extends z.ZodType, Output extends z.ZodType>(spec: {
     invoke: async (deps, input, context) => {
       const registry = deps.registry;
       if (!registry) throw new Error(`${spec.id} invoked before the registry was back-written.`);
+      const target = spec.target(input);
       // Connected apps are not running on this server: nothing to reach, and nothing to say why.
-      if (!registry.get(spec.target)) {
+      if (!registry.get(target)) {
         throw new CapabilityToolError({
           code: 'TEMPORARILY_UNAVAILABLE',
           error: 'Connected apps are not running on this DorkOS.',
@@ -134,7 +142,7 @@ function shellDoor<Input extends z.ZodType, Output extends z.ZodType>(spec: {
       const claims = principal.claims as Extract<typeof principal.claims, { kind: 'runtime' }>;
       // The turn may have ended while the principal resolved: nothing runs for a turn that is over.
       if (!stillLive(deps, context.chatTurn!.chatId)) throw refusedFor('CALL_ENDED');
-      const result = await registry.invoke(spec.target, input, {
+      const result = await registry.invoke(target, input, {
         ...(context.identity ? { identity: context.identity } : {}),
         ...sessionAccountFacts(context),
         sessionId: claims.canonicalSessionId,
@@ -164,6 +172,30 @@ const ShellExecutionInputSchema = z
   })
   .strict();
 
+/**
+ * The read door's input: one exact read (`operationRevisionId` with `arguments`), or one read-only
+ * Linear query on a Linear account this agent holds Read on (`linearQuery`, DOR-5645). Exactly one
+ * of the two. One flat object, as every capability input is, so the API document can show it.
+ */
+const ShellReadInputSchema = z
+  .object({
+    connectionId: ConnectionIdSchema,
+    operationRevisionId: z.string().min(1).optional(),
+    arguments: z.record(z.string(), z.unknown()).optional(),
+    linearQuery: LinearQueryInputSchema.shape.linearQuery.optional(),
+  })
+  .strict()
+  .superRefine((input, ctx) => {
+    const exact = input.operationRevisionId !== undefined && input.arguments !== undefined;
+    const half = (input.operationRevisionId === undefined) !== (input.arguments === undefined);
+    if (half || exact === (input.linearQuery !== undefined)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Send operationRevisionId with arguments, or linearQuery: exactly one.',
+      });
+    }
+  });
+
 const WHO =
   'Only for a command in a DorkOS chat’s own shell, during that chat’s turn, by its agent token.';
 
@@ -171,7 +203,7 @@ const WHO =
 export const AGENT_SHELL_CAPABILITIES = [
   shellDoor({
     id: 'connectors.shell_list_granted_operations',
-    target: 'connectors.list_granted_operations',
+    target: () => 'connectors.list_granted_operations',
     title: 'List granted operations from an agent’s shell',
     description: `List the operations this chat's agent may run on one connected account. ${WHO}`,
     input: z.object({ connectionId: ConnectionIdSchema }).strict(),
@@ -181,17 +213,20 @@ export const AGENT_SHELL_CAPABILITIES = [
   }),
   shellDoor({
     id: 'connectors.shell_execute_read',
-    target: 'connectors.execute_read',
+    target: (input) =>
+      input.linearQuery === undefined ? 'connectors.execute_read' : LINEAR_QUERY_CAPABILITY_ID,
     title: 'Run a read from an agent’s shell',
-    description: `Run one granted read operation on one connected account. ${WHO}`,
-    input: ShellExecutionInputSchema,
+    description:
+      'Run one granted read operation on one connected account, or one read-only Linear query ' +
+      `on a Linear account this agent holds Read on. ${WHO}`,
+    input: ShellReadInputSchema,
     output: z.unknown(),
     http: { method: 'post', path: '/api/shell/connector-reads' },
     read: true,
   }),
   shellDoor({
     id: 'connectors.shell_execute_write',
-    target: 'connectors.execute_write',
+    target: () => 'connectors.execute_write',
     title: 'Run a write from an agent’s shell',
     description: `Run one granted write operation on one connected account. ${WHO}`,
     input: ShellExecutionInputSchema,
