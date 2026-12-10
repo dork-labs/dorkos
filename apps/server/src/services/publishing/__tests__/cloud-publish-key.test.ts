@@ -10,6 +10,7 @@ import { V1_ROUTES, type PublishCredential } from '@dork-labs/cloud-api';
 import { createCloudApiClient } from '@dork-labs/cloud-api/client';
 
 import type { CredentialStore } from '../../core/credential-provider.js';
+import type { PublishCopyRequest } from '../copy-port.js';
 import type { CloudV1Context } from '../../core/cloud/v1-client.js';
 import { createCloudPublishKeySource, NOT_ENABLED_MEMO_MS } from '../cloud-publish-key.js';
 import {
@@ -21,6 +22,7 @@ import {
   AS_JUNIPER,
   AS_MAYA,
   DECK,
+  MAYA_KEY,
   PUBLISH_ORIGIN,
   deckPort,
   ran,
@@ -107,9 +109,29 @@ let credentials = memoryCredentials();
 let cloud: FakeCloud;
 let explicitUrl: string | undefined;
 const urls: string[] = [];
+const copies: PublishCopyRequest[] = [];
+/** The key each upload was started with, in order. */
+const uploadsStarted: string[] = [];
+/** Refuse the next upload's first step as `invalid_token`, as for a key ended meanwhile. */
+let refuseUploadOnce = false;
+
+/** DorkOS Publish's test service, behind a door that can refuse one upload. */
+async function publishFetch(harness: PageHarness, input: string, init?: RequestInit) {
+  urls.push(input);
+  const request = new Request(input, init);
+  if (request.method === 'POST' && new URL(input).pathname === V1_ROUTES.publishUploads) {
+    uploadsStarted.push(request.headers.get('authorization')?.replace('Bearer ', '') ?? '');
+    if (refuseUploadOnce) {
+      refuseUploadOnce = false;
+      const problem = { code: 'invalid_token', status: 401, title: 'This key does not work.' };
+      return Response.json(problem, { status: 401 });
+    }
+  }
+  return harness.service.fetch(request);
+}
 
 const h = usePageHarness({
-  copy: deckPort(() => ({ 'index.html': '<h1>Q3 deck</h1>' })),
+  copy: deckPort(() => ({ 'index.html': '<h1>Q3 deck</h1>' }), copies),
   deps: (harness) => {
     const keys = createPublishingKeyStore(credentials);
     return {
@@ -120,10 +142,7 @@ const h = usePageHarness({
         captureContext: () => cloud.context(),
         now: () => cloud.clock,
       }),
-      fetch: (input, init) => {
-        urls.push(String(input));
-        return harness.service.fetch(new Request(input, init));
-      },
+      fetch: (input, init) => publishFetch(harness, String(input), init),
     };
   },
 });
@@ -133,6 +152,9 @@ beforeEach(() => {
   cloud = new FakeCloud(() => h);
   explicitUrl = undefined;
   urls.length = 0;
+  copies.length = 0;
+  uploadsStarted.length = 0;
+  refuseUploadOnce = false;
   h.build();
 });
 
@@ -170,10 +192,31 @@ describe('a linked install with no key', () => {
     expect(cloud.calls).toBe(1);
   });
 
-  it('still uses an explicit DORKOS_PUBLISH_URL over the origin Cloud named', async () => {
-    explicitUrl = 'https://dev-publish.example.invalid';
+  it('uses a Cloud key when DORKOS_PUBLISH_URL names the same origin', async () => {
+    explicitUrl = `${PUBLISH_ORIGIN}/`;
     ran(await h.call('page.list', {}, AS_JUNIPER));
-    expect(urls[0]?.startsWith('https://dev-publish.example.invalid/')).toBe(true);
+    expect(urls.every((url) => url.startsWith(`${PUBLISH_ORIGIN}/`))).toBe(true);
+  });
+});
+
+describe('a Cloud key goes only to the origin it came with', () => {
+  it('is not sent to another DORKOS_PUBLISH_URL: no_account, and no new key asked for', async () => {
+    await credentials.put(
+      PUBLISHING_CLOUD_KEY_NAME,
+      JSON.stringify({ key: 'made-up-cloud-key-kept', apiOrigin: PUBLISH_ORIGIN })
+    );
+    explicitUrl = 'https://dev-publish.example.invalid';
+    expect(refused(await h.call('page.list', {}, AS_JUNIPER)).reason).toBe('no_account');
+    expect(urls).toEqual([]);
+    expect(cloud.calls).toBe(0);
+  });
+
+  it("still sends a person's key to DORKOS_PUBLISH_URL", async () => {
+    explicitUrl = PUBLISH_ORIGIN;
+    await credentials.put(PUBLISHING_KEY_NAME, MAYA_KEY);
+    ran(await h.call('page.list', {}, AS_JUNIPER));
+    expect(urls.length).toBeGreaterThan(0);
+    expect(cloud.calls).toBe(0);
   });
 });
 
@@ -186,6 +229,22 @@ describe('a Cloud key that stops working', () => {
     ran(await h.call('page.list', {}, AS_JUNIPER));
     expect(cloud.calls).toBe(1);
     expect(keptCloudKey()?.key).toBe('made-up-cloud-key-1');
+  });
+
+  it('runs the whole publish again under the new key, not one request inside it', async () => {
+    await h.publish(AS_JUNIPER, DECK);
+    const { digest } = ran(await h.call('page.preview', { source: DECK }, AS_JUNIPER));
+    copies.length = 0;
+    uploadsStarted.length = 0;
+    // The key works for the check, then is refused at the upload's first step.
+    refuseUploadOnce = true;
+    const input = { source: DECK, title: 'Q3 deck', expectDigest: digest };
+    const done = ran(await h.call('page.publish', input, AS_JUNIPER));
+    expect(done.page.title).toBe('Q3 deck');
+    expect(cloud.calls).toBe(2);
+    // Copied again from the start, and uploaded again from the file list.
+    expect(copies).toHaveLength(2);
+    expect(uploadsStarted).toEqual(['made-up-cloud-key-1', 'made-up-cloud-key-2']);
   });
 
   it('never loops: a new key that is refused too is key_refused, after one ask', async () => {

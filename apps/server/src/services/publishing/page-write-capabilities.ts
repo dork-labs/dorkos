@@ -38,8 +38,7 @@ import { defineCapability } from '../core/capabilities/capability-definition.js'
 import type { CapabilityDeps } from '../core/capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../core/capabilities/registry.js';
 import {
-  openClient,
-  openClientFor,
+  withPublishClient,
   provenanceOf,
   recordPageAudit,
   type PageAuditFacts,
@@ -147,11 +146,18 @@ export const pagePublishCapability = defineCapability({
   invoke: async (deps, input, context) => {
     onlyPersonOrAgent(context);
     const publishing = publishingDepsOf(deps);
-    const client = await openClientFor(publishing, 'pages:publish');
-    const copy = await copyPageSource(publishing, input.source, input.title, context);
-    if (copy.preview.digest !== input.expectDigest) throw sourceChanged(copy.preview);
+    // A refused Cloud key runs all of this again under a new key: copy, upload, commit.
+    const { copy, done } = await withPublishClient(
+      publishing,
+      async (client) => {
+        const copy = await copyPageSource(publishing, input.source, input.title, context);
+        if (copy.preview.digest !== input.expectDigest) throw sourceChanged(copy.preview);
+        const title = copy.preview.title;
+        return { copy, done: await onService(() => client.publish(copy.files, { title })) };
+      },
+      'pages:publish'
+    );
     const title = copy.preview.title;
-    const done = await onService(() => client.publish(copy.files, { title }));
     const page = pageRowOf(done.page);
     const provenance = provenanceOf(publishing, context);
     const facts: PageAuditFacts = {
@@ -193,7 +199,9 @@ export const pagePublishCapability = defineCapability({
  */
 async function pageSubject(deps: CapabilityDeps, pageId: string) {
   try {
-    const { page } = await (await openClient(publishingDepsOf(deps))).getPage(pageId);
+    const { page } = await withPublishClient(publishingDepsOf(deps), (client) =>
+      client.getPage(pageId)
+    );
     return { label: page.title, id: pageId };
   } catch {
     return undefined;
@@ -222,13 +230,20 @@ export const pageUpdateCapability = defineCapability({
   invoke: async (deps, input, context) => {
     onlyPersonOrAgent(context);
     const publishing = publishingDepsOf(deps);
-    const client = await openClientFor(publishing, 'pages:publish');
-    const { detail, record } = await recordedPage(publishing, client, input.pageId);
-    if (Object.values(detail.page.waysIn).some(Boolean)) throw notPublishable('page_shared');
-    const copy = await copyPageSource(publishing, record.source, detail.page.title, context);
-    if (copy.preview.digest !== input.expectDigest) throw sourceChanged(copy.preview);
-    const done = await againstLivePage(client, input.pageId, () =>
-      client.publish(copy.files, { pageId: input.pageId, expect: input.expect })
+    // A refused Cloud key runs all of this again under a new key, from the read on.
+    const { detail, record, done } = await withPublishClient(
+      publishing,
+      async (client) => {
+        const { detail, record } = await recordedPage(publishing, client, input.pageId);
+        if (Object.values(detail.page.waysIn).some(Boolean)) throw notPublishable('page_shared');
+        const copy = await copyPageSource(publishing, record.source, detail.page.title, context);
+        if (copy.preview.digest !== input.expectDigest) throw sourceChanged(copy.preview);
+        const done = await againstLivePage(client, input.pageId, () =>
+          client.publish(copy.files, { pageId: input.pageId, expect: input.expect })
+        );
+        return { detail, record, done };
+      },
+      'pages:publish'
     );
     const version = done.version.version;
     const provenance = provenanceOf(publishing, context);
@@ -284,11 +299,13 @@ export const pageTakeDownCapability = defineCapability({
   },
   invoke: async (deps, { pageId }, context) => {
     const publishing = publishingDepsOf(deps);
-    const client = await openClient(publishing);
-    const detail = await onService(() => client.getPage(pageId));
-    await againstLivePage(client, pageId, () =>
-      client.takeDown(pageId, publishExpectOf(detail.page))
-    );
+    const detail = await withPublishClient(publishing, async (client) => {
+      const detail = await onService(() => client.getPage(pageId));
+      await againstLivePage(client, pageId, () =>
+        client.takeDown(pageId, publishExpectOf(detail.page))
+      );
+      return detail;
+    });
     // A take-down can't be undone yet, so its row says whose page it was and whether the
     // turn had read outside words (Security's PS5 ruling; a restore window comes later).
     const actor = provenanceOf(publishing, context);
