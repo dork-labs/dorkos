@@ -205,7 +205,7 @@ updates:
       - skip-changelog
       - review:light
 
-  # Shard 2 of 3: names starting f-o, q or r. Same root as shard 1, spelled
+  # Shard 2 of 3: names starting f-k, m-o, q or r. Same root as shard 1, spelled
   # differently (see "THE DIRECTORY STRINGS" at the top). Everything but
   # `directory`, `allow` and the group name is a copy of shard 1; the comments
   # there explain it.
@@ -231,8 +231,6 @@ updates:
       - { dependency-name: '@j*', dependency-type: direct }
       - { dependency-name: 'k*', dependency-type: direct }
       - { dependency-name: '@k*', dependency-type: direct }
-      - { dependency-name: 'l*', dependency-type: direct }
-      - { dependency-name: '@l*', dependency-type: direct }
       - { dependency-name: 'm*', dependency-type: direct }
       - { dependency-name: '@m*', dependency-type: direct }
       - { dependency-name: 'n*', dependency-type: direct }
@@ -268,7 +266,8 @@ updates:
       - skip-changelog
       - review:light
 
-  # Shard 3 of 3: names starting p or t-z, and digits. Same root again, and
+  # Shard 3 of 3: names starting l, p or t-z, and digits (`l` moved here from
+  # shard 2 when the math dependencies took shard 2 past 100). Same root again, and
   # the same copy of shard 1's settings.
   - package-ecosystem: npm
     directory: /packages/..
@@ -280,6 +279,8 @@ updates:
     cooldown:
       default-days: 1
     allow:
+      - { dependency-name: 'l*', dependency-type: direct }
+      - { dependency-name: '@l*', dependency-type: direct }
       - { dependency-name: 'p*', dependency-type: direct }
       - { dependency-name: '@p*', dependency-type: direct }
       - { dependency-name: 't*', dependency-type: direct }
