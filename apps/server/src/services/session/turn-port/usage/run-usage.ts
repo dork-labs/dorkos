@@ -133,8 +133,8 @@ export function meterRunUsage(options: RunUsageMeterOptions): RunUsageMeter {
   let ended = false;
   let sawEvent = false;
   let cutByPause = false;
-  // The Stop button and the turn port's stop write their request on the run,
-  // so that is where a Stop from outside this meter is read.
+  // The Stop button, a chat stop, the turn port's stop and a pause each write
+  // their request on the run, so that is where a stop from outside is read.
   const stopAsked = (): boolean => stopRequested || runRecordsStop(runId);
 
   return {
@@ -205,7 +205,7 @@ export function noteHolds(opts: MessageOpts, meter: RunUsageMeter): MessageOpts 
 function runRecordsStop(runId: string | undefined): boolean {
   if (runId === undefined) return false;
   try {
-    return turnFacts()?.dispatcher.stopAsked(runId) === true;
+    return turnFacts()?.dispatcher.anyStopAsked(runId) === true;
   } catch (err) {
     logger.warn('[run-usage] could not read whether a Stop was asked', { runId, ...why(err) });
     return false;
