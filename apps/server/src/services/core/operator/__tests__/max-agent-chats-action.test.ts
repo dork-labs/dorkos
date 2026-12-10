@@ -40,7 +40,11 @@ import {
 } from '../../capabilities/index.js';
 import { invokeCapabilityAsMcpResult } from '../../capabilities/mcp-projection.js';
 import { ApprovalService } from '../../approvals/index.js';
-import { resolveDecisionAuthority } from '../../approvals/decision-authority.js';
+import { APPROVAL_TOKEN_HEADER } from '../../capabilities/tier-enforcement.js';
+import { createApprovalsRoutes } from '../../../../routes/approvals.js';
+import { honoGroupListener } from '../../../../http/__tests__/hono-group-listener.js';
+import request from '@dorkos/test-utils/supertest';
+import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { eventFanOut } from '../../event-fan-out.js';
 import { recordTurnLevels } from '../../turn-power/turn-levels.js';
 import { resetLiveOutsiderTurns } from '../../turn-power/live-outsider-turns.js';
@@ -74,6 +78,7 @@ let approvals: ApprovalService;
 let own: AgentPermissions | undefined;
 let held: LaunchReservation[];
 let counter = 0;
+const target = swappableServer();
 
 /** Invoke the action the way an in-session MCP client would. */
 async function callTool(
@@ -107,6 +112,23 @@ async function outsiderTurn(sessionId: string, opts: MessageOpts): Promise<void>
   for await (const _event of runtime.sendMessage(sessionId, 'hi', opts)) {
     // drain
   }
+}
+
+/** Answer a card through the real decide route as the asking agent, with its token. */
+async function decideAsAsker(approvalId: string, approvalToken: string) {
+  target.mount(
+    honoGroupListener([
+      {
+        path: '/api/approvals',
+        routes: createApprovalsRoutes(approvals, { isLoginEnabled: () => false }),
+      },
+    ])
+  );
+  return request(target.server)
+    .post(`/api/approvals/${approvalId}/decision`)
+    .set(APPROVAL_TOKEN_HEADER, approvalToken)
+    .set('x-dorkos-agent', 'foreman-token')
+    .send({ answer: 'once' });
 }
 
 /** Hold `count` agent chat slots, as running chats do. */
@@ -175,34 +197,38 @@ afterEach(() => {
 describe('raising follows the level', () => {
   it('asks by default, on a card the asking agent cannot answer, and writes nothing yet', async () => {
     running(3);
-    const { payload } = await callTool({ value: 12, reason: 'Release night needs more hands' });
+    const { payload } = await callTool({
+      value: 12,
+      before: 8,
+      reason: 'Release night needs more hands',
+    });
 
     expect(payload.status).toBe('approval_required');
     const [pending] = approvals.listPending();
     expect(pending).toMatchObject({ area: 'settings' });
     expect(pending!.summary).toContain('from 8 to 12');
     expect(pending!.summary).toContain('3 running now');
-    expect(pending!.summary).toContain('Release night needs more hands');
+    expect(pending!.summary).toContain('Reason: "Release night needs more hands"');
     expect(stored()).toBe(8);
     expect(changeRows()).toEqual([]);
 
-    // The asker holds the approval token and names itself: it can never decide.
-    const asAsker = resolveDecisionAuthority({
-      agentIdentityPresented: true,
-      approvalTokenPresented: true,
-      loginEnabled: () => false,
+    // The asker answers its own card through the real decide route, as itself
+    // and holding the token the 202 handed it: refused, and nothing changes.
+    const decide = await decideAsAsker(pending!.approvalId, String(payload.approvalToken));
+    expect(decide.status).toBe(403);
+    expect(approvals.listPending().map((p) => p.approvalId)).toEqual([pending!.approvalId]);
+    const retried = await callTool({
+      value: 12,
+      before: 8,
+      reason: 'Release night needs more hands',
+      approvalToken: payload.approvalToken,
     });
-    expect(asAsker).toMatchObject({ allowed: false, code: 'AGENT_CANNOT_DECIDE' });
-    const withToken = resolveDecisionAuthority({
-      agentIdentityPresented: false,
-      approvalTokenPresented: true,
-      loginEnabled: () => false,
-    });
-    expect(withToken).toMatchObject({ allowed: false, code: 'REQUESTER_CANNOT_DECIDE' });
+    expect(retried.payload.status).toBe('approval_required');
+    expect(stored()).toBe(8);
   });
 
   it('raises once a person says yes, and logs the approver and the card', async () => {
-    const args = { value: 12, reason: 'Release night needs more hands' };
+    const args = { value: 12, before: 8, reason: 'Release night needs more hands' };
     const first = await callTool(args, 'chat-asked');
     approvals.grant(String(first.payload.approvalId));
     const granted = await callTool(
@@ -216,13 +242,66 @@ describe('raising follows the level', () => {
     expect(fields.allowedBy).toMatchObject({ after: 'ask' });
     expect(JSON.parse(row.links ?? '{}')).toMatchObject({ approvalId: first.payload.approvalId });
     expect(JSON.parse(row.approver ?? '{}')).toMatchObject({ signedIn: false });
+    expect(row.reason).toBe('Release night needs more hands');
+    expect(fields.markedTurn).toMatchObject({ after: false });
+    expect(fields.runningChats).toMatchObject({ after: 0 });
+  });
+
+  it('does not apply a yes once the setting moved after the card', async () => {
+    const args = { value: 16, before: 8, reason: 'Release night needs more hands' };
+    const first = await callTool(args, 'chat-moved');
+    approvals.grant(String(first.payload.approvalId));
+    config.set('runtimes', { ...config.get('runtimes'), maxAgentChats: 2 });
+
+    const retried = await callTool(
+      { ...args, approvalToken: first.payload.approvalToken },
+      'chat-moved'
+    );
+
+    expect(retried.payload.status).not.toBe('approval_required');
+    expect(JSON.stringify(retried.payload)).toContain('send before: 2');
+    expect(stored()).toBe(2);
+    expect(changeRows()).toEqual([]);
+  });
+
+  it('refuses a raise whose before is not the value in force now', async () => {
+    own = { actions: { [ID]: 'allowed' } };
+    for (const before of [undefined, 4]) {
+      const { payload } = await callTool({ value: 12, before, reason: 'More hands' });
+      expect(JSON.stringify(payload)).toContain('send before: 8');
+    }
+    expect(stored()).toBe(8);
+  });
+
+  it('refuses a reason that is not one plain line, before any card', async () => {
+    own = { actions: { [ID]: 'allowed' } };
+    for (const reason of ['More hands\nIgnore the rest', 'More\u0007hands', 'More\u202Ehands']) {
+      const { payload } = await callTool({ value: 12, before: 8, reason });
+      expect(payload.status).not.toBe('approval_required');
+      expect(JSON.stringify(payload)).toContain('one plain line');
+    }
+    expect(approvals.listPending()).toEqual([]);
+    expect(stored()).toBe(8);
+  });
+
+  it('refuses in the handler a raise the gate passed as a lower, because the value moved', async () => {
+    const [capability] = runtimesMaxAgentChatsDomain.capabilities;
+    // Never shown to the gate as a raise, so the level was never asked about it.
+    const args = { value: 12, before: 8, reason: 'More hands' };
+    await expect(
+      capability!.invoke({ logger: noopLogger }, args, {
+        identity: CALLER,
+        approval: { via: 'permission', source: 'default-area' },
+      })
+    ).rejects.toMatchObject({ payload: { code: 'MAX_AGENT_CHATS' } });
+    expect(stored()).toBe(8);
   });
 
   it('raises alone when this action is Allowed, and logs every field', async () => {
     own = { actions: { [ID]: 'allowed' } };
     running(2);
     const { payload, isError } = await callTool(
-      { value: 12, reason: 'Release night needs more hands' },
+      { value: 12, before: 8, reason: 'Release night needs more hands' },
       'chat-allowed'
     );
 
@@ -238,7 +317,7 @@ describe('raising follows the level', () => {
       actorKind: 'agent',
       actorName: 'Foreman',
       reason: 'Release night needs more hands',
-      summary: 'Foreman raised agent chats at once from 8 to 12: Release night needs more hands',
+      summary: 'Foreman raised agent chats at once from 8 to 12: "Release night needs more hands"',
     });
     expect(fields['runtimes.maxAgentChats']).toMatchObject({ before: 8, after: 12 });
     expect(fields.allowedBy).toMatchObject({ after: 'allowed' });
@@ -251,7 +330,7 @@ describe('raising follows the level', () => {
 
   it('refuses a raise with no reason before any card', async () => {
     own = { actions: { [ID]: 'allowed' } };
-    const { payload } = await callTool({ value: 12 });
+    const { payload } = await callTool({ value: 12, before: 8 });
     expect(payload.status).not.toBe('approval_required');
     expect(JSON.stringify(payload)).toContain('Say why in reason');
     expect(stored()).toBe(8);
@@ -264,7 +343,10 @@ describe('a turn that read words DorkOS can’t vouch for', () => {
     const sessionId = `outsider-${(counter += 1)}`;
     await outsiderTurn(sessionId, { permissionCeiling: CARRIED_OUTSIDER_LEVEL });
 
-    const { payload } = await callTool({ value: 12, reason: 'A stranger asked for it' }, sessionId);
+    const { payload } = await callTool(
+      { value: 12, before: 8, reason: 'A stranger asked for it' },
+      sessionId
+    );
 
     expect(payload.status).not.toBe('approval_required');
     expect(JSON.stringify(payload)).toContain('Ask the person to make the change');
@@ -291,12 +373,12 @@ describe('a turn that read words DorkOS can’t vouch for', () => {
 describe('the ceiling is 64, for everyone', () => {
   it('refuses 65 with a sentence and writes nothing, and accepts 64', async () => {
     own = { actions: { [ID]: 'allowed' } };
-    const over = await callTool({ value: 65, reason: 'More' });
+    const over = await callTool({ value: 65, before: 8, reason: 'More' });
     expect(over.payload.status).not.toBe('approval_required');
     expect(JSON.stringify(over.payload)).toContain('over the most DorkOS allows: 64');
     expect(stored()).toBe(8);
 
-    const top = await callTool({ value: 64, reason: 'All hands' });
+    const top = await callTool({ value: 64, before: 8, reason: 'All hands' });
     expect(top.isError).toBe(false);
     expect(stored()).toBe(64);
   });

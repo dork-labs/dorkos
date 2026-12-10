@@ -16,8 +16,10 @@
  * 3. **A turn that read words DorkOS can't vouch for never raises it**, at any
  *    level, Allowed included: refused, not asked (`../outside-words/outside-words-turn.ts`, the
  *    rule `update_agent_config` applies).
- * 4. **Lowering needs nothing.** Any agent, any turn, down to 1. It applies to
- *    new starts only: running chats finish, and new launches wait.
+ * 4. **Lowering never asks.** Any agent, any turn, down to 1. It applies to
+ *    new starts only: running chats finish, and new launches wait. A Settings
+ *    area a person Blocked still refuses it (and hides the tool): fail-safe,
+ *    pending Security's ruling.
  * 5. **Every change is logged**, raises and lowers alike, as one
  *    `runtimes.max_agent_chats.changed` audit row the Activity feed shows
  *    (`recordMaxAgentChatsChange` in `../config-write.ts`).
@@ -31,6 +33,7 @@
  *
  * @module services/core/operator/agent-chats/max-agent-chats
  */
+import { quoteSummaryValue } from '@dorkos/shared/approval-text';
 import type { OutsideWordsTurn } from '../outside-words/outside-words-turn.js';
 
 /** The action an agent changes the setting with. */
@@ -56,6 +59,32 @@ export const MARKED_RAISE_REFUSAL =
   "This turn read words DorkOS can't vouch for, such as those from a sign-in on your network, so it " +
   "can't raise how many agent chats run at once. Ask the person to make the change. Lowering it " +
   'still works.';
+
+/** What a yes is refused with once the setting moved after the card was shown. */
+export const MOVED_SINCE_ASKED =
+  'Agent chats at once changed since the card was shown, so this yes no longer fits. ' +
+  'Nothing changed. Ask again with the value in force now as before.';
+
+/** What a raise that does not name the value in force now is refused with. */
+export function raiseNeedsBefore(current: number): string {
+  return `To raise it, send before: ${current}, the value in force now, so the card shows what changes.`;
+}
+
+/** What a reason that is not one plain line is refused with. */
+export const REASON_NOT_ONE_LINE =
+  'Write reason as one plain line: no line breaks, control characters or hidden characters.';
+
+/**
+ * Whether a reason holds a line break, a control character or an invisible
+ * formatting character: the same test as `hasHiddenCardCharacters`
+ * (`harness/hook-card.ts`), which `update_agent_config` refuses with. Written
+ * here rather than imported so this module reaches no other domain.
+ *
+ * @param reason - The raw reason, before trimming.
+ */
+export function reasonHasHiddenCharacters(reason: string): boolean {
+  return /[\p{Cc}\p{Cf}\u2028\u2029]/u.test(reason);
+}
 
 /** What a raise without a reason is refused with. */
 export const RAISE_NEEDS_REASON =
@@ -142,6 +171,11 @@ export interface MaxAgentChatsDecision {
   sessionId?: string;
   /** What to call whoever changed it, in the Activity line, when known. */
   actorName?: string;
+  /**
+   * For the action's write only: the value the card showed as before. The write
+   * is refused when the setting no longer holds it. Not logged.
+   */
+  expectedBefore?: number;
 }
 
 /** One change, as it is logged. */
@@ -163,7 +197,7 @@ export function maxAgentChatsSummary(change: MaxAgentChatsChange): string {
   const line = change.actorName
     ? `${change.actorName} ${verb} ${tail}`
     : `${verb === 'raised' ? 'Raised' : 'Lowered'} ${tail}`;
-  return change.reason ? `${line}: ${change.reason}` : line;
+  return change.reason ? `${line}: ${quoteSummaryValue(change.reason)}` : line;
 }
 
 let runningReader: (() => number) | undefined;

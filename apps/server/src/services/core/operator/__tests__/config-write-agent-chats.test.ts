@@ -128,6 +128,25 @@ describe('agent chats at once at the general settings doors', () => {
     expect(stored()).toBe(64);
   });
 
+  it('answers a person held back by the sign-in bar with that bar, not the agent sentence', () => {
+    const signIn = {
+      status: 401,
+      code: 'operator_cookie_required',
+      error: 'Sign in first',
+      message: 'Sign in first',
+      paths: ['runtimes.maxAgentChats'],
+    };
+    const result = write.applyGuardedConfigWrite({
+      patch: { runtimes: { maxAgentChats: 12 } },
+      authority: { refuseOperatorOnly: () => signIn },
+      source: 'PATCH /api/config',
+      writer: { kind: 'unattributed' },
+    });
+    if (result.ok || result.kind !== 'refused') throw new Error('expected a refusal');
+    expect(result.refusal).toEqual(signIn);
+    expect(stored()).toBe(8);
+  });
+
   it('lets the person raise it at the terminal, and the log says it was their own write', () => {
     const result = write.applyGuardedConfigWrite({
       patch: { runtimes: { maxAgentChats: 12 } },

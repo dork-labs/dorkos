@@ -12,8 +12,9 @@
  * replies; this one is the whole computer and counts neither room replies nor
  * a person's own chats.
  *
- * Only a person changes it: the server refuses an agent's write
- * (`config-write-policy.ts`, `operator-only`), as it does `scheduler.maxConcurrentRuns`.
+ * A person changes it here. An agent changes it by its access level, through
+ * the `runtimes.set_max_agent_chats` action: a lower never asks, a raise asks
+ * unless that action is Allowed (`agent-chats/max-agent-chats.ts` on the server).
  *
  * @module entities/config/ui/AgentChatsAtOnceRow
  */

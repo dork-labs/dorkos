@@ -402,9 +402,18 @@ describe('the wipe floor: the write policy is at least as protective as recovery
     // is not writable anyway: every door holds an agent's raise to that action.
     const writableAnyway = carryovers.filter((path) => {
       const access = CONFIG_WRITE_POLICY[path as keyof typeof CONFIG_WRITE_POLICY];
-      return access !== 'operator-only' && access !== 'runtimes.set_max_agent_chats';
+      return access !== 'operator-only' && access !== 'own-action';
     });
     expect(writableAnyway).toEqual([]);
+  });
+
+  it('routes exactly one leaf to its own action, the one the doors check', () => {
+    // The doors apply the agent-chats rule to MAX_AGENT_CHATS_PATH by name, so a
+    // second `own-action` leaf would be a label no door enforces.
+    const own = Object.entries(CONFIG_WRITE_POLICY)
+      .filter(([, access]) => access === 'own-action')
+      .map(([path]) => path);
+    expect(own).toEqual([MAX_AGENT_CHATS_PATH]);
   });
 
   it('names only leaves this table has a verdict for', () => {

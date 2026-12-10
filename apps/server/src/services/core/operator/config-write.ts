@@ -65,6 +65,7 @@ import {
   MAX_AGENT_CHATS_AUDIT_ACTION,
   MAX_AGENT_CHATS_PATH,
   MAX_AGENT_CHATS_REFUSAL_CODE,
+  MOVED_SINCE_ASKED,
   agentChatsRunningNow,
   maxAgentChatsDoorRefusal,
   maxAgentChatsInPatch,
@@ -594,9 +595,10 @@ export function applyGuardedConfigWrite(write: GuardedConfigWrite): GuardedConfi
   // How many agent chats run at once follows its own action's rule at every
   // door (`agent-chats/max-agent-chats.ts`): over 64 is refused, a lower is open to anyone,
   // and only a person raises it here. An agent raises it with the action.
-  const isPerson = () =>
-    write.agentTurn === undefined &&
-    authority.refuseOperatorOnly([MAX_AGENT_CHATS_PATH]) === undefined;
+  // A person's door asks the person bar; an agent's door never raises it.
+  const personRefusal = () =>
+    write.agentTurn === undefined ? authority.refuseOperatorOnly([MAX_AGENT_CHATS_PATH]) : null;
+  const isPerson = () => personRefusal() === undefined;
   const action = write.maxAgentChatsAction;
   const namedChats = maxAgentChatsInPatch(requested);
   const chatsBefore = namedChats ? currentMaxAgentChats() : 0;
@@ -606,14 +608,32 @@ export function applyGuardedConfigWrite(write: GuardedConfigWrite): GuardedConfi
     () => action !== undefined || isPerson()
   );
   if (chats) {
+    // A person held back only by the sign-in bar hears that bar, not the agent's answer.
+    const bar = chats.status === 403 ? personRefusal() : undefined;
+    const signIn = bar && bar.code !== OPERATOR_ONLY_CONFIG_CODE ? bar : undefined;
     return {
       ok: false,
       kind: 'refused',
-      refusal: {
+      refusal: signIn ?? {
         status: chats.status,
         code: MAX_AGENT_CHATS_REFUSAL_CODE,
         error: chats.message,
         message: chats.message,
+        paths: [MAX_AGENT_CHATS_PATH],
+      },
+    };
+  }
+  // The action's yes covers the value a person saw on the card: once the
+  // setting moved, it no longer applies.
+  if (action?.expectedBefore !== undefined && action.expectedBefore !== chatsBefore) {
+    return {
+      ok: false,
+      kind: 'refused',
+      refusal: {
+        status: 409,
+        code: MAX_AGENT_CHATS_REFUSAL_CODE,
+        error: MOVED_SINCE_ASKED,
+        message: MOVED_SINCE_ASKED,
         paths: [MAX_AGENT_CHATS_PATH],
       },
     };

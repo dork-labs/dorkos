@@ -7,14 +7,18 @@
  * - in Settings, and Ask by default: the `standing-grant` consent makes an
  *   area-level Allowed ask, so only Allowed on this action raises alone;
  * - a lower is `narrow`, so it never asks;
- * - before any card: over 64, a raise from a turn that read words DorkOS can't
- *   vouch for (at any level, Allowed included), and a raise with no reason;
+ * - before any card: over 64, a reason that is not one plain line, a raise
+ *   from a turn that read words DorkOS can't vouch for (at any level, Allowed
+ *   included), and a raise with no reason or whose `before` is not the value in
+ *   force now. `before` is part of the input, so a person's yes covers it, and a
+ *   yes stops applying once the setting moved;
  * - the handler asks the same rules again, and refuses a raise the gate let
  *   through as a lower because the setting moved in between.
  *
  * @module services/core/operator/agent-chats/max-agent-chats-capability
  */
 import { z } from 'zod';
+import { quoteSummaryValue } from '@dorkos/shared/approval-text';
 import {
   CapabilityToolError,
   defineCapability,
@@ -26,6 +30,7 @@ import { applyMaxAgentChatsActionWrite, currentMaxAgentChats } from '../config-w
 import { turnReadOutsideWords } from '../outside-words/outside-words-turn.js';
 import {
   MARKED_RAISE_REFUSAL,
+  REASON_NOT_ONE_LINE,
   MAX_AGENT_CHATS_CEILING,
   MAX_AGENT_CHATS_REASON_MAX,
   MAX_AGENT_CHATS_REFUSAL_CODE,
@@ -34,7 +39,9 @@ import {
   SET_MAX_AGENT_CHATS_TOOL,
   agentChatsRunningNow,
   maxAgentChatsProblem,
+  raiseNeedsBefore,
   raisesMaxAgentChats,
+  reasonHasHiddenCharacters,
   type MaxAgentChatsAllowedBy,
   type MaxAgentChatsDecision,
   type MaxAgentChatsTurn,
@@ -43,13 +50,20 @@ import {
 /** The call's arguments. */
 interface SetMaxAgentChatsArgs {
   value: number;
+  before?: number;
   reason?: string;
 }
 
 /** The parts of a call the rules read. */
-function argsOf(input: unknown): { value: unknown; reason: string } {
-  const args = (input ?? {}) as { value?: unknown; reason?: unknown };
-  return { value: args.value, reason: typeof args.reason === 'string' ? args.reason.trim() : '' };
+function argsOf(input: unknown): {
+  value: unknown;
+  before: unknown;
+  rawReason: string;
+  reason: string;
+} {
+  const args = (input ?? {}) as { value?: unknown; before?: unknown; reason?: unknown };
+  const rawReason = typeof args.reason === 'string' ? args.reason : '';
+  return { value: args.value, before: args.before, rawReason, reason: rawReason.trim() };
 }
 
 /**
@@ -60,12 +74,15 @@ function argsOf(input: unknown): { value: unknown; reason: string } {
  * @param turn - The calling turn.
  */
 function maxAgentChatsPreGate(input: unknown, turn: MaxAgentChatsTurn): string | null {
-  const { value, reason } = argsOf(input);
+  const { value, before, rawReason, reason } = argsOf(input);
   const problem = maxAgentChatsProblem(value);
   if (problem) return problem;
-  if (!raisesMaxAgentChats(value, currentMaxAgentChats())) return null;
+  if (reasonHasHiddenCharacters(rawReason)) return REASON_NOT_ONE_LINE;
+  const current = currentMaxAgentChats();
+  if (!raisesMaxAgentChats(value, current)) return null;
   if (turnReadOutsideWords(turn)) return MARKED_RAISE_REFUSAL;
-  return reason === '' ? RAISE_NEEDS_REASON : null;
+  if (reason === '') return RAISE_NEEDS_REASON;
+  return before === current ? null : raiseNeedsBefore(current);
 }
 
 registerPreGateRefusal(SET_MAX_AGENT_CHATS_ACTION, (input, caller) =>
@@ -133,6 +150,7 @@ function setMaxAgentChats(args: SetMaxAgentChatsArgs, context: CapabilityHandler
     );
   }
   const before = currentMaxAgentChats();
+  const raise = allowedBy === 'allowed' || allowedBy === 'ask';
   const reason = argsOf(args).reason;
   const approval = context.approval?.via === 'approval' ? context.approval : undefined;
   const decided: MaxAgentChatsDecision = {
@@ -143,6 +161,8 @@ function setMaxAgentChats(args: SetMaxAgentChatsArgs, context: CapabilityHandler
     marked: turnReadOutsideWords(turn),
     ...(context.sessionId ? { sessionId: context.sessionId } : {}),
     ...(context.identity ? { actorName: context.identity.displayName } : {}),
+    // A raise applies only while the setting still holds the before it named.
+    ...(raise && args.before !== undefined ? { expectedBefore: args.before } : {}),
   };
   const result = applyMaxAgentChatsActionWrite(
     args.value,
@@ -168,15 +188,15 @@ function setMaxAgentChats(args: SetMaxAgentChatsArgs, context: CapabilityHandler
   };
 }
 
-/** The card's view of a call: what is in force now and how many run. */
+/**
+ * The card's view of a call: the before the call names (bound into the
+ * approval with the rest of the input), the new value, how many run now when
+ * that is known, and the reason.
+ */
 function cardView(input: unknown): Record<string, unknown> {
-  const { value, reason } = argsOf(input);
-  return {
-    before: currentMaxAgentChats(),
-    value,
-    running: agentChatsRunningNow() ?? 'unknown',
-    reason,
-  };
+  const { value, before, reason } = argsOf(input);
+  const running = agentChatsRunningNow();
+  return { before, value, ...(running !== null ? { running } : {}), reason };
 }
 
 /** Change how many agent chats run at once, on the in-session and external MCP servers. */
@@ -188,28 +208,35 @@ export const runtimesMaxAgentChatsDomain: CapabilityDomain = {
       title: 'Change how many agent chats run at once',
       description:
         'Set how many agent chats (spin-offs and scheduled runs) run at once on this computer, ' +
-        `1 to ${MAX_AGENT_CHATS_CEILING}. Lowering always works and stops no running chat; new ` +
+        `1 to ${MAX_AGENT_CHATS_CEILING}. Lowering never asks and stops no running chat; new ` +
         'ones wait. Raising follows your access level: it asks a person unless this action is ' +
         'Allowed, and a turn that read words DorkOS can’t vouch for can’t raise it. A raise ' +
-        'needs reason, one line a person reads.',
+        'needs reason, one plain line a person reads, and before, the value in force now.',
       tier: 'act',
       area: 'settings',
       // Ask by default: an area-level Allowed asks, only Allowed on this action raises alone.
       consent: 'standing-grant',
-      // A lower never asks. A raise follows the level (neither narrow nor widen).
+      // A lower never asks; a Settings area a person Blocked still refuses it (fail-safe,
+      // pending Security's ruling). A raise follows the level (neither narrow nor widen).
       permissionDirectionForInput: directionOf,
       approvalDisplayFields: ['before', 'value', 'running', 'reason'],
       approvalView: cardView,
       approvalSentence: (input) => {
         const view = cardView(input);
+        const running = view.running === undefined ? '' : ` ${String(view.running)} running now.`;
         return (
           `wants to raise agent chats at once from ${String(view.before)} to ` +
-          `${String(view.value)}. ${String(view.running)} running now. Reason: ${String(view.reason)}`
+          `${String(view.value)}.${running} Reason: ${quoteSummaryValue(String(view.reason))}`
         );
       },
       input: z.object({
         // No `.max()`: over 64 gets its own sentence before any card, not a schema error.
         value: z.number().int().min(1).describe('How many agent chats may run at once'),
+        before: z
+          .number()
+          .int()
+          .optional()
+          .describe('The value in force now. Required to raise it.'),
         reason: z
           .string()
           .max(MAX_AGENT_CHATS_REASON_MAX)

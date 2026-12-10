@@ -208,23 +208,18 @@ import { CLOUD_REMOTE_WRITE_POLICY } from '../remote/remote-config-policy.js';
 import { ONBOARDING_WRITE_POLICY } from './onboarding-write-policy.js';
 
 /**
- * The permission actions a config leaf can be routed to: the leaf's changes
- * follow that action's own rule at every settings door.
- */
-export type ConfigWriteAction = 'runtimes.set_max_agent_chats';
-
-/**
  * Whether an agent may write one config leaf through `config_patch`.
  *
  * - `agent-writable` — a preference. An agent may change it on the user's word.
  * - `operator-only` — changing it removes or widens a security control, so the
  *   agent surface refuses it and the person changes it in Settings themselves.
- * - a {@link ConfigWriteAction} id — the leaf follows that action's rule, which
- *   reads the agent's access level. Every general door (`config_patch`,
- *   `PATCH /api/config`, `dorkos config set`) applies the same rule, so none of
- *   them is a way around the action (`agent-chats/max-agent-chats.ts`).
+ * - `own-action` — the leaf has an action of its own whose rule reads the
+ *   agent's access level, and every general door (`config_patch`,
+ *   `PATCH /api/config`, `dorkos config set`) applies that rule itself. One
+ *   leaf only: `MAX_AGENT_CHATS_PATH` (`agent-chats/max-agent-chats.ts`), and a
+ *   test pins that this table names no other.
  */
-export type ConfigWriteAccess = 'agent-writable' | 'operator-only' | ConfigWriteAction;
+export type ConfigWriteAccess = 'agent-writable' | 'operator-only' | 'own-action';
 
 /**
  * Every leaf of `UserConfigSchema`, classified for the AGENT write surface. Keys
@@ -909,7 +904,7 @@ export const CONFIG_WRITE_POLICY = {
   // agent's access level through its own action (DOR-3441 follow-up): a raise
   // asks unless that action is Allowed, a turn that read outside words never
   // raises it, 64 is the most, and anyone may lower it (`agent-chats/max-agent-chats.ts`).
-  'runtimes.maxAgentChats': 'runtimes.set_max_agent_chats',
+  'runtimes.maxAgentChats': 'own-action',
   // An agent would be granting itself the person's own sign-in (DOR-5190).
   'runtimes.agentsUseMainSignIn': 'operator-only',
   // The machine load gate (DOR-4209) is the person's. An agent that could switch it off,
