@@ -385,6 +385,13 @@ describe('a doc the parser would be held up by (DoS)', () => {
     ['nested emphasis', '*a '.repeat(10_000) + 'b' + ' a*'.repeat(10_000)],
     ['nested lists', nestedList(500)],
     ['lists nested inline', Array.from({ length: 200 }, (_, i) => '- '.repeat(i) + 'x').join('\n')],
+    // Security's read of #5500: shapes under the first bounds that took 9 to 44 s a parse.
+    ['nested list markers on many lines', '- - - x\n'.repeat(31_000)],
+    ['a long flat list', '- x\n'.repeat(40_000)],
+    ['a run of strikethrough marks', 'a~b '.repeat(60_000)],
+    ['a run of code-span marks', '` a '.repeat(64_000)],
+    ['a run of autolinks', 'www.a '.repeat(42_000)],
+    ['a fence that is not one, hiding the rest', '``` a`b\n' + '- - - x\n'.repeat(31_000)],
     ['many marked paragraphs', Array.from({ length: 150 }, () => '*a '.repeat(150)).join('\n\n')],
   ])('refuses %s before parsing', (_what, markdown) => {
     expect(docRenderRefusal(markdown)).toBe('doc_too_complex');
@@ -416,5 +423,27 @@ describe('a doc the parser would be held up by (DoS)', () => {
   it('a picture whose name needs encoding keeps one file and a valid address', () => {
     const html = render('![chart](my%20chart.png)', ['my chart.png']);
     expect(html).toContain('<img src="my%20chart.png" alt="chart">');
+  });
+});
+
+describe('the slowest doc the bounds still allow (DoS ceiling)', () => {
+  const paragraphs = (unit: string, times: number, count: number) =>
+    Array.from({ length: count }, () => unit.repeat(times)).join('\n\n');
+
+  // Each is the largest of its shape that passes; about 0.1 to 0.9 s a parse on a laptop.
+  // The ceiling is loose for a slow CI runner, and far under the 9 to 44 s these shapes took.
+  it.each([
+    ['nested list markers', '- - - x\n'.repeat(2_000)],
+    ['a flat list', '- x\n'.repeat(2_000)],
+    ['strikethrough marks', paragraphs('a~b ', 499, 40)],
+    ['code-span marks', paragraphs('` a ', 499, 40)],
+    ['autolinks', paragraphs('www.a ', 499, 40)],
+    ['table rows', '| a | b |\n|---|---|\n' + '| x | y |\n'.repeat(19_000)],
+    ['deep quotes', ('>'.repeat(127) + ' x\n').repeat(2_000)],
+  ])('renders %s at its bound within the ceiling', (_what, markdown) => {
+    expect(docRenderRefusal(markdown)).toBeUndefined();
+    const started = performance.now();
+    render(markdown);
+    expect(performance.now() - started).toBeLessThan(5_000);
   });
 });

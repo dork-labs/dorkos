@@ -147,7 +147,14 @@ export function createLocalCopyPort(dorkHome: string, maker: PublishCopyMaker): 
       // Refused before it is parsed, so no doc can hold the server's thread.
       const refusal = docRenderRefusal(text);
       if (refusal) return { ok: false, code: 'not_publishable', reason: refusal, path: name };
-      const pictures = await presentPictures(root, text);
+      let pictures: string[];
+      try {
+        pictures = await presentPictures(root, text);
+      } catch (error) {
+        // Nesting past the bounds can still run the parser out of stack: the same refusal.
+        if (!(error instanceof RangeError)) throw error;
+        return { ok: false, code: 'not_publishable', reason: 'doc_too_complex', path: name };
+      }
       if (pictures.length === 0) return doc;
       return maker.checkPaths({ root, paths: [name, ...pictures], dorkHome, limits, kind });
     },

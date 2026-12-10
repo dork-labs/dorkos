@@ -65,36 +65,58 @@ export const DOC_MARKDOWN_MAX_BYTES = 256 * 1024;
 /** The most a line may open with: indentation, `>` and list markers. */
 const DOC_MAX_LINE_PREFIX = 128;
 
-/** The most link and emphasis marks (`[`, `]`, `*`, `_`) one paragraph may hold. */
+/**
+ * The most inline marks one paragraph may hold: link and emphasis marks
+ * (`[`, `]`, `*`, `_`, `~`, a backtick) and autolink starts (`www.`, `://`, `@`).
+ */
 const DOC_MAX_BLOCK_MARKS = 500;
 
-/** The most link and emphasis marks a whole doc may hold. */
+/** The most inline marks a whole doc may hold. */
 const DOC_MAX_MARKS = 20_000;
+
+/** The most lines a doc may open as a list item; list work grows faster than the count. */
+const DOC_MAX_LIST_LINES = 2_000;
+
+/** The most lines a doc may hold. */
+const DOC_MAX_LINES = 20_000;
 
 /** What a line opens with that nests: spaces, tabs, `>`, and list markers. */
 const LINE_PREFIX = /^(?:[ \t]|>|[*+-][ \t]|\d{1,9}[.)][ \t])*/;
 
-/** A code fence's opening or closing line. */
-const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+/** A line that opens a list item, wherever it sits. */
+const LIST_LINE = /^[ \t>]*(?:[*+-]|\d{1,9}[.)])(?:[ \t]|$)/;
+
+/** One inline mark, or the start of an autolink. */
+const INLINE_MARK = /[[\]*_~`]|www\.|:\/\/|@/g;
+
+/**
+ * A code fence's opening or closing line. A backtick fence's info may hold no
+ * backtick (CommonMark), or the line is not a fence and the parser reads on.
+ */
+const FENCE = /^ {0,3}(`{3,}(?=[^`]*$)|~{3,})/;
 
 /** Why a doc is refused before it is parsed. */
 export type DocRenderRefusal = 'doc_too_large' | 'doc_too_complex';
 
 /**
  * Why a doc is refused before it is parsed, or `undefined` when it may be.
- * The markdown parser does work that grows with the square of how deep a
- * paragraph nests (lists, quotes, links, emphasis), on the server's one
+ * The markdown parser does work that grows faster than the input for some
+ * shapes (nesting, long lists, runs of inline marks), on the server's one
  * thread, so a small file could hold it for minutes. These bounds keep every
- * doc a person writes and refuse the shapes that only an attack takes.
+ * doc a person writes and refuse the shapes that only an attack takes; each
+ * shape found is a timed test in `doc-render.test.ts`.
  *
  * @param markdown - The doc's source.
  */
 export function docRenderRefusal(markdown: string): DocRenderRefusal | undefined {
   if (Buffer.byteLength(markdown, 'utf8') > DOC_MARKDOWN_MAX_BYTES) return 'doc_too_large';
+  const lines = markdown.split('\n');
+  if (lines.length > DOC_MAX_LINES) return 'doc_too_complex';
   let fence: string | undefined;
   let blockMarks = 0;
   let marks = 0;
-  for (const line of markdown.split('\n')) {
+  let listLines = 0;
+  for (const line of lines) {
     const fenceMark = FENCE.exec(line)?.[1];
     if (fence !== undefined) {
       // Inside a code fence nothing nests; only the closing fence ends it.
@@ -106,8 +128,9 @@ export function docRenderRefusal(markdown: string): DocRenderRefusal | undefined
       continue;
     }
     if ((LINE_PREFIX.exec(line)?.[0].length ?? 0) > DOC_MAX_LINE_PREFIX) return 'doc_too_complex';
+    if (LIST_LINE.test(line) && ++listLines > DOC_MAX_LIST_LINES) return 'doc_too_complex';
     if (line.trim() === '') blockMarks = 0;
-    const lineMarks = line.length - line.replace(/[[\]*_]/g, '').length;
+    const lineMarks = line.match(INLINE_MARK)?.length ?? 0;
     blockMarks += lineMarks;
     marks += lineMarks;
     if (blockMarks > DOC_MAX_BLOCK_MARKS || marks > DOC_MAX_MARKS) return 'doc_too_complex';
