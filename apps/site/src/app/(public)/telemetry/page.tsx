@@ -38,7 +38,8 @@ const BUILD_DEFAULTS = [
   },
   {
     build: 'npm (npx dorkos, or npm install -g dorkos)',
-    counts: 'On, after a notice in your terminal. Sending starts the next time DorkOS starts',
+    counts:
+      'Off in 0.148.0 until you say yes. From a later release: on, after a notice in your terminal, and sending starts the next time DorkOS starts',
   },
   {
     build: 'The official Docker image',
@@ -74,8 +75,9 @@ export default function TelemetryPage() {
           <ul className="text-warm-gray ml-5 list-disc space-y-1.5 leading-relaxed">
             <li>
               Three anonymous counts: a daily ping, marketplace install counts, and a few named
-              feature-usage events. The Mac app, the Windows alpha and npm share them by default.
-              The official Docker image usually asks first.{' '}
+              feature-usage events. The Mac app and the Windows alpha share them by default. npm
+              follows in a later release; npm 0.148.0 stays off until you say yes. The official
+              Docker image usually asks first.{' '}
               <a href="#each-build" className="text-charcoal hover:text-brand-orange underline">
                 What each build does
               </a>

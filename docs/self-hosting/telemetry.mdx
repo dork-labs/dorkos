@@ -8,13 +8,13 @@ import { Callout } from 'fumadocs-ui/components/callout';
 What DorkOS sends depends on how you got it. From version 0.148.0, the builds we publish share a little anonymous data by default, after telling you first, so we can see roughly how many people run DorkOS. In the EU, the EEA, the UK and Switzerland, or when DorkOS can't tell where you are, nothing is sent until you choose. Builds from source send nothing unless you turn it on. It is anonymous, not personal: no prompts, no code, no file paths, no chat content, ever. This page shows the exact data, word for word, and how to switch it on or off.
 
 <Callout type="info">
-  From version 0.148.0, the Mac app, the Windows alpha and npm share three anonymous counts by
-  default: a daily ping, marketplace install counts, and a few named feature-usage events. The
-  official Docker image usually asks first. A notice or a card tells you first. In the EU, the EEA,
-  the UK and Switzerland, or when DorkOS can't tell where you are, nothing is sent until you choose.
-  Builds from source stay off until you turn them on. Crash reports and AI run summaries are
-  separate, and off until you turn them on, on every build. [What each build
-  does](#what-each-build-does) has the details.
+  From version 0.148.0, the Mac app and the Windows alpha share three anonymous counts by default: a
+  daily ping, marketplace install counts, and a few named feature-usage events. npm follows in a
+  later release; npm 0.148.0 stays off until you say yes. The official Docker image usually asks
+  first. A notice or a card tells you first. In the EU, the EEA, the UK and Switzerland, or when
+  DorkOS can't tell where you are, nothing is sent until you choose. Builds from source stay off
+  until you turn them on. Crash reports and AI run summaries are separate, and off until you turn
+  them on, on every build. [What each build does](#what-each-build-does) has the details.
 </Callout>
 
 ## The short version
@@ -315,7 +315,7 @@ From version 0.148.0, here is what each kind of install does for someone who has
 | How you got DorkOS                                                         | The three anonymous counts                                                                                                                              |
 | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Mac app, or the Windows app (alpha)                                        | On, once the app has shown you a card that explains it                                                                                                  |
-| npm (`npx dorkos`, or `npm install -g dorkos`)                             | On, after a notice in your terminal. Sending starts the next time DorkOS starts                                                                         |
+| npm (`npx dorkos`, or `npm install -g dorkos`)                             | Off in 0.148.0 until you say yes. From a later release: on, after a notice in your terminal, and sending starts the next time DorkOS starts             |
 | The official Docker image                                                  | Waits for a choice, usually. On, after the log notice, only if the container's language and time zone are both outside the EU, EEA, UK and Switzerland. |
 | Built from source: a git checkout, a fork, or an image built from the code | Off until you say yes                                                                                                                                   |
 
