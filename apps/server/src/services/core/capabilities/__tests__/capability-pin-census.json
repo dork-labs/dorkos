@@ -308,6 +308,7 @@
   "rooms.update tier=act area=rooms audience=- mcp=in-session,external",
   "runs.account_waits tier=observe area=- audience=person mcp=-",
   "runs.chat_runs tier=observe area=- audience=- mcp=-",
+  "runs.clear_turn_usage tier=act area=- audience=- mcp=-",
   "runtime-control.cancel tier=act area=- audience=- mcp=-",
   "runtime-control.capabilities tier=observe area=- audience=- mcp=-",
   "runtime-control.prepare tier=act area=- audience=- mcp=-",

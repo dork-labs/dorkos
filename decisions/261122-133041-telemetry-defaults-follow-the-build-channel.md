@@ -81,6 +81,8 @@ Each agent turn is captured once. One end-of-turn hook at the session event norm
 
 The in-app usage view reads only the local ledger, never PostHog. It has to work offline, self-hosted and with telemetry off, it needs names, and it needs every turn. The dashboard (DOR-5016) and retention with "clear usage history" (DOR-5017) build on this hook; nothing here fixes their schema.
 
+**2026-12-10 (DOR-5015):** the run level captures the record on the computer side (`services/session/turn-port/usage/run-usage.ts`, fed where a run's events already pass), not the normalizer; the usage record is sent as a `usage` run fact, keyed by run id, and the ledger is a space-side table (`turn_usage`) that points at the run row for agent, chat, account and ending instead of copying them. The nameless `agent_turn_completed` is built from the same capture.
+
 ### Gates
 
 No release turns a default on until all of these hold:

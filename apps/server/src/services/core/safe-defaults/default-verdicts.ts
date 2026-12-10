@@ -200,6 +200,9 @@ export const NO_RISK_DEFAULTS: readonly string[] = [
   // holds no message content, moves nothing off the machine and grants
   // nothing, and the audit log keeps every action whatever it says.
   'activity.retentionDays',
+  // How long the turn usage ledger keeps its rows (DOR-5017). Numbers only,
+  // kept on this computer, never sent anywhere; at least a month by schema.
+  'turnUsage.retentionMonths',
   // When an idle agent working copy is tidied away, and how long a queued merge
   // waits its turn. Neither enforces a safety bound: the reap sweep removes
   // nothing that is dirty, unmerged, or being worked in right now — a gate that

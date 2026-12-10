@@ -152,6 +152,8 @@ export interface ServerRefs {
   healthCheckInterval: ReturnType<typeof setInterval> | undefined;
   dailySnapshotInterval: ReturnType<typeof setInterval> | undefined;
   sessionAttachmentSweepInterval: ReturnType<typeof setInterval> | undefined;
+  /** The turn usage ledger's daily prune (DOR-5017). */
+  turnUsagePruneInterval: ReturnType<typeof setInterval> | undefined;
   // Jittered beats (`lib/jittered-schedule.ts`), so linked computers do not call Cloud in step.
   managedAuthorityRecoveryInterval: JitteredSchedule | undefined;
   managedUsageMirrorRecoveryInterval: JitteredSchedule | undefined;
@@ -259,6 +261,7 @@ export function createServerRefs(): Omit<ServerRefs, BareServerRefs> {
     healthCheckInterval: undefined,
     dailySnapshotInterval: undefined,
     sessionAttachmentSweepInterval: undefined,
+    turnUsagePruneInterval: undefined,
     managedAuthorityRecoveryInterval: undefined,
     managedUsageMirrorRecoveryInterval: undefined,
     marketplaceUpdateNotices: undefined,

@@ -217,6 +217,21 @@ How long the Activity feed keeps its history. The record behind it keeps every a
   }}
 />
 
+### Usage history
+
+How long DorkOS keeps its own record of what each agent turn used: tokens, cost, time and tool calls. The record stays on this computer and is never sent anywhere.
+
+<TypeTable
+  type={{
+    'turnUsage.retentionMonths': {
+      description:
+        'Months of usage history to keep, from 1 to 120. Older turns are removed when DorkOS starts and once a day after.',
+      type: 'number',
+      default: '13',
+    },
+  }}
+/>
+
 ### Company certificates
 
 Some company networks check all web traffic, and the Mac app can only reach the internet there if it trusts the company's own certificates. Pick the certificate file in **Settings → Server → Network**. The app then shows how many certificates it trusts from that file. A change applies the next time the app starts.

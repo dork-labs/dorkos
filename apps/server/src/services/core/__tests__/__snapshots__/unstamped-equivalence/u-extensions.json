@@ -323,6 +323,9 @@
     "domain": null,
     "enabled": false
   },
+  "turnUsage": {
+    "retentionMonths": 13
+  },
   "ui": {
     "communityNavigation": {
       "owners": [],

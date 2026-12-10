@@ -100,6 +100,7 @@
     "DELETE /api/rooms/:id/files",
     "DELETE /api/rooms/:id/follow",
     "DELETE /api/rooms/:id/members/:authorId",
+    "DELETE /api/runs/turn-usage",
     "DELETE /api/runtimes/claude-code/signins/folders/:id",
     "DELETE /api/runtimes/claude-code/signins/organizations/:id",
     "DELETE /api/session-relay/hub-link",

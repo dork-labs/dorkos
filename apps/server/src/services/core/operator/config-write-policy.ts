@@ -451,6 +451,12 @@ export const CONFIG_WRITE_POLICY = {
   // `audit-trail` §3.5). Shortening it deletes rows a person may not have read
   // yet; lengthening it spends disk. Either is the person's call.
   'activity.retentionDays': 'operator-only',
+  // How long the turn usage ledger keeps what each turn used (DOR-5017).
+  // Security's call (DOR-5015): any caller whose level allows a settings
+  // change may set it, our own agents included; the change is audited like
+  // every config write, a turn marked by an outsider's words still asks a
+  // person, and the schema's one-month floor means no setting wipes it.
+  'turnUsage.retentionMonths': 'agent-writable',
 
   // Company certificates the desktop app adds to what it trusts (DOR-3361).
   // A certificate authority vouches for every server the app talks to, so

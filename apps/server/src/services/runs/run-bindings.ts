@@ -23,7 +23,7 @@
  * @module services/runs/run-bindings
  */
 import { eq, turnRunBindings, LIVE_TURN_RUN_STATUSES, type Db } from '@dorkos/db';
-import type { RunFact } from '@dorkos/shared/turn-port';
+import type { RunFact, TurnUsageStore } from '@dorkos/shared/turn-port';
 import { logger } from '../../lib/logger.js';
 import type { TurnFactsSink } from '../session/turn-port/index.js';
 import type { TurnNotices } from './effects/turn-notices.js';
@@ -31,6 +31,7 @@ import { createRunBackgroundWork } from './run-background-work.js';
 import { createRunFactsSink, type HandedStarts } from './run-facts-sink.js';
 import { isUniqueViolation, type RunStore } from './run-store.js';
 import type { RunRuleView, TurnRun } from './run-types.js';
+import { createTurnUsageStore } from './turn-usage/turn-usage-store.js';
 
 type BoundFact = Extract<RunFact, { kind: 'bound' }>;
 
@@ -116,26 +117,50 @@ export function createRunBindings(db: Db, store: RunStore): RunBindings {
 }
 
 /**
- * The run record's facts sink, with `bound` facts linked here, records
- * registered by {@link createRunBackgroundWork}, and every other fact written
- * as {@link createRunFactsSink} writes it.
+ * Keep a `usage` fact in the turn usage ledger (DOR-5015), in its own write,
+ * never inside a run's move. This sink is this computer's, so the reporter is
+ * this boot: a run another computer owns is refused. A refusal is logged and
+ * goes no further.
+ */
+function keepUsage(usage: TurnUsageStore, store: RunStore, fact: RunFact): void {
+  const kept = usage.record(fact, store.epoch);
+  if (kept !== 'recorded') {
+    logger.warn('[runs] a usage fact was not kept', {
+      runId: 'runId' in fact ? fact.runId : undefined,
+      why: kept,
+    });
+  }
+}
+
+/**
+ * The run record's facts sink, with `bound` facts linked here, `usage` facts
+ * kept in the turn usage ledger, records registered by
+ * {@link createRunBackgroundWork}, and every other fact written as
+ * {@link createRunFactsSink} writes it.
  *
  * @param db - The machine store.
  * @param store - The run record.
  * @param notices - The runs that owe a "finished" notice, when the outbox is wired.
  * @param starts - The turn port's hand-overs, when the outbox is wired.
+ * @param usage - The turn usage ledger; one over `db` when not given.
  */
 export function linkingFactsSink(
   db: Db,
   store: RunStore,
   notices?: TurnNotices,
-  starts?: HandedStarts
+  starts?: HandedStarts,
+  usage: TurnUsageStore = createTurnUsageStore(db, store)
 ): TurnFactsSink {
   const sink = createRunFactsSink(store, notices, starts);
   const bindings = createRunBindings(db, store);
   const work = createRunBackgroundWork(db, store);
   return {
-    report: (fact) => (fact.kind === 'bound' ? void bindings.link(fact) : sink.report(fact)),
+    report: (fact) =>
+      fact.kind === 'bound'
+        ? void bindings.link(fact)
+        : fact.kind === 'usage'
+          ? keepUsage(usage, store, fact)
+          : sink.report(fact),
     dispatcher: sink.dispatcher,
     // One kind so far (C10): every record is a background-work registration.
     record: (record) => void work.register(record),

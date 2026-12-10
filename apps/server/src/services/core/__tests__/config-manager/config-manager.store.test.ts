@@ -121,6 +121,8 @@ describe('ConfigManager', () => {
     ['keepAwake', '0.97.0', { whileAgentsWork: true, wakeForScheduledTasks: false }],
     // DOR-3361.
     ['network', '0.125.0', { extraCaCertsPath: null }],
+    // DOR-5017: the turn usage ledger keeps 13 months unless someone chose otherwise.
+    ['turnUsage', '0.147.0', { retentionMonths: 13 }],
   ] as const)(
     'lands %s on disk for a config stamped %s, written before it existed, with no migration',
     (section, stamped, expected) => {

@@ -80,6 +80,7 @@ import { reportRun } from '../message-dispatcher/run-feed.js';
 import { watchPersonWaits } from '../message-dispatcher/person-wait.js';
 import { folderAgentField, holdRun, releaseRun } from '../turn-port/facts.js';
 import { runEventTeller } from '../turn-port/run-events.js';
+import { meterRunUsage, type RunUsageMeter } from '../turn-port/usage/run-usage.js';
 import { failureLine } from '../turn-port/failure-line.js';
 import { queueKeyOf } from '../resolution/session-key-registry.js';
 
@@ -192,6 +193,8 @@ async function projectRuntimeTurn(
   let opened = false;
   // Tells the run while this turn waits on a person (DOR-5602); stopped before the run ends.
   let stopWaits: (() => void) | undefined;
+  // What the turn used, told once its run has ended (DOR-5015).
+  let meter: RunUsageMeter | undefined;
 
   let released = false;
   const releaseOnce = (): void => {
@@ -240,10 +243,17 @@ async function projectRuntimeTurn(
     // The run's watchers hear its events, as a dispatched run's do (`turn-deps.ts`):
     // a follower of later turns reads the words from them (§3.4.1, T17b part 2c).
     const tellRun = runEventTeller(runId);
+    const usage = meterRunUsage({
+      runId,
+      runtime: runtime.type,
+      costIsRunningTotal: () => runtime.getCapabilities().costUsdIsRunningTotal === true,
+    });
+    meter = usage;
     const tapped = tapEachEvent(events, (event) => {
       if (event) {
         warnOnRuntimeError(event, sessionId, runtime.type);
         tellRun(event);
+        usage.see(event);
       }
       // Proof of life for the write-lock: a turn visibly producing events must
       // never be declared abandoned and stolen mid-flight (DOR-782).
@@ -259,7 +269,10 @@ async function projectRuntimeTurn(
         timeoutMs: SESSIONS.TURN_STALL_TIMEOUT_MS,
         firstEventTimeoutMs: SESSIONS.TURN_FIRST_EVENT_TIMEOUT_MS,
         isPaused: quietIsExpected,
-        onStall: () => runtime.interruptQuery(sessionId),
+        onStall: () => {
+          usage.noteStop();
+          return runtime.interruptQuery(sessionId);
+        },
       }),
       (err) => {
         logger.warn('[runtime-turn] a turn the agent started failed', {
@@ -313,6 +326,8 @@ async function projectRuntimeTurn(
         ending: said.error ? 'failed' : 'completed',
         ...(failure !== undefined ? { failure } : {}),
       });
+      // After the run's own ending, never inside it (DOR-5015).
+      meter?.end(said.error ? 'threw' : 'finished');
     }
     releaseRun(runId);
     releaseOnce();
