@@ -336,7 +336,13 @@ describe('createListInstalledHandler — checkUpdates', () => {
     ] as const) {
       const root = join(dorkHome, type === 'plugin' ? 'plugins' : 'agents', name);
       await writeManifest(root, { schemaVersion: 1, type, name, version: '1.0.0' });
-      await writeMetadata(root, { name, version: '1.0.0', type, installedFrom: 'fixture' });
+      await writeMetadata(root, {
+        name,
+        version: '1.0.0',
+        type,
+        installedFrom: 'fixture',
+        installedAt: '2025-01-01T00:00:00.000Z',
+      });
     }
     const source = {
       name: 'fixture',

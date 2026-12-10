@@ -144,6 +144,7 @@ describe('UpdateFlow security fixes (DOR-3069)', () => {
     await stageInstalledPlugin({
       dorkHome: ctx.dorkHome,
       manifest: buildPluginManifest({ name: 'flow', version: '1.3.0' }),
+      installedFrom: 'fixture-marketplace',
     });
 
     const [check] = (await checkAll(new UpdateFlow(ctx.deps), ctx.dorkHome)).checks;
@@ -165,6 +166,7 @@ describe('UpdateFlow security fixes (DOR-3069)', () => {
     await stageInstalledPlugin({
       dorkHome: ctx.dorkHome,
       manifest: buildPluginManifest({ name: 'flow', version: '1.3.0' }),
+      installedFrom: 'fixture-marketplace',
     });
 
     const [check] = (await checkAll(new UpdateFlow(ctx.deps), ctx.dorkHome)).checks;
@@ -184,6 +186,7 @@ describe('UpdateFlow security fixes (DOR-3069)', () => {
     await stageInstalledPlugin({
       dorkHome: ctx.dorkHome,
       manifest: buildPluginManifest({ name: 'flow', version: '1.3.0' }),
+      installedFrom: 'fixture-marketplace',
     });
 
     const [check] = (await checkAll(new UpdateFlow(ctx.deps), ctx.dorkHome)).checks;
@@ -225,6 +228,41 @@ describe('UpdateFlow security fixes (DOR-3069)', () => {
     expect(ctx.fetcher.readDorkosSidecar).not.toHaveBeenCalledWith(other);
   });
 
+  it('takes no mark from another source that lists the package when its own one fails', async () => {
+    // Purpose: when the marketplace the package came from can't be read, the
+    // check falls back to another source with the same package name. That
+    // source never decides the security fixes: the plan names the install as
+    // unread, so the fixes the last check found stand.
+    const own = buildSource({ name: 'own-marketplace' });
+    const other = buildSource({ name: 'other-marketplace' });
+    const ctx = await setup({
+      marketplaceJson: buildMarketplaceJson([{ name: 'flow' }]),
+      sources: [own, other],
+      latest: { flow: '1.5.0' },
+    });
+    ctx.fetcher.fetchMarketplaceJson.mockImplementation(async (source: MarketplaceSource) => {
+      if (source.name === 'own-marketplace') throw new Error('unreachable');
+      return buildMarketplaceJson([{ name: 'flow' }]);
+    });
+    ctx.fetcher.readDorkosSidecar.mockResolvedValue({ kind: 'absent' });
+    const flow = await stageInstalledPlugin({
+      dorkHome: ctx.dorkHome,
+      manifest: buildPluginManifest({ name: 'flow', version: '1.3.0' }),
+      installedFrom: 'own-marketplace',
+    });
+    const installations = await scanInstallationRecords(ctx.dorkHome, { agents: [] });
+
+    const plan = await new UpdateFlow(ctx.deps).planInstallations({ installations });
+
+    expect(plan.checks[0]).toMatchObject({
+      status: 'update-available',
+      marketplace: 'other-marketplace',
+    });
+    expect(plan.checks[0]).not.toHaveProperty('securityFixes');
+    expect([...(plan.securityUnread ?? [])]).toEqual([flow]);
+    expect(ctx.fetcher.readDorkosSidecar).not.toHaveBeenCalled();
+  });
+
   it("says an update's fixes are unknown when the sidecar can't be read, and reads it again", async () => {
     // Purpose: an unreadable dorkos.json is not "no fixes". The plan names the
     // installation as unread, and the failure is not remembered, so the next
@@ -237,6 +275,7 @@ describe('UpdateFlow security fixes (DOR-3069)', () => {
     const flow = await stageInstalledPlugin({
       dorkHome: ctx.dorkHome,
       manifest: buildPluginManifest({ name: 'flow', version: '1.3.0' }),
+      installedFrom: 'fixture-marketplace',
     });
     ctx.fetcher.readDorkosSidecar.mockResolvedValueOnce({ kind: 'unreadable' });
     const updateFlow = new UpdateFlow(ctx.deps);
@@ -262,10 +301,12 @@ describe('UpdateFlow security fixes (DOR-3069)', () => {
     await stageInstalledPlugin({
       dorkHome: ctx.dorkHome,
       manifest: buildPluginManifest({ name: 'flow', version: '1.3.0' }),
+      installedFrom: 'fixture-marketplace',
     });
     await stageInstalledPlugin({
       dorkHome: ctx.dorkHome,
       manifest: buildPluginManifest({ name: 'other', version: '1.0.0' }),
+      installedFrom: 'fixture-marketplace',
     });
 
     const { checks } = await checkAll(new UpdateFlow(ctx.deps), ctx.dorkHome);
