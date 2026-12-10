@@ -452,7 +452,9 @@ echo "== an idle holder gives its slot back; memory to spare starts one more =="
 
 fresh
 export DORKOS_LOAD_GATE_SLOTS=1
-DORKOS_LOAD_GATE_IDLE_MINUTES=0.05 bash "$LOCK" --job bash -c "sleep 6; i=0; while [ \$i -lt 400000 ]; do i=\$((i + 1)); done; sleep 1; echo repo-end >>'$order'" >"$case_dir/idle-out" 2>&1 &
+# The busy spell is timed, not counted: `ps` reports CPU in whole seconds on
+# Linux, so a fixed loop a fast runner finishes in under one never registers.
+DORKOS_LOAD_GATE_IDLE_MINUTES=0.05 bash "$LOCK" --job bash -c "sleep 6; end=\$((SECONDS + 3)); while [ \$SECONDS -lt \$end ]; do :; done; sleep 1; echo repo-end >>'$order'" >"$case_dir/idle-out" 2>&1 &
 repo_pid=$!
 own_pids+=("$repo_pid")
 await_slot || not_ok 'the idle job never took a slot'
