@@ -293,4 +293,16 @@ describe('the doc stylesheet', () => {
     expect(Buffer.byteLength(DOC_CSS, 'utf8')).toBeLessThanOrEqual(DOC_CSS_MAX_BYTES);
     expect(DOC_CSS).not.toMatch(/url\(|@import|@font-face|https?:/);
   });
+
+  it('clips the doc to its own box, so nothing it writes paints over the footer', () => {
+    // MathML offsets move paint, not layout: three nested raiseboxes reach -30em.
+    expect(html('$\\raisebox{-10em}{\\raisebox{-10em}{\\raisebox{-10em}{X}}}$')).toContain(
+      'voffset'
+    );
+    expect(DOC_CSS).toMatch(/(^|\n)main\{[^}]*overflow:clip/);
+  });
+
+  it('puts every table in its own scrolling box, so the clip never cuts one off', () => {
+    expect(html('| a |\n|---|\n| b |')).toMatch(/^<div class="table-scroll"><table>/);
+  });
 });

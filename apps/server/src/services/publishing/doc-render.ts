@@ -450,6 +450,21 @@ function keepOnlyCopiedPictures(node: Root | Element, copied: ReadonlySet<string
   }) as typeof node.children;
 }
 
+/**
+ * Every table in a scrolling box of the renderer's own, so a wide one scrolls
+ * rather than being cut off by `main`'s clip.
+ */
+function scrollTables(node: Root | Element): void {
+  node.children = node.children.map((child) => {
+    if (child.type !== 'element') return child;
+    if (child.tagName === 'table') {
+      return el('div', { className: ['table-scroll'] }, [child]);
+    }
+    scrollTables(child);
+    return child;
+  }) as typeof node.children;
+}
+
 /** Every link opens with no handle back to the page. */
 function closeLinks(node: Nodes): void {
   if (node.type === 'element' && node.tagName === 'a' && node.properties?.href !== undefined) {
@@ -476,6 +491,7 @@ export function renderDocContent(markdown: string, copied: ReadonlySet<string>):
   keepOnlyCopiedPictures(clean, copied);
   closeLinks(clean);
   showWikiLinks(clean);
+  scrollTables(clean);
   return clean;
 }
 
@@ -483,7 +499,9 @@ export function renderDocContent(markdown: string, copied: ReadonlySet<string>):
  * The stylesheet every doc carries: the look a doc has in DorkOS's editor
  * (Blintz, themed by `.dorkos-markdown`), with DorkOS's own colour tokens for
  * light and dark, system fonts only, and nothing fetched. Fixed; nothing of
- * the markdown reaches it. At most {@link DOC_CSS_MAX_BYTES}.
+ * the markdown reaches it. At most {@link DOC_CSS_MAX_BYTES}. `main` clips its
+ * own paint, so nothing the doc writes (a MathML `voffset` or negative
+ * `mspace` included) can paint over the footer, which must stay DorkOS's.
  */
 export const DOC_CSS = `
 :root{color-scheme:light dark;--fg:hsl(0 0% 9%);--muted:hsl(0 0% 32%);--bg:hsl(0 0% 98%);--line:hsl(0 0% 83%);--code:hsl(0 0% 94%);--link:hsl(23 97% 29%);--info:hsl(217 91% 40%);--ok:hsl(152 69% 24%);--warn:hsl(38 92% 28%);--bad:hsl(356 76% 45%)}
@@ -491,7 +509,7 @@ export const DOC_CSS = `
 *{box-sizing:border-box}
 html{background:var(--bg);color:var(--fg)}
 body{margin:0;font:16px/1.65 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-wrap:break-word;-webkit-font-smoothing:antialiased}
-main{max-width:46rem;margin:0 auto;padding:2.5rem 1.25rem 3rem}
+main{max-width:46rem;margin:0 auto;padding:2.5rem 1.25rem 3rem;overflow:clip}
 h1,h2,h3,h4,h5,h6{line-height:1.25;margin:1.75em 0 .6em;font-weight:650;letter-spacing:-.025em;text-wrap:pretty}
 h1{font-size:1.75em}h2{font-size:1.4em}h3{font-size:1.2em}h4{font-size:1.05em}
 main>:first-child{margin-top:0}
@@ -504,6 +522,8 @@ code{font:.875em ui-monospace,"SF Mono","Cascadia Code","Fira Code",Menlo,Consol
 pre{background:var(--code);padding:.9em 1em;border-radius:8px;overflow:auto;line-height:1.5}
 pre code{padding:0;background:none;font-size:.85em}
 table{border-collapse:collapse;width:100%}
+.table-scroll{overflow-x:auto;margin:0 0 1em}
+.table-scroll>table{margin:0}
 th,td{border:1px solid var(--line);padding:10px 14px;vertical-align:top}
 th{font-weight:650;background:var(--code)}
 hr{border:0;border-top:1px solid var(--line);margin:2em 0}
