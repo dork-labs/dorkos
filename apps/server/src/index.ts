@@ -525,7 +525,6 @@ async function shutdownServices(reason: ShutdownReason = 'shutdown', onOpenCodeS
   if (refs.healthCheckInterval) clearInterval(refs.healthCheckInterval);
   if (refs.dailySnapshotInterval) clearInterval(refs.dailySnapshotInterval);
   if (refs.sessionAttachmentSweepInterval) clearInterval(refs.sessionAttachmentSweepInterval);
-  if (refs.turnUsagePruneInterval) clearInterval(refs.turnUsagePruneInterval);
   refs.managedAuthorityRecoveryInterval?.stop();
   refs.managedUsageMirrorRecoveryInterval?.stop();
   refs.marketplaceUpdateNotices?.stop();

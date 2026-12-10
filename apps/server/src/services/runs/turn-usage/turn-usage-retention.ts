@@ -61,17 +61,24 @@ export function pruneTurnUsage(deps: TurnUsageRetentionDeps): number {
   }
 }
 
+/** The daily prune, while one runs. */
+let daily: ReturnType<typeof setInterval> | undefined;
+
 /**
- * Prune now, then once a day.
+ * Prune now, then once a day. Replaces any earlier daily prune, and never
+ * keeps the process alive, so shutdown has nothing to clear.
  *
  * @param deps - The ledger, the setting and the clock.
- * @returns The daily timer, for shutdown to clear.
  */
-export function startTurnUsageRetention(
-  deps: TurnUsageRetentionDeps
-): ReturnType<typeof setInterval> {
+export function startTurnUsageRetention(deps: TurnUsageRetentionDeps): void {
+  stopTurnUsageRetention();
   pruneTurnUsage(deps);
-  const timer = setInterval(() => pruneTurnUsage(deps), TURN_USAGE_PRUNE_INTERVAL_MS);
-  timer.unref?.();
-  return timer;
+  daily = setInterval(() => pruneTurnUsage(deps), TURN_USAGE_PRUNE_INTERVAL_MS);
+  daily.unref?.();
+}
+
+/** Stop the daily prune, if one runs. */
+export function stopTurnUsageRetention(): void {
+  if (daily) clearInterval(daily);
+  daily = undefined;
 }

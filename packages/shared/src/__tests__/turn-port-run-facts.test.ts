@@ -26,12 +26,13 @@ describe('refusals', () => {
 });
 
 describe('facts', () => {
-  it('are the eight the specs name (`bound` from computer-side-starts-alone C10-2)', () => {
+  it('are the nine the specs name (`bound` from computer-side-starts-alone C10-2, `usage` from DOR-5015)', () => {
     const kinds = RunFactSchema.options.map((option) => option.shape.kind.value);
     expect(kinds).toEqual([
       'accepted',
       'started',
       'bound',
+      'usage',
       'delivered',
       'waiting_on_person',
       'resumed_from_person',

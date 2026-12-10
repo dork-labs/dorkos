@@ -317,7 +317,7 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
 
   // The turn usage ledger keeps `turnUsage.retentionMonths` of history
   // (DOR-5017): pruned now, then daily, a batch at a time. Never throws.
-  refs.turnUsagePruneInterval = startTurnUsageRetention({
+  startTurnUsageRetention({
     ledger: () => getRunRecord()?.usage,
     retentionMonths: () => configManager.get('turnUsage').retentionMonths,
   });
