@@ -555,22 +555,29 @@ export class BeatRunner {
       const read = await (this.deps.readHeartbeat ?? readHeartbeatFile)(agent.projectPath);
       const mtime = read.kind === 'absent' ? 0 : read.mtimeMs;
       const known = this.fileMtimes.get(agent.id);
-      if (!resumed && known === mtime && !(await this.laneBeatTooFar(agent))) continue;
-      await this.refreshAgent(agent.id);
+      if (!resumed && known === mtime) await this.pullInForLanes(agent);
+      else await this.refreshAgent(agent.id);
     }
   }
 
   /**
-   * Whether a lane its beats watch started or went quiet after its next beat was armed further
-   * out than open work allows (the longest jittered {@link BEAT_INTERVALS.openWork}). A re-arm
-   * lands inside that bound, so the next scan leaves the timer where it is.
+   * Bring an agent's next beat in when a lane its beats watch started or went quiet after that
+   * beat was armed further out than open work allows (the longest jittered
+   * {@link BEAT_INTERVALS.openWork}). It only ever moves a beat earlier: a cadence that still
+   * says later (failing beats, a slower pace) leaves the timer where it is.
    *
    * @param agent - The agent.
    */
-  private async laneBeatTooFar(agent: BeatAgent): Promise<boolean> {
+  private async pullInForLanes(agent: BeatAgent): Promise<void> {
+    const bound = BEAT_INTERVALS.openWork * 1.1;
     const next = this.scheduler.nextAt(agent.id);
-    if (next === null || next - this.clock.now() <= BEAT_INTERVALS.openWork * 1.1) return false;
-    return this.readLanes(agent);
+    if (next === null || next - this.clock.now() <= bound) return;
+    if (!(await this.readLanes(agent))) return;
+    // Stopped, beaten or re-armed while the lanes were read: that arm stands.
+    if (!this.started || this.scheduler.nextAt(agent.id) !== next) return;
+    const now = this.clock.now();
+    const at = now + withJitter(beatInterval(this.cadence(agent.id), now), this.deps.random);
+    if (at < next && at - now <= bound) this.scheduler.armAt(agent.id, at);
   }
 
   /**

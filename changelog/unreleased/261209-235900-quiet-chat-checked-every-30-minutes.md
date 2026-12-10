@@ -1,6 +1,7 @@
 ---
 covers:
   - 'fix(heartbeats): an agent with a stalled lane and no to-dos is checked within 30 minutes'
+  - 'fix(heartbeats): the lane scan only ever brings a beat earlier'
 ---
 
 ### Fixed

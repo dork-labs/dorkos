@@ -25,6 +25,7 @@ const juno: BeatAgent = {
 
 const LANE: OpenLane = { sessionId: 'lane-ember', startedAt: '2026-10-16T00:00:00Z' };
 
+let store: HeartbeatStore;
 let lanes: OpenLane[];
 let lastActive: number | undefined;
 
@@ -53,7 +54,7 @@ function timedFile(): HeartbeatFileRead {
 /** A runner for Juno with no open to-dos, over the real lane rule. */
 function runner(): BeatRunner {
   return new BeatRunner({
-    store: new HeartbeatStore(createTestDb()),
+    store,
     agents: { list: () => [juno], get: (id) => (id === juno.id ? juno : undefined) },
     runtimeRegistered: () => true,
     enabled: () => true,
@@ -81,6 +82,7 @@ function minutesToNextBeat(r: BeatRunner): number | undefined {
 
 beforeEach(() => {
   vi.useFakeTimers({ now: SATURDAY_3AM });
+  store = new HeartbeatStore(createTestDb());
   lanes = [];
   lastActive = undefined;
 });
@@ -126,6 +128,36 @@ describe('a stalled lane and no to-dos', () => {
     // The next scan leaves it be: a lane that stays quiet never keeps pushing the beat back.
     await vi.advanceTimersByTimeAsync(FILE_SCAN_MS);
     expect(r.nextBeatAt(juno.id)?.getTime()).toBe(pulledIn);
+    r.stop();
+  });
+});
+
+describe('the scan, with a lane quiet', () => {
+  it.each([
+    ['three failed beats in a row', () => store.patchState(juno.id, { consecutiveFailures: 3 })],
+    [
+      'an asked-for hourly pace',
+      () =>
+        store.patchState(juno.id, {
+          pace: JSON.stringify({
+            everyMinutes: 60,
+            untilIso: new Date(SATURDAY_3AM + 24 * 60 * MINUTE).toISOString(),
+          }),
+        }),
+    ],
+  ])('never moves a beat later under %s', async (_name, slowDown) => {
+    // Purpose: fails if each scan re-arms a slower cadence's beat and it never fires.
+    slowDown();
+    const r = runner();
+    await r.start();
+    await r.refreshAgent(juno.id);
+    const armed = r.nextBeatAt(juno.id)!.getTime();
+
+    lanes = [LANE];
+    lastActive = SATURDAY_3AM;
+    await vi.advanceTimersByTimeAsync(FILE_SCAN_MS);
+    await vi.advanceTimersByTimeAsync(FILE_SCAN_MS);
+    expect(r.nextBeatAt(juno.id)!.getTime()).toBeLessThanOrEqual(armed);
     r.stop();
   });
 });

@@ -86,7 +86,8 @@ function laneQuietSince(lane: OpenLane, reader: OpenWorkReader, floor: number): 
 
 /**
  * Whether the agent has a lane its beats still have to watch: one running now, or one quiet
- * for less than its last nudge ({@link MAX_NUDGES} stall periods). The cadence reads it
+ * for less than its last nudge ({@link MAX_NUDGES} stall periods). A lane this process has
+ * never seen run, started before it began watching, does not count. The cadence reads it
  * (`beat-plan.ts`), so such an agent beats every half hour; once every nudge for the stall
  * has been due, the lane stops counting and the agent falls back to its usual cadence.
  *
@@ -105,6 +106,11 @@ export async function lanesPending(
   for (const lane of await reader.lanesOf(agent, now)) {
     if (ownBeatSessions.has(lane.sessionId)) continue;
     if (reader.isRunning(lane.sessionId)) return true;
+    // Seen by nobody since a restart and older than it: its quiet time is unknown, and counting
+    // it from the restart would put every agent with a lane from the last three days on the
+    // half-hour beat at once.
+    const started = Date.parse(lane.startedAt);
+    if (reader.lastActiveAt(lane.sessionId) === undefined && !(started >= floor)) continue;
     const idle = now.getTime() - laneQuietSince(lane, reader, floor);
     if (idle < LANE_STALL_MS * MAX_NUDGES) return true;
   }

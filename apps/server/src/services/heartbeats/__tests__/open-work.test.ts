@@ -221,8 +221,17 @@ describe('a lane the beats still watch', () => {
     });
     expect(await pending({ lanes: [LANE], running: [LANE.sessionId] })).toBe(true);
     expect(await pending(quietFor(45 * 60 * 1000))).toBe(true);
+    expect(await pending(quietFor(2 * LANE_STALL_MS - 1))).toBe(true);
     expect(await pending(quietFor(2 * LANE_STALL_MS))).toBe(false);
     expect(await pending(quietFor(10 * 60 * 1000), [LANE.sessionId])).toBe(false);
     expect(await pending({})).toBe(false);
+  });
+
+  it('is not a lane older than a restart that nobody has seen run since', async () => {
+    // Purpose: fails if a restart puts every agent with a lane from the last 3 days on 30-min beats.
+    const restart = NOW - 10 * 60 * 1000;
+    expect(await pending({ lanes: [LANE], watchingSince: restart })).toBe(false);
+    const young = { ...LANE, startedAt: iso(NOW - 5 * 60 * 1000) };
+    expect(await pending({ lanes: [young], watchingSince: restart })).toBe(true);
   });
 });
