@@ -29,7 +29,7 @@
 # User-level settings.json entry (it REPLACES the user-level-heavy-guard.sh
 # entry; the heavy guard is one of the six here):
 #   "PreToolUse": [{ "matcher": "Bash", "hooks": [{ "type": "command",
-#     "command": "/Users/doriancollier/Keep/dork-os/dorkos/.claude/hooks/user-level-guards.sh" }] }]
+#     "command": "<absolute path to this checkout>/.claude/hooks/user-level-guards.sh" }] }]
 #
 # Fixtures: scripts/test-user-level-guards.sh.
 set -u

@@ -259,6 +259,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: bash scripts/check-banned-words.sh
 
+      # One person's home folder or desk drive written into code (#5495: two
+      # tests named an SSD that came unplugged, and failed only on that Mac).
+      # Same reason to ride this job: required, unfiltered, git and grep only.
+      - name: No machine-specific paths in code (#5495)
+        if: ${{ !cancelled() }}
+        run: bash scripts/check-machine-paths.sh
+
       # The other half of that split: render-path strings in app source, judged
       # by the TypeScript parser rather than grep (DOR-855 wave 1, DOR-1517
       # wave 2, DOR-1756 wave 3, DOR-1814 wave 4 — the four words ADR
@@ -691,6 +698,13 @@ jobs:
       - name: Retired-vocabulary gate — prose surfaces (DOR-1517)
         if: ${{ !cancelled() }}
         run: bash scripts/check-banned-words.sh
+
+      # One person's home folder or desk drive written into code (#5495: two
+      # tests named an SSD that came unplugged, and failed only on that Mac).
+      # Same reason to ride this job: required, unfiltered, git and grep only.
+      - name: No machine-specific paths in code (#5495)
+        if: ${{ !cancelled() }}
+        run: bash scripts/check-machine-paths.sh
 
       # The other half of that split: render-path strings in app source, judged
       # by the TypeScript parser rather than grep (DOR-855 wave 1, DOR-1517
