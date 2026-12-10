@@ -36,6 +36,16 @@ describe('the security-fix card copy (DOR-3069)', () => {
     ).toBe('aaaaaaa → v1.4.2');
   });
 
+  it("writes out hidden characters in the marketplace's version and cuts a long one", () => {
+    expect(securityUpdateMeta({ ...flow, latestVersion: '1.4.2‮' })).toBe(
+      'v1.4.1 → v1.4.2<U+202E>'
+    );
+    const meta = securityUpdateMeta({ ...flow, latestVersion: `1.4.2-${'x'.repeat(200)}` });
+    const offered = meta.split(' → ')[1]!;
+    expect(offered.endsWith('…')).toBe(true);
+    expect([...offered]).toHaveLength(65);
+  });
+
   it("quotes the newest summary as the marketplace's words, on one line", () => {
     const notice = {
       ...flow,

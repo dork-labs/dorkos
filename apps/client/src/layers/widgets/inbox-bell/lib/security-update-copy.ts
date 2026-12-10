@@ -5,7 +5,10 @@
  *
  * @module widgets/inbox-bell/lib/security-update-copy
  */
-import type { SecurityUpdateNotice } from '@dorkos/shared/marketplace-schemas';
+import {
+  revealHiddenCharacters,
+  type SecurityUpdateNotice,
+} from '@dorkos/shared/marketplace-schemas';
 import {
   formatCheckVersion,
   installationPlace,
@@ -16,9 +19,20 @@ import { humanizePackageName } from '@/layers/shared/lib';
 /** A full commit SHA, which a version can be for a package that declares none. */
 const COMMIT_RE = /^[0-9a-f]{40}$/;
 
-/** A version as the Installed tab writes it: `v1.4.2`, or a short commit. */
+/** The longest version the card shows before it is cut, as the notice's own (`SHOWN_MAX`). */
+const SHOWN_MAX = 64;
+
+/**
+ * A version as the Installed tab writes it: `v1.4.2`, or a short commit. It
+ * is the marketplace's own text, so hidden characters are written out and a
+ * long one is cut, as the notice that raised the card shows it.
+ */
 export function shownVersion(version: string): string {
-  return formatCheckVersion(version, COMMIT_RE.test(version) ? 'commit' : undefined);
+  const formatted = formatCheckVersion(version, COMMIT_RE.test(version) ? 'commit' : undefined);
+  const revealed = [...revealHiddenCharacters(formatted)];
+  return revealed.length > SHOWN_MAX
+    ? `${revealed.slice(0, SHOWN_MAX).join('')}…`
+    : revealed.join('');
 }
 
 /** The package as every other surface names it: "Code Reviewer", never `code-reviewer`. */

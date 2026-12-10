@@ -485,6 +485,12 @@ export class UpdateFlow {
       check.note = joinNotes(target.note, check.note);
     }
     if (target.kind === 'marketplace' && check.status === 'update-available') {
+      // Only the marketplace the package was installed from marks its security
+      // fixes. When the check fell back to another source of the same name,
+      // that source says nothing about them, and the earlier fixes stand.
+      if (target.marketplaceName !== recorded?.installedFrom) {
+        return { check, request, securityUnread: true };
+      }
       const marks = await this.targets.securityReleasesOf(target.marketplaceName, name);
       // A sidecar not read this time says nothing about security fixes: the
       // check says so instead of reporting none (DOR-3069).
