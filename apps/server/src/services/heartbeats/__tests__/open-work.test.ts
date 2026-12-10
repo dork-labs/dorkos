@@ -7,6 +7,7 @@ import type { TodoPromise } from '@dorkos/shared/todo-promise-schemas';
 import {
   IDLE_WITH_PROMISE_MS,
   LANE_STALL_MS,
+  lanesPending,
   openWorkChanges,
   type OpenLane,
   type OpenWorkReader,
@@ -205,5 +206,23 @@ describe('an open promise with no chat running', () => {
       reader({ agent: undefined, watchingSince: NOW - HOUR })
     );
     expect(changes[0]!.at).toBe(iso(NOW - HOUR));
+  });
+});
+
+describe('a lane the beats still watch', () => {
+  const pending = (opts: Parameters<typeof reader>[0], beatChats: string[] = []) =>
+    lanesPending(ctx().agent, new Date(NOW), reader(opts), new Set(beatChats));
+
+  it('is one running, or quiet short of its last nudge; never a beat chat', async () => {
+    // Purpose: fails if a stall keeps the agent on the 30-minute beat after its last nudge.
+    const quietFor = (ms: number) => ({
+      lanes: [LANE],
+      lastActive: { [LANE.sessionId]: NOW - ms },
+    });
+    expect(await pending({ lanes: [LANE], running: [LANE.sessionId] })).toBe(true);
+    expect(await pending(quietFor(45 * 60 * 1000))).toBe(true);
+    expect(await pending(quietFor(2 * LANE_STALL_MS))).toBe(false);
+    expect(await pending(quietFor(10 * 60 * 1000), [LANE.sessionId])).toBe(false);
+    expect(await pending({})).toBe(false);
   });
 });

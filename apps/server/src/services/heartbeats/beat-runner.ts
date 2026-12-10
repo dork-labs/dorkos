@@ -32,6 +32,7 @@ import type { BeatOutcome, EndBeatRaise } from '@dorkos/shared/heartbeat-schemas
 import type { ResolvedWorkingHours } from '@dorkos/shared/working-hours';
 import { logger } from '../../lib/logger.js';
 import {
+  BEAT_INTERVALS,
   BeatScheduler,
   beatInterval,
   startupBeatAt,
@@ -167,6 +168,8 @@ export interface BeatRunnerDeps {
   outbox: BeatOutboxPort;
   /** Whether a turn of the agent's own is running now (§3.2 "in flight"). */
   ownTurnRunning?(agentId: string): boolean;
+  /** Whether the agent has a lane its beats still watch (`lanesPending`); absent, none. */
+  lanesPending?(agent: BeatAgent, now: Date): Promise<boolean>;
   /** The agent's working directory, for the workspace gatherer. */
   resolveCwd?(agent: BeatAgent): Promise<string | null>;
   /** Reads `HEARTBEAT.md`; tests pass a fake. */
@@ -196,6 +199,8 @@ export class BeatRunner {
   private readonly skippedThisStart = new Set<string>();
   private readonly offRecorded = new Set<string>();
   private readonly fileMtimes = new Map<string, number>();
+  /** Each agent's {@link BeatRunnerDeps.lanesPending} as last read, for the sync cadence. */
+  private readonly lanesSeen = new Map<string, boolean>();
   private readonly observers = new Set<(beat: FinishedBeat) => void>();
   private pruneHandle: unknown;
   private scanHandle: unknown;
@@ -288,6 +293,7 @@ export class BeatRunner {
     const agent = this.deps.agents.get(agentId);
     if (!agent || !this.started) return;
     const plan = await this.plan(agent);
+    await this.readLanes(agent);
     if (this.started) this.armNext(plan);
   }
 
@@ -510,6 +516,8 @@ export class BeatRunner {
       if (generation !== this.generation) return;
       this.armReport(plan);
       if (plan.settings.wake !== 'timed') continue;
+      await this.readLanes(agent);
+      if (generation !== this.generation) return;
       const state = this.deps.store.getState(agent.id);
       const interval = beatInterval(this.cadence(agent.id), now);
       this.scheduler.armAt(
@@ -547,9 +555,38 @@ export class BeatRunner {
       const read = await (this.deps.readHeartbeat ?? readHeartbeatFile)(agent.projectPath);
       const mtime = read.kind === 'absent' ? 0 : read.mtimeMs;
       const known = this.fileMtimes.get(agent.id);
-      if (!resumed && known !== undefined && known === mtime) continue;
+      if (!resumed && known === mtime && !(await this.laneBeatTooFar(agent))) continue;
       await this.refreshAgent(agent.id);
     }
+  }
+
+  /**
+   * Whether a lane its beats watch started or went quiet after its next beat was armed further
+   * out than open work allows (the longest jittered {@link BEAT_INTERVALS.openWork}). A re-arm
+   * lands inside that bound, so the next scan leaves the timer where it is.
+   *
+   * @param agent - The agent.
+   */
+  private async laneBeatTooFar(agent: BeatAgent): Promise<boolean> {
+    const next = this.scheduler.nextAt(agent.id);
+    if (next === null || next - this.clock.now() <= BEAT_INTERVALS.openWork * 1.1) return false;
+    return this.readLanes(agent);
+  }
+
+  /**
+   * Read whether the agent has a lane its beats still watch, and keep it for the cadence.
+   *
+   * @param agent - The agent.
+   */
+  private async readLanes(agent: BeatAgent): Promise<boolean> {
+    let pending = false;
+    try {
+      pending = (await this.deps.lanesPending?.(agent, new Date(this.clock.now()))) === true;
+    } catch {
+      // A failed read counts no lane: the agent keeps its usual cadence.
+    }
+    this.lanesSeen.set(agent.id, pending);
+    return pending;
   }
 
   /** Prune beat rows past retention, now and daily. */
@@ -564,7 +601,8 @@ export class BeatRunner {
    * @param agentId - The agent.
    */
   private cadence(agentId: string): CadenceFacts {
-    return cadenceFacts(this.deps, agentId, this.clock.now());
+    const lanePending = (id: string) => this.lanesSeen.get(id) === true;
+    return cadenceFacts({ ...this.deps, lanePending }, agentId, this.clock.now());
   }
 
   /**

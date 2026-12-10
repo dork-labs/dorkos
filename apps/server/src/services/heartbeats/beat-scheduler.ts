@@ -52,7 +52,10 @@ export interface CadenceFacts {
   pace: { everyMinutes: number; untilIso: string } | null;
   /** An open to-do due today, or a turn of its own still running. */
   inFlight: boolean;
-  /** Any open to-do, due or not: work a stall check must not wait hours to see. */
+  /**
+   * Any open to-do, due or not, or a lane still being watched for a stall: work a
+   * stall check must not wait hours to see.
+   */
   openWork: boolean;
   /** When a beat last found a change (ISO 8601), or null. */
   lastChangeAt: string | null;
