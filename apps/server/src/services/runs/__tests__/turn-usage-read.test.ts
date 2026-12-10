@@ -23,6 +23,9 @@ let db: Db;
 let runs: RunStore;
 let clock = Date.parse('2026-12-01T09:00:00.000Z');
 
+/** A person reads every chat. */
+const ALL = () => undefined;
+
 /** A person at this computer: request facts that are not from the network. */
 const HERE = { request: { fromNetwork: false } } as unknown as CapabilityHandlerContext;
 
@@ -92,7 +95,7 @@ afterEach(() => {
 });
 
 const window = { from: '2026-11-15T00:00:00.000Z', to: '2026-11-30T00:00:00.000Z' };
-const read = (groupBy: string) => turnUsageReport({ groupBy, ...window }, HERE);
+const read = (groupBy: string) => turnUsageReport({ groupBy, ...window }, HERE, ALL);
 
 describe('each grouping', () => {
   it('groups by agent, names it as the space knows it today, and marks a removed one', () => {
@@ -139,14 +142,15 @@ describe('each grouping', () => {
   it('counts only the turns in its window', () => {
     const all = turnUsageReport(
       { groupBy: 'runtime', from: '2026-01-01T00:00:00.000Z', to: '2026-12-31T00:00:00.000Z' },
-      HERE
+      HERE,
+      ALL
     );
     expect(all.groups.map((group) => group.key)).toContain('doe');
     expect(read('runtime').groups.map((group) => group.key)).not.toContain('doe');
   });
 
   it('defaults to the last 30 days, grouped by agent', () => {
-    const report = turnUsageReport({}, HERE, () => Date.parse('2026-11-25T00:00:00.000Z'));
+    const report = turnUsageReport({}, HERE, ALL, () => Date.parse('2026-11-25T00:00:00.000Z'));
     expect(report).toMatchObject({
       groupBy: 'agent',
       from: '2026-10-26T00:00:00.000Z',
@@ -155,12 +159,13 @@ describe('each grouping', () => {
   });
 
   it('pages its groups in the same order', () => {
-    const first = turnUsageReport({ groupBy: 'chat', ...window, limit: 1 }, HERE);
+    const first = turnUsageReport({ groupBy: 'chat', ...window, limit: 1 }, HERE, ALL);
     expect(first.groups.map((group) => group.key)).toEqual(['chat-demo-1']);
     expect(first.nextCursor).toBe('1');
     const second = turnUsageReport(
       { groupBy: 'chat', ...window, limit: 1, cursor: first.nextCursor! },
-      HERE
+      HERE,
+      ALL
     );
     expect(second.groups.map((group) => group.key)).toEqual(['chat-demo-2']);
     expect(second.nextCursor).toBeNull();
@@ -184,18 +189,20 @@ describe('what it refuses', () => {
     try {
       run();
     } catch (err) {
-      return (err as { code?: string; payload?: { code?: string } }).payload?.code ??
-        (err as { code?: string }).code;
+      return (
+        (err as { code?: string; payload?: { code?: string } }).payload?.code ??
+        (err as { code?: string }).code
+      );
     }
     return 'nothing';
   };
 
   it('refuses a grouping it does not know, and a window backwards', () => {
     expect(codeOf(() => read('person'))).toBe('INVALID_TURN_USAGE_GROUPING');
-    expect(
-      codeOf(() => turnUsageReport({ from: window.to, to: window.from }, HERE))
-    ).toBe('INVALID_TURN_USAGE_RANGE');
-    expect(codeOf(() => turnUsageReport({ from: 'last week' }, HERE))).toBe(
+    expect(codeOf(() => turnUsageReport({ from: window.to, to: window.from }, HERE, ALL))).toBe(
+      'INVALID_TURN_USAGE_RANGE'
+    );
+    expect(codeOf(() => turnUsageReport({ from: 'last week' }, HERE, ALL))).toBe(
       'INVALID_TURN_USAGE_RANGE'
     );
   });
@@ -207,15 +214,24 @@ describe('what it refuses', () => {
       sessionId: 'chat-demo-1',
     } as unknown as CapabilityHandlerContext;
     setTurnUsageOutsideWordsCheck(() => true);
-    expect(codeOf(() => turnUsageReport({}, agent))).toBe('TURN_USAGE_MARKED_TURN');
+    expect(codeOf(() => turnUsageReport({}, agent, ALL))).toBe('TURN_USAGE_MARKED_TURN');
     setTurnUsageOutsideWordsCheck(undefined);
     // Unwired, every agent caller is refused: the safe side.
-    expect(codeOf(() => turnUsageReport({}, agent))).toBe('TURN_USAGE_MARKED_TURN');
+    expect(codeOf(() => turnUsageReport({}, agent, ALL))).toBe('TURN_USAGE_MARKED_TURN');
+    // A clean agent turn reads only the chats it may read.
+    setTurnUsageOutsideWordsCheck(() => false);
+    const mine = turnUsageReport(
+      { groupBy: 'chat', ...window },
+      agent,
+      () => new Set(['chat-demo-2'])
+    );
+    expect(mine.groups.map((group) => group.key)).toEqual(['chat-demo-2']);
+    setTurnUsageOutsideWordsCheck(undefined);
   });
 
   it('refuses a caller on the network, and a call with no request facts', () => {
     const network = { request: { fromNetwork: true } } as unknown as CapabilityHandlerContext;
-    expect(codeOf(() => turnUsageReport({}, network))).toBe('TURN_USAGE_NETWORK_REFUSED');
-    expect(codeOf(() => turnUsageReport({}, undefined))).toBe('TURN_USAGE_NETWORK_REFUSED');
+    expect(codeOf(() => turnUsageReport({}, network, ALL))).toBe('TURN_USAGE_NETWORK_REFUSED');
+    expect(codeOf(() => turnUsageReport({}, undefined, ALL))).toBe('TURN_USAGE_NETWORK_REFUSED');
   });
 });

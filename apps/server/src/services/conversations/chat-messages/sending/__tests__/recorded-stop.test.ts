@@ -44,7 +44,8 @@ beforeEach(() => {
   // As start-up wires it (`core-stores.ts`).
   setChatStopRecord({
     request: (sessionId) => recordStopRequest(sessionId, { via: 'stop' }),
-    receipt: (request, receipt) => recordStopReceipt(request as StopRequestRef | undefined, receipt),
+    receipt: (request, receipt) =>
+      recordStopReceipt(request as StopRequestRef | undefined, receipt),
   });
 });
 

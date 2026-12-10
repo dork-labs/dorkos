@@ -22,9 +22,6 @@ import {
   defineCapability,
 } from '../../core/capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../../core/capabilities/registry.js';
-import { readerFor } from '../../record/audit/audit-capabilities.js';
-import { auditTrail } from '../../record/audit/audit-trail.js';
-import { readableSessionIds } from '../../record/audit/session-visibility.js';
 import { getRunRecord } from '../index.js';
 
 /** The window a read covers when it names none: the last 30 days. */
@@ -45,10 +42,7 @@ const TurnUsageInputSchema = z.object({
     .string()
     .optional()
     .describe('Turns kept at or after this time, ISO 8601. Defaults to 30 days before `to`.'),
-  to: z
-    .string()
-    .optional()
-    .describe('Turns kept before this time, ISO 8601. Defaults to now.'),
+  to: z.string().optional().describe('Turns kept before this time, ISO 8601. Defaults to now.'),
   cursor: z
     .string()
     .regex(/^\d+$/)
@@ -114,15 +108,27 @@ function refuseOutsiders(context: CapabilityHandlerContext | undefined): void {
 }
 
 /**
+ * Which of these chats the caller may read, or `undefined` when it may read
+ * them all (a person). The audit trail's visibility rules, handed in by the
+ * run capabilities (`run-capabilities.ts`).
+ */
+export type ReadableChats = (
+  context: CapabilityHandlerContext | undefined,
+  chats: readonly string[]
+) => ReadonlySet<string> | undefined;
+
+/**
  * The ledger's turns in a window, grouped. An agent caller sees only the chats it may read.
  *
  * @param input - The grouping and the window.
  * @param context - Who calls.
+ * @param readableChats - Which chats the caller may read.
  * @param now - The clock, for the default window.
  */
 export function turnUsageReport(
   input: z.input<typeof TurnUsageInputSchema>,
   context: CapabilityHandlerContext | undefined,
+  readableChats: ReadableChats,
   now: () => number = () => Date.now()
 ): TurnUsageReport {
   refuseOutsiders(context);
@@ -148,9 +154,7 @@ export function turnUsageReport(
   if (!ledger) {
     throw new CapabilityToolError({ code: 'NOT_READY', error: 'DorkOS is still starting.' });
   }
-  const reader = readerFor({ accounts: auditTrail()?.accounts }, context);
-  const onlyChats =
-    reader.kind === 'agent' ? readableSessionIds(reader, ledger.chatsIn(from, to)) : undefined;
+  const onlyChats = readableChats(context, ledger.chatsIn(from, to));
   const groupBy = grouping.data;
   const all = ledger.summarize({ groupBy, from, to, ...(onlyChats ? { onlyChats } : {}) });
   // The order is the ledger's (cost, then key), so a page's place is its offset.
@@ -161,20 +165,25 @@ export function turnUsageReport(
   return { groupBy, from, to, groups, nextCursor: next < all.length ? String(next) : null };
 }
 
-/** `runs.turn_usage`: the turn usage ledger, grouped, over a window. */
-export const turnUsageCapability = defineCapability({
-  id: 'runs.turn_usage',
-  title: 'Read the usage history',
-  description:
-    'What agent turns on this computer used (turns, tokens in and out, prompt-cache reads and ' +
-    'writes, cost, time, tool calls), grouped by `agent`, `chat`, `model`, `runtime` or `day` ' +
-    'over a window (the last 30 days unless `from` and `to` say otherwise). Biggest cost ' +
-    'first. An agent that was removed shows as removed. Callers on the network are refused.',
-  tier: 'observe',
-  area: null,
-  areaNote: 'reading',
-  input: TurnUsageInputSchema,
-  output: TurnUsageReportSchema,
-  surfaces: { http: { method: 'get', path: '/api/runs/turn-usage' } },
-  invoke: async (_deps, input, context) => turnUsageReport(input, context),
-});
+/**
+ * `runs.turn_usage`: the turn usage ledger, grouped, over a window.
+ *
+ * @param readableChats - Which chats a caller may read.
+ */
+export const turnUsageCapability = (readableChats: ReadableChats) =>
+  defineCapability({
+    id: 'runs.turn_usage',
+    title: 'Read the usage history',
+    description:
+      'What agent turns on this computer used (turns, tokens in and out, prompt-cache reads and ' +
+      'writes, cost, time, tool calls), grouped by `agent`, `chat`, `model`, `runtime` or `day` ' +
+      'over a window (the last 30 days unless `from` and `to` say otherwise). Biggest cost ' +
+      'first. An agent that was removed shows as removed. Callers on the network are refused.',
+    tier: 'observe',
+    area: null,
+    areaNote: 'reading',
+    input: TurnUsageInputSchema,
+    output: TurnUsageReportSchema,
+    surfaces: { http: { method: 'get', path: '/api/runs/turn-usage' } },
+    invoke: async (_deps, input, context) => turnUsageReport(input, context, readableChats),
+  });

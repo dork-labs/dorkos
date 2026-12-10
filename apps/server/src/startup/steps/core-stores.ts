@@ -229,9 +229,12 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   setDorkosToolTest(isDorkosTool);
   setChatStopRecord({
     request: (sessionId) => recordStopRequest(sessionId, { via: 'stop' }),
-    receipt: (request, receipt) => recordStopReceipt(request as StopRequestRef | undefined, receipt),
+    receipt: (request, receipt) =>
+      recordStopReceipt(request as StopRequestRef | undefined, receipt),
   });
-  setTurnUsageOutsideWordsCheck((sessionId, agentPath) => turnReadOutsideWords(sessionId, agentPath));
+  setTurnUsageOutsideWordsCheck((sessionId, agentPath) =>
+    turnReadOutsideWords(sessionId, agentPath)
+  );
   const runs = installRunRecord(db, {
     epoch: ulid(),
     extensionStarts: localExtensionSource(db),

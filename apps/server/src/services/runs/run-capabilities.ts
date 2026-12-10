@@ -199,6 +199,9 @@ export const runsDomain: CapabilityDomain = {
       surfaces: { http: { method: 'delete', path: '/api/runs/turn-usage' } },
       invoke: async () => clearTurnUsage(),
     }),
-    turnUsageCapability,
+    turnUsageCapability((context, chats) => {
+      const reader = readerFor({ accounts: auditTrail()?.accounts }, context);
+      return reader.kind === 'agent' ? readableSessionIds(reader, chats) : undefined;
+    }),
   ],
 };
