@@ -3,7 +3,7 @@
  "id": "261207-171910",
  "verdict": "pending",
  "reason": "The after-window runs to 2026-12-14T19:14:41Z; the verdict is computed on 2026-12-15.",
- "computed_at": "2026-12-09T18:47:03.917Z",
+ "computed_at": "2026-12-10T20:44:08.269Z",
  "hypothesis_hash": "6044a99c09fbedd9",
  "metric": "gate.wf.docs-openapi-check.openapi-fresh.real_catches@merge_group",
  "anchor": "2026-12-07T19:14:41Z",
@@ -25,7 +25,7 @@
  "after": {
   "from": "2026-12-07T19:14:41Z",
   "to": "2026-12-14T19:14:41Z",
-  "n": 1,
+  "n": 2,
   "value": 0
  },
  "confounders": [
@@ -36,7 +36,7 @@
   "id": "main-green",
   "stat": "red_episodes",
   "before": 72,
-  "after": 66,
+  "after": 70,
   "movement": "better"
  }
 }

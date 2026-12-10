@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261209-180000",
+ "file": "ci/ledger/261209-180000-auto-revert-exact-revert-pass.md",
+ "pr": 5463,
+ "merged_at": "2026-12-10T01:08:00Z",
+ "sha": "3da81ae64b05750c4fd5a3cd991898c5dede9715",
+ "resolved_at": "2026-12-10T20:44:08.269Z"
+}

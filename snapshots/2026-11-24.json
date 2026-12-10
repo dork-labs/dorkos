@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "date": "2026-11-24",
- "collected_at": "2026-11-25T15:25:27.387Z",
+ "collected_at": "2026-12-10T20:44:08.269Z",
  "complete": false,
  "partial_day": false,
  "truncated": false,
@@ -9,16 +9,16 @@
  "health": {
   "ok": false,
   "failures": [
-   "The local export from clone clone-71ebf1f648 is 8 days old (last 2026-11-17) and no clone exported in the last 3 days; local-commit and local-push are going stale. Approve or re-run the ci-local-export scheduled skill on that machine (Schedules page, Full autonomy).",
-   "The local export from clone clone-f76554a380 is 8 days old (last 2026-11-17) and no clone exported in the last 3 days; local-commit and local-push are going stale. Approve or re-run the ci-local-export scheduled skill on that machine (Schedules page, Full autonomy)."
+   "Ruleset 19893973 has drifted from ci/: required in ci/required-checks.json but not in the ruleset: policy. Either the ruleset was edited by hand (put it back) or ci/required-checks.json and ci/config.yaml need a ledgered PR that matches it.",
+   "The local export from clone clone-71ebf1f648 is 8 days old (last 2026-12-02) and no clone exported in the last 3 days; local-commit and local-push are going stale. Approve or re-run the ci-local-export scheduled skill on that machine (Schedules page, Full autonomy)."
   ],
   "warnings": [
    "Required workflow live comparison failed: Command failed: gh api orgs/dork-labs/rulesets?per_page=100&page=1\ngh: Resource not accessible by integration (HTTP 403)\n. Org rule and bypass-list read access is required; no extra credential is requested or installed by CI.",
    "Secret environments: not checked that CSC_LINK, CSC_KEY_PASSWORD, APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, HOMEBREW_TAP_TOKEN, DOCKERHUB_TOKEN, DOCKERHUB_USERNAME, MERGE_TAIL_APP_CLIENT_ID, MERGE_TAIL_APP_PRIVATE_KEY, NEON_API_KEY stay out of repository level. That needs Secrets: read, which the collector is not given; Security owns this check (DOR-4030). The environment settings are checked on their own.",
-   "Late: the request budget ran out after 373 of 430 head SHAs; the next run resumes this day where it stopped.",
+   "Late: the request budget ran out after 376 of 430 head SHAs; the next run resumes this day where it stopped.",
    "Late: the request budget ran out before the merged PRs were read; the next run resumes this day."
   ],
-  "api_calls": 687,
+  "api_calls": 227,
   "api_budget": 700,
   "runs": {
    "windows": [
@@ -158,41 +158,43 @@
   },
   "shas": {
    "total": 430,
-   "done": 373
+   "done": 376
   },
   "min_n": {},
   "series_gaps": [],
   "local_exports": {
    "clone-040654d45a": {
     "last": "2026-10-26",
-    "age_days": 30,
+    "age_days": 45,
     "state": "retired"
    },
    "clone-2c3dde293a": {
     "last": "2026-10-25",
-    "age_days": 31,
+    "age_days": 46,
     "state": "retired"
    },
    "clone-71ebf1f648": {
-    "last": "2026-11-17",
+    "last": "2026-12-02",
     "age_days": 8,
     "state": "stale"
    },
    "clone-b07d4e241e": {
     "last": "2026-10-31",
-    "age_days": 25,
+    "age_days": 40,
     "state": "retired"
    },
    "clone-f76554a380": {
     "last": "2026-11-17",
-    "age_days": 8,
-    "state": "stale"
+    "age_days": 23,
+    "state": "retired"
    }
   },
   "ruleset": {
    "id": 19893973,
-   "ok": true,
-   "problems": []
+   "ok": false,
+   "problems": [
+    "required in ci/required-checks.json but not in the ruleset: policy"
+   ]
   },
   "data_rulesets": [
    {
@@ -580,7 +582,10 @@
   "49a900b13eaa",
   "b3fff1fa649a",
   "4ab3b744c50e",
-  "84f99704dc41"
+  "84f99704dc41",
+  "b6eacc655c6b",
+  "07b08eb12943",
+  "2afe81adbecf"
  ],
  "gates": {
   "wf.auto-revert.decide@workflow_run": {
@@ -643,19 +648,19 @@
     ]
    ],
    "conclusions": {
-    "skipped": 1876,
+    "skipped": 1964,
     "success": 14
    },
    "retried": 0,
-   "runs": 1890
+   "runs": 1978
   },
   "wf.auto-revert.revert@workflow_run": {
    "durations": [],
    "conclusions": {
-    "skipped": 1890
+    "skipped": 1978
    },
    "retried": 0,
-   "runs": 1890
+   "runs": 1978
   },
   "wf.after-merge-alert.alert@workflow_run": {
    "durations": [
@@ -2506,15 +2511,71 @@
     [
      72813,
      5
+    ],
+    [
+     74205,
+     10
+    ],
+    [
+     75469,
+     7
+    ],
+    [
+     75045,
+     5
+    ],
+    [
+     75021,
+     6
+    ],
+    [
+     74972,
+     6
+    ],
+    [
+     74969,
+     7
+    ],
+    [
+     74938,
+     5
+    ],
+    [
+     74903,
+     7
+    ],
+    [
+     74821,
+     6
+    ],
+    [
+     74785,
+     10
+    ],
+    [
+     74750,
+     7
+    ],
+    [
+     74707,
+     7
+    ],
+    [
+     74443,
+     6
+    ],
+    [
+     74436,
+     7
     ]
    ],
    "conclusions": {
-    "skipped": 1693,
+    "skipped": 1774,
     "failure": 21,
-    "success": 441
+    "success": 455
    },
    "retried": 0,
-   "runs": 2155
+   "runs": 2250
   },
   "wf.cli-smoke-test.smoke-test-bare@push": {
    "durations": [
@@ -3205,13 +3266,29 @@
     [
      72971,
      35
+    ],
+    [
+     74334,
+     27
+    ],
+    [
+     74338,
+     31
+    ],
+    [
+     74786,
+     36
+    ],
+    [
+     74788,
+     36
     ]
    ],
    "conclusions": {
-    "success": 172
+    "success": 176
    },
    "retried": 2,
-   "runs": 172
+   "runs": 176
   },
   "wf.cli-smoke-test.integration-test@push": {
    "durations": [
@@ -3558,14 +3635,22 @@
     [
      73033,
      98
+    ],
+    [
+     74423,
+     116
+    ],
+    [
+     75033,
+     112
     ]
    ],
    "conclusions": {
     "failure": 5,
-    "success": 81
+    "success": 83
    },
    "retried": 1,
-   "runs": 86
+   "runs": 88
   },
   "wf.cli-smoke-test.codex-docker-sandbox@push": {
    "durations": [
@@ -3912,13 +3997,21 @@
     [
      73034,
      99
+    ],
+    [
+     74402,
+     96
+    ],
+    [
+     74952,
+     101
     ]
    ],
    "conclusions": {
-    "success": 86
+    "success": 88
    },
    "retried": 1,
-   "runs": 86
+   "runs": 88
   },
   "wf.cli-smoke-test.smoke-test-docker@push": {
    "durations": [
@@ -4265,13 +4358,21 @@
     [
      73034,
      99
+    ],
+    [
+     74427,
+     120
+    ],
+    [
+     75014,
+     106
     ]
    ],
    "conclusions": {
-    "success": 86
+    "success": 88
    },
    "retried": 1,
-   "runs": 86
+   "runs": 88
   },
   "wf.cli-smoke-test.hub-smoke-test@push": {
    "durations": [
@@ -4618,14 +4719,22 @@
     [
      73049,
      113
+    ],
+    [
+     74408,
+     101
+    ],
+    [
+     74740,
+     113
     ]
    ],
    "conclusions": {
     "failure": 6,
-    "success": 80
+    "success": 82
    },
    "retried": 1,
-   "runs": 86
+   "runs": 88
   },
   "wf.scripts-test.harness@push": {
    "durations": [
@@ -4844,11 +4953,11 @@
    ],
    "conclusions": {
     "failure": 2,
-    "skipped": 32,
+    "skipped": 34,
     "success": 51
    },
    "retried": 0,
-   "runs": 85
+   "runs": 87
   },
   "wf.build-cache.prune@push": {
    "durations": [
@@ -5063,14 +5172,18 @@
     [
      72845,
      10
+    ],
+    [
+     74450,
+     9
     ]
    ],
    "conclusions": {
-    "cancelled": 32,
-    "success": 53
+    "cancelled": 33,
+    "success": 54
    },
    "retried": 0,
-   "runs": 85
+   "runs": 87
   },
   "wf.release-window-refresh.refresh@push": {
    "durations": [
@@ -5413,13 +5526,21 @@
     [
      72767,
      10
+    ],
+    [
+     74140,
+     10
+    ],
+    [
+     74366,
+     12
     ]
    ],
    "conclusions": {
-    "success": 85
+    "success": 87
    },
    "retried": 0,
-   "runs": 85
+   "runs": 87
   },
   "wf.build-cache.test-builds@push": {
    "durations": [
@@ -5646,14 +5767,22 @@
     [
      72808,
      50
+    ],
+    [
+     74342,
+     211
+    ],
+    [
+     74409,
+     53
     ]
    ],
    "conclusions": {
     "cancelled": 29,
-    "success": 56
+    "success": 58
    },
    "retried": 0,
-   "runs": 85
+   "runs": 87
   },
   "wf.build-cache.browser-builds@push": {
    "durations": [
@@ -5904,14 +6033,22 @@
     [
      72814,
      56
+    ],
+    [
+     74263,
+     133
+    ],
+    [
+     74410,
+     54
     ]
    ],
    "conclusions": {
     "cancelled": 23,
-    "success": 62
+    "success": 64
    },
    "retried": 0,
-   "runs": 85
+   "runs": 87
   },
   "wf.cli-smoke-test.build-tarball@push": {
    "durations": [
@@ -6258,13 +6395,21 @@
     [
      72933,
      176
+    ],
+    [
+     74305,
+     174
+    ],
+    [
+     74503,
+     149
     ]
    ],
    "conclusions": {
-    "success": 86
+    "success": 88
    },
    "retried": 1,
-   "runs": 86
+   "runs": 88
   },
   "wf.scripts-test.fixtures@push": {
    "durations": [
@@ -6607,14 +6752,22 @@
     [
      73053,
      296
+    ],
+    [
+     74404,
+     273
+    ],
+    [
+     74620,
+     266
     ]
    ],
    "conclusions": {
     "failure": 4,
-    "success": 81
+    "success": 83
    },
    "retried": 0,
-   "runs": 85
+   "runs": 87
   },
   "wf.db-check.db-check@push": {
    "durations": [
@@ -6957,13 +7110,21 @@
     [
      72804,
      47
+    ],
+    [
+     74188,
+     57
+    ],
+    [
+     74410,
+     56
     ]
    ],
    "conclusions": {
-    "success": 85
+    "success": 87
    },
    "retried": 0,
-   "runs": 85
+   "runs": 87
   },
   "wf.cache-cleanup.cache-cleanup@pull_request": {
    "durations": [
@@ -7474,12 +7635,12 @@
     ]
    ],
    "conclusions": {
-    "skipped": 440,
+    "skipped": 448,
     "failure": 1,
     "success": 11
    },
    "retried": 0,
-   "runs": 452
+   "runs": 460
   },
   "wf.desktop-smoke.packaged-runtime@push": {
    "durations": [
@@ -7598,15 +7759,19 @@
     [
      74789,
      1327
+    ],
+    [
+     75861,
+     1069
     ]
    ],
    "conclusions": {
     "failure": 3,
-    "success": 26,
+    "success": 27,
     "cancelled": 1
    },
    "retried": 1,
-   "runs": 30
+   "runs": 31
   },
   "wf.security-verdict.security-verdict@workflow_run": {
    "durations": [
@@ -8453,22 +8618,38 @@
     [
      72840,
      13
+    ],
+    [
+     75454,
+     8
+    ],
+    [
+     74990,
+     10
+    ],
+    [
+     74713,
+     9
+    ],
+    [
+     74663,
+     11
     ]
    ],
    "conclusions": {
-    "success": 211,
-    "skipped": 273
+    "success": 215,
+    "skipped": 277
    },
    "retried": 0,
-   "runs": 484
+   "runs": 492
   },
   "wf.claude.claude@issue_comment": {
    "durations": [],
    "conclusions": {
-    "skipped": 451
+    "skipped": 459
    },
    "retried": 0,
-   "runs": 451
+   "runs": 459
   },
   "wf.test.test-shard@pull_request": {
    "durations": [
@@ -45919,14 +46100,26 @@
     [
      74211,
      4
+    ],
+    [
+     74026,
+     3
+    ],
+    [
+     74271,
+     4
+    ],
+    [
+     74278,
+     5
     ]
    ],
    "conclusions": {
-    "success": 130,
+    "success": 133,
     "failure": 3
    },
    "retried": 0,
-   "runs": 133
+   "runs": 136
   },
   "wf.test.test@merge_group": {
    "durations": [
@@ -46461,22 +46654,34 @@
     [
      74044,
      6
+    ],
+    [
+     74115,
+     18
+    ],
+    [
+     74334,
+     17
+    ],
+    [
+     74341,
+     5
     ]
    ],
    "conclusions": {
-    "success": 128,
-    "failure": 5
+    "success": 130,
+    "failure": 6
    },
    "retried": 0,
-   "runs": 133
+   "runs": 136
   },
   "wf.scripts-test.harness@merge_group": {
    "durations": [],
    "conclusions": {
-    "skipped": 133
+    "skipped": 136
    },
    "retried": 0,
-   "runs": 133
+   "runs": 136
   },
   "wf.browser-test.browser-smoke@merge_group": {
    "durations": [
@@ -47983,14 +48188,62 @@
     [
      73791,
      812
+    ],
+    [
+     73842,
+     783
+    ],
+    [
+     74021,
+     951
+    ],
+    [
+     73864,
+     805
+    ],
+    [
+     73950,
+     875
+    ],
+    [
+     73956,
+     820
+    ],
+    [
+     74264,
+     1137
+    ],
+    [
+     74260,
+     1142
+    ],
+    [
+     74170,
+     1077
+    ],
+    [
+     73937,
+     803
+    ],
+    [
+     74270,
+     1147
+    ],
+    [
+     74128,
+     1033
+    ],
+    [
+     74073,
+     947
     ]
    ],
    "conclusions": {
     "skipped": 39,
-    "success": 376
+    "success": 388
    },
    "retried": 0,
-   "runs": 415
+   "runs": 427
   },
   "wf.test.test-shard@merge_group": {
    "durations": [
@@ -53313,14 +53566,134 @@
     [
      74030,
      1051
+    ],
+    [
+     73778,
+     685
+    ],
+    [
+     73775,
+     666
+    ],
+    [
+     73913,
+     802
+    ],
+    [
+     74096,
+     1030
+    ],
+    [
+     73769,
+     675
+    ],
+    [
+     74026,
+     947
+    ],
+    [
+     74009,
+     934
+    ],
+    [
+     73886,
+     824
+    ],
+    [
+     74049,
+     949
+    ],
+    [
+     74007,
+     952
+    ],
+    [
+     74243,
+     1027
+    ],
+    [
+     74170,
+     992
+    ],
+    [
+     74014,
+     829
+    ],
+    [
+     73834,
+     685
+    ],
+    [
+     74181,
+     1048
+    ],
+    [
+     74202,
+     1029
+    ],
+    [
+     74231,
+     1047
+    ],
+    [
+     73985,
+     799
+    ],
+    [
+     74315,
+     1175
+    ],
+    [
+     74176,
+     1027
+    ],
+    [
+     74334,
+     1076
+    ],
+    [
+     74272,
+     1051
+    ],
+    [
+     74180,
+     989
+    ],
+    [
+     74039,
+     803
+    ],
+    [
+     74268,
+     1041
+    ],
+    [
+     74254,
+     1037
+    ],
+    [
+     74051,
+     802
+    ],
+    [
+     73939,
+     720
+    ],
+    [
+     74003,
+     859
+    ],
+    [
+     74217,
+     1093
     ]
    ],
    "conclusions": {
-    "success": 1326,
-    "failure": 4
+    "success": 1355,
+    "failure": 5
    },
    "retried": 0,
-   "runs": 1330
+   "runs": 1360
   },
   "wf.test.test-binary@merge_group": {
    "durations": [
@@ -53855,13 +54228,25 @@
     [
      73220,
      241
+    ],
+    [
+     73337,
+     240
+    ],
+    [
+     73346,
+     251
+    ],
+    [
+     73420,
+     249
     ]
    ],
    "conclusions": {
-    "success": 133
+    "success": 136
    },
    "retried": 0,
-   "runs": 133
+   "runs": 136
   },
   "wf.operating-skills-version-check.version-outranks-base@merge_group": {
    "durations": [
@@ -54396,13 +54781,25 @@
     [
      72988,
      26
+    ],
+    [
+     73095,
+     58
+    ],
+    [
+     73068,
+     20
+    ],
+    [
+     73121,
+     23
     ]
    ],
    "conclusions": {
-    "success": 133
+    "success": 136
    },
    "retried": 0,
-   "runs": 133
+   "runs": 136
   },
   "wf.security-gate.security-gate@merge_group": {
    "durations": [
@@ -54937,30 +55334,42 @@
     [
      72982,
      20
+    ],
+    [
+     73057,
+     21
+    ],
+    [
+     73059,
+     22
+    ],
+    [
+     73093,
+     23
     ]
    ],
    "conclusions": {
-    "failure": 91,
-    "success": 42
+    "failure": 93,
+    "success": 43
    },
    "retried": 0,
-   "runs": 133
+   "runs": 136
   },
   "wf.changelog-fragment-check.no-fragment-under-skip-label@merge_group": {
    "durations": [],
    "conclusions": {
-    "skipped": 133
+    "skipped": 136
    },
    "retried": 0,
-   "runs": 133
+   "runs": 136
   },
   "wf.security-review-initialize.initialize@merge_group": {
    "durations": [],
    "conclusions": {
-    "skipped": 133
+    "skipped": 136
    },
    "retried": 0,
-   "runs": 133
+   "runs": 136
   },
   "wf.credential-free-build.credential-free-build@merge_group": {
    "durations": [
@@ -55380,10 +55789,10 @@
    "conclusions": {
     "success": 98,
     "failure": 5,
-    "skipped": 30
+    "skipped": 33
    },
    "retried": 0,
-   "runs": 133
+   "runs": 136
   },
   "wf.harness-windows.harness-windows@merge_group": {
    "durations": [
@@ -55935,14 +56344,26 @@
     [
      73619,
      656
+    ],
+    [
+     73699,
+     662
+    ],
+    [
+     73718,
+     664
+    ],
+    [
+     73594,
+     509
     ]
    ],
    "conclusions": {
-    "success": 119,
+    "success": 122,
     "failure": 14
    },
    "retried": 0,
-   "runs": 133
+   "runs": 136
   },
   "wf.test.codex-sandbox@merge_group": {
    "durations": [
@@ -56477,13 +56898,25 @@
     [
      73215,
      252
+    ],
+    [
+     73273,
+     236
+    ],
+    [
+     73257,
+     209
+    ],
+    [
+     73282,
+     212
     ]
    ],
    "conclusions": {
-    "success": 133
+    "success": 136
    },
    "retried": 0,
-   "runs": 133
+   "runs": 136
   },
   "wf.test.community-pg@merge_group": {
    "durations": [
@@ -57018,14 +57451,26 @@
     [
      73839,
      876
+    ],
+    [
+     73951,
+     915
+    ],
+    [
+     73972,
+     916
+    ],
+    [
+     73950,
+     861
     ]
    ],
    "conclusions": {
-    "success": 132,
+    "success": 135,
     "failure": 1
    },
    "retried": 0,
-   "runs": 133
+   "runs": 136
   },
   "wf.test.test-shard-count@merge_group": {
    "durations": [
@@ -57560,13 +58005,25 @@
     [
      72977,
      15
+    ],
+    [
+     73052,
+     15
+    ],
+    [
+     73070,
+     18
+    ],
+    [
+     73107,
+     16
     ]
    ],
    "conclusions": {
-    "success": 133
+    "success": 136
    },
    "retried": 0,
-   "runs": 133
+   "runs": 136
   },
   "wf.browser-test.browser-shard@merge_group": {
    "durations": [
@@ -58030,10 +58487,10 @@
    "conclusions": {
     "success": 111,
     "failure": 3,
-    "skipped": 114
+    "skipped": 117
    },
    "retried": 0,
-   "runs": 228
+   "runs": 231
   },
   "wf.docs-openapi-check.openapi-fresh@merge_group": {
    "durations": [
@@ -58453,10 +58910,10 @@
    "conclusions": {
     "success": 98,
     "failure": 5,
-    "skipped": 30
+    "skipped": 33
    },
    "retried": 0,
-   "runs": 133
+   "runs": 136
   },
   "wf.test.community-packaged@merge_group": {
    "durations": [
@@ -58991,13 +59448,25 @@
     [
      73755,
      792
+    ],
+    [
+     73789,
+     752
+    ],
+    [
+     73836,
+     783
+    ],
+    [
+     73848,
+     776
     ]
    ],
    "conclusions": {
-    "success": 133
+    "success": 136
    },
    "retried": 0,
-   "runs": 133
+   "runs": 136
   },
   "wf.browser-test.first-run@merge_group": {
    "durations": [
@@ -59080,10 +59549,10 @@
    ],
    "conclusions": {
     "success": 19,
-    "skipped": 114
+    "skipped": 117
    },
    "retried": 0,
-   "runs": 133
+   "runs": 136
   },
   "wf.browser-test.copy-spec-drift@merge_group": {
    "durations": [
@@ -60044,10 +60513,10 @@
    "conclusions": {
     "success": 98,
     "failure": 5,
-    "skipped": 30
+    "skipped": 33
    },
    "retried": 0,
-   "runs": 133
+   "runs": 136
   },
   "wf.queue-repeat-guard.door@merge_group": {
    "durations": [
@@ -60582,13 +61051,25 @@
     [
      72979,
      17
+    ],
+    [
+     73058,
+     22
+    ],
+    [
+     73055,
+     18
+    ],
+    [
+     73121,
+     18
     ]
    ],
    "conclusions": {
-    "success": 133
+    "success": 136
    },
    "retried": 0,
-   "runs": 133
+   "runs": 136
   },
   "wf.security-review-initialize.merge-group@merge_group": {
    "durations": [
@@ -61123,13 +61604,25 @@
     [
      72981,
      19
+    ],
+    [
+     73057,
+     20
+    ],
+    [
+     73073,
+     20
+    ],
+    [
+     73096,
+     12
     ]
    ],
    "conclusions": {
-    "success": 133
+    "success": 136
    },
    "retried": 0,
-   "runs": 133
+   "runs": 136
   },
   "wf.site-build.site-build@merge_group": {
    "durations": [
@@ -61681,13 +62174,25 @@
     [
      73020,
      58
+    ],
+    [
+     73097,
+     60
+    ],
+    [
+     73107,
+     56
+    ],
+    [
+     73176,
+     53
     ]
    ],
    "conclusions": {
-    "success": 133
+    "success": 136
    },
    "retried": 0,
-   "runs": 133
+   "runs": 136
   },
   "wf.browser-test.text-only-scope@merge_group": {
    "durations": [
@@ -62222,13 +62727,25 @@
     [
      72977,
      14
+    ],
+    [
+     73052,
+     15
+    ],
+    [
+     73068,
+     16
+    ],
+    [
+     73089,
+     14
     ]
    ],
    "conclusions": {
-    "success": 133
+    "success": 136
    },
    "retried": 0,
-   "runs": 133
+   "runs": 136
   },
   "wf.changelog-fragment-check.fragment-present@merge_group": {
    "durations": [
@@ -62763,13 +63280,25 @@
     [
      72996,
      34
+    ],
+    [
+     73070,
+     33
+    ],
+    [
+     73075,
+     35
+    ],
+    [
+     73131,
+     33
     ]
    ],
    "conclusions": {
-    "success": 133
+    "success": 136
    },
    "retried": 0,
-   "runs": 133
+   "runs": 136
   },
   "wf.lint.lint@merge_group": {
    "durations": [
@@ -63185,10 +63714,10 @@
    "conclusions": {
     "success": 98,
     "failure": 4,
-    "skipped": 30
+    "skipped": 33
    },
    "retried": 0,
-   "runs": 132
+   "runs": 135
   },
   "wf.not-held.not-held@merge_group": {
    "durations": [
@@ -63723,13 +64252,25 @@
     [
      72971,
      5
+    ],
+    [
+     73042,
+     6
+    ],
+    [
+     73050,
+     5
+    ],
+    [
+     73097,
+     7
     ]
    ],
    "conclusions": {
-    "success": 133
+    "success": 136
    },
    "retried": 0,
-   "runs": 133
+   "runs": 136
   },
   "wf.release-window.release-window@merge_group": {
    "durations": [
@@ -64264,13 +64805,25 @@
     [
      72968,
      6
+    ],
+    [
+     73064,
+     6
+    ],
+    [
+     73049,
+     5
+    ],
+    [
+     73082,
+     5
     ]
    ],
    "conclusions": {
-    "success": 133
+    "success": 136
    },
    "retried": 0,
-   "runs": 133
+   "runs": 136
   },
   "wf.pr-gates.pr-gates@merge_group": {
    "durations": [
@@ -64805,13 +65358,25 @@
     [
      72972,
      10
+    ],
+    [
+     73047,
+     11
+    ],
+    [
+     73066,
+     11
+    ],
+    [
+     73077,
+     10
     ]
    ],
    "conclusions": {
-    "success": 133
+    "success": 136
    },
    "retried": 0,
-   "runs": 133
+   "runs": 136
   },
   "wf.credential-free-build.attest@pull_request": {
    "durations": [],
@@ -65291,14 +65856,18 @@
     [
      73379,
      509
+    ],
+    [
+     74632,
+     501
     ]
    ],
    "conclusions": {
-    "success": 34,
+    "success": 35,
     "failure": 7
    },
    "retried": 0,
-   "runs": 41
+   "runs": 42
   },
   "wf.app-frame-browser.gesture-spec@pull_request": {
    "durations": [
@@ -65484,13 +66053,17 @@
     [
      75455,
      16
+    ],
+    [
+     76917,
+     21
     ]
    ],
    "conclusions": {
-    "success": 24
+    "success": 25
    },
    "retried": 0,
-   "runs": 24
+   "runs": 25
   },
   "wf.release-window-refresh.refresh@schedule": {
    "durations": [
@@ -65512,10 +66085,10 @@
   "wf.browser-test.browser-smoke@push": {
    "durations": [],
    "conclusions": {
-    "skipped": 24
+    "skipped": 25
    },
    "retried": 0,
-   "runs": 24
+   "runs": 25
   },
   "wf.browser-test.copy-spec-drift@push": {
    "durations": [],
@@ -66102,13 +66675,37 @@
     [
      75222,
      1397
+    ],
+    [
+     76871,
+     1413
+    ],
+    [
+     76894,
+     1436
+    ],
+    [
+     76804,
+     1346
+    ],
+    [
+     76391,
+     933
+    ],
+    [
+     76879,
+     1420
+    ],
+    [
+     76771,
+     1313
     ]
    ],
    "conclusions": {
-    "success": 144
+    "success": 150
    },
    "retried": 0,
-   "runs": 144
+   "runs": 150
   },
   "wf.browser-test.first-run@push": {
    "durations": [
@@ -66207,13 +66804,17 @@
     [
      74120,
      150
+    ],
+    [
+     75620,
+     162
     ]
    ],
    "conclusions": {
-    "success": 24
+    "success": 25
    },
    "retried": 0,
-   "runs": 24
+   "runs": 25
   },
   "wf.browser-test.text-only-scope@push": {
    "durations": [
@@ -66312,13 +66913,17 @@
     [
      73887,
      15
+    ],
+    [
+     75476,
+     17
     ]
    ],
    "conclusions": {
-    "success": 24
+    "success": 25
    },
    "retried": 0,
-   "runs": 24
+   "runs": 25
   },
   "wf.codex-binary-macos.codex-binary-macos@pull_request": {
    "durations": [
@@ -66809,14 +67414,26 @@
     [
      72970,
      7
+    ],
+    [
+     73044,
+     7
+    ],
+    [
+     73058,
+     8
+    ],
+    [
+     73089,
+     6
     ]
    ],
    "conclusions": {
     "failure": 5,
-    "success": 35
+    "success": 38
    },
    "retried": 0,
-   "runs": 40
+   "runs": 43
   },
   "wf.docs-openapi-check.attest@merge_group": {
    "durations": [
@@ -66979,14 +67596,26 @@
     [
      72970,
      8
+    ],
+    [
+     73044,
+     7
+    ],
+    [
+     73051,
+     7
+    ],
+    [
+     73102,
+     6
     ]
    ],
    "conclusions": {
     "failure": 5,
-    "success": 35
+    "success": 38
    },
    "retried": 0,
-   "runs": 40
+   "runs": 43
   },
   "wf.scripts-test.attest@merge_group": {
    "durations": [
@@ -67149,14 +67778,26 @@
     [
      72969,
      7
+    ],
+    [
+     73042,
+     6
+    ],
+    [
+     73053,
+     7
+    ],
+    [
+     73083,
+     7
     ]
    ],
    "conclusions": {
     "failure": 5,
-    "success": 35
+    "success": 38
    },
    "retried": 0,
-   "runs": 40
+   "runs": 43
   },
   "wf.lint.attest@merge_group": {
    "durations": [
@@ -67319,38 +67960,50 @@
     [
      72970,
      7
+    ],
+    [
+     73041,
+     5
+    ],
+    [
+     73051,
+     8
+    ],
+    [
+     73077,
+     6
     ]
    ],
    "conclusions": {
     "failure": 5,
-    "success": 35
+    "success": 38
    },
    "retried": 0,
-   "runs": 40
+   "runs": 43
   },
   "wf.rolling-bisect.revert@workflow_run": {
    "durations": [],
    "conclusions": {
-    "skipped": 211
+    "skipped": 228
    },
    "retried": 0,
-   "runs": 211
+   "runs": 228
   },
   "wf.rolling-bisect.report@workflow_run": {
    "durations": [],
    "conclusions": {
-    "skipped": 211
+    "skipped": 228
    },
    "retried": 0,
-   "runs": 211
+   "runs": 228
   },
   "wf.rolling-bisect.next@workflow_run": {
    "durations": [],
    "conclusions": {
-    "skipped": 211
+    "skipped": 228
    },
    "retried": 0,
-   "runs": 211
+   "runs": 228
   },
   "wf.ci-steward.collect@schedule": {
    "durations": [
@@ -68279,23 +68932,111 @@
     [
      72874,
      13
+    ],
+    [
+     74376,
+     22
+    ],
+    [
+     74352,
+     10
+    ],
+    [
+     74240,
+     9
+    ],
+    [
+     74166,
+     12
+    ],
+    [
+     75550,
+     10
+    ],
+    [
+     75527,
+     12
+    ],
+    [
+     75501,
+     13
+    ],
+    [
+     75487,
+     11
+    ],
+    [
+     75460,
+     15
+    ],
+    [
+     75395,
+     12
+    ],
+    [
+     75345,
+     12
+    ],
+    [
+     75139,
+     12
+    ],
+    [
+     75042,
+     13
+    ],
+    [
+     75027,
+     13
+    ],
+    [
+     75001,
+     14
+    ],
+    [
+     74986,
+     13
+    ],
+    [
+     74967,
+     13
+    ],
+    [
+     74914,
+     9
+    ],
+    [
+     74808,
+     11
+    ],
+    [
+     74732,
+     9
+    ],
+    [
+     74618,
+     9
+    ],
+    [
+     74434,
+     11
     ]
    ],
    "conclusions": {
-    "success": 221,
-    "skipped": 172,
-    "cancelled": 44
+    "success": 243,
+    "skipped": 182,
+    "cancelled": 49
    },
    "retried": 0,
-   "runs": 437
+   "runs": 474
   },
   "wf.credential-free-build.attest@push": {
    "durations": [],
    "conclusions": {
-    "skipped": 31
+    "skipped": 33
    },
    "retried": 0,
-   "runs": 31
+   "runs": 33
   },
   "wf.credential-free-build.credential-free-build@push": {
    "durations": [
@@ -68422,37 +69163,45 @@
     [
      72978,
      221
+    ],
+    [
+     74928,
+     798
+    ],
+    [
+     74582,
+     228
     ]
    ],
    "conclusions": {
-    "success": 31
+    "success": 33
    },
    "retried": 0,
-   "runs": 31
+   "runs": 33
   },
   "wf.scripts-test.attest@push": {
    "durations": [],
    "conclusions": {
-    "skipped": 31
+    "skipped": 33
    },
    "retried": 0,
-   "runs": 31
+   "runs": 33
   },
   "wf.docs-openapi-check.attest@push": {
    "durations": [],
    "conclusions": {
-    "skipped": 31
+    "skipped": 33
    },
    "retried": 0,
-   "runs": 31
+   "runs": 33
   },
   "wf.lint.attest@push": {
    "durations": [],
    "conclusions": {
-    "skipped": 31
+    "skipped": 33
    },
    "retried": 0,
-   "runs": 31
+   "runs": 33
   },
   "wf.lint.lint@push": {
    "durations": [
@@ -68579,13 +69328,21 @@
     [
      73395,
      638
+    ],
+    [
+     74647,
+     516
+    ],
+    [
+     75005,
+     651
     ]
    ],
    "conclusions": {
-    "success": 31
+    "success": 33
    },
    "retried": 0,
-   "runs": 31
+   "runs": 33
   },
   "wf.docs-openapi-check.openapi-fresh@push": {
    "durations": [
@@ -68712,29 +69469,37 @@
     [
      73050,
      293
+    ],
+    [
+     74438,
+     307
+    ],
+    [
+     74640,
+     286
     ]
    ],
    "conclusions": {
-    "success": 31
+    "success": 33
    },
    "retried": 0,
-   "runs": 31
+   "runs": 33
   },
   "wf.daily-release.advance@workflow_run": {
    "durations": [],
    "conclusions": {
-    "skipped": 27
+    "skipped": 29
    },
    "retried": 0,
-   "runs": 27
+   "runs": 29
   },
   "wf.daily-release.cut@workflow_run": {
    "durations": [],
    "conclusions": {
-    "skipped": 27
+    "skipped": 29
    },
    "retried": 0,
-   "runs": 27
+   "runs": 29
   },
   "wf.daily-release.slot-done@workflow_run": {
    "durations": [
@@ -68745,10 +69510,10 @@
    ],
    "conclusions": {
     "success": 1,
-    "skipped": 26
+    "skipped": 28
    },
    "retried": 0,
-   "runs": 27
+   "runs": 29
   },
   "wf.daily-release.plan@workflow_run": {
    "durations": [
@@ -68759,10 +69524,10 @@
    ],
    "conclusions": {
     "success": 1,
-    "skipped": 26
+    "skipped": 28
    },
    "retried": 0,
-   "runs": 27
+   "runs": 29
   },
   "wf.daily-sweep.sweep@workflow_run": {
    "durations": [
@@ -68773,10 +69538,10 @@
    ],
    "conclusions": {
     "success": 1,
-    "skipped": 26
+    "skipped": 28
    },
    "retried": 0,
-   "runs": 27
+   "runs": 29
   },
   "wf.daily-release.due@workflow_run": {
    "durations": [
@@ -68887,13 +69652,21 @@
     [
      72939,
      5
+    ],
+    [
+     75050,
+     9
+    ],
+    [
+     74626,
+     5
     ]
    ],
    "conclusions": {
-    "success": 27
+    "success": 29
    },
    "retried": 0,
-   "runs": 27
+   "runs": 29
   },
   "wf.daily-sweep.due@workflow_run": {
    "durations": [
@@ -69004,21 +69777,29 @@
     [
      72940,
      6
+    ],
+    [
+     75046,
+     6
+    ],
+    [
+     74703,
+     6
     ]
    ],
    "conclusions": {
-    "success": 27
+    "success": 29
    },
    "retried": 0,
-   "runs": 27
+   "runs": 29
   },
   "wf.release-window-refresh.refresh@workflow_run": {
    "durations": [],
    "conclusions": {
-    "skipped": 88
+    "skipped": 99
    },
    "retried": 0,
-   "runs": 88
+   "runs": 99
   },
   "wf.review-redispatch.redispatch@workflow_run": {
    "durations": [
@@ -69037,14 +69818,22 @@
     [
      72976,
      42
+    ],
+    [
+     75085,
+     45
+    ],
+    [
+     74512,
+     51
     ]
    ],
    "conclusions": {
     "skipped": 85,
-    "success": 4
+    "success": 6
    },
    "retried": 0,
-   "runs": 89
+   "runs": 91
   },
   "wf.neon-preview-sweep.sweep@schedule": {
    "durations": [
@@ -69162,8 +69951,8 @@
   "test_executions": 0,
   "test_flaky": 0,
   "flaky_builds_sampled": 0,
-  "job_minutes": 98559.2,
-  "canary_minutes": 301.3
+  "job_minutes": 99619.3,
+  "canary_minutes": 0
  },
  "flaky_tests": [],
  "flaky_builds": [],
@@ -70392,7 +71181,9 @@
    "pr": 4310,
    "created_at": "2026-11-24T20:17:14Z",
    "outcome": "green",
-   "failed_gates": []
+   "failed_gates": [
+    "wf.security-gate.security-gate"
+   ]
   },
   {
    "sha": "07b08eb12943",
@@ -70406,7 +71197,11 @@
    "pr": 4315,
    "created_at": "2026-11-24T20:17:44Z",
    "outcome": "red",
-   "failed_gates": []
+   "failed_gates": [
+    "wf.security-gate.security-gate",
+    "wf.test.test",
+    "wf.test.test-shard"
+   ]
   },
   {
    "sha": "218dcd23efe3",
@@ -72134,123 +72929,10 @@
  ],
  "releases": [],
  "cache": {
-  "bytes": 10239341498,
-  "count": 16
+  "bytes": 10014805568,
+  "count": 18
  },
- "timeouts": {
-  "wf.after-merge-alert.alert": 5,
-  "wf.app-frame-browser.gesture-spec": 30,
-  "wf.auto-revert.decide": 5,
-  "wf.auto-revert.revert": 10,
-  "wf.browser-native-release-artifact.build-darwin": 56,
-  "wf.browser-native-release-artifact.verify-linux-handoff": 56,
-  "wf.browser-test.text-only-scope": 5,
-  "wf.browser-test.browser-smoke": 35,
-  "wf.browser-test.browser-shard": 37.5,
-  "wf.browser-test.first-run": 25,
-  "wf.browser-test.browser-test": 10,
-  "wf.browser-test.copy-spec-drift": 10,
-  "wf.build-cache.test-builds": 20,
-  "wf.build-cache.browser-builds": 20,
-  "wf.build-cache.prune": 10,
-  "wf.cache-cleanup.cache-cleanup": 10,
-  "wf.changelog-fragment-check.fragment-present": 10,
-  "wf.changelog-fragment-check.no-fragment-under-skip-label": 10,
-  "wf.ci-steward.collect": 36,
-  "wf.claude-code-review.review": 25,
-  "wf.claude.claude": 30,
-  "wf.cli-smoke-test.build-tarball": 15,
-  "wf.cli-smoke-test.smoke-test-bare": 10,
-  "wf.cli-smoke-test.smoke-test-docker": 15,
-  "wf.cli-smoke-test.integration-test": 10,
-  "wf.cli-smoke-test.codex-docker-sandbox": 15,
-  "wf.cli-smoke-test.hub-smoke-test": 10,
-  "wf.codeql.analyze": 90,
-  "wf.codex-binary-macos.scope": 5,
-  "wf.codex-binary-macos.attest": 3,
-  "wf.codex-binary-macos.codex-binary-macos": 30,
-  "wf.codex-binary-macos.codex-sandbox-macos": 3,
-  "wf.community-two-desktop.journey": 60,
-  "wf.coverage-unique.cover": 120,
-  "wf.coverage-unique.combine": 15,
-  "wf.credential-free-build.attest": 3,
-  "wf.credential-free-build.credential-free-build": 110,
-  "wf.daily-release.due": 5,
-  "wf.daily-release.plan": 15,
-  "wf.daily-release.hold": 5,
-  "wf.daily-release.cut": 15,
-  "wf.daily-release.advance": 10,
-  "wf.daily-release.slot-done": 5,
-  "wf.daily-sweep.due": 5,
-  "wf.daily-sweep.sweep": 15,
-  "wf.db-check.db-check": 10,
-  "wf.dependabot-lockfile-repair.repair-lockfile": 5,
-  "wf.desktop-release.tag-is-on-main": 10,
-  "wf.desktop-release.build-macos": 56,
-  "wf.desktop-release.build-windows": 39,
-  "wf.desktop-release.publish": 60,
-  "wf.desktop-renderer.renderer-defines": 20,
-  "wf.desktop-smoke.packaged-runtime": 30,
-  "wf.docs-openapi-check.attest": 3,
-  "wf.docs-openapi-check.openapi-fresh": 10,
-  "wf.evals.structural": 20,
-  "wf.evals.credentialed": 45,
-  "wf.harness-windows.harness-windows": 30,
-  "wf.hold-reason.hold-reason": 5,
-  "wf.lint.attest": 3,
-  "wf.lint.lint": 15,
-  "wf.mac-browser-reading.read": 25,
-  "wf.mutation-pilot.shared": 300,
-  "wf.neon-preview-sweep.sweep": 5,
-  "wf.not-held.not-held": 5,
-  "wf.operating-skills-version-check.version-outranks-base": 10,
-  "wf.pr-gates.pr-gates": 5,
-  "wf.publish-community.tag-is-on-main": 10,
-  "wf.publish-community.build-and-publish": 75,
-  "wf.publish-docker.tag-is-on-main": 10,
-  "wf.publish-docker.build-and-push": 75,
-  "wf.publish-docker.build-and-push-hub": 75,
-  "wf.publish-docker.mirror-docker-hub": 15,
-  "wf.queue-reentry.sweep": 5,
-  "wf.queue-repeat-guard.door": 5,
-  "wf.release-branch-contents.release-branch-contents": 10,
-  "wf.release-publish.prove": 10,
-  "wf.release-publish.prepare": 45,
-  "wf.release-publish.gate": 10,
-  "wf.release-publish.smoke": 25,
-  "wf.release-publish.publish": 20,
-  "wf.release-watch.due": 5,
-  "wf.release-watch.npx": 20,
-  "wf.release-watch.surfaces": 20,
-  "wf.release-watch.report": 5,
-  "wf.release-window-refresh.refresh": 10,
-  "wf.release-window.release-window": 5,
-  "wf.review-redispatch.redispatch": 10,
-  "wf.rolling-bisect.next": 10,
-  "wf.rolling-bisect.report": 5,
-  "wf.rolling-bisect.revert": 10,
-  "wf.scripts-test.attest": 3,
-  "wf.scripts-test.fixtures": 10,
-  "wf.scripts-test.harness": 13,
-  "wf.security-approve-tests.acl": 10,
-  "wf.security-gate.security-gate": 5,
-  "wf.security-review-initialize.initialize": 5,
-  "wf.security-review-initialize.merge-group": 5,
-  "wf.security-verdict.security-verdict": 5,
-  "wf.site-build.site-build": 30,
-  "wf.test.community-pg": 25,
-  "wf.test.community-packaged": 30,
-  "wf.test.test-shard-count": 10,
-  "wf.test.test-shard": 45,
-  "wf.test.test-binary": 20,
-  "wf.test.codex-sandbox": 20,
-  "wf.test.test": 10,
-  "wf.typecheck.typecheck": 20,
-  "wf.update-homebrew.tag-is-on-main": 10,
-  "wf.update-homebrew.update-formula": 92,
-  "wf.windows-custody-witness.x64-producer": 20,
-  "wf.windows-custody-witness.native-arm64": 12
- },
+ "timeouts": {},
  "desktop_release_runs": [],
  "release_contents": []
 }
