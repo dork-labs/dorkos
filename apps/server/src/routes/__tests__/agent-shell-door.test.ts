@@ -15,6 +15,7 @@ import { composeRegistry, defineCapability } from '../../services/core/capabilit
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
 import { capabilityRequestFacts } from '../capability-dispatch.js';
 import { isAgentShellDoor } from '../agent-shell-door.js';
+import { linearQueryCapabilitySpec } from '../../services/connectors/execution/linear-query/linear-query-capability.js';
 
 let home: string;
 beforeAll(() => {
@@ -87,6 +88,25 @@ describe('the generic invoke route', () => {
     });
     const routes = createCapabilitiesInvokeRoutes(registry);
     const response = await routes.request('/testbar.agent_shell/invoke', { method: 'POST' });
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ code: 'unknown_capability' });
+  });
+
+  it('answers the checked Linear query as an id no capability has: only the shell read door runs it', async () => {
+    const registry = composeRegistry(
+      [
+        {
+          name: 'connectors',
+          capabilities: [defineCapability(linearQueryCapabilitySpec({ markRead: () => {} }))],
+        },
+      ],
+      { logger: noopLogger }
+    );
+    const routes = createCapabilitiesInvokeRoutes(registry);
+    const response = await routes.request('/connectors.execute_linear_query/invoke', {
+      method: 'POST',
+      body: JSON.stringify({ connectionId: 'c1', linearQuery: { document: '{ viewer { id } }' } }),
+    });
     expect(response.status).toBe(404);
     expect(await response.json()).toMatchObject({ code: 'unknown_capability' });
   });

@@ -59,4 +59,7 @@ export const CONNECTOR_OWNER_DOOR_READS: Readonly<Record<string, DorkosToolRead>
   'connectors.shell_list_granted_operations': 'self',
   'connectors.shell_execute_read': 'self',
   'connectors.shell_execute_write': 'self',
+  // The checked Linear query the shell read door runs (DOR-5645) marks the turn with the
+  // connection's own source once Linear was called.
+  'connectors.execute_linear_query': 'self',
 };

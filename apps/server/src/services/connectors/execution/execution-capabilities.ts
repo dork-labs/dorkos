@@ -28,6 +28,11 @@ import {
 } from './access-query-service.js';
 import type { ConnectorExecutionAuthorizationService } from './authorization-service.js';
 import type { ConnectorExecutionBroker } from './execution-broker.js';
+import type { LinearQueryAuthorization } from './linear-query/linear-query-authorization.js';
+import {
+  linearQueryCapabilitySpec,
+  type LinearQueryAuditPort,
+} from './linear-query/linear-query-capability.js';
 import type { DestructiveHoldService } from './destructive-hold.js';
 import { allowanceMayRunUnasked, cancelWindowFor } from './destructive-hold-window.js';
 import {
@@ -60,6 +65,15 @@ export interface ConnectorExecutionCapabilityDeps {
   readonly authorization: ConnectorExecutionAuthorizationService;
   /** DorkOS-owned provider dispatch, retry, and usage evidence. */
   readonly broker: ConnectorExecutionBroker;
+  /**
+   * A checked read-only Linear query's authorization (DOR-5645): only the agent-shell read door
+   * reaches it. Absent, the query refuses as unavailable.
+   */
+  readonly linearQuery?: {
+    readonly authorization: LinearQueryAuthorization;
+    /** Writes each query's one audit row (wired at startup to the audit trail). */
+    readonly audit: LinearQueryAuditPort;
+  };
   /** Principal-bound, canonical grant discovery. */
   readonly access: ConnectorAccessQueryService;
   /** Durable, owner-reviewed service requests for the authenticated runtime. */
@@ -478,5 +492,12 @@ export const connectorExecutionDomain: CapabilityDomain = {
     executionCapability('connectors.execute_read', 'read'),
     executionCapability('connectors.execute_write', 'write'),
     executionCapability('connectors.execute_destructive', 'destructive'),
+    // The shell's checked Linear query (DOR-5645): marks with the verified connection's source.
+    defineCapability(
+      linearQueryCapabilitySpec({
+        markRead: (context, connectionId) =>
+          markCallerTurnOutsider(context, { kind: 'connector', connectionId }),
+      })
+    ),
   ],
 };
