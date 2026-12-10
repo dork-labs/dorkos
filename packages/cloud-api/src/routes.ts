@@ -115,6 +115,12 @@ export const V1_ROUTES = {
    * `HubWakeResponseSchema`; capped for each computer (`hub-wake.ts`).
    */
   instancesHubWake: '/v1/instances/hub-wake',
+  /**
+   * `POST` from a linked machine, with its instance key, for the DorkOS Publish
+   * key it publishes with (`PublishCredentialSchema`). Each call gives a fresh
+   * key and ends the machine's one before (`publish-credential.ts`).
+   */
+  instancesPublishCredential: '/v1/instances/publish-credential',
   /** DorkOS Publish: the key the request carried (`PublishKeySchema`). Any working key. */
   publishKey: '/v1/publish/key',
   /** DorkOS Publish, step one: send a file list (`PublishUploadRequestSchema`). */
