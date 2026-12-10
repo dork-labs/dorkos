@@ -310,6 +310,11 @@ export function PermissionPreviewSection({ preview, installBase }: PermissionPre
       {hasAnything && <p className="text-sm">{summarizePermissionPreview(preview)}</p>}
       <PermissionSection title="What this package will do" items={groups.effects} />
       <PackageMiniApps extensions={preview.extensions} />
+      {preview.appsLeftOut?.description && (
+        <p className="text-muted-foreground text-xs" data-testid="preview-apps-left-out">
+          {preview.appsLeftOut.description}
+        </p>
+      )}
       <PermissionSection
         title="Commands this package declares"
         items={groups.commands}

@@ -254,6 +254,20 @@ function MarkedRow({ row, change, previous }: DisclosureRow) {
 }
 
 /**
+ * Where the app comes from when the new version leaves it out of this project
+ * (DOR-3539): a plain line, never a warning.
+ */
+function AppsLeftOutNote(item: StaleInstallation) {
+  const description = item.check.appsLeftOut?.description;
+  if (!description) return null;
+  return (
+    <p className="text-muted-foreground text-xs" data-testid="update-apps-left-out">
+      {description}
+    </p>
+  );
+}
+
+/**
  * What one installation's new version runs. New and changed rows lead;
  * unchanged ones fold behind a count, still part of what is approved. Nothing
  * to list is said in one line, so "runs nothing" is never mistaken for "not
@@ -265,6 +279,7 @@ function Disclosure(item: StaleInstallation) {
     return (
       <div className="space-y-2">
         <PackageMiniApps extensions={item.check.extensions} />
+        <AppsLeftOutNote {...item} />
         <p className="text-muted-foreground text-xs">
           {item.check.disclosed == null
             ? 'Background work details weren’t included.'
@@ -280,6 +295,7 @@ function Disclosure(item: StaleInstallation) {
   return (
     <div className="space-y-1.5">
       <PackageMiniApps extensions={item.check.extensions} />
+      <AppsLeftOutNote {...item} />
       <p className="text-muted-foreground text-xs">
         The new version runs {rows.length === 1 ? 'this' : `these ${rows.length}`} on its own:
       </p>

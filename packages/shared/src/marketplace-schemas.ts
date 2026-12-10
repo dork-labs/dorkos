@@ -785,6 +785,19 @@ export function vouchesForFile(integrity: InstallIntegrity | undefined, file: st
 }
 
 /**
+ * A project install that leaves the package's apps out (DOR-3539), and how its
+ * version compares with the install for all agents, which carries them.
+ */
+export interface AppsLeftOut {
+  /** The version this install puts in the project. */
+  version: string;
+  /** The version installed for all agents, or null when there is none. */
+  sharedVersion: string | null;
+  /** One plain sentence for the person; empty when the two versions match. */
+  description: string;
+}
+
+/**
  * A preview of every effect a package install will have — surfaced to the user
  * before any disk mutation occurs.
  *
@@ -854,6 +867,12 @@ export interface PermissionPreview {
   requires: { type: string; name: string; version?: string; satisfied: boolean }[];
   /** Conflicts with already-installed packages. */
   conflicts: ConflictReport[];
+  /**
+   * Set when this install leaves the package's apps out (DOR-3539): a plugin
+   * that keeps its apps for all agents, installed into one project. Says where
+   * the apps come from instead. Absent otherwise, and on older previews.
+   */
+  appsLeftOut?: AppsLeftOut;
 }
 
 // ---------------------------------------------------------------------------
@@ -1356,6 +1375,11 @@ export interface InstallationUpdateCheck extends UpdateCheckResult {
   installedDisclosed?: DisclosedEffects | null;
   /** Each bundled mini app's declarations, as staged; absent on older servers. */
   extensions?: PermissionPreview['extensions'];
+  /**
+   * The new version leaves its apps out of this project, and how that compares
+   * with the install for all agents (DOR-3539). Absent otherwise.
+   */
+  appsLeftOut?: AppsLeftOut;
   /**
    * The npm libraries the new version downloads, as staged (DOR-2393). Shown,
    * never bound: {@link contentHash} already binds the new `package.json`.

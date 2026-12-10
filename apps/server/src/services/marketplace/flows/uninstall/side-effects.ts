@@ -104,7 +104,8 @@ export class UninstallSideEffects {
       const retained = new Set(req.replacing ? (req.retainedExtensionIds ?? []) : []);
       await this.disableBundledExtensions(
         inputs.extensionIds.filter((id) => !retained.has(id)),
-        located.installRoot
+        located.installRoot,
+        { turnOff: !(req.replacing && req.appsLeftOut) }
       );
     }
     if (type === 'adapter') {
@@ -302,9 +303,16 @@ export class UninstallSideEffects {
    */
   private async disableBundledExtensions(
     ids: readonly string[],
-    installRoot: string
+    installRoot: string,
+    { turnOff }: { turnOff: boolean } = { turnOff: true }
   ): Promise<void> {
     for (const id of ids) {
+      // An update that leaves the apps out of this folder (DOR-3539): they run
+      // from another copy, so only this folder's approvals go.
+      if (!turnOff) {
+        await this.deps.extensionManager.forgetRunApproval(id, installRoot);
+        continue;
+      }
       // The id is live from another copy (another plugin carries it, or it is
       // installed directly), and that copy is what discovery resolved: turning
       // the id off would stop it. This package's copy was never the one

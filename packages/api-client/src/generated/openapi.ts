@@ -34988,6 +34988,11 @@ export interface operations {
                                 description: string;
                                 conflictingPackage?: string;
                             }[];
+                            appsLeftOut?: {
+                                version: string;
+                                sharedVersion: string | null;
+                                description: string;
+                            };
                         };
                         disclosed: {
                             hooks: {
@@ -35248,6 +35253,11 @@ export interface operations {
                                 description: string;
                                 conflictingPackage?: string;
                             }[];
+                            appsLeftOut?: {
+                                version: string;
+                                sharedVersion: string | null;
+                                description: string;
+                            };
                         };
                         manifest: {
                             schemaVersion: number;
@@ -35553,6 +35563,11 @@ export interface operations {
                                 description: string;
                                 conflictingPackage?: string;
                             }[];
+                            appsLeftOut?: {
+                                version: string;
+                                sharedVersion: string | null;
+                                description: string;
+                            };
                         };
                         message: string;
                     };
@@ -36406,6 +36421,12 @@ export interface operations {
                                 range: string;
                                 optional?: boolean;
                             }[];
+                            /** @description Set when the new version leaves its apps out of this project because they are installed for all agents: this project's version, the version installed for all agents (null when none), and one sentence to show. */
+                            appsLeftOut?: {
+                                version: string;
+                                sharedVersion: string | null;
+                                description: string;
+                            };
                         }[];
                     };
                 };

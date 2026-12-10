@@ -49,3 +49,30 @@ export function approvalHeirOf(
       rec.trustedOrigin?.source === recorded.origin?.source
   );
 }
+
+/**
+ * Whether removing the package at `installRoot` must leave `id`'s approval,
+ * permissions, tool settings and server alone, because they are about a copy
+ * outside it: the copy the stored approval names (DOR-2383), or, when no
+ * approval names a copy, the copy that runs (DOR-3539).
+ *
+ * @param recorded - The stored approval for the id, if any.
+ * @param live - The copy of the id that runs now, if any.
+ * @param installRoot - The package being removed.
+ * @returns A sentence for the log when it is kept, else undefined.
+ */
+export function keptForAnotherCopy(
+  recorded: ExtensionApprovedSource | undefined,
+  live: ExtensionRecord | undefined,
+  installRoot: string | undefined
+): string | undefined {
+  if (!installRoot) return undefined;
+  if (recorded) {
+    return isPathWithin(recorded.path, installRoot)
+      ? undefined
+      : `its approval is for the copy at ${recorded.path}`;
+  }
+  return live && !isPathWithin(live.path, installRoot)
+    ? `the copy that runs is at ${live.path}`
+    : undefined;
+}

@@ -83,7 +83,7 @@ import { isExpectedCopy, type ExpectedCopy } from './pin/extension-expected-copy
 import { bundleDigestOf, isPathTrustApproval } from './pin/extension-path-trust.js';
 import { withoutExtension, withoutPersonChoices } from './rooms/extension-room-access.js';
 import { withRunApproval } from './pin/extension-approval-write.js';
-import { approvalHeirOf, isPathWithin } from './pin/approval-heir.js';
+import { approvalHeirOf, isPathWithin, keptForAnotherCopy } from './pin/approval-heir.js';
 
 /**
  * How long discovery waits for a burst of project changes to settle before it
@@ -1186,11 +1186,9 @@ export class ExtensionManager {
       this.emitChanged();
       return;
     }
-    if (installRoot && recorded && !isPathWithin(recorded.path, installRoot)) {
-      logger.info(
-        `[Extensions] Kept the run approval for ${id}: it is for the copy at ${recorded.path}, ` +
-          `not the one being removed from ${installRoot}`
-      );
+    const kept = keptForAnotherCopy(recorded, this.extensions.get(id), installRoot);
+    if (kept) {
+      logger.info(`[Extensions] Left ${id} as it is: ${kept}, not in ${installRoot}`);
       return;
     }
     const permissions = extensions.approvedPermissions ?? {};

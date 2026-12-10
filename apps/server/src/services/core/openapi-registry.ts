@@ -389,6 +389,16 @@ const LocalInstallationUpdateCheckSchema = UpdateCheckResultSchema.extend({
     .describe(
       "The npm libraries the installed copy declares now. Set only when the install's integrity vouches for its package.json; absent means every library is new."
     ),
+  appsLeftOut: z
+    .object({
+      version: z.string(),
+      sharedVersion: z.string().nullable(),
+      description: z.string(),
+    })
+    .optional()
+    .describe(
+      "Set when the new version leaves its apps out of this project because they are installed for all agents: this project's version, the version installed for all agents (null when none), and one sentence to show."
+    ),
 });
 
 /** Simplified documentation mirror of the update flow's `InstallationUpdatesResult`. */
@@ -547,6 +557,13 @@ const LocalPermissionPreviewSchema = z.object({
     })
   ),
   conflicts: z.array(LocalConflictReportSchema),
+  appsLeftOut: z
+    .object({
+      version: z.string(),
+      sharedVersion: z.string().nullable(),
+      description: z.string(),
+    })
+    .optional(),
 });
 
 /**
