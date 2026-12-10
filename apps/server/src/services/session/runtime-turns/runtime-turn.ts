@@ -166,7 +166,7 @@ async function projectRuntimeTurn(
   // The turn's first error, kept as it streams past: it decides the run's
   // ending and its failure line (spec `turns-survive-restarts` §3.4.1). A
   // follower of later turns reads the words from the run's events.
-  const said = { error: undefined as string | undefined };
+  const said = { error: undefined as string | undefined, threw: false };
   const events = recordWhatWasSaid(turnEvents, said);
   // **Everything that can throw belongs INSIDE the try below.** The subscriber
   // already claimed this session's in-flight slot, synchronously, before this
@@ -326,8 +326,9 @@ async function projectRuntimeTurn(
         ending: said.error ? 'failed' : 'completed',
         ...(failure !== undefined ? { failure } : {}),
       });
-      // After the run's own ending, never inside it (DOR-5015).
-      meter?.end(said.error ? 'threw' : 'finished');
+      // After the run's own ending, never inside it (DOR-5015). Only a stream
+      // that threw is `threw`; an error event is read by the fold's own rule.
+      meter?.end(said.threw ? 'threw' : 'finished');
     }
     releaseRun(runId);
     releaseOnce();
@@ -342,7 +343,7 @@ async function projectRuntimeTurn(
  */
 async function* recordWhatWasSaid(
   source: AsyncIterable<StreamEvent>,
-  said: { error: string | undefined }
+  said: { error: string | undefined; threw?: boolean }
 ): AsyncIterable<StreamEvent> {
   try {
     for await (const event of source) {
@@ -357,6 +358,7 @@ async function* recordWhatWasSaid(
     }
   } catch (err) {
     said.error ??= err instanceof Error ? err.message : String(err);
+    said.threw = true;
     throw err;
   }
 }

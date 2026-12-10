@@ -114,15 +114,20 @@ export function createTurnUsageStore(db: Db, runs: RunStore): TurnUsageStore {
       return row ? toRow(row) : undefined;
     },
 
-    prune(before) {
-      let total = 0;
-      // Each batch is its own short write, so a turn's own writes slip in between.
-      for (let went = pruneBatch(before); went > 0; went = pruneBatch(before)) total += went;
-      return total;
-    },
+    prune: (before) => pruneAll(before),
 
-    clear() {
-      return db.delete(turnUsage).run().changes;
-    },
+    // Every row, a batch at a time like a prune: no ISO time sorts after this.
+    clear: () => pruneAll(CLEAR_ALL_BEFORE),
   };
+
+  /** Delete every row kept before `before`, each batch its own short write. */
+  function pruneAll(before: string): number {
+    let total = 0;
+    // A turn's own writes slip in between the batches.
+    for (let went = pruneBatch(before); went > 0; went = pruneBatch(before)) total += went;
+    return total;
+  }
 }
+
+/** A time after every ISO 8601 stamp the ledger keeps. */
+const CLEAR_ALL_BEFORE = '9999-12-31T23:59:59.999Z';

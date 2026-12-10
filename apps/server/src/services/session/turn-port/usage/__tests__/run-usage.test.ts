@@ -88,6 +88,9 @@ async function drain(
 let sent: TelemetryEventInput[];
 let facts: RunFact[];
 
+/** The dispatcher feed as the meter reads it: no Stop recorded on any run. */
+const NO_STOPS = { stopAsked: () => false } as unknown as TurnFactsSink['dispatcher'];
+
 /** A facts sink that keeps every fact, or throws on each when `throws` is set. */
 function sinkOf(throws = false): TurnFactsSink {
   return {
@@ -95,7 +98,7 @@ function sinkOf(throws = false): TurnFactsSink {
       if (throws) throw new Error('ledger down');
       facts.push(fact);
     },
-    dispatcher: {} as TurnFactsSink['dispatcher'],
+    dispatcher: NO_STOPS,
   };
 }
 
@@ -280,7 +283,7 @@ describe('the usage fact: the turn’s real numbers, every runtime', () => {
     const order: string[] = [];
     setTurnFactsSink({
       report: (fact) => void order.push(fact.kind),
-      dispatcher: {} as TurnFactsSink['dispatcher'],
+      dispatcher: NO_STOPS,
     });
     for await (const event of watch(fakeRuntime('codex', [done()])).sendMessage(
       's',
@@ -420,6 +423,25 @@ describe('how a turn ended', () => {
     } as unknown as MessageOpts);
     expect(turns()).toEqual([]);
     expect(usage()).toEqual([]);
+  });
+
+  it('counts a turn a pause cut mid-way as stopped', async () => {
+    const paused = Object.assign(new Error('paused'), { code: AGENT_PAUSED_CODE });
+    await expect(
+      drain(watch(fakeRuntime('codex', [ev('text_delta', { text: 'working' })], { fail: paused })))
+    ).rejects.toBe(paused);
+    expect(turns().map((record) => record.ending)).toEqual(['stopped']);
+    expect(usage()).toHaveLength(1);
+  });
+
+  it('counts a turn as stopped when its run records a Stop from any door', async () => {
+    setTurnFactsSink({
+      report: (fact) => void facts.push(fact),
+      // The Stop button, a chat stop and a pause each write their request on the run.
+      dispatcher: { stopAsked: () => true } as unknown as TurnFactsSink['dispatcher'],
+    });
+    await drain(watch(fakeRuntime('codex', [ev('text_delta', { text: 'a' }), done()])));
+    expect(turns().map((record) => record.ending)).toEqual(['stopped']);
   });
 
   it('tells nothing for a send a paused agent refused', async () => {

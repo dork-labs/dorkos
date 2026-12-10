@@ -66,6 +66,19 @@ describe('the local ledger', () => {
     }
     expect(ledger.store.prune('2025-01-01T00:00:00.000Z')).toBe(total);
   });
+
+  it('clears a backlog larger than one batch', () => {
+    const ledger = makeLedger();
+    const total = TURN_USAGE_PRUNE_BATCH + 3;
+    for (let i = 0; i < total; i++) {
+      const runId = ledger.addRun('computer-a');
+      ledger.store.record(
+        { kind: 'usage', runId, runtime: 'doe', durationMs: 1, toolCalls: 0, toolCallsByKind: {} },
+        'computer-a'
+      );
+    }
+    expect(ledger.store.clear()).toBe(total);
+  });
 });
 
 describe('the facts sink keeps usage for this computer’s own runs', () => {

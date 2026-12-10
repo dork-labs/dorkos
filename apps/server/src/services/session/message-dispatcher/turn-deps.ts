@@ -103,7 +103,7 @@ function sendOptionsOf(
   return opts;
 }
 
-/** A send the paused-agent hold refused: no turn ran. */
+/** A send the paused-agent hold refused, or a turn it cut. */
 function isPausedRefusal(err: unknown): boolean {
   return (err as { code?: unknown } | null)?.code === AGENT_PAUSED_CODE;
 }
@@ -124,7 +124,13 @@ async function* metered(
     end = 'finished';
   } catch (err) {
     end = 'threw';
-    if (isPausedRefusal(err)) meter.noteHeld();
+    if (isPausedRefusal(err)) {
+      // Refused before it began, no turn ran; cut by a pause mid-turn, it was stopped.
+      if (meter.sawEvent) {
+        meter.noteStop();
+        end = 'abandoned';
+      } else meter.noteHeld();
+    }
     throw err;
   } finally {
     meter.end(end);
