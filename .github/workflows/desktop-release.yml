@@ -545,7 +545,7 @@ jobs:
       # from pwsh 7, it inherits pwsh's PSModulePath, loads pwsh's Archive module
       # and fails: "Cannot find an overload for ExtractToDirectory and the
       # argument count: 3" (v0.148.0, run 48570525290, twice). harness-windows
-      # runs the same install under bash and passes.
+      # runs the same install under bash (on windows-latest) and passes.
       - name: Install dependencies
         shell: bash
         run: env -u PSModulePath pnpm install --frozen-lockfile
@@ -623,10 +623,10 @@ jobs:
           fi
           echo "ELECTRON_BUILDER_ICONS_TOOLSET_DIR=${dir}/icons-bundle" >> "$GITHUB_ENV"
 
-      # windows-latest's default `run:` shell is pwsh; the multi-line
+      # The Windows runner's default `run:` shell is pwsh; the multi-line
       # `cd && npx …` scripts below use POSIX syntax, so pin bash explicitly
       # (GitHub Actions runs it via the Git for Windows bash that ships on
-      # windows-latest — no extra setup needed) to keep these steps
+      # the runner — no extra setup needed) to keep these steps
       # byte-for-byte comparable with the macOS job's steps.
       #
       # Unsigned for the alpha (see
