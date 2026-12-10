@@ -249,6 +249,15 @@ describe('ControlCenterSwitches', () => {
     expect(useAppStore.getState().controlCenterFocus).toBeNull();
   });
 
+  it('drops a focus request when the Control Center closes, so nothing takes it later', () => {
+    useAppStore.getState().openControlCenterAt('agent-chats');
+    useAppStore.getState().setControlCenterOpen(false);
+    expect(useAppStore.getState().controlCenterFocus).toBeNull();
+    useAppStore.getState().openControlCenterAt('agent-chats');
+    useAppStore.getState().toggleControlCenter();
+    expect(useAppStore.getState().controlCenterFocus).toBeNull();
+  });
+
   it('agent chats at once keeps its range to the config schema’s', () => {
     const at = (n: number) =>
       UserConfigSchema.safeParse({ version: 1, runtimes: { maxAgentChats: n } }).success;

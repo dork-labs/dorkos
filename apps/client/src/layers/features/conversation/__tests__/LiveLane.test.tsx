@@ -81,6 +81,14 @@ describe('LiveLane', () => {
       <LiveLane state={{ kind: 'turn-system', message: SLOT_WAIT_TEXT }} scope="session" />
     );
     expect(screen.queryByRole('button', { name: 'Change limit' })).toBeNull();
+    // A reason this build does not know offers nothing either.
+    rerender(
+      <LiveLane
+        state={{ kind: 'turn-system', message: SLOT_WAIT_TEXT, reason: 'a_newer_reason' }}
+        scope="session"
+      />
+    );
+    expect(screen.queryByRole('button', { name: 'Change limit' })).toBeNull();
 
     rerender(
       <LiveLane

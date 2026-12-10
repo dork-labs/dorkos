@@ -2,6 +2,7 @@
 covers:
   - 'feat(settings): a control for how many agent chats run at once on this computer (DOR-3441)'
   - "fix(settings): offer the agent-chat limit only on the full computer's wait, and focus it (DOR-3441)"
+  - 'fix(runs): name the agent-chat limit only when it is what holds the run (DOR-3441)'
 ---
 
 ### Added

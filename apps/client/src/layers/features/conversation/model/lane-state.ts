@@ -167,7 +167,7 @@ export interface LaneTurn {
   /** A long operation's progress, or `null`. */
   operationProgress: LaneOperationProgress | null;
   /** An informational runtime event, or `null`; `reason` marks the agent-chat limit's wait. */
-  systemStatus: { message: string; reason?: 'machine_full' } | null;
+  systemStatus: { message: string; reason?: string } | null;
   /** How long the turn has been running, already in words. */
   elapsed: string;
   /** What the session is doing, from the fleet-wide reading, or `null` when nothing is known. */
@@ -304,7 +304,7 @@ export type LaneState =
     }
   | { kind: 'turn-waiting'; waitingType: 'approval' | 'question'; elapsed: string }
   | { kind: 'turn-progress'; message: string; determinate: boolean; percent: number | null }
-  | { kind: 'turn-system'; message: string; reason?: 'machine_full' }
+  | { kind: 'turn-system'; message: string; reason?: string }
   | {
       kind: 'turn-streaming';
       /** What the session is doing, phrased by the honesty ladder. */

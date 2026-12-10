@@ -147,7 +147,7 @@ export function ControlCenterSwitches() {
         </SettingRow>
 
         {/* The hub runs no agent chats of its own, as with warm agents. */}
-        {!isHub && <AgentChatsAtOnceRow />}
+        {!isHub && <AgentChatsAtOnceRow answersFocusRequest />}
       </FieldCardContent>
     </FieldCard>
   );

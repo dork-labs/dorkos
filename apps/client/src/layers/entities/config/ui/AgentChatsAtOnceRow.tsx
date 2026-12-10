@@ -44,13 +44,20 @@ export const AGENT_CHATS_LABEL = 'Agent chats at once';
  * When something asked for this row (`openControlCenterAt('agent-chats')`, the
  * full computer's wait in a chat), it scrolls into view and takes focus once.
  */
-export function AgentChatsAtOnceRow() {
+export function AgentChatsAtOnceRow({
+  answersFocusRequest = false,
+}: {
+  /** Only the Control Center's copy takes a focus request; Settings' never does. */
+  answersFocusRequest?: boolean;
+}) {
   const { data: config } = useConfig();
   const updateConfig = useUpdateConfig();
   const queryClient = useQueryClient();
   const value = config?.capacity?.maxAgentChats;
   const shown = typeof value === 'number';
-  const focusRequested = useAppStore((s) => s.controlCenterFocus === 'agent-chats');
+  const focusRequested = useAppStore(
+    (s) => answersFocusRequest && s.controlCenterOpen && s.controlCenterFocus === 'agent-chats'
+  );
   const clearFocus = useAppStore((s) => s.clearControlCenterFocus);
   const rowRef = useRef<HTMLDivElement>(null);
 

@@ -189,6 +189,11 @@ describe('parseSessionEvent', () => {
     });
   });
 
+  it('keeps a wait status whose reason a newer server added (DOR-3441)', () => {
+    const wait = { type: 'system_status', seq: 2, message: 'Busy.', reason: 'a_newer_reason' };
+    expect(parseSessionEvent(wait)).toEqual({ ok: true, event: wait, unreadable: null });
+  });
+
   it.each(['question_prompt', 'approval_required', 'elicitation_prompt'])(
     'shows an unreadable %s as a tagged inline notice at the same seq',
     (type) => {

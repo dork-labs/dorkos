@@ -322,7 +322,7 @@ export function toRawSessionEvent(event: StreamEvent): RawSessionEvent | null {
         type: 'system_status',
         message: String(data.message ?? ''),
         ...(data.status !== undefined ? { status: String(data.status) } : {}),
-        ...(data.reason === 'machine_full' ? { reason: 'machine_full' as const } : {}),
+        ...(data.reason !== undefined ? { reason: String(data.reason) } : {}),
       } satisfies RawOf<'system_status'> as RawOf<'system_status'>;
 
     // Runtime-agnostic operation progress (DOR-110 — compaction start/done/failed).
