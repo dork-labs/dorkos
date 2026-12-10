@@ -74,18 +74,6 @@ export function raiseNeedsBefore(current: number): string {
 export const REASON_NOT_ONE_LINE =
   'Write reason as one plain line: no line breaks, control characters or hidden characters.';
 
-/**
- * Whether a reason holds a line break, a control character or an invisible
- * formatting character: the same test as `hasHiddenCardCharacters`
- * (`harness/hook-card.ts`), which `update_agent_config` refuses with. Written
- * here rather than imported so this module reaches no other domain.
- *
- * @param reason - The raw reason, before trimming.
- */
-export function reasonHasHiddenCharacters(reason: string): boolean {
-  return /[\p{Cc}\p{Cf}\u2028\u2029]/u.test(reason);
-}
-
 /** What a raise without a reason is refused with. */
 export const RAISE_NEEDS_REASON =
   'Say why in reason, in one line: a person reads it in Activity, and on the card when one is asked.';

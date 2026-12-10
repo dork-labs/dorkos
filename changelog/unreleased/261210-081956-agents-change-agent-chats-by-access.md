@@ -2,6 +2,7 @@
 covers:
   - 'feat(permissions): agents change how many agent chats run at once by their access level (DOR-3441 follow-up)'
   - 'fix(permissions): bind the before value into an agent-chats raise, and check its reason (DOR-3441 follow-up)'
+  - 'fix(permissions): test the moved-setting refusal and share the hidden-character check (DOR-3441 follow-up)'
 ---
 
 ### Changed

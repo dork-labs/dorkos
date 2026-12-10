@@ -128,6 +128,19 @@ describe('agent chats at once at the general settings doors', () => {
     expect(stored()).toBe(64);
   });
 
+  it('refuses the action’s write once the setting moved from the before the card showed', () => {
+    configManager.set('runtimes', { ...configManager.get('runtimes'), maxAgentChats: 2 });
+    const result = write.applyMaxAgentChatsActionWrite(
+      16,
+      { allowedBy: 'ask', approvalId: 'appr-1', marked: false, expectedBefore: 8 },
+      { kind: 'agent', agentName: 'Foreman' }
+    );
+    if (result.ok || result.kind !== 'refused') throw new Error('expected a refusal');
+    expect(result.refusal).toMatchObject({ status: 409, code: 'MAX_AGENT_CHATS' });
+    expect(stored()).toBe(2);
+    expect(changeRows()).toEqual([]);
+  });
+
   it('answers a person held back by the sign-in bar with that bar, not the agent sentence', () => {
     const signIn = {
       status: 401,

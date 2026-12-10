@@ -18,7 +18,7 @@
  * @module services/core/operator/agent-chats/max-agent-chats-capability
  */
 import { z } from 'zod';
-import { quoteSummaryValue } from '@dorkos/shared/approval-text';
+import { hasHiddenCardCharacters, quoteSummaryValue } from '@dorkos/shared/approval-text';
 import {
   CapabilityToolError,
   defineCapability,
@@ -41,7 +41,6 @@ import {
   maxAgentChatsProblem,
   raiseNeedsBefore,
   raisesMaxAgentChats,
-  reasonHasHiddenCharacters,
   type MaxAgentChatsAllowedBy,
   type MaxAgentChatsDecision,
   type MaxAgentChatsTurn,
@@ -77,7 +76,7 @@ function maxAgentChatsPreGate(input: unknown, turn: MaxAgentChatsTurn): string |
   const { value, before, rawReason, reason } = argsOf(input);
   const problem = maxAgentChatsProblem(value);
   if (problem) return problem;
-  if (reasonHasHiddenCharacters(rawReason)) return REASON_NOT_ONE_LINE;
+  if (hasHiddenCardCharacters(rawReason)) return REASON_NOT_ONE_LINE;
   const current = currentMaxAgentChats();
   if (!raisesMaxAgentChats(value, current)) return null;
   if (turnReadOutsideWords(turn)) return MARKED_RAISE_REFUSAL;
@@ -146,7 +145,7 @@ function setMaxAgentChats(args: SetMaxAgentChatsArgs, context: CapabilityHandler
   if (allowedBy === null) {
     refuse(
       'Agent chats at once changed since you asked, so this now raises it. Nothing changed. ' +
-        'Ask again with a reason.'
+        `Ask again with a reason and before: ${currentMaxAgentChats()}, the value in force now.`
     );
   }
   const before = currentMaxAgentChats();
@@ -236,7 +235,7 @@ export const runtimesMaxAgentChatsDomain: CapabilityDomain = {
           .number()
           .int()
           .optional()
-          .describe('The value in force now. Required to raise it.'),
+          .describe('The value in force now. Required to raise it; ignored when lowering.'),
         reason: z
           .string()
           .max(MAX_AGENT_CHATS_REASON_MAX)
