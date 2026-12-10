@@ -14,8 +14,10 @@ import { describe, expect, it } from 'vitest';
 import {
   DOC_REPORT_PATH,
   DOC_SCHEMA,
+  DOC_MARKDOWN_MAX_BYTES,
   DOC_SERVED_BY,
   docPicturePath,
+  docRenderRefusal,
   docPicturePaths,
   renderDocPage,
 } from '../doc-render.js';
@@ -343,6 +345,10 @@ describe('the pictures a doc names (§5.4)', () => {
     'notes.md',
     '%E0%A4%A.png',
     'a%00.png',
+    'C%3a/x.png',
+    'x%3Aimg.png',
+    'a%3Fb.png',
+    'a%23b.png',
   ])('never reads %s', (src) => {
     expect(docPicturePath(src)).toBeUndefined();
   });
@@ -358,5 +364,49 @@ describe('the pictures a doc names (§5.4)', () => {
       '<img src="raw.png">',
     ].join('\n');
     expect(docPicturePaths(markdown)).toEqual(['pics/a.png', 'pics/c.gif']);
+  });
+});
+
+describe('a doc the parser would be held up by (DoS)', () => {
+  const nestedList = (depth: number) =>
+    Array.from({ length: depth }, (_, i) => `${'  '.repeat(i)}- x`).join('\n');
+
+  it.each([
+    ['nested links', '['.repeat(10_000) + 'a' + '](x)'.repeat(10_000)],
+    ['nested quotes', '>'.repeat(100_000) + ' x'],
+    ['nested emphasis', '*a '.repeat(10_000) + 'b' + ' a*'.repeat(10_000)],
+    ['nested lists', nestedList(500)],
+    ['lists nested inline', Array.from({ length: 200 }, (_, i) => '- '.repeat(i) + 'x').join('\n')],
+    ['many marked paragraphs', Array.from({ length: 150 }, () => '*a '.repeat(150)).join('\n\n')],
+  ])('refuses %s before parsing', (_what, markdown) => {
+    expect(docRenderRefusal(markdown)).toBe('doc_too_complex');
+  });
+
+  it('refuses a doc over its size', () => {
+    expect(docRenderRefusal('a'.repeat(DOC_MARKDOWN_MAX_BYTES + 1))).toBe('doc_too_large');
+  });
+
+  it('keeps what people write: deep-ish lists, quotes, and marks inside code fences', () => {
+    const code = [
+      '```py',
+      ...Array.from({ length: 300 }, () => 'snake_case_name = a_b * c_d[e]'),
+      '```',
+    ];
+    const markdown = [
+      nestedList(20),
+      '',
+      '> > > quoted',
+      '',
+      ...code,
+      '',
+      'Some *em* and [a](b).',
+    ].join('\n');
+    expect(docRenderRefusal(markdown)).toBeUndefined();
+    expect(render(markdown)).toContain('snake_case_name');
+  });
+
+  it('a picture whose name needs encoding keeps one file and a valid address', () => {
+    const html = render('![chart](my%20chart.png)', ['my chart.png']);
+    expect(html).toContain('<img src="my%20chart.png" alt="chart">');
   });
 });

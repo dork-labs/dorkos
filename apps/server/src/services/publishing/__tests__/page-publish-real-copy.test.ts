@@ -17,7 +17,7 @@ import { registerPublishCopyCheck } from '../../../startup/publishing/publishing
 import { setProtectedAccountRoots } from '../../core/protected-paths/protected-path-roots.js';
 import { checkPathsForPublish, walkFolderForPublish } from '../../publishing-copy/index.js';
 import { createLocalCopyPort, type PublishCopyPort } from '../copy-port.js';
-import { JUNIPER_ID, asAgentAt, usePageHarness } from './page-fixtures.js';
+import { JUNIPER_ID, asAgentAt, refused, usePageHarness } from './page-fixtures.js';
 
 const SECRET_LINE = 'API_TOKEN=made-up-secret-in-dot-env';
 /** Built in pieces so no scanner reads this file as holding a key. */
@@ -128,5 +128,20 @@ describe('publishing a doc (PP24)', () => {
     for (const unsafe of ['<script', 'onerror', 'javascript:', '# The Q3 plan']) {
       expect(page).not.toContain(unsafe);
     }
+  });
+
+  it('counts the limits on the rendered page, not on the markdown it came from', async () => {
+    // The markdown and its picture fit; the rendered page, with its stylesheet, does not.
+    h.build({
+      agents: { [JUNIPER_ID]: agent },
+      deps: () => ({ copyLimits: () => ({ versionBytes: 1_000, versionFiles: 100 }) }),
+    });
+    const source = { kind: 'doc', path: 'notes/plan.md' };
+    const answer = await h.call('page.preview', { source }, asAgentAt(agent));
+    expect(refused(answer)).toMatchObject({
+      code: 'PAGE_PUBLISH_LIMIT',
+      limit: 'version_bytes',
+      max: 1_000,
+    });
   });
 });

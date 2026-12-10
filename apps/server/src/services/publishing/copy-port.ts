@@ -22,7 +22,7 @@ import type {
   PublishCopyLimits,
   PublishCopyList,
 } from '../publishing-copy/index.js';
-import { docPicturePaths } from './doc-render.js';
+import { docPicturePaths, docRenderRefusal } from './doc-render.js';
 
 export type {
   PublishCopyFailure,
@@ -143,7 +143,11 @@ export function createLocalCopyPort(dorkHome: string, maker: PublishCopyMaker): 
       if (!doc.ok) return doc;
       const markdown = doc.files.find((file) => file.path === name);
       if (markdown === undefined) return doc;
-      const pictures = await presentPictures(root, new TextDecoder().decode(markdown.bytes));
+      const text = new TextDecoder().decode(markdown.bytes);
+      // Refused before it is parsed, so no doc can hold the server's thread.
+      const refusal = docRenderRefusal(text);
+      if (refusal) return { ok: false, code: 'not_publishable', reason: refusal, path: name };
+      const pictures = await presentPictures(root, text);
       if (pictures.length === 0) return doc;
       return maker.checkPaths({ root, paths: [name, ...pictures], dorkHome, limits, kind });
     },

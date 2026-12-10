@@ -67,6 +67,7 @@ beforeAll(async () => {
   await put(agent, 'notes/pics/diagram.svg', '<svg/>');
   await put(agent, 'notes/pics/.hidden.png', 'hidden');
   await put(agent, 'secret.png', 'above the doc');
+  await put(agent, 'notes/deep.md', '>'.repeat(5000) + ' x');
   await put(base, 'agents/maya-notes/index.html', '<h1>another folder</h1>');
   await put(base, 'outside/index.html', '<h1>outside</h1>');
   await put(base, 'outside/plan.md', '# outside');
@@ -113,6 +114,15 @@ describe('a markdown doc (M1)', () => {
       ]);
     }
   );
+
+  it('refuses a doc that would hold the parser up, before reading any picture', async () => {
+    expect(await copy('notes/deep.md', 'doc')).toEqual({
+      ok: false,
+      code: 'not_publishable',
+      reason: 'doc_too_complex',
+      path: 'deep.md',
+    });
+  });
 
   it('is not a folder, and a folder is not a doc', async () => {
     const missing = await copy('notes/nope.md', 'doc');

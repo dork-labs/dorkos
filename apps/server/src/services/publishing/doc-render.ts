@@ -51,6 +51,62 @@ const PICTURE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif'] a
 /** A scheme no address can carry: `hast-util-sanitize` reads an empty list as "any". */
 const NO_SCHEME = 'no scheme';
 
+/** The most markdown a doc renders from, in bytes. */
+export const DOC_MARKDOWN_MAX_BYTES = 256 * 1024;
+
+/** The most a line may open with: indentation, `>` and list markers. */
+const DOC_MAX_LINE_PREFIX = 128;
+
+/** The most link and emphasis marks (`[`, `]`, `*`, `_`) one paragraph may hold. */
+const DOC_MAX_BLOCK_MARKS = 500;
+
+/** The most link and emphasis marks a whole doc may hold. */
+const DOC_MAX_MARKS = 20_000;
+
+/** What a line opens with that nests: spaces, tabs, `>`, and list markers. */
+const LINE_PREFIX = /^(?:[ \t]|>|[*+-][ \t]|\d{1,9}[.)][ \t])*/;
+
+/** A code fence's opening or closing line. */
+const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+
+/** Why a doc is refused before it is parsed. */
+export type DocRenderRefusal = 'doc_too_large' | 'doc_too_complex';
+
+/**
+ * Why a doc is refused before it is parsed, or `undefined` when it may be.
+ * The markdown parser does work that grows with the square of how deep a
+ * paragraph nests (lists, quotes, links, emphasis), on the server's one
+ * thread, so a small file could hold it for minutes. These bounds keep every
+ * doc a person writes and refuse the shapes that only an attack takes.
+ *
+ * @param markdown - The doc's source.
+ */
+export function docRenderRefusal(markdown: string): DocRenderRefusal | undefined {
+  if (Buffer.byteLength(markdown, 'utf8') > DOC_MARKDOWN_MAX_BYTES) return 'doc_too_large';
+  let fence: string | undefined;
+  let blockMarks = 0;
+  let marks = 0;
+  for (const line of markdown.split('\n')) {
+    const fenceMark = FENCE.exec(line)?.[1];
+    if (fence !== undefined) {
+      // Inside a code fence nothing nests; only the closing fence ends it.
+      if (fenceMark?.[0] === fence[0] && fenceMark.length >= fence.length) fence = undefined;
+      continue;
+    }
+    if (fenceMark !== undefined) {
+      fence = fenceMark;
+      continue;
+    }
+    if ((LINE_PREFIX.exec(line)?.[0].length ?? 0) > DOC_MAX_LINE_PREFIX) return 'doc_too_complex';
+    if (line.trim() === '') blockMarks = 0;
+    const lineMarks = line.length - line.replace(/[[\]*_]/g, '').length;
+    blockMarks += lineMarks;
+    marks += lineMarks;
+    if (blockMarks > DOC_MAX_BLOCK_MARKS || marks > DOC_MAX_MARKS) return 'doc_too_complex';
+  }
+  return undefined;
+}
+
 /** Only ids the renderer itself writes. */
 const OWN_ID = new RegExp(`^${ID_PREFIX}[\\w-]+$`);
 
@@ -150,6 +206,8 @@ export function docPicturePath(src: string): string | undefined {
   }
   // The copy maker refuses a whole list holding `..` anywhere, so such a name is never listed.
   if (decoded.includes('\0') || decoded.includes('\\') || decoded.includes('..')) return undefined;
+  // Decoded, a name may still spell a scheme, a query or a fragment: never a file to read.
+  if (/[:?#]/.test(decoded)) return undefined;
   const rel = path.posix.normalize(decoded);
   if (rel.startsWith('/') || rel === '..' || rel.startsWith('../') || rel === '.') return undefined;
   if (rel.split('/').some((part) => part === '' || part === '.' || part === '..')) return undefined;
@@ -204,6 +262,11 @@ export function docPicturePaths(markdown: string): string[] {
   return [...found].sort();
 }
 
+/** A page-relative path as an address: each segment percent-encoded. */
+function addressOf(rel: string): string {
+  return rel.split('/').map(encodeURIComponent).join('/');
+}
+
 /** Text of an element's children, for a picture turned into a link. */
 function altOf(node: Element): string {
   const alt = node.properties?.alt;
@@ -221,7 +284,8 @@ function keepOnlyCopiedPictures(node: Root | Element, copied: ReadonlySet<string
       const src = child.properties?.src;
       const rel = typeof src === 'string' ? docPicturePath(src) : undefined;
       if (rel !== undefined && copied.has(rel)) {
-        return { ...child, properties: { ...child.properties, src: rel } };
+        // Written encoded, so a second pass decodes it back to the same file.
+        return { ...child, properties: { ...child.properties, src: addressOf(rel) } };
       }
       return {
         type: 'element',
