@@ -16698,6 +16698,7 @@ export interface components {
             type: "system_status";
             message: string;
             status?: string;
+            reason?: string;
         } | {
             seq: number;
             /** @enum {string} */
@@ -32669,6 +32670,7 @@ export interface operations {
                         type: "system_status";
                         message: string;
                         status?: string;
+                        reason?: string;
                     } | {
                         seq: number;
                         /** @enum {string} */
@@ -76467,6 +76469,7 @@ export interface operations {
                         type: "system_status";
                         message: string;
                         status?: string;
+                        reason?: string;
                     } | {
                         seq: number;
                         /** @enum {string} */

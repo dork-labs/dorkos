@@ -10236,6 +10236,9 @@
               },
               "status": {
                 "type": "string"
+              },
+              "reason": {
+                "type": "string"
               }
             },
             "required": [
@@ -46792,6 +46795,9 @@
                           "type": "string"
                         },
                         "status": {
+                          "type": "string"
+                        },
+                        "reason": {
                           "type": "string"
                         }
                       },
@@ -139944,6 +139950,9 @@
                           "type": "string"
                         },
                         "status": {
+                          "type": "string"
+                        },
+                        "reason": {
                           "type": "string"
                         }
                       },
