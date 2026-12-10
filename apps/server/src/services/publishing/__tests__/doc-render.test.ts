@@ -1,0 +1,362 @@
+/**
+ * A doc rendered once at publish (spec `publish-and-share` §5.4, PP24, PP39):
+ * every hostile thing a markdown file can hold renders inert. Each payload is
+ * checked two ways: the payload's own marker is gone or harmless, and the
+ * whole page holds only the tags, attributes and URL schemes the allow-list
+ * names. The schema is also run straight on a hostile tree, so it holds even
+ * if the markdown step ever let something through.
+ */
+import type { Element, Root } from 'hast';
+import { sanitize } from 'hast-util-sanitize';
+import { toHtml } from 'hast-util-to-html';
+import { describe, expect, it } from 'vitest';
+
+import {
+  DOC_REPORT_PATH,
+  DOC_SCHEMA,
+  DOC_SERVED_BY,
+  docPicturePath,
+  docPicturePaths,
+  renderDocPage,
+} from '../doc-render.js';
+
+/** Tags the wrapper writes, and those the content may hold. */
+const WRAPPER_TAGS = ['html', 'head', 'meta', 'title', 'style', 'body', 'main', 'footer'];
+const ALLOWED_TAGS = new Set([...(DOC_SCHEMA.tagNames ?? []), ...WRAPPER_TAGS]);
+
+/** Attributes anything on the page may carry. */
+const ALLOWED_ATTRIBUTES = new Set([
+  'align',
+  'alt',
+  'charset',
+  'checked',
+  'class',
+  'content',
+  'disabled',
+  'href',
+  'id',
+  'lang',
+  'name',
+  'rel',
+  'src',
+  'start',
+  'title',
+  'type',
+]);
+
+/** Render a doc's body with no pictures copied, unless named. */
+function render(markdown: string, pictures: string[] = []): string {
+  return renderDocPage({ markdown, fallbackTitle: 'Plan', pictures: new Set(pictures) });
+}
+
+/** The page with its fixed stylesheet cut out, so only what the doc made is read. */
+function bodyOf(html: string): string {
+  return html.replace(/<style>[\s\S]*?<\/style>/, '<style></style>');
+}
+
+/**
+ * The page holds only allowed tags and attributes (so no event handler and no
+ * `style`), and every address is `http:`, `https:`, `mailto:` or inside the
+ * page. Text inside an attribute's quotes is escaped, so it is read as a value.
+ */
+function expectInert(html: string): void {
+  const body = bodyOf(html);
+  for (const [, tag] of body.matchAll(/<\/?([a-zA-Z][\w:-]*)/g)) {
+    expect(ALLOWED_TAGS, `tag <${tag}>`).toContain(tag!.toLowerCase());
+  }
+  for (const [, tagBody] of body.matchAll(/<[a-zA-Z][\w:-]*((?:\s[^>]*)?)>/g)) {
+    for (const [, attribute] of tagBody!.matchAll(
+      /\s([^\s=>"']+)(?:=(?:"[^"]*"|'[^']*'|[^\s>]*))?/g
+    )) {
+      expect(ALLOWED_ATTRIBUTES, `attribute ${attribute}`).toContain(attribute!.toLowerCase());
+    }
+  }
+  for (const [, , value] of body.matchAll(/\s(href|src)="([^"]*)"/g)) {
+    const scheme = /^([a-z][a-z\d+.-]*):/i.exec(value!)?.[1]?.toLowerCase();
+    expect([undefined, 'http', 'https', 'mailto'], `address ${value}`).toContain(scheme);
+  }
+}
+
+describe('hostile markdown renders inert (PP24)', () => {
+  it.each([
+    ['a raw script tag', '<script>alert("pwn-script")</script>', 'pwn-script'],
+    ['a script tag inline', 'Hi <script>alert(1)</script> there', '<script'],
+    ['a picture with an error handler', '<img src=x onerror="alert(1)">', 'onerror'],
+    ['an inline event handler', '<p onclick="alert(1)">click</p>', 'onclick'],
+    ['a style attribute', '<p style="position:fixed;inset:0">cover</p>', 'position:fixed'],
+    ['a style element', '<style>body{display:none}</style>', 'display:none'],
+    ['an iframe', '<iframe src="https://evil.example"></iframe>', '<iframe'],
+    ['an object', '<object data="x.swf"></object>', '<object'],
+    ['an embed', '<embed src="x.swf">', '<embed'],
+    ['a form', '<form action="https://evil.example"><input name=p></form>', '<form'],
+    ['an SVG with a load handler', '<svg onload="alert(1)"><circle r=1 /></svg>', '<svg'],
+    ['SVG inside a picture', '<img src="data:image/svg+xml,<svg onload=alert(1)>">', 'data:'],
+    [
+      'a meta refresh',
+      '<meta http-equiv="refresh" content="0;url=https://evil.example">',
+      'refresh',
+    ],
+    ['a base element', '<base href="https://evil.example/">', '<base'],
+    ['a link element', '<link rel="stylesheet" href="https://evil.example/x.css">', 'evil'],
+    ['a javascript link', '[click](javascript:alert(1))', 'javascript:'],
+    ['a javascript link, mixed case', '[click](JaVaScRiPt:alert(1))', 'javascript:'],
+    ['a javascript link, entity-encoded', '[click](&#106;avascript:alert(1))', 'javascript:'],
+    ['a javascript link, tab inside', '[click](java\tscript:alert(1))', 'href="java'],
+    [
+      'a javascript link, percent-encoded colon',
+      '[click](javascript%3Aalert(1))',
+      'href="javascript:',
+    ],
+    ['a vbscript link', '[click](vbscript:msgbox(1))', 'vbscript:'],
+    ['a data link', '[click](data:text/html;base64,PHNjcmlwdD4=)', 'data:'],
+    ['a javascript autolink', '<javascript:alert(1)>', 'href="javascript'],
+    ['a javascript link definition', '[click][x]\n\n[x]: javascript:alert(1)', 'javascript:'],
+    ['a javascript picture', '![x](javascript:alert(1))', 'javascript:'],
+    ['a data picture', '![x](data:image/png;base64,iVBORw0KGgo=)', 'data:'],
+    ['a vbscript picture', '![x](vbscript:alert(1))', 'vbscript:'],
+    [
+      'a link title that breaks out',
+      '[a](https://ok.example "x\\" onmouseover=\\"alert(1)")',
+      'onmouseover="',
+    ],
+    ['a protocol-relative picture', '![x](//evil.example/a.png)', 'src="//'],
+    ['HTML entities for a tag', '&lt;script&gt;alert(1)&lt;/script&gt;', '<script'],
+    ['a comment', '<!-- <script>alert(1)</script> -->', '<!--'],
+    ['nested: a script split by a tag', '<scr<script>ipt>alert(1)</scr</script>ipt>', '<script'],
+    ['nested: a script in a code span', '`<script>alert(1)</script>`', '<script'],
+    [
+      'nested: HTML inside a table cell',
+      '| a |\n|---|\n| <img src=x onerror=alert(1)> |',
+      'onerror',
+    ],
+    ['nested: HTML inside a list', '- <a href="javascript:alert(1)">x</a>', 'javascript:'],
+    [
+      'nested: HTML inside a quote',
+      '> <iframe srcdoc="<script>alert(1)</script>"></iframe>',
+      'srcdoc',
+    ],
+    ['nested: a link inside a picture alt', '![[x](javascript:alert(1))](a.png)', 'javascript:'],
+    ['a template', '<template><script>alert(1)</script></template>', '<template'],
+    [
+      'a noscript breakout',
+      '<noscript><p title="</noscript><img src=x onerror=alert(1)>">',
+      'onerror',
+    ],
+    [
+      'a math element',
+      '<math><mtext><table><mglyph><style><img src=x onerror=alert(1)>',
+      'onerror',
+    ],
+  ])('%s', (_what, markdown, marker) => {
+    const html = render(markdown);
+    expectInert(html);
+    expect(bodyOf(html).toLowerCase()).not.toContain(marker.toLowerCase());
+  });
+
+  it('keeps a copied picture`s alt text inside its quotes', () => {
+    const html = render('![x" onerror="alert(1)](a.png)', ['a.png']);
+    expectInert(html);
+    expect(html).toContain('<img src="a.png" alt="x&#x22; onerror=&#x22;alert(1)">');
+  });
+
+  it('keeps the text of dropped HTML out of any tag, as plain text at most', () => {
+    const html = render('# Title\n\n<b>bold?</b> and <script>x</script> text');
+    expectInert(html);
+    expect(html).not.toContain('<b>');
+  });
+
+  it('writes a title from the doc as text, never markup', () => {
+    const html = render('# &lt;/title&gt;&lt;script&gt;alert(1)');
+    expectInert(html);
+    expect(html).toContain('<title>&#x3C;/title>&#x3C;script>alert(1)</title>');
+    expect(html).not.toContain('<script');
+  });
+});
+
+describe('the allow-list on its own, on a tree the markdown step could never make', () => {
+  const hostile = (tagName: string, properties: Element['properties'], text = 'x'): Root => ({
+    type: 'root',
+    children: [{ type: 'element', tagName, properties, children: [{ type: 'text', value: text }] }],
+  });
+
+  it.each<[string, Element['properties']]>([
+    ['script', {}],
+    ['iframe', { src: 'https://evil.example' }],
+    ['object', { data: 'x' }],
+    ['embed', { src: 'x' }],
+    ['form', { action: 'https://evil.example' }],
+    ['svg', { onLoad: 'alert(1)' }],
+    ['style', {}],
+    ['link', { href: 'https://evil.example' }],
+    ['meta', { httpEquiv: ['refresh'] }],
+    ['base', { href: 'https://evil.example' }],
+  ])('drops <%s>', (tagName, properties) => {
+    const html = toHtml(sanitize(hostile(tagName, { ...properties }), DOC_SCHEMA));
+    expect(html).not.toContain(`<${tagName}`);
+  });
+
+  it.each<[string, Element['properties'], string]>([
+    ['an event handler', { onClick: 'alert(1)' }, 'onclick'],
+    ['a style', { style: 'color:red' }, 'style'],
+    ['a class it did not write', { className: ['dorkos-footer'] }, 'class'],
+    ['an id it did not write', { id: 'footer' }, 'id'],
+    ['a javascript address', { href: 'javascript:alert(1)' }, 'href'],
+    ['a vbscript address', { href: 'vbscript:alert(1)' }, 'href'],
+    ['a data address', { href: 'data:text/html,x' }, 'href'],
+    ['a target', { target: '_top' }, 'target'],
+  ])('strips %s from a link', (_what, properties, attribute) => {
+    const html = toHtml(sanitize(hostile('a', { ...properties }), DOC_SCHEMA));
+    expect(html).toBe('<a>x</a>');
+    expect(html).not.toContain(attribute);
+  });
+
+  it.each(['https://evil.example/a.png', 'data:image/png;base64,AAAA', 'javascript:alert(1)'])(
+    'keeps no outside address on a picture: %s',
+    (src) => {
+      const html = toHtml(sanitize(hostile('img', { src }), DOC_SCHEMA));
+      expect(html).not.toContain('src');
+    }
+  );
+
+  it('keeps a task box shown and never usable', () => {
+    const html = toHtml(
+      sanitize(hostile('input', { type: 'text', name: 'p', disabled: false }), DOC_SCHEMA)
+    );
+    expect(html).toContain('type="checkbox"');
+    expect(html).toContain('disabled');
+    expect(html).not.toContain('name=');
+  });
+});
+
+describe('what a doc keeps (PP39, §5.4)', () => {
+  it('renders the ordinary things a doc holds', () => {
+    const html = render(
+      [
+        '# The Q3 plan',
+        '',
+        'Some **bold**, _em_, ~~gone~~ and `code`.',
+        '',
+        '- [x] done',
+        '- [ ] to do',
+        '',
+        '| a | b |',
+        '|:--|--:|',
+        '| 1 | 2 |',
+        '',
+        '```ts',
+        'const a = 1;',
+        '```',
+        '',
+        'A note[^1].',
+        '',
+        '[^1]: The note.',
+      ].join('\n')
+    );
+    expectInert(html);
+    for (const part of [
+      '<h1>The Q3 plan</h1>',
+      '<strong>bold</strong>',
+      '<em>em</em>',
+      '<del>gone</del>',
+      '<code>code</code>',
+      '<input type="checkbox" checked disabled>',
+      '<th align="left">a</th>',
+      '<code class="language-ts">',
+      'id="user-content-fn-1"',
+      'href="#user-content-fn-1"',
+    ]) {
+      expect(html).toContain(part);
+    }
+  });
+
+  it('opens a link to another site with no handle back to the page', () => {
+    const html = render(
+      '[the site](https://example.com/x) and <https://example.org> and www.example.net'
+    );
+    expect(html).toContain(
+      '<a href="https://example.com/x" rel="noopener noreferrer">the site</a>'
+    );
+    expect(html).toContain('href="https://example.org" rel="noopener noreferrer"');
+    expect(html).toContain('href="http://www.example.net" rel="noopener noreferrer"');
+    expect(html).not.toContain('target=');
+  });
+
+  it('keeps a mailto link', () => {
+    expect(render('[mail](mailto:maya@example.com)')).toContain('href="mailto:maya@example.com"');
+  });
+
+  it('shows a copied picture, and any other as its link, never loaded', () => {
+    const html = render(
+      '![chart](pics/chart.png) ![remote](https://cdn.example/a.png) ![missing](pics/gone.png)',
+      ['pics/chart.png']
+    );
+    expect(html).toContain('<img src="pics/chart.png" alt="chart">');
+    expect(html).toContain(
+      '<a href="https://cdn.example/a.png" rel="noopener noreferrer">remote</a>'
+    );
+    expect(html).toContain('<a href="pics/gone.png" rel="noopener noreferrer">missing</a>');
+    expect(html.match(/<img /g)).toHaveLength(1);
+  });
+
+  it('writes the fixed line, the report link and noindex, and no script at all', () => {
+    const html = render('# Hello');
+    expect(html.startsWith('<!doctype html>')).toBe(true);
+    expect(html).toContain(`<footer>${DOC_SERVED_BY} <a href="${DOC_REPORT_PATH}"`);
+    expect(html).toContain('<meta name="robots" content="noindex">');
+    expect(html).toContain('<title>Hello</title>');
+    expect(html).not.toMatch(/<script/i);
+  });
+
+  it('takes its title from the file name when the doc has no top heading', () => {
+    expect(render('Just text.')).toContain('<title>Plan</title>');
+  });
+
+  it('renders the same files to the same bytes', () => {
+    const markdown = '# Same\n\n![p](p.png)';
+    expect(render(markdown, ['p.png'])).toBe(render(markdown, ['p.png']));
+  });
+});
+
+describe('the pictures a doc names (§5.4)', () => {
+  it.each([
+    ['pics/a.png', 'pics/a.png'],
+    ['./pics/a.png', 'pics/a.png'],
+    ['pics/my%20chart.jpg', 'pics/my chart.jpg'],
+    ['A.WEBP', 'A.WEBP'],
+  ])('reads %s as %s', (src, rel) => {
+    expect(docPicturePath(src)).toBe(rel);
+  });
+
+  it.each([
+    'https://cdn.example/a.png',
+    '//cdn.example/a.png',
+    '/abs/a.png',
+    '../a.png',
+    'pics/../../a.png',
+    '%2e%2e/a.png',
+    'a.png?x=1',
+    'a.png#x',
+    'pics\\a.png',
+    'data:image/png;base64,AAAA',
+    'javascript:alert(1)//a.png',
+    'diagram.svg',
+    'notes.md',
+    '%E0%A4%A.png',
+    'a%00.png',
+  ])('never reads %s', (src) => {
+    expect(docPicturePath(src)).toBeUndefined();
+  });
+
+  it('lists each picture inside the folder once, by reference too', () => {
+    const markdown = [
+      '![a](pics/a.png) ![again](./pics/a.png) ![out](https://x.example/b.png)',
+      '![ref][r] [link only][l]',
+      '',
+      '[r]: pics/c.gif',
+      '[l]: pics/linked.png',
+      '',
+      '<img src="raw.png">',
+    ].join('\n');
+    expect(docPicturePaths(markdown)).toEqual(['pics/a.png', 'pics/c.gif']);
+  });
+});

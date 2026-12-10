@@ -3,7 +3,10 @@
  * real copy port, the copy maker's real walk and its protected-files check
  * wired as startup wires it, against DorkOS Publish's own test service. A
  * secret in Juniper's folder never reaches the service, and the publisher is
- * told each file left out. Made-up names and a made-up secret.
+ * told each file left out. PP24, the same way: a doc holding a script, a
+ * handler, a relative picture and an outside one is sent as one rendered
+ * `index.html` and its picture, never its markdown. Made-up names and a
+ * made-up secret.
  */
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
@@ -52,6 +55,20 @@ beforeAll(async () => {
   await put(agent, 'site/.env', `${SECRET_LINE}\n`);
   await put(agent, 'site/deploy.pem', PEM(PEM_MARKER));
   await put(base, 'keys/deploy-key.txt', PEM(LINKED_MARKER));
+  await put(
+    agent,
+    'notes/plan.md',
+    [
+      '# The Q3 plan',
+      '',
+      'Hello <script>alert("doc-script")</script> <img src=x onerror="alert(1)">',
+      '',
+      '![chart](pics/chart.png) ![remote](https://cdn.example/remote.png)',
+      '',
+      '[run](javascript:alert(1)) [site](https://example.com)',
+    ].join('\n')
+  );
+  await put(agent, 'notes/pics/chart.png', 'made-up-png-bytes');
   if (process.platform === 'win32') return;
   await fs.symlink(path.join(base, 'keys', 'deploy-key.txt'), path.join(agent, 'site', 'key.txt'));
 });
@@ -86,3 +103,30 @@ describe.skipIf(process.platform === 'win32')(
     });
   }
 );
+
+describe('publishing a doc (PP24)', () => {
+  it('sends one rendered page and its picture: no script, no handler, no markdown', async () => {
+    h.build({ agents: { [JUNIPER_ID]: agent } });
+    const published = await h.publish(asAgentAt(agent), { kind: 'doc', path: 'notes/plan.md' });
+    expect(published.files).toEqual([
+      expect.objectContaining({ path: 'index.html', contentType: 'text/html; charset=utf-8' }),
+      expect.objectContaining({ path: 'pics/chart.png' }),
+    ]);
+    const blobs = [...h.service.heldBlobs('acct_maya').values()].map((bytes) =>
+      Buffer.from(bytes).toString('utf8')
+    );
+    expect(blobs).toHaveLength(2);
+    const page = blobs.find((text) => text.startsWith('<!doctype html>'));
+    expect(page).toBeDefined();
+    expect(page).toContain('<h1>The Q3 plan</h1>');
+    expect(page).toContain('<img src="pics/chart.png" alt="chart">');
+    expect(page).toContain('<a href="https://cdn.example/remote.png" rel="noopener noreferrer">');
+    expect(page).toContain('<a href="https://example.com" rel="noopener noreferrer">site</a>');
+    expect(page).toContain('Published with DorkOS. Not DorkOS itself.');
+    // The tags are dropped; the words between them stay as plain text.
+    expect(page).toContain('<p>Hello alert("doc-script") </p>');
+    for (const unsafe of ['<script', 'onerror', 'javascript:', '# The Q3 plan']) {
+      expect(page).not.toContain(unsafe);
+    }
+  });
+});
