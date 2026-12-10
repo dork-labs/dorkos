@@ -450,6 +450,12 @@ export const TELEMETRY_FIELD_EXEMPTIONS: Readonly<
         'A function name in DorkOS or a library, capped at 1,024 characters. Never source code.',
     },
   },
+  agent_turn_completed: {
+    'properties.toolCalls': { key: 'A count bucket, such as 2-5. Never a tool name or its input.' },
+    'properties.toolKinds': {
+      key: 'Kinds from a fixed list, such as read or shell. Never a tool name or its input.',
+    },
+  },
   $ai_generation: {
     'properties.$ai_input_tokens': { key: 'A token count, a number. Never the input itself.' },
     'properties.$ai_output_tokens': { key: 'A token count, a number. Never the output itself.' },

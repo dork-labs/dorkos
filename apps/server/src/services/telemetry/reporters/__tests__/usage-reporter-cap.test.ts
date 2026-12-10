@@ -15,6 +15,7 @@ import { FUNNEL_STATE_FILENAME } from '../funnel-state.js';
 import type { TelemetryEventInput } from '@dorkos/shared/telemetry-events';
 
 import {
+  AGENT_TURN_DAILY_CAP,
   SERVER_RESTARTED_DAILY_CAP,
   TELEMETRY_CHOICE_DAILY_CAP,
   USAGE_DAILY_CAP,
@@ -231,5 +232,35 @@ describe('telemetry_choice_made allowance', () => {
     now = new Date('2026-12-10T00:00:01Z');
     reportChoices(1);
     expect(await sentNames()).toEqual(['telemetry_choice_made']);
+  });
+});
+
+/** Report `n` agent turns. */
+function reportTurns(n: number): void {
+  for (let i = 0; i < n; i++) {
+    reportUsageEvent({
+      event: 'agent_turn_completed',
+      properties: {
+        runtime: 'codex',
+        ending: 'completed',
+        duration: '1-5s',
+        cacheUsed: false,
+        toolCalls: '0',
+        toolKinds: [],
+      },
+    });
+  }
+}
+
+describe('agent_turn_completed allowance', () => {
+  it('sends 100 a day apart from the shared cap, and drops the 101st', async () => {
+    register();
+    reportTurns(AGENT_TURN_DAILY_CAP + 1);
+    reportSessions(USAGE_DAILY_CAP);
+    const names = await sentNames();
+    expect(names.filter((n) => n === 'agent_turn_completed')).toHaveLength(AGENT_TURN_DAILY_CAP);
+    expect(names.filter((n) => n === 'session_created')).toHaveLength(USAGE_DAILY_CAP);
+    const state = JSON.parse(fs.readFileSync(path.join(dorkHome, FUNNEL_STATE_FILENAME), 'utf8'));
+    expect(state).toMatchObject({ turnCapDay: '2026-12-09', turnCapCount: AGENT_TURN_DAILY_CAP });
   });
 });

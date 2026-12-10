@@ -25,9 +25,10 @@
  * (`./funnel-state`), so a restart does not reset it. An event over the cap
  * is dropped whole and counted in a local log line only. The once-a-day
  * events and the rare lifecycle and onboarding events are outside it, and
- * `server_restarted` and `telemetry_choice_made` have their own small
- * allowances ({@link SERVER_RESTARTED_DAILY_CAP},
- * {@link TELEMETRY_CHOICE_DAILY_CAP}), so a busy day never silences them.
+ * `server_restarted`, `telemetry_choice_made` and `agent_turn_completed` have
+ * their own allowances ({@link SERVER_RESTARTED_DAILY_CAP},
+ * {@link TELEMETRY_CHOICE_DAILY_CAP}, {@link AGENT_TURN_DAILY_CAP}), so a busy
+ * day never silences them, and agent turns never silence the rest.
  *
  * Errors are swallowed everywhere — telemetry must never surface to the user or
  * destabilize the server.
@@ -78,6 +79,9 @@ export const SERVER_RESTARTED_DAILY_CAP = 10;
 /** Most `telemetry_choice_made` events one install sends per UTC day, on their own allowance. */
 export const TELEMETRY_CHOICE_DAILY_CAP = 3;
 
+/** Most `agent_turn_completed` events one install sends per UTC day, on their own allowance. */
+export const AGENT_TURN_DAILY_CAP = 100;
+
 /**
  * The events outside every allowance. The once-a-day events already send at
  * most once a day; the rest happen a handful of times in an install's life.
@@ -96,6 +100,7 @@ type DailyAllowance = { readonly max: number; readonly label: string } & (
   | { readonly dayField: 'capDay'; readonly countField: 'capCount' }
   | { readonly dayField: 'restartCapDay'; readonly countField: 'restartCapCount' }
   | { readonly dayField: 'choiceCapDay'; readonly countField: 'choiceCapCount' }
+  | { readonly dayField: 'turnCapDay'; readonly countField: 'turnCapCount' }
 );
 
 /** The shared allowance most usage events count against. */
@@ -129,10 +134,23 @@ const CHOICE_ALLOWANCE: DailyAllowance = {
   countField: 'choiceCapCount',
 };
 
+/**
+ * `agent_turn_completed`'s own allowance: one per agent turn, so a busy day
+ * has many, and they would otherwise spend the shared allowance in an hour.
+ * Past it a turn is dropped whole; it never spends the shared one.
+ */
+const TURN_ALLOWANCE: DailyAllowance = {
+  max: AGENT_TURN_DAILY_CAP,
+  label: 'agent_turn_completed',
+  dayField: 'turnCapDay',
+  countField: 'turnCapCount',
+};
+
 /** The allowance an event counts against, or `null` for one outside them all. */
 function allowanceFor(event: TelemetryEventName): DailyAllowance | null {
   if (event === 'server_restarted') return RESTART_ALLOWANCE;
   if (event === 'telemetry_choice_made') return CHOICE_ALLOWANCE;
+  if (event === 'agent_turn_completed') return TURN_ALLOWANCE;
   return CAP_EXEMPT.has(event) ? null : USAGE_ALLOWANCE;
 }
 

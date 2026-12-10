@@ -127,6 +127,22 @@ export const EXAMPLES: { [N in TelemetryIngestEventName]: TelemetryWirePayloads[
     properties: { outcome: 'completed', duration: '30s-2m' },
     ...envelope,
   },
+  agent_turn_completed: {
+    event: 'agent_turn_completed',
+    properties: {
+      runtime: 'claude-code',
+      ending: 'completed',
+      duration: '5-30s',
+      turnTokensIn: '10k-50k',
+      turnTokensOut: '1-1k',
+      cacheUsed: true,
+      cost: '0.01-0.10',
+      modelFamily: 'claude-sonnet',
+      toolCalls: '2-5',
+      toolKinds: ['read', 'edit'],
+    },
+    ...envelope,
+  },
   $exception: {
     event: '$exception',
     properties: {

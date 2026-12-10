@@ -21,12 +21,14 @@ import type { TurnOrigin } from '@dorkos/shared/turn-port';
 import { DEFAULT_TEMPLATES } from '@dorkos/shared/template-catalog';
 import {
   TELEMETRY_AGENT_TEMPLATES,
+  buildTurnUsageRecord,
   isTelemetryRuntime,
   telemetryConnectionApp,
   type TelemetryAgentTemplate,
   type TelemetryChatKind,
   type TelemetryMessageSurface,
   type TelemetryScheduleCadence,
+  type TurnUsageHarvest,
 } from '@dorkos/shared/telemetry-product-events';
 import type { TelemetryEventInput } from '@dorkos/shared/telemetry-events';
 import { bucketCount, bucketDuration } from '@dorkos/shared/telemetry-snapshot';
@@ -309,5 +311,19 @@ export function reportScheduleRunCompleted(status: string, durationMs: number | 
         duration: bucketDuration(durationMs ?? 0),
       },
     });
+  });
+}
+
+/**
+ * Report `agent_turn_completed` for one turn that just ended (DOR-5004). The
+ * record is built by the pure `buildTurnUsageRecord`, so every value is a
+ * bucket, a flag or a fixed kind; a runtime off the fixed list is not reported.
+ *
+ * @param harvest - What the turn reported, already reduced to numbers and kinds.
+ */
+export function reportAgentTurnCompleted(harvest: TurnUsageHarvest): void {
+  safely(() => {
+    const record = buildTurnUsageRecord(harvest);
+    if (record) reportUsageEvent({ event: 'agent_turn_completed', properties: record });
   });
 }

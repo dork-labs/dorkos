@@ -43,6 +43,10 @@ const FunnelStateSchema = z.object({
   choiceCapDay: z.string().nullable().default(null),
   /** `telemetry_choice_made` events counted against their own daily allowance. */
   choiceCapCount: z.number().int().min(0).default(0),
+  /** The UTC day {@link turnCapCount} counts. */
+  turnCapDay: z.string().nullable().default(null),
+  /** `agent_turn_completed` events counted against their own daily allowance. */
+  turnCapCount: z.number().int().min(0).default(0),
   /** The last version that started with sharing on. */
   lastVersion: z.string().nullable().default(null),
   /** How the last run with sharing on ended. */
