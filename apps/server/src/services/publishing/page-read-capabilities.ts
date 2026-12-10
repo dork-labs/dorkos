@@ -2,11 +2,11 @@
  * The page reads (spec `publish-and-share` §8.1, step PS5): the list a copy
  * would hold, the owner's pages, and one page with its versions.
  *
- * | Capability     | Path                      | Read class |
- * | -------------- | ------------------------- | ---------- |
- * | `page.preview` | `POST /api/page-previews` | `local`    |
- * | `page.list`    | `GET /api/pages`          | `self`     |
- * | `page.get`     | `GET /api/pages/{pageId}` | `self`     |
+ * | Capability     | Path                      | Tool           | Verb          | Read class |
+ * | -------------- | ------------------------- | -------------- | ------------- | ---------- |
+ * | `page.preview` | `POST /api/page-previews` | `page_preview` | `page preview`| `local`    |
+ * | `page.list`    | `GET /api/pages`          | `page_list`    | `page list`   | `self`     |
+ * | `page.get`     | `GET /api/pages/{pageId}` | `page_get`     | `page show`   | `self`     |
  *
  * `page.list` and `page.get` mark the calling turn as one that read outside
  * words when an answer holds a version a turn that read outside words saved,
@@ -14,7 +14,12 @@
  *
  * @module services/publishing/page-read-capabilities
  */
-import type { HttpSurface } from '@dorkos/shared/capabilities';
+import type {
+  CliSurface,
+  HttpSurface,
+  McpSurface,
+  McpToolHints,
+} from '@dorkos/shared/capabilities';
 import {
   PageDetailSchema,
   PageIdInputSchema,
@@ -44,6 +49,27 @@ export function pageDoor(
   extra: Partial<HttpSurface> = {}
 ): HttpSurface {
   return { method, path, stability: 'preview', noStore: true, bodyMustMatchPath: true, ...extra };
+}
+
+/**
+ * A page tool on both MCP servers (§8.1). Every page tool reaches DorkOS
+ * Publish, a service outside this install, so each is open-world.
+ *
+ * @param toolName - The tool's name.
+ * @param idempotent - Whether calling it twice with the same input converges.
+ */
+export function pageTool(toolName: string, idempotent: boolean): McpSurface {
+  const annotations: McpToolHints = { openWorldHint: true, idempotentHint: idempotent };
+  return { toolName, servers: ['in-session', 'external'], annotations };
+}
+
+/**
+ * The `dorkos page <subcommand>` verb a page capability answers to (§8.1).
+ *
+ * @param subcommand - The subcommand under `dorkos page`.
+ */
+export function pageVerb(subcommand: string): CliSurface {
+  return { verb: 'page', subcommand };
 }
 
 /**
@@ -82,7 +108,11 @@ export const pagePreviewCapability = defineCapability({
   area: 'pages',
   input: PagePreviewInputSchema,
   output: PagePreviewSchema,
-  surfaces: { http: pageDoor('post', '/api/page-previews') },
+  surfaces: {
+    http: pageDoor('post', '/api/page-previews'),
+    mcp: pageTool('page_preview', true),
+    cli: pageVerb('preview'),
+  },
   invoke: async (deps, input, context) => {
     const publishing = publishingDepsOf(deps);
     // The key is checked before any file is read (§8.4).
@@ -107,7 +137,11 @@ export const pageListCapability = defineCapability({
   area: 'pages',
   input: PageListInputSchema,
   output: PageListOutputSchema,
-  surfaces: { http: pageDoor('get', '/api/pages') },
+  surfaces: {
+    http: pageDoor('get', '/api/pages'),
+    mcp: pageTool('page_list', true),
+    cli: pageVerb('list'),
+  },
   invoke: async (deps, input, context) => {
     const publishing = publishingDepsOf(deps);
     const client = await openClient(publishing);
@@ -136,7 +170,11 @@ export const pageGetCapability = defineCapability({
   area: 'pages',
   input: PageIdInputSchema,
   output: PageDetailSchema,
-  surfaces: { http: pageDoor('get', '/api/pages/{pageId}') },
+  surfaces: {
+    http: pageDoor('get', '/api/pages/{pageId}'),
+    mcp: pageTool('page_get', true),
+    cli: pageVerb('show'),
+  },
   invoke: async (deps, { pageId }, context) => {
     const publishing = publishingDepsOf(deps);
     const client = await openClient(publishing);

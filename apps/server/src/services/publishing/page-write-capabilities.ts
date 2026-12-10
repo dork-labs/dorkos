@@ -2,11 +2,11 @@
  * The page writes (spec `publish-and-share` §8.1, step PS5): publish a new
  * private page, save a new version from its own source, and take it down.
  *
- * | Capability       | Path                                  | Direction |
- * | ---------------- | ------------------------------------- | --------- |
- * | `page.publish`   | `POST /api/pages` (`201`, `Location`) | none      |
- * | `page.update`    | `POST /api/pages/{pageId}/versions`   | none      |
- * | `page.take_down` | `DELETE /api/pages/{pageId}`          | `narrow`  |
+ * | Capability       | Path                                  | Tool             | Verb             | Direction |
+ * | ---------------- | ------------------------------------- | ---------------- | ---------------- | --------- |
+ * | `page.publish`   | `POST /api/pages` (`201`, `Location`) | `page_publish`   | `page publish`   | none      |
+ * | `page.update`    | `POST /api/pages/{pageId}/versions`   | `page_update`    | `page update`    | none      |
+ * | `page.take_down` | `DELETE /api/pages/{pageId}`          | `page_take_down` | `page take-down` | `narrow`   |
  *
  * `page.publish` and `page.update` copy again and refuse with `source_changed`,
  * carrying the new list, when the copy is not the list the publisher was shown
@@ -45,7 +45,7 @@ import {
   type PageAuditFacts,
 } from './page-access.js';
 import { copyPageSource } from './page-copy.js';
-import { pageDoor, recordedPage } from './page-read-capabilities.js';
+import { pageDoor, pageTool, pageVerb, recordedPage } from './page-read-capabilities.js';
 import { pageRowOf } from './page-view.js';
 import { PublishServiceRefusal, type PublishClient } from './publish-client.js';
 import { publishingDepsOf, type PublishingDeps } from './publishing-deps.js';
@@ -141,6 +141,8 @@ export const pagePublishCapability = defineCapability({
   output: PagePublishOutputSchema,
   surfaces: {
     http: pageDoor('post', '/api/pages', { success: 201, location: '/api/pages/{pageId}' }),
+    mcp: pageTool('page_publish', false),
+    cli: pageVerb('publish'),
   },
   invoke: async (deps, input, context) => {
     onlyPersonOrAgent(context);
@@ -212,7 +214,11 @@ export const pageUpdateCapability = defineCapability({
   approvalSubject: { field: 'pageId', kind: 'page' },
   describeApprovalSubject: (deps, { pageId }) => pageSubject(deps, pageId),
   output: PageUpdateOutputSchema,
-  surfaces: { http: pageDoor('post', '/api/pages/{pageId}/versions') },
+  surfaces: {
+    http: pageDoor('post', '/api/pages/{pageId}/versions'),
+    mcp: pageTool('page_update', false),
+    cli: pageVerb('update'),
+  },
   invoke: async (deps, input, context) => {
     onlyPersonOrAgent(context);
     const publishing = publishingDepsOf(deps);
@@ -270,7 +276,12 @@ export const pageTakeDownCapability = defineCapability({
   approvalDisplayFields: ['pageId'],
   approvalSubject: { field: 'pageId', kind: 'page' },
   describeApprovalSubject: (deps, { pageId }) => pageSubject(deps, pageId),
-  surfaces: { http: pageDoor('delete', '/api/pages/{pageId}') },
+  surfaces: {
+    http: pageDoor('delete', '/api/pages/{pageId}'),
+    // Taking a page down twice leaves it down.
+    mcp: pageTool('page_take_down', true),
+    cli: pageVerb('take-down'),
+  },
   invoke: async (deps, { pageId }, context) => {
     const publishing = publishingDepsOf(deps);
     const client = await openClient(publishing);
