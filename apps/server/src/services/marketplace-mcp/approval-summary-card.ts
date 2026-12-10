@@ -151,7 +151,7 @@ function installSummary(req: SummarySource): MarketplacePackageSummary {
   return packageSummary(
     {
       name: req.packageName,
-      where: `${req.packageType ?? 'package'}, ${req.projectPath ? `installed in ${whole(req.projectPath)}` : 'installed globally'}`,
+      where: `${req.packageType ?? 'package'}, ${req.projectPath ? `installed in ${whole(req.projectPath)}` : 'for all agents'}`,
       toVersion: req.origin?.version ?? 'not stated',
     },
     [...extensionRows(preview.extensions, 'new'), ...installOnlyRows(preview), ...rows],

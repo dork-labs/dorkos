@@ -5,6 +5,7 @@
  *
  * @module services/marketplace/flows/uninstall/side-effects
  */
+import { realpathSync } from 'node:fs';
 import { copyFile, readdir, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { isManifestGitTracked } from '@dorkos/mesh';
@@ -32,14 +33,26 @@ const AGENT_REMOVAL_EFFECTS: AgentRemovedSummary['removed'] = [
   'connection-access',
 ];
 
+/** A path with its symlinks resolved; a path that is gone keeps its missing tail. */
+function realPath(target: string): string {
+  const resolved = path.resolve(target);
+  try {
+    return realpathSync.native(resolved);
+  } catch {
+    const parent = path.dirname(resolved);
+    return parent === resolved ? resolved : path.join(realPath(parent), path.basename(resolved));
+  }
+}
+
 /**
- * Whether `target` is `root` or lies inside it, compared lexically.
+ * Whether `target` is `root` or lies inside it, with symlinks resolved on both
+ * sides, as `forgetRunApproval` compares them (DOR-3539).
  *
  * @param target - Path to test.
  * @param root - Directory that may contain it.
  */
 function isPathWithin(target: string, root: string): boolean {
-  const rel = path.relative(path.resolve(root), path.resolve(target));
+  const rel = path.relative(realPath(root), realPath(target));
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 }
 

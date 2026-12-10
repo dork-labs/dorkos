@@ -15,7 +15,7 @@ export const UPDATE_SUMMARY: MarketplaceApprovalSummary = {
   packages: [
     {
       name: 'sample-release-notes',
-      where: 'plugin, installed globally',
+      where: 'plugin, for all agents',
       fromVersion: '2.3.1',
       toVersion: '3.0.0',
       power: 'adds',
@@ -44,7 +44,7 @@ export const UPDATE_SUMMARY: MarketplaceApprovalSummary = {
     },
     {
       name: 'sample-linter',
-      where: 'plugin, installed globally',
+      where: 'plugin, for all agents',
       fromVersion: '1.0.0',
       toVersion: '1.0.1',
       power: 'none',
@@ -61,7 +61,7 @@ export const INSTALL_SUMMARY: MarketplaceApprovalSummary = {
   packages: [
     {
       name: 'sample-flow',
-      where: 'plugin, installed globally',
+      where: 'plugin, for all agents',
       toVersion: '0.66.1',
       power: 'adds',
       unchangedCount: 0,
@@ -153,7 +153,7 @@ export const PACKAGE_REVIEW_SUMMARY: MarketplaceApprovalSummary = {
   packages: [
     {
       name: 'sample-board',
-      where: 'plugin, installed globally',
+      where: 'plugin, for all agents',
       toVersion: '1.0.0',
       power: 'adds',
       unchangedCount: 0,

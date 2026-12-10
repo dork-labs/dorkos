@@ -284,7 +284,8 @@ export class ConflictDetector {
             {
               level: 'warning',
               type: 'package-name',
-              description: `Package "${ctx.manifest.name}" is installed globally. The agent-local version will override it for this agent.`,
+              description:
+                "Already installed for all agents. This agent's own copy takes over for this agent.",
               conflictingPackage: ctx.manifest.name,
             },
           ];

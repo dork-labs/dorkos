@@ -73,7 +73,7 @@ function approval(
       packages: [
         {
           name: 'sample-release',
-          where: 'plugin, installed globally',
+          where: 'plugin, for all agents',
           toVersion: '1.1.0',
           power: 'adds',
           unchangedCount: 0,
