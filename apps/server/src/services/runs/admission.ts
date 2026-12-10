@@ -83,6 +83,7 @@ import {
 } from '@dorkos/shared/turn-account';
 import type { StartPayload } from './effects/start-payload.js';
 import type { RunStore, TurnRun } from './run-store.js';
+import { noteAgentChatCapWait } from './run-turn-stream.js';
 import type { AccountMove } from './turn-port.js';
 import type { ContinuedRun } from './effects/move-waiting-run.js';
 
@@ -205,13 +206,11 @@ export function admit(
   if (!composer && chatBusy) return { wait: 'chat_busy' };
   const room = start.roomTrigger ? deps.roomRule?.(run, start) : undefined;
   if (room) return room;
-  if (
-    countsTowardCap(run.origin, start.unattended) &&
-    !(composer && chatBusy) &&
-    deps.machineFull()
-  ) {
-    return { wait: 'machine_full' };
-  }
+  // Noted apart from the shared `machine_full`, so only this limit's wait offers its control (DOR-3441).
+  const capHeld =
+    countsTowardCap(run.origin, start.unattended) && !(composer && chatBusy) && deps.machineFull();
+  noteAgentChatCapWait(run.id, capHeld);
+  if (capHeld) return { wait: 'machine_full' };
   if (run.origin.kind === 'schedule' && start.unattended === true && deps.scheduleFull?.()) {
     return { wait: 'machine_full' };
   }

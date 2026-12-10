@@ -165,7 +165,7 @@
       "apps/client/src/layers/features/connections/ui/panel/AccountPanelMore.tsx": 1,
       "apps/client/src/layers/features/connections/ui/panel/panel-parts.tsx": 3,
       "apps/client/src/layers/features/continue-on-account/ui/AccountLimitMarker.tsx": 1,
-      "apps/client/src/layers/features/conversation/ui/LaneContent.tsx": 2,
+      "apps/client/src/layers/features/conversation/ui/LaneContent.tsx": 1,
       "apps/client/src/layers/features/conversation/ui/LivePeek.tsx": 2,
       "apps/client/src/layers/features/conversation/ui/message/MessageAttachments.tsx": 1,
       "apps/client/src/layers/features/conversation/ui/rows/PendingRow.tsx": 2,

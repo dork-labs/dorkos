@@ -2644,13 +2644,13 @@ export const SystemStatusEventSchema = z
   .object({
     message: z.string(),
     /**
-     * Raw SDK status value (SDK 0.2.108+ — e.g., `'requesting'`). A generic,
-     * runtime-shaped status channel: `message` carries the human-readable
-     * fallback for renderers that ignore this field. Operation lifecycle
-     * (compaction start/done/failure) is NOT reported here — it rides the
-     * runtime-agnostic {@link OperationProgressEventSchema}.
+     * Raw SDK status value (SDK 0.2.108+, e.g. `'requesting'`), a generic status
+     * channel; `message` is the fallback for renderers that ignore it. Compaction
+     * rides {@link OperationProgressEventSchema}, not this.
      */
     status: z.string().optional(),
+    /** Why a wait holds; `machine_full` is the agent-chat limit a person can raise. Open-ended. */
+    reason: z.string().optional(),
   })
   .openapi('SystemStatusEvent');
 

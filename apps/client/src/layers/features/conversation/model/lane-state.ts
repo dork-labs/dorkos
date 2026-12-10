@@ -166,8 +166,8 @@ export interface LaneTurn {
   waitingType: 'approval' | 'question';
   /** A long operation's progress, or `null`. */
   operationProgress: LaneOperationProgress | null;
-  /** An informational runtime event, or `null`. */
-  systemStatus: { message: string } | null;
+  /** An informational runtime event, or `null`; `reason` marks the agent-chat limit's wait. */
+  systemStatus: { message: string; reason?: string } | null;
   /** How long the turn has been running, already in words. */
   elapsed: string;
   /** What the session is doing, from the fleet-wide reading, or `null` when nothing is known. */
@@ -304,7 +304,7 @@ export type LaneState =
     }
   | { kind: 'turn-waiting'; waitingType: 'approval' | 'question'; elapsed: string }
   | { kind: 'turn-progress'; message: string; determinate: boolean; percent: number | null }
-  | { kind: 'turn-system'; message: string }
+  | { kind: 'turn-system'; message: string; reason?: string }
   | {
       kind: 'turn-streaming';
       /** What the session is doing, phrased by the honesty ladder. */
@@ -477,7 +477,7 @@ export function deriveLaneState(input: LaneStateInput): LaneState {
     }
 
     // 8. An informational runtime event, also whatever the turn's status.
-    if (turn.systemStatus) return { kind: 'turn-system', message: turn.systemStatus.message };
+    if (turn.systemStatus) return { kind: 'turn-system', ...turn.systemStatus };
 
     // 9. A turn in flight.
     if (turn.status === 'streaming') {
