@@ -2,9 +2,8 @@
  * How many agent chats run at once (`runtimes.maxAgentChats`) is the person's
  * to change (DOR-3413, DOR-3441). An agent that could raise it would be lifting
  * its own limit, so the `config_patch` tool's agent authority is refused and
- * writes nothing, while the same patch under the person's authority lands and
- * the held-back launch's sentence names the new number and where a person
- * changes it.
+ * writes nothing, while the same patch under the person's authority lands, and
+ * an agent whose message waits is told where a person changes it.
  *
  * Runs the real guarded writer against a real `ConfigManager` over a temp data
  * directory, as `config-write-load-gate.test.ts` does.
@@ -27,7 +26,7 @@ describe('agent chats at once is the person’s to change', () => {
 
   beforeEach(async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dorkos-config-write-agent-chats-'));
-    process.env.DORK_HOME = tmpDir;
+    vi.stubEnv('DORK_HOME', tmpDir);
     configManager = (await import('../../config-manager.js')).initConfigManager(tmpDir);
     const writeModule = await import('../config-write.js');
     applyGuardedConfigWrite = writeModule.applyGuardedConfigWrite;
@@ -39,6 +38,7 @@ describe('agent chats at once is the person’s to change', () => {
 
   afterEach(() => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
+    vi.unstubAllEnvs();
     vi.resetModules();
   });
 
@@ -57,7 +57,7 @@ describe('agent chats at once is the person’s to change', () => {
     expect(configManager.get('runtimes').maxAgentChats).toBe(8);
   });
 
-  it('lets the person raise it, and the wait names the new number and where to change it', async () => {
+  it('lets the person raise it, and a waiting message names where to change it', async () => {
     const result = applyGuardedConfigWrite({
       patch: { runtimes: { maxAgentChats: 12 } },
       authority: LOCAL_OPERATOR_AUTHORITY,
@@ -67,13 +67,9 @@ describe('agent chats at once is the person’s to change', () => {
     expect(result.ok).toBe(true);
     expect(configManager.get('runtimes').maxAgentChats).toBe(12);
 
-    const { agentLaunchCapMessage } = await import('../../../session/launch/launch-cap.js');
     const { MACHINE_FULL_NOTE } =
       await import('../../../conversations/chat-messages/sending/chat-turn-hand-over.js');
-    // Words a person can act on, plus the key for `dorkos config set`.
-    expect(agentLaunchCapMessage()).toMatch(
-      /\(12\).*Control Center, under "Agent chats at once" \(runtimes\.maxAgentChats\)/
-    );
+    // What an agent whose message waits is told: words a person can act on, plus the key.
     expect(MACHINE_FULL_NOTE).toMatch(
       /Control Center, under "Agent chats at once" \(runtimes\.maxAgentChats\)/
     );

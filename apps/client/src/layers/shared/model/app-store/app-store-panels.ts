@@ -143,6 +143,16 @@ export interface PanelsSlice {
   controlCenterOpen: boolean;
   setControlCenterOpen: (open: boolean) => void;
   toggleControlCenter: () => void;
+  /**
+   * A row the Control Center should bring into view and focus once it opens,
+   * or `null`. Set by {@link openControlCenterAt}; the row clears it when it
+   * has taken focus (DOR-3441: a full computer's wait links to its limit).
+   */
+  controlCenterFocus: 'agent-chats' | null;
+  /** Open the Control Center with one row in view and focused. */
+  openControlCenterAt: (row: 'agent-chats') => void;
+  /** Clear {@link controlCenterFocus} once the row has taken focus. */
+  clearControlCenterFocus: () => void;
 
   /**
    * The Remote Access dialog — the full one, with setup, the auth token and the
@@ -264,6 +274,9 @@ export const createPanelsSlice: StateCreator<
   controlCenterOpen: false,
   setControlCenterOpen: (open) => set({ controlCenterOpen: open }),
   toggleControlCenter: () => set((s) => ({ controlCenterOpen: !s.controlCenterOpen })),
+  controlCenterFocus: null,
+  openControlCenterAt: (row) => set({ controlCenterOpen: true, controlCenterFocus: row }),
+  clearControlCenterFocus: () => set({ controlCenterFocus: null }),
 
   remoteAccessOpen: false,
   setRemoteAccessOpen: (open) => set({ remoteAccessOpen: open }),

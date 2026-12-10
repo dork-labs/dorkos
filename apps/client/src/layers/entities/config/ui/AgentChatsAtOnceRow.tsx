@@ -17,7 +17,9 @@
  *
  * @module entities/config/ui/AgentChatsAtOnceRow
  */
+import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { useAppStore } from '@/layers/shared/model';
 import { BoundedNumberInput, InfoTip, SettingRow } from '@/layers/shared/ui';
 import { configKeys } from '../api/query-keys';
 import { useConfig } from '../model/use-config';
@@ -38,41 +40,60 @@ export const AGENT_CHATS_LABEL = 'Agent chats at once';
  * Drawn only once the server has said the number (`capacity.maxAgentChats` on
  * `GET /api/config`): an older server does not report it, and a stepper drawn
  * from a guess would invite a write the person did not mean.
+ *
+ * When something asked for this row (`openControlCenterAt('agent-chats')`, the
+ * full computer's wait in a chat), it scrolls into view and takes focus once.
  */
 export function AgentChatsAtOnceRow() {
   const { data: config } = useConfig();
   const updateConfig = useUpdateConfig();
   const queryClient = useQueryClient();
   const value = config?.capacity?.maxAgentChats;
-  if (typeof value !== 'number') return null;
+  const shown = typeof value === 'number';
+  const focusRequested = useAppStore((s) => s.controlCenterFocus === 'agent-chats');
+  const clearFocus = useAppStore((s) => s.clearControlCenterFocus);
+  const rowRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!focusRequested || !shown) return;
+    const input = rowRef.current?.querySelector('input');
+    if (!input) return;
+    input.scrollIntoView?.({ block: 'center' });
+    input.focus();
+    clearFocus();
+  }, [focusRequested, shown, clearFocus]);
+
+  if (!shown) return null;
 
   return (
-    <SettingRow
-      label={AGENT_CHATS_LABEL}
-      description={
-        <>
-          Spin-off chats and scheduled runs this computer runs together.{' '}
-          <InfoTip label="About agent chats at once">
-            <p>Your own chats and room replies don’t count.</p>
-            <p>Past the limit, the next one waits for a free slot.</p>
-            <p>{`Default: ${AGENT_CHATS_LIMIT.default}. More uses more memory.`}</p>
-          </InfoTip>
-        </>
-      }
-    >
-      <BoundedNumberInput
-        value={value}
-        min={AGENT_CHATS_LIMIT.min}
-        max={AGENT_CHATS_LIMIT.max}
-        aria-label={AGENT_CHATS_LABEL}
-        onCommit={(next) =>
-          updateConfig.mutate(
-            { runtimes: { maxAgentChats: next } },
-            // The Team view's "N of M chats running" reads the same config.
-            { onSuccess: () => void queryClient.invalidateQueries({ queryKey: configKeys.all }) }
-          )
+    <div ref={rowRef} data-section="agent-chats">
+      <SettingRow
+        label={AGENT_CHATS_LABEL}
+        description={
+          <>
+            Spin-off chats and scheduled runs this computer runs together.{' '}
+            <InfoTip label="About agent chats at once">
+              <p>Your own chats and room replies don’t count.</p>
+              <p>Past the limit, the next one waits for a free slot.</p>
+              <p>{`Default: ${AGENT_CHATS_LIMIT.default}. More uses more memory.`}</p>
+            </InfoTip>
+          </>
         }
-      />
-    </SettingRow>
+      >
+        <BoundedNumberInput
+          value={value}
+          min={AGENT_CHATS_LIMIT.min}
+          max={AGENT_CHATS_LIMIT.max}
+          aria-label={AGENT_CHATS_LABEL}
+          onCommit={(next) =>
+            updateConfig.mutate(
+              { runtimes: { maxAgentChats: next } },
+              // The Team view's "N of M chats running" reads the same config.
+              { onSuccess: () => void queryClient.invalidateQueries({ queryKey: configKeys.all }) }
+            )
+          }
+        />
+      </SettingRow>
+    </div>
   );
 }

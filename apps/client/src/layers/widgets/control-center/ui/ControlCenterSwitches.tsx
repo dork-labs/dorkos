@@ -48,8 +48,8 @@ const DEFAULT_CONCURRENCY = 4;
  * - **Schedule concurrency** — `scheduler.maxConcurrentRuns`, a bounded stepper
  *   honouring the schema's 1–10 range.
  * - **Agent chats at once** — `runtimes.maxAgentChats`, the shared
- *   {@link AgentChatsAtOnceRow} (1–64), beside the scheduler's stepper because
- *   a full computer makes both kinds of run wait (DOR-3441).
+ *   {@link AgentChatsAtOnceRow} (1–64), the limit a chat's full-computer wait
+ *   links to (DOR-3441).
  *
  * On a hub, remote access and warm agents are not shown: the hub has no
  * remote access of its own and no agent runtime to keep warm, as Settings

@@ -228,6 +228,8 @@ export type ChatStatus = 'idle' | 'streaming' | 'error';
 export interface SystemStatusState {
   /** Human-readable body. Always set when the record is non-null. */
   message: string;
+  /** `machine_full` when the turn waits on the agent-chat limit a person can raise (DOR-3441). */
+  reason?: 'machine_full';
 }
 
 /**

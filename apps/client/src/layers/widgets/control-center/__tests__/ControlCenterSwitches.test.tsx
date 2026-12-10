@@ -15,7 +15,7 @@ import type { ServerConfig } from '@dorkos/shared/types';
 import type { TopologyView } from '@dorkos/shared/mesh-schemas';
 import { createMockTransport } from '@dorkos/test-utils/mock-factories';
 import { USER_CONFIG_DEFAULTS, UserConfigSchema } from '@dorkos/shared/config-schema';
-import { TransportProvider } from '@/layers/shared/model';
+import { TransportProvider, useAppStore } from '@/layers/shared/model';
 import { AGENT_CHATS_LABEL, AGENT_CHATS_LIMIT } from '@/layers/entities/config';
 import { ControlCenterSwitches } from '../ui/ControlCenterSwitches';
 
@@ -230,6 +230,23 @@ describe('ControlCenterSwitches', () => {
     await waitFor(() =>
       expect(transport.updateConfig).toHaveBeenCalledWith({ runtimes: { maxAgentChats: 64 } })
     );
+  });
+
+  it('focuses agent chats at once when a full computer’s wait asked for it, once', async () => {
+    useAppStore.getState().openControlCenterAt('agent-chats');
+    const transport = createMockTransport({
+      getConfig: vi.fn().mockResolvedValue(
+        makeConfig({
+          capacity: { maxAgentChats: 8, loadAverage: null, freeDiskBytes: null },
+        } as Partial<ServerConfig>)
+      ),
+      getMeshTopology: vi.fn().mockResolvedValue(CLOSED_MESH),
+    });
+    render(<ControlCenterSwitches />, { wrapper: harness(transport) });
+
+    const input = await screen.findByLabelText(AGENT_CHATS_LABEL);
+    await waitFor(() => expect(input).toHaveFocus());
+    expect(useAppStore.getState().controlCenterFocus).toBeNull();
   });
 
   it('agent chats at once keeps its range to the config schema’s', () => {

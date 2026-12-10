@@ -41,10 +41,14 @@ export interface RunTurnFace {
   stop(runId: string, by?: string): Promise<InterruptReceipt | undefined>;
 }
 
-/** The server's slot-wait status: what pauses a run's time limit while it waits. */
+/**
+ * The server's slot-wait status: what pauses a run's time limit while it waits.
+ * `reason` tells the app this is the agent-chat limit, which a person can raise,
+ * not the warm-agent ceiling that sends the same words (DOR-3441).
+ */
 const SLOT_WAIT_EVENT: StreamEvent = {
   type: 'system_status',
-  data: { status: SLOT_WAIT_STATUS, message: SLOT_WAIT_TEXT },
+  data: { status: SLOT_WAIT_STATUS, message: SLOT_WAIT_TEXT, reason: 'machine_full' },
 } as StreamEvent;
 
 /** How a caller words a run that never started. */

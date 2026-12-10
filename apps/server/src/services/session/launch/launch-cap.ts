@@ -41,7 +41,7 @@ export function agentLaunchMaxLive(): number {
 }
 
 /** Where a person changes the cap in the app, as the agent-facing sentences name it (DOR-3441). */
-export const AGENT_LAUNCH_CAP_PLACE = 'the Control Center, under "Agent chats at once"';
+const AGENT_LAUNCH_CAP_PLACE = 'the Control Center, under "Agent chats at once"';
 
 /**
  * The sentence a launch the cap holds back says why with: it waits for a slot,
