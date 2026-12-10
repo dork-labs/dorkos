@@ -374,11 +374,14 @@ describe('signing out the device that sent it', () => {
       .set('x-test-via', 'own-tunnel')
       .set('x-client-id', 'phone')
       .send({ content: 'the phone queued this' });
+    const runId = getRunRecord()?.store.liveRunOf(chatKeyOf(SESSION_ID))?.id;
+    expect(runId).toBeDefined();
 
     endSession(SIGN_IN);
     await new Promise((resolve) => setTimeout(resolve, 20));
 
     expect(fakeRuntime.interruptQuery).not.toHaveBeenCalled();
+    expect(getRunRecord()?.store.get(runId!)?.endingDetail.stopRequests ?? []).toEqual([]);
     const left = store.list(SESSION_ID).map((row) => row.content);
     expect(left).toContain('the desk queued this');
     expect(left).not.toContain('the phone queued this');

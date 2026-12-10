@@ -101,7 +101,8 @@ export function wireSessionRelayStep(
   wireSessionRelay({
     ...pieces,
     handOverTurn,
-    // A Stop from the web is written on the run, as the Stop button's is (DOR-5015).
+    // A Stop from the web is written on the run, as the Stop button's is (DOR-5015), a
+    // run still starting included: change the two together or not at all.
     recordStop: {
       request: (sessionId) => recordStopRequest(sessionId, { via: 'stop' }),
       receipt: (request, receipt) =>
