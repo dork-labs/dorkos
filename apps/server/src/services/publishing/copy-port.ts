@@ -10,17 +10,19 @@
  * real path is outside the folder answers `not_found`, the same answer as one
  * that does not exist (§5.1). Only then does it ask the copy maker: its folder
  * walk for web files, and its path-list check, on the doc's own folder, for a
- * doc (§5.4).
+ * doc and the pictures it names inside that folder (§5.4). A picture named by
+ * an outside address, or one that is not there, is never listed or read.
  *
  * @module services/publishing/copy-port
  */
-import { realpath, stat } from 'node:fs/promises';
+import { lstat, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 import type {
   PublishCopyFailure,
   PublishCopyLimits,
   PublishCopyList,
 } from '../publishing-copy/index.js';
+import { docPicturePaths, docRenderRefusal } from './doc-render.js';
 
 export type {
   PublishCopyFailure,
@@ -78,6 +80,23 @@ export async function confinedSourcePath(request: PublishCopyRequest): Promise<s
   }
 }
 
+/**
+ * The pictures a doc names inside its own folder that are there to copy. One
+ * that is not there is left out here, so it shows as its link rather than
+ * refusing the whole doc; every other rule is the copy maker's.
+ *
+ * @param root - The doc's own folder, real path.
+ * @param markdown - The doc's source.
+ */
+async function presentPictures(root: string, markdown: string): Promise<string[]> {
+  const present: string[] = [];
+  for (const rel of docPicturePaths(markdown)) {
+    const there = await lstat(path.join(root, ...rel.split('/'))).catch(() => null);
+    if (there !== null) present.push(rel);
+  }
+  return present;
+}
+
 /** The copy maker's folder walk, as `services/publishing-copy/` exports it. */
 export type PublishFolderWalk = (opts: {
   root: string;
@@ -117,9 +136,27 @@ export function createLocalCopyPort(dorkHome: string, maker: PublishCopyMaker): 
       if (source === undefined) return NOT_FOUND;
       const { limits, kind } = request;
       if (kind === 'web_files') return maker.walk({ root: source, dorkHome, limits, kind });
-      // A doc is its one file, from its own folder. PS7 adds the pictures it names and renders it.
-      const paths = [path.basename(source)];
-      return maker.checkPaths({ root: path.dirname(source), paths, dorkHome, limits, kind });
+      // A doc is its one file, from its own folder, then the pictures it names there.
+      const root = path.dirname(source);
+      const name = path.basename(source);
+      const doc = await maker.checkPaths({ root, paths: [name], dorkHome, limits, kind });
+      if (!doc.ok) return doc;
+      const markdown = doc.files.find((file) => file.path === name);
+      if (markdown === undefined) return doc;
+      const text = new TextDecoder().decode(markdown.bytes);
+      // Refused before it is parsed, so no doc can hold the server's thread.
+      const refusal = docRenderRefusal(text);
+      if (refusal) return { ok: false, code: 'not_publishable', reason: refusal, path: name };
+      let pictures: string[];
+      try {
+        pictures = await presentPictures(root, text);
+      } catch (error) {
+        // Nesting past the bounds can still run the parser out of stack: the same refusal.
+        if (!(error instanceof RangeError)) throw error;
+        return { ok: false, code: 'not_publishable', reason: 'doc_too_complex', path: name };
+      }
+      if (pictures.length === 0) return doc;
+      return maker.checkPaths({ root, paths: [name, ...pictures], dorkHome, limits, kind });
     },
   };
 }

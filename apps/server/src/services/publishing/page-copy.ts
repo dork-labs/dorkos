@@ -12,8 +12,14 @@
  * "a source this caller may not read"). A canvas document and a mini app answer
  * `not_publishable` with `kind_not_publishable` until steps PS7 and PS8 build them.
  *
+ * A doc is rendered here, once (§5.4): its markdown becomes the page's one
+ * `index.html` (`doc-render.ts`), beside the pictures it names, and the copy
+ * holds no markdown. The list the publisher is shown is that rendered copy, so
+ * its digest is the one DorkOS Publish saves.
+ *
  * @module services/publishing/page-copy
  */
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { publishListDigest } from '@dork-labs/cloud-api';
 import {
@@ -24,6 +30,8 @@ import {
 } from '@dorkos/shared/publishing-schemas';
 
 import type { CapabilityHandlerContext } from '../core/capabilities/registry.js';
+import type { PublishCopyFile, PublishCopyLimits, PublishCopyList } from './copy-port.js';
+import { docRenderRefusal, renderDocPage } from './doc-render.js';
 import type { PublishingDeps } from './publishing-deps.js';
 import { sha256Hex, type PublishUploadFile } from './publish-client.js';
 import { agentNeeded, copyRefusal, notPublishable, pageNotFound } from './publishing-refusals.js';
@@ -42,6 +50,80 @@ export interface PageCopy {
 function titleOf(sourcePath: string): string {
   const name = path.basename(sourcePath).replace(/\.md$/i, '').trim();
   return (name.length > 0 && name !== '.' ? name : 'Untitled page').slice(0, PAGE_TITLE_MAX);
+}
+
+/** The entry a doc's page is served from. */
+const DOC_ENTRY = 'index.html';
+
+/**
+ * A doc's copy as it is published: its markdown rendered into `index.html`,
+ * then the pictures it names. The markdown itself is not in it.
+ *
+ * @param copied - The copy maker's list: the markdown and its pictures.
+ * @param sourcePath - The doc's path, for the page's title when it has no heading.
+ * @param limits - The version limits, checked again on the rendered copy.
+ */
+function renderedDoc(
+  copied: PublishCopyList,
+  sourcePath: string,
+  limits: PublishCopyLimits
+): PublishCopyFile[] {
+  // The pictures are picture types only, so the one markdown file is the doc.
+  const isMarkdown = (file: { contentType: string }) =>
+    file.contentType.startsWith('text/markdown');
+  const source = copied.files.find(isMarkdown);
+  if (source === undefined) {
+    // The markdown itself was left out (a secret name, say): there is nothing to render.
+    const leftOut = copied.leftOut[0];
+    throw notPublishable(leftOut?.reason ?? 'no_source', leftOut?.path);
+  }
+  const pictures = copied.files.filter((file) => !isMarkdown(file));
+  const markdown = new TextDecoder().decode(source.bytes);
+  // Asked here too, since the port is the one that refuses it first and a port can be swapped.
+  const refusal = docRenderRefusal(markdown);
+  if (refusal) throw notPublishable(refusal, source.path);
+  let rendered: string;
+  try {
+    rendered = renderDocPage({
+      markdown,
+      fallbackTitle: titleOf(sourcePath),
+      pictures: new Set(pictures.map((file) => file.path)),
+    });
+  } catch (error) {
+    // Nesting past the bounds above can still run the parser out of stack.
+    if (error instanceof RangeError) throw notPublishable('doc_too_complex', source.path);
+    throw error;
+  }
+  const html = new TextEncoder().encode(rendered);
+  const entry: PublishCopyFile = {
+    path: DOC_ENTRY,
+    size: html.byteLength,
+    sha256: createHash('sha256').update(html).digest('hex'),
+    contentType: 'text/html; charset=utf-8',
+    bytes: html,
+  };
+  const files = [entry, ...pictures].sort((a, b) =>
+    a.path < b.path ? -1 : a.path > b.path ? 1 : 0
+  );
+  // The copy maker counted the markdown; the page uploaded is the rendered one.
+  const bytes = files.reduce((sum, file) => sum + file.size, 0);
+  if (bytes > limits.versionBytes) {
+    throw copyRefusal({
+      ok: false,
+      code: 'publish_limit',
+      limit: 'version_bytes',
+      max: limits.versionBytes,
+    });
+  }
+  if (files.length > limits.versionFiles) {
+    throw copyRefusal({
+      ok: false,
+      code: 'publish_limit',
+      limit: 'version_files',
+      max: limits.versionFiles,
+    });
+  }
+  return files;
 }
 
 /**
@@ -112,25 +194,27 @@ export async function copyPageSource(
   }
   const { folder, agentId } = folderFor(deps, source.agentId, context);
   const kind: PageKind = source.kind;
+  const limits = deps.copyLimits();
   const copied = await deps.copy.copy({
     agentFolder: folder,
     path: source.path,
     kind: source.kind,
-    limits: deps.copyLimits(),
+    limits,
   });
   if (!copied.ok) throw copyRefusal(copied);
-  const files = copied.files.map((file) => ({
+  const kept = kind === 'doc' ? renderedDoc(copied, source.path, limits) : copied.files;
+  const files = kept.map((file) => ({
     file: { path: file.path, sha256: file.sha256, bytes: file.size, contentType: file.contentType },
     bytes: file.bytes,
   }));
   const preview: PagePreview = {
     kind,
     title: title ?? titleOf(source.path),
-    files: copied.files.map(({ path: p, size, contentType }) => ({ path: p, size, contentType })),
+    files: kept.map(({ path: p, size, contentType }) => ({ path: p, size, contentType })),
     leftOut: copied.leftOut.map(({ path: p, reason, words }) => ({ path: p, reason, words })),
     warnings: [...copied.warnings],
     fileCount: files.length,
-    totalBytes: copied.files.reduce((sum, file) => sum + file.size, 0),
+    totalBytes: kept.reduce((sum, file) => sum + file.size, 0),
     // The contract's own digest, so it matches the version DorkOS Publish saves.
     digest: publishListDigest(
       files.map((entry) => entry.file),

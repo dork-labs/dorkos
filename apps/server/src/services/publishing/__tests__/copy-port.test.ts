@@ -3,7 +3,8 @@
  * §5.4), real end to end: the copy maker's own walk and path-list check, its
  * protected-files check wired as startup wires it, on a real temp folder. A
  * source outside the agent's folder answers `not_found`, the very answer a
- * missing one gets; a markdown doc is copied as its one file. Made-up names.
+ * missing one gets; a markdown doc is copied with the pictures it names inside
+ * its own folder, and nothing else. Made-up names.
  */
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
@@ -48,6 +49,25 @@ beforeAll(async () => {
   await put(agent, '..foo/index.html', '<h1>two dots, inside</h1>');
   await put(agent, 'notes/plan.md', '# The Q3 plan');
   await put(agent, 'notes/other.html', '<p>not part of the doc</p>');
+  await put(
+    agent,
+    'notes/report.md',
+    [
+      '# Report',
+      '![chart](pics/chart.png) ![again](./pics/chart.png) ![ref][r]',
+      '![remote](https://cdn.example/a.png) ![gone](pics/gone.png) ![up](../secret.png)',
+      '![vector](pics/diagram.svg) ![key](pics/.hidden.png) ![linked](pics/linked.png)',
+      '',
+      '[r]: pics/photo.jpg',
+    ].join('\n')
+  );
+  await put(agent, 'notes/pics/chart.png', 'png');
+  await put(agent, 'notes/pics/photo.jpg', 'jpg');
+  await put(agent, 'notes/pics/unnamed.png', 'not named by the doc');
+  await put(agent, 'notes/pics/diagram.svg', '<svg/>');
+  await put(agent, 'notes/pics/.hidden.png', 'hidden');
+  await put(agent, 'secret.png', 'above the doc');
+  await put(agent, 'notes/deep.md', '>'.repeat(5000) + ' x');
   await put(base, 'agents/maya-notes/index.html', '<h1>another folder</h1>');
   await put(base, 'outside/index.html', '<h1>outside</h1>');
   await put(base, 'outside/plan.md', '# outside');
@@ -57,6 +77,10 @@ beforeAll(async () => {
   await fs.symlink(path.join(base, 'outside'), path.join(agent, 'out-link'));
   await fs.symlink(path.join(base, 'outside', 'plan.md'), path.join(agent, 'out-plan.md'));
   await fs.symlink(agent, path.join(base, 'juniper-link'));
+  await fs.symlink(
+    path.join(base, 'outside', 'index.html'),
+    path.join(agent, 'notes/pics/linked.png')
+  );
 });
 
 afterAll(async () => {
@@ -71,6 +95,33 @@ describe('a markdown doc (M1)', () => {
     expect(answer.files.map(({ path: p, contentType }) => [p, contentType])).toEqual([
       ['plan.md', 'text/markdown; charset=utf-8'],
     ]);
+  });
+
+  it.skipIf(process.platform === 'win32')(
+    'copies the pictures it names inside its folder, and reads no other file',
+    async () => {
+      const answer = await copy('notes/report.md', 'doc');
+      expect(answer.ok).toBe(true);
+      if (!answer.ok) return;
+      expect(answer.files.map((file) => file.path)).toEqual([
+        'pics/chart.png',
+        'pics/photo.jpg',
+        'report.md',
+      ]);
+      expect(answer.leftOut.map(({ path: p, reason }) => [p, reason])).toEqual([
+        ['pics/.hidden.png', 'hidden_or_tool'],
+        ['pics/linked.png', 'symlink'],
+      ]);
+    }
+  );
+
+  it('refuses a doc that would hold the parser up, before reading any picture', async () => {
+    expect(await copy('notes/deep.md', 'doc')).toEqual({
+      ok: false,
+      code: 'not_publishable',
+      reason: 'doc_too_complex',
+      path: 'deep.md',
+    });
   });
 
   it('is not a folder, and a folder is not a doc', async () => {
