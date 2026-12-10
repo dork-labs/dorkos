@@ -74,7 +74,9 @@ import request from '@dorkos/test-utils/supertest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { eq, turnEffects, type Db } from '@dorkos/db';
 import { WakeRequestSchema } from '@dorkos/shared/turn-port';
-import { installRunRecord, uninstallRunRecord } from '../../services/runs/index.js';
+import { getRunRecord, installRunRecord, uninstallRunRecord } from '../../services/runs/index.js';
+import { chatKeyOf } from '../../services/session/turn-port/index.js';
+import { turnFacts } from '../../services/session/turn-port/facts.js';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
@@ -341,11 +343,20 @@ describe('signing out the device that sent it', () => {
         .send({ content });
     }
     expect(store.list(SESSION_ID).map((row) => row.content)).toContain('queued behind it');
+    const runId = getRunRecord()?.store.liveRunOf(chatKeyOf(SESSION_ID))?.id;
+    expect(runId).toBeDefined();
 
     endSession(SIGN_IN);
 
     await vi.waitFor(() => expect(fakeRuntime.interruptQuery).toHaveBeenCalledWith(SESSION_ID));
     expect(store.list(SESSION_ID)).toEqual([]);
+    // Written on the run as the Stop button writes it, so the turn reads stopped (DOR-5015).
+    await vi.waitFor(() =>
+      expect(getRunRecord()?.store.get(runId!)?.endingDetail.stopRequests).toEqual([
+        expect.objectContaining({ via: 'stop' }),
+      ])
+    );
+    expect(turnFacts()?.dispatcher.anyStopAsked(runId!)).toBe(true);
   });
 
   it('leaves a turn the desk holds, and the desk’s waiting messages, alone', async () => {

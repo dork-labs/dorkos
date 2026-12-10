@@ -41,7 +41,7 @@ function runningRun(): string {
 beforeEach(() => {
   db = createTestDb();
   runs = installRunRecord(db, { epoch: EPOCH, ownerHolds: () => true });
-  // As start-up wires it (`core-stores.ts`).
+  // A plain record; `startup/steps/capability-wiring/__tests__/turn-usage-wiring.test.ts` drives start-up's own.
   setChatStopRecord({
     request: (sessionId) => recordStopRequest(sessionId, { via: 'stop' }),
     receipt: (request, receipt) =>

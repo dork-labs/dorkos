@@ -122,6 +122,19 @@ export interface RelayRequestServerDeps extends RelayApprovalDeps {
   resolveRuntime: (sessionId: string) => Promise<RelayRuntime>;
   /** Empty a chat's queue, returning what was waiting. */
   clearQueuedMessages: (sessionId: string) => QueuedMessage[];
+  /**
+   * Write a Stop on the chat's run, and its receipt, as the Stop button does
+   * (DOR-5015): handed in at startup; until then a web Stop is not recorded.
+   */
+  recordStop?: RelayStopRecord;
+}
+
+/** Writes a Stop on a chat's run and, later, the runtime's receipt beside it. */
+export interface RelayStopRecord {
+  /** Write the request; returns what to hand back with the receipt. */
+  request(sessionId: string): unknown;
+  /** Write the receipt beside the request `request` returned. */
+  receipt(request: unknown, receipt: InterruptReceipt): void;
 }
 
 /** One stream slot: reserved when asked for, holding its sink once open. */
@@ -536,12 +549,14 @@ export class SessionRelayRequestServer implements RelayRequestServer {
     // As the Stop button: the queue first, then the turn, and whatever was
     // waiting goes back to the web side's composer on every outcome.
     const cancelledQueued = this.deps.clearQueuedMessages(sessionId);
+    const stopped = this.deps.recordStop?.request(sessionId);
     let receipt: InterruptReceipt;
     try {
       receipt = await runtime.interruptQuery(sessionId);
     } catch {
       receipt = { outcome: 'failed', reason: 'delivery-failed', runtime: runtime.type };
     }
+    this.deps.recordStop?.receipt(stopped, receipt);
     this.audit({
       action: 'relay.session.interrupt',
       operation: 'execute',

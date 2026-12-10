@@ -35,14 +35,8 @@ import {
   getRunRecord,
   handOverTurn,
   installRunRecord,
-  recordStopReceipt,
-  recordStopRequest,
   turnPort,
-  type StopRequestRef,
 } from '../../services/runs/index.js';
-import { setTurnUsageOutsideWordsCheck } from '../../services/runs/turn-usage/turn-usage-capability.js';
-import { setChatStopRecord } from '../../services/conversations/chat-messages/sending/recorded-stop.js';
-import { turnReadOutsideWords } from '../../services/core/turn-power/outsider-turn.js';
 import { setRoomTurnDoor } from '../../services/rooms/turn-door/door.js';
 import { reportLostChatMessage } from '../../services/conversations/chat-messages/chat-message-current.js';
 import { knownChatCwd } from '../../services/core/runtime-seam/live-runtime-cwd.js';
@@ -132,9 +126,8 @@ import { startSpaceComputers } from '../space-computers.js';
 import { startForwardingRuntimes } from '../reads/forwarding-runtimes.js';
 import { localExtensionSource } from '../computers/extension-starts.js';
 import { currentServerRole } from '../../lib/server-role.js';
-import { chatKeyOf, requireRecordSink } from '../../services/session/turn-port/index.js';
-import { setDorkosToolTest } from '../../services/session/turn-port/usage/run-usage.js';
-import { isDorkosTool } from '../../services/record/audit/record-tool-use.js';
+import { requireRecordSink } from '../../services/session/turn-port/index.js';
+import { wireTurnUsage } from './capability-wiring/turn-usage-wiring.js';
 import { RoomTurnAnswers } from '../../services/rooms/turn-answers/turn-answers.js';
 import { setStoredUsageLimitReader } from '../../services/rooms/notices/usage-limit.js';
 import { exposeDesktopCardKeyMint } from '../../services/telemetry/desktop-card-key.js';
@@ -224,23 +217,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
     move: continueOnRuntime,
     links: (chatId) => chatLinkLines(chatId, accountMoveInto),
   });
-  // The turn usage meter counts DorkOS's own tools as the audit trail tells them, a chat stop
-  // is written on its run, and the usage read knows a turn that read outside words (DOR-5015).
-  setDorkosToolTest(isDorkosTool);
-  setChatStopRecord({
-    // Only a turn that is under way: a chat stop must not cancel a run still starting,
-    // which the Stop button's own path handles with its queue (DOR-5566).
-    request: (sessionId) => {
-      const live = getRunRecord()?.store.liveRunOf(chatKeyOf(sessionId));
-      if (live?.status !== 'started' && live?.status !== 'running') return undefined;
-      return recordStopRequest(sessionId, { via: 'stop' });
-    },
-    receipt: (request, receipt) =>
-      recordStopReceipt(request as StopRequestRef | undefined, receipt),
-  });
-  setTurnUsageOutsideWordsCheck((sessionId, agentPath) =>
-    turnReadOutsideWords(sessionId, agentPath)
-  );
+  // The turn usage ledger's pieces get what they read from other domains (DOR-5015).
+  wireTurnUsage();
   const runs = installRunRecord(db, {
     epoch: ulid(),
     extensionStarts: localExtensionSource(db),
