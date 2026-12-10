@@ -5,6 +5,29 @@ description: All notable changes to DorkOS, following Keep a Changelog format an
 
 All notable changes to DorkOS are documented here. This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.149.0] - 2026-12-10
+
+### Added
+
+- DorkOS checks your installed packages for updates in the background, every few hours. A security fix sends you a notification; other new versions add one row to Activity (DOR-3069, DOR-3829).
+- A security fix on offer is a card in your Inbox, with Update… and Skip this version. Marketplace counts the packages with an update, and Settings → Notifications → Update notices chooses what you hear about (DOR-3069, DOR-3829).
+- The `/flow` tool can now read Linear through an agent's own Linear connection in DorkOS, with read-only queries. Each query runs only with the Read access the person already gave that agent on that account, can't change anything in Linear, and counts as a read for the chat like any other. Every query is recorded in the audit log by its name, never its text. An answer over 1 MB is refused with nothing kept. (DOR-5645)
+- DorkOS now keeps its own record of what each agent turn used: tokens, cost, time and tool calls. It stays on your computer, works with usage sharing off, and is never sent anywhere. It keeps 13 months by default; change that with the `turnUsage.retentionMonths` setting, or clear it all at once.
+- A plugin can now keep its app for all agents. Installing it into one agent leaves the app out when it's already installed for all agents, so you no longer get one copy of the same app per project. The install preview and the update card say where the app comes from, and when its version differs from this agent's.
+- A Markdown doc an agent publishes now opens as a readable page with headings, lists, tables, code and its pictures, instead of raw text. It is made once, when you publish, and holds no script: any HTML written in the Markdown is left out, links can only go to web or email addresses, and only pictures from the doc's own folder are shown. A picture from anywhere else shows as a link.
+
+### Changed
+
+- Your agents can now change how many agent chats run at once, by the access you give them. Lowering it never asks. Raising it asks you first, unless you set **Change how many agent chats run at once** to Allowed for that agent under **DorkOS settings** on its Permissions page. The agent has to say why, and each change shows in Activity with the old and new number. (DOR-3441)
+- A chat that read words DorkOS can't vouch for can never raise this limit, whatever its access. The most anyone can set is 64, and lowering it never stops a chat that is already running. (DOR-3441)
+
+### Fixed
+
+- A chat a teammate's work started now keeps that teammate's limits when DorkOS picks it up on its own: after an approval is answered, after a sign-in, after a restart, when an account's limit resets, or when DorkOS moves the chat to another account itself. Before, those turns ran at your full level.
+- Removing a plugin from a project you opened through a symlinked folder now clears that copy's approval too, instead of leaving it behind.
+- Install and update cards now say "for all agents", the same words the Marketplace uses, instead of "installed globally".
+- The update check takes a package's security-fix marks only from the marketplace you installed it from. If that marketplace can't be reached and another one lists a package of the same name, the update check keeps what it found before (DOR-3069).
+
 ## [0.148.0] - 2026-12-09
 
 ### Note for people upgrading
@@ -931,40 +954,4 @@ There is no 0.145.0. This release comes straight after 0.144.1. It is numbered 0
 - **Settings → Backups** is gone. Backups 0.140.0 made stay in the folder, and 0.139.0 doesn't remove them.
 - A scheduled run your computer slept through no longer runs again after it wakes.
 
-## [0.139.0] - 2026-11-20
-
-> DorkOS 0.139.0 lets you finish signing in through the Agent browser with a Done signing in button. Codex chats switch to a model that works instead of stopping, and quitting while DorkOS starts no longer crashes it.
-
-### Note for people upgrading
-
-- If you reach DorkOS from your other devices, use a long password you don't use anywhere else, and turn on Wi-Fi access only on networks you trust, like your home network.
-- **Codex chats on your own sign-in now check their model against the models your OpenAI account lists.** A model that isn't listed, even one set in Codex's own settings, is swapped for your account's default, and that chat keeps it. (DOR-3168)
-- In a room bridged to Telegram or Slack, your own phone's posts still count as someone else's for now. (DOR-4453)
-- On Linux, Codex at Full access doesn't start if Claude Code has run on the same machine, and that includes the Docker image. Use Ask first or Workspace write there for now. We're fixing it (DOR-3965).
-- On a Mac, Codex chats can't delete or move folders (rm -r, rmdir, mv). We're fixing it (DOR-4358).
-- Known issue: offline, OpenCode's first turn in a new folder can take about a minute. Online, the first turn waits about 10 seconds once. A fix is coming in a later release (DOR-4422).
-- Known issue: Codex won't start in a folder whose Git path has `* ? [ ] { }` in its name, like `site [old]`, or in a worktree whose Git folder is gone, at any level. Use another folder for now. We're fixing it (DOR-4542).
-
-### Security
-
-- An approval stays tied to exactly the action you saw. If DorkOS can't describe an action that exactly, it turns it down instead of asking you. (DOR-3137)
-- Shell commands on the DorkOS runtime now say they come from an agent, as they already did on Claude Code, Codex and OpenCode. Tools that check, like the /flow plugin, can tell an agent ran them. (DOR-3717)
-
-### Fixed
-
-- Sign-in no longer reports success to your agent without opening a window. If the sign-in window doesn't open, asking again opens it or says why not. (DOR-4731)
-- When your agent hands you the Agent browser to sign in, the card now has a **Done signing in** button from the moment the sign-in window opens. Press it to close the window, save your sign-in and hand the browser back. On a Mac, closing that window left Chrome running, so your agent waited forever. There, Done signing in quits it the way ⌘Q does. If it doesn't quit, the card asks you to click it and press ⌘Q, and your sign-in still saves. If the sign-in can't be saved, the card says so and offers **Sign in again**. **Stop task** leaves the window open for you, and the browser panel offers **Done signing in** for any sign-in window still open. (DOR-4731)
-- When the model a Codex chat on your own sign-in asks for isn't available, the chat no longer stops. It switches to your account's default model, keeps using it, and tells you which one. This doesn't apply on DorkOS credits or a custom model server. (DOR-3168)
-- After you change the DorkOS runtime's default model, picking an older chat's own model in its model menu works again instead of being refused, including after you restart DorkOS. (DOR-4488)
-- Quitting or updating DorkOS while it's still starting no longer crashes it. It closes cleanly. (DOR-4689)
-
-### Going back
-
-0.139.0 adds no database changes. It adds one group of settings, `runtimes.loadGate`, for a feature that isn't turned on yet. 0.138.0 ignores it and leaves it in your settings file. To go back, install 0.138.0. It starts normally.
-
-- If you go back to 0.138.0, a Codex chat that switched models shows "This part of the chat couldn't be shown." where the note naming the new model was. The rest of the chat shows normally. It's cosmetic.
-- Codex chats that already switched keep the model they switched to. Others whose model isn't available stop again instead of using your account's default.
-- The sign-in card loses its Done signing in button, and on a Mac, closing the sign-in window can leave your agent waiting again.
-- Picking an older chat's own model on the DorkOS runtime can be refused again after you change its default model.
-
-Older releases (v0.1.0 – v0.138.0) live in the [Changelog archive](/docs/changelog-archive).
+Older releases (v0.1.0 – v0.139.0) live in the [Changelog archive](/docs/changelog-archive).
