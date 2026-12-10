@@ -141,7 +141,7 @@ export class PluginInstallFlow {
         : undefined;
     const { ownership, finish } = flowOwnership(manifest, opts);
     // A plugin that keeps its apps for all agents leaves them out here (DOR-3539).
-    const omitApps = leavesAppsOut(manifest, opts.projectPath);
+    const omitApps = leavesAppsOut(manifest, opts.projectPath, this.deps.dorkHome);
 
     // Capture the prior install's bundled extension IDs BEFORE the transaction
     // moves the existing target aside. Empty for a fresh install.

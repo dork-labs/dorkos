@@ -2,18 +2,45 @@
  * Tests for which installs leave a plugin's apps out, and what the preview
  * says about it (DOR-3539).
  */
-import { describe, expect, it } from 'vitest';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { describeAppsLeftOut, isAppsPath, leavesAppsOut } from '../extension-scope.js';
 
 describe('leavesAppsOut', () => {
-  it('is true only for a plugin that keeps its apps for all agents, installed into a project', () => {
-    const scoped = { type: 'plugin' as const, extensionScope: 'global' as const };
-    expect(leavesAppsOut(scoped, '/projects/a')).toBe(true);
-    expect(leavesAppsOut(scoped, undefined)).toBe(false);
-    expect(leavesAppsOut({ type: 'plugin' }, '/projects/a')).toBe(false);
-    expect(leavesAppsOut({ type: 'skill-pack', extensionScope: 'global' }, '/projects/a')).toBe(
-      false
-    );
+  let dorkHome: string;
+  beforeEach(() => {
+    dorkHome = mkdtempSync(path.join(tmpdir(), 'extension-scope-home-'));
+  });
+  afterEach(() => rmSync(dorkHome, { recursive: true, force: true }));
+
+  const scoped = { type: 'plugin' as const, name: 'flow', extensionScope: 'global' as const };
+  /** Install `flow` for all agents, carrying its app. */
+  const installShared = () =>
+    mkdirSync(path.join(dorkHome, 'plugins', 'flow', '.dork', 'extensions', 'flow'), {
+      recursive: true,
+    });
+
+  it('is true only for a plugin that keeps its apps for all agents, installed into a project, when an install for all agents carries them', () => {
+    installShared();
+    expect(leavesAppsOut(scoped, '/projects/a', dorkHome)).toBe(true);
+    expect(leavesAppsOut(scoped, undefined, dorkHome)).toBe(false);
+    expect(leavesAppsOut({ type: 'plugin', name: 'flow' }, '/projects/a', dorkHome)).toBe(false);
+    expect(
+      leavesAppsOut(
+        { type: 'skill-pack', name: 'flow', extensionScope: 'global' },
+        '/projects/a',
+        dorkHome
+      )
+    ).toBe(false);
+  });
+
+  it('keeps the apps in the project while nothing installed for all agents carries them', () => {
+    expect(leavesAppsOut(scoped, '/projects/a', dorkHome)).toBe(false);
+    // An install for all agents with no apps folder is no app either.
+    mkdirSync(path.join(dorkHome, 'plugins', 'flow', '.dork'), { recursive: true });
+    expect(leavesAppsOut(scoped, '/projects/a', dorkHome)).toBe(false);
   });
 });
 
@@ -32,9 +59,9 @@ describe('isAppsPath', () => {
 });
 
 describe('describeAppsLeftOut', () => {
-  it('says where the app comes from when nothing is installed for all agents', () => {
+  it('says where the app comes from when the version installed for all agents is unreadable', () => {
     expect(describeAppsLeftOut('Flow', '0.105.0', null)).toBe(
-      "This installs Flow for this agent only, without its app. Flow's app comes with installing Flow for all agents."
+      'This agent gets Flow without its app; the app runs from the install for all agents.'
     );
   });
 

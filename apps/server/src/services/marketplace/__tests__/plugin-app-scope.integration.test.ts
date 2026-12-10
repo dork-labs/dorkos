@@ -4,10 +4,11 @@
  * config, in a temp `dorkHome`, so what is asserted is what a person
  * gets: the stored approvals, the enabled list and whether the app runs.
  *
- * The old version carried its app into the project; the new one leaves it out.
- * The update must remove that copy and its approval, never turn the app off by
- * id (which would stop it for every agent), and never touch the approval of
- * the copy installed for all agents.
+ * The old version carried its app into the project; the new one leaves it out
+ * while an install for all agents carries it. The update must then remove the
+ * project's copy, never turn the app off by id (which would stop it for every
+ * agent), and never touch the approval of the copy installed for all agents.
+ * With nothing installed for all agents, the project keeps its app.
  *
  * @vitest-environment node
  */
@@ -122,22 +123,21 @@ describe('updating a project install to a version that keeps its app for all age
     await manager.whenIdle();
   }
 
-  it('removes the project copy and its approval, and leaves the app on', async () => {
+  it('keeps the app in the project, still running, while nothing is installed for all agents', async () => {
     const first = await harness().install({
       name: await writeVersion('1.0.0', false),
       projectPath: project,
     });
     expect(await manager.approveToRun('shared-app')).not.toBeNull();
-    expect(extensions().approvedSources?.['shared-app']?.path).toContain(first.installPath);
 
     await approvedUpdate(await writeVersion('2.0.0', true));
 
-    expect(await exists(path.join(first.installPath, '.dork', 'manifest.json'))).toBe(true);
-    expect(await exists(path.join(first.installPath, '.dork', 'extensions'))).toBe(false);
-    expect(extensions().approvedSources?.['shared-app']).toBeUndefined();
-    // Never turned off by id: that would stop every other copy too.
-    expect(extensions().disabled).not.toContain('shared-app');
+    // Leaving it out would leave the person with no app at all.
+    expect(await exists(path.join(first.installPath, '.dork', 'extensions', 'shared-app'))).toBe(
+      true
+    );
     expect(extensions().enabled).toContain('shared-app');
+    expect(runs()).toBe(true);
   });
 
   it('never touches the approval of the copy installed for all agents, which keeps running', async () => {
@@ -150,6 +150,10 @@ describe('updating a project install to a version that keeps its app for all age
 
     await approvedUpdate(await writeVersion('2.0.0', true));
 
+    // The project copy's app is gone, and nothing was turned off by id.
+    const projectCopy = path.join(project, '.dork', 'plugins', PLUGIN, '.dork', 'extensions');
+    expect(await exists(projectCopy)).toBe(false);
+    expect(extensions().disabled).not.toContain('shared-app');
     expect(extensions().approvedSources?.['shared-app']).toEqual(sharedApproval);
     expect(manager.get('shared-app')?.path).toContain(shared.installPath);
     expect(runs()).toBe(true);

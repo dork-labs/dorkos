@@ -106,7 +106,7 @@ export class InstallUpdater {
     // it has no approval to carry, and the uninstall half keeps none of this
     // folder's: it forgets each one and turns nothing off, since the apps run
     // from the install for all agents.
-    const appsLeftOut = leavesAppsOut(staged.manifest, req.projectPath);
+    const appsLeftOut = leavesAppsOut(staged.manifest, req.projectPath, this.deps.dorkHome);
     const approvalCarry =
       req.approvedContentHash !== undefined && staged.manifest.type === 'plugin' && !appsLeftOut
         ? await this.deps.pluginFlow.planApprovalCarry(

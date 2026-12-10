@@ -14,22 +14,48 @@
  *
  * @module services/marketplace/lib/extension-scope
  */
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { gt, valid } from 'semver';
 import { EFFECT_BEARING_PATHS, type MarketplacePackageManifest } from '@dorkos/marketplace';
+import { installRootDirForType } from './install-roots.js';
 
 /**
  * Whether this install leaves the package's apps out: a plugin that keeps its
- * apps for all agents, installed into one project.
+ * apps for all agents, installed into one project, while an install of it for
+ * all agents carries them. With no such install the project copy keeps its
+ * apps, as before: leaving them out would leave the person with no app at all.
+ *
+ * The preview, the install and the update all ask this once each; an install
+ * for all agents that appears or goes between the preview and the update
+ * changes what is disclosed, and the update refuses rather than guess.
  *
  * @param manifest - The package's manifest.
  * @param projectPath - The project, for a project install; undefined for all agents.
+ * @param dorkHome - The DorkOS home, where the install for all agents lives.
  */
 export function leavesAppsOut(
-  manifest: Pick<MarketplacePackageManifest, 'type'> & { extensionScope?: 'global' },
-  projectPath: string | undefined
+  manifest: Pick<MarketplacePackageManifest, 'type' | 'name'> & { extensionScope?: 'global' },
+  projectPath: string | undefined,
+  dorkHome: string
 ): boolean {
   return (
-    projectPath !== undefined && manifest.type === 'plugin' && manifest.extensionScope === 'global'
+    projectPath !== undefined &&
+    manifest.type === 'plugin' &&
+    manifest.extensionScope === 'global' &&
+    sharedCopyCarriesApps(dorkHome, manifest.name)
+  );
+}
+
+/** Whether the install for all agents of `name` is there and carries its apps. */
+function sharedCopyCarriesApps(dorkHome: string, name: string): boolean {
+  return existsSync(
+    path.join(
+      dorkHome,
+      installRootDirForType('plugin'),
+      name,
+      ...EFFECT_BEARING_PATHS.extensions.split('/')
+    )
   );
 }
 
@@ -65,10 +91,7 @@ export function describeAppsLeftOut(
   sharedVersion: string | null
 ): string {
   if (sharedVersion === null) {
-    return (
-      `This installs ${name} for this agent only, without its app. ` +
-      `${name}'s app comes with installing ${name} for all agents.`
-    );
+    return `This agent gets ${name} without its app; the app runs from the install for all agents.`;
   }
   if (sharedVersion === version) return '';
   const both = `${name}'s app for all agents is on v${sharedVersion}. This agent gets v${version}.`;

@@ -487,7 +487,7 @@ export class PermissionPreviewBuilder {
 
     // A plugin that keeps its apps for all agents, installed into one project,
     // places none of them, so none are listed (DOR-3539).
-    const omitApps = leavesAppsOut(manifest, opts.projectPath);
+    const omitApps = leavesAppsOut(manifest, opts.projectPath, this.dorkHome);
     preview.fileChanges = await this.computeFileChanges(packagePath, installRoot, omitApps);
 
     const extensionManifests = omitApps ? [] : await readExtensionManifests(packagePath);
