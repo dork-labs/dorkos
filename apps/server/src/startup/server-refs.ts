@@ -16,6 +16,7 @@ import type { AgentRuntimeLike, RelayCore, AdapterRegistry } from '@dorkos/relay
 import type { TaskSchedulerService } from '../services/tasks/task-scheduler-service.js';
 import type { ConfirmationProvider } from '../services/marketplace-mcp/confirmation-provider.js';
 import type { MarketplaceInstaller } from '../services/marketplace/installer/marketplace-installer.js';
+import type { PackageCacheRetention } from '../services/marketplace/cache/package-cache-retention.js';
 import type { AdapterManager } from '../services/relay/adapter-manager.js';
 import type { TraceStore } from '../services/relay/trace-store.js';
 import type { MeshCore } from '@dorkos/mesh';
@@ -133,6 +134,8 @@ export interface ServerRefs {
   skillsWatcher: SkillsWatcherHandle | undefined;
   /** Hot reload for dev links (DOR-2696); absent when the marketplace did not start. */
   devLinkWatcher: DevLinkWatcher | undefined;
+  /** The package cache's retention owner (DOR-2484); absent when the marketplace did not start. */
+  marketplaceCacheRetention: PackageCacheRetention | undefined;
   /** The turn-end half of the same trigger; absent whenever {@link skillsWatcher} is. */
   turnEndReprojection: TurnEndReprojection | undefined;
   /**
@@ -249,6 +252,7 @@ export function createServerRefs(): Omit<ServerRefs, BareServerRefs> {
     taskRegistrar: undefined,
     skillsWatcher: undefined,
     devLinkWatcher: undefined,
+    marketplaceCacheRetention: undefined,
     turnEndReprojection: undefined,
     attachAgentTaskRoots: undefined,
     searchIndexer: undefined,

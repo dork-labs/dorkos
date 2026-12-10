@@ -28,7 +28,8 @@ import {
 import type { MarketplaceMcpDeps } from '../../marketplace-mcp/marketplace-mcp-tools.js';
 import { BoundaryError, validateBoundary } from '../../../lib/boundary.js';
 import { logger } from '../../../lib/logger.js';
-import { UnreadableInstallsError } from '../cache/package-cache-retention.js';
+import { RetentionStoppedError } from '../cache/package-cache-retention.js';
+import { UnreadableInstallsError } from '../cache/recorded-installs.js';
 import {
   HeldBackReviewError,
   reviewHeldBackPackage,
@@ -136,6 +137,9 @@ export const marketplacePruneCacheCapability = defineCapability({
         });
         throw marketplaceRefusal('MARKETPLACE_CACHE_INSTALLS_UNREADABLE');
       }
+      // DorkOS is shutting down: nothing went wrong, so nothing to log as one.
+      if (err instanceof RetentionStoppedError)
+        throw marketplaceRefusal('MARKETPLACE_CACHE_NOT_PRUNED');
       logger.error('[Marketplace] Failed to prune cache', err);
       throw marketplaceRefusal('MARKETPLACE_CACHE_NOT_PRUNED');
     }
