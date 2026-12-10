@@ -132,6 +132,8 @@ export interface MarketplaceStartupDeps {
 export interface StartedMarketplace {
   /** Watches dev-linked packages. */
   devLinkWatcher: DevLinkWatcher | undefined;
+  /** The package cache's retention owner, stopped at shutdown (DOR-2484). */
+  cacheRetention: PackageCacheRetention | undefined;
   /** Confirms template installs. */
   templateConfirmationProvider: ConfirmationProvider | undefined;
   /** Installs an agent package, for agent creation from a template. */
@@ -165,6 +167,7 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
     mountedRouters,
   } = deps;
   let devLinkWatcher: DevLinkWatcher | undefined;
+  let cacheRetention: PackageCacheRetention | undefined;
   let templateConfirmationProvider: ConfirmationProvider | undefined;
   let agentPackageInstaller: StartedMarketplace['agentPackageInstaller'];
   let marketplaceMcpDeps: MarketplaceMcpDeps | undefined;
@@ -341,6 +344,7 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
       logger,
     });
     marketplaceCacheRetention.start();
+    cacheRetention = marketplaceCacheRetention;
 
     // Ask a person about every global package held back from sessions because
     // nobody approved what it runs (DOR-2306). Fire-and-forget: a card stays
@@ -591,6 +595,7 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
   }
   return {
     devLinkWatcher,
+    cacheRetention,
     templateConfirmationProvider,
     agentPackageInstaller,
     marketplaceMcpDeps,

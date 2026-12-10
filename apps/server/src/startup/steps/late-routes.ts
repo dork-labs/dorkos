@@ -332,6 +332,7 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
   // `/api/marketplace` call says why instead (DOR-4777).
   ({
     devLinkWatcher: refs.devLinkWatcher,
+    cacheRetention: refs.marketplaceCacheRetention,
     templateConfirmationProvider: refs.templateConfirmationProvider,
     agentPackageInstaller: refs.agentPackageInstaller,
     marketplaceMcpDeps: refs.marketplaceMcpDeps,

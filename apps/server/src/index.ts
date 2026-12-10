@@ -510,6 +510,8 @@ async function shutdownServices(reason: ShutdownReason = 'shutdown', onOpenCodeS
     refs.accountUsageStore = undefined;
   }
   legacyRecordSweep.abort();
+  // No cache sweep starts from here on; one already deleting finishes (DOR-2484).
+  await refs.marketplaceCacheRetention?.stop();
   refs.remoteCommunitySubscriptions?.stop();
   refs.remoteAgentAvailability?.stop();
   refs.remoteAgentAvailability = undefined;
