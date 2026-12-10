@@ -13,6 +13,71 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Only /system:release compiles fragments into a version section below.
 -->
 
+## [0.148.0] - 2026-12-09
+
+### Note for people upgrading
+
+- If an installed plugin's skill writes a comma or brackets inside `Bash(...)` in a one-line `allowed-tools`, or leaves a bracket unclosed, DorkOS now splits that line differently. A global plugin like that is held back until you approve it again, once (DOR-3059)
+- An answer you already gave is kept. If you said no, nothing changes. If you never answered, you see the new notice or card before anything is sent (DOR-4999)
+- To turn sharing off, run `dorkos telemetry disable`, press **Turn off sharing** on the card, or use Settings → Privacy & Data. `DO_NOT_TRACK=1` turns off everything DorkOS sends, on every build. To ship an image with the default off, set `DORKOS_TELEMETRY_DEFAULT=off` (DOR-4999)
+
+### Added
+
+- Marketplace authors can mark a release as a security fix in `dorkos.json`, and the update check says when an update includes one, even a release it skips past (DOR-3069).
+- When a Marketplace install or update downloads npm libraries, DorkOS now checks them for known security problems with npm's own audit. The install's notice says how many libraries have problems, and the package's row in Installed names the most serious ones and keeps showing them until it is reinstalled. It never stops the install. If the check can't run (offline, for example), the notice says "Couldn't check this package's libraries for known problems." (DOR-2395)
+- `dorkos package validate` now warns when a skill or command's `allowed-tools` lets the agent run any shell command without asking. That covers a bare `Bash`, `Bash(*)` or `*`, and a wildcard that starts with a shell, an interpreter or a wrapper, like `Bash(sh:*)` or `Bash(sudo:*)`. The package still validates. The warning, `BROAD_COMMAND_ALLOW`, names the file and suggests allowing only the commands the skill needs, like `Bash(git status:*)` (DOR-3059)
+- A skill can say why it needs its tools in `metadata.allowed-tools-reason`. The install card and `dorkos install` show that reason as the package's own words, cut at 200 characters (DOR-3059)
+- A DorkOS in the cloud can now sign everyone out when DorkOS Cloud asks: every sign-in on every browser and phone ends, every API key stops working, link codes that haven't been used stop working, and linked computers must get a new key before they connect again. It all happens before your DorkOS serves anyone again, and its activity log records it
+- A key set in the `MCP_API_KEY` environment variable can't be turned off this way. Change it yourself if you're asked to
+- After your DorkOS in the cloud signs everyone out, a computer you linked before the problem began gets a new key on its own, using the key it proved it holds when you linked it. A computer linked after that, or every computer when the start isn't known, needs you to link it again
+- You can let chosen agents create, edit and archive Linear issues without asking you each time, and turn it off in one click. Open your Linear account under Connections, then under "Issues without asking" add the agent, tick its teams and confirm it's you. It covers issues and their comments, only in chats your team started, up to 30 changes and 10 archives an hour. Deletes and everything else still ask (DOR-5645)
+- Mini app tools now get a `callId` with each call: a fresh id for that one call, good only while it runs. It never names the chat that called. Tools that ignore it work exactly as before (DOR-5305).
+- With feature usage sharing on, DorkOS sends one more event at most once a day: how your DorkOS is set up, in rough ranges like "2-5 agents", never exact numbers or names. The full list is on the telemetry page.
+- A command an agent runs in its own shell, like the `/flow` tool, can now reach the chat's connected apps through DorkOS. It gets exactly what the agent's own tools get: the same accounts, the same allowance, the same approval cards and the same Activity record. It works only from this computer and only while the chat's turn runs, and it never deletes anything (DOR-5645)
+- When your DorkOS is signed in to DorkOS Cloud, it gets its DorkOS Publish key on its own the first time an agent publishes a page, so you don't paste one. If that key stops working, DorkOS gets a new one once and tries again. A key you set yourself in Settings is always the one used, and DorkOS never replaces it.
+
+### Changed
+
+- When an updated mini app waits in Activity, it says it is an update from the version you last allowed, and what the new version asks for beyond it ("Allow the Flow update? v1.2.0 → v1.3.0. It now also wants to connect to api.example.com."), instead of reading like a new install. This holds when only new places wait and the app keeps running. (DOR-4984)
+- Warning notices across DorkOS now show their warning icon in amber, so they stand apart from successes at a glance (DOR-2395)
+- Before you install a package, its summary line now says when a skill in it can run shell commands without asking, and whether it can run any shell command. Before, a package whose skill was allowed `Bash` still read "Declares no commands". A skill that can run any shell command is marked as a warning on the install card, on the approval card and in `dorkos install` (DOR-3059)
+- Official builds (the Mac app, the Windows alpha, npm and the official Docker image) now share anonymous usage data by default: a daily ping, marketplace install counts and a few named feature-usage events. DorkOS tells you first. With npm you see a notice in your terminal, and sending starts the next time DorkOS starts. The Docker image usually can't tell where it runs, so it waits for a choice. The Mac and Windows apps show a card first. It never carries your prompts, code, files or chats (DOR-4999)
+- In the EU, the EEA, the UK and Switzerland, or when DorkOS can't tell where you are, nothing is sent until you choose. The card has two equal buttons, **Don't share** and **Share** (DOR-4999)
+- If you link DorkOS to a DorkOS account while sharing is on, your usage data is tied to that account from the next time you link. It is then no longer anonymous to us. The link uses a random account id, never your name or email. If you already turned account linking off, it stays off (DOR-4999)
+- Builds from source still send nothing unless you turn it on (DOR-4999)
+- Crash reports and AI run summaries stay off until you turn them on, on every build (DOR-4999)
+- An agent's `git commit` and `git push` no longer wait in the computer's line for heavy jobs. They start within about a minute, even while a build runs.
+- When every heavy-job slot is taken but the computer has memory to spare, the next job in line can start too, up to three at a time.
+- If you share anonymous usage data, DorkOS now also notes when it updates, which setup steps you finish, when it restarts, and where you turned sharing on. Turning sharing off sends nothing. It sends at most 60 of these a day, and never anything you wrote. The full list is on dorkos.ai/telemetry.
+- Shared usage data now also counts, in rough ranges and fixed lists, the agents, rooms, chats, connected apps, mini apps and schedules you create and use. Never their names or what anyone wrote.
+- If you share anonymous usage data, the notes about updates, setup steps and your sharing choice are no longer crowded out on a busy day. Restart notes and sharing-choice notes each have their own small daily limit.
+- Shared usage data now also counts each agent turn, in rough ranges: how it ended, how long it took, what it cost and which kinds of tool it used. Never what anyone wrote, the model's exact name or a tool's name. At most 100 a day.
+
+### Fixed
+
+- "Allow all" for a plugin's mini apps now trusts only the install record DorkOS itself wrote. A plugin installed before this update may ask about each mini app on its own until its next update.
+- Updating a package now shows the npm libraries the new version downloads, marking each one as new or changed since the version you have. Before, update approvals never mentioned them. A new library, or one that now comes from a git repository or a download link instead of a version number, makes the app ask before updating, even when the new version runs nothing else on its own. `dorkos update --apply` lists them too, and so does the install approval card (DOR-2393)
+- The libraries DorkOS lists now match what npm installs: an optional library that replaces a required one of the same name, and the peer libraries npm installs along with the package (DOR-2393)
+- A chat that tries to start while DorkOS is still starting up is now refused instead of running without the agent's own Files & commands setting.
+- The work queue now says "Waiting: the next chat starts when one running now finishes." when a chat is queued behind others.
+- The desktop app no longer stops itself while DorkOS starts slowly on a large data folder. Before, a start that took more than about a minute, such as a data update after an upgrade, ended in "DorkOS couldn't start", and the same thing happened at every launch. The app now waits as long as the server keeps working, up to 30 minutes.
+- A new OpenCode agent's first message no longer waits minutes in silence and then fails. OpenCode installs a support package the first time it opens a folder, and that install used to run inside the first turn. DorkOS now runs it before OpenCode starts.
+- When OpenCode is slow to get ready, the chat now says "OpenCode is getting ready. The first message can take a few minutes." If it still isn't ready after 10 minutes, the turn ends and asks you to check your connection, then send it again.
+- Stopping an OpenCode turn while it is still getting ready now stops it for good. Before, the message could still be sent later to a chat nobody was watching, and a request to run a command waited forever with no answer.
+- The card asking to move an agent to another account shows the agent's folder cleanly, with any hidden character in the folder's name shown as a visible mark. A yes applies only to the exact agent and folder the card was raised for. (DOR-5626)
+- The record no longer ties an approval made with login off to the owner's account. (DOR-5626)
+- On a large install, the daily backup no longer freezes DorkOS for minutes. DorkOS keeps answering while the backup finishes.
+- A chat no longer goes quiet for good when the background work it was waiting on ends with nothing to wake it. If a helper or the agent's process dies and no turn follows, DorkOS checks every 15 minutes, for up to four hours, and wakes the chat once so the agent can carry on. It never does this after you, a pause or another chat stopped the work.
+- When DorkOS stops a chat's background work after four hours, the chat gets one turn that tells the agent, so it can start the work again or tell you. Work started in that turn never wakes the chat a second time.
+- When you stop a Claude Code reply, the agent's next turn is told that the background work that reply started stopped with it, so it doesn't wait for results that will never come.
+- A chat an agent started now counts as gone quiet after 30 minutes, not 2 hours, and the agent hears at its next heartbeat. While the agent has an open promise, its heartbeat runs at least every 30 minutes, outside working hours too.
+- An agent's chat that runs out of usage in the middle of its work now moves to another account by itself and keeps going, instead of waiting for you. It only moves to accounts you let agents pick, never your main sign-in unless you let agents use it, and never one that is 80% used or more. Chats already waiting move as soon as an account has room. Your own chats still wait for your choice, even after a move, and a move you cancel stays cancelled.
+- When a chat an agent started goes quiet, the agent now checks on it within about 30 minutes, even with no open promise and outside working hours. Before, it could wait up to 2 hours. Once it has heard about that quiet chat twice, it goes back to its usual pace.
+
+### Security
+
+- When you tell DorkOS never to use a Claude folder, it stops reading and watching that folder right away and closes idle Claude processes on it; a reply already running finishes first (DOR-3418).
+
 ## [0.147.0] - 2026-12-07
 
 ### Added
@@ -907,62 +972,10 @@ There is no 0.145.0. This release comes straight after 0.144.1. It is numbered 0
 - The sign-in card loses its Done signing in button, and on a Mac, closing the sign-in window can leave your agent waiting again.
 - Picking an older chat's own model on the DorkOS runtime can be refused again after you change its default model.
 
-## [0.138.0] - 2026-11-19
+Older releases (v0.1.0 – v0.138.0) are archived in [changelog/archive/CHANGELOG-v0.1.0-to-v0.138.0.md](changelog/archive/CHANGELOG-v0.1.0-to-v0.138.0.md).
 
-> DorkOS 0.138.0 lists every setting, riskiest first, when an agent asks to change several at once. A chat that took in outside words now stays held until you write in it, apps can play long videos, and an agent can take back a request it no longer needs.
-
-### Note for people upgrading
-
-- **After a chat takes in words DorkOS can't vouch for, like a stranger's message, an email the agent read or a web page, that chat stays held until you type your own next message in it in the DorkOS app.** Until then, its scheduled runs and heartbeats can't send through a connected app, and other agents' messages there ask you first. This includes chats that were held when you update. Waiting or a restart doesn't clear it, and for now neither does a message you send from Telegram or Slack. (DOR-4515)
-- **When a page on a canvas sends events to an agent, that turn now counts as outside words,** so it asks you before it sends anything or does something it can't undo in an outside account, and the chat stays held until you write in it. (DOR-4603)
-- **An agent that reads another agent's scheduled runs now needs its chat at Full autonomy.** Below Full it's told the runs aren't its to read. (DOR-4600)
-- **A settings card that includes a setting only you may change no longer offers Always allow,** so those cards ask each time. (DOR-4778)
-- **Mode-change cards for a scheduled task raised before this update need asking again.** The agent is told to send its request again. (DOR-4335)
-- In a room bridged to Telegram or Slack, your own phone's posts still count as someone else's for now. (DOR-4453)
-- On Linux, Codex at Full access doesn't start if Claude Code has run on the same machine, and that includes the Docker image. Use Ask first or Workspace write there for now. We're fixing it (DOR-3965).
-- On a Mac, Codex chats can't delete or move folders (rm -r, rmdir, mv). We're fixing it (DOR-4358).
-- Known issue: offline, OpenCode's first turn in a new folder can take about a minute. Online, the first turn waits about 10 seconds once. A fix is coming in a later release (DOR-4422).
-- Known issue: Codex won't start in a folder whose Git path has `* ? [ ] { }` in its name, like `site [old]`, or in a worktree whose Git folder is gone, at any level. Use another folder for now. We're fixing it (DOR-4542).
-
-### Security
-
-- When an agent asks to change several DorkOS settings at once, the approval card lists every one by name, riskiest first, and never shortens a setting only you may change. A change too large to show whole is turned down, and a card with any setting only you may change doesn't offer Always allow. (DOR-4778)
-- A chat that took in words DorkOS can't vouch for now stays held until you type your own next message in it in the DorkOS app. Until then, another agent's message there asks you first before it sends anything through a connected app or does something in an outside account it can't undo, and it can't raise its own power or reveal a secret DorkOS holds. A scheduled run or heartbeat there can't do any of those things. Waiting never clears the hold. This is for chats, not rooms. (DOR-4515)
-- When a page on a canvas sends events to an agent, the turn they start now counts the page's text as words from outside your team, like a mini app's message. (DOR-4603)
-- In an agent's chat, the run-history tool now answers only for that agent's own schedules and for schedules that belong to no agent. Another agent's runs need a chat at Full autonomy whose turn read no outside words, the same rule as changing that agent's schedule. The app and its people see every schedule's runs, as before. (DOR-4600)
-- A video link plays one video from one app and nothing else. It never acts as you. It stops working after 10 minutes unused, after 2 hours at most, and as soon as the app is turned off, reloaded or updated. DorkOS's logs hide the link's secret part. (DOR-4321)
-
-### Added
-
-- Apps with their own server part can now play long MP4 or WebM videos. A video starts quickly, you can skip ahead, and there is no size limit. Apps that show pictures work as before. App makers use the new `api.mediaUrl`. (DOR-4321)
-- An agent can now take back a request it asked you to approve, once it no longer needs it. The card goes away everywhere you see it, and the audit log shows that the agent took it back. An agent can take back only its own requests, and only while you haven't answered them. (DOR-4586)
-
-### Fixed
-
-- When an agent asks to change how a scheduled task runs, the approval card now also shows any mode and rules it asked for that this approval won't apply. A yes counts only for that exact request; the rules still wait for your own Approve. The agent is told so. The card names modes the way the mode picker does, like "Never ask". (DOR-4335)
-- On a schedule's approval card, "Try it once now" now runs at the mode you picked when it's stricter. The card names a different mode only when the test run can't use yours. (DOR-4336)
-- A schedule's next run time is now worded the same way on the Schedules list as in Needs you: "9:00 AM" for today, "tomorrow at 9:00 AM", "Sat at 9:00 AM" this week, and the date after that. (DOR-4483)
-- When DorkOS picks a Claude account by itself, it no longer picks one it last saw signed out. That covers moving an agent or a room seat off a full account, starting a new chat, and the work queue. You can still choose a signed-out account yourself, and DorkOS tells you it is signed out. A work queue that waits for that reason now says so. (DOR-4439)
-- When DorkOS moves a chat to a new id behind the scenes, the chat now keeps what its latest turn was set to, so an older Full setting never outlives a newer, lower one. (DOR-4606)
-- When a file on a chat's canvas can't be edited, the canvas now tells you, as the owner, why. For example, its folder was moved, or the file is outside the chat's agent folder. (DOR-4442)
-- The app-building skill every agent has is updated. It tells agents which reads make an app wait for your yes, and when a change to an app's server code waits too. Agents are told to show you everything an app can reach while it waits, put the app's name on its commands and dialogs, and keep an app's stored data, secrets and private details out of shared places and out of its code. (DOR-4756)
-
-### Going back
-
-0.138.0 adds no database or settings changes. To go back, install 0.137.0. It starts normally.
-
-- A chat that took in outside words no longer holds its later scheduled runs, heartbeats or other agents' messages, and the next of those clears the hold.
-- An agent's chat can read every schedule's past runs again, and canvas page events no longer count as outside words.
-- "Try it once now" on a schedule's card runs at the task's saved mode again, even if you picked a stricter one.
-- Settings approval cards go back to their shorter form.
-- Mode-change cards for a scheduled task raised on 0.138.0 need asking again.
-- DorkOS may again pick an account it last saw signed out.
-- Apps can't use the new video links, so long videos in them don't play.
-- Agents keep the updated app-building skill. Requests an agent took back stay closed.
-
-Older releases (v0.1.0 – v0.137.0) are archived in [changelog/archive/CHANGELOG-v0.1.0-to-v0.137.0.md](changelog/archive/CHANGELOG-v0.1.0-to-v0.137.0.md).
-
-[Unreleased]: https://github.com/dork-labs/dorkos/compare/v0.147.0...HEAD
+[Unreleased]: https://github.com/dork-labs/dorkos/compare/v0.148.0...HEAD
+[0.148.0]: https://github.com/dork-labs/dorkos/compare/v0.147.0...v0.148.0
 [0.147.0]: https://github.com/dork-labs/dorkos/compare/v0.146.0...v0.147.0
 [0.146.0]: https://github.com/dork-labs/dorkos/compare/v0.144.1...v0.146.0
 [0.144.1]: https://github.com/dork-labs/dorkos/compare/v0.144.0...v0.144.1
@@ -972,4 +985,3 @@ Older releases (v0.1.0 – v0.137.0) are archived in [changelog/archive/CHANGELO
 [0.140.1]: https://github.com/dork-labs/dorkos/compare/v0.140.0...v0.140.1
 [0.140.0]: https://github.com/dork-labs/dorkos/compare/v0.139.0...v0.140.0
 [0.139.0]: https://github.com/dork-labs/dorkos/compare/v0.138.0...v0.139.0
-[0.138.0]: https://github.com/dork-labs/dorkos/compare/v0.137.0...v0.138.0
