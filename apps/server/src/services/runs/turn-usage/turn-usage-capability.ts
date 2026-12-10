@@ -47,7 +47,10 @@ const TurnUsageInputSchema = z.object({
     .string()
     .regex(/^\d+$/)
     .optional()
-    .describe('The `nextCursor` of the page before; leave it out for the first page.'),
+    .describe(
+      'The `nextCursor` of the page before; leave it out for the first page. Send the same ' +
+        '`groupBy`, `from` and `to` with it: the default window moves with the clock.'
+    ),
   limit: z.coerce
     .number()
     .int()
@@ -97,6 +100,14 @@ function refuseOutsiders(context: CapabilityHandlerContext | undefined): void {
     throw new CapabilityToolError({
       code: 'TURN_USAGE_NETWORK_REFUSED',
       error: 'Usage history can be read only on this computer.',
+    });
+  }
+  // A machine that presented an agent token nobody could resolve: who it is, and what its
+  // turn read, are unknown, so it is refused rather than read as a person.
+  if (context.agentIdentityPresented === true && !context.identity) {
+    throw new CapabilityToolError({
+      code: 'TURN_USAGE_MARKED_TURN',
+      error: 'A turn that read words from outside the team can’t read usage history.',
     });
   }
   if (context.identity && readOutsideWords(context.sessionId, context.identity.agentPath)) {

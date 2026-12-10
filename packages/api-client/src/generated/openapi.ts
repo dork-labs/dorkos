@@ -68252,7 +68252,7 @@ export interface operations {
                 from?: string;
                 /** @description Turns kept before this time, ISO 8601. Defaults to now. */
                 to?: string;
-                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                /** @description The `nextCursor` of the page before; leave it out for the first page. Send the same `groupBy`, `from` and `to` with it: the default window moves with the clock. */
                 cursor?: string;
                 /** @description How many groups this page holds, 1 to 500. */
                 limit?: number;

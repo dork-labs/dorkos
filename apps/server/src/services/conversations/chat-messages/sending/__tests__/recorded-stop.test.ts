@@ -68,6 +68,20 @@ describe('a stop the run can see', () => {
     expect(turnFacts()?.dispatcher.anyStopAsked(runId)).toBe(true);
   });
 
+  it('writes a failed receipt when the stop never reaches the runtime, and counts it as no stop', async () => {
+    const runId = runningRun();
+    const down = new Error('runtime gone');
+    await expect(
+      stopWithRecord(CHAT, async () => {
+        throw down;
+      })
+    ).rejects.toBe(down);
+    expect(runs.get(runId)?.endingDetail.stopRequests).toEqual([
+      expect.objectContaining({ via: 'stop', outcome: 'failed' }),
+    ]);
+    expect(turnFacts()?.dispatcher.anyStopAsked(runId)).toBe(false);
+  });
+
   it('counts a pause as a stop, where the queue’s own read does not', () => {
     const runId = runningRun();
     recordStopRequest(CHAT, { via: 'pause' });

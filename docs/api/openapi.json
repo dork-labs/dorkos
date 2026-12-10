@@ -127354,10 +127354,10 @@
             "schema": {
               "type": "string",
               "pattern": "^\\d+$",
-              "description": "The `nextCursor` of the page before; leave it out for the first page."
+              "description": "The `nextCursor` of the page before; leave it out for the first page. Send the same `groupBy`, `from` and `to` with it: the default window moves with the clock."
             },
             "required": false,
-            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "description": "The `nextCursor` of the page before; leave it out for the first page. Send the same `groupBy`, `from` and `to` with it: the default window moves with the clock.",
             "name": "cursor",
             "in": "query"
           },

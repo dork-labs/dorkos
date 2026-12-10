@@ -41,7 +41,14 @@ export async function stopWithRecord(
   interrupt: () => Promise<InterruptReceipt>
 ): Promise<InterruptReceipt> {
   const written = record?.request(sessionId);
-  const receipt = await interrupt();
+  let receipt: InterruptReceipt;
+  try {
+    receipt = await interrupt();
+  } catch (err) {
+    // As the Stop button does: a stop that never reached the runtime says so on the run.
+    record?.receipt(written, { outcome: 'failed', reason: 'delivery-failed', runtime: 'unknown' });
+    throw err;
+  }
   record?.receipt(written, receipt);
   return receipt;
 }

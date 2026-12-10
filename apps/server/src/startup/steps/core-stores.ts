@@ -132,7 +132,7 @@ import { startSpaceComputers } from '../space-computers.js';
 import { startForwardingRuntimes } from '../reads/forwarding-runtimes.js';
 import { localExtensionSource } from '../computers/extension-starts.js';
 import { currentServerRole } from '../../lib/server-role.js';
-import { requireRecordSink } from '../../services/session/turn-port/index.js';
+import { chatKeyOf, requireRecordSink } from '../../services/session/turn-port/index.js';
 import { setDorkosToolTest } from '../../services/session/turn-port/usage/run-usage.js';
 import { isDorkosTool } from '../../services/record/audit/record-tool-use.js';
 import { RoomTurnAnswers } from '../../services/rooms/turn-answers/turn-answers.js';
@@ -228,7 +228,13 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   // is written on its run, and the usage read knows a turn that read outside words (DOR-5015).
   setDorkosToolTest(isDorkosTool);
   setChatStopRecord({
-    request: (sessionId) => recordStopRequest(sessionId, { via: 'stop' }),
+    // Only a turn that is under way: a chat stop must not cancel a run still starting,
+    // which the Stop button's own path handles with its queue (DOR-5566).
+    request: (sessionId) => {
+      const live = getRunRecord()?.store.liveRunOf(chatKeyOf(sessionId));
+      if (live?.status !== 'started' && live?.status !== 'running') return undefined;
+      return recordStopRequest(sessionId, { via: 'stop' });
+    },
     receipt: (request, receipt) =>
       recordStopReceipt(request as StopRequestRef | undefined, receipt),
   });

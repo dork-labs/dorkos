@@ -229,6 +229,14 @@ describe('what it refuses', () => {
     setTurnUsageOutsideWordsCheck(undefined);
   });
 
+  it('refuses a machine whose agent token nobody could resolve', () => {
+    const unresolved = {
+      request: { fromNetwork: false },
+      agentIdentityPresented: true,
+    } as unknown as CapabilityHandlerContext;
+    expect(codeOf(() => turnUsageReport({}, unresolved, ALL))).toBe('TURN_USAGE_MARKED_TURN');
+  });
+
   it('refuses a caller on the network, and a call with no request facts', () => {
     const network = { request: { fromNetwork: true } } as unknown as CapabilityHandlerContext;
     expect(codeOf(() => turnUsageReport({}, network, ALL))).toBe('TURN_USAGE_NETWORK_REFUSED');
