@@ -127,7 +127,7 @@ async function* metered(
     if (isPausedRefusal(err)) {
       // Refused before it began, no turn ran; cut by a pause mid-turn, it was stopped.
       if (meter.sawEvent) {
-        meter.noteStop();
+        meter.noteCutByPause();
         end = 'abandoned';
       } else meter.noteHeld();
     }

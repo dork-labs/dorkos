@@ -27,7 +27,8 @@ import {
 import type { StreamEvent } from '@dorkos/shared/types';
 import { logger } from '../../../../lib/logger.js';
 import { reportAgentTurnCompleted } from '../../../../lib/telemetry-events/product-events.js';
-import { reportRun, toRuns } from '../../message-dispatcher/run-feed.js';
+import { reportRun } from '../../message-dispatcher/run-feed.js';
+import { turnFacts } from '../facts.js';
 import { createTurnUsageFold, type RunUsageHarvest, type StreamEnd } from './turn-usage-fold.js';
 
 /** One turn's meter. */
@@ -38,6 +39,11 @@ export interface RunUsageMeter {
   noteStop(): void;
   /** The runtime held the turn back: it never ran, so nothing is told. */
   noteHeld(): void;
+  /**
+   * A pause cut the turn mid-way: it counts as stopped, but its run goes back
+   * in line and runs again under the same id, so the ledger waits for that.
+   */
+  noteCutByPause(): void;
   /** Whether any event of the turn has been seen yet. */
   readonly sawEvent: boolean;
   /** The turn's stream ended: build and tell both outputs. Never throws. */
@@ -126,11 +132,10 @@ export function meterRunUsage(options: RunUsageMeterOptions): RunUsageMeter {
   let held = false;
   let ended = false;
   let sawEvent = false;
-  // A Stop or a pause reaches the runtime by many doors; each writes its
-  // request on the run, so that is where it is read.
-  const stopAsked = (): boolean =>
-    stopRequested ||
-    (runId !== undefined && toRuns('stop asked', (feed) => feed.stopAsked(runId), false));
+  let cutByPause = false;
+  // The Stop button and the turn port's stop write their request on the run,
+  // so that is where a Stop from outside this meter is read.
+  const stopAsked = (): boolean => stopRequested || runRecordsStop(runId);
 
   return {
     see: (event) => {
@@ -139,6 +144,10 @@ export function meterRunUsage(options: RunUsageMeterOptions): RunUsageMeter {
     },
     noteStop: () => void (stopRequested = true),
     noteHeld: () => void (held = true),
+    noteCutByPause: () => {
+      stopRequested = true;
+      cutByPause = true;
+    },
     get sawEvent() {
       return sawEvent;
     },
@@ -152,7 +161,7 @@ export function meterRunUsage(options: RunUsageMeterOptions): RunUsageMeter {
         logger.warn('[run-usage] could not read a turn’s usage', { runId, runtime, ...why(err) });
         return;
       }
-      if (runId !== undefined) {
+      if (runId !== undefined && !cutByPause) {
         try {
           const fact = usageFactOf(runId, harvest);
           if (fact) reportRun(fact);
@@ -190,6 +199,17 @@ export function noteHolds(opts: MessageOpts, meter: RunUsageMeter): MessageOpts 
       },
     },
   };
+}
+
+/** Whether the run records a Stop; a read that fails reads as no, with a warning. */
+function runRecordsStop(runId: string | undefined): boolean {
+  if (runId === undefined) return false;
+  try {
+    return turnFacts()?.dispatcher.stopAsked(runId) === true;
+  } catch (err) {
+    logger.warn('[run-usage] could not read whether a Stop was asked', { runId, ...why(err) });
+    return false;
+  }
 }
 
 /** A throw, for a log line. */

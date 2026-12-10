@@ -2,6 +2,7 @@
 covers:
   - 'feat(runs): local turn usage ledger with retention and clear (DOR-5015, DOR-5017)'
   - 'fix(runs): turn usage keeps stops, pauses and runtime-opened endings right (DOR-5015)'
+  - 'fix(runs): a pause-cut turn leaves its ledger row to the rerun (DOR-5015)'
 ---
 
 ### Added
