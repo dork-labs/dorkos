@@ -13,15 +13,26 @@ import { LINEAR_QUERY_LITERALS, LINEAR_QUERY_SEAM_EFFECTS } from './linear-query
 
 const SRC = fileURLToPath(new URL('../../../../', import.meta.url));
 
-/** Every production `.ts` file under `apps/server/src`, with its comments removed. */
-function productionSources(dir = SRC): [string, string][] {
+/** Every production `.ts` file under `apps/server/src`, as raw text. */
+function productionFiles(dir = SRC): [string, string][] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) return entry.name === '__tests__' ? [] : productionSources(full);
+    if (entry.isDirectory()) return entry.name === '__tests__' ? [] : productionFiles(full);
     if (!entry.name.endsWith('.ts') || entry.name.endsWith('.test.ts')) return [];
-    const { code } = lexWithoutComments(readFileSync(full, 'utf8'), entry.name);
-    return [[path.relative(SRC, full).split(path.sep).join('/'), code]];
+    return [[path.relative(SRC, full).split(path.sep).join('/'), readFileSync(full, 'utf8')]];
   });
+}
+
+/**
+ * The files whose code, comments removed, says `word`. Only files whose raw text has the word are
+ * lexed, so the scan stays fast on a loaded runner.
+ */
+function filesSaying(word: string): string[] {
+  return productionFiles()
+    .filter(([, text]) => text.includes(word))
+    .filter(([file, text]) => lexWithoutComments(text, file).code.includes(word))
+    .map(([file]) => file)
+    .sort();
 }
 
 const effect = (call: string) => LINEAR_QUERY_SEAM_EFFECTS.find((entry) => entry.call === call)!;
@@ -47,11 +58,7 @@ describe('the checked Linear query seam', () => {
   it.each(LINEAR_QUERY_LITERALS.map((effect) => [effect.call, effect] as const))(
     'finds %s, quotes included, only in the files listed for it',
     (_call, effect) => {
-      const naming = productionSources()
-        .filter(([, code]) => code.includes(effect.call))
-        .map(([file]) => file)
-        .sort();
-      expect(naming).toEqual(Object.keys(effect.allowed).sort());
+      expect(filesSaying(effect.call)).toEqual(Object.keys(effect.allowed).sort());
     }
   );
 
