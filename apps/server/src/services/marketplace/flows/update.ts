@@ -48,7 +48,7 @@
  * @module services/marketplace/flows/update
  */
 import { EFFECT_BEARING_PATHS, isRealCommitSha } from '@dorkos/marketplace';
-import type { InstallRequest, InstallResult, PreviewExtension } from '../types.js';
+import type { AppsLeftOut, InstallRequest, InstallResult, PreviewExtension } from '../types.js';
 import { disclosedEffectsOf, type DisclosedEffects } from '../preview/disclosed-effects.js';
 import { packageContentHash } from '../lib/content-hash.js';
 import { readRunnableDeclarations } from '../preview/permission-preview.js';
@@ -127,6 +127,8 @@ interface PlannedCheck {
   installedDisclosed?: DisclosedEffects | null;
   /** The new version's extensions, when planned with `disclose`. */
   extensions?: PreviewExtension[];
+  /** The new version leaves its apps out of this project (DOR-3539), when planned with `disclose`. */
+  appsLeftOut?: AppsLeftOut;
   /** The npm libraries the new version downloads, when planned with `disclose`. */
   npmDependencies?: NpmDependency[];
   /** The npm libraries the installed copy declares, when planned with `disclose`. */
@@ -214,6 +216,7 @@ export class UpdateFlow {
             contentHash,
             installedDisclosed,
             extensions,
+            appsLeftOut,
             npmDependencies,
             installedNpmDependencies,
           },
@@ -224,6 +227,7 @@ export class UpdateFlow {
           ...(contentHash !== undefined && { contentHash }),
           ...(installedDisclosed !== undefined && { installedDisclosed }),
           ...(extensions !== undefined && { extensions }),
+          ...(appsLeftOut !== undefined && { appsLeftOut }),
           ...(npmDependencies !== undefined && { npmDependencies }),
           ...(installedNpmDependencies !== undefined && { installedNpmDependencies }),
         })
@@ -417,6 +421,7 @@ export class UpdateFlow {
         contentHash,
         installedDisclosed,
         extensions: preview.extensions,
+        ...(preview.appsLeftOut !== undefined && { appsLeftOut: preview.appsLeftOut }),
         npmDependencies: preview.npmDependencies,
         ...(installedNpmDependencies !== undefined && { installedNpmDependencies }),
         request: { ...planned.request, approvedContentHash: contentHash },

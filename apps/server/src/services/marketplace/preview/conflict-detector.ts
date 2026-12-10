@@ -48,6 +48,11 @@ export interface ConflictDetectionContext {
   dorkHome: string;
   /** Optional project path (for project-local scope checks). */
   projectPath?: string;
+  /**
+   * This install leaves the package's apps out (DOR-3539), so they bind no
+   * slot here and rule 7 has nothing to warn about.
+   */
+  omitApps?: boolean;
 }
 
 /** A slot binding contributed by an extension manifest (`extension.json`). */
@@ -130,7 +135,9 @@ export class ConflictDetector {
     // against `dorkHome`, which IS the `.dork` directory — no `.dork` suffix there.
     const scopeRoot = ctx.projectPath ? projectScopeRoot(ctx.projectPath) : this.#dorkHome;
 
-    const stagedExtensions = await this.#readPackageExtensions(ctx.packagePath, ctx.manifest.name);
+    const stagedExtensions = ctx.omitApps
+      ? []
+      : await this.#readPackageExtensions(ctx.packagePath, ctx.manifest.name);
     const stagedSkills = await this.#readPackageSkills(ctx.packagePath, ctx.manifest.name);
 
     // A package's own already-installed artifacts must not conflict with

@@ -17,6 +17,7 @@ import type { ExtensionRecord } from '@dorkos/extension-api';
 import type { PluginPackageManifest } from '@dorkos/marketplace';
 import type { Logger } from '@dorkos/shared/logger';
 import { atomicMove } from '../lib/atomic-move.js';
+import { leavesAppsOut } from '../lib/extension-scope.js';
 import { installFolderDigest } from '../lib/install-digest.js';
 import { installRootDirForType } from '../lib/install-roots.js';
 import { installStagedNpmDependencies } from '../lib/npm-dependencies.js';
@@ -139,6 +140,8 @@ export class PluginInstallFlow {
         ? opts.approvalCarry
         : undefined;
     const { ownership, finish } = flowOwnership(manifest, opts);
+    // A plugin that keeps its apps for all agents leaves them out here (DOR-3539).
+    const omitApps = leavesAppsOut(manifest, opts.projectPath);
 
     // Capture the prior install's bundled extension IDs BEFORE the transaction
     // moves the existing target aside. Empty for a fresh install.
@@ -157,7 +160,7 @@ export class PluginInstallFlow {
       result = await runTransaction<InstallResult>({
         name: `install-plugin-${manifest.name}`,
         target: installRoot,
-        stage: (staging) => this.stage(staging.path, packagePath, installRoot, warnings),
+        stage: (staging) => this.stage(staging.path, packagePath, installRoot, warnings, omitApps),
         activate: (staging) =>
           this.activate(staging.path, installRoot, manifest, warnings, carry, (done) => {
             landed = done;
@@ -177,7 +180,11 @@ export class PluginInstallFlow {
     // Success path only: retire extensions the reinstalled version dropped.
     // Runs after activation so a rolled-back install never disables the
     // restored prior install's extensions.
-    await this.disableDroppedExtensions(priorExtensionIds, installRoot);
+    if (omitApps) {
+      await this.forgetLeftOutApprovals(priorExtensionIds, installRoot);
+    } else {
+      await this.disableDroppedExtensions(priorExtensionIds, installRoot);
+    }
     await this.reportNewExtensions(priorExtensionIds, installRoot, opts.installRoot !== undefined);
 
     return finish(result);
@@ -224,6 +231,34 @@ export class PluginInstallFlow {
     if (!port) return undefined;
     const installRoot = computeInstallRoot(this.deps.dorkHome, manifest, projectPath);
     return planApprovalCarry(installRoot, ids, port, approved);
+  }
+
+  /**
+   * For an install that left the package's apps out (DOR-3539): forget the
+   * approvals of the apps this folder carried before, and turn nothing off.
+   * The package did not drop its apps; they run from another copy, normally
+   * the install for all agents. `disable` works by id, so it would stop that
+   * copy for every agent. An approval for this folder's old copy must not
+   * outlive it: an app that later turns up here asks again.
+   *
+   * Only ids the folder really carried: for any other id, the call would also
+   * stop the running copy's server and drop its tool settings. An update has
+   * already done this in its uninstall half (`appsLeftOut`), so it reaches
+   * here with none. Best-effort, like {@link disableDroppedExtensions}.
+   */
+  private async forgetLeftOutApprovals(
+    priorExtensionIds: string[],
+    installRoot: string
+  ): Promise<void> {
+    for (const id of priorExtensionIds) {
+      try {
+        await this.deps.extensionManager.forgetRunApproval(id, installRoot);
+      } catch (err) {
+        this.deps.logger.warn(
+          `[install-plugin] Could not forget this folder's approval for ${id} (install already succeeded): ${err instanceof Error ? err.message : String(err)}`
+        );
+      }
+    }
   }
 
   /**
@@ -287,9 +322,18 @@ export class PluginInstallFlow {
     stagingDir: string,
     packagePath: string,
     installRoot: string,
-    warnings: string[]
+    warnings: string[],
+    omitApps: boolean
   ): Promise<void> {
-    await stagePackageContents(packagePath, stagingDir, this.deps.logger);
+    await stagePackageContents(packagePath, stagingDir, this.deps.logger, { omitApps });
+    // Asked of the file system itself, not of a spelling: a name it folds onto
+    // `.dork/extensions` that a lowercase match missed would still be read by
+    // discovery (DOR-3539).
+    if (omitApps && (await discoverExtensionIds(stagingDir)).length > 0) {
+      throw new Error(
+        'This package keeps its apps for all agents, but one was still staged for this project.'
+      );
+    }
     warnings.push(
       ...(await installStagedNpmDependencies({
         stagingDir,

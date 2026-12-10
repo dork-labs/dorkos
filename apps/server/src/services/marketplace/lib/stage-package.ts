@@ -45,6 +45,10 @@
  * was never validated against that rule. A reserved directory is dropped as
  * one subtree.
  *
+ * And, when the caller asks (`omitApps`), the package's apps folder: a plugin
+ * that keeps its apps for all agents, installed into one project, leaves them
+ * out (DOR-3539, `./extension-scope.ts`).
+ *
  * @module services/marketplace/lib/stage-package
  */
 import { cp, lstat } from 'node:fs/promises';
@@ -52,6 +56,7 @@ import path from 'node:path';
 import type { Logger } from '@dorkos/shared/logger';
 import { isReservedPackagePath } from '@dorkos/marketplace';
 import { measurePackageTree } from '@dorkos/marketplace/package-size';
+import { isAppsPath } from './extension-scope.js';
 import { PACKAGE_NPMRC } from './npm-dependencies.js';
 
 /** The name git gives a repository's own folder, or a file pointing at one. */
@@ -81,12 +86,15 @@ const GIT_DIR_NAME = '.git';
  * @param source - Absolute path to the validated package source directory.
  * @param dest - Absolute path to the staging directory to populate.
  * @param logger - Logger used to warn about each stripped entry.
+ * @param opts - `omitApps` leaves `.dork/extensions/` out, matched
+ *   case-insensitively.
  * @throws {PackageTooLargeError} When the package passes a size limit.
  */
 export async function stagePackageContents(
   source: string,
   dest: string,
-  logger: Logger
+  logger: Logger,
+  opts: { omitApps?: boolean } = {}
 ): Promise<void> {
   await measurePackageTree(source);
   const rootNpmrc = path.join(source, PACKAGE_NPMRC);
@@ -105,6 +113,14 @@ export async function stagePackageContents(
         logger.warn(
           `[marketplace/stage] Stripped ${rel} from the package: git would obey the settings and hooks in it, and a package is its files, not a repository.`
         );
+        return false;
+      }
+      if (opts.omitApps && isAppsPath(rel)) {
+        if (rel.split('/').length === 2) {
+          logger.info(
+            `[marketplace/stage] Left out ${rel}: this package's apps are installed for all agents only.`
+          );
+        }
         return false;
       }
       if (rel !== '' && isReservedPackagePath(rel)) {
