@@ -8,6 +8,7 @@ import {
   resetSessionKeys,
 } from '../../../session/resolution/session-key-registry.js';
 import { ceilingForCarryOn } from '../carry-on-ceiling.js';
+import { ceilingCarrying } from '../turn-marks.js';
 import { TEAMMATE_LIMIT, ranUnder } from './teammate-turn.fixture.js';
 
 afterEach(() => resetSessionKeys());
@@ -23,4 +24,22 @@ it('finds a teammate’s limit recorded under the canonical id from the id the c
   linkSessionId('chat-first', 'chat-renamed');
   await ranUnder('chat-renamed', TEAMMATE_LIMIT);
   expect(ceilingForCarryOn('chat-first')).toEqual({ permissionCeiling: TEAMMATE_LIMIT });
+});
+
+it('reads only the latest turn: the owner’s own turn after a rename ends the teammate’s chain', async () => {
+  // Purpose: fails if a stale teammate turn the rename left under the first id outranks a newer one.
+  await ranUnder('chat-old', TEAMMATE_LIMIT);
+  linkSessionId('chat-old', 'chat-new');
+  await ranUnder('chat-new');
+  expect(ceilingForCarryOn('chat-new')).toEqual({});
+  expect(ceilingForCarryOn('chat-old')).toEqual({});
+});
+
+it('takes the teammate whose turn ran last, whichever id it ran under', async () => {
+  const other = ceilingCarrying({ teammate: [{ roomId: 'room-sales', authorId: 'author-kim' }] })!;
+  await ranUnder('chat-a', TEAMMATE_LIMIT);
+  linkSessionId('chat-a', 'chat-b');
+  await ranUnder('chat-b', other);
+  expect(ceilingForCarryOn('chat-a')).toEqual({ permissionCeiling: other });
+  expect(ceilingForCarryOn('chat-b')).toEqual({ permissionCeiling: other });
 });

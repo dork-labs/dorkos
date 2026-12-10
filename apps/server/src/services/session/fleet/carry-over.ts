@@ -444,10 +444,12 @@ async function launchCarriedSession(
   // carries that turn's words on. A person's own continue here runs as asked.
   // A plain hold, never a continuation's: this turn READS those words in its
   // seed, so it is marked and recorded as held like the turn that read them. The advisor's move
-  // also stays inside the limit of a teammate whose room turn started the chain.
+  // also stays inside the limit of a teammate whose room turn started the chain, with or without
+  // a ceiling it was asked with; a person's own move runs at what it was asked with.
   // A chat that only carried outside words on moves marked, at its own level (DOR-3390).
-  const ceiling =
-    launch.permissionCeiling ?? (automatic ? ceilingForAutomaticMove(source.sessionId) : undefined);
+  const ceiling = automatic
+    ? ceilingForAutomaticMove(source.sessionId, launch.permissionCeiling)
+    : launch.permissionCeiling;
   // Past this point only the launch path can distinguish refusal from a lost receipt.
   const onNotStarted = launched.onNotStarted;
   launched.onNotStarted = undefined;

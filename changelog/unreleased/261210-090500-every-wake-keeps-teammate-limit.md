@@ -2,6 +2,7 @@
 covers:
   - "fix(turn-power): every wake DorkOS starts keeps a teammate's limit, not only background wakes"
   - "fix(turn-power): the advisor's own account move keeps a teammate's limit too"
+  - "fix(turn-power): a wake reads the chat's latest turn, not any id's teammate"
 ---
 
 ### Fixed

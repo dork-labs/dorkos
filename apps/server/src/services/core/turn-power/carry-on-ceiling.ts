@@ -22,7 +22,7 @@
  */
 import type { TurnPermissionBound, TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import { ceilingForContinuation, chatKeys, heldBoundFor } from './continuation-hold.js';
-import { lastTurnLevelOf } from './turn-levels.js';
+import { latestTurnLevelAmong } from './turn-levels.js';
 import { ceilingCarrying } from './turn-marks.js';
 
 /**
@@ -46,9 +46,14 @@ export function ceilingForCarryOn(sessionId: string): {
  * and the limit of a teammate whose room turn started the chain. A person's own move never reads it.
  *
  * @param sessionId - The chat being moved, by any id it answers to.
+ * @param asked - The ceiling the move was asked with (a network request's), which stands in for
+ *   the hold; the teammate's limit is added to it all the same.
  */
-export function ceilingForAutomaticMove(sessionId: string): TurnPermissionCeiling | undefined {
-  return withTeammateLimit(heldBoundFor(sessionId), sessionId);
+export function ceilingForAutomaticMove(
+  sessionId: string,
+  asked?: TurnPermissionCeiling
+): TurnPermissionCeiling | undefined {
+  return withTeammateLimit(asked ?? heldBoundFor(sessionId), sessionId);
 }
 
 /**
@@ -62,11 +67,9 @@ export function withTeammateLimit(
   ceiling: TurnPermissionCeiling | undefined,
   sessionId: string
 ): TurnPermissionCeiling | undefined {
-  // Under every id the chat answers to: a turn recorded under the id it was born with is still
-  // the latest turn of a wake that arrives under its canonical one, and the other way round.
-  const teammate = chatKeys(sessionId)
-    .map((id) => lastTurnLevelOf(id)?.teammate)
-    .find((found) => found !== undefined);
+  // The latest turn under any id the chat answers to, by when it was sent: a rename leaves an
+  // older record under the first id, and only the turn that ran last says whose chain it is.
+  const teammate = latestTurnLevelAmong(chatKeys(sessionId))?.teammate;
   const carried = teammate !== undefined ? ceilingCarrying({ teammate }) : undefined;
   if (carried === undefined) return ceiling;
   const bounds = [ceiling, carried].flatMap((c): TurnPermissionBound[] =>
