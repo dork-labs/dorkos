@@ -77,6 +77,18 @@ const DOC_MAX_MARKS = 20_000;
 /** The most lines a doc may open as a list item; list work grows faster than the count. */
 const DOC_MAX_LIST_LINES = 2_000;
 
+/**
+ * The most list items a doc may open. One line can open many nested items
+ * (`- - - x`), and list work follows the items, not the lines.
+ */
+const DOC_MAX_LIST_ITEMS = 6_000;
+
+/** The run of indentation, `>` and markers a list line opens with. */
+const LIST_LEAD = /^[ \t>*+\-\d.)]*/;
+
+/** One list marker in that run. */
+const LIST_MARKER = /(?:[*+-]|\d{1,9}[.)])(?=[ \t]|$)/g;
+
 /** The most lines a doc may hold. */
 const DOC_MAX_LINES = 20_000;
 
@@ -142,6 +154,7 @@ export function docRenderRefusal(markdown: string): DocRenderRefusal | undefined
   let blockMarks = 0;
   let marks = 0;
   let listLines = 0;
+  let listItems = 0;
   for (const line of lines) {
     if (fence !== undefined) {
       // Inside a code fence nothing nests; only the closing fence ends it.
@@ -168,7 +181,12 @@ export function docRenderRefusal(markdown: string): DocRenderRefusal | undefined
       htmlEnd = undefined;
     }
     if ((LINE_PREFIX.exec(line)?.[0].length ?? 0) > DOC_MAX_LINE_PREFIX) return 'doc_too_complex';
-    if (LIST_LINE.test(line) && ++listLines > DOC_MAX_LIST_LINES) return 'doc_too_complex';
+    if (LIST_LINE.test(line)) {
+      if (++listLines > DOC_MAX_LIST_LINES) return 'doc_too_complex';
+      const lead = LIST_LEAD.exec(line)?.[0] ?? '';
+      listItems += lead.match(LIST_MARKER)?.length ?? 1;
+      if (listItems > DOC_MAX_LIST_ITEMS) return 'doc_too_complex';
+    }
     if (line.trim() === '') blockMarks = 0;
     const lineMarks = line.match(INLINE_MARK)?.length ?? 0;
     blockMarks += lineMarks;

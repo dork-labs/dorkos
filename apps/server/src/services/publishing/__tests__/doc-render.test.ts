@@ -408,6 +408,8 @@ describe('a doc the parser would be held up by (DoS)', () => {
       'a fence inside an HTML block, hiding the rest',
       '<div>\n```\n\n' + '- - - x\n'.repeat(19_990),
     ],
+    // Security's third read: one line opening many nested items.
+    ['many items nested on each list line', ('- '.repeat(60) + 'x\n').repeat(2_000)],
     ['many marked paragraphs', Array.from({ length: 150 }, () => '*a '.repeat(150)).join('\n\n')],
   ])('refuses %s before parsing', (_what, markdown) => {
     expect(docRenderRefusal(markdown)).toBe('doc_too_complex');
@@ -460,6 +462,7 @@ describe('the slowest doc the bounds still allow (DoS ceiling)', () => {
   // The ceiling is loose for a slow CI runner, and far under the 9 to 44 s these shapes took.
   it.each([
     ['nested list markers', '- - - x\n'.repeat(2_000)],
+    ['deep list lines up to the item cap', ('- '.repeat(60) + 'x\n').repeat(100)],
     ['a flat list', '- x\n'.repeat(2_000)],
     ['strikethrough marks', paragraphs('a~b ', 499, 40)],
     ['code-span marks', paragraphs('` a ', 499, 40)],
