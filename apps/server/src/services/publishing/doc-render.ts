@@ -90,10 +90,34 @@ const LIST_LINE = /^[ \t>]*(?:[*+-]|\d{1,9}[.)])(?:[ \t]|$)/;
 const INLINE_MARK = /[[\]*_~`]|www\.|:\/\/|@/g;
 
 /**
- * A code fence's opening or closing line. A backtick fence's info may hold no
- * backtick (CommonMark), or the line is not a fence and the parser reads on.
+ * A line that opens a code fence the scanner may skip: at column 0 only, since
+ * an indented fence can sit inside a list item or quote that the next line
+ * ends, and the fence with it. A backtick fence's info may hold no backtick
+ * (CommonMark), or the line is not a fence and the parser reads on.
  */
-const FENCE = /^ {0,3}(`{3,}(?=[^`]*$)|~{3,})/;
+const FENCE_OPEN = /^(`{3,}(?=[^`]*$)|~{3,})/;
+
+/**
+ * A line that may close a fence: up to three spaces in. A line the parser
+ * would not take as a close (one with info after it) closes it here too, which
+ * only counts more.
+ */
+const FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})/;
+
+/**
+ * An HTML block's opening line and what ends it (CommonMark §4.6). Inside one,
+ * a fence line is HTML, not a fence, so the scanner keeps counting. A line
+ * this takes as HTML that the parser does not only counts more.
+ */
+const HTML_BLOCKS: ReadonlyArray<readonly [RegExp, RegExp]> = [
+  [/^ {0,3}<(?:script|pre|style|textarea)(?:\s|>|$)/i, /<\/(?:script|pre|style|textarea)>/i],
+  [/^ {0,3}<!--/, /-->/],
+  [/^ {0,3}<\?/, /\?>/],
+  [/^ {0,3}<!\[CDATA\[/, /\]\]>/],
+  [/^ {0,3}<![A-Za-z]/, />/],
+  // Every other HTML block ends at a blank line.
+  [/^ {0,3}</, /^\s*$/],
+];
 
 /** Why a doc is refused before it is parsed. */
 export type DocRenderRefusal = 'doc_too_large' | 'doc_too_complex';
@@ -110,22 +134,38 @@ export type DocRenderRefusal = 'doc_too_large' | 'doc_too_complex';
  */
 export function docRenderRefusal(markdown: string): DocRenderRefusal | undefined {
   if (Buffer.byteLength(markdown, 'utf8') > DOC_MARKDOWN_MAX_BYTES) return 'doc_too_large';
-  const lines = markdown.split('\n');
+  // CommonMark ends a line at CR, LF or CRLF; so does the scanner.
+  const lines = markdown.split(/\r\n|\r|\n/);
   if (lines.length > DOC_MAX_LINES) return 'doc_too_complex';
   let fence: string | undefined;
+  let htmlEnd: RegExp | undefined;
   let blockMarks = 0;
   let marks = 0;
   let listLines = 0;
   for (const line of lines) {
-    const fenceMark = FENCE.exec(line)?.[1];
     if (fence !== undefined) {
       // Inside a code fence nothing nests; only the closing fence ends it.
-      if (fenceMark?.[0] === fence[0] && fenceMark.length >= fence.length) fence = undefined;
+      const close = FENCE_CLOSE.exec(line)?.[1];
+      if (close?.[0] === fence[0] && close.length >= fence.length) fence = undefined;
       continue;
     }
-    if (fenceMark !== undefined) {
-      fence = fenceMark;
-      continue;
+    if (htmlEnd === undefined) {
+      const opened = FENCE_OPEN.exec(line)?.[1];
+      if (opened !== undefined) {
+        fence = opened;
+        continue;
+      }
+      htmlEnd = HTML_BLOCKS.find(([start]) => start.test(line))?.[1];
+      // A block that ends on its own first line (`<!-- x -->`) is already over.
+      if (
+        htmlEnd &&
+        htmlEnd.source !== '^\\s*$' &&
+        htmlEnd.test(line.replace(/^ {0,3}<[^\s>]*/, ''))
+      ) {
+        htmlEnd = undefined;
+      }
+    } else if (htmlEnd.test(line)) {
+      htmlEnd = undefined;
     }
     if ((LINE_PREFIX.exec(line)?.[0].length ?? 0) > DOC_MAX_LINE_PREFIX) return 'doc_too_complex';
     if (LIST_LINE.test(line) && ++listLines > DOC_MAX_LIST_LINES) return 'doc_too_complex';

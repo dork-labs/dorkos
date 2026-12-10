@@ -392,9 +392,35 @@ describe('a doc the parser would be held up by (DoS)', () => {
     ['a run of code-span marks', '` a '.repeat(64_000)],
     ['a run of autolinks', 'www.a '.repeat(42_000)],
     ['a fence that is not one, hiding the rest', '``` a`b\n' + '- - - x\n'.repeat(31_000)],
+    // Security's second read: shapes that steered the scanner itself.
+    ['list lines ended by CR alone', '- - - x\r'.repeat(31_000)],
+    [
+      'a fence opened inside a list item, hiding the rest',
+      '- a\n  ```\n' + '- - - x\n'.repeat(19_990),
+    ],
+    ['a fence at three spaces inside an item', '- a\n   ```\n' + '- - - x\n'.repeat(19_990)],
+    ['strikethrough behind an item fence', '- a\n  ```\n' + 'a~b '.repeat(60_000)],
+    [
+      'a fence inside an HTML comment, hiding the rest',
+      '<!--\n\n```\n-->\n' + '- - - x\n'.repeat(19_990),
+    ],
+    [
+      'a fence inside an HTML block, hiding the rest',
+      '<div>\n```\n\n' + '- - - x\n'.repeat(19_990),
+    ],
     ['many marked paragraphs', Array.from({ length: 150 }, () => '*a '.repeat(150)).join('\n\n')],
   ])('refuses %s before parsing', (_what, markdown) => {
     expect(docRenderRefusal(markdown)).toBe('doc_too_complex');
+  });
+
+  it('still skips a real code fence at column 0, and its HTML-looking lines', () => {
+    const code = [
+      '```html',
+      ...Array.from({ length: 3_000 }, () => '<a href="x">[a_b]* ~c~ `d`</a>'),
+      '```',
+    ];
+    const markdown = ['# Code', '', '<!-- a note -->', '', ...code, '', 'After.'].join('\n');
+    expect(docRenderRefusal(markdown)).toBeUndefined();
   });
 
   it('refuses a doc over its size', () => {
