@@ -31,7 +31,7 @@ The /telemetry table updates itself from the registry. Change the page's prose b
 
 ## The daily cap
 
-The usage reporter sends at most 60 usage events per install per UTC day (`USAGE_DAILY_CAP` in `usage-reporter.ts`). The count is kept in `telemetry-funnel.json` in the data directory, so a restart does not reset it. `instance_active` and `workspace_snapshot` are outside the cap: each already sends at most once a day. So are `app_updated`, `onboarding_step_completed` and `onboarding_completed`, which happen a handful of times in an install's life. `server_restarted` has its own allowance of 10 a day (`SERVER_RESTARTED_DAILY_CAP`) and `telemetry_choice_made` one of 3 a day (`TELEMETRY_CHOICE_DAILY_CAP`), each kept and reset the same way, and neither counts toward the 60. The daily ping (`heartbeat_sent`) has its own sender and is not counted either. An event over the cap is dropped whole and counted in a local debug log line; nothing is sent about it.
+The usage reporter sends at most 60 usage events per install per UTC day (`USAGE_DAILY_CAP` in `usage-reporter.ts`). The count is kept in `telemetry-funnel.json` in the data directory, so a restart does not reset it. `instance_active` and `workspace_snapshot` are outside the cap: each already sends at most once a day. So are `app_updated`, `onboarding_step_completed` and `onboarding_completed`, which happen a handful of times in an install's life. `server_restarted` has its own allowance of 10 a day (`SERVER_RESTARTED_DAILY_CAP`), `telemetry_choice_made` one of 3 a day (`TELEMETRY_CHOICE_DAILY_CAP`) and `agent_turn_completed` one of 100 a day (`AGENT_TURN_DAILY_CAP`), each kept and reset the same way, and none counts toward the 60. The daily ping (`heartbeat_sent`) has its own sender and is not counted either. An event over the cap is dropped whole and counted in a local debug log line; nothing is sent about it.
 
 ## Changing a field that ships
 
@@ -43,7 +43,7 @@ The site and the app deploy apart, and DorkOS supports upgrades from the 20 mino
 
 ## Numbers that could identify someone
 
-An exact count of agents, rooms or tasks can single out one install. A new event sends such a number as a bucket: `bucketCount` (`0`, `1`, `2-5`, `6-20`, `21-50`, `51+`) and `bucketDuration` in `packages/shared/src/telemetry-buckets.ts`, with the field typed `z.enum(COUNT_BUCKETS)` or `z.enum(DURATION_BUCKETS)`. The module has no package export yet; the first sender outside `packages/shared` that uses it adds `./telemetry-buckets` to `packages/shared/package.json`.
+An exact count of agents, rooms or tasks can single out one install. A new event sends such a number as a bucket: `bucketCount` (`0`, `1`, `2-5`, `6-20`, `21-50`, `51+`), `bucketDuration`, `bucketTokens` and `bucketCost` in `packages/shared/src/telemetry-buckets.ts`, with the field typed `z.enum(COUNT_BUCKETS)`, `z.enum(DURATION_BUCKETS)`, `z.enum(TOKEN_BUCKETS)` or `z.enum(COST_BUCKETS)`. A model id or a tool name leaves only as a kind from a fixed table (`telemetryModelFamily`, `telemetryToolKind` in `packages/shared/src/telemetry-turn-usage.ts`). The module has no package export yet; the first sender outside `packages/shared` that uses it adds `./telemetry-buckets` to `packages/shared/package.json`.
 
 The heartbeat does not do this yet: its `counts` of agents, tasks and chat connections are exact today. Moving them to buckets is a follow-up, and needs a site column change and a new consent-card example.
 

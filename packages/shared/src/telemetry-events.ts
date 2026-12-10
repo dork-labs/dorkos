@@ -32,6 +32,7 @@ import {
   AgentApprovalRequestedProperties,
   AgentCreatedProperties,
   AgentPausedProperties,
+  AgentTurnCompletedProperties,
   AppUpdatedProperties,
   ChatOpenedProperties,
   ConnectionGrantedProperties,
@@ -86,6 +87,7 @@ export const TELEMETRY_EVENT_NAMES = [
   'extension_installed',
   'schedule_created',
   'schedule_run_completed',
+  'agent_turn_completed',
 ] as const;
 
 /** One of the curated {@link TELEMETRY_EVENT_NAMES}. */
@@ -254,6 +256,7 @@ export const TelemetryEventSchema = z.discriminatedUnion('event', [
   usageWire('extension_installed', ExtensionInstalledProperties),
   usageWire('schedule_created', ScheduleCreatedProperties),
   usageWire('schedule_run_completed', ScheduleRunCompletedProperties),
+  usageWire('agent_turn_completed', AgentTurnCompletedProperties),
 ]);
 
 /** A single fully-enveloped, registry-validated telemetry event. */
@@ -309,6 +312,7 @@ export const TelemetryEventInputSchema = z.discriminatedUnion('event', [
   usageInput('extension_installed', ExtensionInstalledProperties),
   usageInput('schedule_created', ScheduleCreatedProperties),
   usageInput('schedule_run_completed', ScheduleRunCompletedProperties),
+  usageInput('agent_turn_completed', AgentTurnCompletedProperties),
 ]);
 
 /** The caller-supplied `{ event, properties }` half of a telemetry event. */

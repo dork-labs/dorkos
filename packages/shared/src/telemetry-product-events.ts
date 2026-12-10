@@ -295,3 +295,9 @@ export const ScheduleRunCompletedProperties = z.strictObject({
   outcome: z.enum(TELEMETRY_RUN_OUTCOMES),
   duration: z.enum(DURATION_BUCKETS),
 });
+
+// --- Agent turns -------------------------------------------------------------
+
+// `agent_turn_completed` (DOR-5004): its schema, its fixed tables and the pure
+// record builder live in their own module, re-exported here.
+export * from './telemetry-turn-usage.js';

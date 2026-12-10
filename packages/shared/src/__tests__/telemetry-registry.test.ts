@@ -181,6 +181,7 @@ describe('the telemetry registry', () => {
       extension_installed: TelemetryEventSchema.options[20],
       schedule_created: TelemetryEventSchema.options[21],
       schedule_run_completed: TelemetryEventSchema.options[22],
+      agent_turn_completed: TelemetryEventSchema.options[23],
       $exception: ExceptionEventSchema,
       $ai_generation: AiGenerationEventSchema,
       telemetry_destination_test: TelemetryDestinationTestEventSchema,

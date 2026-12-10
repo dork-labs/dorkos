@@ -127,4 +127,9 @@ export const PRODUCT_WORK_ENTRIES: readonly TelemetryRegistryEntry[] = [
     'When a scheduled run ends.',
     'Shows how scheduled runs end, and roughly how long they take.'
   ),
+  usageEntry(
+    'agent_turn_completed',
+    'When an agent finishes a turn: one reply, start to end.',
+    'Shows, in rough ranges, how agent turns end, how long and costly they are, and which tools.'
+  ),
 ];
