@@ -83,7 +83,7 @@ import { isExpectedCopy, type ExpectedCopy } from './pin/extension-expected-copy
 import { bundleDigestOf, isPathTrustApproval } from './pin/extension-path-trust.js';
 import { withoutExtension, withoutPersonChoices } from './rooms/extension-room-access.js';
 import { withRunApproval } from './pin/extension-approval-write.js';
-import { approvalHeirOf, isPathWithin, keptForAnotherCopy } from './pin/approval-heir.js';
+import { approvalHeirOf, isRealPathWithin, keptForAnotherCopy } from './pin/approval-heir.js';
 
 /**
  * How long discovery waits for a burst of project changes to settle before it
@@ -1142,7 +1142,7 @@ export class ExtensionManager {
     // another package and stays. `revokeRunApproval` passes no install root,
     // so the dismissal it just recorded is never undone here.
     const dismissal = configManager.get('extensions').dismissedApprovals?.[id];
-    if (installRoot && dismissal && isPathWithin(dismissal.path, installRoot)) {
+    if (installRoot && dismissal && isRealPathWithin(dismissal.path, installRoot)) {
       const before = configManager.get('extensions');
       const remaining = { ...(before.dismissedApprovals ?? {}) };
       delete remaining[id];

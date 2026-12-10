@@ -582,7 +582,7 @@ describe('TokenConfirmationProvider — updates', () => {
     expect(pending!.capabilityId).toBe('marketplace.update');
     expect(pending!.summary).toContain('2 installed packages');
     const detail = approvals.fullDetail(pending!.approvalId) ?? pending!.detail!;
-    expect(detail).toContain('"flow" (plugin, installed globally): "1.0.0" → "1.2.0"');
+    expect(detail).toContain('"flow" (plugin, for all agents): "1.0.0" → "1.2.0"');
     expect(detail).toContain('runs "echo \\"new hook\\"" when the agent finishes');
     expect(detail).toContain('scheduled job "nightly": runs on "0 3 * * *"');
     expect(detail).toContain('MCP server "db" (in every chat): "npx" "-y" "db-mcp"');
