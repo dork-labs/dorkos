@@ -49,11 +49,12 @@ import type { AccountUsageStore } from '../../../core/usage/account-usage-store.
 import type { RuntimeAccount } from '../../../core/usage/runtime-accounts.js';
 import { disposeProjector, getOrCreateProjector } from '../../session-state-projector.js';
 import { SessionLimitStore, setSessionLimitStore } from '../session-limit-store.js';
-import { recordTurnLevels } from '../../../core/turn-power/turn-levels.js';
 import { setContinuationHoldDb } from '../../../core/turn-power/continuation-hold.js';
-import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
-import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
-import type { StreamEvent } from '@dorkos/shared/types';
+import {
+  TEAMMATE_LIMIT,
+  ranUnder,
+} from '../../../core/turn-power/__tests__/teammate-turn.fixture.js';
+import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import { planNewLimit, startLimitPlanning, writePlan } from '../limit-plans.js';
 import { continueSession, installContinueService, waitForReset } from '../continue-service.js';
 import {
@@ -216,24 +217,6 @@ async function waitingSession(
   await waitForReset(id, { autoResume: opts.autoResume ?? true });
 }
 
-/** Record that the session's last turn ran held to the runtime default, as a network turn does. */
-async function ranHeld(id: string, held = true): Promise<void> {
-  const seam = recordTurnLevels(
-    {
-      type: 'claude-code',
-      getCapabilities: () => CLAUDE_CODE_CAPABILITIES,
-      async *sendMessage() {
-        yield { type: 'done', data: {} } as StreamEvent;
-      },
-    } as unknown as AgentRuntime,
-    () => 'bypassPermissions'
-  );
-  const opts = held ? { permissionCeiling: 'runtime-default' as const } : undefined;
-  for await (const _event of seam.sendMessage(id, 'hi', opts)) {
-    // drain
-  }
-}
-
 function plan(id: string): LimitPlan | undefined {
   return store.get(id)?.limit.plan;
 }
@@ -366,17 +349,24 @@ describe('waiting for the reset', () => {
     expect(dispatchSessionMessage).toHaveBeenCalledTimes(1);
   });
 
-  it('holds the resume to the runtime default when the turn that ran out was held (DOR-3037)', async () => {
-    await ranHeld('s-held');
+  /** The one automatic resume of a chat whose latest turn ran under a ceiling. */
+  async function resumeAfter(ceiling: TurnPermissionCeiling) {
+    await ranUnder('s-held', ceiling);
     await waitingSession('s-held');
     recordReading('main', MOVED_ON);
     await vi.advanceTimersByTimeAsync(TO_RESET);
-    const [opts] = vi.mocked(dispatchSessionMessage).mock.calls[0];
-    expect(opts).toMatchObject({
-      sessionId: 's-held',
-      permissionCeiling: 'runtime-default',
-      continuationHold: true,
-    });
+    return vi.mocked(dispatchSessionMessage).mock.calls[0]![0];
+  }
+
+  it('holds the resume to the runtime default when the turn that ran out was held (DOR-3037)', async () => {
+    const opts = await resumeAfter('runtime-default');
+    expect(opts).toMatchObject({ permissionCeiling: 'runtime-default', continuationHold: true });
+  });
+
+  it('keeps the resume inside a teammate’s limit when their room turn started its chain', async () => {
+    const opts = await resumeAfter(TEAMMATE_LIMIT);
+    expect(opts.permissionCeiling).toEqual(TEAMMATE_LIMIT);
+    expect(opts.continuationHold).toBeUndefined();
   });
 
   it('runs a resume whose chat has no turn on record at its own level (DOR-3203)', async () => {

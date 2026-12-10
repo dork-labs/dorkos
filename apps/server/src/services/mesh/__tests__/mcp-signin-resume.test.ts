@@ -29,6 +29,7 @@ import { resumeAfterMcpSignin, type McpSigninConnectedEvent } from '../mcp-signi
 import { installRunRecord, uninstallRunRecord, wakeChat } from '../../runs/index.js';
 import { disposeProjector, getOrCreateProjector } from '../../session/index.js';
 import { noteTurnHold, setContinuationHoldDb } from '../../core/turn-power/continuation-hold.js';
+import { TEAMMATE_LIMIT, ranUnder } from '../../core/turn-power/__tests__/teammate-turn.fixture.js';
 
 const AGENT_ID = '01HV7KJZZZ0000000000000000';
 const SERVER = 'granola';
@@ -210,7 +211,9 @@ describe('resumeAfterMcpSignin', () => {
     installRunRecord(db, { epoch: '01BOOTEPOCHSIGNIN000000000' });
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    // A free turn of the owner's, so no test's teammate turn is the next test's latest.
+    await ranUnder(SESSION_ID);
     uninstallRunRecord();
     setContinuationHoldDb(undefined);
     disposeProjector(SESSION_ID);
@@ -255,5 +258,13 @@ describe('resumeAfterMcpSignin', () => {
     const [held, free] = wakes().map(({ wake }) => wake.start);
     expect(held).toMatchObject({ permissionCeiling: 'runtime-default', continuationHold: true });
     expect(free!.permissionCeiling).toBeUndefined();
+  });
+
+  it('keeps the nudge inside a teammate’s limit when their room turn started the chain', async () => {
+    // Purpose (Security): fails if a sign-in wakes a teammate's chain at the owner's full level.
+    await ranUnder(SESSION_ID, TEAMMATE_LIMIT);
+    resumeAfterMcpSignin(EVENT, wakeChat, NOW);
+    const [woken] = wakes().map(({ wake }) => wake.start);
+    expect(woken!.permissionCeiling).toEqual(TEAMMATE_LIMIT);
   });
 });

@@ -124,6 +124,23 @@ export function lastTurnLevelOf(sessionId: string): TurnPermissionLevel | undefi
 }
 
 /**
+ * The level of the latest turn among the ids one chat answers to, by the order turns were sent:
+ * a record a rename left under an older id never outranks a newer turn under another.
+ *
+ * @param ids - The chat's ids; on a tie the first wins.
+ */
+export function latestTurnLevelAmong(ids: readonly string[]): TurnPermissionLevel | undefined {
+  let latest: RecordedTurn | undefined;
+  for (const record of ids.map((id) => turnLevels.get(id))) {
+    if (record === undefined) continue;
+    if (latest === undefined || (record.capture.serial ?? -1) > (latest.capture.serial ?? -1)) {
+      latest = record;
+    }
+  }
+  return latest?.level;
+}
+
+/**
  * The level a conversation hands on to what its turn causes: a room post, a
  * chat message, a spin-off. Its latest turn's own power, without a network hold
  * or its mark: neither follows the turn's words anywhere else. Only a teammate's
