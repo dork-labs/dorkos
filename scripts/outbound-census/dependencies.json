@@ -115,6 +115,7 @@
     "fflate",
     "fuse.js",
     "gifenc",
+    "graphql",
     "hono",
     "immer",
     "ip-address",

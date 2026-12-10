@@ -17,8 +17,8 @@
  *     and fails only for whoever installs the published tarball. The cloud
  *     contract must never depend back on this package or on `@dorkos/shared`,
  *     or the two published packages would form a cycle. The other runtime
- *     dependency is the vendor SDK this package exists to confine, at an exact
- *     pin.
+ *     dependencies are the vendor SDK this package exists to confine and
+ *     `graphql`, which the checked Linear query parses with; both at exact pins.
  *   - **`zod` is a peer.** A consumer that already has `zod` must get one copy,
  *     not two: two copies mean two `instanceof z.ZodType` answers and schemas
  *     that silently stop recognising each other.
@@ -97,6 +97,8 @@ describe('packaging', () => {
       './connector-managed-schemas',
       './connector-managed-discovery-schemas',
       './connector-managed-usage-schemas',
+      './connector-managed-checked-query-schemas',
+      './linear-query-check',
     ]);
     for (const [key, target] of subpaths) {
       const stem = key === '.' ? 'index' : key === './composio' ? 'composio/index' : key.slice(2);
@@ -129,12 +131,15 @@ describe('packaging', () => {
     expect(scripts.clean).toMatch(/rmSync\('dist'/);
   });
 
-  it('declares zod as a peer, and only the vendor SDK and the cloud contract at runtime', () => {
-    // Exact pin: the adapters are written against this SDK's precise shapes.
+  it('declares zod as a peer, and only the vendor SDK, graphql and the cloud contract at runtime', () => {
+    // Exact pins: the adapters are written against this SDK's precise shapes, and the checked
+    // Linear query (DOR-5645) is a security boundary both DorkOS and the hosted service run
+    // byte for byte, so its parser never moves without a reviewed change.
     // The cloud contract is published in lockstep; `pnpm publish` pins it exactly.
     expect(manifest.dependencies ?? {}).toEqual({
       '@composio/core': '0.21.0',
       '@dork-labs/cloud-api': 'workspace:*',
+      graphql: '17.1.0',
     });
     expect(Object.keys(manifest.peerDependencies ?? {})).toEqual(['zod']);
     // Also a devDependency, so the package builds and tests here without a
