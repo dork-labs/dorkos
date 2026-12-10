@@ -233,7 +233,7 @@ export async function buildDeps(opts: {
   };
   fetcher: {
     fetchMarketplaceJson: ReturnType<typeof vi.fn>;
-    fetchDorkosSidecar: ReturnType<typeof vi.fn>;
+    readDorkosSidecar: ReturnType<typeof vi.fn>;
     lookupCommitSha: ReturnType<typeof vi.fn>;
   };
   sourceManager: { list: ReturnType<typeof vi.fn>; get: ReturnType<typeof vi.fn> };
@@ -257,7 +257,9 @@ export async function buildDeps(opts: {
   const sources = opts.sources ?? [buildSource()];
   const fetcher = {
     fetchMarketplaceJson: vi.fn(async () => opts.marketplaceJson),
-    fetchDorkosSidecar: vi.fn(async () => opts.sidecar ?? null),
+    readDorkosSidecar: vi.fn(async () =>
+      opts.sidecar ? { kind: 'found' as const, sidecar: opts.sidecar } : { kind: 'absent' as const }
+    ),
     lookupCommitSha: vi.fn(async () => SHA_A),
   };
   const sourceManager = {

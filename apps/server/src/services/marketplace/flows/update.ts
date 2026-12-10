@@ -131,6 +131,8 @@ interface PlannedCheck {
   npmDependencies?: NpmDependency[];
   /** The npm libraries the installed copy declares, when planned with `disclose`. */
   installedNpmDependencies?: NpmDependency[];
+  /** The marketplace's `dorkos.json` could not be read, so security fixes are unknown. */
+  securityUnread?: true;
 }
 
 /**
@@ -230,6 +232,11 @@ export class UpdateFlow {
         record: req.installations[i]!,
         ...(request && { request }),
       })),
+      securityUnread: new Set(
+        planned.flatMap(({ securityUnread }, i) =>
+          securityUnread ? [req.installations[i]!.package.installPath] : []
+        )
+      ),
     };
   }
 
@@ -473,10 +480,11 @@ export class UpdateFlow {
       check.note = joinNotes(target.note, check.note);
     }
     if (target.kind === 'marketplace' && check.status === 'update-available') {
-      const fixes = securityFixesFor(
-        check,
-        await this.targets.securityReleasesOf(target.marketplaceName, name)
-      );
+      const marks = await this.targets.securityReleasesOf(target.marketplaceName, name);
+      // A sidecar not read this time says nothing about security fixes: the
+      // check says so instead of reporting none (DOR-3069).
+      if (marks.unread) return { check, request, securityUnread: true };
+      const fixes = securityFixesFor(check, marks.releases);
       if (fixes.length > 0) check.securityFixes = fixes;
     }
     return { check, request };

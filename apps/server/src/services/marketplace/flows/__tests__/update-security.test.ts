@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { rm } from 'node:fs/promises';
 import type { DorkosSidecar } from '@dorkos/marketplace';
 import type { MarketplaceSource } from '../../types.js';
+import { scanInstallationRecords } from '../../installed-scanner.js';
 import { plainSummary, securityFixesFor } from '../update-security.js';
 import { UpdateFlow } from '../update.js';
 import {
@@ -189,7 +190,7 @@ describe('UpdateFlow security fixes (DOR-3069)', () => {
 
     expect(check?.status).toBe('current');
     expect(check).not.toHaveProperty('securityFixes');
-    expect(ctx.fetcher.fetchDorkosSidecar).not.toHaveBeenCalled();
+    expect(ctx.fetcher.readDorkosSidecar).not.toHaveBeenCalled();
   });
 
   it('reads the mark only from the marketplace the update comes from', async () => {
@@ -202,8 +203,10 @@ describe('UpdateFlow security fixes (DOR-3069)', () => {
       sources: [scoped, other],
       latest: { flow: '1.5.0' },
     });
-    ctx.fetcher.fetchDorkosSidecar.mockImplementation(async (source: MarketplaceSource) =>
-      source.name === 'other-marketplace' ? sidecarMarking('1.5.0') : null
+    ctx.fetcher.readDorkosSidecar.mockImplementation(async (source: MarketplaceSource) =>
+      source.name === 'other-marketplace'
+        ? { kind: 'found', sidecar: sidecarMarking('1.5.0') }
+        : { kind: 'absent' }
     );
     await stageInstalledPlugin({
       dorkHome: ctx.dorkHome,
@@ -218,8 +221,35 @@ describe('UpdateFlow security fixes (DOR-3069)', () => {
       marketplace: 'scoped-marketplace',
     });
     expect(check).not.toHaveProperty('securityFixes');
-    expect(ctx.fetcher.fetchDorkosSidecar).toHaveBeenCalledWith(scoped);
-    expect(ctx.fetcher.fetchDorkosSidecar).not.toHaveBeenCalledWith(other);
+    expect(ctx.fetcher.readDorkosSidecar).toHaveBeenCalledWith(scoped);
+    expect(ctx.fetcher.readDorkosSidecar).not.toHaveBeenCalledWith(other);
+  });
+
+  it("says an update's fixes are unknown when the sidecar can't be read, and reads it again", async () => {
+    // Purpose: an unreadable dorkos.json is not "no fixes". The plan names the
+    // installation as unread, and the failure is not remembered, so the next
+    // check reads the sidecar again and finds the mark.
+    const ctx = await setup({
+      marketplaceJson: buildMarketplaceJson([{ name: 'flow' }]),
+      sidecar: sidecarMarking('1.5.0'),
+      latest: { flow: '1.5.0' },
+    });
+    const flow = await stageInstalledPlugin({
+      dorkHome: ctx.dorkHome,
+      manifest: buildPluginManifest({ name: 'flow', version: '1.3.0' }),
+    });
+    ctx.fetcher.readDorkosSidecar.mockResolvedValueOnce({ kind: 'unreadable' });
+    const updateFlow = new UpdateFlow(ctx.deps);
+    const installations = await scanInstallationRecords(ctx.dorkHome, { agents: [] });
+
+    const first = await updateFlow.planInstallations({ installations });
+    expect(first.checks[0]).not.toHaveProperty('securityFixes');
+    expect([...(first.securityUnread ?? [])]).toEqual([flow]);
+
+    const second = await updateFlow.planInstallations({ installations });
+    expect(second.checks[0]?.securityFixes?.map((f) => f.version)).toEqual(['1.5.0']);
+    expect([...(second.securityUnread ?? [])]).toEqual([]);
+    expect(ctx.fetcher.readDorkosSidecar).toHaveBeenCalledTimes(2);
   });
 
   it('reads each marketplace sidecar once per memo window', async () => {
@@ -246,6 +276,6 @@ describe('UpdateFlow security fixes (DOR-3069)', () => {
         ['other', 0],
       ])
     );
-    expect(ctx.fetcher.fetchDorkosSidecar).toHaveBeenCalledTimes(1);
+    expect(ctx.fetcher.readDorkosSidecar).toHaveBeenCalledTimes(1);
   });
 });

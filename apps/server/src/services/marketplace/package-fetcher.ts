@@ -54,7 +54,12 @@ import { gitResolver } from './source-resolvers/git.js';
 import { npmResolver } from './source-resolvers/npm.js';
 import { assertSafeGitRemote } from './sources/source-url-policy.js';
 import { assertLocalSourceAllowed, readLocalDorkosSidecar } from './sources/local-source.js';
-import { parseFetchedSidecar } from './sources/read-sidecar.js';
+import {
+  parseFetchedSidecar,
+  readOf,
+  sidecarOf,
+  type SidecarRead,
+} from './sources/read-sidecar.js';
 import { validateBoundary } from '../../lib/boundary.js';
 import { assertPackageInTree } from './lib/package-paths.js';
 import {
@@ -494,6 +499,19 @@ export class PackageFetcher {
    * @returns Parsed sidecar, or `null` if absent/unreachable.
    */
   async fetchDorkosSidecar(source: MarketplaceSource): Promise<DorkosSidecar | null> {
+    return sidecarOf(await this.readDorkosSidecar(source));
+  }
+
+  /**
+   * Read a marketplace's `dorkos.json` and say what was found: the sidecar,
+   * none (a 404, or no file in a local source), or `unreadable` (a network
+   * failure, another error status, too large, invalid). The update check
+   * needs the difference: a sidecar it could not read this time says nothing
+   * about which releases are security fixes (DOR-3069).
+   *
+   * @param source - Marketplace source descriptor.
+   */
+  async readDorkosSidecar(source: MarketplaceSource): Promise<SidecarRead> {
     if (isFileUrl(source.source)) {
       return readLocalDorkosSidecar(source, fileUrlToPath(source.source), this.logger);
     }
@@ -505,14 +523,14 @@ export class PackageFetcher {
       });
       if (!response.ok) {
         await response.body?.cancel();
-        return null;
+        return response.status === 404 ? { kind: 'absent' } : { kind: 'unreadable' };
       }
       const raw = await readResponseTextWithin(
         response,
         CATALOG_MAX_BYTES,
         "The marketplace's dorkos.json"
       );
-      return parseFetchedSidecar(raw, source.name, 'dorkos.json', this.logger);
+      return readOf(parseFetchedSidecar(raw, source.name, 'dorkos.json', this.logger));
     } catch (err) {
       // Too large is the marketplace's doing and worth seeing; a network
       // failure is routine for an optional file.
@@ -523,7 +541,7 @@ export class PackageFetcher {
           error: err instanceof Error ? err.message : String(err),
         }
       );
-      return null;
+      return { kind: 'unreadable' };
     }
   }
 

@@ -20,8 +20,14 @@ import {
 } from '../update-notices.js';
 import { readNotices, UPDATE_NOTICES_FILE } from '../notices-file.js';
 
-/** What the fake marketplace offers, by package name; `unknown` when the check can't answer. */
-type Offers = Record<string, { latest: string; fixes?: SecurityRelease[]; unknown?: true }>;
+/**
+ * What the fake marketplace offers, by package name; `unknown` when the check
+ * can't answer, `sidecarUnread` when its dorkos.json couldn't be read.
+ */
+type Offers = Record<
+  string,
+  { latest: string; fixes?: SecurityRelease[]; unknown?: true; sidecarUnread?: true }
+>;
 
 describe('update notices (DOR-3069, DOR-3829)', () => {
   let dorkHome: string;
@@ -56,9 +62,14 @@ describe('update notices (DOR-3069, DOR-3829)', () => {
             installPath: record.package.installPath,
             type: 'plugin',
             scope: 'global',
-            ...(update && offer.fixes && { securityFixes: offer.fixes }),
+            ...(update && offer.fixes && !offer.sidecarUnread && { securityFixes: offer.fixes }),
           };
         }),
+        securityUnread: new Set(
+          installations
+            .filter((record) => offers[record.package.name]?.sidecarUnread)
+            .map((record) => record.package.installPath)
+        ),
       })
     );
     deps = {
@@ -125,6 +136,52 @@ describe('update notices (DOR-3069, DOR-3829)', () => {
     expect(view.security.map((s) => [s.packageName, s.latestVersion])).toEqual([['flow', '1.4.2']]);
     expect(view.behindCount).toBe(1);
     expect(raisedKinds()).toEqual(['marketplace.security_update', 'marketplace.updates_available']);
+  });
+
+  it("keeps a security card when the marketplace's dorkos.json can't be read", async () => {
+    // Purpose: Security's Should on #5309, second half. An unreadable sidecar
+    // used to read as "no fixes", so the card and badge vanished until the next
+    // good read. The last check's fixes stand, untold again.
+    await install('flow', '1.4.1');
+    offers.flow = { latest: '1.4.2', fixes: [{ version: '1.4.2', summary: 'Fixes a hook.' }] };
+    await runUpdateNoticeCheck(deps);
+
+    offers.flow = { ...offers.flow, sidecarUnread: true };
+    await runUpdateNoticeCheck(deps);
+
+    const view = await readUpdateNotices(deps);
+    expect(view.security.map((s) => [s.packageName, s.securityFixes])).toEqual([
+      ['flow', [{ version: '1.4.2', summary: 'Fixes a hook.' }]],
+    ]);
+    expect(raisedKinds()).toEqual(['marketplace.security_update', 'marketplace.updates_available']);
+  });
+
+  it('keeps no fixes across an unread sidecar once the offered version changes', async () => {
+    // Purpose: kept fixes are only for the same versions; a newer offer, read
+    // without its sidecar, is not claimed to fix anything.
+    await install('flow', '1.4.1');
+    offers.flow = { latest: '1.4.2', fixes: [{ version: '1.4.2' }] };
+    await runUpdateNoticeCheck(deps);
+
+    offers.flow = { latest: '1.5.0', sidecarUnread: true };
+    await runUpdateNoticeCheck(deps);
+
+    expect((await readUpdateNotices(deps)).security).toEqual([]);
+  });
+
+  it('drops kept fixes once the sidecar reads again without the mark', async () => {
+    // Purpose: a marketplace that withdraws a mark is believed as soon as its
+    // dorkos.json can be read again.
+    await install('flow', '1.4.1');
+    offers.flow = { latest: '1.4.2', fixes: [{ version: '1.4.2' }] };
+    await runUpdateNoticeCheck(deps);
+    offers.flow = { ...offers.flow, sidecarUnread: true };
+    await runUpdateNoticeCheck(deps);
+
+    offers.flow = { latest: '1.4.2' };
+    await runUpdateNoticeCheck(deps);
+
+    expect((await readUpdateNotices(deps)).security).toEqual([]);
   });
 
   it('drops a kept entry once a check answers again', async () => {

@@ -8,6 +8,25 @@ import { parseDorkosSidecar, type DorkosSidecar } from '@dorkos/marketplace';
 import type { Logger } from '@dorkos/shared/logger';
 
 /**
+ * What reading a marketplace's `dorkos.json` found: the sidecar, none at all
+ * (a valid marketplace without one), or one DorkOS could not read this time
+ * (a network failure, a server error, too large, invalid). Only `unreadable`
+ * says nothing about what the marketplace marks (DOR-3069).
+ */
+export type SidecarRead =
+  { kind: 'found'; sidecar: DorkosSidecar } | { kind: 'absent' } | { kind: 'unreadable' };
+
+/** The sidecar a read found, or `null`, for callers that need no more. */
+export function sidecarOf(read: SidecarRead): DorkosSidecar | null {
+  return read.kind === 'found' ? read.sidecar : null;
+}
+
+/** A parsed sidecar as a read: an invalid one could not be read. */
+export function readOf(sidecar: DorkosSidecar | null): SidecarRead {
+  return sidecar ? { kind: 'found', sidecar } : { kind: 'unreadable' };
+}
+
+/**
  * Parse a fetched sidecar leniently: a bad security-release mark is dropped
  * and logged, never the whole sidecar (DOR-3069). Anything else invalid still
  * drops the sidecar, as before.

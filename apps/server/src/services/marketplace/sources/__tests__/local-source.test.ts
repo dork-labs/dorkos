@@ -104,6 +104,17 @@ describe('a file:// marketplace source and the directory boundary', () => {
     expect(await fetcher.fetchDorkosSidecar(source(personal, 'personal'))).toBeNull();
   });
 
+  it('tells a missing dorkos.json from one it cannot read (DOR-3069)', async () => {
+    // Purpose: the update check keeps the last known security fixes only when
+    // the sidecar couldn't be read, never when the marketplace has none.
+    const sidecar = path.join(inside, '.claude-plugin', 'dorkos.json');
+    expect((await fetcher.readDorkosSidecar(source(inside))).kind).toBe('found');
+    await fs.writeFile(sidecar, '{ not json');
+    expect((await fetcher.readDorkosSidecar(source(inside))).kind).toBe('unreadable');
+    await fs.rm(sidecar);
+    expect((await fetcher.readDorkosSidecar(source(inside))).kind).toBe('absent');
+  });
+
   it('says why in plain words, naming no folder', async () => {
     await expect(fetcher.fetchMarketplaceJson(source(outside))).rejects.toThrow(
       'DorkOS may not read that folder. Move it inside the folders DorkOS may use.'

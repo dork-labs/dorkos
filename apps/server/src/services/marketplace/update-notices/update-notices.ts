@@ -41,9 +41,11 @@ export interface UpdateNoticeDeps {
   listAgentScopes?: () => AgentScopeRef[];
   /** The server's one update flow. */
   updateFlow: {
-    planInstallations(
-      req: Pick<InstallationUpdatesRequest, 'installations'>
-    ): Promise<{ checks: InstallationUpdateCheck[] }>;
+    planInstallations(req: Pick<InstallationUpdatesRequest, 'installations'>): Promise<{
+      checks: InstallationUpdateCheck[];
+      /** Installations whose marketplace's `dorkos.json` could not be read this time. */
+      securityUnread?: ReadonlySet<string>;
+    }>;
   };
   /** The person's `marketplace.updateNotices`, read fresh on every call. */
   mode: () => UpdateNoticeMode;
@@ -144,7 +146,9 @@ export async function runUpdateNoticeCheck(
   // The slow part, reaching every marketplace, runs outside the record's
   // queue, so a person's skip never waits on it.
   const records = await scanUpdateView(deps, undefined);
-  const { checks } = await deps.updateFlow.planInstallations({ installations: records });
+  const { checks, securityUnread } = await deps.updateFlow.planInstallations({
+    installations: records,
+  });
   const answered = checks.filter((c) => c.status === 'update-available').map(noticed);
   const unanswered = new Set(
     checks.filter((c) => c.status === 'unknown').map((c) => c.installPath)
@@ -156,8 +160,12 @@ export async function runUpdateNoticeCheck(
     if (deps.mode() === 'off') return undefined;
     const previous = await readNotices(deps.dorkHome);
     // A check that couldn't answer this time keeps what the last one said, so
-    // a failed check never hides a security fix until the next good one.
-    const updates = [...answered, ...previous.updates.filter((u) => unanswered.has(u.installPath))];
+    // a failed check never hides a security fix until the next good one. So
+    // does a check whose marketplace's dorkos.json couldn't be read.
+    const updates = [
+      ...answered.map((u) => keptFixes(u, previous.updates, securityUnread)),
+      ...previous.updates.filter((u) => unanswered.has(u.installPath)),
+    ];
     // Forget what was said about an installation that is gone, so a fresh
     // install of the same package is told about afresh.
     const notified = pick(previous.notified, installed);
@@ -202,6 +210,27 @@ export async function runUpdateNoticeCheck(
     await writeNotices(deps.dorkHome, next);
     return next;
   });
+}
+
+/**
+ * An offered update whose marketplace's `dorkos.json` couldn't be read keeps
+ * the security fixes the last check found for the same installation, at the
+ * same installed and offered versions (DOR-3069). Any other change, or a
+ * sidecar read again, answers afresh, so a withdrawn mark still drops.
+ */
+function keptFixes(
+  update: NoticedUpdate,
+  previous: readonly NoticedUpdate[],
+  unread: ReadonlySet<string> | undefined
+): NoticedUpdate {
+  if (update.securityFixes || !unread?.has(update.installPath)) return update;
+  const before = previous.find(
+    (p) =>
+      p.installPath === update.installPath &&
+      p.installedVersion === update.installedVersion &&
+      p.latestVersion === update.latestVersion
+  );
+  return before?.securityFixes ? { ...update, securityFixes: before.securityFixes } : update;
 }
 
 /** The entries of `record` whose installation is still installed. */

@@ -6,7 +6,6 @@
  * @module services/marketplace/flows/update-types
  */
 import type {
-  DorkosSidecar,
   MarketplaceJson,
   PackageType,
   SecurityRelease,
@@ -27,6 +26,7 @@ import type { PreviewExtension } from '../types.js';
 import type { NpmDependency } from '../lib/npm-dependencies.js';
 import type { OwnerConfirmedInstallContent } from '../installer/metadata.js';
 import type { InstallationRecord, PackageScope } from '../installed-scanner.js';
+import type { SidecarRead } from '../sources/read-sidecar.js';
 
 /**
  * Structural interface for the forward-declared `MarketplaceInstaller`.
@@ -72,8 +72,8 @@ export interface UpdateSourceManagerLike {
  */
 export interface UpdateFetcherLike {
   fetchMarketplaceJson(source: MarketplaceSource): Promise<MarketplaceJson>;
-  /** The source's `dorkos.json` sidecar, read leniently; `null` when absent or unreadable. */
-  fetchDorkosSidecar(source: MarketplaceSource): Promise<DorkosSidecar | null>;
+  /** The source's `dorkos.json` sidecar, read leniently, and whether it was there or unreadable. */
+  readDorkosSidecar(source: MarketplaceSource): Promise<SidecarRead>;
   /** `git ls-remote` for one ref; a `tmp-<ms>` placeholder when it fails. */
   lookupCommitSha(cloneUrl: string, ref: string): Promise<string>;
 }
@@ -215,6 +215,11 @@ export interface UpdatePlan {
   checks: InstallationUpdateCheck[];
   /** @internal The installation and reinstall request behind each check. */
   readonly steps: readonly { record: InstallationRecord; request?: InstallRequest }[];
+  /**
+   * @internal The installations whose marketplace's `dorkos.json` could not be
+   * read this time, so their checks say nothing about security fixes (DOR-3069).
+   */
+  readonly securityUnread?: ReadonlySet<string>;
 }
 
 /** The result of checking, or applying, a set of installations. */
