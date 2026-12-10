@@ -180,6 +180,12 @@ const TELEMETRY_DESTINATIONS_REFUSED: RefusedGroup = [
   ],
 ];
 
+/** The turn usage ledger (DOR-5017): the home's record of what the space's turns used. */
+const TURN_USAGE_REFUSED: RefusedGroup = [
+  'the turn usage ledger is the home’s: an agent computer sends usage facts, never clears them',
+  ['DELETE /api/runs/turn-usage'],
+];
+
 /** Published pages (DOR-4841, PS5): the home's, never an agent computer's. */
 const PAGES_REFUSED: RefusedGroup = [
   'published pages are the home’s: it holds the DorkOS Publish key and the page records',
@@ -215,6 +221,7 @@ export const MOVED_REFUSED: readonly RefusedGroup[] = [
   LOCAL_COMPUTER_REFUSED,
   PREPARED_CHAT_CONTROLS_REFUSED,
   TELEMETRY_DESTINATIONS_REFUSED,
+  TURN_USAGE_REFUSED,
   PAGES_REFUSED,
   PUBLISHING_KEY_REFUSED,
 ];
