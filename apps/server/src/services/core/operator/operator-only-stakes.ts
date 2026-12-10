@@ -378,8 +378,6 @@ export const OPERATOR_ONLY_STAKES: readonly OperatorOnlyStakeGroup[] = [
       // How many agents may run at once: a person who lowered it to save memory
       // must not have an agent raise it back (DOR-3012).
       'runtimes.claudeCode.maxWarmProcesses',
-      // How many spin-off chats may run at once (DOR-3413).
-      'runtimes.maxAgentChats',
       // The load gate every agent's heavy shell jobs wait behind (DOR-4209). An
       // agent that could loosen it would be waving its own job through.
       'runtimes.loadGate.enabled',

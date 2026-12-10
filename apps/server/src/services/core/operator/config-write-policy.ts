@@ -213,8 +213,13 @@ import { ONBOARDING_WRITE_POLICY } from './onboarding-write-policy.js';
  * - `agent-writable` — a preference. An agent may change it on the user's word.
  * - `operator-only` — changing it removes or widens a security control, so the
  *   agent surface refuses it and the person changes it in Settings themselves.
+ * - `own-action` — the leaf has an action of its own whose rule reads the
+ *   agent's access level, and every general door (`config_patch`,
+ *   `PATCH /api/config`, `dorkos config set`) applies that rule itself. One
+ *   leaf only: `MAX_AGENT_CHATS_PATH` (`agent-chats/max-agent-chats.ts`), and a
+ *   test pins that this table names no other.
  */
-export type ConfigWriteAccess = 'agent-writable' | 'operator-only';
+export type ConfigWriteAccess = 'agent-writable' | 'operator-only' | 'own-action';
 
 /**
  * Every leaf of `UserConfigSchema`, classified for the AGENT write surface. Keys
@@ -895,9 +900,11 @@ export const CONFIG_WRITE_POLICY = {
   // person sets it, like `scheduler.maxConcurrentRuns`.
   'runtimes.claudeCode.maxWarmProcesses': 'operator-only',
   // How many spin-off chats may run at once (DOR-3413): the bound that keeps
-  // agents from launching agents until the machine falls over. An agent that
-  // could raise it would be raising its own limit, so only a person may.
-  'runtimes.maxAgentChats': 'operator-only',
+  // agents from launching agents until the machine falls over. It follows the
+  // agent's access level through its own action (DOR-3441 follow-up): a raise
+  // asks unless that action is Allowed, a turn that read outside words never
+  // raises it, 64 is the most, and anyone may lower it (`agent-chats/max-agent-chats.ts`).
+  'runtimes.maxAgentChats': 'own-action',
   // An agent would be granting itself the person's own sign-in (DOR-5190).
   'runtimes.agentsUseMainSignIn': 'operator-only',
   // The machine load gate (DOR-4209) is the person's. An agent that could switch it off,

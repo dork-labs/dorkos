@@ -541,7 +541,9 @@ describe('the claude-code prompt names tools the way the runtime exposes them', 
     // 163 -> 164 for `accounts_usage_breakdown` (DOR-3590), likewise.
     // 164 -> 170 for the six page tools (PS16, DOR-4841): no prompt block names them, so
     // they stay deferred.
-    expect(advertised.size).toBe(170);
+    // 170 -> 171 for `set_max_agent_chats` (DOR-3441 follow-up): no prompt block names it, so
+    // it stays deferred.
+    expect(advertised.size).toBe(171);
     for (const name of [
       'configure_doc_channel',
       'approve_doc_route',

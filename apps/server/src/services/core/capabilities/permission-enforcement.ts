@@ -263,7 +263,7 @@ export type PermissionGatedAction = Pick<
   /** Whether one call always asks a person, from its input (DOR-3107). */
   alwaysAsksForInput?: (input: unknown) => boolean;
   /** An exact, state-checked directional control. */
-  permissionDirectionForInput?: (input: unknown) => 'narrow' | 'widen';
+  permissionDirectionForInput?: (input: unknown) => 'narrow' | 'widen' | undefined;
   /** The person-only settings one call raises, named (DOR-3426, `config_patch`). */
   personSettingsRaisedForInput?: (input: unknown) => readonly string[];
   /** The permission area, or `null` for an action that is always allowed on its tier. */

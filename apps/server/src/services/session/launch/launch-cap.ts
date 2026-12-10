@@ -45,13 +45,15 @@ const AGENT_LAUNCH_CAP_PLACE = 'the Control Center, under "Agent chats at once"'
 
 /**
  * The sentence a launch the cap holds back says why with: it waits for a slot,
- * and a person can raise the limit in the app (the setting's name too, for
- * `dorkos config set`).
+ * a person can raise the limit in the app (the setting's name too, for
+ * `dorkos config set`), and the agent can ask with `set_max_agent_chats`
+ * (DOR-3441 follow-up).
  */
 export function agentLaunchCapMessage(): string {
   return (
     `Every agent chat slot is taken (${agentLaunchMaxLive()}), so this waits for one to finish. ` +
-    `A person can raise the limit in ${AGENT_LAUNCH_CAP_PLACE} (${AGENT_LAUNCH_CAP_SETTING}).`
+    `A person can raise the limit in ${AGENT_LAUNCH_CAP_PLACE} (${AGENT_LAUNCH_CAP_SETTING}), ` +
+    'or you can ask with the set_max_agent_chats tool.'
   );
 }
 
@@ -122,6 +124,15 @@ export function holdsCappedLaunch(reservation: LaunchReservation, owner: LaunchO
 export function adoptCappedLaunch(owner: LaunchOwner, reservation?: LaunchReservation) {
   if (reservation && !holdsCappedLaunch(reservation, owner)) return undefined;
   return (reservation ?? reserveCappedLaunch(owner))?.adopt(owner);
+}
+
+/**
+ * How many agent chats hold a slot right now. Can be above
+ * {@link agentLaunchMaxLive} after the cap is lowered: running chats finish,
+ * and new ones wait.
+ */
+export function agentLaunchSlotsInUse(): number {
+  return cappedSlots.size;
 }
 
 /**

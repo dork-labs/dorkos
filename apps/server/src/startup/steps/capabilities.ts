@@ -38,6 +38,8 @@ import { bindMovedToolTiers } from '../../services/runtimes/claude-code/messagin
 import { bindDorkosToolNames } from '../../services/record/audit/record-tool-use.js';
 import { initCapabilityTierGate } from '../../services/core/capabilities/index.js';
 import { onTrustStopChange } from '../../services/core/operator/config-write.js';
+import { onAgentChatsRunning } from '../../services/core/operator/agent-chats/max-agent-chats.js';
+import { agentLaunchSlotsInUse } from '../../services/session/launch/launch-cap.js';
 import {
   recordPermissionChange,
   agentRequestWriter,
@@ -439,6 +441,9 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
           : personWriter('local-trust'),
     });
   });
+  // How many agent chats run now, for the agent-chats-at-once card and its log
+  // line (DOR-3441 follow-up), handed in so the rule reaches no other domain.
+  onAgentChatsRunning(agentLaunchSlotsInUse);
   configureDocFrameSdkProbe(undefined);
   if (connectorRuntimePrincipals) {
     const scopedPrincipals = agentScopedPrincipals(connectorRuntimePrincipals);

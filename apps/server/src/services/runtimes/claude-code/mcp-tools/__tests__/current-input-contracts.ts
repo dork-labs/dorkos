@@ -73,10 +73,11 @@ export function registerCurrentInputContractTests({ payloadOf }: McpContractHarn
         // The Codex Home skill reader is in-session only and has no default.
         // +6 each for the page tools (PS16, DOR-4841) on both servers; `page_list`'s page
         // size is the one new default.
-        relevant: 184,
-        ordinary: 172,
-        inSession: 171,
-        external: 136,
+        // +1 each for `set_max_agent_chats` (DOR-3441 follow-up); it has no default.
+        relevant: 185,
+        ordinary: 173,
+        inSession: 172,
+        external: 137,
         private: 12,
         defaultNodes: 39,
         topDefaultFields: 25,

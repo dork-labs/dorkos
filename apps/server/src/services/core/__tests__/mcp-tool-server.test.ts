@@ -442,7 +442,7 @@ describe('MCP Tool Handlers', () => {
   });
 
   describe('createDorkOsToolServer', () => {
-    it('registers 68 tools including the five document-channel verbs', () => {
+    it('registers 69 tools including the five document-channel verbs', () => {
       // Regression guard against accidental tool omissions or additions. The
       // count changes on purpose when a tool is added or retired; the history
       // of each step is in this file's git log.
@@ -454,7 +454,8 @@ describe('MCP Tool Handlers', () => {
       // -2 (C9b-8): `relay_list_endpoints` and `relay_notify_user` are listed only while Relay
       // runs, and these deps run none.
       // +1 (DOR-3590): `accounts_usage_breakdown`, who used an account's window.
-      expect(server.tools).toHaveLength(68);
+      // +1 (DOR-3441 follow-up): `set_max_agent_chats`, agent chats at once by access level.
+      expect(server.tools).toHaveLength(69);
       for (const name of [
         'configure_doc_channel',
         'approve_doc_route',

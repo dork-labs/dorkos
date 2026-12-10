@@ -43,7 +43,8 @@ export const CHAT_MESSAGE_SOURCE = 'chat-message';
  */
 export const MACHINE_FULL_NOTE =
   'The computer is at its limit for running chats, so this starts when a slot frees. ' +
-  'A person can raise the limit in the Control Center, under "Agent chats at once" (runtimes.maxAgentChats).';
+  'A person can raise the limit in the Control Center, under "Agent chats at once" (runtimes.maxAgentChats), ' +
+  'or you can ask with the set_max_agent_chats tool.';
 
 /** What a chat message that waits for an account with room tells its sender (DOR-5190). */
 export const ACCOUNT_OUT_NOTE =

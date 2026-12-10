@@ -43,7 +43,7 @@ import {
   createUpdateAgentHandler,
   createUpdateAgentBoundariesHandler,
   createConfigGetHandler,
-  createConfigPatchHandler,
+  configPatchHandlerFor,
   createCheckUpdateHandler,
   createAgentsRecentActivityHandler,
   createSidebarAddToGroupHandler,
@@ -620,10 +620,8 @@ export const operatorDomain: CapabilityDomain = {
       // and simply cannot be named.
       invoke: async (_deps, input, context) =>
         unwrapMcpEnvelope(
-          await createConfigPatchHandler(
-            context.identity,
-            context.approval
-          )(input as { patch?: Record<string, unknown> })
+          // The call: an agent's raise of agent chats at once goes to its own action.
+          await configPatchHandlerFor(context)(input as { patch?: Record<string, unknown> })
         ),
     }),
     // The two sidebar capabilities are `act` and live beside `config_patch`

@@ -244,6 +244,16 @@ export function quoteSummaryValue(value: string): string {
 }
 
 /**
+ * Whether invisible formatting or control characters can change how text reads
+ * on a card: a line break, a control character, a direction override.
+ *
+ * @param value - The text a card would show.
+ */
+export function hasHiddenCardCharacters(value: string): boolean {
+  return /[\p{Cc}\p{Cf}\u2028\u2029]/u.test(value);
+}
+
+/**
  * Make a summary safe to store: strip anything token-shaped, then shorten it to
  * what a card can hold.
  *
