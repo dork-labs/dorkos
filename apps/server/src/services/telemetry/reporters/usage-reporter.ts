@@ -23,7 +23,11 @@
  * A daily cap ({@link USAGE_DAILY_CAP}) bounds how many events one install
  * sends per UTC day. Its count is kept in the funnel record
  * (`./funnel-state`), so a restart does not reset it. An event over the cap
- * is dropped whole and counted in a local log line only.
+ * is dropped whole and counted in a local log line only. The once-a-day
+ * events and the rare lifecycle and onboarding events are outside it, and
+ * `server_restarted` and `telemetry_choice_made` have their own small
+ * allowances ({@link SERVER_RESTARTED_DAILY_CAP},
+ * {@link TELEMETRY_CHOICE_DAILY_CAP}), so a busy day never silences them.
  *
  * Errors are swallowed everywhere — telemetry must never surface to the user or
  * destabilize the server.
@@ -68,14 +72,69 @@ export const USAGE_BATCH_MAX = 100;
 /** Most usage events one install sends per UTC day. */
 export const USAGE_DAILY_CAP = 60;
 
+/** Most `server_restarted` events one install sends per UTC day, on their own allowance. */
+export const SERVER_RESTARTED_DAILY_CAP = 10;
+
+/** Most `telemetry_choice_made` events one install sends per UTC day, on their own allowance. */
+export const TELEMETRY_CHOICE_DAILY_CAP = 3;
+
 /**
- * The once-a-day events, outside the cap: each already sends at most once a
- * day, and counting them would let a busy day silence the daily count.
+ * The events outside every allowance. The once-a-day events already send at
+ * most once a day; the rest happen a handful of times in an install's life.
+ * Counting them would let a busy day silence them.
  */
 const CAP_EXEMPT: ReadonlySet<TelemetryEventName> = new Set([
   'instance_active',
   'workspace_snapshot',
+  'app_updated',
+  'onboarding_step_completed',
+  'onboarding_completed',
 ]);
+
+/** One daily allowance: its limit, its name in the log, and where the funnel record keeps its count. */
+type DailyAllowance = { readonly max: number; readonly label: string } & (
+  | { readonly dayField: 'capDay'; readonly countField: 'capCount' }
+  | { readonly dayField: 'restartCapDay'; readonly countField: 'restartCapCount' }
+  | { readonly dayField: 'choiceCapDay'; readonly countField: 'choiceCapCount' }
+);
+
+/** The shared allowance most usage events count against. */
+const USAGE_ALLOWANCE: DailyAllowance = {
+  max: USAGE_DAILY_CAP,
+  label: 'usage',
+  dayField: 'capDay',
+  countField: 'capCount',
+};
+
+/**
+ * `server_restarted`'s own allowance: a crash loop could repeat it, so it has
+ * a ceiling, but it never spends the shared one.
+ */
+const RESTART_ALLOWANCE: DailyAllowance = {
+  max: SERVER_RESTARTED_DAILY_CAP,
+  label: 'server_restarted',
+  dayField: 'restartCapDay',
+  countField: 'restartCapCount',
+};
+
+/**
+ * `telemetry_choice_made`'s own allowance: a person turns sharing on rarely,
+ * so a few a day is plenty, and switching it on and off over and over cannot
+ * send many. It never spends the shared one.
+ */
+const CHOICE_ALLOWANCE: DailyAllowance = {
+  max: TELEMETRY_CHOICE_DAILY_CAP,
+  label: 'telemetry_choice_made',
+  dayField: 'choiceCapDay',
+  countField: 'choiceCapCount',
+};
+
+/** The allowance an event counts against, or `null` for one outside them all. */
+function allowanceFor(event: TelemetryEventName): DailyAllowance | null {
+  if (event === 'server_restarted') return RESTART_ALLOWANCE;
+  if (event === 'telemetry_choice_made') return CHOICE_ALLOWANCE;
+  return CAP_EXEMPT.has(event) ? null : USAGE_ALLOWANCE;
+}
 
 /** A queued event: the caller-supplied half plus the capture timestamp. */
 interface QueuedEvent {
@@ -138,10 +197,8 @@ interface ReporterState {
   isAnalyticsLinkedToAccount: () => boolean;
   /** Clock for the cap's UTC day. */
   now: () => Date;
-  /** Today's cap count, loaded from the funnel record on the first event. */
-  cap: { day: string; count: number } | null;
-  /** Events the cap dropped today, for the local log line. */
-  capDropped: number;
+  /** Each allowance's count for today, loaded from the funnel record on its first event. */
+  caps: Map<DailyAllowance, { day: string; count: number; dropped: number }>;
 }
 
 let state: ReporterState | null = null;
@@ -176,8 +233,7 @@ export function registerUsageReporter(options: UsageReporterOptions): void {
     isConsentLive: options.isConsentLive,
     isAnalyticsLinkedToAccount: options.isAnalyticsLinkedToAccount ?? (() => false),
     now: options.now ?? (() => new Date()),
-    cap: null,
-    capDropped: 0,
+    caps: new Map(),
   };
 
   const intervalMs = options.flushIntervalMs ?? USAGE_FLUSH_INTERVAL_MS;
@@ -237,7 +293,8 @@ export function reportUsageEvent(input: TelemetryEventInput): void {
   // typed. A malformed event is dropped, never sent.
   const parsed = TelemetryEventInputSchema.safeParse(input);
   if (!parsed.success) return;
-  if (!CAP_EXEMPT.has(parsed.data.event) && !withinDailyCap(state)) return;
+  const allowance = allowanceFor(parsed.data.event);
+  if (allowance && !withinDailyCap(state, allowance)) return;
 
   state.queue.push({ input: parsed.data, timestamp: new Date().toISOString() });
   // Bound the queue: drop the oldest overflow so a wedged endpoint can't grow
@@ -248,37 +305,39 @@ export function reportUsageEvent(input: TelemetryEventInput): void {
 }
 
 /**
- * Count one event against today's cap, or refuse it when the cap is spent. The
- * count is read from the funnel record once, then written through on each
- * event, so a restart picks up where it left off and a new UTC day starts at
- * zero. A record that cannot be read or written never blocks an event, and
- * nothing here throws into the caller.
+ * Count one event against today's allowance, or refuse it when the allowance
+ * is spent. The count is read from the funnel record once, then written
+ * through on each event, so a restart picks up where it left off and a new UTC
+ * day starts at zero. A record that cannot be read or written never blocks an
+ * event, and nothing here throws into the caller.
  */
-function withinDailyCap(s: ReporterState): boolean {
+function withinDailyCap(s: ReporterState, allowance: DailyAllowance): boolean {
   try {
-    return countAgainstCap(s);
+    return countAgainst(s, allowance);
   } catch {
     return true;
   }
 }
 
 /** The body of {@link withinDailyCap}. */
-function countAgainstCap(s: ReporterState): boolean {
+function countAgainst(s: ReporterState, allowance: DailyAllowance): boolean {
   const today = s.now().toISOString().slice(0, 10);
   const file = funnelStatePath(s.dorkHome);
-  if (s.cap === null || s.cap.day !== today) {
+  let held = s.caps.get(allowance);
+  if (!held || held.day !== today) {
     const stored = readFunnelState(file);
-    s.cap = { day: today, count: stored?.capDay === today ? stored.capCount : 0 };
-    s.capDropped = 0;
+    const count = stored?.[allowance.dayField] === today ? stored[allowance.countField] : 0;
+    held = { day: today, count, dropped: 0 };
+    s.caps.set(allowance, held);
   }
-  if (s.cap.count >= USAGE_DAILY_CAP) {
-    s.capDropped += 1;
-    logger.debug(`[Telemetry] Daily usage cap reached; ${s.capDropped} dropped today`);
+  if (held.count >= allowance.max) {
+    held.dropped += 1;
+    logger.debug(`[Telemetry] Daily ${allowance.label} cap reached; ${held.dropped} dropped today`);
     return false;
   }
-  s.cap.count += 1;
-  const { day, count } = s.cap;
-  updateFunnelState(file, () => ({ capDay: day, capCount: count }));
+  held.count += 1;
+  const { day, count } = held;
+  updateFunnelState(file, () => ({ [allowance.dayField]: day, [allowance.countField]: count }));
   return true;
 }
 

@@ -1,7 +1,8 @@
 /**
  * The usage channel's small local record, `<dorkHome>/telemetry-funnel.json`:
  * which once-only events were already handed to the reporter, how many usage
- * events today's cap has counted, the last version that ran with sharing on,
+ * events today's cap has counted and how many `server_restarted` and
+ * `telemetry_choice_made` events their own allowances have, the last version that ran with sharing on,
  * and how that run ended.
  *
  * Read and written synchronously, and always as read-modify-write of the whole
@@ -34,6 +35,14 @@ const FunnelStateSchema = z.object({
   capDay: z.string().nullable().default(null),
   /** Usage events counted against the daily cap on {@link capDay}. */
   capCount: z.number().int().min(0).default(0),
+  /** The UTC day {@link restartCapCount} counts. */
+  restartCapDay: z.string().nullable().default(null),
+  /** `server_restarted` events counted against their own daily allowance. */
+  restartCapCount: z.number().int().min(0).default(0),
+  /** The UTC day {@link choiceCapCount} counts. */
+  choiceCapDay: z.string().nullable().default(null),
+  /** `telemetry_choice_made` events counted against their own daily allowance. */
+  choiceCapCount: z.number().int().min(0).default(0),
   /** The last version that started with sharing on. */
   lastVersion: z.string().nullable().default(null),
   /** How the last run with sharing on ended. */

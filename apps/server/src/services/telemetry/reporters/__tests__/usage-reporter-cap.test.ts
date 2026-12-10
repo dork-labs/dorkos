@@ -1,7 +1,8 @@
 /**
  * The usage reporter's daily cap (DOR-5002): at most {@link USAGE_DAILY_CAP}
  * usage events per install per UTC day, counted in the funnel record so a
- * restart keeps the count, with the once-a-day events outside it.
+ * restart keeps the count, with the once-a-day and rare lifecycle events
+ * outside it, and `server_restarted` on its own allowance.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -11,7 +12,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { DeliverTelemetry } from '../../sink/telemetry-kinds.js';
 import { FUNNEL_STATE_FILENAME } from '../funnel-state.js';
+import type { TelemetryEventInput } from '@dorkos/shared/telemetry-events';
+
 import {
+  SERVER_RESTARTED_DAILY_CAP,
+  TELEMETRY_CHOICE_DAILY_CAP,
   USAGE_DAILY_CAP,
   flushUsageEvents,
   registerUsageReporter,
@@ -116,5 +121,115 @@ describe('usage reporter daily cap', () => {
     reportSessions(USAGE_DAILY_CAP + 5);
     const names = await sentNames();
     expect(new Set(names)).toEqual(new Set(['session_created']));
+  });
+});
+
+/** One of each event that is outside every allowance. */
+const EXEMPT: TelemetryEventInput[] = [
+  { event: 'app_updated', properties: { from: '0.146.0', to: '0.147.0', channel: 'npm' } },
+  { event: 'onboarding_step_completed', properties: { step: 'power' } },
+  { event: 'onboarding_completed', properties: {} },
+];
+
+/** Report `n` restarts. */
+function reportRestarts(n: number): void {
+  for (let i = 0; i < n; i++) {
+    reportUsageEvent({ event: 'server_restarted', properties: { reason: 'unclean' } });
+  }
+}
+
+describe('events outside the shared cap', () => {
+  it.each(EXEMPT.map((input) => [input.event, input] as const))(
+    'still sends %s after the cap is spent',
+    async (name, input) => {
+      register();
+      reportSessions(USAGE_DAILY_CAP + 1);
+      reportUsageEvent(input);
+      const names = await sentNames();
+      expect(names.filter((n) => n === name)).toHaveLength(1);
+      expect(names.filter((n) => n === 'session_created')).toHaveLength(USAGE_DAILY_CAP);
+    }
+  );
+
+  it('gives server_restarted its own ceiling, apart from the shared cap', async () => {
+    register();
+    reportSessions(USAGE_DAILY_CAP);
+    reportRestarts(SERVER_RESTARTED_DAILY_CAP + 1);
+    const names = await sentNames();
+    expect(names.filter((n) => n === 'server_restarted')).toHaveLength(SERVER_RESTARTED_DAILY_CAP);
+    expect(names.filter((n) => n === 'session_created')).toHaveLength(USAGE_DAILY_CAP);
+  });
+
+  it('keeps both counts across a restart and starts both again on a new UTC day', async () => {
+    register();
+    reportSessions(USAGE_DAILY_CAP - 1);
+    reportRestarts(SERVER_RESTARTED_DAILY_CAP - 1);
+    await shutdownUsageReporter();
+    const state = JSON.parse(fs.readFileSync(path.join(dorkHome, FUNNEL_STATE_FILENAME), 'utf8'));
+    expect(state).toMatchObject({
+      capDay: '2026-12-09',
+      capCount: USAGE_DAILY_CAP - 1,
+      restartCapDay: '2026-12-09',
+      restartCapCount: SERVER_RESTARTED_DAILY_CAP - 1,
+    });
+
+    deliver.mockClear();
+    register();
+    reportSessions(2);
+    reportRestarts(2);
+    let names = await sentNames();
+    expect(names.filter((n) => n === 'session_created')).toHaveLength(1);
+    expect(names.filter((n) => n === 'server_restarted')).toHaveLength(1);
+
+    deliver.mockClear();
+    now = new Date('2026-12-10T00:00:01Z');
+    reportSessions(2);
+    reportRestarts(2);
+    names = await sentNames();
+    expect(names.filter((n) => n === 'session_created')).toHaveLength(2);
+    expect(names.filter((n) => n === 'server_restarted')).toHaveLength(2);
+  });
+});
+
+/** Report `n` turn-ons of sharing. */
+function reportChoices(n: number): void {
+  for (let i = 0; i < n; i++) {
+    reportUsageEvent({
+      event: 'telemetry_choice_made',
+      properties: { surface: 'settings', regionGated: false },
+    });
+  }
+}
+
+describe('telemetry_choice_made allowance', () => {
+  it('sends 3 a day apart from the shared cap, and drops the 4th', async () => {
+    register();
+    reportSessions(USAGE_DAILY_CAP);
+    reportChoices(TELEMETRY_CHOICE_DAILY_CAP + 1);
+    const names = await sentNames();
+    expect(names.filter((n) => n === 'telemetry_choice_made')).toHaveLength(
+      TELEMETRY_CHOICE_DAILY_CAP
+    );
+    expect(names.filter((n) => n === 'session_created')).toHaveLength(USAGE_DAILY_CAP);
+  });
+
+  it('keeps its count across a restart and starts again on a new UTC day', async () => {
+    register();
+    reportChoices(TELEMETRY_CHOICE_DAILY_CAP);
+    await shutdownUsageReporter();
+    const state = JSON.parse(fs.readFileSync(path.join(dorkHome, FUNNEL_STATE_FILENAME), 'utf8'));
+    expect(state).toMatchObject({
+      choiceCapDay: '2026-12-09',
+      choiceCapCount: TELEMETRY_CHOICE_DAILY_CAP,
+    });
+
+    deliver.mockClear();
+    register();
+    reportChoices(1);
+    expect(await sentNames()).toEqual([]);
+
+    now = new Date('2026-12-10T00:00:01Z');
+    reportChoices(1);
+    expect(await sentNames()).toEqual(['telemetry_choice_made']);
   });
 });

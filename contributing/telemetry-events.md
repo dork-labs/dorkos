@@ -31,7 +31,7 @@ The /telemetry table updates itself from the registry. Change the page's prose b
 
 ## The daily cap
 
-The usage reporter sends at most 60 usage events per install per UTC day (`USAGE_DAILY_CAP` in `usage-reporter.ts`). The count is kept in `telemetry-funnel.json` in the data directory, so a restart does not reset it. `instance_active` and `workspace_snapshot` are outside the cap: each already sends at most once a day. The daily ping (`heartbeat_sent`) has its own sender and is not counted either. An event over the cap is dropped whole and counted in a local debug log line; nothing is sent about it.
+The usage reporter sends at most 60 usage events per install per UTC day (`USAGE_DAILY_CAP` in `usage-reporter.ts`). The count is kept in `telemetry-funnel.json` in the data directory, so a restart does not reset it. `instance_active` and `workspace_snapshot` are outside the cap: each already sends at most once a day. So are `app_updated`, `onboarding_step_completed` and `onboarding_completed`, which happen a handful of times in an install's life. `server_restarted` has its own allowance of 10 a day (`SERVER_RESTARTED_DAILY_CAP`) and `telemetry_choice_made` one of 3 a day (`TELEMETRY_CHOICE_DAILY_CAP`), each kept and reset the same way, and neither counts toward the 60. The daily ping (`heartbeat_sent`) has its own sender and is not counted either. An event over the cap is dropped whole and counted in a local debug log line; nothing is sent about it.
 
 ## Changing a field that ships
 
