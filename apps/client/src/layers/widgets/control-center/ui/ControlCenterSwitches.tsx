@@ -8,6 +8,7 @@ import {
   SwitchSettingRow,
 } from '@/layers/shared/ui';
 import {
+  AgentChatsAtOnceRow,
   configKeys,
   useConfig,
   useIsHub,
@@ -46,6 +47,9 @@ const DEFAULT_CONCURRENCY = 4;
  *   its honest cost note travels with it.
  * - **Schedule concurrency** — `scheduler.maxConcurrentRuns`, a bounded stepper
  *   honouring the schema's 1–10 range.
+ * - **Agent chats at once** — `runtimes.maxAgentChats`, the shared
+ *   {@link AgentChatsAtOnceRow} (1–64), beside the scheduler's stepper because
+ *   a full computer makes both kinds of run wait (DOR-3441).
  *
  * On a hub, remote access and warm agents are not shown: the hub has no
  * remote access of its own and no agent runtime to keep warm, as Settings
@@ -141,6 +145,9 @@ export function ControlCenterSwitches() {
             }
           />
         </SettingRow>
+
+        {/* The hub runs no agent chats of its own, as with warm agents. */}
+        {!isHub && <AgentChatsAtOnceRow />}
       </FieldCardContent>
     </FieldCard>
   );

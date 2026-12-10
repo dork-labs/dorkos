@@ -17,6 +17,9 @@ import type { LaneState } from '../model/lane-state';
 import { LiveLane } from '../ui/LiveLane';
 import { LivePeek, type LivePeekRow } from '../ui/LivePeek';
 import { laneAnnouncement, laneMotionKey } from '../ui/LaneContent';
+import { SLOT_WAIT_ACTION } from '../ui/SystemLine';
+import { SLOT_WAIT_TEXT } from '@dorkos/shared/schemas';
+import { useAppStore } from '@/layers/shared/model';
 
 /** One agent working, as `deriveLaneState` reports it. */
 const WORKING: LaneState = {
@@ -70,6 +73,18 @@ describe('LiveLane', () => {
     rerender(<LiveLane state={{ kind: 'empty' }} scope="session" />);
     expect(screen.getByTestId('session-lane-announcer')).toBeInTheDocument();
     expect(screen.queryByTestId('room-presence-announcer')).toBeNull();
+  });
+
+  it('offers the Control Center on a wait for a free slot, and only there (DOR-3441)', () => {
+    useAppStore.getState().setControlCenterOpen(false);
+    const { rerender } = render(
+      <LiveLane state={{ kind: 'turn-system', message: 'Hook ran: lint' }} scope="session" />
+    );
+    expect(screen.queryByRole('button', { name: SLOT_WAIT_ACTION })).toBeNull();
+
+    rerender(<LiveLane state={{ kind: 'turn-system', message: SLOT_WAIT_TEXT }} scope="session" />);
+    fireEvent.click(screen.getByRole('button', { name: SLOT_WAIT_ACTION }));
+    expect(useAppStore.getState().controlCenterOpen).toBe(true);
   });
 
   it('closes the peek when its trigger stops existing, and tells the host', () => {

@@ -2,7 +2,8 @@
 /**
  * The Control Center's power switches: each writes the patch it promises, the
  * mesh switch reads the real topology rule, standing permissions is gated on
- * Require login, and the concurrency stepper refuses a value outside 1–10.
+ * Require login, the concurrency stepper refuses a value outside 1–10, and the
+ * agent chats stepper one outside 1–64 (DOR-3441).
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { ReactNode } from 'react';
@@ -13,7 +14,9 @@ import type { Transport } from '@dorkos/shared/transport';
 import type { ServerConfig } from '@dorkos/shared/types';
 import type { TopologyView } from '@dorkos/shared/mesh-schemas';
 import { createMockTransport } from '@dorkos/test-utils/mock-factories';
+import { USER_CONFIG_DEFAULTS, UserConfigSchema } from '@dorkos/shared/config-schema';
 import { TransportProvider } from '@/layers/shared/model';
+import { AGENT_CHATS_LABEL, AGENT_CHATS_LIMIT } from '@/layers/entities/config';
 import { ControlCenterSwitches } from '../ui/ControlCenterSwitches';
 
 const CLOSED_MESH: TopologyView = {
@@ -199,5 +202,54 @@ describe('ControlCenterSwitches', () => {
     await waitFor(() =>
       expect(transport.updateConfig).toHaveBeenCalledWith({ scheduler: { maxConcurrentRuns: 8 } })
     );
+  });
+
+  it('agent chats at once shows the server’s number, takes 1–64, and writes runtimes.maxAgentChats', async () => {
+    const transport = createMockTransport({
+      getConfig: vi.fn().mockResolvedValue(
+        makeConfig({
+          capacity: { maxAgentChats: 8, loadAverage: null, freeDiskBytes: null },
+        } as Partial<ServerConfig>)
+      ),
+      getMeshTopology: vi.fn().mockResolvedValue(CLOSED_MESH),
+      updateConfig: vi.fn().mockResolvedValue(undefined),
+    });
+    render(<ControlCenterSwitches />, { wrapper: harness(transport) });
+
+    const input = await screen.findByLabelText(AGENT_CHATS_LABEL);
+    expect(input).toHaveValue(8);
+
+    // Past the schema's top: refused, no write.
+    fireEvent.change(input, { target: { value: '65' } });
+    fireEvent.blur(input);
+    expect(transport.updateConfig).not.toHaveBeenCalled();
+
+    // The top itself: written, past the scheduler stepper's 10.
+    fireEvent.change(input, { target: { value: '64' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() =>
+      expect(transport.updateConfig).toHaveBeenCalledWith({ runtimes: { maxAgentChats: 64 } })
+    );
+  });
+
+  it('agent chats at once keeps its range to the config schema’s', () => {
+    const at = (n: number) =>
+      UserConfigSchema.safeParse({ version: 1, runtimes: { maxAgentChats: n } }).success;
+    expect(at(AGENT_CHATS_LIMIT.min)).toBe(true);
+    expect(at(AGENT_CHATS_LIMIT.max)).toBe(true);
+    expect(at(AGENT_CHATS_LIMIT.min - 1)).toBe(false);
+    expect(at(AGENT_CHATS_LIMIT.max + 1)).toBe(false);
+    expect(USER_CONFIG_DEFAULTS.runtimes.maxAgentChats).toBe(AGENT_CHATS_LIMIT.default);
+  });
+
+  it('draws no agent chats stepper for a server that does not report the number', async () => {
+    const transport = createMockTransport({
+      getConfig: vi.fn().mockResolvedValue(makeConfig()),
+      getMeshTopology: vi.fn().mockResolvedValue(CLOSED_MESH),
+    });
+    render(<ControlCenterSwitches />, { wrapper: harness(transport) });
+
+    await screen.findByLabelText('Scheduled runs at once');
+    expect(screen.queryByLabelText(AGENT_CHATS_LABEL)).not.toBeInTheDocument();
   });
 });

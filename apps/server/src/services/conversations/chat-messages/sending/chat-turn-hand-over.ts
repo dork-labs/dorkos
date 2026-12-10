@@ -37,9 +37,13 @@ import type { FreshDmBirth } from './chat-message-birth.js';
 /** The source kind a chat message's words are kept under until its turn starts. */
 export const CHAT_MESSAGE_SOURCE = 'chat-message';
 
-/** What a sender is told when its message waits for a free slot. */
+/**
+ * What a sender is told when its message waits for a free slot, and where a
+ * person raises the limit (`runtimes.maxAgentChats`, DOR-3441).
+ */
 export const MACHINE_FULL_NOTE =
-  'The computer is at its limit for running chats, so this starts when a slot frees.';
+  'The computer is at its limit for running chats, so this starts when a slot frees. ' +
+  'A person can raise the limit in the Control Center, under "Agent chats at once" (runtimes.maxAgentChats).';
 
 /** What a chat message that waits for an account with room tells its sender (DOR-5190). */
 export const ACCOUNT_OUT_NOTE =

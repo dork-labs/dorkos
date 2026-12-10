@@ -14,11 +14,12 @@
  */
 import { type ReactNode } from 'react';
 import { motion } from 'motion/react';
-import { Info, MessageSquare, Shield } from 'lucide-react';
+import { MessageSquare, Shield } from 'lucide-react';
 import { cn } from '@/layers/shared/lib';
 import { STATUS_DOT_COLOR, STATUS_DOT_PULSE } from '@/layers/shared/ui';
 import { type LaneState } from '../model/lane-state';
 import { useLaneElapsed } from '../model/use-lane-elapsed';
+import { SystemLine } from './SystemLine';
 
 /**
  * What the stalled line says, in the one place both the announcement and the
@@ -497,20 +498,6 @@ function ProgressLine({
           />
         )}
       </span>
-    </span>
-  );
-}
-
-/**
- * An informational runtime event — a hook that just ran, and its kind.
- *
- * @internal
- */
-function SystemLine({ state }: { state: Extract<LaneState, { kind: 'turn-system' }> }) {
-  return (
-    <span data-testid="lane-system" className="flex min-w-0 items-center gap-2">
-      <Info aria-hidden="true" className="text-muted-foreground/60 size-3 shrink-0" />
-      <span className="text-muted-foreground/70 truncate">{state.message}</span>
     </span>
   );
 }
