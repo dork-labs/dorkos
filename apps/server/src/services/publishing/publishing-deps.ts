@@ -9,6 +9,7 @@
 import type { RecordAuditInput } from '../record/audit/audit-trail.js';
 import type { CapabilityDeps } from '../core/capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../core/capabilities/registry.js';
+import type { CloudPublishKeySource } from './cloud-publish-key.js';
 import type { PublishCopyLimits, PublishCopyPort } from './copy-port.js';
 import type { PageRecordStore } from './page-records.js';
 import type { PublishingKeyStore } from './publishing-key.js';
@@ -28,8 +29,13 @@ export interface PublishingDeps {
   readonly records: PageRecordStore;
   /** The account's key, kept as a credential. */
   readonly keys: PublishingKeyStore;
-  /** DorkOS Publish's origin (`DORKOS_PUBLISH_URL`), or `undefined` when none is set. */
+  /**
+   * DorkOS Publish's origin (`DORKOS_PUBLISH_URL`), or `undefined` when none is
+   * set. When set, it wins over the origin a Cloud key came with.
+   */
   readonly serviceUrl: () => string | undefined;
+  /** Asks DorkOS Cloud for a key when this install is linked; absent otherwise. */
+  readonly cloudKey?: CloudPublishKeySource;
   /** The copy maker's own limits, from `publishing.limits`. */
   readonly copyLimits: () => PublishCopyLimits;
   /** An agent's folder, by its id; `undefined` for no such agent. */

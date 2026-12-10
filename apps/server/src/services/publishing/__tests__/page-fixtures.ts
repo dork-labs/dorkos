@@ -13,7 +13,10 @@ import { publishContentTypeFor, type PublishLimits } from '@dork-labs/cloud-api'
 import { createTestDb } from '@dorkos/test-utils/db';
 import { noopLogger } from '@dorkos/shared/logger';
 
-import { createPublishTestService } from '../../../../../../packages/cloud-api/src/__tests__/support/publish-test-service.js';
+import {
+  createPublishTestService,
+  type TestPublishKey,
+} from '../../../../../../packages/cloud-api/src/__tests__/support/publish-test-service.js';
 import { sha256 } from '../../../../../../packages/cloud-api/src/__tests__/support/publish-test-store.js';
 import type { RequestFacts } from '../../../http/request-facts.js';
 import type { AgentIdentity } from '../../core/agent-identity/agent-identity-service.js';
@@ -39,6 +42,7 @@ import type {
 } from '../copy-port.js';
 import { createPageRecordStore, pageDomain, publishingDomain } from '../index.js';
 import type { PageRecordStore } from '../page-records.js';
+import type { PublishingDeps } from '../publishing-deps.js';
 
 /** Maya's key: every ability. */
 export const MAYA_KEY = 'made-up-key-maya-0001';
@@ -167,6 +171,8 @@ export interface HarnessOptions {
   readonly records?: (home: string) => PageRecordStore;
   /** The agents on this home, id to folder; Juniper at the fake folder by default. */
   readonly agents?: Readonly<Record<string, string>>;
+  /** Deps that differ from the harness's own, such as a key store or a Cloud. */
+  readonly deps?: (harness: PageHarness) => Partial<PublishingDeps>;
 }
 
 /** One audit row, as the deps were asked to write it. */
@@ -189,6 +195,8 @@ export class PageHarness {
   marked: unknown[] = [];
   /** DorkOS Publish's test service. */
   service!: ReturnType<typeof createPublishTestService>;
+  /** The keys the test service knows; a test may add one, or end one. */
+  serviceKeys: TestPublishKey[] = [];
   /** The registry, with the page and key domains. */
   registry!: CapabilityRegistry;
 
@@ -211,25 +219,23 @@ export class PageHarness {
    */
   build(options: Partial<HarnessOptions> = {}): void {
     const o = { ...this.defaults, ...options };
-    this.service = createPublishTestService({
-      keys: [
-        {
-          value: MAYA_KEY,
-          id: 'key_1',
-          accountId: 'acct_maya',
-          label: 'maya-laptop',
-          abilities: ['pages:read', 'pages:publish', 'pages:share', 'pages:narrow'],
-        },
-        {
-          value: READ_ONLY_KEY,
-          id: 'key_2',
-          accountId: 'acct_maya',
-          label: 'read-only',
-          abilities: ['pages:read'],
-        },
-      ],
-      limits: o.limits ?? {},
-    });
+    this.serviceKeys = [
+      {
+        value: MAYA_KEY,
+        id: 'key_1',
+        accountId: 'acct_maya',
+        label: 'maya-laptop',
+        abilities: ['pages:read', 'pages:publish', 'pages:share', 'pages:narrow'],
+      },
+      {
+        value: READ_ONLY_KEY,
+        id: 'key_2',
+        accountId: 'acct_maya',
+        label: 'read-only',
+        abilities: ['pages:read'],
+      },
+    ];
+    this.service = createPublishTestService({ keys: this.serviceKeys, limits: o.limits ?? {} });
     const agents = o.agents ?? { [JUNIPER_ID]: JUNIPER_FOLDER };
     this.registry = composeRegistry([pageDomain, publishingDomain], {
       logger: noopLogger,
@@ -249,6 +255,7 @@ export class PageHarness {
         markOutside: (context) => void this.marked.push(context),
         audit: (context, input) => void this.audits.push({ context, input }),
         fetch: (input, init) => this.service.fetch(new Request(input, init)),
+        ...o.deps?.(this),
       },
     });
   }

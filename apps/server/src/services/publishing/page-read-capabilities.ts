@@ -31,7 +31,7 @@ import {
 
 import { defineCapability } from '../core/capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../core/capabilities/registry.js';
-import { openClient, openClientFor } from './page-access.js';
+import { withPublishClient } from './page-access.js';
 import { copyPageSource } from './page-copy.js';
 import { holdsOutsideWords, pageRowOf, versionOf } from './page-view.js';
 import type { PublishClient } from './publish-client.js';
@@ -116,13 +116,19 @@ export const pagePreviewCapability = defineCapability({
   invoke: async (deps, input, context) => {
     const publishing = publishingDepsOf(deps);
     // The key is checked before any file is read (§8.4).
-    const client = await openClientFor(publishing, 'pages:publish');
-    if (input.pageId !== undefined) {
-      const { detail, record } = await recordedPage(publishing, client, input.pageId);
-      return (await copyPageSource(publishing, record.source, detail.page.title, context)).preview;
-    }
-    // The schema holds exactly one of `source` and `pageId`.
-    return (await copyPageSource(publishing, input.source!, input.title, context)).preview;
+    return withPublishClient(
+      publishing,
+      async (client) => {
+        if (input.pageId !== undefined) {
+          const { detail, record } = await recordedPage(publishing, client, input.pageId);
+          const copy = await copyPageSource(publishing, record.source, detail.page.title, context);
+          return copy.preview;
+        }
+        // The schema holds exactly one of `source` and `pageId`.
+        return (await copyPageSource(publishing, input.source!, input.title, context)).preview;
+      },
+      'pages:publish'
+    );
   },
 });
 
@@ -144,12 +150,13 @@ export const pageListCapability = defineCapability({
   },
   invoke: async (deps, input, context) => {
     const publishing = publishingDepsOf(deps);
-    const client = await openClient(publishing);
-    const list = await onService(() =>
-      client.listPages({
-        ...(input.cursor ? { cursor: input.cursor } : {}),
-        ...(input.limit ? { limit: input.limit } : {}),
-      })
+    const list = await withPublishClient(publishing, (client) =>
+      onService(() =>
+        client.listPages({
+          ...(input.cursor ? { cursor: input.cursor } : {}),
+          ...(input.limit ? { limit: input.limit } : {}),
+        })
+      )
     );
     // One read of the records for the whole list.
     const records = await publishing.records.all();
@@ -177,9 +184,11 @@ export const pageGetCapability = defineCapability({
   },
   invoke: async (deps, { pageId }, context) => {
     const publishing = publishingDepsOf(deps);
-    const client = await openClient(publishing);
-    const detail = await onService(() => client.getPage(pageId));
-    const shown = await onService(() => client.versionFiles(pageId, detail.page.shownVersion));
+    const { detail, shown } = await withPublishClient(publishing, async (client) => {
+      const detail = await onService(() => client.getPage(pageId));
+      const shown = await onService(() => client.versionFiles(pageId, detail.page.shownVersion));
+      return { detail, shown };
+    });
     const record = await publishing.records.get(pageId);
     markWhenOutside(publishing, context, holdsOutsideWords(record));
     return {

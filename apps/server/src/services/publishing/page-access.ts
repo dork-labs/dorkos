@@ -14,41 +14,122 @@ import { hasPublishAbility, type PublishAbility } from '@dork-labs/cloud-api';
 import type { AuditChange, AuditOperation } from '@dorkos/shared/audit-schemas';
 import { dorkReferenceOrNull } from '@dorkos/shared/dork-ref';
 
+import { CapabilityToolError } from '../core/capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../core/capabilities/registry.js';
 import type { VersionProvenance } from './page-records.js';
 import { pageRef } from './page-view.js';
-import { createPublishClient, type PublishClient } from './publish-client.js';
+import {
+  createPublishClient,
+  PublishServiceRefusal,
+  type PublishClient,
+} from './publish-client.js';
 import type { PublishingDeps } from './publishing-deps.js';
+import type { PublishingKeyEntry } from './publishing-key.js';
 import { onService, publishingUnavailable } from './publishing-refusals.js';
 
-/**
- * A client for this install's key, or `publishing_unavailable` `no_account`
- * when no key or no service is set.
- *
- * @param deps - The capabilities' deps.
- */
-export async function openClient(deps: PublishingDeps): Promise<PublishClient> {
-  const baseUrl = deps.serviceUrl();
+/** The key this install holds, and where it came from. */
+async function keptEntry(deps: PublishingDeps): Promise<PublishingKeyEntry | undefined> {
+  if (deps.keys.readEntry) return deps.keys.readEntry();
   const key = await deps.keys.read();
-  if (!baseUrl || !key) throw publishingUnavailable('no_account');
-  return createPublishClient({ baseUrl, key, ...(deps.fetch ? { fetch: deps.fetch } : {}) });
+  return key ? { source: 'person', key } : undefined;
+}
+
+/** A URL's origin, or `undefined` when it does not parse. */
+function originOf(url: string): string | undefined {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return undefined;
+  }
 }
 
 /**
- * A client whose key may do `ability`, checked with the service before anything
- * is copied.
+ * Where one kept key may be sent, or `undefined` when nowhere. A person's key
+ * goes to `DORKOS_PUBLISH_URL`. A Cloud key goes only to the origin Cloud gave
+ * it with: when `DORKOS_PUBLISH_URL` names another origin, it is not used.
+ */
+function baseUrlFor(deps: PublishingDeps, entry: PublishingKeyEntry): string | undefined {
+  const explicit = deps.serviceUrl();
+  if (entry.source === 'person') return explicit;
+  if (explicit !== undefined && originOf(explicit) !== originOf(entry.apiOrigin)) return undefined;
+  return entry.apiOrigin;
+}
+
+/** A fresh key from DorkOS Cloud, as a kept entry; `undefined` when Cloud gave none. */
+async function fromCloud(deps: PublishingDeps): Promise<PublishingKeyEntry | undefined> {
+  const kept = await deps.cloudKey?.fetch();
+  return kept ? { source: 'cloud', ...kept } : undefined;
+}
+
+/**
+ * Whether DorkOS Publish refused the key itself: `invalid_token` or
+ * `unauthenticated`, as thrown or as the capability's `key_refused`.
+ */
+function keyRefused(error: unknown): boolean {
+  if (error instanceof PublishServiceRefusal) {
+    return error.code === 'invalid_token' || error.code === 'unauthenticated';
+  }
+  return (
+    error instanceof CapabilityToolError &&
+    (error.payload as { reason?: unknown }).reason === 'key_refused'
+  );
+}
+
+/** One run of a capability's work with one kept key. */
+async function runWith<T>(
+  deps: PublishingDeps,
+  entry: PublishingKeyEntry,
+  work: (client: PublishClient) => Promise<T>,
+  ability: PublishAbility | undefined
+): Promise<T> {
+  const baseUrl = baseUrlFor(deps, entry);
+  if (!baseUrl) throw publishingUnavailable('no_account');
+  const client = createPublishClient({
+    baseUrl,
+    key: entry.key,
+    ...(deps.fetch ? { fetch: deps.fetch } : {}),
+  });
+  if (ability) {
+    // The key is checked before any file is read (§8.4).
+    const key = await onService(() => client.key());
+    if (!hasPublishAbility(key.abilities, ability)) {
+      throw publishingUnavailable('key_lacks_ability');
+    }
+  }
+  return work(client);
+}
+
+/**
+ * Run a capability's work against DorkOS Publish with this install's key, or
+ * refuse `publishing_unavailable` `no_account` when it has none it may use.
+ *
+ * On an install linked to DorkOS Cloud with no key kept, Cloud is asked for one
+ * first. When the service refuses a Cloud key, the whole work runs once more
+ * from the start under a new key, never a single request inside it: DorkOS
+ * Publish refuses a key before any write. A newer key another call kept
+ * meanwhile is used before Cloud is asked again, since each ask ends the key
+ * before it. A second refusal, and any refusal of a person's key, stands.
  *
  * @param deps - The capabilities' deps.
- * @param ability - What the call needs.
+ * @param work - What the capability does with the client.
+ * @param ability - What the key must be able to do, checked before `work` runs.
  */
-export async function openClientFor(
+export async function withPublishClient<T>(
   deps: PublishingDeps,
-  ability: PublishAbility
-): Promise<PublishClient> {
-  const client = await openClient(deps);
-  const key = await onService(() => client.key());
-  if (!hasPublishAbility(key.abilities, ability)) throw publishingUnavailable('key_lacks_ability');
-  return client;
+  work: (client: PublishClient) => Promise<T>,
+  ability?: PublishAbility
+): Promise<T> {
+  const first = (await keptEntry(deps)) ?? (await fromCloud(deps));
+  if (!first) throw publishingUnavailable('no_account');
+  try {
+    return await runWith(deps, first, work, ability);
+  } catch (error) {
+    if (first.source !== 'cloud' || !deps.cloudKey || !keyRefused(error)) throw error;
+    const kept = await keptEntry(deps);
+    const next = kept && kept.key !== first.key ? kept : await fromCloud(deps);
+    if (!next) throw error;
+    return runWith(deps, next, work, ability);
+  }
 }
 
 /**
