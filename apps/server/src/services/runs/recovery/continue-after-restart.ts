@@ -86,8 +86,9 @@ export interface ContinueAfterRestartDeps {
   runs: RunStore;
   effects: EffectStore;
   /**
-   * The bound a turn that picks a chat up on its own carries: the runtime's
-   * default when the chat's latest turn was held (DOR-3037), else none.
+   * The bound a turn that picks a chat up on its own carries (`ceilingForCarryOn`):
+   * the runtime's default when the chat's latest turn was held (DOR-3037), and
+   * a teammate's limit when one's room turn started its chain; else none.
    */
   ceilingOf?: (sessionId: string) => TurnPermissionCeiling | undefined;
   /** The folder a chat runs in, as this computer knows it: where the continuation runs. */

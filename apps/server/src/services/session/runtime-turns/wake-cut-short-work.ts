@@ -56,7 +56,7 @@ import { logError, logger } from '../../../lib/logger.js';
 import { dispatchMessage } from '../message-dispatcher.js';
 import { persistenceModeFor } from '../projector-persistence.js';
 import { getOrCreateProjector } from '../session-state-projector.js';
-import { ceilingForContinuation } from '../../core/turn-power/continuation-hold.js';
+import { ceilingForCarryOn } from '../../core/turn-power/carry-on-ceiling.js';
 
 /**
  * What the woken agent is told. Agent-facing, and shown in the chat as the
@@ -112,8 +112,9 @@ export async function wakeCutShortChat(
       runtime,
       whenBusy: 'refuse',
       ...(chat.startKey !== undefined ? { startKey: chat.startKey } : {}),
-      // Held when the chat's latest turn was, as every turn nobody asked for is (DOR-3037).
-      ...ceilingForContinuation(sessionId),
+      // No stronger than the chat's latest turn, as every turn nobody asked for is: its hold
+      // (DOR-3037) and the limit of a teammate whose room turn started its chain.
+      ...ceilingForCarryOn(sessionId),
       onError: (err) => {
         logger.warn('[background-work-wake] detached turn error', {
           sessionId,

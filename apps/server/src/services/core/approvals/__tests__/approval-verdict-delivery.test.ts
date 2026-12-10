@@ -37,6 +37,7 @@ import {
 } from '../approval-verdict-delivery.js';
 import { eventFanOut } from '../../event-fan-out.js';
 import { noteTurnHold, setContinuationHoldDb } from '../../turn-power/continuation-hold.js';
+import { TEAMMATE_LIMIT, ranUnder } from '../../turn-power/__tests__/teammate-turn.fixture.js';
 import { DEFAULT_CWD } from '../../../../lib/resolve-root.js';
 import { disposeProjector, getOrCreateProjector } from '../../../session/index.js';
 import {
@@ -141,6 +142,15 @@ describe('deliverApprovalVerdict', () => {
     expect(unheld!.permissionCeiling).toBeUndefined();
     expect(unheld!.continuationHold).toBeUndefined();
     expect(held).toMatchObject({ permissionCeiling: 'runtime-default', continuationHold: true });
+  });
+
+  it('keeps the answer’s turn inside a teammate’s limit when their room turn started the chain', async () => {
+    // Purpose (Security): fails if an approval's answer wakes a teammate's chain at the owner's level.
+    await ranUnder(SESSION_ID, TEAMMATE_LIMIT);
+    deliverApprovalVerdict(approvals, askAndAnswer(), wakeChat);
+    await ranUnder(SESSION_ID);
+    const [woken] = wakes().map(({ wake }) => wake.start);
+    expect(woken!.permissionCeiling).toEqual(TEAMMATE_LIMIT);
   });
 
   it('reads the directory from the row, else the live projector, never an empty one', () => {

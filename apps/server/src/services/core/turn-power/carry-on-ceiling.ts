@@ -1,8 +1,9 @@
 /**
- * The ceiling a turn DorkOS starts on its own in a chat carries, when it
- * carries the chat on after its background work ended
- * (`runs/effects/background-wake.ts`): never stronger than the chat's latest
- * turn.
+ * The ceiling every turn DorkOS starts on its own in a chat carries: never
+ * stronger than the chat's latest turn. Every such wake reads it: after the
+ * chat's background work ended (`runs/effects/background-wake.ts`), to deliver
+ * an approval's answer, after an MCP sign-in, for work a restart cut short, to
+ * resume after an account's reset, and to continue a turn a restart cut.
  *
  * Two bounds, either or both:
  *
@@ -22,7 +23,8 @@ import { lastTurnLevelOf } from './turn-levels.js';
 import { ceilingCarrying } from './turn-marks.js';
 
 /**
- * The ceiling for a turn DorkOS starts to carry a chat on, as the spread a start takes.
+ * The ceiling for any turn DorkOS starts on its own to carry a chat on, as the spread a start
+ * takes. A turn a person starts never reads it.
  *
  * @param sessionId - The chat, by its canonical id.
  */

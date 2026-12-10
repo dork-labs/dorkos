@@ -63,10 +63,8 @@ import {
 } from '../../services/extensions/person-record/person-record.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { chatFolderById } from '../../services/core/agent-identity/session-agent.js';
-import {
-  ceilingForContinuation,
-  setContinuationHoldDb,
-} from '../../services/core/turn-power/continuation-hold.js';
+import { setContinuationHoldDb } from '../../services/core/turn-power/continuation-hold.js';
+import { ceilingForCarryOn } from '../../services/core/turn-power/carry-on-ceiling.js';
 import { setOutsideWordsDb } from '../../services/core/turn-power/outside-words.js';
 import {
   createChatRiseFacts,
@@ -242,11 +240,12 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
     onResumed: (listener) => agentPause()?.onResumed(listener) ?? (() => {}),
     // What recovery reads after a restart (spec §7.2, §7.3): each runtime's own
     // declaration, never an assumption about one, and the bound a turn that
-    // picks a chat up on its own carries (DOR-3037).
+    // picks a chat up on its own carries: the chat's hold (DOR-3037) and the
+    // limit of a teammate whose room turn started its chain.
     recovery: {
       capabilitiesOf: (type) =>
         runtimeRegistry.has(type) ? runtimeRegistry.get(type).getCapabilities() : undefined,
-      ceilingOf: (sessionId) => ceilingForContinuation(sessionId).permissionCeiling,
+      ceilingOf: (sessionId) => ceilingForCarryOn(sessionId).permissionCeiling,
       cwdOf: (sessionId) => knownChatCwd(db, sessionId),
       // A room turn that already answered is history after a restart, never carried on.
       chainAnswered: (chainId) => new RoomTurnAnswers(db).answered(chainId),
