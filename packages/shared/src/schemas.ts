@@ -2395,6 +2395,14 @@ export const SessionStatusEventSchema = z
      * `RuntimeCapabilities.costUsdIsRunningTotal`) it reports no cost at all.
      */
     turnCostUsd: z.number().min(0).optional(),
+    /**
+     * Turn-total prompt-cache reads, on the terminal result status only, summed
+     * like `turnInputTokens`; unlike `cacheReadTokens`, which is one request's
+     * window. Feeds the local turn usage ledger (DOR-5015).
+     */
+    turnCacheReadTokens: z.number().int().min(0).optional(),
+    /** Turn-total prompt-cache writes; sibling of `turnCacheReadTokens`. */
+    turnCacheCreationTokens: z.number().int().min(0).optional(),
     /** Tokens read from prompt cache (90% cost savings). */
     cacheReadTokens: z.number().int().optional(),
     /** Tokens written to prompt cache (slight write premium). */

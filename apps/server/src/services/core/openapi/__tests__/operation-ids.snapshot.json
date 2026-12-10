@@ -64,6 +64,7 @@
   "DELETE /api/rooms/{id}/files": "rooms.delete_file",
   "DELETE /api/rooms/{id}/follow": "rooms.deleteFollow",
   "DELETE /api/rooms/{id}/members/{authorId}": "rooms.deleteMembers",
+  "DELETE /api/runs/turn-usage": "runs.clear_turn_usage",
   "DELETE /api/runtimes/claude-code/signins/folders/{id}": "runtimes.deleteClaudeCodeSigninsFolders",
   "DELETE /api/runtimes/claude-code/signins/organizations/{id}": "runtimes.deleteClaudeCodeSigninsOrganizations",
   "DELETE /api/session-relay/hub-link": "session-relay.unlink",

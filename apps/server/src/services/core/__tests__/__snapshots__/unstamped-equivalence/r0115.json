@@ -317,6 +317,9 @@
     "domain": null,
     "enabled": false
   },
+  "turnUsage": {
+    "retentionMonths": 13
+  },
   "ui": {
     "dmView": false,
     "showSessions": false,

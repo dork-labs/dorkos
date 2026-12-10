@@ -20,7 +20,8 @@ import { sharedBackgroundWorkLedger } from '../../services/runtimes/claude-code/
 import { sweepOrphanedMessageQueues } from '../../services/session/index.js';
 import { resumeStrandedChatQueues } from '../../services/extensions/agent-send/agent-send-defaults.js';
 import { agentPause } from '../../services/mesh/pause/agent-pause.js';
-import { recoverRuns, startRunEffects } from '../../services/runs/index.js';
+import { getRunRecord, recoverRuns, startRunEffects } from '../../services/runs/index.js';
+import { startTurnUsageRetention } from '../../services/runs/turn-usage/turn-usage-retention.js';
 import {
   getChatMessageService,
   getChatReportBack,
@@ -313,6 +314,13 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
     sweepImages,
     SESSION_ATTACHMENT_SWEEP_INTERVAL_MS
   );
+
+  // The turn usage ledger keeps `turnUsage.retentionMonths` of history
+  // (DOR-5017): pruned now, then daily, a batch at a time. Never throws.
+  startTurnUsageRetention({
+    ledger: () => getRunRecord()?.usage,
+    retentionMonths: () => configManager.get('turnUsage').retentionMonths,
+  });
 
   const recoverManagedAuthority = () => {
     // All-state payload expiry also runs without a cloud link or live vendor.

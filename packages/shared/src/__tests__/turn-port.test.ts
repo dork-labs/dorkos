@@ -186,7 +186,41 @@ const SAMPLES: Record<string, readonly unknown[]> = {
       stopRequest: { by: 'dork:person:person-1', outcome: 'unconfirmed' },
     },
     { kind: 'ended', runId: RUN, ending: 'refused', refusal: 'The model is not available.' },
+    {
+      kind: 'usage',
+      runId: RUN,
+      runtime: 'claude-code',
+      model: 'claude-opus-5-5[1m]',
+      inputTokens: 1_200,
+      outputTokens: 340,
+      cacheReadTokens: 45_000,
+      cacheCreationTokens: 800,
+      costUsd: 0.0425,
+      durationMs: 12_345,
+      toolCalls: 3,
+      toolCallsByKind: { read: 2, dorkos: 1 },
+    },
+    {
+      kind: 'usage',
+      runId: RUN,
+      runtime: 'codex',
+      durationMs: 5,
+      toolCalls: 0,
+      toolCallsByKind: {},
+    },
   ],
+  UsageRunFactSchema: [
+    {
+      kind: 'usage',
+      runId: RUN,
+      runtime: 'doe',
+      durationMs: 5,
+      toolCalls: 1,
+      toolCallsByKind: { web: 1 },
+    },
+  ],
+  TurnUsageModelSchema: ['anthropic/claude-sonnet-4', 'gpt-5.1-codex'],
+  TurnToolKindCountsSchema: [{}, { shell: 2, mcp: 1 }],
 };
 
 /** Every Zod schema the module exports, by export name. */

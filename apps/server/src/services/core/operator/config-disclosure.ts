@@ -262,6 +262,8 @@ export const CONFIG_DISCLOSURE = {
 
   // How long the Activity feed keeps its rows (spec `audit-trail` §3.5).
   'activity.retentionDays': 'expose',
+  // How long the turn usage ledger keeps its rows (DOR-5017).
+  'turnUsage.retentionMonths': 'expose',
 
   // Where the company certificates the desktop app trusts live (DOR-3361).
   // Withheld: it names the one file whose contents decide whom every

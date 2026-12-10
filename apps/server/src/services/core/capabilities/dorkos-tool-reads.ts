@@ -502,6 +502,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'runs.chat_runs': 'local',
   // Account and agent ids of the runs waiting for an account: no words.
   'runs.account_waits': 'local',
+  // Clearing the turn usage ledger answers a row count: no words.
+  'runs.clear_turn_usage': 'local',
   // The computer record: names a person set and ids the home minted (W5).
   'space-computers.list': 'local',
   'space-computers.get': 'local',

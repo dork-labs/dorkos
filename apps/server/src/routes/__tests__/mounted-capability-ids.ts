@@ -202,6 +202,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'heartbeat.choose_triage_credits',
   'runs.chat_runs',
   'runs.account_waits',
+  'runs.clear_turn_usage',
   'sessions.runtime_move_targets',
   'sessions.continue_on_runtime',
   'sessions.links',

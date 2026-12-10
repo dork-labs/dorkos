@@ -587,6 +587,7 @@ export const OPERATION_ROUTES = {
   "rooms.view_history": { method: "GET", path: "/rooms/{id}/history" },
   "runs.account_waits": { method: "GET", path: "/runs/account-waits" },
   "runs.chat_runs": { method: "GET", path: "/sessions/{sessionId}/runs" },
+  "runs.clear_turn_usage": { method: "DELETE", path: "/runs/turn-usage" },
   "runtime-control.cancel": { method: "POST", path: "/runtime-control/starts/{leaseId}/cancellations" },
   "runtime-control.capabilities": { method: "GET", path: "/runtime-control/capabilities" },
   "runtime-control.prepare": { method: "POST", path: "/runtime-control/starts" },
