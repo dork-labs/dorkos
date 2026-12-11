@@ -2,8 +2,9 @@
  * The supervisor's half of a data update at start-up: read the child's update
  * messages, keep the update's own timers, and report progress.
  *
- * The child sends `migrating` before its first step, `migration-in-worker`
- * once a worker thread has taken the update, then a `migration-step` as each
+ * The child sends `migrating` before its first step, step 1 (the backup, taken
+ * on the server's main thread) when there is one, `migration-in-worker` once a
+ * worker thread has taken the migrations, then a `migration-step` as each
  * step starts and a `migration-heartbeat` every 5 s from the server's main
  * thread, and finally `migrated` or `migration-failed`
  * (`src/server-readiness.ts`). While it runs, the start's silence window is

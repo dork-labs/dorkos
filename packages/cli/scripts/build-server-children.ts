@@ -56,8 +56,8 @@ export async function buildServerChildren(
 
   // The data update's worker thread (packages/db/src/data-update/run.ts). The
   // server starts it from beside its own bundle by this exact name, so the first
-  // start after an upgrade backs up and migrates off the main thread and can
-  // report progress. ESM like the server, with the same `require` shim, and
+  // start after an upgrade migrates off the main thread and can report
+  // progress. ESM like the server, with the same `require` shim, and
   // better-sqlite3 external, resolved from the CLI's node_modules.
   const dataUpdateWorker = await build({
     entryPoints: [path.join(root, 'packages/db/src/data-update/worker.ts')],

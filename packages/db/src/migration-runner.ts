@@ -103,6 +103,19 @@ export function selectPending(
 }
 
 /**
+ * Tags of the migrations this database still owes, in order, without applying any.
+ *
+ * @param sqlite - The connection to read.
+ * @param migrationsFolder - The folder holding `meta/_journal.json`.
+ */
+export function pendingMigrationTags(
+  sqlite: BetterSqlite3.Database,
+  migrationsFolder: string
+): string[] {
+  return selectPending(sqlite, readMigrations(migrationsFolder)).map((one) => one.tag);
+}
+
+/**
  * Apply every pending migration in one transaction, calling back as each starts.
  *
  * @param sqlite - The connection to migrate.

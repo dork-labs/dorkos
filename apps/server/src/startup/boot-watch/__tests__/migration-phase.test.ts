@@ -81,9 +81,9 @@ describe('updateDataOnBoot', () => {
 
     expect(events.map((e) => (e.phase === 'heartbeat' ? { phase: 'heartbeat' } : e))).toEqual([
       { phase: 'start', pending: 2, total: 3, firstBoot: false },
+      { phase: 'step', step: 1, total: 3, name: 'backup' },
       { phase: 'heartbeat' },
       { phase: 'in-worker' },
-      { phase: 'step', step: 1, total: 3, name: 'backup' },
       { phase: 'step', step: 2, total: 3, name: newest[0] },
       { phase: 'step', step: 3, total: 3, name: newest[1] },
       { phase: 'end' },
@@ -103,6 +103,28 @@ describe('updateDataOnBoot', () => {
     expect(db.$client.prepare('SELECT count(*) AS n FROM __drizzle_migrations').get()).toEqual({
       n: tags().length,
     });
+    db.$client.close();
+  });
+
+  it('takes one snapshot before migrating, and none on a start with nothing pending', async () => {
+    const { db, dbPath, backupsDir, newest } = olderInstall();
+    const input = { db, dbPath, backupsDir, scope: {} };
+
+    await updateDataOnBoot(input);
+
+    const copies = preMigrationCopies(backupsDir);
+    expect(copies).toHaveLength(1);
+    expect(copies[0]).toMatch(new RegExp(`^dork-auto-\\d{8}-\\d{6}-pre-${newest[0]}\\.db$`));
+    // The copy holds the state before the update: two migrations short.
+    const copy = createDb(path.join(backupsDir, copies[0]!));
+    expect(copy.$client.prepare('SELECT count(*) AS n FROM __drizzle_migrations').get()).toEqual({
+      n: tags().length - 2,
+    });
+    copy.$client.close();
+
+    await updateDataOnBoot(input);
+
+    expect(preMigrationCopies(backupsDir)).toEqual(copies);
     db.$client.close();
   });
 
@@ -208,6 +230,15 @@ describe('testStopAfterStep', () => {
     );
   });
 });
+
+/** The pre-migration copies in a backup folder, oldest first. */
+function preMigrationCopies(backupsDir: string): string[] {
+  if (!fs.existsSync(backupsDir)) return [];
+  return fs
+    .readdirSync(backupsDir)
+    .filter((name) => /-pre-.*\.db$/.test(name))
+    .sort();
+}
 
 /** Every shipped migration tag. */
 function tags(): string[] {

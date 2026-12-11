@@ -164,7 +164,7 @@ function configureAndWrap(sqlite: Database.Database) {
  *
  * Runs through DorkOS's own runner (`./migration-runner.ts`), which keeps
  * Drizzle's bookkeeping exactly. The server's boot uses `runDataUpdate`
- * instead, which takes the snapshot and migrates off the main thread.
+ * instead, which migrates off the main thread after the snapshot.
  *
  * Take a snapshot first: `snapshotBeforeMigrations` (in `./backup.ts`) is the
  * only thing standing between a migration that succeeds wrongly and the loss of
@@ -240,9 +240,10 @@ export {
 } from './backup.js';
 export type { MigrationState, SnapshotOptions } from './backup.js';
 
-// The data update at boot: backup step, then every pending migration in one
-// transaction, in a worker thread, step by step.
+// The data update at boot: after the caller's `snapshotBeforeMigrations`, every
+// pending migration in one transaction, in a worker thread, step by step.
 export { runDataUpdate, DATA_UPDATE_WORKER_FILE } from './data-update/run.js';
+export { pendingMigrationTags } from './migration-runner.js';
 export {
   BACKUP_STEP,
   DataUpdateFailedError,

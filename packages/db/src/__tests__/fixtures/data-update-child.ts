@@ -1,28 +1,33 @@
 /**
- * A process that runs one real data update and prints each step, for the tests
- * that stop it part way. Arguments: database, backup folder, migrations folder,
- * and optionally the step after which the test stop hook ends the process.
+ * A process that starts the way the server does (the pre-migration snapshot on
+ * its main thread, then the migrations in the worker) and prints each step,
+ * for the tests that stop it part way. Arguments: database, backup folder,
+ * migrations folder, and optionally the step after which the test stop hook
+ * ends the process.
  */
+import { createDb } from '../../index.js';
+import { snapshotBeforeMigrations } from '../../backup.js';
 import { runDataUpdate } from '../../data-update/run.js';
 
 const [dbPath, backupsDir, migrationsFolder, stopAfter] = process.argv.slice(2);
 
-const result = await runDataUpdate(
+const db = createDb(dbPath!);
+console.log('step 1/3 backup started');
+const snapshot = snapshotBeforeMigrations(db, { dir: backupsDir! });
+console.log(`step 1/3 backup ${snapshot ? 'done' : 'not needed'}`);
+
+await runDataUpdate(
   {
     dbPath: dbPath!,
-    backupsDir: backupsDir!,
     migrationsFolder: migrationsFolder!,
+    afterBackup: true,
     stopAfterStep: stopAfter ? Number(stopAfter) : undefined,
   },
   (event) => {
-    if (event.type === 'step-start') {
-      console.log(`step ${event.step}/${event.total} ${event.name} started`);
-    } else if (event.type === 'step-done') {
-      console.log(
-        `step ${event.step}/${event.total} ${event.name} ${event.reused ? 'reused' : 'done'}`
-      );
-    }
+    const verb = event.type === 'step-start' ? 'started' : 'done';
+    console.log(`step ${event.step}/${event.total} ${event.name} ${verb}`);
   },
   { warn: (message) => console.log(message) }
 );
-console.log(`update done${result.reused ? ' (backup reused)' : ''}`);
+db.$client.close();
+console.log('update done');

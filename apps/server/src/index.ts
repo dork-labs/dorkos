@@ -211,7 +211,7 @@ async function start() {
   // migration; the live ones are recorded first (a read), so the permission sweep
   // can write one history line for each once the Activity log exists.
   captureLiveStandingGrants(db, dorkHome, logger, standingGrantLicence);
-  // Snapshot, then migrate, off this thread with progress. Not caught: a failed
+  // Snapshot on this thread, then migrate off it with progress. Not caught: a failed
   // backup or migration leaves the data as it was, and the boot stops and says so.
   await updateDataOnBoot({ db, dbPath, backupsDir });
   // The beat right after the data update, which may have run on this thread.

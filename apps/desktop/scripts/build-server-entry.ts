@@ -100,8 +100,8 @@ export async function emitDesktopServerEntry({
 }
 
 /**
- * Emit the data update's worker thread beside the server entry: the backup and
- * the migrations run there on their own SQLite connection, so the server's
+ * Emit the data update's worker thread beside the server entry: the migrations
+ * run there on their own SQLite connection, so the server's
  * main thread stays free to send heartbeats. ESM with the server entry's
  * banner; `better-sqlite3` stays external through the caller's plugins, as in
  * the server entry.

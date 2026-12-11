@@ -126,8 +126,8 @@ describe('installBootHook', () => {
         said.filter((msg) => msg.type !== 'migration-heartbeat' && msg.type !== 'booting')
       ).toEqual([
         { type: 'migrating', total: 3, firstBoot: false },
-        { type: 'migration-in-worker' },
         { type: 'migration-step', step: 1, total: 3 },
+        { type: 'migration-in-worker' },
         { type: 'migration-step', step: 2, total: 3 },
         { type: 'migration-step', step: 3, total: 3 },
         { type: 'migrated' },

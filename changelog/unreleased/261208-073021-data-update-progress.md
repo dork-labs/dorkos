@@ -4,6 +4,8 @@ covers:
   - 'feat(desktop): show a progress window while DorkOS updates its data'
   - 'fix(desktop): an update that runs without its worker is no longer killed at 60 s, and the CLI prints its address once listening (DOR-5688)'
   - 'fix(desktop): an aborted first load no longer closes the update window early (DOR-5688)'
+  - 'fix(desktop): a long data update at startup no longer gets the server killed'
+  - 'refactor(db): the pre-update backup is made exactly as on main; reuse moves to its own PR (DOR-5688)'
 ---
 
 ### Added
@@ -12,5 +14,5 @@ covers:
 
 ### Changed
 
-- Quitting during that update is safe. Nothing is lost, and the update starts over at the next start, without making a second backup copy.
+- Quitting during that update is safe. Nothing is lost, and the update starts over at the next start.
 - DorkOS now checks for free disk space before it updates your data. If there is not enough, it changes nothing and tells you how much to free up.

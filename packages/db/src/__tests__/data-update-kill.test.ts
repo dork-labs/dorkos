@@ -2,8 +2,8 @@
  * Killing DorkOS in the middle of a data update loses nothing (the brief's
  * done-criterion). A real process runs a real update, in its worker thread, on
  * a made-up install; it is killed with SIGKILL inside a slow migration; the
- * database is then whole and exactly as it was, and the next start finishes the
- * update reusing the backup the first one took.
+ * database is then whole and exactly as it was, and the next start takes a
+ * fresh backup and finishes the update.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { spawn } from 'node:child_process';
@@ -101,7 +101,7 @@ function inspect(dbPath: string) {
 }
 
 describe('a data update stopped part way', () => {
-  it('survives SIGKILL inside a migration, and the next start finishes with the same backup', async () => {
+  it('survives SIGKILL inside a migration, and the next start backs up again and finishes', async () => {
     const dir = tempDir(dirs);
     const { dbPath, backupsDir } = olderDatabase(dir);
     const migrations = migrationsCopy(dir);
@@ -124,17 +124,21 @@ describe('a data update stopped part way', () => {
     });
     const copies = preMigrationCopies(backupsDir);
     expect(copies).toHaveLength(1);
+    // Pre-migration copies are named to the second.
+    await new Promise((resolve) => setTimeout(resolve, 1_100));
 
     const again = await runChild([dbPath, backupsDir, migrations]);
 
     expect(again.code).toBe(0);
-    expect(again.lines).toContain('step 1/3 backup reused');
-    expect(again.lines.at(-1)).toBe('update done (backup reused)');
-    expect(preMigrationCopies(backupsDir)).toEqual(copies);
+    expect(again.lines.slice(0, 2)).toEqual(['step 1/3 backup started', 'step 1/3 backup done']);
+    expect(again.lines.at(-1)).toBe('update done');
+    const now = preMigrationCopies(backupsDir);
+    expect(now).toHaveLength(2);
+    expect(now[0]).toBe(copies[0]);
     const after = inspect(dbPath);
     expect(after).toMatchObject({ integrity: 'ok', foreignKeys: [], applied: 3, people: PEOPLE });
     expect(after.tables).toContain('filler');
-  });
+  }, 15_000);
 
   it('ends the process at the test stop hook with nothing applied', async () => {
     const dir = tempDir(dirs);

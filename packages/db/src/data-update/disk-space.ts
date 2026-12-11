@@ -1,12 +1,13 @@
 /**
  * Room on disk for a data update, checked before anything is written.
  *
- * An update needs space twice over: the backup copy is about the size of the
- * database, and the one transaction that applies every migration grows the
- * write-ahead log by up to the size of what it rewrites, which for a table
- * rebuild is the table. Running out half way is safe (SQLite rolls the
- * transaction back) but wastes minutes and leaves the person guessing, so the
- * update refuses up front, with the number to free.
+ * The one transaction that applies every migration grows the write-ahead log by
+ * up to the size of what it rewrites, which for a table rebuild is the table.
+ * Running out half way is safe (SQLite rolls the transaction back) but wastes
+ * minutes and leaves the person guessing, so the migrations refuse up front,
+ * with the number to free. Checked after the backup copy is written: that copy
+ * is taken exactly as before (`snapshotBeforeMigrations` in `backup.ts`), and
+ * says so itself when it has no room.
  *
  * @module data-update/disk-space
  */
@@ -51,21 +52,20 @@ function sizeOf(file: string): number {
 }
 
 /**
- * Refuse the update when the database's disk cannot hold it.
+ * Refuse the migrations when the database's disk cannot hold them.
  *
- * Needs the database's size for the write-ahead log, the same again for the
- * backup copy unless an existing copy is reused, and {@link DISK_MARGIN_BYTES}.
+ * Needs the database's size for the write-ahead log, and {@link DISK_MARGIN_BYTES}.
  *
  * @param dbPath - The database file
- * @param options - Whether a new backup copy will be written, and a free-space reader for tests
+ * @param options - A free-space reader, for tests
  * @throws {NotEnoughDiskSpaceError} When the disk has less free space than that.
  */
 export function assertRoomForUpdate(
   dbPath: string,
-  options: { backup: boolean; readFreeSpace?: ReadFreeSpace }
+  options: { readFreeSpace?: ReadFreeSpace } = {}
 ): void {
   const size = sizeOf(dbPath) + sizeOf(`${dbPath}-wal`);
-  const needed = (options.backup ? size : 0) + size + DISK_MARGIN_BYTES;
+  const needed = size + DISK_MARGIN_BYTES;
   const stats = (options.readFreeSpace ?? fs.statfsSync)(path.dirname(dbPath));
   const free = stats.bavail * stats.bsize;
   if (free < needed) throw new NotEnoughDiskSpaceError(Math.ceil((needed - free) / GB));

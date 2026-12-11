@@ -1,11 +1,15 @@
 /**
- * The data update at boot: the backup step and the pending migrations, run off
- * the main thread, with progress for whoever is watching.
+ * The data update at boot: the backup step, then the pending migrations off the
+ * main thread, with progress for whoever is watching.
  *
  * On a big data folder the update takes minutes (the backup about 50 s at
- * 6.8 GB, one migration 3-6 min). `@dorkos/db`'s `runDataUpdate` does the work
- * in a worker thread, so this thread stays free to log each step, send a
- * heartbeat every 5 s, and answer signals. Who watches is a hook on a process
+ * 6.8 GB, one migration 3-6 min). The backup step is the pre-migration snapshot
+ * exactly as the boot has always taken it: `snapshotBeforeMigrations` on this
+ * thread and the server's own connection, before any migration, so this thread
+ * is blocked for its length and sends no heartbeat meanwhile. Then
+ * `@dorkos/db`'s `runDataUpdate` runs the migrations in a worker thread, so
+ * this thread stays free to log each step, send a heartbeat every 5 s, and
+ * answer signals. Who watches is a hook on a process
  * global, left there before the server is imported: the desktop app's server
  * entry (`apps/desktop/src/server-readiness.ts`) and the CLI
  * (`packages/cli/src/lib/data-update-progress.ts`) each install one. A global
@@ -25,8 +29,9 @@
 import {
   BACKUP_STEP,
   DataUpdateFailedError,
+  databaseHoldsUserData,
   migrationsFolder as shippedMigrationsFolder,
-  readMigrationState,
+  pendingMigrationTags,
   runDataUpdate,
   runMigrations,
   snapshotBeforeMigrations,
@@ -40,8 +45,9 @@ import { logger } from '../../lib/logger.js';
 export const DESKTOP_MIGRATION_PHASE = Symbol.for('dorkos.desktop.migrationPhase');
 
 /**
- * What the hook is told. A data update sends, in order: `start`, `in-worker`
- * when a worker took it, then steps and heartbeats, then `end` or `failed`.
+ * What the hook is told. A data update sends, in order: `start`, step 1 (the
+ * backup, on this thread) when one is taken, `in-worker` when a worker took the
+ * migrations, then their steps and heartbeats, then `end` or `failed`.
  */
 export type MigrationPhaseEvent =
   /** Every few seconds while the server boots (`boot-progress.ts`), with the last step reached. */
@@ -134,8 +140,11 @@ export function testStopAfterStep(
  * While the update runs, a quit stops the process at once instead of shutting
  * down a server that has not started. `process.exit` would wait for the worker,
  * which cannot stop inside one long SQLite statement, so the process kills
- * itself instead. The update's transaction rolls back and a half-written backup
- * is cleared next start (`data-update-kill.test.ts` in `@dorkos/db`).
+ * itself instead. The update's transaction rolls back (`data-update-kill.test.ts`
+ * in `@dorkos/db`), and the next start takes a fresh backup. A signal that lands
+ * during the backup step is handled once that step's synchronous copy ends, as
+ * before; a copy cut short is only ever a `.partial`, which the next snapshot
+ * clears (`backup.ts`).
  *
  * @returns The call that puts the usual signal handling back.
  */
@@ -153,25 +162,33 @@ function quitAtOnceOnSignal(): () => void {
 }
 
 /**
- * Log one step's start or end in QA's stable format. A first start's steps go
- * to debug: it runs every migration there is, and none of it is news.
+ * Log one migration's start or end in QA's stable format. A first start's steps
+ * go to debug: it runs every migration there is, and none of it is news.
  */
 function logStep(event: DataUpdateEvent, firstBoot: boolean): void {
-  if (event.type === 'log') {
-    logger[event.level](event.message);
-  } else if (firstBoot) {
+  if (firstBoot) {
     logger.debug(`[DB] migration ${event.step}/${event.total} ${event.name} ${event.type}`);
-  } else if (event.name === BACKUP_STEP) {
-    if (event.type === 'step-start') logger.info('[DB] backup started');
-    else if (event.reused) logger.info(`[DB] backup reused ${event.file}`);
-    else logger.info(`[DB] backup done (${logDuration(event.ms)})`);
-    if (event.type === 'step-done' && !event.reused)
-      logger.info(`[DB] backup saved to ${event.file}`);
-  } else {
-    const at = `${event.step}/${event.total} ${event.name}`;
-    if (event.type === 'step-start') logger.info(`[DB] migration ${at} started`);
-    else logger.info(`[DB] migration ${at} done (${logDuration(event.ms)})`);
+    return;
   }
+  const at = `${event.step}/${event.total} ${event.name}`;
+  if (event.type === 'step-start') logger.info(`[DB] migration ${at} started`);
+  else logger.info(`[DB] migration ${at} done (${logDuration(event.ms)})`);
+}
+
+/**
+ * The pre-migration snapshot, exactly as the boot has always taken it: on this
+ * thread, on the server's own connection, before any migration. Every boot
+ * passes here; it writes a copy only when a migration is pending and the
+ * database holds data, and otherwise clears half-written copies and applies
+ * retention. Not caught: with no copy, nothing may be migrated.
+ *
+ * @param input - The database and its backup folder
+ * @returns The copy written, or null when none was needed
+ */
+function snapshotBeforeMigrating(input: UpdateDataInput): string | null {
+  const snapshot = snapshotBeforeMigrations(input.db, { dir: input.backupsDir, log: logger });
+  if (snapshot) logger.info(`[DB] Snapshot taken before migrating: ${snapshot}`);
+  return snapshot;
 }
 
 /**
@@ -179,9 +196,10 @@ function logStep(event: DataUpdateEvent, firstBoot: boolean): void {
  *
  * Nothing pending: prune the backup folder and return. An empty database with
  * no hook (the dev server): migrate here, quietly. Otherwise: tell the hook,
- * back up (unless the database is empty) and migrate in a worker, heartbeat
- * meanwhile, and tell the hook how it ended. The desktop app's packaged smoke
- * boots a fresh home and relies on that first start reaching its hook.
+ * take the backup copy on this thread as step 1 (unless the database is empty),
+ * then migrate in a worker, heartbeat meanwhile, and tell the hook how it
+ * ended. The desktop app's packaged smoke boots a fresh home and relies on that
+ * first start reaching its hook.
  *
  * @param input - The database, its backup folder, and the hook's scope
  * @throws {DataUpdateFailedError} When a step fails; nothing is left changed,
@@ -189,24 +207,17 @@ function logStep(event: DataUpdateEvent, firstBoot: boolean): void {
  */
 export async function updateDataOnBoot(input: UpdateDataInput): Promise<void> {
   const folder = input.migrationsFolder ?? shippedMigrationsFolder();
-  const { pending, fresh } = readMigrationState(input.db, folder);
+  const pending = pendingMigrationTags(input.db.$client, folder);
+  const firstBoot = !databaseHoldsUserData(input.db);
   const hook = (input.scope ?? (globalThis as Record<symbol, unknown>))[DESKTOP_MIGRATION_PHASE];
-  if (fresh || pending.length === 0) {
-    // Also where every boot clears a half-written copy and applies retention.
-    snapshotBeforeMigrations(input.db, {
-      dir: input.backupsDir,
-      log: logger,
-      migrationsFolder: folder,
-    });
+  if (pending.length === 0 || (firstBoot && typeof hook !== 'function')) {
+    snapshotBeforeMigrating(input);
     if (pending.length === 0) return;
-    if (typeof hook !== 'function') {
-      runMigrations(input.db, folder);
-      logger.info(`[DB] new database set up (${pending.length} migrations)`);
-      return;
-    }
+    runMigrations(input.db, folder);
+    logger.info(`[DB] new database set up (${pending.length} migrations)`);
+    return;
   }
 
-  const firstBoot = fresh;
   const total = pending.length + (firstBoot ? 0 : 1);
   const startedAt = Date.now();
   let step = 0;
@@ -218,12 +229,21 @@ export async function updateDataOnBoot(input: UpdateDataInput): Promise<void> {
     HEARTBEAT_MS
   );
   try {
+    if (firstBoot) {
+      // Nothing to protect, so no copy and no step; it still prunes, as ever.
+      snapshotBeforeMigrating(input);
+    } else {
+      step = 1;
+      tell(hook, { phase: 'step', step, total, name: BACKUP_STEP });
+      logger.info('[DB] backup started');
+      snapshotBeforeMigrating(input);
+      logger.info(`[DB] backup done (${logDuration(Date.now() - startedAt)})`);
+    }
     await runDataUpdate(
       {
         dbPath: input.dbPath,
-        backupsDir: input.backupsDir,
         migrationsFolder: folder,
-        backup: !firstBoot,
+        afterBackup: !firstBoot,
         stopAfterStep: testStopAfterStep(),
       },
       (event) => {
