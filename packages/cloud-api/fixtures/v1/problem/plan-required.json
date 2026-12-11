@@ -1,0 +1,6 @@
+{
+  "code": "plan_required",
+  "status": 403,
+  "title": "Publishing needs an active plan.",
+  "detail": "Your pages stay up. Get or renew a plan to publish or change them again."
+}

@@ -181,6 +181,7 @@
     "problem/publish-limit.json": "ProblemSchema",
     "problem/publish-scope-required.json": "ProblemSchema",
     "problem/publish-not-enabled.json": "ProblemSchema",
+    "problem/plan-required.json": "ProblemSchema",
     "publish/commit-request.json": "PublishCommitRequestSchema",
     "publish/commit-response.json": "PublishCommitResponseSchema",
     "publish/key.json": "PublishKeySchema",
