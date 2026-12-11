@@ -28,11 +28,18 @@ import { IS_DEV_BUILD, SERVER_VERSION } from '../../lib/version.js';
 import {
   SessionStartedByStore,
   setSessionStartedByStore,
-} from '../../services/session/origin/session-started-by-store.js';
+  setChatBirths,
+  startedByStarterRows,
+} from '../../services/conversations/chat-origin/session-started-by-store.js';
 import {
   setSessionTouchStore,
   SessionTouchStore,
-} from '../../services/session/origin/session-touch-store.js';
+} from '../../services/conversations/chat-origin/session-touch-store.js';
+import {
+  cancelChatStart,
+  insertChatStart,
+  setChatStarterRows,
+} from '../../services/session/origin/chat-start-birth.js';
 import { setStartWorkService, StartWorkService } from '../../services/extensions/start-work.js';
 import { projectRegistry } from '../../services/projects/project-registry.js';
 import {
@@ -178,6 +185,10 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
   // starts work finds it; the name lookup reads the manager at call time.
   const sessionStartedByStore = new SessionStartedByStore(db);
   setSessionStartedByStore(sessionStartedByStore);
+  // A new chat's birth writes its starter row through this, inside its own transaction.
+  // Only this Mac's composition registers it; it is never a wire operation (C13 S1).
+  setChatStarterRows(startedByStarterRows);
+  setChatBirths({ insert: insertChatStart, cancel: cancelChatStart });
   // When you opened or wrote in each chat (spec `your-activity-first` D1),
   // written by the session routes for a person at the app and read by the
   // fourth origin overlay below.

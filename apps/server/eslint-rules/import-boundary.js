@@ -49,6 +49,13 @@ export const BASELINE_FILE = 'eslint-rules/import-boundary.baseline.json';
  */
 export const PORTS = [
   {
+    path: 'conversations/chat-origin/session-started-by-store',
+    reason:
+      'Who started each chat, and the store the boot wires: every domain that reads a chat’s lineage (tasks, rooms, extensions, the work graph) reads it, and it imports no domain except for types; a new chat’s birth is handed in at boot.',
+    record:
+      'spec computer-side-starts-alone §6 (C13: the started-by store moves to the space side, DOR-5152)',
+  },
+  {
     path: 'core/capabilities/capability-definition',
     reason:
       'defineCapability and its types: every domain declares its capabilities through it, and it imports no domain.',

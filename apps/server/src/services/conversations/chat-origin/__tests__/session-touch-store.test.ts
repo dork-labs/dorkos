@@ -6,6 +6,7 @@
  * @vitest-environment node
  */
 import { describe, it, expect, beforeEach } from 'vitest';
+import type { Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { SessionTouchStore, laterIso } from '../session-touch-store.js';
 
@@ -14,10 +15,12 @@ const TEN = '2026-10-08T10:00:00.000Z';
 const ELEVEN = '2026-10-08T11:00:00.000Z';
 
 describe('SessionTouchStore', () => {
+  let db: Db;
   let store: SessionTouchStore;
 
   beforeEach(() => {
-    store = new SessionTouchStore(createTestDb());
+    db = createTestDb();
+    store = new SessionTouchStore(db);
   });
 
   it('records an open with no write', () => {
@@ -60,7 +63,7 @@ describe('SessionTouchStore', () => {
   it('moves a row to the canonical id, merging with one already there', () => {
     store.recordOpened('asked-id', ELEVEN);
     store.recordWrote('canonical-id', NINE);
-    store.move('asked-id', 'canonical-id');
+    db.transaction((tx) => store.moveWithin(tx, 'asked-id', 'canonical-id'));
     const found = store.resolve(['asked-id', 'canonical-id']);
     expect(found.has('asked-id')).toBe(false);
     expect(found.get('canonical-id')).toEqual({ openedAt: ELEVEN, wroteAt: NINE });
@@ -68,7 +71,7 @@ describe('SessionTouchStore', () => {
 
   it('moves nothing when nothing is stored under the old id', () => {
     store.recordOpened('canonical-id', NINE);
-    store.move('asked-id', 'canonical-id');
+    db.transaction((tx) => store.moveWithin(tx, 'asked-id', 'canonical-id'));
     expect(store.resolve(['canonical-id']).get('canonical-id')).toEqual({
       openedAt: NINE,
       wroteAt: null,

@@ -192,7 +192,7 @@ import { DEFAULT_CWD } from '../../../../../lib/resolve-root.js';
 import {
   SessionStartedByStore,
   setSessionStartedByStore,
-} from '../../../../session/origin/session-started-by-store.js';
+} from '../../../chat-origin/__tests__/starter-rows.fixture.js'; // starter rows as on a Mac
 import { StartWorkService, setStartWorkService } from '../../../../extensions/start-work.js';
 import { queuedChatCaller } from '../../../../work-queue/work-queue-wiring.js';
 import { WorkClaimService } from '../../../../conversations/claims/work-claim-service.js';

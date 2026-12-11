@@ -149,19 +149,17 @@ import { undoAgentModeChange } from '../../agent-mode/agent-mode-undo.js';
 import {
   SessionStartedByStore,
   setSessionStartedByStore,
-} from '../../../session/origin/session-started-by-store.js';
+} from '../../../conversations/chat-origin/session-started-by-store.js';
 import {
   noteChatTurnStarted,
   resetChatStartedTurns,
 } from '../../../conversations/chat-messages/chat-started-turns.js';
 import { registerClaudeCodeFacts } from '../../../../startup/register-claude-code-facts.js';
-import { wireScheduledChatMoves } from '../../../../startup/space-views.js';
+import { wireChatRekeyForTest } from '../../../conversations/chat-origin/__tests__/chat-rekey.fixture.js';
 import { onRuntime, type RuntimeDouble } from '../../__tests__/support/runtime-task-turns.js';
 
-// What the server's startup registers (DOR-4928): unregistered, the protected-path policy
-// refuses every path and turn code knows no Claude transcript, and a rekey moves no run's row.
+// As startup (DOR-4928): unregistered, the path policy refuses all; no Claude transcript is known.
 registerClaudeCodeFacts();
-wireScheduledChatMoves();
 
 beforeEach(() => registerEveryFolderAsHome());
 afterEach(() => clearTestHomes());
@@ -183,13 +181,13 @@ describe('tasks_update and a SKILL file changed outside the tools (M4)', () => {
   let homeB: string;
   let config: PermissionConfigInput;
   let auditDb: Db;
+  let taskDb: Db;
   let approvals: ApprovalService;
   let agents: { id: string; name: string; projectPath: string }[];
 
   beforeEach(async () => {
     flag.on = false;
-    const taskDb = createTestDb();
-    runtimeRegistry.setDb(taskDb);
+    runtimeRegistry.setDb((taskDb = createTestDb()));
     store = new TaskStore(taskDb);
     emit = vi.fn();
     dorkHome = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'dor3703-tools-')));
@@ -236,6 +234,7 @@ describe('tasks_update and a SKILL file changed outside the tools (M4)', () => {
     });
   });
 
+  beforeEach(() => wireChatRekeyForTest(taskDb)); // unwired, a rekey moves no run's row
   afterEach(async () => {
     resetCapabilityTierGate();
     vi.restoreAllMocks();
@@ -704,7 +703,7 @@ describe('tasks_update and a SKILL file changed outside the tools (M4)', () => {
     });
 
     it('after a normal run end and the chat’s rekey, a spin-off still names the stored run, and its raise is refused', async () => {
-      const startedBy = new SessionStartedByStore(createTestDb());
+      const startedBy = new SessionStartedByStore(taskDb);
       setSessionStartedByStore(startedBy);
       try {
         const runTask = await ownTaskNamed('room-digest');

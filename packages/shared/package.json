@@ -605,6 +605,10 @@
       "types": "./src/computer-records.ts",
       "default": "./dist/computer-records.js"
     },
+    "./chat-origin": {
+      "types": "./src/chat-origin.ts",
+      "default": "./dist/chat-origin.js"
+    },
     "./turn-chat-box": {
       "types": "./src/turn-chat-box.ts",
       "default": "./dist/turn-chat-box.js"
