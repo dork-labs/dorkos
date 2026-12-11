@@ -73,7 +73,11 @@ unset CI DORKOS_HEAVY_SLOT_HELD DORKOS_HEAVY_LOCK DORKOS_HEAVY_WAIT_SECONDS DORK
   DORKOS_HEAVY_ORDER_LOCK_WAIT DORKOS_HEAVY_ORDER_TEST_CORRUPT \
   DORKOS_HEAVY_ORDER_STALE_SECONDS DORKOS_LOAD_GATE_IN_TURN DORKOS_HEAVY_NOTIFY \
   DORKOS_HEAVY_SECOND_SWAP_MAX_MB DORKOS_HEAVY_SECOND_FREE_MIN_PCT DORKOS_HEAVY_SECOND_SWAP_GROWTH_MAX_MB \
-  DORKOS_HEAVY_SECOND_MAX_LOAD DORKOS_HEAVY_SECOND_DISK_MIN_GB
+  DORKOS_HEAVY_SECOND_MAX_LOAD DORKOS_HEAVY_SECOND_DISK_MIN_GB \
+  DORKOS_HEAVY_DISK_FLOOR_GB DORKOS_HEAVY_DISK_ALERT_GB DORKOS_HEAVY_GROWERS_CMD DORKOS_HEAVY_DISK_ROOTS \
+  DORKOS_HEAVY_DISK_DU_SECONDS
+# Nor its real free disk: plenty, unless a disk-floor case says otherwise.
+export DORKOS_HEAVY_DISK_CMD='echo 999'
 # This machine's real load must never decide a case: a busy host would make
 # every --job case below wait out the load bound. The load cases set their own.
 export DORKOS_HEAVY_LOADAVG_CMD='echo 0.00'
@@ -699,6 +703,100 @@ check_eq '--hold over the max load still takes the slot' '0:' "$?:$out"
 check_le '--hold does not wait on the load' 2 "$(($(date +%s) - started))"
 kill -KILL "$owner" 2>/dev/null
 wait "$owner" 2>/dev/null
+
+echo ""
+echo "== a heavy job refuses under the disk floor, and warns under the alert line =="
+
+# The free disk and the growers are faked; floor 25 and alert 30, as configured.
+disk_env() {
+  env DORKOS_HEAVY_GROWERS_CMD="printf '+9.3 GB (now 9.3 GB)  /tmp/big-image  (user someone)\n'" \
+    CI_STEWARD_TIMINGS_FILE="$notes" CI_STEWARD_RUN_ID=fixture "$@"
+}
+
+locks=$(new_locks)
+: >"$notes"
+out=$(disk_env DORKOS_HEAVY_DISK_CMD='echo 20.4' DORKOS_HEAVY_LOCK_DIR="$locks" \
+  bash "$CHECK" --job bash -c 'echo must-not-run' 2>&1)
+check_eq 'a job under the disk floor exits 75' 75 "$?"
+check_lacks 'a job under the disk floor never runs its command' 'must-not-run' "$out"
+check_contains 'it says the free disk and the floor' '20 GB free, under the 25 GB floor' "$out"
+check_contains 'it names the top growers, by path and owner' '/tmp/big-image  (user someone)' "$out"
+check_contains 'it says how to run anyway' 'DORKOS_HEAVY_LOCK=0' "$out"
+check_contains 'the refusal is recorded as disk_refused' '"o":"disk_refused","d":20' "$(cat "$notes")"
+
+: >"$notes"
+out=$(disk_env DORKOS_HEAVY_DISK_CMD='echo 27' DORKOS_HEAVY_LOCK_DIR="$locks" \
+  bash "$CHECK" --job bash -c 'echo ran-while-low' 2>&1)
+check_eq 'a job under the alert line still runs' 0 "$?"
+check_contains 'and its command ran' 'ran-while-low' "$out"
+check_contains 'after a warning with the free disk' 'DISK LOW: 27 GB free, under the 30 GB alert line' "$out"
+check_contains 'and the growers' '/tmp/big-image' "$out"
+check_contains 'the warning is recorded as disk_low' '"o":"disk_low","d":27' "$(cat "$notes")"
+
+out=$(disk_env DORKOS_HEAVY_DISK_CMD='echo 30' DORKOS_HEAVY_LOCK_DIR="$locks" \
+  bash "$CHECK" --job bash -c 'echo plenty' 2>&1)
+check_eq 'at the alert line a job runs and says nothing' 'plenty' "$out"
+
+# THE COMMIT GATE NEVER REFUSES, for the disk either.
+out=$(disk_env DORKOS_HEAVY_DISK_CMD='echo 3' DORKOS_HEAVY_LOCK_DIR="$locks" \
+  bash "$CHECK" bash -c 'echo the-gate-ran' 2>&1)
+check_eq 'the commit gate under the floor runs and says nothing' 'the-gate-ran' "$out"
+
+# A reading that cannot be had lets the job through, as an unreadable load does.
+out=$(disk_env DORKOS_HEAVY_DISK_CMD='false' DORKOS_HEAVY_LOCK_DIR="$locks" \
+  bash "$CHECK" --job bash -c 'echo unreadable-disk' 2>&1)
+check_eq 'an unreadable disk runs the job' 'unreadable-disk' "$out"
+out=$(disk_env DORKOS_HEAVY_DISK_CMD='echo lots' DORKOS_HEAVY_LOCK_DIR="$locks" \
+  bash "$CHECK" --job bash -c 'echo junk-disk' 2>&1)
+check_eq 'a reading that is not a number runs the job' 'junk-disk' "$out"
+
+# The way out, CI and --hold are never disk-checked.
+out=$(disk_env DORKOS_HEAVY_DISK_CMD='echo 3' DORKOS_HEAVY_LOCK=0 DORKOS_HEAVY_LOCK_DIR="$locks" \
+  bash "$CHECK" --job bash -c 'echo opted-out' 2>&1)
+check_eq 'DORKOS_HEAVY_LOCK=0 runs a job under the floor' 'opted-out' "$out"
+out=$(disk_env CI=true DORKOS_HEAVY_DISK_CMD='echo 3' DORKOS_HEAVY_LOCK_DIR="$locks" \
+  bash "$CHECK" --job bash -c 'echo ci-low-disk' 2>&1)
+check_eq 'under CI the disk is not checked' 'ci-low-disk' "$out"
+
+# The real growers: measured, ranked by growth since the reading before, with
+# an owner from the path. A reading under 30 minutes old is reused.
+dk="$work/disk"
+mkdir -p "$dk/home/.dork/agents/fixture-agent" "$dk/small" "$dk/grows"
+dd if=/dev/zero of="$dk/home/.dork/agents/fixture-agent/blob" bs=1024 count=3072 2>/dev/null
+dd if=/dev/zero of="$dk/small/blob" bs=1024 count=1024 2>/dev/null
+dd if=/dev/zero of="$dk/grows/blob" bs=1024 count=2048 2>/dev/null
+roots="$dk/home/.dork/agents/fixture-agent:$dk/small:$dk/grows:$dk/missing"
+locks=$(new_locks)
+real_disk() {
+  env -u DORKOS_HEAVY_GROWERS_CMD DORKOS_HEAVY_DISK_ROOTS="$roots" DORK_HOME="$dk/home/.dork" \
+    DORKOS_HEAVY_DISK_CMD='echo 26' DORKOS_HEAVY_LOCK_DIR="$locks" bash "$CHECK" --job true 2>&1
+}
+out=$(real_disk)
+first=$(grep -F '[heavy]   +' <<<"$out" | head -n 1)
+check_contains 'with no earlier reading the biggest path ranks first' "fixture-agent  (agent fixture-agent)" "$first"
+check_lacks 'a path that does not exist is not listed' "$dk/missing" "$out"
+check_eq 'the reading is kept in the lock folder' 3 "$(wc -l <"$locks/disk-sizes.tsv" | tr -d ' ')"
+dd if=/dev/zero of="$dk/grows/more" bs=1024 count=8192 2>/dev/null
+out=$(real_disk)
+check_contains 'a reading under 30 minutes old is reused' "fixture-agent  (agent fixture-agent)" "$(grep -F '[heavy]   +' <<<"$out" | head -n 1)"
+perl -e 'utime time - 3600, time - 3600, $ARGV[0]' "$locks/disk-sizes.tsv"
+out=$(real_disk)
+check_contains 'after 30 minutes the path that grew most ranks first' "$dk/grows  (user " "$(grep -F '[heavy]   +' <<<"$out" | head -n 1)"
+check_contains 'with its growth since the reading before' '+0.0 GB (now 0.0 GB)  '"$dk/small" "$out"
+
+# The kept reading is never written through a planted link, and a lock folder
+# of ours left open to others is closed before anything is written in it.
+locks=$(new_locks)
+chmod 777 "$locks"
+echo canary >"$work/disk-canary"
+ln -s "$work/disk-canary" "$locks/disk-sizes.tsv"
+ln -s "$work/disk-canary" "$locks/disk-sizes.prev.tsv"
+out=$(real_disk)
+check_eq 'a planted link in place of the reading is never written through' canary "$(cat "$work/disk-canary")"
+check_contains 'and the growers are still measured' "fixture-agent  (agent fixture-agent)" "$out"
+if [ -L "$locks/disk-sizes.tsv" ]; then not_ok 'the planted link is gone'; else ok 'the planted link is gone'; fi
+# shellcheck disable=SC2012 # one known path; `stat` flags differ by platform
+check_eq 'an open lock folder is closed to group and other' 'drwx------' "$(ls -ld "$locks" | cut -c 1-10)"
 
 echo ""
 echo "== a test run (--tests) waits under the lower bar of 16 (DOR-4646) =="

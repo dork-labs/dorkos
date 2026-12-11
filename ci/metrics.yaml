@@ -470,6 +470,13 @@ tracked:
       pressure and disk had room, over the window: the "memory had room" lines
       in the DorkOS server log and in pnpm heavy runs' output. Read by hand
       (ledger 261209-141953); not computed by the daily collector.
+  - id: tracked.disk-low-incidents
+    unit: count
+    definition: >-
+      Times the shared Mac fell under 10 GB of free disk over the window: the
+      low-disk posts in the team rooms, and `disk_refused` notes in the local
+      timings beside them. Read by hand (ledger 261211-075000); not computed
+      by the daily collector.
   - id: tracked.auto-revert-open-to-merge
     unit: minutes
     definition: >-
