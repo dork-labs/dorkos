@@ -224,6 +224,24 @@ Only the required checks and the door bind. The Claude review's findings do not,
 
 **No admin credential exists in GitHub Actions**, so no automated change can un-require a check. Workflows that write use a short-lived token for the `dorkos-merge-tail` GitHub App, which has no Administration or actions permission.
 
+### Secrets and environments
+
+A secret that can sign, publish or write lives in one GitHub environment that deploys from `main` only, never at repository level, where any job of any workflow can read it (DOR-4030):
+
+| Environment       | Secrets                                                                   | Read by                                                                       |
+| ----------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `release`         | `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` | `desktop-release.yml` (signed runs)                                           |
+| `release-mirrors` | `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, `HOMEBREW_TAP_TOKEN`             | `publish-docker.yml`, `update-homebrew.yml`                                   |
+| `automation`      | `MERGE_TAIL_APP_CLIENT_ID`, `MERGE_TAIL_APP_PRIVATE_KEY`, `NEON_API_KEY`  | the merge-tail App's workflows, `daily-release.yml`, `neon-preview-sweep.yml` |
+
+The list lives in `ci/config.yaml` (`secret_environments`), and three checks read it:
+
+- **The CI Steward census** (in `typecheck`) fails when a job reads one of these secrets without naming its environment, when a workflow-level `env:` reads one, or when any job uses `secrets: inherit`, `toJSON(secrets)` or a computed `secrets[...]` name (`packages/ci-steward/src/environment-jobs.ts`).
+- **The daily collector** turns the day red when an environment is gone, lets admins bypass it, or deploys a ref it should not. Its token may not list secrets, so it leaves the rest to Security.
+- **`bash scripts/secrets-scope-check.sh`** is that rest. Run with a token that may list secrets, it exits 0 only when each environment holds its secrets and no copy is left at repository, organization or Dependabot level. It reads names and settings only.
+
+Moving a secret is the owner's step in the repository's settings. Add it to the environment first, then delete the repository copy, or the jobs that read it lose it. Then rotate it: moving a secret does not replace the value.
+
 ## CI Steward: how the pipeline itself changes
 
 Every pipeline change is an experiment: a ledger entry with a metric, a baseline, a target and a date, and code later computes whether it worked. The reference is [ci-steward.md](ci-steward.md); the method is the `stewarding-ci-pipeline` skill.
