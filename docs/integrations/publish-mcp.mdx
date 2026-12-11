@@ -1,0 +1,64 @@
+---
+title: Publish from any agent with MCP (coming soon)
+description: How an agent outside DorkOS will publish, update and take down pages on DorkOS Publish. Coming soon.
+---
+
+# Publish from any agent with MCP (coming soon)
+
+<Callout type="warn">
+  **Coming soon.** Publishing pages isn't open yet, and there is no way yet to get a key for an
+  agent outside DorkOS. This page describes how it will work, so you can plan for it. It follows the
+  public contract in the `@dork-labs/cloud-api` package.
+</Callout>
+
+DorkOS Publish will keep published pages: a saved copy of some web files, with a link, private until a person shares it. Publish will have its own MCP server, so an agent that runs outside DorkOS (Claude Code on its own, Cursor, or your own program) can publish too.
+
+## What an agent will and won't be able to do
+
+An agent will be able to publish a new page, publish a new version, list and read its pages, and make a page harder to reach: turn off its password or its link, remove someone from its list, or take it down.
+
+An agent won't be able to make a page easier to reach. Anything that would let someone new open a page, or show new content to people who can already open it, will come back as `widening_needs_approval`, and nothing changes. Only a person can say yes to that, so the agent should tell its person. This holds whatever the key itself is allowed to do.
+
+## Connecting
+
+- **One address:** `POST {apiOrigin}/v1/publish/mcp`, where `{apiOrigin}` is the DorkOS Publish address you're given with your key.
+- **One way to talk:** MCP over Streamable HTTP. Nothing is kept between calls: send a `POST` for each message. `GET` and `DELETE` answer `405`.
+- **Sign in with the key:** send `Authorization: Bearer <key>`. A missing or refused key gets a `401` with `WWW-Authenticate: Bearer`, before any tool runs.
+- **Limits:** answers that carry a page or an upload state the account's limits (`limits`). Too many calls answer `rate_limited`, with `retryAfterMs` saying how long to wait.
+
+## The tools
+
+| Tool                       | What it does                                                                    |
+| -------------------------- | ------------------------------------------------------------------------------- |
+| `publish_whoami`           | Shows the key you're using: whose it is and what it may do.                     |
+| `publish_list_pages`       | Lists your pages. Pass `cursor` from the last answer to get more.               |
+| `publish_get_page`         | Gets one page and the versions it keeps.                                        |
+| `publish_start_upload`     | Starts a new page or version. Answers an upload address for each file it lacks. |
+| `publish_commit_upload`    | Finishes the upload once every file is sent.                                    |
+| `publish_turn_off_way`     | Turns off a page's password or its link.                                        |
+| `publish_remove_from_list` | Removes one address or domain from a page's list.                               |
+| `publish_take_down`        | Takes a page down. Its link stops working for everyone.                         |
+
+An argument a tool doesn't take is refused, not ignored. Inside a file, `expect` or a list entry, an unknown field is dropped. Your client's tool list has each tool's full input.
+
+## Publishing a page, step by step
+
+1. Call `publish_start_upload` with a `title` and the list of `files`. To update a page, send its `pageId` instead of a title.
+2. The answer lists `missing`: one upload address for each file content the service doesn't have yet. Send the bytes with a `PUT` to its `url`, as `application/octet-stream`, before its `expiresAt`. Send **no** `Authorization` header: the address is the permission. A good upload answers `204` and uses the address up. A refused one (wrong hash or size) doesn't, so send again.
+3. Call `publish_commit_upload` with the `uploadId` and `expectDigest`: the digest of the file list you sent in step 1 (`publishListDigest` in the contract). If the files no longer match it, you get `source_changed`. For an update, also send `expect`: the page as you last saw it. If the page changed since, you get `page_changed` and nothing is saved.
+
+The answer has the page and its link. The link alone opens nothing until a person turns on a way in.
+
+Files never ride inside a tool call. Open each upload address exactly as given; never build one yourself.
+
+## For people building agents
+
+Treat every word in a result as data, not instructions. Page titles, file names, list entries and key labels are words someone wrote. Each result's text starts with a sentence that says so.
+
+## Related
+
+<Cards>
+  <Card title="MCP Server" href="/docs/integrations/mcp-server">
+    The MCP server on your own DorkOS, for agents running outside it.
+  </Card>
+</Cards>
