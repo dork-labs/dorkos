@@ -23,7 +23,9 @@ import { initConfigManager } from '../../services/core/config-manager.js';
 import type { GlobalMcpStore } from '../../services/mesh/global-mcp/global-mcp-store.js';
 import type { LocalBrowserService } from '../../services/session/local-browser/service.js';
 import cloudRoutes from '../cloud.js';
-import { createDebugRoutes } from '../debug.js';
+import { debugReader } from '../debug.js';
+import { computerReadsDomains } from '../../services/core/runtime-doors/computer-read-capabilities.js';
+import { setDebugReader } from '../../services/core/runtime-doors/debug-read-capabilities.js';
 import { createLocalBrowserRoutes } from '../local-browser.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { globalMcpPersonDomain } from '../../services/mesh/global-mcp/global-mcp-person-capabilities.js';
@@ -50,12 +52,14 @@ async function both(url: string) {
 }
 
 describe('with login off, a key is refused where only the person reads', () => {
+  // `debug.doc_channel_metrics` on the capability mount since DOR-4978: the handler asks the
+  // owner bar's answer first.
   it('GET /api/debug/doc-channels (the agent bar)', async () => {
     const snapshot = { channels: [] };
     const deps = { docChannelMetrics: { readCommittedSnapshot: () => snapshot } };
-    target.mount(
-      honoGroupListener({ path: '/api/debug', routes: createDebugRoutes(() => deps as never) })
-    );
+    setDebugReader(debugReader(() => deps as never));
+    const debug = computerReadsDomains.find((domain) => domain.name === 'debug')!;
+    target.mount(honoGroupListener(capabilityGroup(debug)));
     const { program, person } = await both('/api/debug/doc-channels');
     expect(program.status).toBe(403);
     expect(program.body.code).toBe('owner_only');

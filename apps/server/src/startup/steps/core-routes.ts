@@ -45,7 +45,8 @@ import { subscribeRuntimeTurns } from '../../services/session/runtime-turns/runt
 import { withIntegrity } from '../../services/marketplace/lib/integrity/verify-install.js';
 import { scanInstallationsAcrossScopes } from '../../services/marketplace/installed-scanner.js';
 import { installedGitProtection } from '../../lib/git-safety.js';
-import type { DebugDeps } from '../../routes/debug.js';
+import { debugReader, type DebugDeps } from '../../routes/debug.js';
+import { setDebugReader } from '../../services/core/runtime-doors/debug-read-capabilities.js';
 import type { ShapeScheduleServiceLike } from '../../services/shapes/apply-shape.js';
 import { ShapeScheduleService } from '../../services/shapes/shape-schedule-service.js';
 import { createEveryAgentArrivalReaction } from '../../services/connectors/every-agent-activity.js';
@@ -428,12 +429,13 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     gitProtection: installedGitProtection,
   };
 
-  // The same live reads, for `GET /api/debug/*`. A separate bag from the one
+  // The same live reads, for the diagnostic reads the capability mount serves on
+  // `GET /api/debug/*` (DOR-4978). A separate bag from the one
   // above and deliberately so: deep health ANSWERS questions ("is anything
   // broken?"), and this one hands over raw state for a person to read. They
   // overlap today; conflating them would mean a new debug read could only be
   // added by widening the health checks' dependency surface.
-  deps.debug = {
+  const debugDeps = {
     docChannelMetrics,
     roomSessions: roomStore,
     // The SAME probe object the boot sweep and the deep health check hold, so
@@ -444,6 +446,7 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
       refs.claudeRuntime?.getTranscriptReader().getProjectsRootSet() ?? [],
     ...(refs.relayCore ? { relayTraceStore: refs.traceStore } : {}),
   } satisfies DebugDeps;
+  setDebugReader(debugReader(() => debugDeps));
 
   // Shape schedule service — file-first schedule creator + re-binder the Shape
   // apply flow and the agent-create seam share. Built here (not just inside the

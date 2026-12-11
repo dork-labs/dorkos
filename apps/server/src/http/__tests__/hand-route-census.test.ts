@@ -41,7 +41,7 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
  * here, and a PR that raises this number needs the API lead's OK first.
  */
 // +10: existing /api/computers routes the census could not see before (conditional mount); not new routes.
-const PENDING_CEILING = 421;
+const PENDING_CEILING = 414;
 
 /**
  * The census's `ALL` entries that are neither allowlisted nor capabilities, each

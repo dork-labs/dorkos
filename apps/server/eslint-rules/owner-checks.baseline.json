@@ -524,15 +524,6 @@
         }
       ]
     },
-    "routes/debug.ts": {
-      "readOwnerAccount": [
-        {
-          "class": "e",
-          "n": 1,
-          "reason": "who is calling, or names the owner: read document-channel metrics: the owner in person"
-        }
-      ]
-    },
     "routes/devices.ts": {
       "readOwnerAccount": [
         {
@@ -1039,6 +1030,15 @@
           "class": "b",
           "n": 1,
           "reason": "front door: config writes to the linked account's settings"
+        }
+      ]
+    },
+    "services/core/runtime-doors/debug-read-capabilities.ts": {
+      "accountOwner": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: read document-channel metrics: the owner in person"
         }
       ]
     },

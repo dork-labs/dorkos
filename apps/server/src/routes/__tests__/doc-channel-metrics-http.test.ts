@@ -54,6 +54,8 @@ let dir: string;
 let db: Db;
 /** What the composed routes read; each test hands over its own channel and metrics. */
 const deps: HonoApiDeps = {};
+/** What the diagnostic reads read (`GET /api/debug/doc-channels` is `debug.doc_channel_metrics`). */
+let debugReads: { docChannelMetrics: DocChannelMetrics } | undefined;
 const fixture = swappableServer();
 const server = fixture.server;
 let cookies: string[];
@@ -142,7 +144,12 @@ beforeAll(async () => {
   initAuth(db, dir);
   configManager.set('auth', { enabled: false });
   const admission = new MainRequestAdmission();
-  fixture.mount(composedListener(admission, withCanvasDocReads(deps)));
+  fixture.mount(
+    composedListener(
+      admission,
+      withCanvasDocReads(deps, undefined, () => debugReads)
+    )
+  );
   const signup = await request(server)
     .post('/api/auth/sign-up/email')
     .set('Origin', origin)
@@ -190,7 +197,7 @@ beforeEach(() => {
   });
   metrics = new DocChannelMetrics(db);
   deps.docChannel = { ...http, metrics };
-  deps.debug = { docChannelMetrics: metrics };
+  debugReads = { docChannelMetrics: metrics };
   project = fs.mkdtempSync(path.join(dir, 'source-'));
   fs.writeFileSync(path.join(project, 'tasks.md'), 'Tasks');
   sessionId = randomUUID();
@@ -272,9 +279,9 @@ describe('document metrics through the full app', () => {
     }
   });
   it('returns the same constant 503 for absent instance, native transaction and failed SQL', async () => {
-    delete deps.debug;
+    debugReads = undefined;
     expect((await debug()).body).toEqual(unavailable);
-    deps.debug = { docChannelMetrics: metrics };
+    debugReads = { docChannelMetrics: metrics };
     db.$client.exec('BEGIN');
     try {
       const res = await debug();

@@ -91,12 +91,10 @@ const POISON = {
   token: 'sk-ant-oat01-POISONTOKEN',
 };
 
-// The auto-mode stops and one chat's spine are capabilities the mount serves (DOR-4978).
-const capabilities = computerReadsRegistry();
-
+// Every debug read is a capability the mount serves, reading `deps` (DOR-4978).
 function buildApp(deps?: DebugDeps) {
-  const admission = new MainRequestAdmission();
-  return target.mount(composedListener(admission, { capabilities, ...(deps && { debug: deps }) }));
+  const capabilities = computerReadsRegistry(() => deps);
+  return target.mount(composedListener(new MainRequestAdmission(), { capabilities }));
 }
 
 beforeEach(() => {

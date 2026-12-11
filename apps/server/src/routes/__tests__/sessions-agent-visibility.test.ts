@@ -90,11 +90,8 @@ import { recordDispatchStart } from '../../services/telemetry/dispatch-buffers.j
 import { noopLogger } from '@dorkos/shared/logger';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
 import { diffDomain } from '../../services/diff/diff-capabilities.js';
-import {
-  computerReadsDomains,
-  setComputerReader,
-} from '../../services/core/runtime-doors/computer-read-capabilities.js';
-import { computerReader } from '../runtime-settings-reader.js';
+import { computerReadsDomains } from '../../services/core/runtime-doors/computer-read-capabilities.js';
+import { wireComputerReaders } from '../../http/__tests__/computer-reads-registry.js';
 import { sessionReadsDomain } from '../../services/core/self-description/dorkos-registry.js';
 import { turnControlDomain } from '../../services/core/runtime-doors/turn-control-capabilities.js';
 import { continueOptionsDomain } from '../../services/core/runtime-doors/continue-options-capability.js';
@@ -106,8 +103,8 @@ import { registerClaudeCodeFacts } from '../../startup/register-claude-code-fact
 registerClaudeCodeFacts();
 
 const admission = new MainRequestAdmission();
-// One chat's debug spine is a capability the mount serves, read through boot's reader (DOR-4978).
-setComputerReader(computerReader());
+// The debug reads are capabilities the mount serves, read through boot's readers (DOR-4978).
+wireComputerReaders();
 /** The session routes' deps; the `/recent` test lends them an agent folder. */
 const sessionDeps: { meshCore?: never } = {};
 // Routed as the running server routes: the diff routes answer from Hono, and

@@ -584,6 +584,15 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'runtimes.openrouter_sign_in_status': 'local',
   'debug.auto_mode_stops': 'local',
   'debug.chat_spine': 'local',
+  // The operator's diagnostic reads (DOR-4978): ids, counts, coarse enums and times DorkOS
+  // recorded. A relay subject is an address DorkOS made; an adapter's error text is left out.
+  'debug.dispatches': 'local',
+  'debug.refusals': 'local',
+  'debug.phantom_cancellations': 'local',
+  'debug.projectors': 'local',
+  'debug.room_bindings': 'local',
+  'debug.relay_trace': 'local',
+  'debug.doc_channel_metrics': 'local',
   'system.requirements': 'local',
   'system.memory': 'local',
   'system.shell_check': 'local',
