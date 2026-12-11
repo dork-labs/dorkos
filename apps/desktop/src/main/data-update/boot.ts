@@ -96,12 +96,23 @@ export async function startServerShowingUpdate(deps: DataUpdateBootDeps): Promis
     for (;;) {
       startFailure = null;
       if (openedAt !== null) show({ state: 'running' });
-      // Cleared once the start settles, so firing means the server is not ready yet.
-      else delay = setTimeout(() => show({ state: 'running' }), DATA_UPDATE_WINDOW_DELAY_MS);
+      // Cleared the moment the start settles, so firing means the server is not
+      // ready yet. Cleared before a failure is shown, or a fast failure would be
+      // painted over by the running screen, with no way to Try again.
+      else
+        delay = setTimeout(() => {
+          if (!isQuitting()) show({ state: 'running' });
+        }, DATA_UPDATE_WINDOW_DELAY_MS);
+      const settled = (): void => {
+        if (delay) clearTimeout(delay);
+        delay = null;
+      };
       try {
         await deps.startServer();
+        settled();
         return true;
       } catch (err) {
+        settled();
         // A quit stopped the server: nothing to report.
         if (isQuitting()) return false;
         const failure: DataUpdateFailure | null =

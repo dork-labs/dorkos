@@ -267,6 +267,20 @@ describe('a failed update', () => {
     expect(e.BrowserWindow.instances).toHaveLength(1);
   });
 
+  it('keeps a failure that comes before 800 ms on screen once 800 ms pass, with Try again', async () => {
+    const { startServer, calls } = controlledStart();
+    void m.startServerShowingUpdate({ startServer });
+
+    await vi.advanceTimersByTimeAsync(100);
+    calls[0]!.reject(new m.DataUpdateFailedError(failure));
+    await vi.advanceTimersByTimeAsync(1_000);
+
+    expect(await viewShown()).toMatchObject({ state: 'failed', ...failure });
+    await invokeAsPage(DATA_UPDATE_TRY_AGAIN_CHANNEL);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(startServer).toHaveBeenCalledTimes(2);
+  });
+
   it('shows the first line of a long error, and copies all of it', async () => {
     const { startServer, calls } = controlledStart();
     void m.startServerShowingUpdate({ startServer });

@@ -41,7 +41,7 @@ export interface DataUpdateFailure {
 
 /** One change in the data update's progress. */
 export type DataUpdateEvent =
-  /** `firstBoot`: a new install's first start, which shows no window. */
+  /** `firstBoot`: a new install's first start, shown as "Starting DorkOS" if slow. */
   | { kind: 'started'; total: number | null; firstBoot: boolean }
   | { kind: 'step'; step: number; total: number }
   /** The data is updated (steps 1 and 2 are over); the server's start goes on. */

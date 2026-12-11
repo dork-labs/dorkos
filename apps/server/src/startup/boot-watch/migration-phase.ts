@@ -77,8 +77,8 @@ export type MigrationPhaseEvent =
   | { phase: 'alive'; step: string }
   /**
    * Before any step. `total` is the number of {@link DATA_UPDATE_STEPS}.
-   * `firstBoot`: the database held nothing yet, so there is no backup step and
-   * nobody needs to watch (the CLI prints nothing, the desktop shows no window).
+   * `firstBoot`: the database held nothing yet, so there is no backup step. The
+   * CLI prints nothing; the desktop shows "Starting DorkOS" only if it is slow.
    */
   | { phase: 'start'; pending: number; total: number; firstBoot: boolean }
   /**

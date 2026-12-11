@@ -10,6 +10,7 @@ covers:
   - 'feat(desktop): a failed update names its migration in Copy details and the CLI (DOR-5688)'
   - 'feat(desktop): the window opens on any slow start, and failures after the update say so (DOR-5688)'
   - 'fix(desktop): a step named like the window title shows only the time (DOR-5688)'
+  - 'fix(desktop): a failure before 800 ms stays on screen with Try again (DOR-5688)'
 ---
 
 ### Added
