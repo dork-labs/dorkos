@@ -573,7 +573,7 @@ if (values.version) {
 }
 
 if (values['post-install-check']) {
-  const claudeFound = checkClaude();
+  const claudeFound = await checkClaude();
   // A missing core-extensions/ dir means the package itself was built or
   // packed incorrectly (DOR-245) — unlike a missing Claude Code CLI, this
   // is never something the user can fix, so it always fails the check.
@@ -692,9 +692,6 @@ if (subcommand === 'init') {
   await runInitWizard({ yes: values.yes, dorkHome: DORK_HOME, store: cfgMgr });
   process.exit(0);
 }
-
-// Check for Claude CLI (only needed for server startup)
-checkClaude();
 
 // Initialize config manager for precedence merge
 const cfgMgr = await openConfigStore();
@@ -887,6 +884,9 @@ if (networkUrl) {
 }
 
 console.log('');
+
+// Warn about a missing Claude Code without waiting: a cold `--version` held the port ~8 s.
+void checkClaude();
 
 // Report the tunnel address, now and whenever it changes.
 //

@@ -44,11 +44,10 @@ const PROVISIONED = '/runtimes/claude-code/';
 const nothingProvisioned = (p: string): boolean => !p.includes(PROVISIONED);
 
 vi.mock('node:child_process', () => ({
-  execFileSync: (_cmd: string, args: string[]) => {
-    if (args?.[0] === '--version') {
-      if (!h.versionOk) throw new Error('failed to launch');
-      return Buffer.from('2.1.168 (Claude Code)');
-    }
+  // The `--version` launch probe (async, so start-up never waits on it).
+  execFile: (_cmd: string, _args: string[], _opts: unknown, cb: (err: Error | null) => void) =>
+    cb(h.versionOk ? null : new Error('failed to launch')),
+  execFileSync: () => {
     // `which` / `where` claude
     if (h.which === null) throw new Error('not on PATH');
     return h.which;
@@ -79,62 +78,60 @@ describe('checkClaude', () => {
     mockConsoleWarn.mockRestore();
   });
 
-  it('returns true when the SDK bundled native binary is present', () => {
+  it('returns true when the SDK bundled native binary is present', async () => {
     h.resolve = () => '/pkgs/claude-agent-sdk/claude';
     h.which = null; // not on PATH, but the bundled binary is enough
 
-    expect(checkClaude()).toBe(true);
+    expect(await checkClaude()).toBe(true);
     expect(mockConsoleWarn).not.toHaveBeenCalled();
   });
 
-  it('returns true when only a PATH `claude` is available', () => {
+  it('returns true when only a PATH `claude` is available', async () => {
     h.resolve = () => {
       throw new Error('optional dep not installed');
     };
     h.which = '/usr/local/bin/claude\n';
 
-    expect(checkClaude()).toBe(true);
+    expect(await checkClaude()).toBe(true);
     expect(mockConsoleWarn).not.toHaveBeenCalled();
   });
 
-  it('returns false and warns when no binary is found', () => {
+  it('returns false and warns when no binary is found', async () => {
     h.resolve = () => {
       throw new Error('not found');
     };
     h.which = null;
 
-    expect(checkClaude()).toBe(false);
+    expect(await checkClaude()).toBe(false);
   });
 
-  it('prints install instructions when no binary is found', () => {
-    const output = (() => {
-      checkClaude();
-      return mockConsoleWarn.mock.calls.map((c) => c[0]).join('\n');
-    })();
+  it('prints install instructions when no binary is found', async () => {
+    await checkClaude();
+    const output = mockConsoleWarn.mock.calls.map((c) => c[0]).join('\n');
 
     expect(output).toContain('Claude Code CLI not found');
     expect(output).toContain('Install it with');
   });
 
-  it('returns false when a binary resolves but fails to launch', () => {
+  it('returns false when a binary resolves but fails to launch', async () => {
     h.resolve = () => '/pkgs/claude-agent-sdk/claude';
     h.versionOk = false; // `--version` throws
 
-    expect(checkClaude()).toBe(false);
+    expect(await checkClaude()).toBe(false);
   });
 
   // Purpose (DOR-1334 review): the CLI used to carry its OWN copy of the
   // resolution ladder, which never learned about the one-click install — so
   // `dorkos` start-up and `dorkos doctor` warned "not found" about a binary the
   // server would have spawned happily. It walks the server's ladder now.
-  it('finds a provisioned install, which the CLI-local ladder never could', () => {
+  it('finds a provisioned install, which the CLI-local ladder never could', async () => {
     h.resolve = () => {
       throw new Error('optional dep not installed');
     };
     h.which = null;
     h.exists = (p) => p.includes(PROVISIONED);
 
-    expect(checkClaude()).toBe(true);
+    expect(await checkClaude()).toBe(true);
     expect(mockConsoleWarn).not.toHaveBeenCalled();
   });
 
@@ -144,7 +141,7 @@ describe('checkClaude', () => {
   // `claude` rejects outright. It must read as absent here too, so `dorkos
   // doctor` reports honestly instead of pointing at a binary that cannot run a
   // turn.
-  it('does not count a provisioned install left behind by an earlier pin', () => {
+  it('does not count a provisioned install left behind by an earlier pin', async () => {
     h.resolve = () => {
       throw new Error('optional dep not installed');
     };
@@ -152,7 +149,7 @@ describe('checkClaude', () => {
     h.exists = (p) => p.includes(PROVISIONED);
     h.provisionedVersion = '0.3.224';
 
-    expect(checkClaude()).toBe(false);
+    expect(await checkClaude()).toBe(false);
     expect(mockConsoleWarn).toHaveBeenCalled();
   });
 });
