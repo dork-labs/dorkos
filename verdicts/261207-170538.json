@@ -3,7 +3,7 @@
  "id": "261207-170538",
  "verdict": "pending",
  "reason": "The after-window runs to 2026-12-14T18:45:49Z; the verdict is computed on 2026-12-15.",
- "computed_at": "2026-12-10T20:44:08.269Z",
+ "computed_at": "2026-12-11T21:51:25.153Z",
  "hypothesis_hash": "078f931a84401017",
  "metric": "tracked.dependabot-npm-shards-finished",
  "anchor": "2026-12-07T18:45:49Z",

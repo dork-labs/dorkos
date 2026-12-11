@@ -3,7 +3,7 @@
  "id": "261209-134003",
  "verdict": "pending",
  "reason": "The after-window runs to 2026-12-16T16:31:54Z; the verdict is computed on 2026-12-17.",
- "computed_at": "2026-12-10T20:44:08.269Z",
+ "computed_at": "2026-12-11T21:51:25.153Z",
  "hypothesis_hash": "847ff30f1fdebf87",
  "metric": "tracked.gate-light-job-wait",
  "anchor": "2026-12-09T16:31:54Z",
@@ -30,7 +30,8 @@
  },
  "confounders": [
   "261209-141952",
-  "261209-141953"
+  "261209-141953",
+  "261211-075000"
  ],
  "slo": {
   "id": "local-commit",
