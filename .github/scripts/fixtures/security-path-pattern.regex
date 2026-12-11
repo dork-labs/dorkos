@@ -113,7 +113,7 @@
 ^apps/server/src/startup/steps/team-room-relay-adapters\.ts$
 ^apps/server/src/startup/steps/connector-events-approvals\.ts$
 ^apps/server/src/startup/relay-adapters\.ts$
-^apps/server/src/services/runtimes/(claude-code/(tool-gate/|turn-permission\.ts$|messaging/(interactive-handlers|launch-resolver|permission-mode-guard)\.ts$|mcp-tools/(session-start-permission\.ts$|session-tools\.ts$|tasks/))|shared/(permission-tool-filter|approval-verdict-block)\.ts$|opencode/messaging/approvals\.ts$|doe/approvals\.ts$)
+^apps/server/src/services/runtimes/(claude-code/(tool-gate/|turn-permission\.ts$|messaging/(interactive-handlers|launch-resolver|permission-mode-guard|turn-context/tasks-tools-context)\.ts$|mcp-tools/index\.ts$)|shared/(permission-tool-filter|approval-verdict-block)\.ts$|opencode/messaging/approvals\.ts$|doe/approvals\.ts$)
 ^apps/server/src/services/(spaces|identity|computers|memory|marketplace|marketplace-mcp|terminal|core-extensions|mcp-apps)/
 ^apps/server/src/services/space-computers/
 ^apps/server/src/services/tools-port/

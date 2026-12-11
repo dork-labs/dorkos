@@ -24,8 +24,12 @@ const pairs = [
     'apps/server/src/services/runtimes/claude-code/messaging/permission-mode-guardx.ts',
   ],
   [
-    'apps/server/src/services/runtimes/claude-code/mcp-tools/session-start-permission.ts',
-    'apps/server/src/services/runtimes/claude-code/mcp-tools/session-start-permissionx.ts',
+    'apps/server/src/services/runtimes/claude-code/messaging/turn-context/tasks-tools-context.ts',
+    'apps/server/src/services/runtimes/claude-code/messaging/turn-context/tasks-tools-contextx.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/claude-code/mcp-tools/index.ts',
+    'apps/server/src/services/runtimes/claude-code/mcp-tools/indexx.ts',
   ],
   [
     'apps/server/src/services/runtimes/shared/permission-tool-filter.ts',

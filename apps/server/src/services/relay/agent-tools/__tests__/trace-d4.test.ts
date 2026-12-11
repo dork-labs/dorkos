@@ -16,7 +16,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { noopLogger } from '@dorkos/shared/logger';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { PermissionConfigInput } from '@dorkos/shared/permissions';
-import { createDorkOsToolServer } from '../../../runtimes/claude-code/mcp-tools/index.js';
+import { composeDorkOsToolServer } from '../../../../startup/agent-tool-reach/in-session-tools.js';
 import { createExternalMcpServer } from '../../../core/mcp-server.js';
 import {
   GUARDED_READ_ONLY_TOOL_NAMES,
@@ -99,7 +99,7 @@ const registered = (server: unknown) =>
 const payloadOf = (result: CallToolResult) =>
   JSON.parse((result.content[0] as { text: string }).text) as Record<string, unknown>;
 
-const inSession = registered(createDorkOsToolServer(deps()).instance);
+const inSession = registered(composeDorkOsToolServer(deps()).instance);
 const external = registered(createExternalMcpServer(deps()));
 
 describe.each(TRACE_TOOL_NAMES)('%s (D4)', (name) => {
@@ -165,7 +165,7 @@ describe('the trace tools beside one another (D4)', () => {
     });
     const withStore = { ...deps(), traceStore: store } as unknown as AgentToolDeps;
     const servers = [
-      registered(createDorkOsToolServer(withStore).instance),
+      registered(composeDorkOsToolServer(withStore).instance),
       registered(createExternalMcpServer(withStore)),
     ];
     for (const server of servers) {
@@ -200,9 +200,9 @@ describe('the trace tools beside one another (D4)', () => {
     // started: a trace store on its own does not count.
     const storeOnly = { ...deps(false), traceStore } as unknown as AgentToolDeps;
     const quiet = [
-      registered(createDorkOsToolServer(deps(false)).instance),
+      registered(composeDorkOsToolServer(deps(false)).instance),
       registered(createExternalMcpServer(deps(false))),
-      registered(createDorkOsToolServer(storeOnly).instance),
+      registered(composeDorkOsToolServer(storeOnly).instance),
       registered(createExternalMcpServer(storeOnly)),
     ];
     for (const server of quiet) {

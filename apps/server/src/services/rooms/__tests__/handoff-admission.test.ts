@@ -21,7 +21,7 @@ let modules: {
   levels: typeof import('../../core/turn-power/turn-levels.js');
   capability: typeof import('../../core/capabilities/index.js');
   projection: typeof import('../../core/capabilities/mcp-projection.js');
-  mcp: typeof import('../../runtimes/claude-code/mcp-tools/capability-mcp-tools.js');
+  mcp: typeof import('../../../startup/agent-tool-reach/in-session-tools.js');
   registry: typeof import('../../core/runtime-registry.js');
   harness: typeof import('./room-test-harness.js');
   domain: typeof import('../room-capabilities.js');
@@ -56,7 +56,7 @@ describe('public handoff CURRENT-policy admission', () => {
       capability,
       levels: await import('../../core/turn-power/turn-levels.js'),
       projection: await import('../../core/capabilities/mcp-projection.js'),
-      mcp: await import('../../runtimes/claude-code/mcp-tools/capability-mcp-tools.js'),
+      mcp: await import('../../../startup/agent-tool-reach/in-session-tools.js'),
       registry: await import('../../core/runtime-registry.js'),
       harness: await import('./room-test-harness.js'),
       domain: await import('../room-capabilities.js'),

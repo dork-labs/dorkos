@@ -64,38 +64,38 @@ Everything above used to be hand-registered (a descriptor here, a CLI handler th
 
 ## Key files
 
-| Concept                                       | Location                                                                          |
-| --------------------------------------------- | --------------------------------------------------------------------------------- |
-| Capability declaration (`defineCapability`)   | `apps/server/src/services/core/capabilities/capability-definition.ts`             |
-| Registry composition + catalog                | `apps/server/src/services/core/capabilities/registry.ts`                          |
-| Composition root (boot + docs)                | `apps/server/src/services/core/self-description/dorkos-registry.ts`               |
-| Serializable catalog types (shared)           | `packages/shared/src/capabilities.ts`                                             |
-| MCP projection (transport-neutral)            | `apps/server/src/services/core/capabilities/mcp-projection.ts`                    |
-| Advertised object recovery                    | `apps/server/src/services/core/capabilities/input-projection.ts`                  |
-| Extension input checks                        | `packages/extension-api/src/tool-check.ts`                                        |
-| Real SDK schema and authority proof           | `apps/server/src/services/runtimes/claude-code/mcp-tools/__tests__/`              |
-| In-session MCP adapter                        | `apps/server/src/services/runtimes/claude-code/mcp-tools/capability-mcp-tools.ts` |
-| External MCP adapter                          | `apps/server/src/services/core/external-mcp/capability-mcp-tools.ts`              |
-| OpenAPI projection                            | `apps/server/src/services/core/capabilities/openapi-projection.ts`                |
-| Self-description domain (`list_capabilities`) | `apps/server/src/services/core/self-description/capabilities-domain.ts`           |
-| Operator domain capabilities                  | `apps/server/src/services/core/operator/operator-capabilities.ts`                 |
-| Marketplace domain capabilities               | `apps/server/src/services/marketplace-mcp/marketplace-capabilities.ts`            |
-| Read-only carve-out (derived + legacy)        | `apps/server/src/services/core/external-mcp/tool-security.ts`                     |
-| Invoke route (`dorkos call` backend)          | `apps/server/src/routes/capabilities-invoke.ts`                                   |
-| REST mount (every `http` surface)             | `apps/server/src/routes/capability-http.ts`                                       |
-| One dispatcher for both HTTP doors            | `apps/server/src/routes/capability-dispatch.ts`                                   |
-| Catalog route                                 | `apps/server/src/routes/capabilities-catalog.ts`                                  |
-| CLI: `capabilities` / `call`                  | `packages/cli/src/commands/{capabilities,call}.ts`                                |
-| CLI: operator verbs                           | `packages/cli/src/commands/{agent,task,activity,version}.ts`                      |
-| Runtime-neutral context blocks                | `apps/server/src/services/runtimes/shared/agent-context.ts`                       |
-| `dorkos://` resources (both MCP servers)      | `apps/server/src/services/core/mcp-resources/`                                    |
-| Identity token env seam                       | `apps/server/src/services/core/agent-identity/agent-token-env.ts`                 |
-| Tier enforcement (the gate)                   | `apps/server/src/services/core/capabilities/tier-enforcement.ts`                  |
-| Approval primitive                            | `apps/server/src/services/core/approvals/approval-service.ts`                     |
-| Agent identity + token expiry                 | `apps/server/src/services/core/agent-identity/agent-identity-service.ts`          |
-| Gate audit → Activity                         | `apps/server/src/services/core/agent-identity/capability-gate-audit.ts`           |
-| Conformance suite                             | `packages/test-utils/src/capability-conformance.ts`                               |
-| Governance eval (behavioral proof)            | `packages/evals/src/suite/governance.ts`                                          |
+| Concept                                       | Location                                                                                                                                                    |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Capability declaration (`defineCapability`)   | `apps/server/src/services/core/capabilities/capability-definition.ts`                                                                                       |
+| Registry composition + catalog                | `apps/server/src/services/core/capabilities/registry.ts`                                                                                                    |
+| Composition root (boot + docs)                | `apps/server/src/services/core/self-description/dorkos-registry.ts`                                                                                         |
+| Serializable catalog types (shared)           | `packages/shared/src/capabilities.ts`                                                                                                                       |
+| MCP projection (transport-neutral)            | `apps/server/src/services/core/capabilities/mcp-projection.ts`                                                                                              |
+| Advertised object recovery                    | `apps/server/src/services/core/capabilities/input-projection.ts`                                                                                            |
+| Extension input checks                        | `packages/extension-api/src/tool-check.ts`                                                                                                                  |
+| Real SDK schema and authority proof           | `apps/server/src/services/runtimes/claude-code/mcp-tools/__tests__/`                                                                                        |
+| In-session MCP adapter                        | `apps/server/src/startup/agent-tool-reach/in-session-tools.ts` (Claude Code's SDK glue: `apps/server/src/services/runtimes/claude-code/mcp-tools/index.ts`) |
+| External MCP adapter                          | `apps/server/src/services/core/external-mcp/capability-mcp-tools.ts`                                                                                        |
+| OpenAPI projection                            | `apps/server/src/services/core/capabilities/openapi-projection.ts`                                                                                          |
+| Self-description domain (`list_capabilities`) | `apps/server/src/services/core/self-description/capabilities-domain.ts`                                                                                     |
+| Operator domain capabilities                  | `apps/server/src/services/core/operator/operator-capabilities.ts`                                                                                           |
+| Marketplace domain capabilities               | `apps/server/src/services/marketplace-mcp/marketplace-capabilities.ts`                                                                                      |
+| Read-only carve-out (derived + legacy)        | `apps/server/src/services/core/external-mcp/tool-security.ts`                                                                                               |
+| Invoke route (`dorkos call` backend)          | `apps/server/src/routes/capabilities-invoke.ts`                                                                                                             |
+| REST mount (every `http` surface)             | `apps/server/src/routes/capability-http.ts`                                                                                                                 |
+| One dispatcher for both HTTP doors            | `apps/server/src/routes/capability-dispatch.ts`                                                                                                             |
+| Catalog route                                 | `apps/server/src/routes/capabilities-catalog.ts`                                                                                                            |
+| CLI: `capabilities` / `call`                  | `packages/cli/src/commands/{capabilities,call}.ts`                                                                                                          |
+| CLI: operator verbs                           | `packages/cli/src/commands/{agent,task,activity,version}.ts`                                                                                                |
+| Runtime-neutral context blocks                | `apps/server/src/services/runtimes/shared/agent-context.ts`                                                                                                 |
+| `dorkos://` resources (both MCP servers)      | `apps/server/src/services/core/mcp-resources/`                                                                                                              |
+| Identity token env seam                       | `apps/server/src/services/core/agent-identity/agent-token-env.ts`                                                                                           |
+| Tier enforcement (the gate)                   | `apps/server/src/services/core/capabilities/tier-enforcement.ts`                                                                                            |
+| Approval primitive                            | `apps/server/src/services/core/approvals/approval-service.ts`                                                                                               |
+| Agent identity + token expiry                 | `apps/server/src/services/core/agent-identity/agent-identity-service.ts`                                                                                    |
+| Gate audit → Activity                         | `apps/server/src/services/core/agent-identity/capability-gate-audit.ts`                                                                                     |
+| Conformance suite                             | `packages/test-utils/src/capability-conformance.ts`                                                                                                         |
+| Governance eval (behavioral proof)            | `packages/evals/src/suite/governance.ts`                                                                                                                    |
 
 ## How a capability projects
 
@@ -113,13 +113,12 @@ Both ordinary MCP paths register the full `ZodObject` returned by `capabilityMcp
 
 `capabilityInputObject` peels outer preprocessing pipes only to recover the advertised object. The original executable schema stays on the registry, which parses before permission checks, approval hashing and execution. The shared MCP wrapper removes the retry token before that original parse. Do not introduce a second parsed-input invocation path.
 
-| Tool path                         | Registration contract                                                                                                                                                                                                                         |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Ordinary Claude capability        | `registerClaudeCapabilityTools` runs after `createSdkMcpServer`; it registers full objects directly on `server.instance`. SDK `tool()` generates loading/search metadata only.                                                                |
-| Ordinary external capability      | `registerCapabilitiesAsMcpTools` uses the same full input projection, derived annotations and request-scoped context. It keeps sessionless token/poll retries.                                                                                |
-| Principal-bound Claude capability | `registerClaudeConnectorCapabilityTools` enumerates `CONNECTOR_RUNTIME_CAPABILITY_IDS`. Its existing input, audience and tier-based token policy remain separate. Launch inclusion is stable across warm turns; context is resolved per call. |
-| Hand-registered Claude tool       | Stays in the SDK factory's `tools` array and is parsed once. Keep its independent raw-shape authoring guard.                                                                                                                                  |
-| Extension contribution            | Pass `checkDeclaredTools` or `checkContributionShape` before registration. The supported closed subset still excludes records, lazy/open schemas and unrepresentable types.                                                                   |
+| Tool path                         | Registration contract                                                                                                                                                                                                                                                |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ordinary Claude capability        | Startup lists it with `inSessionCapabilityTools`; the glue's `registerInSessionTools` runs after `createSdkMcpServer` and registers full objects directly on `server.instance`. SDK `tool()` generates loading/search metadata only.                                 |
+| Ordinary external capability      | `registerCapabilitiesAsMcpTools` uses the same full input projection, derived annotations and request-scoped context. It keeps sessionless token/poll retries.                                                                                                       |
+| Principal-bound Claude capability | `inSessionCapabilityTools` with `connectorTools` set lists `CONNECTOR_RUNTIME_CAPABILITY_IDS` after the ordinary tools. Its input, audience and tier-based token policy remain separate. Launch inclusion is stable across warm turns; context is resolved per call. |
+| Extension contribution            | Pass `checkDeclaredTools` or `checkContributionShape` before registration. The supported closed subset still excludes records, lazy/open schemas and unrepresentable types.                                                                                          |
 
 For ordinary tools, hidden names are filtered before registration. The factory records hand, ordinary and principal-bound entries once each in the complete tool-surface digest, using the schemas actually registered. Preserve fresh session/rekey, cwd, principal and abort facts, plus in-session cards and approval holds, when changing a registrar.
 

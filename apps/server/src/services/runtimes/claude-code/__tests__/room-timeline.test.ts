@@ -23,7 +23,7 @@ import { runtimeRegistry } from '../../../core/runtime-registry.js';
 import { composeDorkOsCapabilityRegistry } from '../../../core/self-description/dorkos-registry.js';
 import { registeredRoomTimeline } from '../../connector-mcp/__tests__/room-timeline.fixture.js';
 import { ClaudeCodeRuntime } from '../claude-code-runtime.js';
-import { createDorkOsToolServer } from '../mcp-tools/index.js';
+import { composeDorkOsToolServer } from '../../../../startup/agent-tool-reach/in-session-tools.js';
 import { sdkSimpleText, wrapSdkQuery } from './sdk-scenarios.js';
 
 vi.mock(import('@anthropic-ai/claude-agent-sdk'), async (original) => ({
@@ -65,7 +65,7 @@ it('posts one addressed Claude Code room reply and keeps an unaddressed turn pri
     const registry = composeDorkOsCapabilityRegistry({ logger: noopLogger, roomDeps: { rooms } });
     const deps = { dorkHome, defaultCwd: home, transcriptReader: { listSessions: async () => [] } };
     runtime.setMcpServerFactory((session, id, launch) => ({
-      dorkos: createDorkOsToolServer(
+      dorkos: composeDorkOsToolServer(
         deps,
         session,
         id,

@@ -39,7 +39,8 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { noopLogger } from '@dorkos/shared/logger';
-import { registerClaudeCapabilityTools } from '../capability-mcp-tools.js';
+import { inSessionCapabilityTools } from '../../../../../startup/agent-tool-reach/in-session-tools.js';
+import { registerInSessionTools } from '../index.js';
 import { composeRegistry } from '../../../../core/capabilities/index.js';
 import { uiDomain } from '../../../../session/browser-seat/ui-capabilities.js';
 import { uiTurnFacts, type UiRoomTurn } from '../../../../session/browser-seat/ui-turn-facts.js';
@@ -128,10 +129,12 @@ describe('control_ui target through the real MCP layer', () => {
       name: 'dorkos',
       version: '1.0.0',
     });
-    registerClaudeCapabilityTools(server.instance, registry, 'in-session', async () => ({
-      sessionId: SESSION_ID,
-      cwd: ANA,
-    }));
+    registerInSessionTools(
+      server.instance,
+      inSessionCapabilityTools(registry, {
+        facts: async () => ({ sessionId: SESSION_ID, cwd: ANA }),
+      })
+    );
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     client = new Client({ name: 'target-probe', version: '0.0.0' });
     await Promise.all([server.instance.connect(serverTransport), client.connect(clientTransport)]);
@@ -371,10 +374,9 @@ describe('control_ui target through the real MCP layer', () => {
       name: 'dorkos',
       version: '1.0.0',
     });
-    registerClaudeCapabilityTools(
+    registerInSessionTools(
       sessionless.instance,
-      composeRegistry([uiDomain], { logger: noopLogger }),
-      'in-session'
+      inSessionCapabilityTools(composeRegistry([uiDomain], { logger: noopLogger }))
     );
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     const blindClient = new Client({ name: 'target-probe-sessionless', version: '0.0.0' });

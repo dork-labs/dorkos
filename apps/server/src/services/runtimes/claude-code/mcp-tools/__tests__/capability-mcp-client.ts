@@ -3,8 +3,15 @@ import { afterEach } from 'vitest';
 import { createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import type { McpServerId } from '@dorkos/shared/capabilities';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import { registerClaudeCapabilityTools } from '../capability-mcp-tools.js';
+import type { CapabilityRegistry } from '../../../../core/capabilities/index.js';
+import {
+  inSessionCapabilityTools,
+  type InSessionCallFacts,
+  type InSessionCapabilityHold,
+} from '../../../../../startup/agent-tool-reach/in-session-tools.js';
+import { registerInSessionTools } from '../index.js';
 
 const clients = new Set<Client>();
 afterEach(async () => {
@@ -13,16 +20,36 @@ afterEach(async () => {
 });
 
 /**
- * Connect a real client to ordinary full-object registration. Returned tools
- * come from tools/list; invoking their handler crosses tools/call validation.
+ * Connect a real client to the in-session server's registration of a registry's
+ * tools, the way a launch registers them. Returned tools come from tools/list;
+ * invoking their handler crosses tools/call validation.
+ *
+ * @param registry - The composed capability registry.
+ * @param transport - Which server's tool list to project (the in-session one by default).
+ * @param facts - The caller facts each call carries.
+ * @param hold - The in-session hold.
+ * @param alwaysLoaded - The eager-loading set.
+ * @param hidden - Tools left out of the list.
  */
 export async function createCapabilityMcpClient(
-  ...args: Parameters<typeof registerClaudeCapabilityTools> extends [unknown, ...infer Rest]
-    ? Rest
-    : never
+  registry: CapabilityRegistry,
+  transport?: McpServerId,
+  facts?: InSessionCallFacts,
+  hold?: InSessionCapabilityHold,
+  alwaysLoaded?: ReadonlySet<string>,
+  hidden?: ReadonlySet<string>
 ) {
   const server = createSdkMcpServer({ name: 'capability-test', version: '1.0.0', tools: [] });
-  registerClaudeCapabilityTools(server.instance, ...args);
+  registerInSessionTools(
+    server.instance,
+    inSessionCapabilityTools(registry, {
+      ...(transport ? { transport } : {}),
+      ...(facts ? { facts } : {}),
+      ...(hold ? { hold } : {}),
+      ...(hidden ? { hidden } : {}),
+    }),
+    alwaysLoaded
+  );
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'capability-test', version: '1.0.0' });
   clients.add(client);

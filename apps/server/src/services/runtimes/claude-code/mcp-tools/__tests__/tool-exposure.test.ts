@@ -43,7 +43,11 @@ vi.mock('../../../../../lib/logger.js', () => ({
 }));
 vi.mock('@dorkos/shared/manifest', () => ({ readManifest: vi.fn().mockResolvedValue(null) }));
 
-import { createDorkOsToolServer, dorkosToolSurfaceOf } from '../index.js';
+import {
+  composeDorkOsToolServer,
+  searchHintSourceOf,
+} from '../../../../../startup/agent-tool-reach/in-session-tools.js';
+import { dorkosToolSurfaceOf } from '../index.js';
 import {
   ALWAYS_LOADED_TOOLS,
   AGENT_TO_AGENT_TOOLS,
@@ -51,7 +55,6 @@ import {
   searchHintFrom,
   toolExposure,
 } from '../tool-exposure.js';
-import { searchHintSourceOf } from '../capability-mcp-tools.js';
 import {
   HOME_SKILL_TOOL_NAME,
   IN_SESSION_TOOL_PREFIX,
@@ -127,11 +130,11 @@ async function advertisedTools(
   deps: AgentToolDeps = createFullDeps(),
   registry: CapabilityRegistry = composeCapabilityRegistryForDocs()
 ): Promise<AdvertisedTool[]> {
-  const server = createDorkOsToolServer(
+  const server = composeDorkOsToolServer(
     deps,
     session
       ? ({ eventQueue: [], ...session } as unknown as NonNullable<
-          Parameters<typeof createDorkOsToolServer>[1]
+          Parameters<typeof composeDorkOsToolServer>[1]
         >)
       : undefined,
     undefined,
@@ -238,9 +241,9 @@ describe('in-session tool exposure', () => {
         resolvePrincipal,
       },
     };
-    const server = createDorkOsToolServer(
+    const server = composeDorkOsToolServer(
       createAgentSessionDeps(),
-      session as unknown as NonNullable<Parameters<typeof createDorkOsToolServer>[1]>,
+      session as unknown as NonNullable<Parameters<typeof composeDorkOsToolServer>[1]>,
       undefined,
       undefined,
       connectorRegistry()
@@ -288,9 +291,9 @@ describe('in-session tool exposure', () => {
         resolvePrincipal: first,
       },
     };
-    const server = createDorkOsToolServer(
+    const server = composeDorkOsToolServer(
       createAgentSessionDeps(),
-      session as unknown as NonNullable<Parameters<typeof createDorkOsToolServer>[1]>,
+      session as unknown as NonNullable<Parameters<typeof composeDorkOsToolServer>[1]>,
       undefined,
       undefined,
       connectorRegistry()
@@ -347,9 +350,9 @@ describe('in-session tool exposure', () => {
       }
     ) => {
       const session = { cwd: '/agents/alpha', ...(connectorTurn && { connectorTurn }) };
-      const server = createDorkOsToolServer(
+      const server = composeDorkOsToolServer(
         createAgentSessionDeps(),
-        session as unknown as NonNullable<Parameters<typeof createDorkOsToolServer>[1]>,
+        session as unknown as NonNullable<Parameters<typeof composeDorkOsToolServer>[1]>,
         undefined,
         undefined,
         registry,
@@ -548,9 +551,9 @@ describe('complete full-object wire surface', () => {
                     },
                   }
                 : {}),
-            } as unknown as Parameters<typeof createDorkOsToolServer>[1]);
+            } as unknown as Parameters<typeof composeDorkOsToolServer>[1]);
       const hidden = new Set(['list_capabilities', 'mesh_list']);
-      const server = createDorkOsToolServer(deps, session, undefined, undefined, registry, hidden);
+      const server = composeDorkOsToolServer(deps, session, undefined, undefined, registry, hidden);
       const ordinary = capabilitiesForMcpServer(registry, 'in-session').filter(({ surfaces }) => {
         const { toolName } = surfaces.mcp!;
         return toolName !== HOME_SKILL_TOOL_NAME && !hidden.has(toolName);

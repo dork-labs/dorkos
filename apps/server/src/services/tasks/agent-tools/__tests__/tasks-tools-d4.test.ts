@@ -9,7 +9,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import { createDorkOsToolServer } from '../../../runtimes/claude-code/mcp-tools/index.js';
+import { composeDorkOsToolServer } from '../../../../startup/agent-tool-reach/in-session-tools.js';
 import { createExternalMcpServer } from '../../../core/mcp-server.js';
 import { readOnlyMcpToolNamesOf } from '../../../core/external-mcp/tool-security.js';
 import type { AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
@@ -65,7 +65,7 @@ function deps(): AgentToolDeps {
 const registered = (server: unknown) =>
   (server as { _registeredTools: Record<string, Registered> })._registeredTools;
 
-const inSession = registered(createDorkOsToolServer(deps()).instance);
+const inSession = registered(composeDorkOsToolServer(deps()).instance);
 const external = registered(createExternalMcpServer(deps()));
 const hand = Object.fromEntries(getTasksTools(deps()).map((t) => [t.name, t]));
 

@@ -45,7 +45,7 @@ vi.mock('@dorkos/shared/manifest', async (importOriginal) => ({
 import { createTaskToolReach } from '../../../startup/agent-tool-reach/task-tool-reach.js';
 import { gatedToolCall } from './dorkos-tool-gate.fixtures.js';
 import { createExternalMcpServer } from '../mcp-server.js';
-import { createDorkOsToolServer } from '../../runtimes/claude-code/mcp-tools/index.js';
+import { composeDorkOsToolServer } from '../../../startup/agent-tool-reach/in-session-tools.js';
 import { readOnlyMcpToolNamesOf } from '../external-mcp/tool-security.js';
 import { UI_COMMAND_REACH, UiCommandSchema } from '@dorkos/shared/schemas';
 import {
@@ -137,7 +137,7 @@ interface RegisteredTool {
 
 /** The two real servers, built from the real composers. */
 const REAL_SERVERS = {
-  'in-session': () => createDorkOsToolServer(createDeps()).instance,
+  'in-session': () => composeDorkOsToolServer(createDeps()).instance,
   external: () => createExternalMcpServer(createDeps()),
 };
 
@@ -165,7 +165,7 @@ const capabilityTiers = new Map<string, string>([
     cap.surfaces.mcp ? [[cap.surfaces.mcp.toolName, cap.tier] as const] : []
   ),
   // The connector tools declare no ordinary surface: Claude's session registers them by id
-  // (`registerClaudeConnectorCapabilityTools`), and Claude Code may show the dot as `_`.
+  // (`inSessionCapabilityTools`), and Claude Code may show the dot as `_`.
   ...DOCS_REGISTRY.capabilities
     .filter((cap) => isConnectorRuntimeCapabilityId(cap.id))
     .flatMap((cap) => [[cap.id, cap.tier] as const, [cap.id.replace('.', '_'), cap.tier] as const]),

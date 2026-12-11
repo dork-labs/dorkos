@@ -100,9 +100,8 @@ export { movedToolOf } from './declarations/gate-action.js';
 // The in-session hold seam. On the barrel because BOTH halves of the tool
 // surface now compose it — the registry projection here, and the hand-registered
 // gate next door (DOR-1930) — so it is no longer private to this directory.
-// `CAPABILITY_APPROVAL_HOLD_CAP_MS` deliberately stays OFF the barrel: its two
-// readers import it by path and adding it here would assert a consumer that does
-// not exist.
+// `CAPABILITY_APPROVAL_HOLD_CAP_MS` lives in `@dorkos/shared/constants`, where both
+// sides read it (C11).
 export {
   approvalNoLongerValid,
   awaitCapabilityApproval,

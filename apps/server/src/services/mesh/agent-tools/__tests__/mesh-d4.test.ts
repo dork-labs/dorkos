@@ -16,7 +16,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { noopLogger } from '@dorkos/shared/logger';
 import type { PermissionConfigInput } from '@dorkos/shared/permissions';
-import { createDorkOsToolServer } from '../../../runtimes/claude-code/mcp-tools/index.js';
+import { composeDorkOsToolServer } from '../../../../startup/agent-tool-reach/in-session-tools.js';
 import { createExternalMcpServer } from '../../../core/mcp-server.js';
 import {
   GUARDED_READ_ONLY_TOOL_NAMES,
@@ -139,7 +139,7 @@ const registered = (server: unknown) =>
 const payloadOf = (result: CallToolResult) =>
   JSON.parse((result.content[0] as { text: string }).text) as Record<string, unknown>;
 
-const inSession = registered(createDorkOsToolServer(deps()).instance);
+const inSession = registered(composeDorkOsToolServer(deps()).instance);
 const external = registered(createExternalMcpServer(deps()));
 const capabilityOf = (name: string) =>
   meshAgentToolsDomain.capabilities.find((c) => c.gateActionId === name)!;
@@ -188,7 +188,7 @@ describe('the agent directory tools beside one another (D4)', () => {
 
   it('are listed with no registry, and answer that the directory is off', async () => {
     for (const server of [
-      registered(createDorkOsToolServer(deps({ mesh: false })).instance),
+      registered(composeDorkOsToolServer(deps({ mesh: false })).instance),
       registered(createExternalMcpServer(deps({ mesh: false }))),
     ]) {
       for (const name of MESH_AGENT_TOOL_NAMES) expect(server[name], name).toBeDefined();
@@ -235,7 +235,7 @@ describe('in a session, a failed identity lookup never reads as the person', () 
   /** The session's tools, anchored to Wren's home, with whatever lookup the test set up. */
   const anchored = () =>
     registered(
-      createDorkOsToolServer(deps(), undefined, 'ses-a', undefined, undefined, new Set(), {
+      composeDorkOsToolServer(deps(), undefined, 'ses-a', undefined, undefined, new Set(), {
         kind: 'home',
         home: HOME,
         via: 'home',

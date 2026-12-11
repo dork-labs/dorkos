@@ -18,7 +18,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { noopLogger } from '@dorkos/shared/logger';
 import type { PermissionConfigInput } from '@dorkos/shared/permissions';
-import { createDorkOsToolServer } from '../../../runtimes/claude-code/mcp-tools/index.js';
+import { composeDorkOsToolServer } from '../../../../startup/agent-tool-reach/in-session-tools.js';
 import { createExternalMcpServer } from '../../../core/mcp-server.js';
 import {
   GUARDED_READ_ONLY_TOOL_NAMES,
@@ -95,7 +95,7 @@ const registered = (server: unknown) =>
 const payloadOf = (result: CallToolResult) =>
   JSON.parse((result.content[0] as { text: string }).text) as Record<string, unknown>;
 
-const inSession = registered(createDorkOsToolServer(deps()).instance);
+const inSession = registered(composeDorkOsToolServer(deps()).instance);
 const external = registered(createExternalMcpServer(deps()));
 const hand = Object.fromEntries(adapterToolDefinitions(deps()).map((t) => [t.name, t]));
 
@@ -143,7 +143,7 @@ describe.each(RELAY_SETTINGS_TOOL_NAMES)('%s (D4)', (name) => {
 describe('the chat-connection tools beside one another (D4)', () => {
   it('are listed nowhere, and refuse by name, while no chat-connection manager runs', async () => {
     const quiet = [
-      registered(createDorkOsToolServer(deps(false)).instance),
+      registered(composeDorkOsToolServer(deps(false)).instance),
       registered(createExternalMcpServer(deps(false))),
     ];
     for (const server of quiet) {
