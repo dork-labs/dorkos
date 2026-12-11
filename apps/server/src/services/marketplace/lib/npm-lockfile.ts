@@ -17,9 +17,14 @@
  *   the order npm reads them in. `pnpm-lock.yaml` and `yarn.lock` pin nothing
  *   here: npm never reads them.
  * - A library is pinned when the lockfile's `packages["node_modules/<name>"]`
- *   entry has an exact version that satisfies the declared range. npm keeps a
- *   locked version that still fits; one that does not fit, or a missing entry,
- *   is resolved afresh at install time, so that library is not pinned.
+ *   entry has an exact version that satisfies the declared range, and fetches
+ *   that very library from the npm registry: no other `name`, and a `resolved`
+ *   that is absent or the registry's own tarball for that version. npm
+ *   downloads whatever `resolved` names, so an entry that says `4.3.9` and
+ *   points at another tarball, a file or a git repo is not "pinned to 4.3.9"
+ *   (review of DOR-2394); the card makes no claim for it.
+ * - A missing entry, or a release version outside the range, is resolved
+ *   afresh at install time, so that library is not pinned.
  *
  * Every lockfile is in the approval's content hash (`content-hash.ts`), so the
  * lockfile the card describes is the one the install uses: a swapped one is
@@ -41,7 +46,7 @@
  */
 import { lstat } from 'node:fs/promises';
 import path from 'node:path';
-import { satisfies, valid, validRange } from 'semver';
+import { prerelease, satisfies, valid, validRange } from 'semver';
 import { PACKAGE_TEXT_MAX_BYTES, readPackageFileWithin } from '@dorkos/shared/bounded-read';
 import { EFFECT_BEARING_PATHS } from '@dorkos/marketplace';
 import type { NpmDependency } from './npm-dependencies.js';
@@ -57,6 +62,9 @@ export const NPM_LOCKFILES = ['npm-shrinkwrap.json', 'package-lock.json'] as con
  * package text; past this the card makes no claim rather than guess.
  */
 export const NPM_LOCKFILE_MAX_BYTES = 5 * 1024 * 1024;
+
+/** Where npm fetches a library a lockfile names by version alone. */
+const REGISTRY = 'https://registry.npmjs.org';
 
 /** What the lockfile says, or why there is nothing to say. */
 type LockfileRead =
@@ -86,20 +94,39 @@ export async function pinFromLockfile(
     const locked =
       lock.kind === 'none'
         ? null
-        : lockedVersion(lock.packages[`node_modules/${dep.name}`], dep.range);
+        : lockedVersion(lock.packages[`node_modules/${dep.name}`], dep.name, dep.range);
     // An exact version (`1.3.0`) leaves npm no choice for the library itself,
     // so "npm picks the version" would be wrong; the card shows the version.
     if (locked === null && valid(dep.range) !== null) return dep;
-    return { ...dep, locked };
+    return locked === undefined ? dep : { ...dep, locked };
   });
 }
 
-/** The exact version a lockfile entry pins for `range`, or `null` when npm will choose. */
-function lockedVersion(entry: unknown, range: string): string | null {
-  if (!entry || typeof entry !== 'object') return null;
-  const { version, link } = entry as { version?: unknown; link?: unknown };
-  if (link === true || typeof version !== 'string' || valid(version) === null) return null;
-  return satisfies(version, range) ? version : null;
+/** The npm registry's own tarball URL for one version of a library. */
+function registryTarball(name: string, version: string): string {
+  const base = name.startsWith('@') ? name.slice(name.indexOf('/') + 1) : name;
+  return `${REGISTRY}/${name}/-/${base}-${version}.tgz`;
+}
+
+/**
+ * The exact version a lockfile entry pins for `range`, `null` when npm will
+ * choose, or `undefined` when the entry steers npm somewhere DorkOS cannot
+ * vouch for: a link, another library's `name`, a `resolved` that is not the
+ * registry's tarball, or a pre-release the range test turns down (npm may
+ * keep one, as it does for `*`).
+ */
+function lockedVersion(entry: unknown, name: string, range: string): string | null | undefined {
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return null;
+  const fields = entry as { version?: unknown; link?: unknown; name?: unknown; resolved?: unknown };
+  if (fields.link === true) return undefined;
+  if (fields.name !== undefined && fields.name !== name) return undefined;
+  const version = typeof fields.version === 'string' ? valid(fields.version) : null;
+  if (version === null) return null;
+  if (fields.resolved !== undefined && fields.resolved !== registryTarball(name, version)) {
+    return undefined;
+  }
+  if (satisfies(version, range)) return version;
+  return prerelease(version) === null ? null : undefined;
 }
 
 /**
@@ -149,7 +176,9 @@ async function readLockfile(packageRoot: string): Promise<LockfileRead> {
     try {
       const parsed = JSON.parse(text) as { packages?: unknown };
       const packages = parsed?.packages;
-      if (!packages || typeof packages !== 'object') return { kind: 'unknown' };
+      if (!packages || typeof packages !== 'object' || Array.isArray(packages)) {
+        return { kind: 'unknown' };
+      }
       return { kind: 'packages', packages: packages as Record<string, unknown> };
     } catch {
       return { kind: 'unknown' };
