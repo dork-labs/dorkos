@@ -46,3 +46,4 @@ export * from './step-up.js';
 export * from './step-up-page.js';
 export * from './publish.js';
 export * from './publish-credential.js';
+export * from './publish-mcp.js';
