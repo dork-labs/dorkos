@@ -26,8 +26,8 @@ function turnEnd(seq: number): SessionEvent {
 }
 
 /**
- * The boot read walks each session backwards to its last `turn_end` (DOR-5687),
- * a page at a time. These pin what the walk must still get right.
+ * The boot read takes only each session's rows after its last `turn_end`
+ * (DOR-5687). These pin what that read must still get right.
  */
 describe('readUnresolvedInteractions', () => {
   it('finds every open ask past several pages, and none from before the last turn_end', () => {

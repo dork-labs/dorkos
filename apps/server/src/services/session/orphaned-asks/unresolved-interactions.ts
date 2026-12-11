@@ -25,12 +25,12 @@
  *
  * ## Cost
  *
- * Only what follows a session's LAST `turn_end` can hold an open ask, so each
- * session is read backwards from its newest row and the read stops at the
- * first `turn_end` it meets. That is a few rows for almost every session, read
- * through the primary key. It used to be one forward scan of every row's
- * payload, which on a big install with a cold page cache held the boot for
- * 40 s (DOR-5687).
+ * Only what follows a session's LAST `turn_end` can hold an open ask, so one
+ * query finds each session's last `turn_end` by reading back from its newest
+ * row through the primary key, and returns only the rows after it: almost
+ * always none. It used to be one forward scan of every row's payload, which on
+ * a big install with a cold page cache held the boot for 40 s, and then one
+ * paged query per session, which still read most of each history (DOR-5687).
  *
  * A prompt whose resolution was trimmed away cannot appear as an orphan: the
  * trim keeps the NEWEST rows, and both the resolution and the `turn_end`
@@ -38,7 +38,7 @@
  *
  * @module services/session/orphaned-asks/unresolved-interactions
  */
-import { and, desc, eq, lt, or, sessionEvents, sql, type Db } from '@dorkos/db';
+import { sql, type Db, type SessionEventRow } from '@dorkos/db';
 import {
   isBlockingInteractionEvent,
   type BlockingInteractionEventType,
@@ -67,17 +67,34 @@ const ASK_KIND_BY_EVENT_TYPE: Readonly<
   elicitation_prompt: 'elicitation',
 };
 
-/** Rows that can open, close or bound an ask; every other row is skipped unparsed. */
-const ASK_ROWS = or(
-  sql`${sessionEvents.payload} LIKE '%"type":"approval_required"%'`,
-  sql`${sessionEvents.payload} LIKE '%"type":"question_prompt"%'`,
-  sql`${sessionEvents.payload} LIKE '%"type":"elicitation_prompt"%'`,
-  sql`${sessionEvents.payload} LIKE '%"type":"interaction_resolved"%'`,
-  sql`${sessionEvents.payload} LIKE '%"type":"turn_end"%'`
-);
-
-/** Rows read per page while walking one session backwards. */
-const TAIL_PAGE = 50;
+/**
+ * Every session's rows after its last `turn_end` (all of them for a session
+ * that never ended a turn), in session then `seq` order.
+ *
+ * The inner lookup walks one session's primary key from its newest row and
+ * stops at the first `turn_end`, which is usually the newest row itself. The
+ * type is read with `json_extract`, not `LIKE`, so a `"type":"turn_end"`
+ * nested inside another event's payload cannot pass for one; `json_valid`
+ * guards it because `json_extract` throws on a malformed row, and a poisoned
+ * row must cost one session's tail, not the whole read.
+ */
+const TAIL_ROWS = sql`
+  WITH last_end AS MATERIALIZED (
+    SELECT s.session_id AS session_id, (
+      SELECT t.seq FROM session_events t
+      WHERE t.session_id = s.session_id
+        AND CASE WHEN json_valid(t.payload) THEN json_extract(t.payload, '$.type') END = 'turn_end'
+      ORDER BY t.seq DESC
+      LIMIT 1
+    ) AS seq
+    FROM (SELECT DISTINCT session_id FROM session_events) s
+  )
+  SELECT e.session_id AS sessionId, e.seq AS seq, e.payload AS payload, e.created_at AS createdAt
+  FROM last_end
+  JOIN session_events e
+    ON e.session_id = last_end.session_id AND e.seq > coalesce(last_end.seq, -1)
+  ORDER BY e.session_id, e.seq
+`;
 
 /**
  * Every ask raised after its session's last `turn_end` and not resolved after
@@ -86,51 +103,35 @@ const TAIL_PAGE = 50;
  * @param db - The DorkOS database.
  */
 export function readUnresolvedInteractions(db: Db): UnresolvedInteractionRow[] {
-  const sessions = db
-    .selectDistinct({ sessionId: sessionEvents.sessionId })
-    .from(sessionEvents)
-    .all();
-  return sessions.flatMap(({ sessionId }) => openAsksInTail(db, sessionId));
-}
-
-/**
- * Walk one session from its newest row back to its last `turn_end`. Seen
- * backwards, a resolution comes before the ask it settles, so it is noted
- * first and the ask is skipped when it turns up.
- *
- * @param db - The DorkOS database.
- * @param sessionId - The session to read.
- */
-function openAsksInTail(db: Db, sessionId: string): UnresolvedInteractionRow[] {
-  const resolved = new Set<string>();
-  const open = new Map<string, UnresolvedInteractionRow>();
-  let before = Number.MAX_SAFE_INTEGER;
-  for (;;) {
-    const page = db
-      .select()
-      .from(sessionEvents)
-      .where(and(eq(sessionEvents.sessionId, sessionId), lt(sessionEvents.seq, before), ASK_ROWS))
-      .orderBy(desc(sessionEvents.seq))
-      .limit(TAIL_PAGE)
-      .all();
-    for (const row of page) {
-      before = row.seq;
-      const event = parsePayload(row);
-      if (event === null) continue;
-      if (event.type === 'turn_end') return [...open.values()].reverse();
-      if (event.type === 'interaction_resolved') {
-        resolved.add(event.id);
-        continue;
-      }
-      if (!isBlockingInteractionEvent(event)) continue;
-      if (resolved.has(event.id) || open.has(event.id)) continue;
-      open.set(event.id, {
-        sessionId,
-        id: event.id,
-        kind: ASK_KIND_BY_EVENT_TYPE[event.type],
-        startedAt: event.startedAt,
-      });
+  const orphans: UnresolvedInteractionRow[] = [];
+  // Rows arrive grouped by session, and an interaction id is a tool-call id,
+  // unique only within its own session, so the open set restarts per session.
+  let session: string | undefined;
+  let open = new Map<string, UnresolvedInteractionRow>();
+  for (const row of db.all<SessionEventRow>(TAIL_ROWS)) {
+    if (row.sessionId !== session) {
+      orphans.push(...open.values());
+      open = new Map();
+      session = row.sessionId;
     }
-    if (page.length < TAIL_PAGE) return [...open.values()].reverse();
+    const event = parsePayload(row);
+    if (event === null) continue;
+    if (event.type === 'turn_end') {
+      open.clear();
+      continue;
+    }
+    if (event.type === 'interaction_resolved') {
+      open.delete(event.id);
+      continue;
+    }
+    if (!isBlockingInteractionEvent(event)) continue;
+    open.set(event.id, {
+      sessionId: row.sessionId,
+      id: event.id,
+      kind: ASK_KIND_BY_EVENT_TYPE[event.type],
+      startedAt: event.startedAt,
+    });
   }
+  orphans.push(...open.values());
+  return orphans;
 }

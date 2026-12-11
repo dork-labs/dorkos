@@ -2,6 +2,7 @@
 covers:
   - 'perf(server): two startup checks stop reading every stored event and all saved turn text (DOR-5687)'
   - 'perf(server): the turn-context sweep pages through bodies instead of adding an index (DOR-5687)'
+  - 'perf(server): the open-ask read at boot is one query, checked against the old scan (DOR-5687)'
 ---
 
 ### Changed
