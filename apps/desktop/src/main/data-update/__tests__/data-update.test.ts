@@ -24,6 +24,7 @@ async function load() {
     ...(await import('../progress')),
     ...(await import('../index')),
     ...(await import('../window')),
+    ...(await import('../watch')),
   };
 }
 
@@ -233,10 +234,20 @@ describe('a failed update', () => {
     expect(vi.mocked(e.clipboard.writeText).mock.calls[0]![0]).toContain('at run (made-up.js:2:2)');
   });
 
-  it('copies the error, the step and the app version', async () => {
+  it('copies the error, the step, the migration it stopped in and the app version', async () => {
     const { startServer, calls } = controlledStart();
     void m.startServerShowingUpdate({ startServer });
-    calls[0]!.reject(new m.DataUpdateFailedError(failure));
+    // The child's messages, as `server-readiness.ts` sends them.
+    const watch = m.watchDataUpdate({
+      isCurrent: () => true,
+      fail: (err) => calls[0]!.reject(err),
+    });
+    watch.handle({ type: 'migrating', total: 4, firstBoot: false });
+    watch.handle({ type: 'migration-step', step: 2, total: 4 });
+    await vi.advanceTimersByTimeAsync(800);
+    expect(await viewShown()).not.toHaveProperty('migration');
+    const migration = { index: 12, total: 40, tag: '0042_agent_ids' };
+    watch.handle({ type: 'migration-failed', ...failure, migration });
     await vi.advanceTimersByTimeAsync(0);
 
     await invokeAsPage(DATA_UPDATE_COPY_DETAILS_CHANNEL);
@@ -244,8 +255,20 @@ describe('a failed update', () => {
     expect(e.clipboard.writeText).toHaveBeenCalledWith(
       "Couldn't update your data.\n" +
         'Step 2 of 4 (Updating your data): SQLITE_FULL: database or disk is full\n' +
+        'Migration 12 of 40 (0042_agent_ids)\n' +
         `DorkOS ${e.app.getVersion()}`
     );
+  });
+
+  it('copies no migration line when the stop came outside one', async () => {
+    const { startServer, calls } = controlledStart();
+    void m.startServerShowingUpdate({ startServer });
+    calls[0]!.reject(new m.DataUpdateFailedError({ ...failure, step: 1 }));
+    await vi.advanceTimersByTimeAsync(0);
+
+    await invokeAsPage(DATA_UPDATE_COPY_DETAILS_CHANNEL);
+
+    expect(vi.mocked(e.clipboard.writeText).mock.calls[0]![0]).not.toContain('Migration');
   });
 });
 

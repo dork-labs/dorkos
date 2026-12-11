@@ -23,6 +23,7 @@
  */
 import log from 'electron-log';
 import { MIGRATION_LIVENESS_MS } from '../../shared/boot-timeouts';
+import type { DataUpdateMigration } from '../../shared/data-update-page';
 import { DataUpdateFailedError, reportDataUpdate, type DataUpdateCause } from './progress';
 
 /** Why a quiet update was stopped. */
@@ -83,6 +84,17 @@ function numberField(msg: unknown, key: string): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
+/** A failure's `migration`, when it has a usable one; anything else is dropped. */
+function migrationField(msg: unknown): DataUpdateMigration | undefined {
+  const value = (msg as { migration?: unknown }).migration;
+  if (typeof value !== 'object' || value === null) return undefined;
+  const index = numberField(value, 'index');
+  const total = numberField(value, 'total');
+  const tag = (value as { tag?: unknown }).tag;
+  if (index === null || total === null || typeof tag !== 'string' || !tag) return undefined;
+  return { index, total, tag };
+}
+
 /** The message's `type`, if it is a `{ type }` message. */
 function typeOf(msg: unknown): unknown {
   return typeof msg === 'object' && msg !== null ? (msg as { type?: unknown }).type : undefined;
@@ -107,9 +119,22 @@ export function watchDataUpdate(deps: DataUpdateWatchDeps): DataUpdateWatch {
     if (liveness) clearTimeout(liveness);
     liveness = null;
   };
-  const failWith = (error: string, cause: DataUpdateCause): void => {
+  const failWith = (
+    error: string,
+    cause: DataUpdateCause,
+    migration?: DataUpdateMigration
+  ): void => {
     stop();
-    deps.fail(new DataUpdateFailedError({ cause, step, total, error, changed }));
+    deps.fail(
+      new DataUpdateFailedError({
+        cause,
+        step,
+        total,
+        error,
+        changed,
+        ...(migration && { migration }),
+      })
+    );
   };
   const stillAlive = (): void => {
     if (!inWorker) return;
@@ -157,7 +182,8 @@ export function watchDataUpdate(deps: DataUpdateWatchDeps): DataUpdateWatch {
       total = numberField(msg, 'total') ?? total;
       changed ||= (msg as { changed?: unknown }).changed === true;
       const error = (msg as { error?: unknown }).error;
-      failWith(typeof error === 'string' && error ? error : 'The data update failed.', 'error');
+      const message = typeof error === 'string' && error ? error : 'The data update failed.';
+      failWith(message, 'error', migrationField(msg));
     }
     return true;
   };

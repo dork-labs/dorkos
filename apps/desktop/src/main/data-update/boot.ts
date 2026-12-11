@@ -16,6 +16,7 @@
 import log from 'electron-log';
 
 import { isQuitting } from '../quit-guard';
+import type { DataUpdateMigration } from '../../shared/data-update-page';
 import {
   DataUpdateFailedError,
   isDataStillUpdating,
@@ -59,6 +60,7 @@ export async function startServerShowingUpdate(deps: DataUpdateBootDeps): Promis
           error: string;
           firstBoot: boolean;
           changed: boolean;
+          migration?: DataUpdateMigration;
         }
   ): void => {
     openedAt ??= Date.now();
@@ -98,10 +100,17 @@ export async function startServerShowingUpdate(deps: DataUpdateBootDeps): Promis
           throw err;
         }
         log.info('[data-update] Showing the failed update; waiting for the person.');
-        const { cause, error, changed } = err.failure;
+        const { cause, error, changed, migration } = err.failure;
         ({ step, total } = err.failure);
         // A new install's first start was setting up its data: the screen says so.
-        show({ state: 'failed', cause, error, firstBoot, changed });
+        show({
+          state: 'failed',
+          cause,
+          error,
+          firstBoot,
+          changed,
+          ...(migration && { migration }),
+        });
         // "Quit" quits from the window; this waits only for "Try again".
         await nextTryAgain();
         step = total = null;

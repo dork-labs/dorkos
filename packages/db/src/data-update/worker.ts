@@ -31,6 +31,7 @@ if (port) {
       total: failure.total,
       message: failure.message,
       forOperator: failure.forOperator,
+      migration: failure.migration,
     });
   }
 }

@@ -75,4 +75,19 @@ export type DataUpdateView =
       changed: boolean;
       /** The server's own words. The page shows the first line; Copy details all of it. */
       error: string;
+      /**
+       * The migration it stopped in, when the stop came inside one. For
+       * support: Copy details carries it, the page never shows it.
+       */
+      migration?: DataUpdateMigration;
     };
+
+/** One migration's place among the pending ones: "Migration 12 of 40 (0042_agent_ids)". */
+export interface DataUpdateMigration {
+  /** 1-based among the pending migrations. */
+  index: number;
+  /** How many were pending. */
+  total: number;
+  /** Its journal tag. */
+  tag: string;
+}

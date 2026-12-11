@@ -47,6 +47,8 @@ describe('installBootHook', () => {
     // The update's end comes with the server listening; `ready` says that.
     hook({ phase: 'end' });
     hook({ phase: 'failed', step: 4, total: 4, error: 'EADDRINUSE', changed: true });
+    const migration = { index: 12, total: 40, tag: '0042_agent_ids' };
+    hook({ phase: 'failed', step: 2, total: 4, error: 'no such table', changed: false, migration });
 
     expect(sent).toEqual([
       { type: 'booting' },
@@ -57,6 +59,15 @@ describe('installBootHook', () => {
       { type: 'migration-heartbeat', elapsedMs: 5_000 },
       { type: 'migrated' },
       { type: 'migration-failed', step: 4, total: 4, error: 'EADDRINUSE', changed: true },
+      // The migration it stopped in travels only when there was one.
+      {
+        type: 'migration-failed',
+        step: 2,
+        total: 4,
+        error: 'no such table',
+        changed: false,
+        migration,
+      },
     ]);
   });
 

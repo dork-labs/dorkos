@@ -135,8 +135,8 @@ describe('updateDataOnBoot', () => {
     db.$client.close();
   });
 
-  it('tells the hook which step failed, and throws with nothing changed', async () => {
-    const { home, db, dbPath, backupsDir } = olderInstall();
+  it('tells the hook which step and migration failed, and throws with nothing changed', async () => {
+    const { home, db, dbPath, backupsDir, newest } = olderInstall();
     const { scope, events } = recordingScope();
     const error = vi.spyOn(logger, 'error');
 
@@ -156,9 +156,11 @@ describe('updateDataOnBoot', () => {
       total: 4,
       error: expect.stringMatching(/no_such_table/),
       changed: false,
+      // The second of the two pending migrations, for Copy details and the CLI.
+      migration: { index: 2, total: 2, tag: newest[1] },
     });
     expect(String(error.mock.calls.at(-1)?.[0])).toMatch(
-      /^\[DB\] data update failed at step 2\/4: /
+      new RegExp(`^\\[DB\\] data update failed at step 2/4: .*\\(migration 2/2 ${newest[1]}\\)$`)
     );
     // Nothing reached step 3, so a boot failure after this says nothing more.
     dataUpdateSteps.failed(new Error('boot stopped'));

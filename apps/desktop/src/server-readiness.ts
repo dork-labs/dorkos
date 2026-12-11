@@ -37,7 +37,21 @@ type BootEvent =
   | { phase: 'heartbeat'; elapsedMs: number }
   | { phase: 'updated' }
   | { phase: 'end' }
-  | { phase: 'failed'; step: number; total: number; error: string; changed?: boolean };
+  | {
+      phase: 'failed';
+      step: number;
+      total: number;
+      error: string;
+      changed?: boolean;
+      migration?: MigrationPosition;
+    };
+
+/** The migration a failed update stopped in, for Copy details; only when it stopped inside one. */
+interface MigrationPosition {
+  index: number;
+  total: number;
+  tag: string;
+}
 
 /**
  * Leave the hook the server calls while it boots: it passes each event on to
@@ -97,6 +111,7 @@ export function installBootHook(
           total: event.total,
           error: event.error,
           changed: event.changed === true,
+          ...(event.migration && { migration: event.migration }),
         });
         return;
     }

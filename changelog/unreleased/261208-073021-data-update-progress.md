@@ -7,6 +7,7 @@ covers:
   - 'fix(desktop): a long data update at startup no longer gets the server killed'
   - 'refactor(db): the pre-update backup is made exactly as on main; reuse moves to its own PR (DOR-5688)'
   - "feat(desktop): the update window shows the designer's four named steps (DOR-5688)"
+  - 'feat(desktop): a failed update names its migration in Copy details and the CLI (DOR-5688)'
 ---
 
 ### Added

@@ -36,6 +36,7 @@ import {
   snapshotBeforeMigrations,
   type DataUpdateEvent,
   type Db,
+  type MigrationPosition,
 } from '@dorkos/db';
 import { env } from '../../env.js';
 import { logger } from '../../lib/logger.js';
@@ -89,9 +90,18 @@ export type MigrationPhaseEvent =
   /**
    * A step failed. `changed`: whether the data had already been updated (a
    * failure in step 3 or 4); before that, everything was rolled back. `error`
-   * is the raw message.
+   * is the raw message. `migration`: the one that was running, only when the
+   * stop came inside one (step 2), for support (Copy details, the CLI's lines);
+   * never shown while the update runs.
    */
-  | { phase: 'failed'; step: number; total: number; error: string; changed: boolean };
+  | {
+      phase: 'failed';
+      step: number;
+      total: number;
+      error: string;
+      changed: boolean;
+      migration?: MigrationPosition;
+    };
 
 /** How often the hook hears that the update is still running. */
 export const HEARTBEAT_MS = 5_000;
@@ -294,8 +304,20 @@ export async function updateDataOnBoot(input: UpdateDataInput): Promise<void> {
     step ||= 1;
     // A migration's failure keeps its own number for the log lines above (`migration 3/5`).
     const failure = DataUpdateFailedError.from(step, total, error);
-    logger.error(`[DB] data update failed at step ${step}/${total}: ${failure.message}`);
-    tell(hook, { phase: 'failed', step, total, error: failure.message, changed: false });
+    const { migration } = failure;
+    // QA's line keeps its prefix; the migration, when there was one, comes last.
+    const at = migration
+      ? ` (migration ${migration.index}/${migration.total} ${migration.tag})`
+      : '';
+    logger.error(`[DB] data update failed at step ${step}/${total}: ${failure.message}${at}`);
+    tell(hook, {
+      phase: 'failed',
+      step,
+      total,
+      error: failure.message,
+      changed: false,
+      ...(migration && { migration }),
+    });
     throw failure;
   } finally {
     clearInterval(heartbeat);

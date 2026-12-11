@@ -69,12 +69,24 @@ describe('installDataUpdateProgress', () => {
 
     hook({ phase: 'start', pending: 4, total: 4, firstBoot: false });
     hook({ phase: 'failed', step: 2, total: 4, error: 'no such table: made_up', changed: false });
+    hook({ phase: 'start', pending: 40, total: 4, firstBoot: false });
+    hook({
+      phase: 'failed',
+      step: 2,
+      total: 4,
+      error: 'no such table: made_up',
+      changed: false,
+      migration: { index: 12, total: 40, tag: '0042_agent_ids' },
+    });
     hook({ phase: 'start', pending: 4, total: 4, firstBoot: false });
     hook({ phase: 'failed', step: 4, total: 4, error: 'port in use', changed: true });
 
     expect(lines).toEqual([
       "Couldn't update your data. Nothing was changed.",
       'Step 2 of 4: no such table: made_up',
+      "Couldn't update your data. Nothing was changed.",
+      'Step 2 of 4: no such table: made_up',
+      'Migration 12 of 40 (0042_agent_ids)',
       "Couldn't update your data.",
       'Step 4 of 4: port in use',
     ]);

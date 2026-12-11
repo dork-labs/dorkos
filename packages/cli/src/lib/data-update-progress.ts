@@ -40,7 +40,15 @@ type MigrationPhaseEvent =
   /** The data is updated: a quit now no longer starts it over. */
   | { phase: 'updated' }
   | { phase: 'end' }
-  | { phase: 'failed'; step: number; total: number; error: string; changed?: boolean };
+  /** `migration`: the one it stopped in, only when it stopped inside one; printed for support. */
+  | {
+      phase: 'failed';
+      step: number;
+      total: number;
+      error: string;
+      changed?: boolean;
+      migration?: { index: number; total: number; tag: string };
+    };
 
 /** The process surface the printer uses; a test passes its own. */
 export interface ProgressProcess {
@@ -119,6 +127,10 @@ export function installDataUpdateProgress(
         // In steps 3 and 4 the data is already updated, so the line does not say otherwise.
         proc.write(`Couldn't update your data.${event.changed ? '' : ' Nothing was changed.'}`);
         proc.write(`Step ${event.step} of ${event.total}: ${event.error}`);
+        if (event.migration) {
+          const { index, total, tag } = event.migration;
+          proc.write(`Migration ${index} of ${total} (${tag})`);
+        }
         break;
     }
   };

@@ -9,6 +9,8 @@
  * @module main/data-update/progress
  */
 
+import type { DataUpdateMigration } from '../../shared/data-update-page';
+
 /**
  * Why an update stopped, which picks the failed screen's notice: the server
  * reported an error or died (`error`), it went quiet for too long (`stalled`),
@@ -31,6 +33,8 @@ export interface DataUpdateFailure {
    * server's boot after its migrations committed. Before that, nothing changed.
    */
   changed: boolean;
+  /** The migration it stopped in, when the server said; for Copy details only. */
+  migration?: DataUpdateMigration;
 }
 
 /** One change in the data update's progress. */

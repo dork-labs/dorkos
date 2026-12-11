@@ -250,6 +250,7 @@ export {
   type DataUpdateEvent,
   type DataUpdateRequest,
   type DataUpdateResult,
+  type MigrationPosition,
 } from './data-update/perform.js';
 export { NotEnoughDiskSpaceError } from './data-update/disk-space.js';
 export { migrationsFolder } from './migrations-folder.js';

@@ -79,14 +79,19 @@ describe('runDataUpdate', () => {
     ]);
   });
 
-  it('names the failing step and rolls every migration back', async () => {
+  it('names the failing step and migration, and rolls every migration back', async () => {
     const dir = tempDir(dirs);
     const { dbPath } = olderDatabase(dir);
     const failing = migrationsCopy(dir, { quick: true, failLast: true });
 
     await expect(
       runDataUpdate({ dbPath, migrationsFolder: failing, afterBackup: true }, () => {})
-    ).rejects.toMatchObject({ step: 3, total: 3, message: expect.stringMatching(/no_such_table/) });
+    ).rejects.toMatchObject({
+      step: 3,
+      total: 3,
+      message: expect.stringMatching(/no_such_table/),
+      migration: { index: 2, total: 2, tag: '0002_people_note' },
+    });
 
     const db = createDb(dbPath);
     expect(db.$client.prepare('SELECT count(*) AS n FROM __drizzle_migrations').get()).toEqual({
@@ -121,6 +126,7 @@ describe('performDataUpdate', () => {
       total: 3,
       forOperator: true,
       message: 'Not enough free disk space to update your data. Free up 2 GB, then try again.',
+      migration: undefined,
     });
     expect(events).toEqual([]);
     const db = createDb(dbPath);

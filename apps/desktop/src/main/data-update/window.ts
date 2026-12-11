@@ -58,7 +58,9 @@ function fromOwnPage(event: IpcMainInvokeEvent): boolean {
 }
 
 /**
- * What "Copy details" puts on the clipboard: the error, the step, the version.
+ * What "Copy details" puts on the clipboard: the error, the step, the
+ * migration it stopped in when there was one (support's only place to see it),
+ * the version.
  *
  * @param view - The failed screen's view.
  */
@@ -69,7 +71,9 @@ export function dataUpdateDetails(view: DataUpdateView): string {
     view.step !== null && view.total !== null ? `Step ${view.step} of ${view.total}${name}: ` : '';
   const error = view.state === 'failed' ? view.error : '';
   const what = view.state === 'failed' && view.firstBoot ? 'set up' : 'update';
-  return `Couldn't ${what} your data.\n${where}${error}\nDorkOS ${app.getVersion()}`;
+  const one = view.state === 'failed' ? view.migration : undefined;
+  const migration = one ? `Migration ${one.index} of ${one.total} (${one.tag})\n` : '';
+  return `Couldn't ${what} your data.\n${where}${error}\n${migration}DorkOS ${app.getVersion()}`;
 }
 
 function registerIpc(): void {

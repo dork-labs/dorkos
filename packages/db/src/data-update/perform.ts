@@ -25,9 +25,29 @@ import { assertRoomForUpdate, NotEnoughDiskSpaceError, type ReadFreeSpace } from
 /** The name the backup step goes by in events and logs. */
 export const BACKUP_STEP = 'backup';
 
+/**
+ * One migration's place among the pending ones, for support: "Migration 12 of
+ * 40 (0042_agent_ids)". Counted without the backup step, unlike `step`.
+ */
+export interface MigrationPosition {
+  /** The migration, 1-based among the pending ones. */
+  index: number;
+  /** How many migrations were pending. */
+  total: number;
+  /** Its journal tag, such as `0042_agent_ids`. */
+  tag: string;
+}
+
 /** What the update reports while it runs. Steps are 1-based; the backup, when taken, is step 1. */
 export type DataUpdateEvent =
-  | { type: 'step-start'; step: number; total: number; name: string }
+  | {
+      type: 'step-start';
+      step: number;
+      total: number;
+      name: string;
+      /** The same migration, counted among the pending ones only. */
+      migration: MigrationPosition;
+    }
   | { type: 'step-done'; step: number; total: number; name: string; ms: number };
 
 /** What to update. Plain data, so it can cross into a worker. */
@@ -70,6 +90,8 @@ export class DataUpdateFailedError extends Error {
    * the backup folder) rather than a fault to report.
    */
   readonly forOperator: boolean;
+  /** The migration that was running, when the stop came inside one; for support only. */
+  readonly migration?: MigrationPosition;
 
   /**
    * Keep the cause's own message, which is what the person sees.
@@ -78,13 +100,21 @@ export class DataUpdateFailedError extends Error {
    * @param total - Steps in the update
    * @param message - The cause's message
    * @param forOperator - Whether the message tells the person what to do
+   * @param migration - The migration that was running, when known
    */
-  constructor(step: number, total: number, message: string, forOperator: boolean) {
+  constructor(
+    step: number,
+    total: number,
+    message: string,
+    forOperator: boolean,
+    migration?: MigrationPosition
+  ) {
     super(message);
     this.name = 'DataUpdateFailedError';
     this.step = step;
     this.total = total;
     this.forOperator = forOperator;
+    if (migration) this.migration = migration;
   }
 
   /**
@@ -93,13 +123,19 @@ export class DataUpdateFailedError extends Error {
    * @param step - The step that failed
    * @param total - Steps in the update
    * @param cause - What was thrown
+   * @param migration - The migration that was running, when known
    */
-  static from(step: number, total: number, cause: unknown): DataUpdateFailedError {
+  static from(
+    step: number,
+    total: number,
+    cause: unknown,
+    migration?: MigrationPosition
+  ): DataUpdateFailedError {
     if (cause instanceof DataUpdateFailedError) return cause;
     const message = cause instanceof Error ? cause.message : String(cause);
     const forOperator =
       cause instanceof SnapshotFailedError || cause instanceof NotEnoughDiskSpaceError;
-    return new DataUpdateFailedError(step, total, message, forOperator);
+    return new DataUpdateFailedError(step, total, message, forOperator, migration);
   }
 }
 
@@ -130,6 +166,8 @@ export function performDataUpdate(
   let step = offset + 1;
   let total = offset + 1;
   let started = Date.now();
+  // The migration under way, between its start and its end; none outside one.
+  let running: MigrationPosition | undefined;
   try {
     const db = createDb(request.dbPath);
     sqlite = db.$client;
@@ -140,20 +178,23 @@ export function performDataUpdate(
     }
     applyPendingMigrations(sqlite, {
       migrationsFolder: request.migrationsFolder,
-      onStep: (at, _count, tag) => {
+      onStep: (at, count, tag) => {
         step = at + offset;
         started = Date.now();
-        emit({ type: 'step-start', step, total, name: tag });
+        running = { index: at, total: count, tag };
+        emit({ type: 'step-start', step, total, name: tag, migration: running });
       },
       onStepWorking: (at) => {
         if (request.stopAfterStep === at + offset) stopNow();
       },
-      onStepDone: (at, _count, tag) =>
-        emit({ type: 'step-done', step: at + offset, total, name: tag, ms: Date.now() - started }),
+      onStepDone: (at, _count, tag) => {
+        running = undefined;
+        emit({ type: 'step-done', step: at + offset, total, name: tag, ms: Date.now() - started });
+      },
     });
     return { total };
   } catch (error) {
-    throw DataUpdateFailedError.from(step, total, error);
+    throw DataUpdateFailedError.from(step, total, error, running);
   } finally {
     sqlite?.close();
   }

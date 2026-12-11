@@ -27,6 +27,7 @@ import {
   type DataUpdateEvent,
   type DataUpdateRequest,
   type DataUpdateResult,
+  type MigrationPosition,
 } from './perform.js';
 import { DATA_UPDATE_WORKER_FILE } from './worker-file.js';
 
@@ -85,7 +86,14 @@ type WorkerMessage =
   | { type: 'ready' }
   | { type: 'event'; event: DataUpdateEvent }
   | { type: 'done'; result: DataUpdateResult }
-  | { type: 'failed'; step: number; total: number; message: string; forOperator: boolean };
+  | {
+      type: 'failed';
+      step: number;
+      total: number;
+      message: string;
+      forOperator: boolean;
+      migration?: MigrationPosition;
+    };
 
 /**
  * Run a data update in a worker thread, relaying each step as it happens.
@@ -114,6 +122,8 @@ export function runDataUpdate(
     let ready = false;
     let step = 0;
     let total = 0;
+    // The migration under way, so a worker that dies inside one still names it.
+    let running: MigrationPosition | undefined;
     const settle = (finish: () => void) => {
       if (settled) return;
       settled = true;
@@ -141,7 +151,9 @@ export function runDataUpdate(
           options.onWorkerReady?.();
           break;
         case 'event':
-          if (message.event.type === 'step-start') ({ step, total } = message.event);
+          if (message.event.type === 'step-start') {
+            ({ step, total, migration: running } = message.event);
+          } else running = undefined;
           onEvent(message.event);
           break;
         case 'done':
@@ -152,7 +164,8 @@ export function runDataUpdate(
             message.step || step || 1,
             message.total || total || 1,
             message.message,
-            message.forOperator
+            message.forOperator,
+            message.migration ?? running
           );
           settle(() => reject(failure));
           break;
@@ -161,12 +174,16 @@ export function runDataUpdate(
     });
     worker.on('error', (error) => {
       if (!ready) fallBack(`the data update worker could not start (${error.message})`);
-      else settle(() => reject(DataUpdateFailedError.from(step || 1, total || 1, error)));
+      else {
+        settle(() => reject(DataUpdateFailedError.from(step || 1, total || 1, error, running)));
+      }
     });
     worker.on('exit', (code) => {
       if (!ready) fallBack(`the data update worker stopped before it started (exit code ${code})`);
       const stopped = `The data update stopped unexpectedly (exit code ${code}).`;
-      settle(() => reject(new DataUpdateFailedError(step || 1, total || 1, stopped, false)));
+      settle(() =>
+        reject(new DataUpdateFailedError(step || 1, total || 1, stopped, false, running))
+      );
     });
   });
 }
