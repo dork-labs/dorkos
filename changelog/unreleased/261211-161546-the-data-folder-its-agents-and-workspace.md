@@ -1,6 +1,7 @@
 ---
 covers:
   - "fix(agents): the data folder, its agents and workspaces folders, and the home folder can't become an agent's folder (DOR-4102)"
+  - 'fix(agents): the shared-folder refusal is its own error, so a test fake without BoundaryError still loads (DOR-4102)'
 ---
 
 ### Fixed

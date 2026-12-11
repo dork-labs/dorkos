@@ -15,7 +15,7 @@ import { agentRosterPage, assertAgentRosterCursor } from '../../../lib/paging/ag
 import { callerReaderKey, type PageCaller } from '../../../lib/paging/caller-reader-key.js';
 import type { KeysetPage } from '../../../lib/paging/keyset-page.js';
 import { validateBoundary, BoundaryError } from '../../../lib/boundary.js';
-import { validateAgentFolder } from '../../../lib/fs/agent-folder.js';
+import { UnfitAgentFolderError, validateAgentFolder } from '../../../lib/fs/agent-folder.js';
 import { logger } from '../../../lib/logger.js';
 import type { AgentToolDeps } from '../../core/agent-tool-kit/agent-tool-kit.js';
 import { jsonContent, structuredJsonContent } from '../../core/agent-tool-kit/agent-tool-kit.js';
@@ -97,7 +97,7 @@ async function resolveBoundedPath(
   try {
     return { resolved: await validate(path) };
   } catch (e) {
-    if (e instanceof BoundaryError) {
+    if (e instanceof BoundaryError || e instanceof UnfitAgentFolderError) {
       return { error: jsonContent({ error: e.message, code: e.code }, true) };
     }
     const message = e instanceof Error ? e.message : 'Path validation failed';

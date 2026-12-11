@@ -15,7 +15,6 @@ import path from 'path';
 import { configManager } from '../../services/core/config-manager.js';
 import { resolveAgentsDirectory } from '../agents-home.js';
 import {
-  BoundaryError,
   expandTilde,
   resolveAgentsRoot,
   resolveCanonicalPath,
@@ -26,10 +25,17 @@ import {
 export const UNFIT_AGENT_FOLDER_MESSAGE =
   'Every agent shares that folder. Pick a folder of the agent’s own.';
 
-/** A folder refused as an agent's home: shared by every agent's instructions. */
-export class UnfitAgentFolderError extends BoundaryError {
+/**
+ * A folder refused as an agent's home: shared by every agent's instructions.
+ * Its own class, not a `BoundaryError`: the folder may well be in bounds, and
+ * each caller answers it apart from an out-of-bounds refusal.
+ */
+export class UnfitAgentFolderError extends Error {
+  /** The refusal's code, as callers answer it. */
+  readonly code = 'UNFIT_AGENT_FOLDER';
+
   constructor() {
-    super(UNFIT_AGENT_FOLDER_MESSAGE, 'UNFIT_AGENT_FOLDER');
+    super(UNFIT_AGENT_FOLDER_MESSAGE);
     this.name = 'UnfitAgentFolderError';
   }
 }
