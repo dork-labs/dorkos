@@ -2,10 +2,10 @@
 id: 261207-170538
 title: Split the Dependabot npm job into three shards on the root so each finishes and opens its group PR
 kind: experiment
-status: proposed
+status: reverted
 actor: agent
 gates: []
-prs: []
+prs: [5353]
 hypothesis:
   metric: tracked.dependabot-npm-shards-finished
   baseline: 0
@@ -70,3 +70,16 @@ without being cancelled and open or refresh their group PR. Target 3.
 - Security update PRs stop opening for a direct dependency outside shard 1. Which of the
   three entries GitHub uses for a security job on the root is not documented, and its
   `allow` names only a third of the dependencies.
+
+## Reverted (Dec 7)
+
+GitHub rejected the file within the hour: "updates/1 and /2 directory must not include
+'..'" (reported by DorkOS QA). Its validator refuses `..` outright, and the options
+reference says entries for one ecosystem and target branch must not overlap in
+directories, so no spelling of the root three ways is supported. The only documented way
+to repeat an ecosystem and directory is a different `target-branch`, which does not
+help here. `.github/dependabot.yml` and the lockstep test go back to the single `/` entry,
+byte for byte the version that ran until #5353, so the Monday npm job times out again
+(baseline above). The fix moves to alternative B: a scheduled `pnpm update -r` workflow
+that opens one PR, which needs Security's token design first. Until then QA's weekly
+routine bump (#5348) carries the backlog by hand.

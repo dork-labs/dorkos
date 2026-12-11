@@ -2,49 +2,10 @@
 # 40-minute merge pipeline and a deliberate upgrade process for the risky part.
 #
 # WHAT THIS COVERS: weekly patch+minor bumps for the whole pnpm workspace,
-# split into THREE update entries ("shards", see below) that each open ONE
-# grouped pull request, and a monthly grouped bump of GitHub Actions versions.
-# Each PR rides the normal pipeline (cheap PR checks -> merge queue runs the
-# full suites). It needs Security's sign-off for pr-gates (Dependabot PRs get
-# no automatic review), then a maintainer turns on auto-merge.
-#
-# WHY THE npm PART IS THREE ENTRIES (ledger 261207-170538). One entry for the
-# whole workspace is one Dependabot job, and that job checks every direct
-# dependency in turn, each check a pnpm resolution of 20-80 s. With about 260
-# direct dependencies it was cancelled at about 55 minutes every Monday from
-# Nov 2 2026 (run 47764135710 got through 182 checks), so it never reached the
-# point of opening its group PR. Each entry is its own job with its own clock,
-# so three entries of about 85 dependencies each finish in time.
-#
-# The shards are cut by `allow:` NAME PATTERNS, not by directory, because a
-# pnpm workspace can only be updated from its root. An entry pointed at a
-# workspace member (`directory: /apps/server`) finds the root lockfile, but
-# dependabot-core leaves that lockfile out of the PR whenever a package.json
-# changes too, and when only the lockfile changes it stops with: "Updating
-# workspaces from inside a workspace subdirectory is not supported. Both
-# `pnpm-lock.yaml` and `pnpm-workspace.yaml` exist in a parent directory.
-# Dependabot should only update from the root workspace." (npm_and_yarn
-# file_updater.rb). So all three entries run on the root.
-#
-# THE DIRECTORY STRINGS ARE AN UNDOCUMENTED TRICK. GitHub refuses two entries
-# with the same ecosystem, directory and target branch, so the three entries
-# spell the root three ways: `/`, `/apps/..` and `/packages/..`. Inside the job
-# dependabot-core cleans the path (`Pathname.new(source.directory).cleanpath`),
-# so all three run on the root. GitHub does not document that its uniqueness
-# check compares the strings as written; if it starts cleaning them too, it
-# rejects this file and the npm updates stop (ledger 261207-170538 says what
-# to do then).
-#
-# HOW THE SHARDS ARE CUT. By the first character of the name after an optional
-# `@scope/` prefix's `@`: `esbuild` and `@esbuild/*` both start with `e`, and
-# `@ngrok/ngrok` and its siblings with `n`, so a family that shares a prefix
-# always lands in one shard. The letters are grouped for balance, not in
-# order (`@types/*` alone is 25 dependencies), and the last shard also takes
-# the digits. A new dependency whose name starts with anything else is in no
-# shard, and `scripts/__tests__/dependabot-lockstep-families.test.ts` fails
-# until a pattern covers it. Every `allow` item also says
-# `dependency-type: direct`, which is the default only when no `allow` is
-# given: without it a shard would check every package in the lockfile.
+# grouped into ONE pull request, and a monthly grouped bump of GitHub Actions
+# versions. Each PR rides the normal pipeline (cheap PR checks -> merge queue
+# runs the full suites). It needs Security's sign-off for pr-gates (Dependabot
+# PRs get no automatic review), then a maintainer turns on auto-merge.
 #
 # WHAT THIS DELIBERATELY DOES NOT COVER:
 #
@@ -57,7 +18,7 @@
 #     upgrading-runtime-dependencies skill, which reads the changelog and
 #     decides what to adopt. A bot bump would bypass exactly that judgment —
 #     and a bot bump of half a family breaks the build outright (DOR-1644;
-#     see the long comment above the first `ignore:`).
+#     see the long comment above `ignore:`).
 #
 # WHAT COMPENSATES FOR DEPENDABOT NOT UNDERSTANDING pnpm: its regenerated
 # lockfile drops the `overrides:` block this repo's root package.json declares,
@@ -80,15 +41,8 @@
 # version of <pkg> that can be installed is <current>" and opens nothing,
 # because the fix is a pnpm override and Dependabot cannot write one. Those
 # alerts are closed by /app:upgrade (its security lane), not by this file.
-#
-# THE THREE npm ENTRIES MUST STAY ALIKE. Schedule, cooldown, the whole `ignore`
-# list, labels and the open-PR limit are copied into each; only `directory`,
-# `allow` and the group name differ. The test named above fails if the
-# `ignore` lists drift apart, if a direct dependency matches no shard or two,
-# or if a lockstep family is split across shards.
 version: 2
 updates:
-  # Shard 1 of 3: names starting a-e or s (after an optional `@`).
   - package-ecosystem: npm
     directory: /
     schedule:
@@ -101,28 +55,14 @@ updates:
     # there yet. Security advisories are not delayed by this.
     cooldown:
       default-days: 1
-    allow:
-      - { dependency-name: 'a*', dependency-type: direct }
-      - { dependency-name: '@a*', dependency-type: direct }
-      - { dependency-name: 'b*', dependency-type: direct }
-      - { dependency-name: '@b*', dependency-type: direct }
-      - { dependency-name: 'c*', dependency-type: direct }
-      - { dependency-name: '@c*', dependency-type: direct }
-      - { dependency-name: 'd*', dependency-type: direct }
-      - { dependency-name: '@d*', dependency-type: direct }
-      - { dependency-name: 'e*', dependency-type: direct }
-      - { dependency-name: '@e*', dependency-type: direct }
-      - { dependency-name: 's*', dependency-type: direct }
-      - { dependency-name: '@s*', dependency-type: direct }
-    # One PR per shard, or it's 30 PRs x one queue build each.
+    # One PR for everything, or it's 30 PRs x one queue build each.
     #
-    # This catch-all group is also what keeps the OTHER two lockstep families
-    # whole — `esbuild` + `@esbuild/{darwin-arm64,win32-x64}` (shard 1) and
-    # `@ngrok/ngrok` + `@ngrok/ngrok-{darwin-arm64,win32-x64-msvc}` (shard 2)
-    # in apps/desktop's optionalDependencies. Those two publish every platform
-    # sibling at the parent's version, so "each member's own latest" is the
-    # same number for all of them and one PR carries the whole family, as long
-    # as the whole family is in one shard (the test pins that). Do NOT add a
+    # This single catch-all group is also what keeps the OTHER two lockstep
+    # families whole — `esbuild` + `@esbuild/{darwin-arm64,win32-x64}` and
+    # `@ngrok/ngrok` + `@ngrok/ngrok-{darwin-arm64,win32-x64-msvc}` in
+    # apps/desktop's optionalDependencies. Those two publish every platform
+    # sibling at the parent's version, so "each member's own latest" is the same
+    # number for all of them and one PR carries the whole family. Do NOT add a
     # narrower group for them: a dependency belongs to at most one group, so
     # carving them out would SPLIT them off this PR rather than bind them
     # together, which is the opposite of what a lockstep family needs. They are
@@ -130,7 +70,7 @@ updates:
     # satisfies the DOR-1644 rule for them, and the version-parity test named
     # below is the backstop if a release ever breaks that publishing habit.
     groups:
-      npm-shard-1-minor-and-patch:
+      npm-minor-and-patch:
         patterns:
           - '*'
         update-types:
@@ -139,8 +79,7 @@ updates:
     # EVERY ENTRY BELOW NAMES A WHOLE FAMILY, NEVER ONE MEMBER OF ONE. That is
     # the rule, and it is the entire lesson of DOR-1644 — do not "tidy" a
     # trailing `*` off one of these, and do not add a bare package name whose
-    # siblings travel with it. (The same list is repeated in shards 2 and 3;
-    # change all three together.)
+    # siblings travel with it.
     #
     # WHY (PR #1407, 2026-08-31): this list used to name three SDKs one at a
     # time, and naming half a family is worse than naming none of it. Ignoring
@@ -200,143 +139,6 @@ updates:
         versions: ['2.11.x'] # DOR-2645 (seen in #2429): 2.11 writes a turborepo-agent-rules block into AGENTS.md
     # The queue merges it; nobody needs a review ping for a patch bump that
     # 13,000 tests are about to vet anyway.
-    open-pull-requests-limit: 5
-    labels:
-      - skip-changelog
-      - review:light
-
-  # Shard 2 of 3: names starting f-k, m-o, q or r. Same root as shard 1, spelled
-  # differently (see "THE DIRECTORY STRINGS" at the top). Everything but
-  # `directory`, `allow` and the group name is a copy of shard 1; the comments
-  # there explain it.
-  - package-ecosystem: npm
-    directory: /apps/..
-    schedule:
-      interval: weekly
-      day: monday
-      time: '06:00'
-      timezone: Etc/UTC
-    cooldown:
-      default-days: 1
-    allow:
-      - { dependency-name: 'f*', dependency-type: direct }
-      - { dependency-name: '@f*', dependency-type: direct }
-      - { dependency-name: 'g*', dependency-type: direct }
-      - { dependency-name: '@g*', dependency-type: direct }
-      - { dependency-name: 'h*', dependency-type: direct }
-      - { dependency-name: '@h*', dependency-type: direct }
-      - { dependency-name: 'i*', dependency-type: direct }
-      - { dependency-name: '@i*', dependency-type: direct }
-      - { dependency-name: 'j*', dependency-type: direct }
-      - { dependency-name: '@j*', dependency-type: direct }
-      - { dependency-name: 'k*', dependency-type: direct }
-      - { dependency-name: '@k*', dependency-type: direct }
-      - { dependency-name: 'm*', dependency-type: direct }
-      - { dependency-name: '@m*', dependency-type: direct }
-      - { dependency-name: 'n*', dependency-type: direct }
-      - { dependency-name: '@n*', dependency-type: direct }
-      - { dependency-name: 'o*', dependency-type: direct }
-      - { dependency-name: '@o*', dependency-type: direct }
-      - { dependency-name: 'q*', dependency-type: direct }
-      - { dependency-name: '@q*', dependency-type: direct }
-      - { dependency-name: 'r*', dependency-type: direct }
-      - { dependency-name: '@r*', dependency-type: direct }
-    groups:
-      npm-shard-2-minor-and-patch:
-        patterns:
-          - '*'
-        update-types:
-          - minor
-          - patch
-    # Same list as shard 1, where each line is explained. Change all three together.
-    ignore:
-      - dependency-name: '*'
-        update-types: ['version-update:semver-major']
-      - dependency-name: '@anthropic-ai/claude-agent-sdk*'
-      - dependency-name: '@anthropic-ai/sdk'
-      - dependency-name: '@openai/codex*'
-      - dependency-name: '@opencode-ai/*'
-      - dependency-name: 'opencode-*'
-      - dependency-name: '@a2a-js/sdk'
-        versions: ['1.2.1'] # DOR-2641
-      - dependency-name: 'turbo'
-        versions: ['2.11.x'] # DOR-2645
-    open-pull-requests-limit: 5
-    labels:
-      - skip-changelog
-      - review:light
-
-  # Shard 3 of 3: names starting l, p or t-z, and digits (`l` moved here from
-  # shard 2 when the math dependencies took shard 2 past 100). Same root again, and
-  # the same copy of shard 1's settings.
-  - package-ecosystem: npm
-    directory: /packages/..
-    schedule:
-      interval: weekly
-      day: monday
-      time: '06:00'
-      timezone: Etc/UTC
-    cooldown:
-      default-days: 1
-    allow:
-      - { dependency-name: 'l*', dependency-type: direct }
-      - { dependency-name: '@l*', dependency-type: direct }
-      - { dependency-name: 'p*', dependency-type: direct }
-      - { dependency-name: '@p*', dependency-type: direct }
-      - { dependency-name: 't*', dependency-type: direct }
-      - { dependency-name: '@t*', dependency-type: direct }
-      - { dependency-name: 'u*', dependency-type: direct }
-      - { dependency-name: '@u*', dependency-type: direct }
-      - { dependency-name: 'v*', dependency-type: direct }
-      - { dependency-name: '@v*', dependency-type: direct }
-      - { dependency-name: 'w*', dependency-type: direct }
-      - { dependency-name: '@w*', dependency-type: direct }
-      - { dependency-name: 'x*', dependency-type: direct }
-      - { dependency-name: '@x*', dependency-type: direct }
-      - { dependency-name: 'y*', dependency-type: direct }
-      - { dependency-name: '@y*', dependency-type: direct }
-      - { dependency-name: 'z*', dependency-type: direct }
-      - { dependency-name: '@z*', dependency-type: direct }
-      - { dependency-name: '0*', dependency-type: direct }
-      - { dependency-name: '@0*', dependency-type: direct }
-      - { dependency-name: '1*', dependency-type: direct }
-      - { dependency-name: '@1*', dependency-type: direct }
-      - { dependency-name: '2*', dependency-type: direct }
-      - { dependency-name: '@2*', dependency-type: direct }
-      - { dependency-name: '3*', dependency-type: direct }
-      - { dependency-name: '@3*', dependency-type: direct }
-      - { dependency-name: '4*', dependency-type: direct }
-      - { dependency-name: '@4*', dependency-type: direct }
-      - { dependency-name: '5*', dependency-type: direct }
-      - { dependency-name: '@5*', dependency-type: direct }
-      - { dependency-name: '6*', dependency-type: direct }
-      - { dependency-name: '@6*', dependency-type: direct }
-      - { dependency-name: '7*', dependency-type: direct }
-      - { dependency-name: '@7*', dependency-type: direct }
-      - { dependency-name: '8*', dependency-type: direct }
-      - { dependency-name: '@8*', dependency-type: direct }
-      - { dependency-name: '9*', dependency-type: direct }
-      - { dependency-name: '@9*', dependency-type: direct }
-    groups:
-      npm-shard-3-minor-and-patch:
-        patterns:
-          - '*'
-        update-types:
-          - minor
-          - patch
-    # Same list as shard 1, where each line is explained. Change all three together.
-    ignore:
-      - dependency-name: '*'
-        update-types: ['version-update:semver-major']
-      - dependency-name: '@anthropic-ai/claude-agent-sdk*'
-      - dependency-name: '@anthropic-ai/sdk'
-      - dependency-name: '@openai/codex*'
-      - dependency-name: '@opencode-ai/*'
-      - dependency-name: 'opencode-*'
-      - dependency-name: '@a2a-js/sdk'
-        versions: ['1.2.1'] # DOR-2641
-      - dependency-name: 'turbo'
-        versions: ['2.11.x'] # DOR-2645
     open-pull-requests-limit: 5
     labels:
       - skip-changelog
