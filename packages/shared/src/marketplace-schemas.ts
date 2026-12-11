@@ -1411,7 +1411,7 @@ export interface InstallationUpdateCheck extends UpdateCheckResult {
  * `npmResolutionChanged` is true (DOR-2393).
  */
 export const NPM_RESOLUTION_CHANGED_LINE =
-  'The new version also changes which exact library versions npm fetches.';
+  'The new version changes which exact library versions npm fetches.';
 
 /**
  * One installation an apply is asked to update, exactly as a check reported

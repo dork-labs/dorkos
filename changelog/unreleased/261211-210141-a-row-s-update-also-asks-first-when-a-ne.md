@@ -3,6 +3,7 @@ covers:
   - "fix(marketplace): a row's Update also asks first when a new version changes which library versions npm fetches (DOR-2393)"
   - 'fix(marketplace): compare which library versions npm fetches against what the install recorded (DOR-2393)'
   - 'fix(marketplace): read a root node_modules or lockfile in another letter case as changed (DOR-2393)'
+  - 'fix(marketplace): drop "also" from the library-versions line, per design (DOR-2393)'
 ---
 
 ### Fixed

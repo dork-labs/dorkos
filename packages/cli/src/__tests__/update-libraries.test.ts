@@ -93,7 +93,7 @@ describe('dorkos update --apply: npm libraries (DOR-2393)', () => {
   });
 
   it('says when the new version changes which library versions npm fetches', async () => {
-    const line = '    The new version also changes which exact library versions npm fetches.';
+    const line = '    The new version changes which exact library versions npm fetches.';
     expect(await printed({ checks: [{ ...check(), npmResolutionChanged: true }] })).toContain(line);
     vi.restoreAllMocks();
     vi.unstubAllGlobals();

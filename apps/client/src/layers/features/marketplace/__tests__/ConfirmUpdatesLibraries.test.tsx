@@ -215,7 +215,7 @@ describe('ConfirmUpdatesDialog: npm libraries', () => {
         integrityByPath={CLEAN}
       />
     );
-    const LINE = 'The new version also changes which exact library versions npm fetches.';
+    const LINE = 'The new version changes which exact library versions npm fetches.';
     expect(screen.queryByText(LINE)).not.toBeInTheDocument();
 
     rerender(
