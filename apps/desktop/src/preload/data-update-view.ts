@@ -1,5 +1,5 @@
 /**
- * What the "Updating your data" page says, worked out from what the shell
+ * What the start-up page says ("Updating your data", "Starting DorkOS"), worked out from what the shell
  * sends ({@link describeDataUpdateView}), and the thin step that writes it into
  * the page ({@link applyDataUpdatePage}).
  *
@@ -8,7 +8,12 @@
  * @module preload/data-update-view
  */
 import { STARTUP_TIMEOUT_MS } from '../shared/boot-timeouts';
-import { DATA_UPDATE_STEP_NAMES, type DataUpdateView } from '../shared/data-update-page';
+import {
+  DATA_UPDATE_STEP_NAMES,
+  failedTitle,
+  type DataUpdateView,
+  type StartKind,
+} from '../shared/data-update-page';
 
 /** One segment of the step bar: done, the step running now, or still to come. */
 export type StepSegment = 'done' | 'now' | 'todo';
@@ -16,18 +21,28 @@ export type StepSegment = 'done' | 'now' | 'todo';
 /** Everything the page shows, as text and flags. */
 export interface DataUpdatePage {
   state: 'running' | 'failed';
-  /** The step's name, "Backing up your data", or `null` while the step is unknown. */
+  /** The running screen's heading: "Updating your data", or "Starting DorkOS" with no update. */
+  runningTitle: string;
+  /** "This happens once after an update…", only while data is updated. */
+  note: string;
+  /** The step's name, "Backing up", or `null` while the step is unknown. */
   stepName: string | null;
-  /** "Step 2 of 4", or `null` while the step is unknown (hides it, its name and the bar). */
+  /**
+   * "Step 2 of 4", or `null` while the step is unknown and whenever no data is
+   * updated (hides it and the bar).
+   */
   step: string | null;
   /** Time since the window opened: "12 s", "2 min", "2 min 10 s", "1 h 4 min". */
   elapsed: string;
   /** One segment per step; empty while the step is unknown. */
   segments: StepSegment[];
-  /** The failed screen's heading: an update, or a new install's first setup. */
+  /** The failed screen's heading: an update, a new install's first setup, or the start. */
   title: string;
-  /** "Nothing was changed. Your data is as it was.", or empty when that is not true. */
-  unchanged: string;
+  /**
+   * What became of the data: "Nothing was changed. Your data is as it was."
+   * or "Your data was updated."; empty when no update ran.
+   */
+  dataNote: string;
   /** The failed screen's notice line, by cause. */
   notice: string;
   /**
@@ -56,24 +71,36 @@ export function formatElapsed(ms: number): string {
 /**
  * The failed screen's notice: what happened, naming the step when it is known.
  * A stop in the last step, the server's own start, is the start's to explain,
- * not the data's: it uses the start-up watchdog's words.
+ * not the data's: it uses the start-up watchdog's words. So does any stop in a
+ * start with no update.
  *
- * @param cause - Why the update stopped.
+ * @param cause - Why the start stopped.
  * @param step - "Step 3 of 4", or `null`.
  * @param starting - Whether it stopped in the last step, starting DorkOS.
+ * @param kind - The kind of start: it names what stopped when the step is unknown.
  */
 export function failedNotice(
   cause: 'error' | 'stalled' | 'too-long',
   step: string | null,
-  starting = false
+  starting = false,
+  kind: StartKind = 'update'
 ): string {
-  if (starting && cause === 'stalled') return 'DorkOS stopped responding while starting.';
-  if (starting && cause === 'too-long') {
+  const start = starting || kind === 'start';
+  if (start && cause === 'stalled') return 'DorkOS stopped responding while starting.';
+  if (start && cause === 'too-long') {
     return `DorkOS took over ${STARTUP_TIMEOUT_MS / 60_000} minutes to start, so it was stopped.`;
   }
-  if (cause === 'stalled') return `${step ?? 'The update'} stopped responding.`;
-  if (cause === 'too-long') return `${step ?? 'The update'} took too long, so it was stopped.`;
-  return `${step ?? 'The update'} stopped with an error.`;
+  if (kind === 'start') return 'DorkOS stopped with an error while starting.';
+  const what = step ?? (kind === 'setup' ? 'Setup' : 'The update');
+  if (cause === 'stalled') return `${what} stopped responding.`;
+  if (cause === 'too-long') return `${what} took too long, so it was stopped.`;
+  return `${what} stopped with an error.`;
+}
+
+/** What the failed screen says became of the data, only when an update ran. */
+function dataNote(view: Extract<DataUpdateView, { state: 'failed' }>): string {
+  if (view.kind !== 'update') return '';
+  return view.changed ? 'Your data was updated.' : 'Nothing was changed. Your data is as it was.';
 }
 
 /** The first non-empty line of an error: the message, without a stack under it. */
@@ -94,24 +121,29 @@ export function describeDataUpdateView(view: DataUpdateView, now: number): DataU
   const stepText = known ? `Step ${step} of ${total}` : null;
   // Names fit only the four steps the server sends; any other count shows numbers alone.
   const names: readonly string[] = DATA_UPDATE_STEP_NAMES;
-  const stepName = known && total === names.length ? names[step - 1]! : null;
   const failed = view.state === 'failed' ? view : null;
   const starting = known && total === names.length && step === total;
+  // Only an update counts its steps and draws the bar. Any other start names
+  // just the server's own two steps, which it runs whatever else happened.
+  const counted = view.kind === 'update' && known;
+  const ownStep = view.step === 3 || view.step === 4 ? names[view.step - 1]! : null;
+  const stepName = counted ? (total === names.length ? names[step - 1]! : null) : ownStep;
   return {
     state: view.state,
+    runningTitle: view.kind === 'update' ? 'Updating your data' : 'Starting DorkOS',
+    note:
+      view.kind === 'update' ? 'This happens once after an update. It can take a few minutes.' : '',
     stepName,
-    step: stepText,
+    step: counted ? stepText : null,
     elapsed: formatElapsed(now - view.openedAt),
-    segments: Array.from({ length: total }, (_, i) =>
-      i + 1 < step ? 'done' : i + 1 === step ? 'now' : 'todo'
-    ),
-    title: failed?.firstBoot ? 'Couldn’t set up your data' : 'Couldn’t update your data',
-    // Not on a first install, which had nothing to keep, nor once the data was updated.
-    unchanged:
-      failed && !failed.firstBoot && !failed.changed
-        ? 'Nothing was changed. Your data is as it was.'
-        : '',
-    notice: failed ? failedNotice(failed.cause, stepText, starting) : '',
+    segments: counted
+      ? Array.from({ length: total }, (_, i) =>
+          i + 1 < step ? 'done' : i + 1 === step ? 'now' : 'todo'
+        )
+      : [],
+    title: failed ? failedTitle(failed) : '',
+    dataNote: failed ? dataNote(failed) : '',
+    notice: failed ? failedNotice(failed.cause, stepText, starting, failed.kind) : '',
     detail: failed?.cause === 'error' ? firstLine(failed.error) : '',
   };
 }
@@ -134,11 +166,15 @@ export function applyDataUpdatePage(doc: Document, page: DataUpdatePage): void {
   byId('running')!.hidden = page.state !== 'running';
   byId('failed')!.hidden = page.state !== 'failed';
 
+  setText(byId('running-title'), page.runningTitle);
+  setText(byId('note'), page.note);
+  byId('note')!.hidden = page.note === '';
+
   // The step line stays in the page while empty: a live region has to exist
   // before its first words, or a screen reader may never read them.
   const stepKnown = page.step !== null;
-  byId('step-name-separator')!.hidden = page.stepName === null;
-  byId('step-separator')!.hidden = !stepKnown;
+  byId('step-name-separator')!.hidden = page.stepName === null || !stepKnown;
+  byId('step-separator')!.hidden = page.stepName === null && !stepKnown;
   setText(byId('step-name'), page.stepName ?? '');
   setText(byId('step-count'), page.step ?? '');
   setText(byId('elapsed'), page.elapsed);
@@ -159,8 +195,8 @@ export function applyDataUpdatePage(doc: Document, page: DataUpdatePage): void {
   }
 
   setText(byId('failed-title'), page.title);
-  setText(byId('unchanged'), page.unchanged);
-  byId('unchanged')!.hidden = page.unchanged === '';
+  setText(byId('data-note'), page.dataNote);
+  byId('data-note')!.hidden = page.dataNote === '';
   setText(byId('failed-notice'), page.notice);
   setText(byId('detail'), page.detail);
   byId('detail')!.hidden = page.detail === '';

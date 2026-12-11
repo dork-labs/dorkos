@@ -122,10 +122,13 @@ describe('installDataUpdateProgress', () => {
     expect(scope[HOOK]).toBe(desktop);
   });
 
-  it("prints nothing for a new install's first start", () => {
+  it("prints nothing for a new install's first start, or a start with nothing to update", () => {
     const { proc, lines, state } = fakeProcess();
     const hook = install(proc);
 
+    hook({ phase: 'boot-step', name: 'check-chats' });
+    hook({ phase: 'alive', step: 'routes mounted' });
+    hook({ phase: 'boot-failed', name: 'check-chats', error: 'port in use' });
     hook({ phase: 'start', pending: 244, total: 4, firstBoot: true });
     hook({ phase: 'step', step: 2, total: 4, name: 'update' });
     hook({ phase: 'heartbeat', elapsedMs: 30_000 });

@@ -9,7 +9,7 @@
  * @module main/data-update/progress
  */
 
-import type { DataUpdateMigration } from '../../shared/data-update-page';
+import type { DataUpdateMigration, StartKind } from '../../shared/data-update-page';
 
 /**
  * Why an update stopped, which picks the failed screen's notice: the server
@@ -18,8 +18,10 @@ import type { DataUpdateMigration } from '../../shared/data-update-page';
  */
 export type DataUpdateCause = 'error' | 'stalled' | 'too-long';
 
-/** Where a data update stopped, and the server's own words for why. */
+/** Where a start stopped, and the server's own words for why. */
 export interface DataUpdateFailure {
+  /** The kind of start: a data update, a new install's setup, or neither. */
+  kind: StartKind;
   /** Why it stopped. */
   cause: DataUpdateCause;
   /** The step that was running, 1-based, or `null` before the first one. */
@@ -45,7 +47,14 @@ export type DataUpdateEvent =
   /** The data is updated (steps 1 and 2 are over); the server's start goes on. */
   | { kind: 'updated' }
   | { kind: 'finished' }
-  | { kind: 'failed'; failure: DataUpdateFailure };
+  | { kind: 'failed'; failure: DataUpdateFailure }
+  /** A start with no data update reached step 3 or 4. */
+  | { kind: 'boot-step'; step: number }
+  /**
+   * A start with no data update failed. Its error stays the start's own (the
+   * generic box reports it); this is for a start-up window already open.
+   */
+  | { kind: 'start-failed'; failure: DataUpdateFailure };
 
 /**
  * A start that failed during a data update. The migrations run in one
@@ -73,6 +82,8 @@ export class DataUpdateFailedError extends Error {
 const listeners = new Set<(event: DataUpdateEvent) => void>();
 let running = false;
 let updated = false;
+// A new install's first start: nothing to lose, so a quit asks nothing.
+let settingUp = false;
 
 /**
  * Tell every listener about a change. Called by the supervisor only.
@@ -80,7 +91,7 @@ let updated = false;
  * @param event - What changed.
  */
 export function reportDataUpdate(event: DataUpdateEvent): void {
-  if (event.kind === 'started') [running, updated] = [true, false];
+  if (event.kind === 'started') [running, updated, settingUp] = [true, false, event.firstBoot];
   if (event.kind === 'updated') updated = true;
   if (event.kind === 'finished' || event.kind === 'failed') running = false;
   for (const listener of [...listeners]) listener(event);
@@ -107,8 +118,9 @@ export function isDataUpdateRunning(): boolean {
 
 /**
  * Is the data itself still being updated (steps 1 and 2)? Only then does a
- * quit make the update start over next time.
+ * quit make the update start over next time. Never on a new install's first
+ * start, which has no data to lose.
  */
 export function isDataStillUpdating(): boolean {
-  return running && !updated;
+  return running && !updated && !settingUp;
 }

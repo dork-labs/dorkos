@@ -10,7 +10,8 @@
  * on a global: a beat every few seconds
  * (`apps/server/src/startup/boot-watch/boot-progress.ts`), and a data update's
  * start, each step, a heartbeat every 5 s, and its end or failure
- * (`migration-phase.ts` beside it). This process cannot judge a hang: no timer
+ * (`migration-phase.ts` beside it), or, with no update, the names of the last
+ * two steps. This process cannot judge a hang: no timer
  * here fires while the loop is blocked.
  *
  * Dependency-free apart from `shared/` for the same reason as
@@ -27,7 +28,8 @@ export const MIGRATION_PHASE_HOOK = Symbol.for('dorkos.desktop.migrationPhase');
 /**
  * What the server tells the hook: a structural copy of its `MigrationPhaseEvent`.
  * A data update's `step` is 1-based, one of four (backup, update, checking open
- * chats, starting), sent as each starts.
+ * chats, starting), sent as each starts. A start with no update names only
+ * the last two (`boot-step`), and where it stopped (`boot-failed`).
  */
 type BootEvent =
   | { phase: 'alive'; step?: string }
@@ -44,7 +46,9 @@ type BootEvent =
       error: string;
       changed?: boolean;
       migration?: MigrationPosition;
-    };
+    }
+  | { phase: 'boot-step'; name: string }
+  | { phase: 'boot-failed'; name: string; error: string };
 
 /** The migration a failed update stopped in, for Copy details; only when it stopped inside one. */
 interface MigrationPosition {
@@ -58,7 +62,7 @@ interface MigrationPosition {
  * the parent (`alive` as `booting`, with the last boot step it names; a data
  * update's events as `migrating`, `migration-in-worker`, `migration-step`,
  * `migration-heartbeat`, `migrated` once the data is updated, and
- * `migration-failed`). The update's `end` is not passed on: it comes as the
+ * `migration-failed`; with no update, `boot-step` and `boot-failed`). The update's `end` is not passed on: it comes as the
  * server listens, and the parent hears `ready` from this process soon after.
  * Call before importing the server.
  *
@@ -103,6 +107,12 @@ export function installBootHook(
         send({ type: 'migrated' });
         return;
       case 'end':
+        return;
+      case 'boot-step':
+        send({ type: 'boot-step', name: event.name });
+        return;
+      case 'boot-failed':
+        send({ type: 'boot-failed', name: event.name, error: event.error });
         return;
       case 'failed':
         send({

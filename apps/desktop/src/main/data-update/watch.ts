@@ -9,6 +9,9 @@
  * `migrated` once they committed; steps 3 and 4 are the server's own boot, and
  * the update is over when the server is ready ({@link DataUpdateWatch.finish}),
  * or `migration-failed` says where it stopped (`src/server-readiness.ts`).
+ * A start with no update only names steps 3 and 4 (`boot-step`), and
+ * `boot-failed` says where it stopped; its failure stays the start's own error,
+ * reported besides as `start-failed` for a start-up window already open.
  *
  * Until `migrated` the start's silence window is suspended
  * (`main/startup-watchdog/`). Once a worker has the migrations, a liveness
@@ -57,7 +60,8 @@ export interface DataUpdateWatch {
   timedOut: (reason: string, kind: 'silent' | 'cap') => boolean;
   /**
    * Account for a start that failed: an update still under way becomes a
-   * {@link DataUpdateFailedError}, and the update's timers stop.
+   * {@link DataUpdateFailedError}, and the update's timers stop. Any other
+   * failure is returned as it was, and reported as `start-failed`.
    *
    * @param err - What the start rejected with.
    */
@@ -76,7 +80,18 @@ const UPDATE_MESSAGES = new Set<unknown>([
   'migration-heartbeat',
   'migrated',
   'migration-failed',
+  'boot-step',
+  'boot-failed',
 ]);
+
+/** A start with no update names its steps as the server does (`DATA_UPDATE_STEPS`). */
+const BOOT_STEPS: Record<string, number> = { 'check-chats': 3, start: 4 };
+
+/** A child message field as a non-empty string, or `null`. */
+function stringField(msg: unknown, key: string): string | null {
+  const value = (msg as Record<string, unknown>)[key];
+  return typeof value === 'string' && value ? value : null;
+}
 
 /** A child message field as a number, or `null`. */
 function numberField(msg: unknown, key: string): number | null {
@@ -111,9 +126,14 @@ export function watchDataUpdate(deps: DataUpdateWatchDeps): DataUpdateWatch {
   let inWorker = false;
   // The migrations committed: steps 3 and 4 run, and the data is updated.
   let changed = false;
+  let firstBoot = false;
   let step: number | null = null;
   let total: number | null = null;
   let liveness: NodeJS.Timeout | null = null;
+  // A start with no update: the step it reached, why it stopped, and the server's words.
+  let bootStep: number | null = null;
+  let bootCause: DataUpdateCause = 'error';
+  let bootError: string | null = null;
 
   const stop = (): void => {
     if (liveness) clearTimeout(liveness);
@@ -127,6 +147,7 @@ export function watchDataUpdate(deps: DataUpdateWatchDeps): DataUpdateWatch {
     stop();
     deps.fail(
       new DataUpdateFailedError({
+        kind: firstBoot ? 'setup' : 'update',
         cause,
         step,
         total,
@@ -147,7 +168,14 @@ export function watchDataUpdate(deps: DataUpdateWatchDeps): DataUpdateWatch {
     if (!UPDATE_MESSAGES.has(type)) return false;
     // A child already given up on, or a start already settled: not ours.
     if (!deps.isCurrent()) return true;
-    if (type === 'migrating') {
+    if (type === 'boot-step' || type === 'boot-failed') {
+      // Sent only when no update ran, so never while one is under way.
+      const reached = BOOT_STEPS[stringField(msg, 'name') ?? ''] ?? null;
+      if (running || reached === null) return true;
+      bootStep = reached;
+      if (type === 'boot-failed') bootError = stringField(msg, 'error');
+      else reportDataUpdate({ kind: 'boot-step', step: reached });
+    } else if (type === 'migrating') {
       running = true;
       inWorker = false;
       changed = false;
@@ -156,7 +184,7 @@ export function watchDataUpdate(deps: DataUpdateWatchDeps): DataUpdateWatch {
       step = null;
       // CI's packaged smoke looks for this line and the "finished" one (`smoke-boot-log.ts`).
       log.info(`[server] Data update started (${total ?? '?'} steps).`);
-      const firstBoot = (msg as { firstBoot?: unknown }).firstBoot === true;
+      firstBoot = (msg as { firstBoot?: unknown }).firstBoot === true;
       reportDataUpdate({ kind: 'started', total, firstBoot });
     } else if (!running) {
       return true;
@@ -189,7 +217,12 @@ export function watchDataUpdate(deps: DataUpdateWatchDeps): DataUpdateWatch {
   };
 
   const timedOut = (reason: string, kind: 'silent' | 'cap'): boolean => {
-    if (!running || !deps.isCurrent()) return false;
+    if (!deps.isCurrent()) return false;
+    if (!running) {
+      // The start's own failure; the window, if open, words it by the timer.
+      bootCause = kind === 'silent' ? 'stalled' : 'too-long';
+      return false;
+    }
     failWith(reason, kind === 'silent' ? 'stalled' : 'too-long');
     return true;
   };
@@ -205,17 +238,32 @@ export function watchDataUpdate(deps: DataUpdateWatchDeps): DataUpdateWatch {
 
   const explain = (err: unknown): unknown => {
     stop();
-    if (!running) return err;
+    const message = err instanceof Error ? err.message : String(err);
+    if (!running) {
+      reportDataUpdate({
+        kind: 'start-failed',
+        failure: {
+          kind: 'start',
+          cause: bootCause,
+          step: bootStep,
+          total: null,
+          error: bootError ?? message,
+          changed: false,
+        },
+      });
+      return err;
+    }
     running = false;
     // The child died mid-update some other way: still the update's failure.
     const failure =
       err instanceof DataUpdateFailedError
         ? err
         : new DataUpdateFailedError({
+            kind: firstBoot ? 'setup' : 'update',
             cause: 'error',
             step,
             total,
-            error: err instanceof Error ? err.message : String(err),
+            error: message,
             changed,
           });
     log.error(

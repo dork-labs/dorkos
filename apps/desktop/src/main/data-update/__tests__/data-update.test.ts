@@ -1,6 +1,6 @@
 /**
- * The "Updating your data" window at start-up: when it appears, what a failed
- * update shows and does, and how a quit meets the update. Electron and its log
+ * The start-up window: when it appears (any start not ready at 800 ms), what a
+ * failed update or start shows and does, and how a quit meets the update. Electron and its log
  * are the only doubles; the server's start is a function the test drives.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -74,7 +74,7 @@ afterEach(() => {
 });
 
 describe('when the window appears', () => {
-  it('opens only once an update has run for 800 ms, showing its step', async () => {
+  it('opens only once the start has run for 800 ms, showing the update and its step', async () => {
     const { startServer, calls } = controlledStart();
     const onWindowOpened = vi.fn();
     const booting = m.startServerShowingUpdate({ startServer, onWindowOpened });
@@ -94,39 +94,85 @@ describe('when the window appears', () => {
       webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
     });
     expect(onWindowOpened).toHaveBeenCalledTimes(1);
-    expect(await viewShown()).toMatchObject({ state: 'running', step: 2, total: 4 });
+    expect(await viewShown()).toMatchObject({
+      state: 'running',
+      kind: 'update',
+      step: 2,
+      total: 4,
+    });
 
     calls[0]!.resolve();
     await expect(booting).resolves.toBe(true);
   });
 
-  it("never opens for a new install's first start, however long it runs", async () => {
+  it('shows nothing for a start ready within 800 ms, update or not', async () => {
     const { startServer, calls } = controlledStart();
     const booting = m.startServerShowingUpdate({ startServer });
 
-    m.reportDataUpdate({ kind: 'started', total: 4, firstBoot: true });
-    m.reportDataUpdate({ kind: 'step', step: 2, total: 4 });
-    await vi.advanceTimersByTimeAsync(60_000);
-    m.reportDataUpdate({ kind: 'finished' });
+    m.reportDataUpdate({ kind: 'boot-step', step: 3 });
+    await vi.advanceTimersByTimeAsync(799);
     calls[0]!.resolve();
-
     await expect(booting).resolves.toBe(true);
+    await vi.advanceTimersByTimeAsync(60_000);
+
     expect(e.BrowserWindow.instances).toHaveLength(0);
   });
 
-  it('shows nothing when the data is updated sooner, however long the start after it', async () => {
+  it('opens for a slow start with no update, naming its step, and a quit asks nothing', async () => {
     const { startServer, calls } = controlledStart();
     const booting = m.startServerShowingUpdate({ startServer });
+    // The child's messages, as `server-readiness.ts` sends them.
+    const watch = m.watchDataUpdate({ isCurrent: () => true, fail: vi.fn() });
 
-    m.reportDataUpdate({ kind: 'started', total: 4, firstBoot: false });
-    await vi.advanceTimersByTimeAsync(500);
-    m.reportDataUpdate({ kind: 'updated' });
-    m.reportDataUpdate({ kind: 'step', step: 3, total: 4 });
-    await vi.advanceTimersByTimeAsync(60_000);
-    m.reportDataUpdate({ kind: 'finished' });
+    await vi.advanceTimersByTimeAsync(800);
+    expect(await viewShown()).toMatchObject({ state: 'running', kind: 'start', step: null });
+    watch.handle({ type: 'boot-step', name: 'check-chats' });
+    expect(await viewShown()).toMatchObject({ kind: 'start', step: 3, total: null });
+    await expect(m.confirmStoppingDataUpdate()).resolves.toBe(true);
+    expect(e.dialog.showMessageBox).not.toHaveBeenCalled();
+
     calls[0]!.resolve();
-
     await expect(booting).resolves.toBe(true);
+  });
+});
+
+describe('a failed start with no update', () => {
+  it('ends on the failed screen once the window is open, in the server’s words', async () => {
+    const { startServer, calls } = controlledStart();
+    void m.startServerShowingUpdate({ startServer });
+    const watch = m.watchDataUpdate({ isCurrent: () => true, fail: vi.fn() });
+    await vi.advanceTimersByTimeAsync(800);
+    watch.handle({ type: 'boot-step', name: 'start' });
+    watch.handle({ type: 'boot-failed', name: 'start', error: 'port in use' });
+
+    const exited = new Error('The server exited with code 1');
+    calls[0]!.reject(watch.explain(exited) as Error);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(await viewShown()).toMatchObject({
+      state: 'failed',
+      kind: 'start',
+      step: 4,
+      cause: 'error',
+      error: 'port in use',
+      changed: false,
+    });
+    expect(e.dialog.showErrorBox).not.toHaveBeenCalled();
+    await invokeAsPage(DATA_UPDATE_COPY_DETAILS_CHANNEL);
+    expect(vi.mocked(e.clipboard.writeText).mock.calls[0]![0]).toMatch(
+      /^Couldn’t start DorkOS\.\nStarting DorkOS: port in use\n/
+    );
+  });
+
+  it('throws its own error, for the usual box, when it fails before the window opens', async () => {
+    const { startServer, calls } = controlledStart();
+    const booting = m.startServerShowingUpdate({ startServer });
+    const watch = m.watchDataUpdate({ isCurrent: () => true, fail: vi.fn() });
+    const exited = new Error('The server exited with code 1');
+
+    calls[0]!.reject(watch.explain(exited) as Error);
+
+    await expect(booting).rejects.toBe(exited);
     expect(e.BrowserWindow.instances).toHaveLength(0);
   });
 });
@@ -157,7 +203,7 @@ describe('when the server is ready', () => {
       (w: MockBrowserWindow) => w.webContents.emit('did-fail-load', {}, -2, 'FAILED', 'x', true),
       (w: MockBrowserWindow) => w.emit('closed'),
     ]) {
-      m.showDataUpdate({ state: 'running', openedAt: 0, step: null, total: null });
+      m.showDataUpdate({ state: 'running', kind: 'update', openedAt: 0, step: null, total: null });
       const updateWindow = m.dataUpdateWindow() as unknown as MockBrowserWindow;
       const appWindow = new e.BrowserWindow();
       m.handOffDataUpdateWindow(appWindow as unknown as Electron.BrowserWindow);
@@ -171,7 +217,7 @@ describe('when the server is ready', () => {
 
   it('waits for an open quit question before it goes, so the sheet keeps its window', async () => {
     m.reportDataUpdate({ kind: 'started', total: 4, firstBoot: false });
-    m.showDataUpdate({ state: 'running', openedAt: 0, step: null, total: null });
+    m.showDataUpdate({ state: 'running', kind: 'update', openedAt: 0, step: null, total: null });
     const updateWindow = m.dataUpdateWindow() as unknown as MockBrowserWindow;
     let answer: (value: { response: number; checkboxChecked: boolean }) => void = () => {};
     e.dialog.showMessageBox = vi.fn(() => new Promise((resolve) => (answer = resolve)));
@@ -191,6 +237,7 @@ describe('when the server is ready', () => {
 
 describe('a failed update', () => {
   const failure = {
+    kind: 'update' as const,
     cause: 'error' as const,
     step: 2,
     total: 4,
@@ -253,8 +300,8 @@ describe('a failed update', () => {
     await invokeAsPage(DATA_UPDATE_COPY_DETAILS_CHANNEL);
 
     expect(e.clipboard.writeText).toHaveBeenCalledWith(
-      "Couldn't update your data.\n" +
-        'Step 2 of 4 (Updating your data): SQLITE_FULL: database or disk is full\n' +
+      'Couldn’t update your data.\n' +
+        'Step 2 of 4 (Updating): SQLITE_FULL: database or disk is full\n' +
         'Migration 12 of 40 (0042_agent_ids)\n' +
         `DorkOS ${e.app.getVersion()}`
     );

@@ -1,18 +1,24 @@
 /**
- * What the "Updating your data" page says: the elapsed format, the named step
- * and its bar, the state before the step is known, and the failed screen's
- * lines. Pure; the page itself is checked for its one live region.
+ * What the start-up page says: the elapsed format, an update's named step and
+ * its bar, a start with no update (its step's name only), the state before the
+ * step is known, and the failed screen's lines by kind of start. Pure; the page
+ * itself is checked for its one live region.
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import type { DataUpdateView } from '../../shared/data-update-page';
+import type { DataUpdateView, StartKind } from '../../shared/data-update-page';
 import { describeDataUpdateView, failedNotice, formatElapsed } from '../data-update-view';
 
 const OPENED = 1_000_000;
-const running = (step: number | null, total: number | null): DataUpdateView => ({
+const running = (
+  step: number | null,
+  total: number | null,
+  kind: StartKind = 'update'
+): DataUpdateView => ({
   state: 'running',
+  kind,
   openedAt: OPENED,
   step,
   total,
@@ -21,11 +27,11 @@ const failed = (
   over: Partial<Extract<DataUpdateView, { state: 'failed' }>> = {}
 ): DataUpdateView => ({
   state: 'failed',
+  kind: 'update',
   openedAt: OPENED,
   step: 2,
   total: 4,
   cause: 'error',
-  firstBoot: false,
   changed: false,
   error: 'SQLITE_FULL: database or disk is full',
   ...over,
@@ -49,7 +55,8 @@ describe('describeDataUpdateView', () => {
   it('names the step, counts it, draws one segment per step, and times since the window opened', () => {
     expect(describeDataUpdateView(running(1, 4), OPENED + 130_000)).toMatchObject({
       state: 'running',
-      stepName: 'Backing up your data',
+      runningTitle: 'Updating your data',
+      stepName: 'Backing up',
       step: 'Step 1 of 4',
       elapsed: '2 min 10 s',
       segments: ['now', 'todo', 'todo', 'todo'],
@@ -61,10 +68,25 @@ describe('describeDataUpdateView', () => {
   });
 
   it('shows only the time while the step or total is unknown: no step, no bar', () => {
-    for (const view of [running(null, null), running(null, 4)]) {
+    for (const view of [running(null, null), running(null, 4), running(null, null, 'start')]) {
       const page = describeDataUpdateView(view, OPENED + 12_000);
       expect(page).toMatchObject({ stepName: null, step: null, segments: [], elapsed: '12 s' });
     }
+  });
+
+  it('names the step of a start with no update, with no count, no bar and no update note', () => {
+    for (const kind of ['start', 'setup'] as const) {
+      expect(describeDataUpdateView(running(3, null, kind), OPENED + 65_000)).toMatchObject({
+        runningTitle: 'Starting DorkOS',
+        note: '',
+        stepName: 'Checking open chats',
+        step: null,
+        segments: [],
+        elapsed: '1 min 5 s',
+      });
+    }
+    // A first install's setup counts its steps, but only the start's own two are named.
+    expect(describeDataUpdateView(running(2, 4, 'setup'), OPENED).stepName).toBeNull();
   });
 });
 
@@ -74,16 +96,44 @@ describe('the failed screen', () => {
       'SqliteError: no such column: agent_id\n    at Database.prepare (made-up.js:1:1)\n';
     expect(describeDataUpdateView(failed({ error }), OPENED)).toMatchObject({
       title: 'Couldn’t update your data',
-      unchanged: 'Nothing was changed. Your data is as it was.',
+      dataNote: 'Nothing was changed. Your data is as it was.',
       notice: 'Step 2 of 4 stopped with an error.',
       detail: 'SqliteError: no such column: agent_id',
     });
   });
 
-  it('claims nothing changed only when true: not once the data was updated, nor on a first install', () => {
-    expect(describeDataUpdateView(failed({ step: 3, changed: true }), OPENED).unchanged).toBe('');
-    const firstInstall = describeDataUpdateView(failed({ firstBoot: true }), OPENED);
-    expect(firstInstall).toMatchObject({ title: 'Couldn’t set up your data', unchanged: '' });
+  it('says the start failed once the data was updated, and that the data was', () => {
+    expect(describeDataUpdateView(failed({ step: 3, changed: true }), OPENED)).toMatchObject({
+      title: 'Couldn’t start DorkOS',
+      dataNote: 'Your data was updated.',
+      notice: 'Step 3 of 4 stopped with an error.',
+    });
+  });
+
+  it('words a first install as setup, and says nothing about the data', () => {
+    const setup = (over: Partial<Extract<DataUpdateView, { state: 'failed' }>>) =>
+      describeDataUpdateView(failed({ kind: 'setup', ...over }), OPENED);
+    expect(setup({ step: null, total: null })).toMatchObject({
+      title: 'Couldn’t set up your data',
+      dataNote: '',
+      notice: 'Setup stopped with an error.',
+    });
+    expect(setup({}).notice).toBe('Step 2 of 4 stopped with an error.');
+  });
+
+  it('words a start with no update as the start, never the data', () => {
+    const start = (cause: 'error' | 'stalled' | 'too-long') =>
+      describeDataUpdateView(
+        failed({ kind: 'start', step: 3, total: null, cause, error: 'port in use' }),
+        OPENED
+      );
+    expect(start('error')).toMatchObject({
+      title: 'Couldn’t start DorkOS',
+      dataNote: '',
+      notice: 'DorkOS stopped with an error while starting.',
+      detail: 'port in use',
+    });
+    expect(start('stalled').notice).toBe('DorkOS stopped responding while starting.');
   });
 
   it('uses the start-up wording for a stop in the last step, the start itself', () => {

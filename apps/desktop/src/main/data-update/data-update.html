@@ -1,9 +1,10 @@
 <!doctype html>
 <!--
-  DorkOS desktop: the "Updating your data" window, shown before the app loads.
+  DorkOS desktop: the start-up window ("Updating your data", "Starting DorkOS"),
+  shown before the app loads when the start is slow.
   Self-contained: no React, no server, no web fonts. No script runs in this
   page: its preload fills it in (src/preload/data-update.ts).
-  It opens in the running state with the step not yet known.
+  It opens in the running state with the kind of start and its step not yet known.
 -->
 <html lang="en">
   <head>
@@ -20,7 +21,9 @@
         --bg: hsl(0 0% 98%);
         --fg: hsl(0 0% 9%);
         --muted: hsl(0 0% 32%);
-        --track: hsl(0 0% 9% / 0.1);
+        /* Information, not decoration: about 2:1 against the page. Darker would
+           blur the line between the track and the current (orange) segment. */
+        --track: hsl(0 0% 9% / 0.3);
         --done: hsl(0 0% 9%);
         --now: hsl(23 97% 46%);
         /* The app's own notice values (--status-warning-*), copied: this page loads nothing. */
@@ -37,7 +40,7 @@
           --bg: hsl(0 0% 4%);
           --fg: hsl(0 0% 87%);
           --muted: hsl(0 0% 64%);
-          --track: hsl(0 0% 87% / 0.12);
+          --track: hsl(0 0% 87% / 0.3);
           --done: hsl(0 0% 87%);
           --warn-fg: hsl(38 92% 56%);
           --warn-bg: hsl(38 92% 12%);
@@ -69,16 +72,17 @@
         -webkit-app-region: drag; /* frameless window: whole page drags */
         user-select: none;
       }
-      /* Fills the window: content is centred, and when the failed screen runs long
-     the error box gives way so the buttons always stay in view. */
+      /* Fills the window, anchored at the top so the icon sits at the same place
+     in every state; when the failed screen runs long the error box gives way so
+     the buttons always stay in view. */
       .mp {
         width: 100%;
         max-width: 360px;
         height: 100%;
-        padding: 28px 32px;
+        padding: 32px 32px 24px;
         display: flex;
         flex-direction: column;
-        justify-content: center;
+        justify-content: flex-start;
       }
       .mp-mark {
         flex-shrink: 0;
@@ -178,6 +182,10 @@
         background: var(--btn2-bg);
         color: var(--fg);
       }
+      /* Wide enough for both labels, so "Copied" never moves Quit. */
+      #copy-details {
+        min-width: 8.5em;
+      }
       button:focus-visible {
         outline: 2px solid var(--ring);
         outline-offset: 2px;
@@ -205,7 +213,7 @@
 
       <!-- RUNNING -->
       <section id="running">
-        <h1>Updating your data</h1>
+        <h1 id="running-title">Starting DorkOS</h1>
         <p class="mp-meta">
           <span id="step" role="status"
             ><span id="step-name"></span
@@ -223,13 +231,13 @@
           aria-valuemin="0"
           hidden
         ></div>
-        <p class="mp-note">This happens once after an update. It can take a few minutes.</p>
+        <p class="mp-note" id="note" hidden></p>
       </section>
 
       <!-- FAILED -->
       <section id="failed" hidden>
-        <h1 id="failed-title">Couldn’t update your data</h1>
-        <p class="mp-meta" id="unchanged">Nothing was changed. Your data is as it was.</p>
+        <h1 id="failed-title"></h1>
+        <p class="mp-meta" id="data-note" hidden></p>
         <div class="mp-warn" role="alert">
           <span id="failed-notice"></span>
           <p class="mp-detail" id="detail"></p>

@@ -7,8 +7,9 @@
  * CLI leaves one there before it imports the server, and prints one line per
  * step (the backup, the update, checking open chats, starting DorkOS), a
  * reminder every 30 seconds, and how it ended once DorkOS listens. A start with nothing to
- * update sends only boot beats (`alive`), and a new install's first start
- * (`firstBoot`) is not an update, so both print nothing.
+ * update sends boot beats (`alive`) and names its last two steps (`boot-step`),
+ * and a new install's first start (`firstBoot`) is not an update, so both print
+ * nothing.
  *
  * @module lib/data-update-progress
  */
@@ -48,7 +49,10 @@ type MigrationPhaseEvent =
       error: string;
       changed?: boolean;
       migration?: { index: number; total: number; tag: string };
-    };
+    }
+  /** A start with nothing to update, at step 3 or 4 or stopped there; the terminal prints none. */
+  | { phase: 'boot-step'; name: string }
+  | { phase: 'boot-failed'; name: string; error: string };
 
 /** The process surface the printer uses; a test passes its own. */
 export interface ProgressProcess {

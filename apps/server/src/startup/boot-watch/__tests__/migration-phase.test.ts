@@ -2,7 +2,8 @@
  * The boot's data update, over real databases and the real worker: the hook
  * hears start, the four steps, heartbeats and the end (or the failure), the log
  * carries QA's lines, a first start reports quietly (no backup step, marked
- * `firstBoot`), and a start with nothing to update tells nobody anything.
+ * `firstBoot`), and a start with nothing to update names only its last two
+ * steps, uncounted.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
@@ -212,10 +213,28 @@ describe('updateDataOnBoot', () => {
       n: all.length,
     });
 
-    // Nothing pending now: the hook hears nothing.
-    events.length = 0;
+    db.$client.close();
+  });
+
+  it('names steps 3 and 4 of a start with nothing to update, and where it failed', async () => {
+    const { db, dbPath, backupsDir } = olderInstall();
+    const input = { db, dbPath, backupsDir, scope: {} };
     await updateDataOnBoot(input);
-    expect(events).toEqual([]);
+    const { scope, events } = recordingScope();
+
+    await updateDataOnBoot({ ...input, scope });
+    dataUpdateSteps.starting();
+    dataUpdateSteps.failed(new Error('port in use'));
+    // A clean start ends with nothing to say.
+    await updateDataOnBoot({ ...input, scope });
+    dataUpdateSteps.finished();
+
+    expect(events).toEqual([
+      { phase: 'boot-step', name: 'check-chats' },
+      { phase: 'boot-step', name: 'start' },
+      { phase: 'boot-failed', name: 'start', error: 'port in use' },
+      { phase: 'boot-step', name: 'check-chats' },
+    ]);
     db.$client.close();
   });
 

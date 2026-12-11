@@ -49,6 +49,9 @@ describe('installBootHook', () => {
     hook({ phase: 'failed', step: 4, total: 4, error: 'EADDRINUSE', changed: true });
     const migration = { index: 12, total: 40, tag: '0042_agent_ids' };
     hook({ phase: 'failed', step: 2, total: 4, error: 'no such table', changed: false, migration });
+    // A start with nothing to update.
+    hook({ phase: 'boot-step', name: 'check-chats' });
+    hook({ phase: 'boot-failed', name: 'check-chats', error: 'EADDRINUSE' });
 
     expect(sent).toEqual([
       { type: 'booting' },
@@ -68,6 +71,8 @@ describe('installBootHook', () => {
         changed: false,
         migration,
       },
+      { type: 'boot-step', name: 'check-chats' },
+      { type: 'boot-failed', name: 'check-chats', error: 'EADDRINUSE' },
     ]);
   });
 

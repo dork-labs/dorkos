@@ -1,5 +1,5 @@
 /**
- * The "Updating your data" window itself.
+ * The start-up window itself ("Updating your data", "Starting DorkOS").
  *
  * - **Frameless, 480×340, centred, fixed size**, on the app's background
  *   colour; the whole page drags.
@@ -31,6 +31,7 @@ import {
   DATA_UPDATE_STEP_NAMES,
   DATA_UPDATE_TRY_AGAIN_CHANNEL,
   DATA_UPDATE_VIEW_CHANNEL,
+  failedTitle,
   type DataUpdateView,
 } from '../../shared/data-update-page';
 import { isQuitting } from '../quit-guard';
@@ -58,22 +59,25 @@ function fromOwnPage(event: IpcMainInvokeEvent): boolean {
 }
 
 /**
- * What "Copy details" puts on the clipboard: the error, the step, the
- * migration it stopped in when there was one (support's only place to see it),
- * the version.
+ * What "Copy details" puts on the clipboard: the failed screen's title, the
+ * step, the error, the migration it stopped in when there was one (support's
+ * only place to see it), the version.
  *
  * @param view - The failed screen's view.
  */
-export function dataUpdateDetails(view: DataUpdateView): string {
+export function dataUpdateDetails(view: Extract<DataUpdateView, { state: 'failed' }>): string {
   const names: readonly string[] = DATA_UPDATE_STEP_NAMES;
-  const name = view.total === names.length && view.step ? ` (${names[view.step - 1]})` : '';
+  const name = view.step !== null ? names[view.step - 1] : undefined;
+  // A start with no update names its step but has no count.
   const where =
-    view.step !== null && view.total !== null ? `Step ${view.step} of ${view.total}${name}: ` : '';
-  const error = view.state === 'failed' ? view.error : '';
-  const what = view.state === 'failed' && view.firstBoot ? 'set up' : 'update';
-  const one = view.state === 'failed' ? view.migration : undefined;
+    view.step !== null && view.total !== null
+      ? `Step ${view.step} of ${view.total}${view.total === names.length ? ` (${name})` : ''}: `
+      : name
+        ? `${name}: `
+        : '';
+  const one = view.migration;
   const migration = one ? `Migration ${one.index} of ${one.total} (${one.tag})\n` : '';
-  return `Couldn't ${what} your data.\n${where}${error}\n${migration}DorkOS ${app.getVersion()}`;
+  return `${failedTitle(view)}.\n${where}${view.error}\n${migration}DorkOS ${app.getVersion()}`;
 }
 
 function registerIpc(): void {

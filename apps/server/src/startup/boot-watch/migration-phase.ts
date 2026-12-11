@@ -22,7 +22,9 @@
  * a fresh home; the watchers stay quiet. With no hook it migrates on this thread.
  *
  * The same hook hears `alive` every few seconds while the server boots
- * (`boot-progress.ts` beside this), with the last boot step it reached.
+ * (`boot-progress.ts` beside this), with the last boot step it reached. A start
+ * with nothing to update still names its last two steps (`boot-step`), so the
+ * desktop app can say what a slow start is doing; the CLI prints none of them.
  *
  * @module startup/boot-watch/migration-phase
  */
@@ -58,12 +60,17 @@ export const DATA_UPDATE_STEPS = ['backup', 'update', 'check-chats', 'start'] as
 /** One of {@link DATA_UPDATE_STEPS}. */
 export type DataUpdateStep = (typeof DATA_UPDATE_STEPS)[number];
 
+/** The two steps every start runs, update or not: the boot's own. */
+export type BootStep = Extract<DataUpdateStep, 'check-chats' | 'start'>;
+
 /**
  * What the hook is told. A data update sends, in order: `start`, step 1 (the
  * backup, on this thread) unless the database is empty, step 2 (the
  * migrations), `in-worker` when a worker took them, heartbeats meanwhile,
  * `updated` once they committed, steps 3 and 4 as the boot reaches them, and
  * `end` once the server listens; or `failed` at whichever step stopped it.
+ * A start with nothing to update sends only `boot-step` as it reaches steps 3
+ * and 4, and `boot-failed` if it stops in one.
  */
 export type MigrationPhaseEvent =
   /** Every few seconds while the server boots (`boot-progress.ts`), with the last step reached. */
@@ -87,6 +94,10 @@ export type MigrationPhaseEvent =
   | { phase: 'updated' }
   /** The server is listening: the whole update is over. */
   | { phase: 'end' }
+  /** A start with no data update reached step 3 or 4; there is no count, as nothing else ran. */
+  | { phase: 'boot-step'; name: BootStep }
+  /** That start stopped in the step it last reached. `error` is the raw message. */
+  | { phase: 'boot-failed'; name: BootStep; error: string }
   /**
    * A step failed. `changed`: whether the data had already been updated (a
    * failure in step 3 or 4); before that, everything was rolled back. `error`
@@ -222,8 +233,12 @@ function snapshotBeforeMigrating(input: UpdateDataInput): string | null {
   return snapshot;
 }
 
-/** The update past its migrations, while the boot runs steps 3 and 4; null otherwise. */
-let afterMigrations: { hook: unknown; step: number } | null = null;
+/**
+ * The boot's steps 3 and 4 while it runs them, with a hook to tell; null
+ * otherwise. `update`: a data update ran this boot (its steps carry a count,
+ * and its failure says the data was updated); without one they are `boot-step`s.
+ */
+let bootSteps: { hook: unknown; update: boolean; name: BootStep } | null = null;
 
 /** Tell the hook a step of {@link DATA_UPDATE_STEPS} started, 1-based. */
 function tellStep(hook: unknown, name: DataUpdateStep): number {
@@ -232,11 +247,19 @@ function tellStep(hook: unknown, name: DataUpdateStep): number {
   return step;
 }
 
+/** Enter step 3 or 4, telling the hook the way this boot reports them. */
+function enterBootStep(hook: unknown, update: boolean, name: BootStep): void {
+  bootSteps = { hook, update, name };
+  if (update) tellStep(hook, name);
+  else tell(hook, { phase: 'boot-step', name });
+}
+
 /**
  * Bring the database up to date before anything else uses it.
  *
- * Nothing pending: prune the backup folder and return. An empty database with
- * no hook (the dev server): migrate here, quietly. Otherwise: tell the hook,
+ * Nothing pending: prune the backup folder, tell a hook that step 3 began
+ * (`boot-step`), and return. An empty database with no hook (the dev server):
+ * migrate here, quietly. Otherwise: tell the hook,
  * take the backup copy on this thread as step 1 (unless the database is empty),
  * then migrate in a worker as step 2, heartbeat meanwhile, and tell the hook
  * once the data is updated and step 3 begins; the boot reports the rest
@@ -252,10 +275,13 @@ export async function updateDataOnBoot(input: UpdateDataInput): Promise<void> {
   const pending = pendingMigrationTags(input.db.$client, folder);
   const firstBoot = !databaseHoldsUserData(input.db);
   const hook = (input.scope ?? (globalThis as Record<symbol, unknown>))[DESKTOP_MIGRATION_PHASE];
-  afterMigrations = null;
+  bootSteps = null;
   if (pending.length === 0 || (firstBoot && typeof hook !== 'function')) {
     snapshotBeforeMigrating(input);
-    if (pending.length === 0) return;
+    if (pending.length === 0) {
+      if (typeof hook === 'function') enterBootStep(hook, false, 'check-chats');
+      return;
+    }
     runMigrations(input.db, folder);
     logger.info(`[DB] new database set up (${pending.length} migrations)`);
     return;
@@ -299,7 +325,7 @@ export async function updateDataOnBoot(input: UpdateDataInput): Promise<void> {
     if (firstBoot) logger.info(`[DB] new database set up (${pending.length} migrations, ${took})`);
     else logger.info(`[DB] data update done (${took})`);
     tell(hook, { phase: 'updated' });
-    afterMigrations = { hook, step: tellStep(hook, 'check-chats') };
+    enterBootStep(hook, true, 'check-chats');
   } catch (error) {
     step ||= 1;
     // A migration's failure keeps its own number for the log lines above (`migration 3/5`).
@@ -326,34 +352,35 @@ export async function updateDataOnBoot(input: UpdateDataInput): Promise<void> {
 }
 
 /**
- * The data update's last two steps, which the boot itself reaches: whoever
- * watches the update keeps watching until the server listens, and hears how
- * the boot ended. `startTelemetryExtensionsAndRuntimes` starts step 4, and
- * `boot-progress.ts` finishes or fails the update as the start ends. Each call
- * is a no-op when no update ran this boot, and after
- * {@link dataUpdateSteps.finished} or {@link dataUpdateSteps.failed}.
+ * Steps 3 and 4, which the boot itself reaches, update or not: whoever watches
+ * keeps watching until the server listens, and hears how the boot ended.
+ * `startTelemetryExtensionsAndRuntimes` starts step 4, and `boot-progress.ts`
+ * finishes or fails the start as it ends. Each call is a no-op when the boot
+ * never reached step 3 with a hook to tell (a failed update, the dev server),
+ * and after {@link dataUpdateSteps.finished} or {@link dataUpdateSteps.failed}.
  */
 export const dataUpdateSteps = {
   /** Step 4: the chats are checked, and the rest of the boot begins. */
   starting(): void {
-    if (afterMigrations) afterMigrations.step = tellStep(afterMigrations.hook, 'start');
+    if (bootSteps) enterBootStep(bootSteps.hook, bootSteps.update, 'start');
   },
-  /** The server is listening: the update is over. */
+  /** The server is listening: an update this boot ran is over. */
   finished(): void {
-    if (!afterMigrations) return;
-    tell(afterMigrations.hook, { phase: 'end' });
-    afterMigrations = null;
+    if (bootSteps?.update) tell(bootSteps.hook, { phase: 'end' });
+    bootSteps = null;
   },
   /**
-   * The boot failed after the data was updated, at step 3 or 4.
+   * The boot failed at step 3 or 4: after the data was updated, when an update ran.
    *
    * @param error - What stopped it.
    */
   failed(error: unknown): void {
-    if (!afterMigrations) return;
-    const { hook, step } = afterMigrations;
-    afterMigrations = null;
+    if (!bootSteps) return;
+    const { hook, update, name } = bootSteps;
+    bootSteps = null;
     const message = error instanceof Error ? error.message : String(error);
+    if (!update) return tell(hook, { phase: 'boot-failed', name, error: message });
+    const step = DATA_UPDATE_STEPS.indexOf(name) + 1;
     const total = DATA_UPDATE_STEPS.length;
     tell(hook, { phase: 'failed', step, total, error: message, changed: true });
   },

@@ -544,8 +544,9 @@ if (refusedSwitch !== null) {
     // guaranteed to be seen before the app quits.
     try {
       localBrowserBridge = await startLocalBrowserBridge(getRendererUrl, getMainWindow);
-      // A long data update shows its own window, with the tray to reach it; a
-      // failed one waits there (data-update/). `false`: the app is quitting.
+      // A slow start (a data update, or a big install) shows its own window, with
+      // the tray to reach it; a failed one waits there (data-update/). `false`:
+      // the app is quitting.
       const onWindowOpened = () => setupTray(trayOptions);
       if (!(await startServerShowingUpdate({ startServer, onWindowOpened }))) return;
       // Before any window loads: the person at their own Mac never types a
