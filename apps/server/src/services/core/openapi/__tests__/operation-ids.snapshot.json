@@ -393,7 +393,7 @@
   "GET /api/work-items/chats": "work-graph.work_item_chats",
   "GET /api/workspaces": "workspaces.list",
   "GET /api/workspaces/disk-checkouts": "workspaces.scan",
-  "GET /api/workspaces/lookup": "workspaces.getLookup",
+  "GET /api/workspaces/lookup": "workspaces.lookup",
   "GET /api/workspaces/{id}": "workspaces.get",
   "PATCH /api/agents/current": "agents.updateCurrent",
   "PATCH /api/agents/{agentId}/mcp-servers/{name}": "mcp.update",
