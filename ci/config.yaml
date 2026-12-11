@@ -558,3 +558,12 @@ local:
   heavy_second_swap_growth_max_mb: 512
   heavy_second_max_load: 16
   heavy_second_disk_min_gb: 50
+  # THE DISK FLOOR (ci/ledger/261211-075000-heavy-disk-floor; scripts/lib/heavy-disk.sh).
+  # Every heavy job (never the commit gate) reads the free disk first. Under
+  # heavy_disk_floor_gb it runs nothing and exits 75; under heavy_disk_alert_gb
+  # it runs after printing the top five growers by path and owner. 25 is the
+  # floor contributing/ci.md has named since October, which nothing enforced
+  # for the first job; 30 gives a warning band before it. On 2026-12-10 the
+  # Mac went from 26 GB to 2.2 GB in an hour with dork.db open.
+  heavy_disk_floor_gb: 25
+  heavy_disk_alert_gb: 30

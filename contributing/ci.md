@@ -118,7 +118,7 @@ Queue settings: squash, `ALLGREEN`, build and merge up to 5 per group, check tim
 - **Exit 75 means "try again later", not a failure.** Nothing ran. Wait and rerun the same command.
 - **What a person can do:** the app shows the waiting jobs, and a person can let one through now, mark it urgent, or move it to the front. `DORKOS_LOAD_GATE_LINE=0` skips the gate for one run; `DORKOS_HEAVY_LOCK=0` skips every cap. Both are recorded.
 
-**The disk floor is 25 GB free** on a shared Mac. Under it, start no heavy run and no new worktree install, and free space first: remove merged worktrees (`scripts/worktree-janitor.sh`), then, only when no other worktree is building, `pnpm store prune`. A second heavy run beside the first needs 50 GB (`local.heavy_second_disk_min_gb` in `ci/config.yaml`). Briefs, heartbeats and skills cite this number and never set their own.
+**The disk floor is 25 GB free** on a shared Mac (`local.heavy_disk_floor_gb`). `pnpm heavy` and every other heavy job enforce it: under 25 GB a job runs nothing and exits 75, and under 30 GB (`local.heavy_disk_alert_gb`) it runs after a warning. Both print the top five growers, by path and owner (`scripts/lib/heavy-disk.sh`). The commit gate is never refused. Under the floor, start no heavy run and no new worktree install, and free space first: remove merged worktrees (`scripts/worktree-janitor.sh`), then, only when no other worktree is building, `pnpm store prune`. A second heavy run beside the first needs 50 GB (`local.heavy_second_disk_min_gb` in `ci/config.yaml`). Briefs, heartbeats and skills cite this number and never set their own.
 
 ## What runs where
 
