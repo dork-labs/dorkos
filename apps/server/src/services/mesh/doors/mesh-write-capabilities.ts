@@ -36,6 +36,7 @@ import { defaultMemoryTemplate } from '@dorkos/memory';
 import { defineCapability } from '../../core/capabilities/capability-definition.js';
 import { CapabilityToolError } from '../../core/capabilities/mcp-envelope.js';
 import { validateBoundary, validateBoundaryOrDorkHome } from '../../../lib/boundary.js';
+import { UnfitAgentFolderError, validateAgentFolder } from '../../../lib/fs/agent-folder.js';
 import { logger } from '../../../lib/logger.js';
 import { notifyAgentCreated } from '../../core/agent-created-hook.js';
 import { personActivityActor } from '../../record/activity/activity-actor.js';
@@ -65,7 +66,8 @@ async function inBoundary(
 ): Promise<string> {
   try {
     return await check(folder);
-  } catch {
+  } catch (err) {
+    if (err instanceof UnfitAgentFolderError) throw meshRefusal('MESH_UNFIT_AGENT_FOLDER');
     throw outsideBoundary();
   }
 }
@@ -150,8 +152,9 @@ export const meshRegisterAgentCapability = defineCapability({
     const mesh = meshOf(deps);
     const { path: projectPath, overrides, approver, scanRoot } = input;
     // System and marketplace-installed agents live under `{dorkHome}/agents/*`,
-    // so registering one there is in bounds even under a project boundary.
-    const agentPath = await inBoundary(projectPath, validateBoundaryOrDorkHome);
+    // so registering one there is in bounds even under a project boundary; a
+    // folder every agent's instructions share is not (DOR-4102).
+    const agentPath = await inBoundary(projectPath, validateAgentFolder);
     // The scan root must sit inside the boundary AND hold the agent's folder,
     // or the namespace taken from it would climb out of the scanned tree (ADR-0032).
     let checkedScanRoot: string | undefined;

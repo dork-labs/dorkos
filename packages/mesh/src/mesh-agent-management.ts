@@ -23,7 +23,7 @@ import { subjectForAgent } from './relay-bridge.js';
 import type { TopologyManager, TopologyView, CrossNamespaceRule } from './topology.js';
 import { readManifest, probeManifest, writeManifest, removeManifest } from './manifest.js';
 import type { DiscoveryDeps } from './mesh-discovery.js';
-import { upsertAutoImported } from './mesh-discovery.js';
+import { upsertAutoImported, type AutoImportResult } from './mesh-discovery.js';
 
 /**
  * What {@link syncFromDisk} did with a directory.
@@ -34,10 +34,10 @@ import { upsertAutoImported } from './mesh-discovery.js';
  * - `duplicate-id` — the manifest names an id another directory still holds, so
  *   nothing was written.
  * - `inside-room-files` — the directory is inside a room's files, where no agent
- *   registers (spec `agent-home-desk` §3.3); nothing was written.
+ *   registers (spec `agent-home-desk` §3.3); nothing was written. Likewise `shared-folder`.
  */
 export type SyncFromDiskResult =
-  'synced' | 'no-manifest' | 'duplicate-id' | 'inside-room-files' | 'awaiting-fold';
+  Exclude<AutoImportResult, 'registered' | 'relocated'> | 'synced' | 'no-manifest';
 
 /** Dependencies required by agent management functions. */
 export interface AgentManagementDeps {
@@ -496,8 +496,8 @@ export async function removeAgent(
  *   included), `'no-manifest'` when the directory holds none, `'duplicate-id'`
  *   when another directory still holds this identity and nothing was written,
  *   `'inside-room-files'` when the directory is inside a room's files, where no
- *   agent registers, `'awaiting-fold'` when its row waits for the boot to move
- *   it to its folded id (DOR-5604).
+ *   agent registers (or `'shared-folder'`, one every agent shares), `'awaiting-fold'`
+ *   when its row waits for the boot to move it to its folded id (DOR-5604).
  */
 export async function syncFromDisk(
   projectPath: string,
@@ -506,9 +506,7 @@ export async function syncFromDisk(
   const manifest = await readManifest(projectPath, discoveryDeps.logger);
   if (!manifest) return 'no-manifest';
   const result = await upsertAutoImported(manifest, projectPath, discoveryDeps);
-  return result === 'duplicate-id' || result === 'inside-room-files' || result === 'awaiting-fold'
-    ? result
-    : 'synced';
+  return result === 'registered' || result === 'relocated' ? 'synced' : result;
 }
 
 // --- Health & Observability ---
