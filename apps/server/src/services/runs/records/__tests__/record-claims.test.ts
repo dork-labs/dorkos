@@ -1,0 +1,302 @@
+/**
+ * What a record may claim (spec `computer-side-starts-alone` §5.5; Security's
+ * C13 read, M1 and M5): where a record came from is built by the server, a
+ * record names only its own run or chat and that chat's agent, a record with
+ * neither is the computer's, anything unknown refuses, and a mark only adds.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { eq, turnRuns, type Db } from '@dorkos/db';
+import { createTestDb } from '@dorkos/test-utils/db';
+import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
+import type { ComputerRecord } from '@dorkos/shared/computer-records';
+import type { RunStatus } from '@dorkos/shared/turn-port';
+import type { StreamEvent } from '@dorkos/shared/types';
+import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
+import {
+  carryTurnLevel,
+  markRunningTurnOutsider,
+  marksOf,
+  recordTurnLevels,
+} from '../../../core/turn-power/turn-levels.js';
+import { createRunBackgroundWork } from '../../run-background-work.js';
+import { RunStore } from '../../run-store.js';
+import { mintLocalRecordFrom } from '../from.js';
+import {
+  createRecordWriters,
+  RecordWriterNotReadyError,
+  resetRecordPorts,
+  setRecordPorts,
+  type RecordFrom,
+  type RecordWriters,
+} from '../index.js';
+
+const EPOCH = '01BOOTEPOCH000000000000000';
+const OTHER_EPOCH = '01OTHERBOOT000000000000000';
+const AGENT = '01HZY8X3K7Q4M2N6P9R5T1V0WB';
+const OTHER_AGENT = '01HZY8X3K7Q4M2N6P9R5T1V0WD';
+const AT = 1_764_547_200_000;
+
+let db: Db;
+let store: RunStore;
+let writers: RecordWriters;
+let counter = 0;
+const fresh = () => `chat-writers-${(counter += 1)}`;
+
+/** A run of `chat` on Codex for `agentId`, put straight into `status`, owned by `epoch`. */
+function runOf(chat: string, status: RunStatus = 'running', agentId = AGENT, epoch = EPOCH) {
+  const run = store.create({ chatKey: chat, status: 'queued', openedBy: 'caller', origin: null });
+  db.update(turnRuns)
+    .set({ status, agentId, runtime: 'codex', ownerEpoch: epoch })
+    .where(eq(turnRuns.id, run.id))
+    .run();
+  return store.get(run.id)!;
+}
+
+const agent = (agentId = AGENT) => ({ kind: 'agent', agentId }) as const;
+const runtime = { kind: 'runtime', runtime: 'codex' } as const;
+const beat = (chatId: string, actor: ComputerRecord['actor'] = agent()): ComputerRecord => ({
+  kind: 'beat_noted',
+  actor,
+  at: AT,
+  chatId,
+});
+const write = (record: ComputerRecord) => writers.write(record, mintLocalRecordFrom());
+
+beforeEach(() => {
+  db = createTestDb();
+  store = new RunStore(db, { epoch: EPOCH });
+  writers = createRecordWriters({ work: createRunBackgroundWork(db, store), store });
+  // Today's functions, as the boot registers them; a beat note and a config write just count.
+  setRecordPorts({
+    agentOf: (id) => (id === AGENT ? { name: 'Demo', path: '/agents/demo' } : undefined),
+    beatNoted: () => undefined,
+    configWrite: () => undefined,
+    notice: () => undefined,
+    carryLevel: carryTurnLevel,
+  });
+});
+
+afterEach(() => {
+  resetRecordPorts();
+  vi.restoreAllMocks();
+});
+
+describe('where a record came from is built by the server (M1)', () => {
+  it('throws for a source that only looks like this computer', () => {
+    const chat = fresh();
+    runOf(chat);
+    const lookAlike = JSON.parse(JSON.stringify(mintLocalRecordFrom())) as RecordFrom;
+    expect(() => writers.write(beat(chat), lookAlike)).toThrow(/built by the server/);
+  });
+
+  it('does not type-check without one', () => {
+    const chat = fresh();
+    runOf(chat);
+    // @ts-expect-error -- `from` is required, with no default.
+    expect(() => writers.write(beat(chat))).toThrow(/built by the server/);
+  });
+});
+
+describe('a writer whose port is not registered fails loudly', () => {
+  it('throws, naming the kind and the port, for the producer’s wrapper to log', () => {
+    const chat = fresh();
+    runOf(chat);
+    resetRecordPorts();
+    setRecordPorts({ agentOf: () => ({ name: 'Demo', path: '/agents/demo' }) });
+    expect(() => write(beat(chat))).toThrow(
+      new RecordWriterNotReadyError('beat_noted', 'beatNoted')
+    );
+  });
+});
+
+describe('a record that names a run (M1, K3)', () => {
+  it('is written when the run is this computer’s, live, and the actor is its agent', () => {
+    const chat = fresh();
+    const run = runOf(chat);
+    expect(write({ ...beat(chat), runId: run.id })).toBe(true);
+  });
+
+  it.each<[string, () => ComputerRecord]>([
+    ['an unknown run', () => ({ ...beat(fresh()), runId: '01HZY8X3K7Q4M2N6P9R5T1V0WZ' })],
+    [
+      'a live run another process holds',
+      () => {
+        const chat = fresh();
+        return { ...beat(chat), runId: runOf(chat, 'running', AGENT, OTHER_EPOCH).id };
+      },
+    ],
+    [
+      'a run that has ended',
+      () => {
+        const chat = fresh();
+        return { ...beat(chat), runId: runOf(chat, 'ended').id };
+      },
+    ],
+    [
+      'an actor that is not the run’s',
+      () => {
+        const chat = fresh();
+        return { ...beat(chat, agent(OTHER_AGENT)), runId: runOf(chat).id };
+      },
+    ],
+    [
+      'a runtime as actor on a run that has an agent',
+      () => {
+        const chat = fresh();
+        return { ...beat(chat, runtime), runId: runOf(chat).id };
+      },
+    ],
+    ['a run of another chat', () => ({ ...beat(fresh()), runId: runOf(fresh()).id })],
+  ])('refuses %s', (_case, record) => {
+    expect(write(record())).toBe(false);
+  });
+});
+
+describe('a record that names a chat and no run (M1)', () => {
+  it('is written when the chat is on this computer and the actor is its agent', () => {
+    const chat = fresh();
+    runOf(chat, 'ended');
+    expect(write(beat(chat))).toBe(true);
+  });
+
+  it('counts a chat an earlier boot of this computer ran as placed here', () => {
+    const chat = fresh();
+    runOf(chat, 'ended', AGENT, OTHER_EPOCH);
+    expect(write(beat(chat))).toBe(true);
+  });
+
+  it.each<[string, () => ComputerRecord]>([
+    ['a chat nobody placed', () => beat(fresh())],
+    [
+      'another agent as actor',
+      () => {
+        const chat = fresh();
+        runOf(chat);
+        return beat(chat, agent(OTHER_AGENT));
+      },
+    ],
+    [
+      'a runtime as actor, with no agent known for the chat',
+      () => {
+        const chat = fresh();
+        runOf(chat);
+        return beat(chat, runtime);
+      },
+    ],
+  ])('refuses %s', (_case, record) => {
+    expect(write(record())).toBe(false);
+  });
+
+  it('refuses when the lookup fails, and falls back to nothing', () => {
+    const chat = fresh();
+    runOf(chat);
+    vi.spyOn(store, 'listForChat').mockImplementation(() => {
+      throw new Error('disk gone');
+    });
+    expect(write(beat(chat))).toBe(false);
+  });
+});
+
+describe('a record with no run and no chat is the computer’s (M1)', () => {
+  const config = (actor: ComputerRecord['actor']): ComputerRecord => ({
+    kind: 'config_write',
+    actor,
+    at: AT,
+    subsystem: 'the Doe sign-in',
+    section: 'runtimes',
+    before: {},
+    after: {},
+  });
+
+  it('is written with a runtime as actor', () => {
+    expect(write(config(runtime))).toBe(true);
+  });
+
+  it('refuses an agent as actor', () => {
+    expect(write(config(agent()))).toBe(false);
+  });
+});
+
+describe('a payload that names an agent names the actor', () => {
+  const rulesNotice = (chat: string, agentId: string): ComputerRecord => ({
+    kind: 'notice',
+    actor: agent(),
+    at: AT,
+    chatId: chat,
+    notice: { notificationKind: 'agent.folder_rules_too_long', agentId, hash: 'ab12' },
+  });
+
+  it('writes a notice about the actor', () => {
+    const chat = fresh();
+    runOf(chat);
+    expect(write(rulesNotice(chat, AGENT))).toBe(true);
+  });
+
+  it('refuses a notice about another agent', () => {
+    const chat = fresh();
+    runOf(chat);
+    expect(write(rulesNotice(chat, OTHER_AGENT))).toBe(false);
+  });
+});
+
+describe('a required re-key that is refused throws, so the re-key rolls back', () => {
+  it('throws for a record that does not parse', () => {
+    const record = {
+      kind: 'chat_rekeyed',
+      actor: agent(),
+      at: AT,
+      fromChatId: fresh(),
+      required: true,
+    } as unknown as ComputerRecord;
+    expect(() => write(record)).toThrow(/does not parse/);
+  });
+
+  it('throws for a chat not on this computer', () => {
+    const record: ComputerRecord = {
+      kind: 'chat_rekeyed',
+      actor: agent(),
+      at: AT,
+      fromChatId: fresh(),
+      toChatId: fresh(),
+      required: true,
+    };
+    expect(() => write(record)).toThrow(/required re-key/);
+  });
+});
+
+describe('a mark record only adds (M5)', () => {
+  /** One turn through the real turn recorder, so the chat has a level. */
+  async function turn(sessionId: string) {
+    const recorder = recordTurnLevels(
+      {
+        type: 'claude-code',
+        getCapabilities: () => CLAUDE_CODE_CAPABILITIES,
+        async *sendMessage(): AsyncGenerator<StreamEvent> {
+          yield { type: 'done', data: {} } as StreamEvent;
+        },
+      } as unknown as AgentRuntime,
+      () => 'bypassPermissions'
+    );
+    for await (const _event of recorder.sendMessage(sessionId, 'hi')) {
+      // drain
+    }
+  }
+
+  it('a clean chat carried onto a marked chat keeps every mark', async () => {
+    const clean = fresh();
+    const marked = fresh();
+    runOf(clean);
+    await turn(clean);
+    await turn(marked);
+    markRunningTurnOutsider(marked);
+    expect(marksOf(marked, undefined).outsider).toBe(true);
+    const carry: ComputerRecord = {
+      kind: 'mark_raised',
+      actor: agent(),
+      at: AT,
+      raised: { mark: 'alias_level', fromChatId: clean, toChatId: marked },
+    };
+    expect(write(carry)).toBe(true);
+    expect(marksOf(marked, undefined).outsider).toBe(true);
+  });
+});

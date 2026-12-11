@@ -25,21 +25,26 @@
  */
 import { z } from 'zod';
 import { BackgroundTaskTypeSchema } from './schemas.js';
-import { RelayAgentIdSchema } from './session-relay.js';
 import { BackgroundWorkIdSchema } from './tools-port.js';
 import { RunIdSchema } from './turn-port.js';
+import {
+  ActivityRecordSchema,
+  ConfigWriteRecordSchema,
+  FullActionRecordSchema,
+  McpSignInEvidenceRecordSchema,
+  ToolUseRecordSchema,
+} from './computer-records/audit.js';
+import { ComputerRecordActorSchema, ComputerTimeSchema } from './computer-records/base.js';
+import {
+  BeatNotedRecordSchema,
+  ChatRekeyedRecordSchema,
+  SeatFailedRecordSchema,
+} from './computer-records/chat.js';
+import { MarkRaisedRecordSchema } from './computer-records/marks.js';
+import { NoticeRecordSchema } from './computer-records/notices.js';
 
-/** Who did what a record reports: an agent, by its Mesh id, or a runtime acting for an agentless chat. */
-export const ComputerRecordActorSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('agent'), agentId: RelayAgentIdSchema }),
-  z.strictObject({ kind: z.literal('runtime'), runtime: z.string().min(1).max(64) }),
-]);
-
-/** See {@link ComputerRecordActorSchema}. */
-export type ComputerRecordActor = z.infer<typeof ComputerRecordActorSchema>;
-
-/** Milliseconds since the epoch, on the computer's clock. */
-const ComputerTimeSchema = z.number().int().nonnegative();
+export { ComputerRecordActorSchema, type ComputerRecordActor } from './computer-records/base.js';
+export { COMPUTER_NOTICE_KINDS } from './computer-records/notices.js';
 
 /**
  * One piece of background work started for a run, registered as it starts.
@@ -62,10 +67,30 @@ const BackgroundWorkRegisteredSchema = z.strictObject({
 });
 
 /** Every record a computer reports, discriminated on `kind`. */
-export const ComputerRecordSchema = z.discriminatedUnion('kind', [BackgroundWorkRegisteredSchema]);
+export const ComputerRecordSchema = z.discriminatedUnion('kind', [
+  BackgroundWorkRegisteredSchema,
+  ToolUseRecordSchema,
+  ActivityRecordSchema,
+  FullActionRecordSchema,
+  ConfigWriteRecordSchema,
+  McpSignInEvidenceRecordSchema,
+  NoticeRecordSchema,
+  MarkRaisedRecordSchema,
+  SeatFailedRecordSchema,
+  BeatNotedRecordSchema,
+  ChatRekeyedRecordSchema,
+]);
 
 /** One record. See {@link ComputerRecordSchema}. */
 export type ComputerRecord = z.infer<typeof ComputerRecordSchema>;
 
 /** One record kind. */
 export type ComputerRecordKind = ComputerRecord['kind'];
+
+/** One record of a given kind. */
+export type ComputerRecordOf<K extends ComputerRecordKind> = Extract<ComputerRecord, { kind: K }>;
+
+/** Every record kind, in the union's order: what a complete sink takes. */
+export const COMPUTER_RECORD_KINDS = ComputerRecordSchema.options.map(
+  (option) => option.shape.kind.value
+) as readonly ComputerRecordKind[];

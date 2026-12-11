@@ -1,0 +1,146 @@
+/**
+ * The space services the record writers hand on to, registered by the boot
+ * that builds them: today's functions, reached through a port rather than an
+ * import, since `runs` imports no other service domain's code. The step that
+ * moves a kind's producer registers its ports. A writer whose port is not
+ * registered throws {@link RecordWriterNotReadyError}, which reaches the
+ * producer's wrapper and is logged there: never a silent drop.
+ *
+ * @module services/runs/records/ports
+ */
+import type { ComputerRecordOf } from '@dorkos/shared/computer-records';
+import type { UserConfig } from '@dorkos/shared/config-schema';
+import type { FullAction } from '../../core/turn-power/full-autonomy.js';
+import type { ReadMarkSource } from '../../core/turn-power/live-outsider-turns.js';
+import type { McpAuthEvidencePort } from '../../mesh/mcp-revocation.js';
+import type { ActivityService } from '../../record/activity/activity-service.js';
+import type { RecordAuditInput } from '../../record/audit/audit-trail.js';
+import type { RuntimeToolCall } from '../../record/audit/record-tool-use.js';
+import type { FailedSeatRecord } from '../../rooms/reseat/failed-seat-ledger.js';
+import type { TurnRun } from '../run-types.js';
+
+/** An agent, as the space's own directory knows it. */
+export interface RecordAgent {
+  /** What to call it. */
+  name: string;
+  /** Its home folder. */
+  path: string;
+}
+
+/** What a writer knows beyond the record: the run it was checked against, if it names one. */
+export interface RecordContext {
+  /** The record's run, live and this computer's. */
+  run?: TurnRun;
+}
+
+/** The services, each absent until its boot step registers it. */
+export interface RecordPorts {
+  /** The agent directory: a record's agent actor by its id, or `undefined` when unknown. */
+  agentOf?: (agentId: string) => RecordAgent | undefined;
+  /** The Activity feed. */
+  activity?: Pick<ActivityService, 'emit'>;
+  /**
+   * `recordAudit`, its actor and source from the ambient audit scope.
+   *
+   * @returns Whether a row was written.
+   */
+  audit?: (input: Omit<RecordAuditInput, 'actor' | 'source'>) => boolean;
+  /**
+   * `recordRuntimeToolCall`, its actor the agent at `agentPath`, or an agent
+   * DorkOS cannot name when there is none.
+   */
+  toolCall?: (
+    call: Omit<RuntimeToolCall, 'actor' | 'target'> & { agentPath?: string },
+    outcome: 'ok' | 'failed' | 'refused',
+    error?: string
+  ) => void;
+  /** `markChatTurnOutsideText`: the chat's turn read outside text from a stream. */
+  outsideText?: (chatId: string) => void;
+  /** `recordFullAction`: a Full-autonomy action's Activity line. */
+  fullAction?: (action: FullAction) => void;
+  /** `logConfigWrite`: one config section's write. */
+  configWrite?: (
+    subsystem: string,
+    section: keyof UserConfig,
+    before: unknown,
+    after: unknown
+  ) => void;
+  /** `markRunningTurnOutsider`: the chat's running turn read outside text. */
+  outsider?: (chatId: string, agentPath?: string, source?: ReadMarkSource) => void;
+  /** `noteRoomTurnWords(chatId, true)`: a room turn answered words from outside. */
+  roomWords?: (chatId: string) => void;
+  /** `carryTurnLevel`: a chat's level merged, stricter, into the id it goes by now. */
+  carryLevel?: (fromChatId: string, toChatId: string) => void;
+  /** `recordFailedSeatTurn`: a room chat's failed turn, kept for one recovery. */
+  seatFailed?: (
+    chatId: string,
+    agentPath: string | undefined,
+    failure: Omit<FailedSeatRecord, 'carry'>
+  ) => void;
+  /** `noteNonBeatMessage`: a message in the chat that is not a beat. */
+  beatNoted?: (chatId: string) => void;
+  /** The MCP revocation watch. */
+  mcpEvidence?: McpAuthEvidencePort;
+  /** Renders and raises a notice from the space side's own notification registry. */
+  notice?: (record: ComputerRecordOf<'notice'>) => void;
+  /** Counts what a teammate turn cost against the rooms in the run's own marks. */
+  teammateCost?: (run: TurnRun, costUsd: number | undefined) => void;
+  /** Moves the space rows a re-key moves; throws to refuse a required one. */
+  chatRekeyed?: (record: ComputerRecordOf<'chat_rekeyed'>) => void;
+}
+
+/** A record's writer needs a port no boot step has registered. */
+export class RecordWriterNotReadyError extends Error {
+  /**
+   * Name the kind and the missing port.
+   *
+   * @param kind - The record's kind.
+   * @param port - The port it needs.
+   */
+  constructor(
+    readonly kind: string,
+    readonly port: keyof RecordPorts
+  ) {
+    super(`No ${port} port is registered, so a ${kind} record cannot be written.`);
+    this.name = 'RecordWriterNotReadyError';
+  }
+}
+
+/**
+ * A registered port, or a loud failure naming it.
+ *
+ * @param ports - The registered ports.
+ * @param name - The port the writer needs.
+ * @param kind - The record's kind, for the failure.
+ * @throws {@link RecordWriterNotReadyError} when the port is not registered.
+ */
+export function portOf<K extends keyof RecordPorts>(
+  ports: RecordPorts,
+  name: K,
+  kind: string
+): NonNullable<RecordPorts[K]> {
+  const port = ports[name];
+  if (port === undefined) throw new RecordWriterNotReadyError(kind, name);
+  return port as NonNullable<RecordPorts[K]>;
+}
+
+let ports: RecordPorts = {};
+
+/**
+ * Register some of the services, keeping the rest.
+ *
+ * @param next - The services to register.
+ */
+export function setRecordPorts(next: RecordPorts): void {
+  ports = { ...ports, ...next };
+}
+
+/** Forget every service. For tests. */
+export function resetRecordPorts(): void {
+  ports = {};
+}
+
+/** The services registered now. */
+export function recordPorts(): RecordPorts {
+  return ports;
+}
