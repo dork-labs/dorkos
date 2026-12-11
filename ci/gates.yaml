@@ -529,7 +529,7 @@ gates:
     purpose: Requires a ledger entry for changed pipeline paths before pushing.
   - id: lefthook.pre-push.ci-midrun
     source: lefthook.yml
-    purpose: Refuses a push while this branch's test or browser-test run from the last push is under ten minutes old, since the push would cancel it.
+    purpose: Refuses a push while this branch's test or browser-test pull_request run on its last pushed commit is under ten minutes old, since the push would cancel it; prints when the refusal lifts.
 
   # --- windows-custody-witness.yml ---
   - id: wf.windows-custody-witness.x64-producer
