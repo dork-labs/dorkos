@@ -301,3 +301,25 @@ export function untrustSourceApprovals(
   );
   return true;
 }
+
+/**
+ * Trust `source` outright: written to `extensions.trustedSources`, unless it is
+ * trusted already or no copy DorkOS found came from it (spec `flow-multiproject`
+ * §9.3). Moved out of `extension-manager.ts` (Hard Rule 9).
+ *
+ * @param source - A normalized `owner/repo`.
+ * @param known - Whether a scanned copy, running or shadowed, came from it.
+ * @returns `added` when written, `already` when it was trusted, `unproven` otherwise.
+ */
+export function trustSourceWrite(source: string, known: boolean): 'added' | 'already' | 'unproven' {
+  const before = configManager.get('extensions');
+  const trusted = before.trustedSources ?? [];
+  if (trusted.some((entry) => entry.source === source)) return 'already';
+  if (!known) return 'unproven';
+  configManager.set('extensions', {
+    ...before,
+    trustedSources: [...trusted, { source, trustedAt: new Date().toISOString() }],
+  });
+  logConfigWrite('trusting a code source', 'extensions', before, configManager.get('extensions'));
+  return 'added';
+}

@@ -213,6 +213,26 @@ const AGENT_SHELL_REFUSED: RefusedGroup = [
 export const MOVED_REFUSED: readonly RefusedGroup[] = [
   CONNECTIONS_REFUSED,
   AGENT_SHELL_REFUSED,
+  // The mini apps' ready gate (`routes/extensions-ready-gate.ts`) and the
+  // marketplace's off-once-mini-apps-failed answer (`routes/marketplace-off.ts`):
+  // middleware that only holds or refuses, and grants and writes nothing. Every
+  // route behind them keeps its own line, and an agent computer refuses these too.
+  [
+    'middleware that only holds or refuses while mini apps load',
+    [
+      'ALL /api/connectors/mini-app-access',
+      'ALL /api/connectors/mini-app-access/*',
+      'ALL /api/ext/*',
+      'ALL /api/extension-decisions',
+      'ALL /api/extension-decisions/*',
+      'ALL /api/extension-frame',
+      'ALL /api/extension-frame/*',
+      'ALL /api/extensions',
+      'ALL /api/extensions/*',
+      'ALL /api/marketplace',
+      'ALL /api/marketplace/*',
+    ],
+  ],
   FILE_BROWSER_REFUSED,
   PROGRAMS_REFUSED,
   PROGRAM_CLAIMS_REFUSED,

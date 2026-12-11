@@ -385,6 +385,9 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
   ],
 };
 
+/** The ready gate's reason: it only holds or refuses, and its routes are listed. */
+const WAITS_FOR_MINI_APPS = 'Group middleware; only holds or refuses while mini apps load.';
+
 /**
  * `ALL` lines: group middleware and whole-group handlers, not one write.
  * Their writes are listed one by one; the few handlers are named.
@@ -413,6 +416,23 @@ const MOUNTS: Readonly<Record<string, string>> = {
   'ALL /api/ext/:id': 'An extension’s own page; extensions are turned on at the computer.',
   'ALL /api/ext/:id/*': 'An extension’s own page; extensions are turned on at the computer.',
   'ALL /api/extensions/media/:ticket': 'A video link: plays only, as no person (DOR-4321).',
+  // The mini apps' ready gate (`routes/extensions-ready-gate.ts`): it only holds a
+  // request until the first mini-app scan is done, or refuses it with a 503. It grants
+  // and writes nothing, runs after the network check, and each route behind it keeps
+  // its own line in this census.
+  'ALL /api/extensions': WAITS_FOR_MINI_APPS,
+  'ALL /api/extensions/*': WAITS_FOR_MINI_APPS,
+  'ALL /api/ext/*': WAITS_FOR_MINI_APPS,
+  'ALL /api/extension-frame': WAITS_FOR_MINI_APPS,
+  'ALL /api/extension-frame/*': WAITS_FOR_MINI_APPS,
+  'ALL /api/extension-decisions': WAITS_FOR_MINI_APPS,
+  'ALL /api/extension-decisions/*': WAITS_FOR_MINI_APPS,
+  'ALL /api/connectors/mini-app-access': WAITS_FOR_MINI_APPS,
+  'ALL /api/connectors/mini-app-access/*': WAITS_FOR_MINI_APPS,
+  // `routes/marketplace-off.ts`: refuses every call with a 503 once the first mini-app
+  // scan failed, and passes everything through until then. Grants and writes nothing.
+  'ALL /api/marketplace': 'Group middleware; only refuses, once the mini apps failed to start.',
+  'ALL /api/marketplace/*': 'Group middleware; only refuses, once the mini apps failed to start.',
   'ALL /api/feedback/*': 'Group middleware for feedback.',
   'ALL /api/hub/computers/*': 'Hub only: a hub has no network route.',
   'ALL /api/local-browser/*': 'Group middleware; every route is this computer only.',

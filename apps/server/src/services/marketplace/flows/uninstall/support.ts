@@ -102,6 +102,11 @@ export interface UninstallAgentRegistry {
  */
 export interface UninstallExtensionManager {
   /**
+   * Settles with the first extension scan; rejects when it failed. Absent on a
+   * stand-in that has nothing to wait for.
+   */
+  whenReady?(): Promise<void>;
+  /**
    * The copy of this extension id discovery currently resolved, if any. Read so
    * that removing a package never touches a copy of the same id that lives
    * somewhere else (DOR-2383: another plugin, or a direct install).

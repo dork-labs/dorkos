@@ -49,7 +49,7 @@ import {
   readerList,
   staleApprovalKey,
 } from '../listing/extension-list-pages.js';
-import { extensionPersonDepsOf } from './extension-person-capabilities.js';
+import { readyExtensionPersonDeps } from './extension-person-capabilities.js';
 
 /** Why these reads need no permission area. */
 const AREA_NOTE = 'reading which mini apps wait for a person, and which keep step-up off';
@@ -105,7 +105,7 @@ export const listPendingApprovalsCapability = defineCapability({
   output: PendingExtensionApprovalsPageSchema,
   surfaces: { http: { method: 'get', path: '/api/extensions/pending-approvals' } },
   invoke: async (deps, query, context) => {
-    const { manager, approvalRequestCode } = extensionPersonDepsOf(deps);
+    const { manager, approvalRequestCode } = await readyExtensionPersonDeps(deps);
     const person = forPerson(context);
     const list = readerList('pending-approvals', person);
     return readOrRefuse('EXTENSION_PENDING_FAILED', 'extensions waiting for approval', async () => {
@@ -141,7 +141,7 @@ export const listStaleApprovalsCapability = defineCapability({
   output: StaleExtensionApprovalsPageSchema,
   surfaces: { http: { method: 'get', path: '/api/extensions/stale-approvals' } },
   invoke: async (deps, query, context) => {
-    const { manager } = extensionPersonDepsOf(deps);
+    const { manager } = await readyExtensionPersonDeps(deps);
     const person = forPerson(context);
     const list = readerList('stale-approvals', person);
     return readOrRefuse('EXTENSION_STALE_FAILED', 'approvals left behind', () => {
@@ -179,7 +179,11 @@ export const listStepUpRisksCapability = defineCapability({
   input: z.object({}),
   output: z.object({ risks: z.array(StepUpExtensionRiskSchema) }),
   surfaces: { http: { method: 'get', path: '/api/extensions/step-up-risks' } },
-  invoke: async () => ({ risks: currentStepUpExtensionRisks() }),
+  invoke: async (deps) => {
+    // The risks are read from the records, so they wait for the first scan too.
+    await readyExtensionPersonDeps(deps);
+    return { risks: currentStepUpExtensionRisks() };
+  },
 });
 
 /** The three lists, added to the extensions domain (`extension-list-capabilities.ts`). */

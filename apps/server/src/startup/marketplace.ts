@@ -90,6 +90,7 @@ import { currentServerRole } from '../lib/server-role.js';
 import { isPersonalComputer } from '../services/core/server-role/role-checks.js';
 import { marketplaceOffReason } from '../routes/marketplace-off.js';
 import { updateNoticeMode } from './marketplace-notices/start-update-notices.js';
+import { startFailed, waitForExtensions } from '../services/extensions/boot/extension-readiness.js';
 
 /** What starting the marketplace needs from the startup that came before it. */
 export interface MarketplaceStartupDeps {
@@ -172,6 +173,12 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
   let agentPackageInstaller: StartedMarketplace['agentPackageInstaller'];
   let marketplaceMcpDeps: MarketplaceMcpDeps | undefined;
   if (extensionManager && adapterManager) {
+    // The extension system's first scan runs behind the open port. Should it
+    // fail, the marketplace goes off from then on and says why, as when a
+    // failed start left nothing to build it on (`routes/marketplace-off.ts`).
+    const isOff = () => startFailed(extensionManager);
+    deps.honoDeps.marketplaceOffNow = () =>
+      isOff() ? marketplaceOffReason(relayEnabled, relayOverride) : undefined;
     // The verified package commands every runtime reads (DOR-4440): text from
     // the snapshot store, checked against each install's digest. Unwired, a
     // runtime offers none.
@@ -438,6 +445,8 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
       extensions: devLinkExtensionsOf(devLinkExtensions, {
         config: () => configManager.get('extensions'),
         announce: (ids) => broadcastExtensionReloaded(ids),
+        // Which mini apps a linked folder carries is known after the first scan.
+        ready: () => waitForExtensions(devLinkExtensions),
       }),
       // Global dev links only: a project package is not an SDK plugin, so a
       // project dev link's edits reach sessions through the projection alone.
@@ -559,6 +568,7 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
 
     marketplaceMcpDeps = {
       dorkHome,
+      isOff,
       installer: marketplaceInstaller,
       sourceManager: marketplaceSourceManager,
       fetcher: marketplaceFetcher,

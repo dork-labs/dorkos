@@ -47,7 +47,9 @@ import { skipSecurityUpdate } from '../update-notices/update-notices.js';
  * @param deps - The composed dependency bag.
  */
 function marketplaceOf(deps: CapabilityDeps): MarketplaceMcpDeps {
-  if (!deps.marketplaceDeps) throw new Error('The marketplace is unavailable.');
+  if (!deps.marketplaceDeps || deps.marketplaceDeps.isOff?.()) {
+    throw new Error('The marketplace is unavailable.');
+  }
   return deps.marketplaceDeps;
 }
 

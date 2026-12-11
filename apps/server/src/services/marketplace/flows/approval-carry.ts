@@ -68,6 +68,11 @@ export interface LandedCarry {
  */
 export interface UpdateApprovalsPort {
   /**
+   * Settles once {@link plan} can read the copies: the extension system's
+   * first scan is done, or its bounded wait ended. Absent means at once.
+   */
+  ready?(): Promise<void>;
+  /**
    * Which ids' approvals are pinned to exactly `priorDigest` for a copy in
    * `installRoot`, from the stored approvals.
    */
@@ -173,6 +178,7 @@ export async function planApprovalCarry(
   if (ids.length === 0) return undefined;
   const before = await digestOf(installRoot);
   if (!before) return undefined;
+  await port.ready?.();
   const planned = port.plan(installRoot, before, ids);
   if (planned.size === 0) return undefined;
   const shipped = await shippedFiles(approved).catch(() => null);

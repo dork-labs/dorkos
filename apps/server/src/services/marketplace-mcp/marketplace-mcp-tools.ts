@@ -47,6 +47,12 @@ import type { ConfirmationProvider } from './confirmation-provider.js';
 export interface MarketplaceMcpDeps {
   /** Resolved DorkOS data directory (`.claude/rules/dork-home.md`). */
   dorkHome: string;
+  /**
+   * Whether the marketplace went off after it started (its extension system's
+   * first scan failed), read per call: its tools then refuse as when it never
+   * started. Absent means it stays on.
+   */
+  isOff?: () => boolean;
   /** Installer orchestrator used by `marketplace_install` and `marketplace_get`. */
   installer: InstallerLike;
   /** Source manager for `marketplace_list_marketplaces`. */

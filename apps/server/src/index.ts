@@ -577,8 +577,9 @@ async function shutdownServices(reason: ShutdownReason = 'shutdown', onOpenCodeS
     await refs.skillsWatcher.stop();
     refs.skillsWatcher = undefined;
   }
-  // Source watches close before shutdown leaves their service references behind.
-  await refs.extensionManager?.stopFileWatcher();
+  // A first extension scan still running halts before its next write or start, and
+  // source watches close before shutdown leaves their service references behind.
+  await refs.extensionManager?.stop();
   await refs.devLinkWatcher?.stop();
   refs.devLinkWatcher = undefined;
   refs.searchIndexer?.stop();
