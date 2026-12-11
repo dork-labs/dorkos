@@ -14,6 +14,8 @@ covers:
 ### Added
 
 - See progress while DorkOS updates your data after an upgrade. The first start after an update can take a few minutes on a large data folder. The desktop app now shows which step it is on and how long it has been running, and `dorkos` in a terminal prints a line for each step.
+- The desktop app now shows a small "Starting DorkOS" window whenever starting takes more than a moment, so a slow start no longer looks frozen.
+- In a terminal, `dorkos` now prints its address only once DorkOS is ready to open.
 
 ### Changed
 
