@@ -31,7 +31,11 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogTitle,
 } from '@/layers/shared/ui';
-import type { InstallIntegrity, InstallationUpdateCheck } from '@dorkos/shared/marketplace-schemas';
+import {
+  NPM_RESOLUTION_CHANGED_LINE,
+  type InstallIntegrity,
+  type InstallationUpdateCheck,
+} from '@dorkos/shared/marketplace-schemas';
 import { humanizePackageName } from '@/layers/shared/lib';
 import { formatDisclosureChanges, type DisclosureRow } from '../lib/format-permissions';
 import {
@@ -325,7 +329,8 @@ function Disclosure(item: StaleInstallation) {
 
 /**
  * One installation in the list: its name, place and version change, and under
- * them what its new version runs and the npm libraries it downloads.
+ * them what its new version runs and the npm libraries it downloads, with one
+ * line when it also changes which exact library versions npm fetches.
  */
 function StaleItem({ integrity, ...item }: StaleInstallation & { integrity?: InstallIntegrity }) {
   const { installation, check } = item;
@@ -362,6 +367,9 @@ function StaleItem({ integrity, ...item }: StaleInstallation & { integrity?: Ins
         integrity={integrity}
         packageLabel={`${humanizePackageName(installation.name)} ${to}`}
       />
+      {check.npmResolutionChanged === true && (
+        <p className="text-muted-foreground text-xs">{NPM_RESOLUTION_CHANGED_LINE}</p>
+      )}
     </li>
   );
 }

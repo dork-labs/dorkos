@@ -389,6 +389,12 @@ const LocalInstallationUpdateCheckSchema = UpdateCheckResultSchema.extend({
     .describe(
       "The npm libraries the installed copy declares now. Set only when the install's integrity vouches for its package.json; absent means every library is new."
     ),
+  npmResolutionChanged: z
+    .boolean()
+    .optional()
+    .describe(
+      "On every update-available check: whether the new version changes which exact library versions npm fetches for the same names and ranges (a lockfile, shrinkwrap, overrides or a shipped node_modules), compared with the installed copy's when its integrity vouches for them. Shown, not sent back: the content hash binds them."
+    ),
   appsLeftOut: z
     .object({
       version: z.string(),

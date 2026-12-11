@@ -66,12 +66,25 @@ export function addsNewLibrary(
 }
 
 /**
+ * Whether the new version changes which exact library versions npm fetches
+ * for the same names and ranges (a lockfile, shrinkwrap, `overrides` or a
+ * shipped `node_modules`). A server too old to say counts as yes when the new
+ * version has libraries at all.
+ *
+ * @param check - The update check.
+ */
+export function changesNpmResolution(check: InstallationUpdateCheck): boolean {
+  if (check.npmResolutionChanged !== undefined) return check.npmResolutionChanged;
+  return (check.npmDependencies?.length ?? 0) > 0;
+}
+
+/**
  * Whether a row's Update must open the confirm before anything is reinstalled:
  * when the new version runs anything on its own (DOR-2306), when its mini apps
  * or libraries were not described (an older server), when it brings any mini
- * app, or when it downloads a library the installed copy does not have
- * (DOR-2393). Only a new version that does none of these updates straight
- * from its row.
+ * app, when it downloads a library the installed copy does not have, or when
+ * it changes which exact library versions npm fetches (DOR-2393). Only a new
+ * version that does none of these updates straight from its row.
  *
  * @param check - The row's update check.
  * @param integrity - The installation's integrity, when verification answered.
@@ -85,7 +98,8 @@ export function rowUpdateNeedsConfirm(
     check.extensions === undefined ||
     check.extensions.length > 0 ||
     check.npmDependencies === undefined ||
-    addsNewLibrary(check, integrity)
+    addsNewLibrary(check, integrity) ||
+    changesNpmResolution(check)
   );
 }
 

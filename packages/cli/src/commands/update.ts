@@ -25,6 +25,7 @@
 import { parseArgs } from 'node:util';
 import {
   describeUpdateLibraryLines,
+  NPM_RESOLUTION_CHANGED_LINE,
   type InstallationUpdatesResult,
   type UpdateCheckResult,
   type UpdateResult,
@@ -244,6 +245,9 @@ async function applyUpdates(args: UpdateArgs): Promise<number> {
     )) {
       console.log(`    ${line}`);
     }
+    // Same names and ranges can still fetch other versions: a lockfile,
+    // shrinkwrap, `overrides` or shipped `node_modules` steers npm.
+    if (check.npmResolutionChanged === true) console.log(`    ${NPM_RESOLUTION_CHANGED_LINE}`);
   }
   console.log('');
 

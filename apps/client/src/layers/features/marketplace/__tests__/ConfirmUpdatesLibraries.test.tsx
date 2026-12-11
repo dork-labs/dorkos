@@ -59,6 +59,7 @@ function stale(
     extensions: [],
     contentHash: 'sha256:x',
     npmDependencies: next,
+    npmResolutionChanged: false,
     ...(installed && { installedNpmDependencies: installed }),
   } as InstallationUpdateCheck;
   return { installation, check };
@@ -126,6 +127,19 @@ describe("a row's Update confirms first when the new version adds a library", ()
     expect(rowUpdateNeedsConfirm(stale([ZOD_NEW], [ZOD_OLD]).check, CLEAN.get(PATH))).toBe(false);
   });
 
+  it('confirms when the new version changes which library versions npm fetches', () => {
+    const pinned = { ...stale([ZOD_OLD], [ZOD_OLD]).check, npmResolutionChanged: true };
+    expect(rowUpdateNeedsConfirm(pinned, CLEAN.get(PATH))).toBe(true);
+  });
+
+  it('confirms when an older server did not say whether npm fetches other versions', () => {
+    const older = { ...stale([ZOD_OLD], [ZOD_OLD]).check, npmResolutionChanged: undefined };
+    expect(rowUpdateNeedsConfirm(older, CLEAN.get(PATH))).toBe(true);
+    // A new version with no libraries has nothing for npm to fetch.
+    const none = { ...stale([], undefined).check, npmResolutionChanged: undefined };
+    expect(rowUpdateNeedsConfirm(none, CLEAN.get(PATH))).toBe(false);
+  });
+
   it('still confirms for anything the new version runs, or details that were not included', () => {
     const hooked = stale([], undefined).check;
     hooked.disclosed = {
@@ -189,6 +203,30 @@ describe('ConfirmUpdatesDialog: npm libraries', () => {
     expect(text).not.toContain('<U+202E>');
     expect(text).toContain('…');
     expect(text).not.toContain('x'.repeat(300));
+  });
+
+  it('says when the new version changes which library versions npm fetches', () => {
+    const item = stale([ZOD_OLD], [ZOD_OLD]);
+    const { rerender } = render(
+      <ConfirmUpdatesDialog
+        stale={[item]}
+        onCancel={vi.fn()}
+        onConfirm={vi.fn()}
+        integrityByPath={CLEAN}
+      />
+    );
+    const LINE = 'The new version also changes which exact library versions npm fetches.';
+    expect(screen.queryByText(LINE)).not.toBeInTheDocument();
+
+    rerender(
+      <ConfirmUpdatesDialog
+        stale={[{ ...item, check: { ...item.check, npmResolutionChanged: true } }]}
+        onCancel={vi.fn()}
+        onConfirm={vi.fn()}
+        integrityByPath={CLEAN}
+      />
+    );
+    expect(screen.getByText(LINE)).toBeInTheDocument();
   });
 
   it('says a new library adds something', () => {

@@ -1,0 +1,8 @@
+---
+covers:
+  - "fix(marketplace): a row's Update also asks first when a new version changes which library versions npm fetches (DOR-2393)"
+---
+
+### Fixed
+
+- Updating a package from its row now asks you first when the new version changes which exact library versions npm fetches, even if its list of libraries looks the same. The update confirm and `dorkos update --apply` say so in one line (DOR-2393).

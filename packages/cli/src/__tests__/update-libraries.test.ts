@@ -91,4 +91,14 @@ describe('dorkos update --apply: npm libraries (DOR-2393)', () => {
     expect(out).toContain('downloads the new npm library "chalk" (version "^5.0.0")');
     expect(out).not.toContain('stays the same');
   });
+
+  it('says when the new version changes which library versions npm fetches', async () => {
+    const line = '    The new version also changes which exact library versions npm fetches.';
+    expect(await printed({ checks: [{ ...check(), npmResolutionChanged: true }] })).toContain(line);
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    expect(await printed({ checks: [{ ...check(), npmResolutionChanged: false }] })).not.toContain(
+      line.trim()
+    );
+  });
 });
