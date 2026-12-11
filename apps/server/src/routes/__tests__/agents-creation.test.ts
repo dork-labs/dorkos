@@ -11,6 +11,8 @@ vi.mock('../../services/core/cloud/credits-model-gate.js', () => ({
 vi.mock('../../lib/boundary.js', () => ({
   validateBoundary: vi.fn(async (p: string) => p),
   validateBoundaryOrDorkHome: vi.fn(async (p: string) => p),
+  resolveAgentsRoot: vi.fn(async () => '/mock-data/agents'),
+  resolveCanonicalPath: vi.fn(async (p: string) => (p === '~' ? '/mock-home' : p)),
   expandTilde: vi.fn((p: string) => p),
   getBoundary: vi.fn(() => '/mock/home'),
   initBoundary: vi.fn().mockResolvedValue('/mock/home'),
@@ -130,6 +132,7 @@ import { createAgentsRoutes } from '../agents.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { setOnAgentCreated } from '../../services/core/agent-created-hook.js';
 import { validateBoundaryOrDorkHome, BoundaryError } from '../../lib/boundary.js';
+import { UNFIT_AGENT_FOLDER_MESSAGE } from '../../lib/fs/agent-folder.js';
 
 const mockSyncFromDisk = vi.fn().mockResolvedValue(true);
 const mockMeshCore = { syncFromDisk: mockSyncFromDisk };
@@ -420,4 +423,18 @@ describe('POST /api/agents', () => {
     expect(res.status).toBe(403);
     expect(res.body.code).toBe('outside_boundary');
   });
+
+  // Every agent reads instruction files from these, so none may be one agent's home (DOR-4102).
+  it.each(['/mock-data', '/mock-data/agents', '/mock-data/workspaces', '/mock-home'])(
+    'refuses %s as an agent folder and says why',
+    async (directory) => {
+      const res = await request(testServer)
+        .post('/api/agents')
+        .send({ name: 'my-agent', directory });
+
+      expect(res.status).toBe(400);
+      expect(res.body.detail).toBe(UNFIT_AGENT_FOLDER_MESSAGE);
+      expect(mockSyncFromDisk).not.toHaveBeenCalled();
+    }
+  );
 });

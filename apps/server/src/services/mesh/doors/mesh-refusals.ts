@@ -15,6 +15,7 @@ import type { ProblemCode } from '@dorkos/shared/problem';
 import type { ProblemStatus } from '@dorkos/http-kit';
 
 import { CapabilityToolError } from '../../core/capabilities/mcp-envelope.js';
+import { UNFIT_AGENT_FOLDER_MESSAGE } from '../../../lib/fs/agent-folder.js';
 import {
   AGENT_DISPLAY_NAME_MAX,
   type AgentIdentityErrorCode,
@@ -72,6 +73,11 @@ export const MESH_TOOL_REFUSALS: Readonly<Record<string, MeshToolRefusal>> = {
     code: 'invalid_request',
     status: 422,
     detail: 'A room’s folder can’t be an agent’s home. Pick another folder.',
+  },
+  MESH_UNFIT_AGENT_FOLDER: {
+    code: 'invalid_request',
+    status: 422,
+    detail: UNFIT_AGENT_FOLDER_MESSAGE,
   },
   MESH_REGISTER_MANIFEST_UNREADABLE: {
     code: 'conflict',
