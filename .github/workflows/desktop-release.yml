@@ -319,7 +319,7 @@ jobs:
         if: ${{ env.SIGN != 'true' || vars.APPLE_DEVELOPER_CONFIGURED != 'true' }}
         run: |
           cd apps/desktop
-          CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac --arm64 --config electron-builder.yml --publish never
+          CSC_IDENTITY_AUTO_DISCOVERY=false pnpm exec electron-builder --mac --arm64 --config electron-builder.yml --publish never
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -327,7 +327,7 @@ jobs:
         if: ${{ env.SIGN == 'true' && vars.APPLE_DEVELOPER_CONFIGURED == 'true' }}
         run: |
           cd apps/desktop
-          npx electron-builder --mac --arm64 --config electron-builder.yml --publish never
+          pnpm exec electron-builder --mac --arm64 --config electron-builder.yml --publish never
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_LINK: ${{ secrets.CSC_LINK }}
@@ -624,7 +624,7 @@ jobs:
           echo "ELECTRON_BUILDER_ICONS_TOOLSET_DIR=${dir}/icons-bundle" >> "$GITHUB_ENV"
 
       # The Windows runner's default `run:` shell is pwsh; the multi-line
-      # `cd && npx …` scripts below use POSIX syntax, so pin bash explicitly
+      # `cd && pnpm exec …` scripts below use POSIX syntax, so pin bash explicitly
       # (GitHub Actions runs it via the Git for Windows bash that ships on
       # the runner — no extra setup needed) to keep these steps
       # byte-for-byte comparable with the macOS job's steps.
@@ -646,7 +646,7 @@ jobs:
         shell: bash
         run: |
           cd apps/desktop
-          npx electron-builder --win --x64 --config electron-builder.yml --publish never
+          pnpm exec electron-builder --win --x64 --config electron-builder.yml --publish never
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
