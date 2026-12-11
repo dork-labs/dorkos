@@ -620,6 +620,13 @@ export interface PreviewNpmDependency {
    * to fail without failing the install.
    */
   optional?: boolean;
+  /**
+   * What the package's own npm lockfile does to this library (DOR-2394): the
+   * exact version it pins, `null` when nothing pins it (no npm lockfile, or
+   * one that leaves this library to npm), or absent when DorkOS could not
+   * tell (a lockfile it could not read, or a list from an older server).
+   */
+  locked?: string | null;
 }
 
 /**
@@ -715,8 +722,10 @@ export interface NpmLibraryWas {
 /**
  * `"zod" (version "^4.3.6")`: one library as every text surface writes it
  * (the approval cards and the CLI). The parentheses name the version and,
- * where they apply, `optional`, what it was (`was "^4.0.0"`), and a flip
- * between required and optional (`now optional` / `now required`).
+ * where they apply, `optional`, what it was (`was "^4.0.0"`), a flip
+ * between required and optional (`now optional` / `now required`), and
+ * whether the package's lockfile pins the exact version (DOR-2394). When
+ * nobody could tell, nothing is said about pinning.
  *
  * @param library - The library, as its package declares it.
  * @param change - For a changed library: what the installed copy declared.
@@ -727,6 +736,10 @@ export function describeNpmLibrary(library: PreviewNpmDependency, change?: NpmLi
   if (library.optional && !flipped) parts.push('optional');
   if (change) parts.push(`was ${quotedLibraryText(change.was, NPM_LIBRARY_RANGE_SHOWN_MAX)}`);
   if (flipped) parts.push(library.optional ? 'now optional' : 'now required');
+  if (typeof library.locked === 'string') {
+    const pin = quotedLibraryText(library.locked, NPM_LIBRARY_RANGE_SHOWN_MAX);
+    parts.push(`pinned to ${pin} by the package's lockfile`);
+  } else if (library.locked === null) parts.push('not pinned: npm picks the version at install');
   return `${quotedLibraryText(library.name, NPM_LIBRARY_NAME_SHOWN_MAX)} (${parts.join(', ')})`;
 }
 

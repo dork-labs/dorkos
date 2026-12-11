@@ -342,6 +342,13 @@ const NpmLibrarySchema = z.object({
   name: z.string(),
   range: z.string(),
   optional: z.boolean().optional(),
+  locked: z
+    .string()
+    .nullable()
+    .optional()
+    .describe(
+      "The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394)."
+    ),
 });
 
 /**

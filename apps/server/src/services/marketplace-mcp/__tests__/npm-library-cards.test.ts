@@ -186,4 +186,28 @@ describe('cards stored with an approval name npm libraries (DOR-2393)', () => {
     expect(detail).toContain('  downloads the npm library "zod" (version "^4.3.6")');
     expect(detail).toContain('  downloads the npm library "fsevents" (version "^2.3.0", optional)');
   });
+
+  it("an install card says whether the package's lockfile pins each library (DOR-2394)", async () => {
+    await provider.requestInstallConfirmation({
+      packageName: 'sample',
+      marketplace: 'sample-market',
+      operation: 'install',
+      preview: preview([
+        { name: 'zod', range: '^4.3.6', locked: '4.3.9' },
+        { name: 'chalk', range: '^5.0.0', locked: null },
+        { name: 'ms', range: '^2.1.0' },
+      ]),
+    });
+
+    const card = pending();
+    const detail = approvals.fullDetail(card.approvalId) ?? card.detail!;
+    expect(detail).toContain(
+      `  downloads the npm library "zod" (version "^4.3.6", pinned to "4.3.9" by the package's lockfile)`
+    );
+    expect(detail).toContain(
+      '  downloads the npm library "chalk" (version "^5.0.0", not pinned: npm picks the version at install)'
+    );
+    // Unknown says nothing about pinning, rather than guess either way.
+    expect(detail.split('\n')).toContain('  downloads the npm library "ms" (version "^2.1.0")');
+  });
 });

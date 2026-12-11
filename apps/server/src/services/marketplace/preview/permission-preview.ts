@@ -27,6 +27,7 @@ import { describeAppsLeftOut, isAppsPath, leavesAppsOut } from '../lib/extension
 import { installRootDirForType } from '../lib/install-roots.js';
 import { readInstallMetadata } from '../installed-metadata.js';
 import { readNpmDependencies } from '../lib/npm-dependencies.js';
+import { pinFromLockfile } from '../lib/npm-lockfile.js';
 import { readPluginJson } from '../lib/declarations/package-declarations.js';
 import { readPackageHooks } from '../lib/declarations/package-hooks.js';
 import { readPackagePrograms } from '../lib/declarations/package-programs.js';
@@ -527,7 +528,11 @@ export class PermissionPreviewBuilder {
       ...readManifestSchedules(manifest),
     ];
     preview.secrets = collectSecrets(extensionManifests);
-    preview.npmDependencies = await readNpmDependencies(packagePath);
+    // Each library says whether the package's lockfile pins it (DOR-2394).
+    preview.npmDependencies = await pinFromLockfile(
+      packagePath,
+      await readNpmDependencies(packagePath)
+    );
     preview.externalHosts = collectExternalHosts(extensionManifests);
     preview.requires = await Promise.all(
       manifest.requires.map((decl) => resolveRequirement(this.dorkHome, decl))
