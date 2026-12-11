@@ -182,7 +182,12 @@ const config: KnipConfig = {
     },
     'apps/site': {
       // shadcn/ui add-on-demand registry in the marketing app.
-      entry: ['src/components/ui/**/*.{ts,tsx}'],
+      // next.config.ts is read as source (an entry), never loaded: loading it runs
+      // fumadocs-mdx's createMDX, which compiles source.config.ts against the working
+      // directory. From the repo root that failed and stopped the whole run, and with
+      // absolute paths it rewrote apps/site/.source with empty collections (DOR-4629).
+      entry: ['src/components/ui/**/*.{ts,tsx}', 'next.config.ts!'],
+      next: { config: [] },
       ignoreDependencies: [
         '@base-ui/react', // The UI registry imports its primitive subpaths.
         'class-variance-authority', // The UI registry imports cva and VariantProps.
