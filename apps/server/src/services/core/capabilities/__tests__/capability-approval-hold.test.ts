@@ -43,9 +43,9 @@ import {
   type CapabilityHandlerContext,
 } from '../index.js';
 import { invokeCapabilityAsMcpResult } from '../mcp-projection.js';
+import { CAPABILITY_APPROVAL_HOLD_CAP_MS } from '@dorkos/shared/constants';
 import {
   awaitCapabilityApproval,
-  CAPABILITY_APPROVAL_HOLD_CAP_MS,
   type CapabilityApprovalHold,
 } from '../capability-approval-hold.js';
 import { ApprovalService, hashApprovalInput } from '../../approvals/index.js';

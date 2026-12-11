@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { z } from 'zod';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { composeCapabilityRegistryForDocs } from '../../../../core/self-description/dorkos-registry.js';
-import { createDorkOsToolServer } from '../index.js';
+import { composeDorkOsToolServer } from '../../../../../startup/agent-tool-reach/in-session-tools.js';
 import type { McpContractHarness } from './current-input-schemas.js';
 import { ExtensionManifestSchema } from '@dorkos/extension-api';
 import { checkDeclaredTools } from '@dorkos/extension-api/tool-check';
@@ -64,7 +64,7 @@ export function registerExtensionListabilityTests({
       });
       expect(contribution.ok).toBe(true);
       expect(registry.get('ext_wire_extension.read_unsupported')).toBeUndefined();
-      const server = createDorkOsToolServer(
+      const server = composeDorkOsToolServer(
         createFullDeps(),
         undefined,
         undefined,
@@ -149,7 +149,7 @@ export function registerExtensionListabilityTests({
           tools: [{ ...tool, input: z.object({ value: z.string().default('inbox') }).strict() }],
         });
         expect(replacement.ok).toBe(true);
-        const server = createDorkOsToolServer(
+        const server = composeDorkOsToolServer(
           createFullDeps(),
           undefined,
           undefined,

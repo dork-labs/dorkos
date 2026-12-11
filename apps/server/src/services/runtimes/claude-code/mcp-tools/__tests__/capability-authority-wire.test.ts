@@ -20,7 +20,8 @@ import {
 } from '../../../../core/capabilities/index.js';
 import { ApprovalService, hashApprovalInput } from '../../../../core/approvals/index.js';
 import { registerCapabilitiesAsMcpTools } from '../../../../core/external-mcp/capability-mcp-tools.js';
-import { registerClaudeCapabilityTools } from '../capability-mcp-tools.js';
+import { inSessionCapabilityTools } from '../../../../../startup/agent-tool-reach/in-session-tools.js';
+import { registerInSessionTools } from '../index.js';
 import { createServerPrincipal } from '../../../../connectors/principal/server-principal.js';
 
 const identity = {
@@ -119,12 +120,13 @@ async function connect(
       ? createSdkMcpServer({ name: 'wire', version: '1.0.0', tools: [] }).instance
       : new McpServer({ name: 'wire-external', version: '1.0.0' });
   if (surface === 'in-session')
-    registerClaudeCapabilityTools(
+    registerInSessionTools(
       server,
-      registry,
-      surface,
-      resolve,
-      hold ? { session, approvals } : undefined
+      inSessionCapabilityTools(registry, {
+        transport: surface,
+        facts: resolve,
+        ...(hold ? { hold: { session, approvals } } : {}),
+      })
     );
   else registerCapabilitiesAsMcpTools(server, registry, surface, await resolve('request'));
   const [a, b] = InMemoryTransport.createLinkedPair();

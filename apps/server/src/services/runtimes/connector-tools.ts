@@ -15,8 +15,10 @@ import type {
   ResolveConnectorTurnInput,
 } from '../core/connections-lease/index.js';
 import type { ConnectorTurnLeaseSupervisorFactory } from './connectors/connector-turn-lease-supervisor.js';
-import { CONNECTOR_REQUEST_LIVE_HOLD_MS } from '../connectors/runtime-capability-scope.js';
-import { CAPABILITY_APPROVAL_HOLD_CAP_MS } from '../core/capabilities/capability-approval-hold.js';
+import {
+  CAPABILITY_APPROVAL_HOLD_CAP_MS,
+  CONNECTOR_REQUEST_LIVE_HOLD_MS,
+} from '@dorkos/shared/constants';
 import { CAPABILITY_HOLD_PAUSE_GRACE_MS } from '../session/session-state-projector.js';
 
 /** Header carrying the short-lived internal runtime bearer. */

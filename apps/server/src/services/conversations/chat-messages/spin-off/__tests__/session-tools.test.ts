@@ -1258,9 +1258,9 @@ describe('session_start records who started the new session (spec flow-multiproj
 
   it('records the calling chat and inherits its extension through the REAL in-session tool set', async () => {
     // Every other case here hands the handler its caller. This drives what a
-    // live session drives (`createDorkOsToolServer` → the capability, C9b)
-    // with only a session, so the resolver in `mcp-tools/index.ts` is what
-    // names the calling chat.
+    // live session drives (`composeDorkOsToolServer` → the capability, C9b)
+    // with only a session, so the resolver in `startup/agent-tool-reach/in-session-tools.ts`
+    // is what names the calling chat.
     store.insert({
       sessionId: 'flow-chat',
       kind: 'extension',

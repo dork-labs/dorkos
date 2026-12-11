@@ -4,7 +4,7 @@ import path from 'node:path';
 import { mkdtempSync } from 'node:fs';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { AgentToolDeps } from '../agent-tool-kit/agent-tool-kit.js';
-import { createDorkOsToolServer } from '../../runtimes/claude-code/mcp-tools/index.js';
+import { composeDorkOsToolServer } from '../../../startup/agent-tool-reach/in-session-tools.js';
 import { getCoreTools } from '../operator/agent-tools/core-tools.js';
 import { createCoreToolReach } from '../../../startup/agent-tool-reach/core-tool-reach.js';
 import {
@@ -441,12 +441,12 @@ describe('MCP Tool Handlers', () => {
     });
   });
 
-  describe('createDorkOsToolServer', () => {
+  describe('composeDorkOsToolServer', () => {
     it('registers 69 tools including the five document-channel verbs', () => {
       // Regression guard against accidental tool omissions or additions. The
       // count changes on purpose when a tool is added or retired; the history
       // of each step is in this file's git log.
-      const server = createDorkOsToolServer(makeMockDeps()) as unknown as MockServer;
+      const server = composeDorkOsToolServer(makeMockDeps()) as unknown as MockServer;
       // +8 (C9b-5): the agent directory tools are listed with no registry handed in, since
       // Mesh has no switch; each answers that the directory is off.
       // +5 (C9b-7): the mini app builder tools are listed with no extension manager handed in,
@@ -468,7 +468,7 @@ describe('MCP Tool Handlers', () => {
     });
 
     it('registers tools with correct names', () => {
-      const server = createDorkOsToolServer(makeMockDeps()) as unknown as MockServer;
+      const server = composeDorkOsToolServer(makeMockDeps()) as unknown as MockServer;
       const toolNames = server.tools.map((t) => t.name);
       expect(toolNames).toEqual(
         expect.arrayContaining([

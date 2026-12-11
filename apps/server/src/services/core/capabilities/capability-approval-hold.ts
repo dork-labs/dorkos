@@ -91,18 +91,10 @@
  *
  * @module services/core/capabilities/capability-approval-hold
  */
+import { CAPABILITY_APPROVAL_HOLD_CAP_MS } from '@dorkos/shared/constants';
 import type { StreamEvent } from '@dorkos/shared/types';
 import type { ApprovalDecisionOutcome, ApprovalService } from '../approvals/index.js';
 import type { ApprovalRequiredPayload } from './tier-enforcement.js';
-
-/**
- * How long an in-session capability approval may HOLD before it degrades to
- * today's `approval_required` poll payload.
- *
- * Ten minutes — a UX/turn-budget choice, NOT an SDK ceiling. The module TSDoc
- * records what was once believed to bound this (60s) and why that was wrong.
- */
-export const CAPABILITY_APPROVAL_HOLD_CAP_MS = 10 * 60_000;
 
 /** The live session an in-session hold pushes its inline card onto. */
 export interface CapabilityHoldSession {

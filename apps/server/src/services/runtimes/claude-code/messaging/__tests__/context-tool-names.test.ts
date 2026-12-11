@@ -25,7 +25,7 @@
  *
  * ## What this test pins, and how it would go red
  *
- * It reads the LIVE tool server — `createDorkOsToolServer` over a real in-memory
+ * It reads the LIVE tool server — `composeDorkOsToolServer` over a real in-memory
  * MCP client — rather than any table of names, so it cannot be satisfied by a
  * fixture that agrees with itself. Four model-facing surfaces are covered:
  *
@@ -123,7 +123,7 @@ import {
   _buildPeerAgentsBlock,
   _buildRelayConnectionsBlock,
 } from '../context-builder.js';
-import { createDorkOsToolServer } from '../../mcp-tools/index.js';
+import { composeDorkOsToolServer } from '../../../../../startup/agent-tool-reach/in-session-tools.js';
 import { IN_SESSION_TOOL_PREFIX } from '../../../../core/tool-names/tool-names.js';
 import { composeCapabilityRegistryForDocs } from '../../../../core/self-description/dorkos-registry.js';
 import { GEN_UI_CONTEXT } from '../../../shared/gen-ui-context.js';
@@ -189,7 +189,7 @@ function createFullDeps(): AgentToolDeps {
  * gates each on live service handles that this test has no business standing up.
  */
 async function advertisedToolNames(): Promise<Set<string>> {
-  const server = createDorkOsToolServer(
+  const server = composeDorkOsToolServer(
     createFullDeps(),
     undefined,
     undefined,

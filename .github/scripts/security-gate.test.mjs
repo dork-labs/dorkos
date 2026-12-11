@@ -787,7 +787,8 @@ test('workflow path list covers who a turn or a schedule runs as (DOR-3640)', ()
     'apps/server/src/services/session/launch/launch-caller.ts',
     'apps/server/src/services/core/agent-identity/agent-home.ts',
     'apps/server/src/services/tasks/agent-tools/task-agent-capabilities.ts',
-    'apps/server/src/services/runtimes/claude-code/mcp-tools/session-tools.ts',
+    // `session_start`'s handler and capability, where C9b-9 and C11 moved them.
+    'apps/server/src/services/core/operator/agent-tools/start-spin-off-capability.ts',
     'apps/server/src/services/tasks/agent-tools/task-tools.ts',
     // Already covered, and named here so a narrowing cannot drop them unseen.
     'apps/server/src/routes/session-launcher.ts',
@@ -815,8 +816,9 @@ test('the P0 deep-review list names the identity paths, and only security paths'
     'apps/server/src/services/session/launch/launch-session.ts',
     'apps/server/src/services/core/agent-identity/agent-home.ts',
     'apps/server/src/services/tasks/agent-tools/task-agent-capabilities.ts',
-    'apps/server/src/services/runtimes/claude-code/mcp-tools/session-start-permission.ts',
-    'apps/server/src/services/runtimes/claude-code/mcp-tools/session-tools.ts',
+    'apps/server/src/services/core/operator/agent-tools/start-spin-off-capability.ts',
+    // The cross-agent scheduling rule Claude Code is told, out of `mcp-tools/tasks/` (C11).
+    'apps/server/src/services/runtimes/claude-code/messaging/turn-context/tasks-tools-context.ts',
     'apps/server/src/services/tasks/agent-tools/task-tools.ts',
     'apps/server/src/services/rooms/repo/room-repo-git.ts',
     // Who a turn may act as, and with what power (#dorkos, 2026-11-02 13:14).

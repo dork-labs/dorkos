@@ -42,10 +42,8 @@ import {
 import { outsideWordsNote } from '../../core/turn-power/marked-turn-copy.js';
 import { markCallerTurnOutsider } from '../../core/capabilities/mark-caller-turn.js';
 import type { HeldActionOutcome } from '../../notifications/connector-hold-notifications.js';
-import {
-  CONNECTOR_REQUEST_LIVE_HOLD_MS,
-  type ConnectorRuntimeExecutionCapabilityId,
-} from '../runtime-capability-scope.js';
+import { CONNECTOR_REQUEST_LIVE_HOLD_MS } from '@dorkos/shared/constants';
+import type { ConnectorRuntimeExecutionCapabilityId } from '../runtime-capability-scope.js';
 import { outsideLevelsListNote } from '../access/level-gap-lines.js';
 import {
   ConnectorAgentRequestError,

@@ -42,7 +42,7 @@
  * ## Input schema conversion
  *
  * Ordinary capabilities register full strict objects through
- * `registerClaudeCapabilityTools`; the SDK `tool()` factory generates their
+ * `inSessionCapabilityTools`; the SDK `tool()` factory generates their
  * loading metadata without registering its raw descriptor. Hand tools keep
  * the factory's raw definitions and their independent once-only parse guard.
  * SDK 0.3.304 already accepts raw defaulted fields; the full-object migration

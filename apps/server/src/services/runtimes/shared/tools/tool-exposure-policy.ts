@@ -106,10 +106,9 @@ export const ALWAYS_LOADED_TOOLS: ReadonlySet<string> = new Set([
  * watched an agent narrate the cost of searching for peer tools first inside a
  * three-minute call budget (DOR-1337 / F8).
  *
- * Two of the four are hand-registered and two are capability-projected
- * (`chat_send`, `chat_read`), so every path that marks a tool eager reads this
- * set by bare name: the hand-registered wrap and `registerClaudeCapabilityTools` on Claude
- * Code, and the host projection on Doe. `chat_stop` is not on the critical path
+ * All four are capabilities, so every path that marks a tool eager reads this
+ * set by bare name: `registerInSessionTools` on Claude Code and the host
+ * projection on Doe. `chat_stop` is not on the critical path
  * of asking a peer something, and stays deferred with the rest of the surface.
  */
 export const AGENT_TO_AGENT_TOOLS: ReadonlySet<string> = new Set([

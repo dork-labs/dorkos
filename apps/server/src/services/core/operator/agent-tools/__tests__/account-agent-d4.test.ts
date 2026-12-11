@@ -16,7 +16,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { noopLogger } from '@dorkos/shared/logger';
 import type { PermissionConfigInput } from '@dorkos/shared/permissions';
-import { createDorkOsToolServer } from '../../../../runtimes/claude-code/mcp-tools/index.js';
+import { composeDorkOsToolServer } from '../../../../../startup/agent-tool-reach/in-session-tools.js';
 import { createExternalMcpServer } from '../../../mcp-server.js';
 import {
   GUARDED_READ_ONLY_TOOL_NAMES,
@@ -110,7 +110,7 @@ const payloadOf = (result: CallToolResult) =>
   JSON.parse((result.content[0] as { text: string }).text) as Record<string, unknown>;
 
 // A real in-session server always serves one chat, so the server here names one.
-const inSession = registered(createDorkOsToolServer(deps(), undefined, 'ses-d4').instance);
+const inSession = registered(composeDorkOsToolServer(deps(), undefined, 'ses-d4').instance);
 const external = registered(createExternalMcpServer(deps()));
 
 const ACCOUNTS = [{ runtime: 'claude-code', accountId: 'default', state: 'ok' }];

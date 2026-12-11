@@ -14,7 +14,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { noopLogger } from '@dorkos/shared/logger';
 import { composeRegistry, defineCapability } from '../../../../core/capabilities/index.js';
-import { createDorkOsToolServer } from '../index.js';
+import { composeDorkOsToolServer } from '../../../../../startup/agent-tool-reach/in-session-tools.js';
 import type { AgentToolDeps } from '../../../../core/agent-tool-kit/agent-tool-kit.js';
 
 /** A read that answers with what it was told about the calling turn. */
@@ -42,7 +42,7 @@ async function connect(session: { permissionMode: string }) {
   const registry = composeRegistry([probe], { logger: noopLogger });
   const live = { eventQueue: [], cwd: '/tmp/never-ask-probe', sdkSessionId: 'ses-1', ...session };
   const deps = { defaultCwd: '/tmp/never-ask-probe', dorkHome: '/tmp/never-ask-home' };
-  const server = createDorkOsToolServer(
+  const server = composeDorkOsToolServer(
     deps as unknown as AgentToolDeps,
     live,
     'ses-1',
