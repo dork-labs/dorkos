@@ -4,7 +4,8 @@
  * passed through, what is left is cleaned against a short allow-list, and the
  * wrapper DorkOS writes around it says whose the page is.
  *
- * The pipeline: `mdast-util-from-markdown` with GFM, then `mdast-util-to-hast`
+ * The pipeline: `mdast-util-from-markdown` with GFM and the doc blocks of
+ * `doc-blocks.ts` (frontmatter, math, callouts), then `mdast-util-to-hast`
  * without `allowDangerousHtml` (so any HTML written in the markdown is
  * dropped), then the picture rule, then `hast-util-sanitize` with
  * {@link DOC_SCHEMA}, then `hast-util-to-html`.
@@ -35,6 +36,14 @@ import { fromMarkdown, type Options as FromMarkdownOptions } from 'mdast-util-fr
 import { gfmFromMarkdown } from 'mdast-util-gfm';
 import { toHast } from 'mdast-util-to-hast';
 import { gfm } from 'micromark-extension-gfm';
+import {
+  BLOCK_CLASSES,
+  BLOCK_SYNTAX,
+  BLOCK_TREES,
+  MATHML_ATTRIBUTES,
+  blockHandlers,
+  showWikiLinks,
+} from './doc-blocks.js';
 
 /**
  * The fixed footer on every doc page (§6.3, PP46): whose the page is, in two
@@ -66,8 +75,9 @@ export const DOC_MARKDOWN_MAX_BYTES = 256 * 1024;
 const DOC_MAX_LINE_PREFIX = 128;
 
 /**
- * The most inline marks one paragraph may hold: link and emphasis marks
- * (`[`, `]`, `*`, `_`, `~`, a backtick) and autolink starts (`www.`, `://`, `@`).
+ * The most inline marks one paragraph may hold: link, emphasis and math marks
+ * (`[`, `]`, `*`, `_`, `~`, a backtick, `$`) and autolink starts (`www.`,
+ * `://`, `@`).
  */
 const DOC_MAX_BLOCK_MARKS = 500;
 
@@ -92,6 +102,25 @@ const LIST_MARKER = /(?:[*+-]|\d{1,9}[.)])(?=[ \t]|$)/g;
 /** The most lines a doc may hold. */
 const DOC_MAX_LINES = 20_000;
 
+/**
+ * The most block directives (`:::callout`, `::name`) a doc may open. They nest
+ * like quotes, and nesting work grows faster than the count.
+ */
+const DOC_MAX_DIRECTIVES = 100;
+
+/**
+ * The most nesting work a doc may cost: each line adds how deep it may sit.
+ * That is the quotes, list markers and indent it opens with, or, for a line
+ * that continues a paragraph lazily (with no marks of its own), the depth of
+ * the line it continues, until a blank line; plus every directive opened
+ * before it, since a closing `:::` inside a `$$` block closes nothing and so
+ * is never taken off. The parser's work follows depth times lines.
+ */
+const DOC_MAX_NEST_WORK = 300_000;
+
+/** A line that opens a block directive, wherever it sits. */
+const DIRECTIVE_LINE = /^[ \t>*+\-\d.)]*:{2,}[A-Za-z]/;
+
 /** What a line opens with that nests: spaces, tabs, `>`, and list markers. */
 const LINE_PREFIX = /^(?:[ \t]|>|[*+-][ \t]|\d{1,9}[.)][ \t])*/;
 
@@ -99,7 +128,7 @@ const LINE_PREFIX = /^(?:[ \t]|>|[*+-][ \t]|\d{1,9}[.)][ \t])*/;
 const LIST_LINE = /^[ \t>]*(?:[*+-]|\d{1,9}[.)])(?:[ \t]|$)/;
 
 /** One inline mark, or the start of an autolink. */
-const INLINE_MARK = /[[\]*_~`]|www\.|:\/\/|@/g;
+const INLINE_MARK = /[[\]*_~`$]|www\.|:\/\/|@/g;
 
 /**
  * A line that opens a code fence the scanner may skip: at column 0 only, since
@@ -155,7 +184,13 @@ export function docRenderRefusal(markdown: string): DocRenderRefusal | undefined
   let marks = 0;
   let listLines = 0;
   let listItems = 0;
+  let directives = 0;
+  let nestWork = 0;
+  let carried = 0;
   for (const line of lines) {
+    // Every line, fenced ones too, may sit inside the directives opened so far.
+    nestWork += directives;
+    if (nestWork > DOC_MAX_NEST_WORK) return 'doc_too_complex';
     if (fence !== undefined) {
       // Inside a code fence nothing nests; only the closing fence ends it.
       const close = FENCE_CLOSE.exec(line)?.[1];
@@ -180,13 +215,23 @@ export function docRenderRefusal(markdown: string): DocRenderRefusal | undefined
     } else if (htmlEnd.test(line)) {
       htmlEnd = undefined;
     }
-    if ((LINE_PREFIX.exec(line)?.[0].length ?? 0) > DOC_MAX_LINE_PREFIX) return 'doc_too_complex';
+    const prefix = LINE_PREFIX.exec(line)?.[0] ?? '';
+    if (prefix.length > DOC_MAX_LINE_PREFIX) return 'doc_too_complex';
+    const depth =
+      (prefix.match(/>/g)?.length ?? 0) +
+      (prefix.match(LIST_MARKER)?.length ?? 0) +
+      Math.floor((prefix.match(/[ \t]/g)?.length ?? 0) / 2);
+    if (line.trim() === '') carried = 0;
+    else if (depth > 0) carried = depth;
+    nestWork += Math.max(depth, carried);
+    if (nestWork > DOC_MAX_NEST_WORK) return 'doc_too_complex';
     if (LIST_LINE.test(line)) {
       if (++listLines > DOC_MAX_LIST_LINES) return 'doc_too_complex';
       const lead = LIST_LEAD.exec(line)?.[0] ?? '';
       listItems += lead.match(LIST_MARKER)?.length ?? 1;
       if (listItems > DOC_MAX_LIST_ITEMS) return 'doc_too_complex';
     }
+    if (DIRECTIVE_LINE.test(line) && ++directives > DOC_MAX_DIRECTIVES) return 'doc_too_complex';
     if (line.trim() === '') blockMarks = 0;
     const lineMarks = line.match(INLINE_MARK)?.length ?? 0;
     blockMarks += lineMarks;
@@ -208,10 +253,12 @@ export const DOC_SCHEMA: Schema = {
   allowDoctypes: false,
   tagNames: [
     'a',
+    'aside',
     'blockquote',
     'br',
     'code',
     'del',
+    'div',
     'em',
     'h1',
     'h2',
@@ -227,6 +274,7 @@ export const DOC_SCHEMA: Schema = {
     'p',
     'pre',
     'section',
+    'span',
     'strong',
     'sup',
     'table',
@@ -236,8 +284,14 @@ export const DOC_SCHEMA: Schema = {
     'thead',
     'tr',
     'ul',
+    ...Object.keys(MATHML_ATTRIBUTES),
   ],
   attributes: {
+    ...MATHML_ATTRIBUTES,
+    aside: [['className', ...BLOCK_CLASSES.callout]],
+    div: [['className', 'math', 'math-display']],
+    p: [['className', BLOCK_CLASSES.calloutTitle]],
+    span: [['className', 'math', 'math-inline']],
     a: ['href', 'title', ['id', OWN_ID]],
     img: ['src', 'alt', 'title'],
     code: [['className', /^language-[\w-]+$/]],
@@ -265,6 +319,13 @@ export const DOC_SCHEMA: Schema = {
   // have (a scheme never holds a space): a picture's address stays in the page.
   protocols: { href: ['http', 'https', 'mailto'], src: [NO_SCHEME] },
   ancestors: {
+    // MathML only inside `<math>`, and `<math>` only in the renderer's own wrapper.
+    ...Object.fromEntries(
+      Object.keys(MATHML_ATTRIBUTES)
+        .filter((tag) => tag !== 'math')
+        .map((tag) => [tag, ['math']])
+    ),
+    math: ['div', 'span'],
     li: ['ol', 'ul'],
     tbody: ['table'],
     td: ['table'],
@@ -305,18 +366,19 @@ export function docPicturePath(src: string): string | undefined {
 }
 
 /**
- * GFM: tables, task lists, strikethrough, autolinks and footnotes. Two patch
- * versions of `micromark-util-types` sit in the workspace, so the extension's
- * declared type differs from the parser's by a version only; the shape is one.
+ * GFM (tables, task lists, strikethrough, autolinks, footnotes) and the doc
+ * blocks. Two patch versions of `micromark-util-types` sit in the workspace,
+ * so the extensions' declared types differ from the parser's by a version
+ * only; the shape is one.
  */
-const GFM = {
-  extensions: [gfm()],
-  mdastExtensions: [gfmFromMarkdown()],
+const SYNTAX = {
+  extensions: [gfm(), ...BLOCK_SYNTAX],
+  mdastExtensions: [gfmFromMarkdown(), ...BLOCK_TREES],
 } as unknown as FromMarkdownOptions;
 
-/** The markdown's tree, with GFM. */
+/** The markdown's tree, with GFM and the doc blocks. */
 function parse(markdown: string) {
-  return fromMarkdown(markdown, GFM);
+  return fromMarkdown(markdown, SYNTAX);
 }
 
 /**
@@ -388,6 +450,21 @@ function keepOnlyCopiedPictures(node: Root | Element, copied: ReadonlySet<string
   }) as typeof node.children;
 }
 
+/**
+ * Every table in a scrolling box of the renderer's own, so a wide one scrolls
+ * rather than being cut off by `main`'s clip.
+ */
+function scrollTables(node: Root | Element): void {
+  node.children = node.children.map((child) => {
+    if (child.type !== 'element') return child;
+    if (child.tagName === 'table') {
+      return el('div', { className: ['table-scroll'] }, [child]);
+    }
+    scrollTables(child);
+    return child;
+  }) as typeof node.children;
+}
+
 /** Every link opens with no handle back to the page. */
 function closeLinks(node: Nodes): void {
   if (node.type === 'element' && node.tagName === 'a' && node.properties?.href !== undefined) {
@@ -404,45 +481,70 @@ function closeLinks(node: Nodes): void {
  */
 export function renderDocContent(markdown: string, copied: ReadonlySet<string>): Root {
   // No `allowDangerousHtml`: the markdown's own HTML is dropped here, never parsed.
-  const tree = toHast(parse(markdown), { clobberPrefix: ID_PREFIX }) as Root;
+  const tree = toHast(parse(markdown), {
+    clobberPrefix: ID_PREFIX,
+    handlers: blockHandlers(),
+  }) as Root;
   keepOnlyCopiedPictures(tree, copied);
   const clean = sanitize(tree, DOC_SCHEMA) as Root;
   // Again on the clean tree: a picture is only ever one of the copied files.
   keepOnlyCopiedPictures(clean, copied);
   closeLinks(clean);
+  showWikiLinks(clean);
+  scrollTables(clean);
   return clean;
 }
 
-/** The stylesheet every doc carries. Fixed; nothing of the markdown reaches it. */
+/**
+ * The stylesheet every doc carries: the look a doc has in DorkOS's editor
+ * (Blintz, themed by `.dorkos-markdown`), with DorkOS's own colour tokens for
+ * light and dark, system fonts only, and nothing fetched. Fixed; nothing of
+ * the markdown reaches it. At most {@link DOC_CSS_MAX_BYTES}. `main` clips its
+ * own paint, so nothing the doc writes (a MathML `voffset` or negative
+ * `mspace` included) can paint over the footer, which must stay DorkOS's.
+ */
 export const DOC_CSS = `
-:root{color-scheme:light dark;--fg:#1f2328;--muted:#59636e;--bg:#fff;--line:#d1d9e0;--code:#f6f8fa;--link:#0969da}
-@media (prefers-color-scheme:dark){:root{--fg:#e6edf3;--muted:#9198a1;--bg:#0d1117;--line:#3d444d;--code:#161b22;--link:#4493f8}}
+:root{color-scheme:light dark;--fg:hsl(0 0% 9%);--muted:hsl(0 0% 32%);--bg:hsl(0 0% 98%);--line:hsl(0 0% 83%);--code:hsl(0 0% 94%);--link:hsl(23 97% 29%);--info:hsl(217 91% 40%);--ok:hsl(152 69% 24%);--warn:hsl(38 92% 28%);--bad:hsl(356 76% 45%)}
+@media (prefers-color-scheme:dark){:root{--fg:hsl(0 0% 87%);--muted:hsl(0 0% 64%);--bg:hsl(0 0% 4%);--line:hsl(0 0% 25%);--code:hsl(0 0% 11%);--link:hsl(24 90% 60%);--info:hsl(213 94% 68%);--ok:hsl(152 69% 55%);--warn:hsl(38 92% 56%);--bad:hsl(2.5 95% 62%)}}
 *{box-sizing:border-box}
 html{background:var(--bg);color:var(--fg)}
-body{margin:0;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;overflow-wrap:break-word}
-main{max-width:46rem;margin:0 auto;padding:2.5rem 1.25rem 3rem}
-h1,h2,h3,h4,h5,h6{line-height:1.25;margin:1.6em 0 .6em;font-weight:600}
-h1{font-size:2em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
-h2{font-size:1.5em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+body{margin:0;font:16px/1.65 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-wrap:break-word;-webkit-font-smoothing:antialiased}
+main{max-width:46rem;margin:0 auto;padding:2.5rem 1.25rem 3rem;overflow:clip}
+h1,h2,h3,h4,h5,h6{line-height:1.25;margin:1.75em 0 .6em;font-weight:650;letter-spacing:-.025em;text-wrap:pretty}
+h1{font-size:1.75em}h2{font-size:1.4em}h3{font-size:1.2em}h4{font-size:1.05em}
 main>:first-child{margin-top:0}
-p,ul,ol,blockquote,pre,table{margin:0 0 1em}
-a{color:var(--link)}
-img{max-width:100%;height:auto}
-blockquote{margin-left:0;padding:0 1em;color:var(--muted);border-left:.25em solid var(--line)}
-code{font:.875em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--code);padding:.2em .4em;border-radius:6px}
-pre{background:var(--code);padding:1em;border-radius:6px;overflow:auto}
-pre code{padding:0;background:none}
-table{border-collapse:collapse;display:block;overflow:auto}
-th,td{border:1px solid var(--line);padding:.4em .8em}
-th{font-weight:600}
+p,ul,ol,blockquote,pre,table,aside{margin:0 0 1em}
+ul,ol{padding-left:1.5em}li+li{margin-top:.25em}
+a{color:var(--link);text-decoration-color:color-mix(in srgb,var(--link) 45%,transparent);text-underline-offset:.15em}
+img{max-width:100%;height:auto;border-radius:6px}
+blockquote{padding:0 1em;color:var(--muted);border-left:3px solid var(--line)}
+code{font:.875em ui-monospace,"SF Mono","Cascadia Code","Fira Code",Menlo,Consolas,monospace;background:var(--code);padding:.15em .35em;border-radius:4px}
+pre{background:var(--code);padding:.9em 1em;border-radius:8px;overflow:auto;line-height:1.5}
+pre code{padding:0;background:none;font-size:.85em}
+table{border-collapse:collapse;width:100%}
+.table-scroll{overflow-x:auto;margin:0 0 1em}
+.table-scroll>table{margin:0}
+th,td{border:1px solid var(--line);padding:10px 14px;vertical-align:top}
+th{font-weight:650;background:var(--code)}
 hr{border:0;border-top:1px solid var(--line);margin:2em 0}
-.contains-task-list{list-style:none;padding-left:1.2em}
+del{color:var(--muted)}
+.contains-task-list{list-style:none;padding-left:.4em}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .footnotes{font-size:.875em;color:var(--muted);border-top:1px solid var(--line);margin-top:2em}
+.callout{padding:.75em 1em;border:1px solid var(--line);border-left:3px solid var(--muted);border-radius:8px;background:color-mix(in srgb,var(--code) 70%,transparent)}
+.callout>:last-child{margin-bottom:0}
+.callout-title{font-weight:650}
+.callout-info{border-left-color:var(--info)}.callout-tip{border-left-color:var(--ok)}.callout-warn{border-left-color:var(--warn)}.callout-danger{border-left-color:var(--bad)}
+.math-display{margin:0 0 1em;overflow-x:auto}
+math{font-family:"STIX Two Math","Cambria Math","Latin Modern Math",math;font-size:1.1em}
+.wiki-link{text-decoration:underline dotted var(--muted);text-underline-offset:.15em}
 footer{max-width:46rem;margin:0 auto;padding:1rem 1.25rem 2rem;border-top:1px solid var(--line);font-size:.8125em;color:var(--muted)}
 footer p{margin:0 0 .25em}
 footer a{color:inherit}
 `.trim();
+
+/** The most bytes the doc stylesheet may be: it rides inside every page. */
+export const DOC_CSS_MAX_BYTES = 6 * 1024;
 
 /** One element, for the wrapper. */
 function el(
