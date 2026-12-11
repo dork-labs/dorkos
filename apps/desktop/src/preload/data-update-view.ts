@@ -127,10 +127,13 @@ export function describeDataUpdateView(view: DataUpdateView, now: number): DataU
   // just the server's own two steps, which it runs whatever else happened.
   const counted = view.kind === 'update' && known;
   const ownStep = view.step === 3 || view.step === 4 ? names[view.step - 1]! : null;
-  const stepName = counted ? (total === names.length ? names[step - 1]! : null) : ownStep;
+  const runningTitle = view.kind === 'update' ? 'Updating your data' : 'Starting DorkOS';
+  const named = counted ? (total === names.length ? names[step - 1]! : null) : ownStep;
+  // A step named like the title says nothing new: "Starting DorkOS / 1 min 15 s".
+  const stepName = named === runningTitle ? null : named;
   return {
     state: view.state,
-    runningTitle: view.kind === 'update' ? 'Updating your data' : 'Starting DorkOS',
+    runningTitle,
     note:
       view.kind === 'update' ? 'This happens once after an update. It can take a few minutes.' : '',
     stepName,

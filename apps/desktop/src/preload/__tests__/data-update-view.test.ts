@@ -87,6 +87,12 @@ describe('describeDataUpdateView', () => {
     }
     // A first install's setup counts its steps, but only the start's own two are named.
     expect(describeDataUpdateView(running(2, 4, 'setup'), OPENED).stepName).toBeNull();
+    // Step 4 is named like the title, so only the time shows under it.
+    expect(describeDataUpdateView(running(4, null, 'start'), OPENED + 75_000)).toMatchObject({
+      runningTitle: 'Starting DorkOS',
+      stepName: null,
+      elapsed: '1 min 15 s',
+    });
   });
 });
 
