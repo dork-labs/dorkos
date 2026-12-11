@@ -165,6 +165,28 @@ describe('PrivacyTab', () => {
     ).toBeInTheDocument();
   });
 
+  // Fails if someone who may not read the destinations is told where crash reports go.
+  it('names no place for crash reports when the destinations are refused', async () => {
+    setConfig({});
+    const transport = createMockTransport();
+    vi.mocked(transport.getTelemetrySinkView).mockRejectedValue(new Error('owner only'));
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <TransportProvider transport={transport}>
+          <PrivacyTab />
+        </TransportProvider>
+      </QueryClientProvider>
+    );
+    expect(
+      await screen.findByText(
+        'A scrubbed report when something breaks. No error messages or full file paths.'
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/scrubbed report to dorkos\.ai/)).toBeNull();
+  });
+
   it('reflects the current channel states', () => {
     setConfig({
       install: true,
