@@ -658,6 +658,25 @@ alone, the run opens (or finds) a `release-ok` issue titled
 `QA GO needed: vX.Y.Z at <P>` and links it from its summary: QA posts the GO
 there.
 
+**QA's GO, exactly as the gate reads it.** QA gets this same text.
+
+1. **Where:** a new comment on an issue labelled `release-ok`, one of the 10
+   newest, open or closed. The `QA GO needed: vX.Y.Z at <P>` issue is the
+   one to use. Not the issue body, not a PR, not a room.
+2. **Who:** an account with OWNER, MEMBER or COLLABORATOR standing on the
+   repo. Anyone else's comment is ignored.
+3. **The line:** on a line of its own (spaces around it are fine), exactly
+   `dorkos-qa-go v1 repo=dork-labs/dorkos version=<X.Y.Z> p=<P>`, with
+   `<X.Y.Z>` the version with no `v`, and `<P>` all 40 lowercase hex
+   characters of the commit QA checked. Other lines in the same comment are
+   fine.
+4. **What does not count:** a short SHA, another version, another repo, any
+   other words or backticks on the same line, or a comment over 16,384
+   characters. A line of its own inside a code block does count, so never
+   quote the line when asking for a GO.
+5. **After posting:** close the `QA GO needed` issue. The release tags on its
+   next run.
+
 **If main moved fast, P's full run may never have run.** The `browser-test` and
 `test` push runs on main share one concurrency group per workflow that does not
 cancel a running run, but a newer push replaces a _pending_ one. When PRs merged
