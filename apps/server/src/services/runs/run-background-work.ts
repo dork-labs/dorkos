@@ -21,7 +21,11 @@
  * @module services/runs/run-background-work
  */
 import { and, eq, runBackgroundWork, type Db } from '@dorkos/db';
-import { ComputerRecordSchema, type ComputerRecord } from '@dorkos/shared/computer-records';
+import {
+  ComputerRecordSchema,
+  type ComputerRecord,
+  type ComputerRecordOf,
+} from '@dorkos/shared/computer-records';
 import { logger } from '../../lib/logger.js';
 import { isUniqueViolation, type RunStore } from './run-store.js';
 
@@ -54,7 +58,7 @@ export interface RunBackgroundWork {
  */
 export function createRunBackgroundWork(db: Db, store: RunStore): RunBackgroundWork {
   /** Why a parsed record may not register, or `undefined` when it may. */
-  function refusal(record: ComputerRecord): string | undefined {
+  function refusal(record: ComputerRecordOf<'background_work_registered'>): string | undefined {
     const run = store.get(record.runId);
     if (!run) return 'no such run';
     if (run.status !== 'started' && run.status !== 'running') return 'a run that is not live';
@@ -75,6 +79,7 @@ export function createRunBackgroundWork(db: Db, store: RunStore): RunBackgroundW
         return false;
       }
       const record = parsed.data;
+      if (record.kind !== 'background_work_registered') return false;
       return store.transaction(() => {
         const why = refusal(record);
         if (why !== undefined) {

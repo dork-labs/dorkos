@@ -1,11 +1,10 @@
 /**
- * The tools port's and the records' payloads (spec `computer-side-starts-alone`
+ * The tools port's payloads (spec `computer-side-starts-alone`
  * D11): each parses with its schema and round-trips through JSON unchanged,
  * and the rules a schema carries refuse what they should.
  */
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
-import { ComputerRecordSchema } from '../computer-records.js';
 import { AGENT_COMPUTER_MAX_TOOL_OUTPUT_BYTES } from '../session-relay-agent-computer.js';
 import {
   TOOLS_PORT_FEATURE_FIELDS,
@@ -47,22 +46,6 @@ const samples: Array<[string, z.ZodType, unknown]> = [
     'a refusal',
     ToolsPortOutcomeSchema,
     { ok: false, code: 'RUN_NOT_LIVE', message: 'That turn has ended.' },
-  ],
-  [
-    'a registered background item',
-    ComputerRecordSchema,
-    {
-      kind: 'background_work_registered',
-      actor: { kind: 'agent', agentId: AGENT },
-      at: 1_764_547_200_000,
-      runId: RUN,
-      backgroundWorkId: 'task_7',
-      workKind: 'agent',
-      label: 'Research helper',
-      startedAt: 1_764_547_200_000,
-      subagentSessionId: 'sub-1',
-      toolUseId: 'toolu_1',
-    },
   ],
 ];
 

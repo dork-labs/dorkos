@@ -268,8 +268,6 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
       },
     },
   });
-  // Turn code that reports records needs a sink that takes them, before any turn starts (R4).
-  requireRecordSink();
   // Which boot carries out a room hand-off or a report is the outbox worker's lease on the
   // row's effect (spec §6.5, DOR-5217): registered before any room or report is written.
   setOutboxLeases(createRoomOutboxLeases(getRunRecord()!.effects, runs.epoch));
@@ -482,6 +480,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
     installId: connectorInstallationId,
     readOwnerAccount,
   });
+  // Each record kind a producer reports needs a sink, after audit and Activity, before turns (R4).
+  requireRecordSink();
 
   // Pausing an agent everywhere (spec `audit-trail` PR5). Read before any
   // runtime registers, so the hold at the runtime seam sees a pause that
