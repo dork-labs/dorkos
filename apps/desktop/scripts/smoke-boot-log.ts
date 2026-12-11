@@ -23,7 +23,7 @@ const FORBIDDEN_LOG_LINES: ReadonlyArray<{ pattern: string; why: string }> = [
   },
   {
     pattern: 'so the data update runs on the main thread',
-    why: "the data update's worker (dist/server/data-update-worker.mjs) did not load, so a long update sends no heartbeats and is stopped after a minute",
+    why: "the data update's worker (dist/server/data-update-worker.mjs) did not load, so an update blocks the server's main thread and sends no progress between steps",
   },
 ];
 

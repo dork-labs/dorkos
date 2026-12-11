@@ -1,5 +1,8 @@
 import path from 'node:path';
 import { build, type Plugin } from 'esbuild';
+// The name the server resolves beside its own bundle, preferring an
+// `app.asar.unpacked` twin (electron-builder.yml unpacks it).
+import { DATA_UPDATE_WORKER_FILE } from '../../../packages/db/src/data-update/worker-file.js';
 
 /**
  * Shims `require` and `__filename`, the two CJS globals real ESM lacks that a
@@ -8,13 +11,6 @@ import { build, type Plugin } from 'esbuild';
  */
 const ESM_CJS_BANNER =
   "import { createRequire as __cjsRequire } from 'module'; import { fileURLToPath as __fup } from 'url'; const require = __cjsRequire(import.meta.url); const __filename = __fup(import.meta.url);";
-
-/**
- * The data update's worker file. Must equal `DATA_UPDATE_WORKER_FILE` in
- * `packages/db`: the server resolves it beside its own bundle, preferring an
- * `app.asar.unpacked` twin (electron-builder.yml unpacks it).
- */
-export const DATA_UPDATE_WORKER_FILE = 'data-update-worker.mjs';
 
 /** Emit just the server entry and its map, leaving other packaged assets in place. */
 export async function emitDesktopServerEntry({

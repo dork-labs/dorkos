@@ -139,11 +139,12 @@ describe('startServer — a data update at startup', () => {
     await expect(started).resolves.toBe(Number(child.env.DORKOS_PORT));
   });
 
-  it('stops an update that goes quiet for a minute, and says the data is unchanged', async () => {
+  it('stops a worker update that goes quiet for a minute, killed hard, and says the data is unchanged', async () => {
     const { started, child } = await startWithFakeTimers();
     const failure = startupError(started);
 
     child.emitMessage({ type: 'migrating', total: 3 });
+    child.emitMessage({ type: 'migration-in-worker' });
     child.emitMessage({ type: 'migration-step', step: 2, total: 3 });
     await vi.advanceTimersByTimeAsync(MIGRATION_LIVENESS_MS - 1_000);
     child.emitMessage({ type: 'migration-heartbeat', elapsedMs: 59_000 });
@@ -157,7 +158,37 @@ describe('startServer — a data update at startup', () => {
       name: 'DataUpdateFailedError',
       failure: { cause: 'stalled', step: 2, total: 3 },
     });
-    expect(child.killed).toBe(true);
+    // Killed hard, and gone before the start gives up: "Try again" starts clean.
+    expect(child.hardKilled).toBe(true);
+    const { startServer } = await import('../server-process');
+    const again = startServer();
+    const next = await devChildAt(1);
+    next.emitReady();
+    await expect(again).resolves.toBe(Number(next.env.DORKOS_PORT));
+  });
+
+  it('holds a main-thread update, which sends no heartbeats, only to the overall cap', async () => {
+    const { child, outcome } = await startWithFakeTimers();
+
+    child.emitMessage({ type: 'migrating', total: 3 });
+    child.emitMessage({ type: 'migration-step', step: 1, total: 3 });
+    await vi.advanceTimersByTimeAsync(STARTUP_TIMEOUT_MS - 1_000);
+    expect(child.killed).toBe(false);
+    await vi.advanceTimersByTimeAsync(1_000);
+
+    expect((await outcome).error).toMatchObject({ failure: { cause: 'too-long' } });
+  });
+
+  it('quitting mid-update kills the server hard, without waiting out the shutdown grace', async () => {
+    const { child, outcome } = await startWithFakeTimers();
+    const { stopServer } = await import('../server-process');
+    child.emitMessage({ type: 'migrating', total: 3 });
+
+    await stopServer();
+
+    expect(child.hardKilled).toBe(true);
+    expect(child.sent).not.toContainEqual({ type: 'shutdown' });
+    expect((await outcome).error).toBeTruthy();
   });
 
   it('still stops at the overall cap mid-update, as an update that took too long', async () => {

@@ -4,6 +4,7 @@ import { signInWindow, type WindowSignInOutcome } from './sign-in/window-sign-in
 import { rememberSharingCardKey, sharingCardKeyFor } from './sign-in/sharing-card-key';
 import { watchStartup, type StartupMessage, type StartupWatchdog } from './startup-watchdog';
 import { watchDataUpdate } from './data-update/watch';
+import { isDataUpdateRunning } from './data-update/progress';
 import { chooseServerPort } from './server-port';
 import { spawnServer, type ServerChild } from './server-spawn';
 import { formatServerOutput } from './server-output';
@@ -317,10 +318,14 @@ export async function startServer(): Promise<number> {
     started.on('exit', (code: number | null) => {
       if (child === started) handleExit(code);
     });
-  }).catch((err: unknown) => {
+  }).catch(async (err: unknown) => {
     // Leave nothing behind: a half-started child would keep the port, the
-    // SQLite lock, and any agent sessions it already opened.
-    if (child === started) {
+    // SQLite lock, and any agent sessions it already opened. Mid-update it is
+    // killed hard and waited for, so "Try again" never opens the database
+    // beside a worker still holding it.
+    if (child === started && update.running()) {
+      await stopChild(true);
+    } else if (child === started) {
       started.kill();
       clearChild();
     }
@@ -378,21 +383,38 @@ function isChildMessage(msg: unknown, type: string): boolean {
  *
  * Safe to call twice: the quit sequence in `quit-guard.ts` and
  * `autoUpdater.quitAndInstall()` can both reach it.
+ *
+ * During a data update the child is killed hard at once: it listens for
+ * `shutdown` only once ready, and its update rolls back either way.
  */
 export async function stopServer(): Promise<void> {
+  await stopChild(isDataUpdateRunning());
+}
+
+/**
+ * Stop the current child and wait for it to exit, or for the grace period.
+ *
+ * @param hard - Kill it at once instead of asking it to shut down.
+ */
+async function stopChild(hard: boolean): Promise<void> {
   const stopping = child;
   if (!stopping) return;
 
   if (state !== 'stopping') {
     expectedExit = true;
     state = 'stopping';
-    try {
-      stopping.send({ type: 'shutdown' });
-    } catch (err) {
-      // Sending to a child that already died emits an `error` event, which
-      // throws with no listener attached. Nothing left to ask nicely.
-      log.warn('[server] Could not deliver the shutdown message; killing the server.', err);
-      stopping.kill();
+    if (hard) {
+      log.info('[server] Stopping the server mid data update; the update rolls back.');
+      stopping.killHard();
+    } else {
+      try {
+        stopping.send({ type: 'shutdown' });
+      } catch (err) {
+        // Sending to a child that already died emits an `error` event, which
+        // throws with no listener attached. Nothing left to ask nicely.
+        log.warn('[server] Could not deliver the shutdown message; killing the server.', err);
+        stopping.kill();
+      }
     }
   }
 

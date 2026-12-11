@@ -148,6 +148,42 @@ describe('when the server is ready', () => {
     expect(m.dataUpdateWindow()).toBeNull();
     expect(e.app.quit).not.toHaveBeenCalled();
   });
+
+  it("goes when the app's window fails to load or closes, instead of staying forever", async () => {
+    for (const fail of [
+      (w: MockBrowserWindow) => w.webContents.emit('did-fail-load', {}, -2, 'FAILED', 'x', true),
+      (w: MockBrowserWindow) => w.emit('closed'),
+    ]) {
+      m.showDataUpdate({ state: 'running', openedAt: 0, step: null, total: null });
+      const updateWindow = m.dataUpdateWindow() as unknown as MockBrowserWindow;
+      const appWindow = new e.BrowserWindow();
+      m.handOffDataUpdateWindow(appWindow as unknown as Electron.BrowserWindow);
+
+      await fail(appWindow);
+
+      expect(updateWindow.destroy).toHaveBeenCalledTimes(1);
+      expect(m.dataUpdateWindow()).toBeNull();
+    }
+  });
+
+  it('waits for an open quit question before it goes, so the sheet keeps its window', async () => {
+    m.reportDataUpdate({ kind: 'started', total: 5, firstBoot: false });
+    m.showDataUpdate({ state: 'running', openedAt: 0, step: null, total: null });
+    const updateWindow = m.dataUpdateWindow() as unknown as MockBrowserWindow;
+    let answer: (value: { response: number; checkboxChecked: boolean }) => void = () => {};
+    e.dialog.showMessageBox = vi.fn(() => new Promise((resolve) => (answer = resolve)));
+    const asking = m.confirmStoppingDataUpdate();
+
+    m.reportDataUpdate({ kind: 'finished' });
+    const appWindow = new e.BrowserWindow();
+    m.handOffDataUpdateWindow(appWindow as unknown as Electron.BrowserWindow);
+    await appWindow.emit('show');
+    expect(updateWindow.destroy).not.toHaveBeenCalled();
+
+    answer({ response: 0, checkboxChecked: false });
+    await asking;
+    expect(updateWindow.destroy).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('a failed update', () => {
@@ -191,9 +227,7 @@ describe('a failed update', () => {
     // The window is handed the whole error; the page shows its first line.
     expect(await viewShown()).toMatchObject({ state: 'failed', error });
     await invokeAsPage(DATA_UPDATE_COPY_DETAILS_CHANNEL);
-    expect(vi.mocked(e.clipboard.writeText).mock.calls[0]![0]).toContain(
-      'at run (made-up.js:2:2)'
-    );
+    expect(vi.mocked(e.clipboard.writeText).mock.calls[0]![0]).toContain('at run (made-up.js:2:2)');
   });
 
   it('copies the error, the step and the app version', async () => {

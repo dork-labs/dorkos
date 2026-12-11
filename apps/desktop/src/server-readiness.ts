@@ -32,6 +32,7 @@ export const MIGRATION_PHASE_HOOK = Symbol.for('dorkos.desktop.migrationPhase');
 type BootEvent =
   | { phase: 'alive'; step?: string }
   | { phase: 'start'; pending: number; total: number; firstBoot: boolean }
+  | { phase: 'in-worker' }
   | { phase: 'step'; step: number; total: number; name: string }
   | { phase: 'heartbeat'; elapsedMs: number }
   | { phase: 'end' }
@@ -40,8 +41,9 @@ type BootEvent =
 /**
  * Leave the hook the server calls while it boots: it passes each event on to
  * the parent (`alive` as `booting`, with the last boot step it names; a data
- * update's events as `migrating`, `migration-step`, `migration-heartbeat`,
- * `migrated` and `migration-failed`). Call before importing the server.
+ * update's events as `migrating`, `migration-in-worker`, `migration-step`,
+ * `migration-heartbeat`, `migrated` and `migration-failed`). Call before
+ * importing the server.
  *
  * @param send - How this process talks to its parent.
  * @param scope - Where the hook lives; `globalThis` by default.
@@ -68,6 +70,10 @@ export function installBootHook(
         // fresh-home boot; that proves delivery, not how early it lands.
         // `firstBoot`: a new install's empty database, which needs no window.
         send({ type: 'migrating', total: event.total, firstBoot: event.firstBoot === true });
+        return;
+      case 'in-worker':
+        // Heartbeats follow from here on; a main-thread update sends none.
+        send({ type: 'migration-in-worker' });
         return;
       case 'step':
         send({ type: 'migration-step', step: event.step, total: event.total });

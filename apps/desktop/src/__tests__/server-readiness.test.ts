@@ -54,12 +54,14 @@ describe('installBootHook', () => {
     const { sent, hook } = hooked();
 
     hook({ phase: 'start', pending: 2, total: 3, firstBoot: false });
+    hook({ phase: 'in-worker' });
     hook({ phase: 'step', step: 1, total: 3, name: 'backup' });
     hook({ phase: 'heartbeat', elapsedMs: 5_000 });
     hook({ phase: 'failed', step: 2, total: 3, error: 'SQLITE_FULL' });
 
     expect(sent).toEqual([
       { type: 'migrating', total: 3, firstBoot: false },
+      { type: 'migration-in-worker' },
       { type: 'migration-step', step: 1, total: 3 },
       { type: 'migration-heartbeat', elapsedMs: 5_000 },
       { type: 'migration-failed', step: 2, total: 3, error: 'SQLITE_FULL' },
@@ -124,6 +126,7 @@ describe('installBootHook', () => {
         said.filter((msg) => msg.type !== 'migration-heartbeat' && msg.type !== 'booting')
       ).toEqual([
         { type: 'migrating', total: 3, firstBoot: false },
+        { type: 'migration-in-worker' },
         { type: 'migration-step', step: 1, total: 3 },
         { type: 'migration-step', step: 2, total: 3 },
         { type: 'migration-step', step: 3, total: 3 },

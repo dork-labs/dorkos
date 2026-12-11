@@ -24,6 +24,8 @@ type MigrationPhaseEvent =
   /** The server's boot beat (`boot-progress.ts`); the terminal ignores it. */
   | { phase: 'alive'; step: string }
   | { phase: 'start'; pending: number; total: number; firstBoot: boolean }
+  /** The update runs in a worker thread; the terminal ignores it. */
+  | { phase: 'in-worker' }
   | { phase: 'step'; step: number; total: number; name: string }
   | { phase: 'heartbeat'; elapsedMs: number }
   | { phase: 'end' }
@@ -37,8 +39,6 @@ export interface ProgressProcess {
   prependListener: (signal: 'SIGINT', listener: () => void) => unknown;
   /** Removes it once the update is over. */
   off: (signal: 'SIGINT', listener: () => void) => unknown;
-  /** Ends the process. */
-  exit: (code: number) => void;
   /** Milliseconds now. */
   now: () => number;
 }
@@ -47,7 +47,6 @@ const realProcess: ProgressProcess = {
   write: (line) => process.stdout.write(`${line}\n`),
   prependListener: (signal, listener) => process.prependListener(signal, listener),
   off: (signal, listener) => process.off(signal, listener),
-  exit: (code) => process.exit(code),
   now: () => Date.now(),
 };
 
@@ -65,9 +64,10 @@ export function installDataUpdateProgress(
   let startedAt = 0;
   let reminders = 0;
   let quiet = false;
+  // Says it only: the server's own listener, next in line, stops the process at
+  // once (`migration-phase.ts`), so a worker deep in one statement can't hold it.
   const onCtrlC = () => {
     proc.write('Stopped. Nothing is lost, but the update starts over next time.');
-    proc.exit(130);
   };
   scope[MIGRATION_PHASE] = (event: MigrationPhaseEvent) => {
     if (event.phase === 'start') quiet = event.firstBoot === true;

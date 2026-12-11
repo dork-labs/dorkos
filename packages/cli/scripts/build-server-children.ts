@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { build, type Message, type Plugin } from 'esbuild';
 import { copyGuestPluginArchive } from '../../../apps/server/src/services/computers/backend/guest-plugin-archive.js';
+import { DATA_UPDATE_WORKER_FILE } from '../../db/src/data-update/worker-file.js';
 
 /**
  * Bundle the small forked children alongside the CLI server.
@@ -64,7 +65,7 @@ export async function buildServerChildren(
     platform: 'node',
     target: 'node22.22',
     format: 'esm',
-    outfile: path.join(out, 'server/data-update-worker.mjs'),
+    outfile: path.join(out, 'server', DATA_UPDATE_WORKER_FILE),
     external: ['better-sqlite3'],
     plugins: [plugin],
     banner: {

@@ -92,7 +92,7 @@ describe('createBootProgress', () => {
     expect(events).toHaveLength(beats);
   });
 
-  it('stops without the ready line when the start fails', () => {
+  it('stops without the ready line when the start fails', async () => {
     const { boot, events, lines } = recorded();
 
     boot.start();
@@ -102,6 +102,17 @@ describe('createBootProgress', () => {
 
     expect(events).toEqual([{ phase: 'alive', step: 'start' }]);
     expect(lines).toEqual([]);
+    // The CLI's banner waits on this: a failed start never says the app is up.
+    await expect(boot.listening).rejects.toThrow('stopped before it was listening');
+  });
+
+  it('says it is listening at ready, for the CLI to print its banner after', async () => {
+    const { boot } = recorded();
+
+    boot.start();
+    boot.ready();
+
+    await expect(boot.listening).resolves.toBeUndefined();
   });
 
   it('logs the ready line with no hook at all, as in the CLI', () => {

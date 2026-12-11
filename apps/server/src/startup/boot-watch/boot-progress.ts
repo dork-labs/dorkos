@@ -41,6 +41,11 @@ export interface BootProgress {
   ready(): void;
   /** Stop without the ready line: the start failed. */
   stop(): void;
+  /**
+   * Resolves at {@link BootProgress.ready}, rejects at {@link BootProgress.stop}
+   * before it: whether the server came up listening. Nothing has to await it.
+   */
+  readonly listening: Promise<void>;
 }
 
 /** What {@link createBootProgress} may be given instead of the real thing. */
@@ -68,6 +73,14 @@ export function createBootProgress(options: BootProgressOptions = {}): BootProgr
   let lastStep = 'start';
   let longestGap = { ms: 0, after: 'start' };
   let hookFailed = false;
+  let markListening = (): void => undefined;
+  let markFailed = (): void => undefined;
+  const listening = new Promise<void>((resolve, reject) => {
+    markListening = resolve;
+    markFailed = () => reject(new Error('The server stopped before it was listening.'));
+  });
+  // A rejection nobody awaits must not count as unhandled: the start's own handler reports it.
+  listening.catch(() => undefined);
 
   /** Time the gap since the last beat, then tell the hook, naming the step reached. */
   const beat = (reached?: string): void => {
@@ -108,6 +121,7 @@ export function createBootProgress(options: BootProgressOptions = {}): BootProgr
       beat(step);
     },
     ready() {
+      markListening();
       if (!timer) return;
       beat();
       stop();
@@ -116,7 +130,11 @@ export function createBootProgress(options: BootProgressOptions = {}): BootProgr
           `${seconds(longestGap.ms)} (after ${longestGap.after})`
       );
     },
-    stop,
+    stop() {
+      markFailed();
+      stop();
+    },
+    listening,
   };
 }
 

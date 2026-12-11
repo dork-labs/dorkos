@@ -28,9 +28,9 @@ import {
   type DataUpdateRequest,
   type DataUpdateResult,
 } from './perform.js';
+import { DATA_UPDATE_WORKER_FILE } from './worker-file.js';
 
-/** The worker's file name in shipped builds, beside the server bundle. */
-export const DATA_UPDATE_WORKER_FILE = 'data-update-worker.mjs';
+export { DATA_UPDATE_WORKER_FILE };
 
 /** A worker file, and the flags it needs to load. */
 interface WorkerEntry {
@@ -72,6 +72,12 @@ export interface RunDataUpdateOptions {
   moduleUrl?: string;
   /** Told when the update has to run on this thread instead. */
   warn?: (message: string) => void;
+  /**
+   * Told once, when the worker says it is ready: from then on the update runs
+   * off this thread, so this thread's timers keep firing. Never told when the
+   * update falls back to this thread.
+   */
+  onWorkerReady?: () => void;
 }
 
 /** A message from `worker.ts`. */
@@ -132,6 +138,7 @@ export function runDataUpdate(
       switch (message.type) {
         case 'ready':
           ready = true;
+          options.onWorkerReady?.();
           break;
         case 'event':
           if (message.event.type === 'step-start') ({ step, total } = message.event);

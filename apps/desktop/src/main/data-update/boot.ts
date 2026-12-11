@@ -46,10 +46,13 @@ export async function startServerShowingUpdate(deps: DataUpdateBootDeps): Promis
   let openedAt: number | null = null;
   let step: number | null = null;
   let total: number | null = null;
+  let firstBoot = false;
   let delay: NodeJS.Timeout | null = null;
 
   const show = (
-    view: { state: 'running' } | { state: 'failed'; cause: DataUpdateCause; error: string }
+    view:
+      | { state: 'running' }
+      | { state: 'failed'; cause: DataUpdateCause; error: string; firstBoot: boolean }
   ): void => {
     openedAt ??= Date.now();
     if (showDataUpdate({ ...view, openedAt, step, total })) deps.onWindowOpened?.();
@@ -58,6 +61,7 @@ export async function startServerShowingUpdate(deps: DataUpdateBootDeps): Promis
     if (event.kind === 'started') {
       step = null;
       total = event.total;
+      firstBoot = event.firstBoot;
       if (event.firstBoot) return;
       if (openedAt !== null) show({ state: 'running' });
       else if (!delay) {
@@ -87,7 +91,8 @@ export async function startServerShowingUpdate(deps: DataUpdateBootDeps): Promis
         }
         log.info('[data-update] Showing the failed update; waiting for the person.');
         ({ step, total } = err.failure);
-        show({ state: 'failed', cause: err.failure.cause, error: err.failure.error });
+        // A new install's first start was setting up its data: the screen says so.
+        show({ state: 'failed', cause: err.failure.cause, error: err.failure.error, firstBoot });
         // "Quit" quits from the window; this waits only for "Try again".
         await nextTryAgain();
         step = total = null;

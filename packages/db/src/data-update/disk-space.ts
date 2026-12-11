@@ -31,7 +31,7 @@ export class NotEnoughDiskSpaceError extends Error {
    */
   constructor(freeUpGb: number) {
     super(
-      `Not enough free disk space to update your data. Free up ${freeUpGb} GB and start DorkOS again.`
+      `Not enough free disk space to update your data. Free up ${freeUpGb} GB, then try again.`
     );
     this.name = 'NotEnoughDiskSpaceError';
     this.freeUpGb = freeUpGb;

@@ -116,6 +116,14 @@ import { isAgentComputer } from './services/core/server-role/role-checks.js';
 // actually running in has to come through here.
 export { tunnelManager };
 
+/**
+ * Resolves once the main listener accepts connections, and rejects when startup
+ * failed (the server then says why and exits). The CLI prints its banner after
+ * it, so a data update's progress lines come first and a failed start never
+ * claims the app is up.
+ */
+export const serverListening = bootProgress.listening;
+
 const PORT = env.DORKOS_PORT;
 
 // The server's live references (`startup/server-refs.ts`). The three kept as plain

@@ -40,8 +40,8 @@ import { logger } from '../../lib/logger.js';
 export const DESKTOP_MIGRATION_PHASE = Symbol.for('dorkos.desktop.migrationPhase');
 
 /**
- * What the hook is told. A data update sends, in order: `start`, then steps and
- * heartbeats, then `end` or `failed`.
+ * What the hook is told. A data update sends, in order: `start`, `in-worker`
+ * when a worker took it, then steps and heartbeats, then `end` or `failed`.
  */
 export type MigrationPhaseEvent =
   /** Every few seconds while the server boots (`boot-progress.ts`), with the last step reached. */
@@ -52,6 +52,11 @@ export type MigrationPhaseEvent =
    * nobody needs to watch (the CLI prints nothing, the desktop shows no window).
    */
   | { phase: 'start'; pending: number; total: number; firstBoot: boolean }
+  /**
+   * The update runs in a worker thread, so heartbeats follow. Never sent when it
+   * falls back to this thread, whose blocked timers send none until it ends.
+   */
+  | { phase: 'in-worker' }
   /** As each step starts, 1-based. `name` is `backup` or the migration tag. */
   | { phase: 'step'; step: number; total: number; name: string }
   /** Every 5 s while the update runs, from this thread. */
@@ -127,14 +132,17 @@ export function testStopAfterStep(
 
 /**
  * While the update runs, a quit stops the process at once instead of shutting
- * down a server that has not started. The update's transaction rolls back.
+ * down a server that has not started. `process.exit` would wait for the worker,
+ * which cannot stop inside one long SQLite statement, so the process kills
+ * itself instead. The update's transaction rolls back and a half-written backup
+ * is cleared next start (`data-update-kill.test.ts` in `@dorkos/db`).
  *
  * @returns The call that puts the usual signal handling back.
  */
 function quitAtOnceOnSignal(): () => void {
   const onSignal = (signal: NodeJS.Signals) => {
     logger.warn(`[DB] data update stopped by ${signal}; it starts over next time`);
-    process.exit(signal === 'SIGINT' ? 130 : 143);
+    process.kill(process.pid, 'SIGKILL');
   };
   process.prependListener('SIGINT', onSignal);
   process.prependListener('SIGTERM', onSignal);
@@ -224,7 +232,10 @@ export async function updateDataOnBoot(input: UpdateDataInput): Promise<void> {
         step = event.step;
         tell(hook, { phase: 'step', step, total, name: event.name });
       },
-      { warn: (message) => logger.warn(message) }
+      {
+        warn: (message) => logger.warn(message),
+        onWorkerReady: () => tell(hook, { phase: 'in-worker' }),
+      }
     );
     const took = logDuration(Date.now() - startedAt);
     if (firstBoot) logger.info(`[DB] new database set up (${pending.length} migrations, ${took})`);

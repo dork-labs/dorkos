@@ -21,15 +21,20 @@ export interface DataUpdatePage {
   elapsed: string;
   /** One segment per step; empty while the step is unknown. */
   segments: StepSegment[];
+  /** The failed screen's heading: an update, or a new install's first setup. */
+  title: string;
   /** The failed screen's notice line, by cause. */
   notice: string;
-  /** The raw error's first line (Copy details carries the rest). */
+  /**
+   * The raw error's first line (Copy details carries the rest). Empty when the
+   * shell stopped the update: its words would only repeat the notice.
+   */
   detail: string;
 }
 
 /**
  * Elapsed time as the page writes it: seconds, then minutes and seconds, then
- * hours and minutes, with a zero last part left off ("2 min", "1 h"). The same
+ * hours and minutes, both parts always ("2 min 0 s", "1 h 0 min"). The same
  * words as the CLI's (the server's `formatElapsed`).
  *
  * @param ms - Milliseconds elapsed; negative counts as none.
@@ -37,11 +42,8 @@ export interface DataUpdatePage {
 export function formatElapsed(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));
   if (s < 60) return `${s} s`;
-  const [big, bigUnit, small, smallUnit] =
-    s < 3600
-      ? [Math.floor(s / 60), 'min', s % 60, 's']
-      : [Math.floor(s / 3600), 'h', Math.floor((s % 3600) / 60), 'min'];
-  return small === 0 ? `${big} ${bigUnit}` : `${big} ${bigUnit} ${small} ${smallUnit}`;
+  if (s < 3600) return `${Math.floor(s / 60)} min ${s % 60} s`;
+  return `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`;
 }
 
 /**
@@ -50,10 +52,7 @@ export function formatElapsed(ms: number): string {
  * @param cause - Why the update stopped.
  * @param step - "Step 3 of 5", or `null`.
  */
-export function failedNotice(
-  cause: 'error' | 'stalled' | 'too-long',
-  step: string | null
-): string {
+export function failedNotice(cause: 'error' | 'stalled' | 'too-long', step: string | null): string {
   if (cause === 'stalled') return `${step ?? 'The update'} stopped responding.`;
   if (cause === 'too-long') return `${step ?? 'The update'} took too long, so it was stopped.`;
   return `${step ?? 'The update'} stopped with an error.`;
@@ -75,6 +74,7 @@ export function describeDataUpdateView(view: DataUpdateView, now: number): DataU
   const total = known ? view.total! : 0;
   const step = known ? Math.min(Math.max(view.step!, 1), total) : 0;
   const stepText = known ? `Step ${step} of ${total}` : null;
+  const failed = view.state === 'failed' ? view : null;
   return {
     state: view.state,
     step: stepText,
@@ -82,8 +82,9 @@ export function describeDataUpdateView(view: DataUpdateView, now: number): DataU
     segments: Array.from({ length: total }, (_, i) =>
       i + 1 < step ? 'done' : i + 1 === step ? 'now' : 'todo'
     ),
-    notice: view.state === 'failed' ? failedNotice(view.cause, stepText) : '',
-    detail: view.state === 'failed' ? firstLine(view.error) : '',
+    title: failed?.firstBoot ? 'Couldn’t set up your data' : 'Couldn’t update your data',
+    notice: failed ? failedNotice(failed.cause, stepText) : '',
+    detail: failed?.cause === 'error' ? firstLine(failed.error) : '',
   };
 }
 
@@ -127,6 +128,8 @@ export function applyDataUpdatePage(doc: Document, page: DataUpdatePage): void {
     bar.setAttribute('aria-valuetext', page.step!);
   }
 
+  setText(byId('failed-title'), page.title);
   setText(byId('failed-notice'), page.notice);
   setText(byId('detail'), page.detail);
+  byId('detail')!.hidden = page.detail === '';
 }

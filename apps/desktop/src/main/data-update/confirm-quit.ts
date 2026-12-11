@@ -8,7 +8,7 @@
 import { dialog } from 'electron';
 
 import { isDataUpdateRunning } from './progress';
-import { dataUpdateWindow } from './window';
+import { dataUpdateWindow, holdDataUpdateWindow } from './window';
 
 /** "Keep updating": the default button and the Escape answer. */
 const KEEP_UPDATING = 0;
@@ -32,8 +32,12 @@ export async function confirmStoppingDataUpdate(): Promise<boolean> {
     noLink: true,
   };
   const win = dataUpdateWindow();
-  const { response } = win
-    ? await dialog.showMessageBox(win, options)
-    : await dialog.showMessageBox(options);
-  return response !== KEEP_UPDATING;
+  if (!win) return (await dialog.showMessageBox(options)).response !== KEEP_UPDATING;
+  // An update that finishes while the sheet is open must not close its parent.
+  const release = holdDataUpdateWindow();
+  try {
+    return (await dialog.showMessageBox(win, options)).response !== KEEP_UPDATING;
+  } finally {
+    release();
+  }
 }

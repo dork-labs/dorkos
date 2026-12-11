@@ -56,6 +56,8 @@ export type DataUpdateView =
       total: number | null;
       /** Why it stopped: picks the notice ("stopped responding", "took too long"). */
       cause: 'error' | 'stalled' | 'too-long';
+      /** A new install's first start: it was setting up the data, not updating it. */
+      firstBoot: boolean;
       /** The server's own words. The page shows the first line; Copy details all of it. */
       error: string;
     };

@@ -46,6 +46,8 @@ export const STARTUP_TIMEOUT_MS = 30 * 60_000;
  * The parent's wait for the next word from a data update: every step and every
  * heartbeat (sent each 5 s from the server's main thread while a worker does
  * the update) restarts it. Silence this long means the server stopped
- * responding, so the parent kills it (`main/data-update/watch.ts`).
+ * responding, so the parent kills it (`main/data-update/watch.ts`). Armed only
+ * once the child says a worker has the update: one on the main thread sends no
+ * heartbeats, and only {@link STARTUP_TIMEOUT_MS} holds it.
  */
 export const MIGRATION_LIVENESS_MS = 60_000;

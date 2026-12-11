@@ -2,6 +2,7 @@
 covers:
   - 'feat(server): show progress while DorkOS updates its data'
   - 'feat(desktop): show a progress window while DorkOS updates its data'
+  - 'fix(desktop): an update that runs without its worker is no longer killed at 60 s, and the CLI prints its address once listening (DOR-5688)'
 ---
 
 ### Added

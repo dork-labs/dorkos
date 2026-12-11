@@ -7,10 +7,9 @@ import { installDataUpdateProgress, type ProgressProcess } from '../data-update-
 
 const HOOK = Symbol.for('dorkos.desktop.migrationPhase');
 
-/** A fake process that records lines, the Ctrl+C listener and exits. */
+/** A fake process that records lines and the Ctrl+C listener. */
 function fakeProcess() {
   const lines: string[] = [];
-  const exits: number[] = [];
   const state = { now: 0, ctrlC: undefined as (() => void) | undefined };
   const proc: ProgressProcess = {
     write: (line) => lines.push(line),
@@ -18,10 +17,9 @@ function fakeProcess() {
     off: (_signal, listener) => {
       if (state.ctrlC === listener) state.ctrlC = undefined;
     },
-    exit: (code) => exits.push(code),
     now: () => state.now,
   };
-  return { proc, lines, exits, state };
+  return { proc, lines, state };
 }
 
 /** Install the printer into a fresh scope and return its hook. */
@@ -70,24 +68,23 @@ describe('installDataUpdateProgress', () => {
     expect(state.ctrlC).toBeUndefined();
   });
 
-  it('on Ctrl+C during the update, says nothing is lost and exits', () => {
-    const { proc, lines, exits, state } = fakeProcess();
+  it('on Ctrl+C during the update, says nothing is lost', () => {
+    const { proc, lines, state } = fakeProcess();
     const hook = install(proc);
     hook({ phase: 'start', pending: 1, total: 2, firstBoot: false });
 
     state.ctrlC?.();
 
     expect(lines).toEqual(['Stopped. Nothing is lost, but the update starts over next time.']);
-    expect(exits).toEqual([130]);
   });
 
-  it('formats long updates in hours and leaves a hook already there alone', () => {
+  it('formats long updates in hours, both parts kept, and leaves a hook already there alone', () => {
     const { proc, lines, state } = fakeProcess();
     const hook = install(proc);
     hook({ phase: 'start', pending: 1, total: 2, firstBoot: false });
-    state.now = (64 * 60 + 9) * 1000;
+    state.now = 60 * 60 * 1000;
     hook({ phase: 'end' });
-    expect(lines).toEqual(['Data updated in 1 h 4 min.']);
+    expect(lines).toEqual(['Data updated in 1 h 0 min.']);
 
     const desktop = () => {};
     const scope: Record<symbol, unknown> = { [HOOK]: desktop };

@@ -101,6 +101,12 @@ export interface ServerChild {
   send(msg: unknown): void;
   kill(): void;
   /**
+   * Kill at once (SIGKILL). For a child mid data update: its worker may sit in
+   * one long SQLite statement and never get to a graceful exit, and the
+   * update's transaction rolls back either way.
+   */
+  killHard(): void;
+  /**
    * The child's most recent stderr lines, redacted and truncated.
    *
    * A server that refuses to start explains itself here — a data directory
@@ -167,6 +173,15 @@ function wrapUtilityProcess(proc: Electron.UtilityProcess, tail: StderrTail): Se
     kill() {
       proc.kill();
     },
+    killHard() {
+      // A UtilityProcess's own kill() sends SIGTERM only.
+      if (proc.pid === undefined) return proc.kill();
+      try {
+        process.kill(proc.pid, 'SIGKILL');
+      } catch {
+        proc.kill();
+      }
+    },
     recentErrors: () => tail.lines(),
   } as ServerChild;
 }
@@ -185,6 +200,9 @@ function wrapChildProcess(proc: ChildProcess, tail: StderrTail): ServerChild {
     },
     kill() {
       proc.kill();
+    },
+    killHard() {
+      proc.kill('SIGKILL');
     },
     recentErrors: () => tail.lines(),
   } as ServerChild;

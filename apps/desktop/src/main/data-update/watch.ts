@@ -2,12 +2,15 @@
  * The supervisor's half of a data update at start-up: read the child's update
  * messages, keep the update's own timers, and report progress.
  *
- * The child sends `migrating` before its first step, then a `migration-step`
- * as each step starts and a `migration-heartbeat` every 5 s from the server's
- * main thread, and finally `migrated` or `migration-failed`
+ * The child sends `migrating` before its first step, `migration-in-worker`
+ * once a worker thread has taken the update, then a `migration-step` as each
+ * step starts and a `migration-heartbeat` every 5 s from the server's main
+ * thread, and finally `migrated` or `migration-failed`
  * (`src/server-readiness.ts`). While it runs, the start's silence window is
- * suspended (`main/startup-watchdog/`) and a liveness window every report
- * restarts takes its place; the start's overall cap still holds. Either one
+ * suspended (`main/startup-watchdog/`). Once a worker has the update, a
+ * liveness window every report restarts takes its place. An update that fell
+ * back to the server's main thread sends no heartbeats, so it gets no liveness
+ * window; only the start's overall cap holds, as it does over both. Either one
  * firing fails the start, and the supervisor kills the child; the update's one
  * transaction rolls back, so the data is unchanged.
  *
@@ -54,11 +57,14 @@ export interface DataUpdateWatch {
   explain: (err: unknown) => unknown;
   /** Stop the update's timers (a start that succeeded). */
   stop: () => void;
+  /** Whether an update is under way (started, not yet finished or failed). */
+  running: () => boolean;
 }
 
 /** The child's data-update messages (`src/server-readiness.ts`). */
 const UPDATE_MESSAGES = new Set<unknown>([
   'migrating',
+  'migration-in-worker',
   'migration-step',
   'migration-heartbeat',
   'migrated',
@@ -83,6 +89,8 @@ function typeOf(msg: unknown): unknown {
  */
 export function watchDataUpdate(deps: DataUpdateWatchDeps): DataUpdateWatch {
   let running = false;
+  // Only a worker's update heartbeats, so only it is held to the liveness window.
+  let inWorker = false;
   let step: number | null = null;
   let total: number | null = null;
   let liveness: NodeJS.Timeout | null = null;
@@ -96,6 +104,7 @@ export function watchDataUpdate(deps: DataUpdateWatchDeps): DataUpdateWatch {
     deps.fail(new DataUpdateFailedError({ cause, step, total, error }));
   };
   const stillAlive = (): void => {
+    if (!inWorker) return;
     if (liveness) clearTimeout(liveness);
     liveness = setTimeout(() => failWith(UPDATE_WENT_QUIET, 'stalled'), MIGRATION_LIVENESS_MS);
   };
@@ -107,15 +116,19 @@ export function watchDataUpdate(deps: DataUpdateWatchDeps): DataUpdateWatch {
     if (!deps.isCurrent()) return true;
     if (type === 'migrating') {
       running = true;
+      inWorker = false;
+      stop();
       total = numberField(msg, 'total');
       step = null;
       // CI's packaged smoke looks for this line and the "finished" one (`smoke-boot-log.ts`).
       log.info(`[server] Data update started (${total ?? '?'} steps).`);
-      stillAlive();
       const firstBoot = (msg as { firstBoot?: unknown }).firstBoot === true;
       reportDataUpdate({ kind: 'started', total, firstBoot });
     } else if (!running) {
       return true;
+    } else if (type === 'migration-in-worker') {
+      inWorker = true;
+      stillAlive();
     } else if (type === 'migration-step') {
       step = numberField(msg, 'step') ?? step;
       total = numberField(msg, 'total') ?? total;
@@ -164,5 +177,5 @@ export function watchDataUpdate(deps: DataUpdateWatchDeps): DataUpdateWatch {
     return failure;
   };
 
-  return { handle, timedOut, explain, stop };
+  return { handle, timedOut, explain, stop, running: () => running };
 }

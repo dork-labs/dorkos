@@ -82,6 +82,7 @@ describe('updateDataOnBoot', () => {
     expect(events.map((e) => (e.phase === 'heartbeat' ? { phase: 'heartbeat' } : e))).toEqual([
       { phase: 'start', pending: 2, total: 3, firstBoot: false },
       { phase: 'heartbeat' },
+      { phase: 'in-worker' },
       { phase: 'step', step: 1, total: 3, name: 'backup' },
       { phase: 'step', step: 2, total: 3, name: newest[0] },
       { phase: 'step', step: 3, total: 3, name: newest[1] },

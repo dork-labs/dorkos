@@ -19,13 +19,13 @@ const running = (step: number | null, total: number | null): DataUpdateView => (
 });
 
 describe('formatElapsed', () => {
-  it('writes seconds, then minutes and seconds, then hours and minutes, without a zero last part', () => {
+  it('writes seconds, then minutes and seconds, then hours and minutes, keeping a zero last part', () => {
     expect(formatElapsed(12_400)).toBe('12 s');
     expect(formatElapsed(59_999)).toBe('59 s');
-    expect(formatElapsed(120_000)).toBe('2 min');
+    expect(formatElapsed(120_000)).toBe('2 min 0 s');
     expect(formatElapsed(130_000)).toBe('2 min 10 s');
     expect(formatElapsed(3_599_000)).toBe('59 min 59 s');
-    expect(formatElapsed(3_600_000)).toBe('1 h');
+    expect(formatElapsed(3_600_000)).toBe('1 h 0 min');
     expect(formatElapsed(3_840_000)).toBe('1 h 4 min');
   });
 });
@@ -51,14 +51,50 @@ describe('describeDataUpdateView', () => {
   it('names the step that stopped, and carries the raw error as it is', () => {
     const error = 'SQLITE_FULL: database or disk is full';
     const page = describeDataUpdateView(
-      { state: 'failed', cause: 'error', openedAt: OPENED, step: 3, total: 5, error },
+      {
+        state: 'failed',
+        cause: 'error',
+        firstBoot: false,
+        openedAt: OPENED,
+        step: 3,
+        total: 5,
+        error,
+      },
       OPENED
     );
     expect(page).toMatchObject({
       state: 'failed',
+      title: 'Couldn’t update your data',
       notice: 'Step 3 of 5 stopped with an error.',
       detail: error,
     });
+  });
+
+  it("says a new install's first start couldn't set up the data, not update it", () => {
+    const page = describeDataUpdateView(
+      {
+        state: 'failed',
+        cause: 'error',
+        firstBoot: true,
+        openedAt: OPENED,
+        step: 3,
+        total: 9,
+        error: 'x',
+      },
+      OPENED
+    );
+    expect(page.title).toBe('Couldn’t set up your data');
+  });
+
+  it('leaves out the detail line when the shell stopped the update: the notice says it', () => {
+    for (const cause of ['stalled', 'too-long'] as const) {
+      const error = 'DorkOS stopped responding while updating your data. Your data is unchanged.';
+      const page = describeDataUpdateView(
+        { state: 'failed', cause, firstBoot: false, openedAt: OPENED, step: 3, total: 5, error },
+        OPENED
+      );
+      expect(page.detail).toBe('');
+    }
   });
 });
 
@@ -67,7 +103,15 @@ describe('the failed screen', () => {
     const error =
       'SqliteError: no such column: agent_id\n    at Database.prepare (made-up.js:1:1)\n';
     const page = describeDataUpdateView(
-      { state: 'failed', cause: 'error', openedAt: OPENED, step: 3, total: 5, error },
+      {
+        state: 'failed',
+        cause: 'error',
+        firstBoot: false,
+        openedAt: OPENED,
+        step: 3,
+        total: 5,
+        error,
+      },
       OPENED
     );
     expect(page.detail).toBe('SqliteError: no such column: agent_id');

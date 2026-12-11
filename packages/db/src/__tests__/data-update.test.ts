@@ -160,8 +160,7 @@ describe('performDataUpdate', () => {
       step: 1,
       total: 3,
       forOperator: true,
-      message:
-        'Not enough free disk space to update your data. Free up 2 GB and start DorkOS again.',
+      message: 'Not enough free disk space to update your data. Free up 2 GB, then try again.',
     });
     expect(stepLines(events)).toEqual(['1/3 backup started']);
     expect(preMigrationCopies(backupsDir)).toEqual([]);

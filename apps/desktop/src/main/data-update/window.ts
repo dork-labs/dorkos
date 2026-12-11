@@ -65,7 +65,8 @@ export function dataUpdateDetails(view: DataUpdateView): string {
   const where =
     view.step !== null && view.total !== null ? `Step ${view.step} of ${view.total}: ` : '';
   const error = view.state === 'failed' ? view.error : '';
-  return `Couldn't update your data.\n${where}${error}\nDorkOS ${app.getVersion()}`;
+  const what = view.state === 'failed' && view.firstBoot ? 'set up' : 'update';
+  return `Couldn't ${what} your data.\n${where}${error}\nDorkOS ${app.getVersion()}`;
 }
 
 function registerIpc(): void {
@@ -164,20 +165,58 @@ export function hideDataUpdateWindow(): void {
   dataUpdateWindow()?.hide();
 }
 
+let holds = 0;
+let closeOnRelease: (() => void) | null = null;
+
 /**
- * Close the window the moment the app's window appears. Without an app window
- * (none was made), it closes now.
+ * Keep the window open while a sheet is attached to it ("Quit while
+ * updating?"): a hand-off in the meantime waits for the release, so the sheet
+ * never loses its parent.
+ *
+ * @returns The call that lets go; safe to call twice.
+ */
+export function holdDataUpdateWindow(): () => void {
+  holds += 1;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    holds -= 1;
+    const close = closeOnRelease;
+    if (holds === 0 && close) {
+      closeOnRelease = null;
+      close();
+    }
+  };
+}
+
+/**
+ * Close the window the moment the app's window appears, or fails to load, or
+ * goes. Without an app window (none was made), it closes now.
  *
  * @param appWindow - The app's primary window.
  */
 export function handOffDataUpdateWindow(appWindow: BrowserWindow | null | undefined): void {
   const open = dataUpdateWindow();
   if (!open) return;
+  let done = false;
   const close = (): void => {
+    if (done) return;
+    if (holds > 0) {
+      closeOnRelease = close;
+      return;
+    }
+    done = true;
     if (!open.isDestroyed()) open.destroy();
-    if (win === open) win = null;
-    current = null;
+    if (win === open) {
+      win = null;
+      current = null;
+    }
   };
-  if (appWindow && !appWindow.isDestroyed()) appWindow.once('show', close);
-  else close();
+  if (!appWindow || appWindow.isDestroyed()) return close();
+  appWindow.once('show', close);
+  appWindow.once('closed', close);
+  appWindow.webContents.on('did-fail-load', (_event, _code, _description, _url, isMainFrame) => {
+    if (isMainFrame) close();
+  });
 }
