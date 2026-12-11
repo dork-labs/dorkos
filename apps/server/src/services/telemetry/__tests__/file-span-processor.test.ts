@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { ReadableSpan } from '@opentelemetry/sdk-trace-node';
 import { sanitizeSpan } from '../file-span-processor.js';
-import { ATTR } from '../attributes.js';
+import { ATTR, GEN_AI } from '../attributes.js';
 
 /**
  * Build a ReadableSpan-shaped object for sanitizer tests. Only the fields
@@ -37,7 +37,7 @@ describe('sanitizeSpan — no-PII allowlist', () => {
         [ATTR.SESSION_ID]: 'sess-123',
         [ATTR.EVENT_COUNT]: 42,
         // allowlisted gen_ai metadata — kept (Phase 7): a token COUNT is not content
-        [ATTR.GEN_AI_USAGE_INPUT_TOKENS]: 1234,
+        [GEN_AI.USAGE_INPUT_TOKENS]: 1234,
         // NOT allowlisted — must be dropped (these represent PII/secrets/content)
         prompt: 'write my AWS key please',
         'file.path': '/Users/dorian/secret/project',
@@ -56,7 +56,7 @@ describe('sanitizeSpan — no-PII allowlist', () => {
       [ATTR.RUNTIME]: 'claude-code',
       [ATTR.SESSION_ID]: 'sess-123',
       [ATTR.EVENT_COUNT]: 42,
-      [ATTR.GEN_AI_USAGE_INPUT_TOKENS]: 1234,
+      [GEN_AI.USAGE_INPUT_TOKENS]: 1234,
     });
     // None of the sensitive values survive anywhere in the serialized span.
     const serialized = JSON.stringify(out);

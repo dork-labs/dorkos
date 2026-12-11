@@ -35,7 +35,7 @@ import type { Attributes, AttributeValue } from '@opentelemetry/api';
 import type { NodeTracerProvider, SpanProcessor } from '@opentelemetry/sdk-trace-node';
 import { env } from '../../env.js';
 import { currentDispatchId } from '../../lib/dispatch-context.js';
-import { ATTR } from './attributes.js';
+import { ALLOWED_ATTRIBUTE_KEYS, ATTR } from './attributes.js';
 
 const TRACER_NAME = 'dorkos-server';
 const SERVICE_NAME = 'dorkos-server';
@@ -229,10 +229,18 @@ const NOOP_SPAN: DorkSpan = {
   },
 };
 
+/** The allowlisted attributes only; any other key is dropped before the span holds it. */
+function allowlisted(attributes: Attributes): Attributes {
+  return Object.fromEntries(
+    Object.entries(attributes).filter(([key]) => ALLOWED_ATTRIBUTE_KEYS.has(key))
+  );
+}
+
 /**
  * Start a span at an instrumented seam. Returns a no-op handle when tracing is
  * off — the caller does not branch. Only allowlisted, non-content attributes
- * should ever be passed.
+ * should ever be passed; any other key is dropped here, before either exporter
+ * sees it.
  *
  * Every span started inside a dispatch carries that dispatch's id, stamped
  * here rather than at each of the four seams: one place cannot drift, and a
@@ -250,10 +258,13 @@ export function startSpan(name: string, attributes?: Attributes): DorkSpan {
     dispatchId !== undefined ? { ...attributes, [ATTR.DISPATCH_ID]: dispatchId } : attributes;
   const span = trace
     .getTracer(TRACER_NAME)
-    .startSpan(name, seeded ? { attributes: seeded } : undefined);
+    .startSpan(name, seeded ? { attributes: allowlisted(seeded) } : undefined);
   return {
     setAttr(key, value) {
-      span.setAttribute(key, value);
+      // Dropped here, not only in the file processor: the OTLP exporter sends
+      // what the span holds, so the allowlist guards the operator's endpoint
+      // too (DOR-5006).
+      if (ALLOWED_ATTRIBUTE_KEYS.has(key)) span.setAttribute(key, value);
     },
     markError() {
       // Status code only — an error message could carry PII, so it is omitted.
