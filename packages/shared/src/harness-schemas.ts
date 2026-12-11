@@ -302,7 +302,8 @@ export const HarnessPendingApprovalSchema = z.object({
   packageName: z.string(),
   events: z.array(z.string()),
   commandCount: z.number().int().nonnegative(),
-  reason: z.enum(['unasked', 'refused', 'unreadable-config']),
+  /** `unpinnable`: on Full, its hooks name no file DorkOS can check, so no yes could let them run. */
+  reason: z.enum(['unasked', 'refused', 'unreadable-config', 'unpinnable']),
   detail: z.string().optional(),
 });
 

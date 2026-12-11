@@ -92415,7 +92415,7 @@ export interface operations {
                                 events: string[];
                                 commandCount: number;
                                 /** @enum {string} */
-                                reason: "unasked" | "refused" | "unreadable-config";
+                                reason: "unasked" | "refused" | "unreadable-config" | "unpinnable";
                                 detail?: string;
                             }[];
                             claudeOnly?: {
@@ -92643,7 +92643,7 @@ export interface operations {
                                 events: string[];
                                 commandCount: number;
                                 /** @enum {string} */
-                                reason: "unasked" | "refused" | "unreadable-config";
+                                reason: "unasked" | "refused" | "unreadable-config" | "unpinnable";
                                 detail?: string;
                             }[];
                             claudeOnly?: {
@@ -99098,7 +99098,7 @@ export interface operations {
                             events: string[];
                             commandCount: number;
                             /** @enum {string} */
-                            reason: "unasked" | "refused" | "unreadable-config";
+                            reason: "unasked" | "refused" | "unreadable-config" | "unpinnable";
                             detail?: string;
                         }[];
                         claudeOnly?: {

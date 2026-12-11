@@ -26423,7 +26423,8 @@
                                 "enum": [
                                   "unasked",
                                   "refused",
-                                  "unreadable-config"
+                                  "unreadable-config",
+                                  "unpinnable"
                                 ]
                               },
                               "detail": {
@@ -27244,7 +27245,8 @@
                                 "enum": [
                                   "unasked",
                                   "refused",
-                                  "unreadable-config"
+                                  "unreadable-config",
+                                  "unpinnable"
                                 ]
                               },
                               "detail": {
@@ -36215,7 +36217,8 @@
                             "enum": [
                               "unasked",
                               "refused",
-                              "unreadable-config"
+                              "unreadable-config",
+                              "unpinnable"
                             ]
                           },
                           "detail": {
