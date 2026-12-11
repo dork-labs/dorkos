@@ -68,8 +68,12 @@
 #      exactly `dorkos-qa-go v1 repo=<owner/name> version=X.Y.Z p=<P>`, give or
 #      take surrounding whitespace, in a comment from the repository's OWNER,
 #      MEMBER or COLLABORATOR association on one of the same 10 release-ok
-#      issues. It is not signed (QA holds no key), so who may post it is what
-#      limits it. P is in full: a short sha, another commit or another version
+#      issues, in a comment that also carries QA's agent provenance line
+#      (`<!-- agent:provenance {..."agent":"dork:agent:<QA's id>"...} -->`, as
+#      @dorkos/shared/provenance writes it). It is not signed (QA holds no
+#      key): every agent posts through the same GitHub login, so the line says
+#      which agent posted it. That catches a process mistake, not a forgery;
+#      we trust our own agents. P is in full: a short sha, another commit or another version
 #      is no GO. Checked last, so `REFUSE no QA GO ...` means every other rule
 #      held (the daily cut relies on that: it picks P before QA can check it).
 #
@@ -105,6 +109,8 @@ FULL_RUN_WORKFLOWS=${FULL_RUN_WORKFLOWS:-browser-test.yml test.yml}
 FULL_RUN_EVENTS=${FULL_RUN_EVENTS:-push schedule}
 # The GitHub Actions app. Only its check runs count, never statuses.
 ACTIONS_APP_ID=15368
+# DorkOS QA, whose provenance line a GO comment must carry (rule 5).
+QA_AGENT=dork:agent:01M57RQ2F88MFMBCEQF1CF70DH
 # Rule 4: at most this many merges are read; the back-merge is exempt.
 MAX_SECURITY_MERGES=${MAX_SECURITY_MERGES:-150}
 MERGE_TAIL_APP='dorkos-merge-tail[bot]'
@@ -253,7 +259,7 @@ decide() {
         refuse("the Security conditions on \($unchecked | prs) have no verified CHECKED marker for the merge on main\(overrides($unchecked))")
       # 5. QA GO for exactly this version and P, last of all.
       elif ($s.qaGo | go_ok | not) then
-        refuse("no QA GO for v\($f.version) at P \($p); QA must post it for this exact version and full P on a release-ok issue")
+        refuse("no QA GO for v\($f.version) at P \($p); QA must post it for this exact version and full P on a release-ok issue, with its provenance line")
       else "SHIP"
       end' "$f") || err "could not decide"
   echo "$decision"
@@ -366,11 +372,16 @@ merge_facts() {
 # QA's GO (rule 5): a comment from the repository's OWNER, MEMBER or
 # COLLABORATOR association with a line that is exactly
 # `dorkos-qa-go v1 repo=$repo version=X.Y.Z p=$p`, give or take surrounding
-# whitespace. Over one issue's comments, one JSON object per line; prints one
-# "<version> comment <id>" per such line, oldest comment first.
-# shellcheck disable=SC2016 # $repo, $p and $c are jq variables, not shell ones.
+# whitespace, and a line of its own that is an agent provenance line (either
+# name readers accept) whose agent is $qa. Over one issue's comments, one JSON
+# object per line; prints one "<version> comment <id>" per such line, oldest
+# comment first.
+# shellcheck disable=SC2016 # $repo, $p, $qa and $c are jq variables, not shell ones.
 QA_GO_JQ='[ .[] | select(type == "object" and (.body | type) == "string" and (.body | length) <= 16384
-      and (.author_association as $a | ["OWNER", "MEMBER", "COLLABORATOR"] | any(. == $a))) as $c
+      and (.author_association as $a | ["OWNER", "MEMBER", "COLLABORATOR"] | any(. == $a))
+      and ([.body | gsub("\r"; "") | split("\n")[] | sub("^\\s+"; "") | sub("\\s+$"; "")
+            | capture("^<!--\\s*(agent|flow):provenance\\s+(?<j>\\{.*\\})\\s*-->$").j
+            | (try fromjson catch null) | objects | .agent] | any(. == $qa))) as $c
     | $c.body | gsub("\r"; "") | split("\n")[] | sub("^\\s+"; "") | sub("\\s+$"; "")
     | capture("^dorkos-qa-go v1 repo=(?<r>[^ ]+) version=(?<v>(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)) p=(?<p>[^ ]+)$")
     | select(.r == $repo and .p == $p) | {v, c: $c} ]
@@ -437,7 +448,7 @@ security_facts() {
       fi
     fi
     if [ "$go" = null ]; then
-      if ! found=$(jq -rs --arg repo "$REPO" --arg p "$p" "$QA_GO_JQ" "$w/release-ok" 2>/dev/null); then
+      if ! found=$(jq -rs --arg repo "$REPO" --arg p "$p" --arg qa "$QA_AGENT" "$QA_GO_JQ" "$w/release-ok" 2>/dev/null); then
         mark 'QA GO'
         return
       fi

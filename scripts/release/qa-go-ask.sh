@@ -60,7 +60,7 @@ The daily release of v$v waits for QA's GO on this exact commit before it tags.
 - Version: \`$v\`
 - P: \`$p\`
 
-Check P, then post a comment on this issue with the GO line for this version and this full P. The line's format is in \`/system:release\`. The release tags on its next run once the GO is here. Close this issue after posting it.
+Check P, then post a comment on this issue with the GO line for this version and this full P, and DorkOS QA's agent provenance line. The format is in \`/system:release\`. The release tags on its next run once the GO is here. Close this issue after posting it.
 
 _Opened by daily-release.yml (DOR-5689)._
 EOF

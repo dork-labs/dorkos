@@ -25,6 +25,8 @@ QA's heartbeat reads open ones. The body never holds the GO line itself. It
 skips on a rehearsal and when the release is not live, like `advance`. No new
 secret and no call out of GitHub.
 
+The GO comment must now also carry DorkOS QA's agent provenance line (PM, Dec 11): every agent posts through the same GitHub login, so the author check alone passes for any agent. It catches a process mistake, not a forgery.
+
 No required check, trigger or timing changes: hygiene. Revert if it opens a
 second issue for a version and P that already has an open one, or opens one
 when the tag waits for anything but the GO.

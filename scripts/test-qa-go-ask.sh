@@ -26,7 +26,7 @@ X=cccccccccccccccccccccccccccccccccccccccc
 wait_for() { # <version> <P asked> <refusal after "REFUSE ">
   echo "WAIT the tag for $1 waits for release-gate.sh at P $2: $3"
 }
-nogo() { echo "no QA GO for v$1 at P $2; QA must post it for this exact version and full P on a release-ok issue"; }
+nogo() { echo "no QA GO for v$1 at P $2; QA must post it for this exact version and full P on a release-ok issue, with its provenance line"; }
 
 # --- parse ---
 check 'the tag waiting for the GO alone asks' "0.150.0 $P" "$(bash "$SCRIPT" parse "$(wait_for 0.150.0 "$P" "$(nogo 0.150.0 "$P")")")"

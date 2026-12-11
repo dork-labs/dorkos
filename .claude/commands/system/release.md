@@ -631,7 +631,8 @@ P.
 However few commits the release holds, the gate refuses without both:
 
 - **QA's GO, always.** A comment from the repo's owner, a member or a
-  collaborator, with this line on a line of its own:
+  collaborator, carrying QA's agent provenance line, with this line on a line
+  of its own:
   `dorkos-qa-go v1 repo=dork-labs/dorkos version=X.Y.Z p=<full 40-hex P>`
 - **Security, one of two ways.** Either Security's signed marker
   `dorkos-security-release-ok v1 repo=dork-labs/dorkos version=X.Y.Z p=<full 40-hex P>`,
@@ -664,7 +665,12 @@ there.
    newest, open or closed. The `QA GO needed: vX.Y.Z at <P>` issue is the
    one to use. Not the issue body, not a PR, not a room.
 2. **Who:** an account with OWNER, MEMBER or COLLABORATOR standing on the
-   repo. Anyone else's comment is ignored.
+   repo, and the comment must also carry DorkOS QA's agent provenance line on a
+   line of its own: `<!-- agent:provenance {...} -->` (or the older
+   `flow:provenance` name) whose `"agent"` is
+   `dork:agent:01M57RQ2F88MFMBCEQF1CF70DH`. Every agent posts through the same
+   GitHub login, so that line says which agent posted it. Build it with
+   `pnpm exec tsx scripts/provenance/provenance-line.ts --visibility public`.
 3. **The line:** on a line of its own (spaces around it are fine), exactly
    `dorkos-qa-go v1 repo=dork-labs/dorkos version=<X.Y.Z> p=<P>`, with
    `<X.Y.Z>` the version with no `v`, and `<P>` all 40 lowercase hex
