@@ -636,13 +636,18 @@ However few commits the release holds, the gate refuses without both:
 - **Security, one of two ways.** Either Security's signed marker
   `dorkos-security-release-ok v1 repo=dork-labs/dorkos version=X.Y.Z p=<full 40-hex P>`,
   or the gate's own read of every merge since the previous release: each has a
-  passing `security-verdict` or Security's signed review at its merged head, and
-  Security's CHECKED marker where it set conditions. A range too long for the
-  gate to read needs the RELEASE-OK.
+  passing `pr-gates` at its merged head (read run by run, so a hand or admin
+  merge that skipped the queue is caught and named), a passing
+  `security-verdict` or Security's signed review there, and Security's CHECKED
+  marker where it set conditions. A range too long for the gate to read needs
+  the RELEASE-OK.
 
 The GO and the RELEASE-OK go on any of the 10 newest issues labelled
 `release-ok`, open or closed; one issue per release keeps them together. One for
-the base, an older commit, another version or a short SHA does not count. Right
+the base, an older commit, another version or a short SHA does not count, with
+one exception: a rollback to a commit that already shipped reuses the GO that
+version got for that same commit, if it is still on one of those issues. A
+rollback built at a new commit needs a fresh GO. Right
 after the merge, send QA the full P and the version and ask for its GO (never
 paste the GO line itself when you ask: on a line of its own it counts); ask
 Security for a RELEASE-OK only when the gate says the range needs it. When the

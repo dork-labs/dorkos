@@ -19,9 +19,14 @@ Publish's `gate` job and the daily cut) now refuses unless QA's GO line, from
 the repo's owner, a member or a collaborator, on one of the 10 newest
 `release-ok` issues, names this version and P's full SHA. Security's part is
 unchanged and still has two proofs: its signed RELEASE-OK for this version and
-full P, or the gate's own read of every merge since the previous release. A
-RELEASE-OK now also carries the version and P it named into the facts, and
-decide checks both. A refusal names what is missing and the full P.
+full P, or the gate's own read of every merge since the previous release. That
+read now also reads `pr-gates` at each merged head, run by run, and refuses
+naming the PR when it did not pass: a required check proves nothing for an
+admin or hand merge, which skips the queue. A RELEASE-OK now also carries the
+version and P it named into the facts, and decide checks both. A refusal names
+what is missing and the full P. A rollback to a commit that already shipped
+reuses the GO of the version that shipped from it (its tag meets main at P);
+a rollback built at a new commit needs a fresh GO.
 
 The GO is checked last, so a refusal for it alone means every other rule held.
 The daily cut picks P before QA can check it, so it still cuts on that one

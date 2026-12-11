@@ -31,6 +31,8 @@ T=7777777777777777777777777777777777777777
 K=5656565656565656565656565656565656565656
 M=7878787878787878787878787878787878787878
 HM=8989898989898989898989898989898989898989
+# S: release v0.148.0's tagged commit, for a rollback that reuses its GO.
+S=1313131313131313131313131313131313131313
 export RELEASE_GATE_RETRY_SLEEP=0
 # main's ids of pr-gates, not-held and release-window: the repository's own
 # copy and organization ruleset 28474099's (required-workflow-runs.jq).
@@ -70,7 +72,7 @@ d() {
     requiredWorkflows: $rw, queueRuns: [{id: 50, suite: 7, workflow_id: 321}],
     security: {previous: "0.149.0", base: "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", releaseOk: null, tooMany: 0,
       qaGo: {issue: 3, comment: "comment 301", version: "0.150.0", p: $p},
-      merges: [{sha: $p, pr: 42, head: "1212121212121212121212121212121212121212", backmerge: false,
+      merges: [{sha: $p, pr: 42, head: "1212121212121212121212121212121212121212", backmerge: false, gates: "pass",
         verdict: "pass", review: "none", reviewWhy: "", conditions: false, checked: null, checkedWhy: ""}]}}' |
     jq --arg p "$P" --arg x "$X" --arg h "$H" --arg q "$Q" --argjson rw "$RW" "${1:-.}" >"$tmp/f.json"
   # stdout only: on SHIP, stderr says which sign-offs it used.
@@ -239,7 +241,7 @@ d '.security.merges[0].conditions = true | .security.merges[0].checked = "pass"'
 check 'conditions with a verified CHECKED ship' SHIP "$out"
 d '.security.merges[0] |= (.verdict = "none" | .backmerge = true)'
 check 'the back-merge is exempt' SHIP "$out"
-d '.security.merges = [range(12) | {sha: $p, pr: (100 + .), verdict: "none", review: "none", conditions: false}]'
+d '.security.merges = [range(12) | {sha: $p, pr: (100 + .), gates: "pass", verdict: "none", review: "none", conditions: false}]'
 check 'a long list names ten PRs and counts the rest' \
   "REFUSE Security has not reviewed #100, #101, #102, #103, #104, #105, #106, #107, #108, #109, and 2 more at the merged head (no passing security-verdict and no verified signed review); a Security RELEASE-OK for v0.150.0 at P $p12 overrides" "$out"
 d '.security.merges[0].pr = 0'
@@ -252,7 +254,7 @@ d '.security = {releaseOk: {issue: 7, comment: "comment 70", version: "0.150.0",
 check 'a RELEASE-OK in the facts ships' SHIP "$("$SCRIPT" decide "$tmp/f.json" 2>/dev/null)"
 check '... and says so on stderr' 'release-gate: Security'"'"'s RELEASE-OK (issue #7, comment 70) stood in for the per-merge Security checks since the previous release (never for cherry-picks after P)' \
   "$("$SCRIPT" decide "$tmp/f.json" 2>&1 >/dev/null | grep -F "RELEASE-OK")"
-d '.security = {releaseOk: {issue: 7, comment: "comment 70", version: "0.150.0", p: $p}, qaGo: .security.qaGo, merges: null, tip: $h, picks: [{pick: $x, source: $q, pr: 9, verdict: "none", review: "none", conditions: false}]}'
+d '.security = {releaseOk: {issue: 7, comment: "comment 70", version: "0.150.0", p: $p}, qaGo: .security.qaGo, merges: null, tip: $h, picks: [{pick: $x, source: $q, pr: 9, gates: "pass", verdict: "none", review: "none", conditions: false}]}'
 check 'a RELEASE-OK in the facts does not cover a failing pick' \
   "REFUSE Security has not reviewed #9 (picked as ${X:0:12}) at the merged head (no passing security-verdict and no verified signed review); a RELEASE-OK never covers cherry-picks after P" "$out"
 d '.security = {releaseOk: {issue: 7, comment: "comment 70", version: "0.150.0", p: $p}, qaGo: .security.qaGo, merges: null, tip: $h, picks: null}'
@@ -290,6 +292,31 @@ check 'a one-merge range with neither sign-off refuses on Security first' \
   "REFUSE Security has not reviewed #42 at the merged head (no passing security-verdict and no verified signed review); a Security RELEASE-OK for v0.150.0 at P $p12 overrides" "$out"
 d '.security.qaGo = null | .fullRuns.runs = []'
 check 'the GO is checked last' "REFUSE no completed full browser-test.yml run on P $p12 from push/schedule on main" "$out"
+d '.security.qaGo = {issue: 3, comment: "comment 301", version: "0.148.0", p: $p, shipped: $p}'
+check 'a rollback: the GO of an older version that shipped from this P ships' SHIP "$out"
+check '... and decide says so' "release-gate: QA's GO for v0.148.0 (issue #3, comment 301) stands for this rollback: v0.148.0 shipped from this same P" \
+  "$("$SCRIPT" decide "$tmp/f.json" 2>&1 >/dev/null | grep -F "QA's GO")"
+d '.security.qaGo = {issue: 3, comment: "comment 301", version: "0.148.0", p: $p, shipped: $x}'
+check 'a rollback to a new P: an older GO for this P, shipped elsewhere, refuses' "$nogo" "$out"
+d '.security.qaGo = {issue: 3, comment: "comment 301", version: "0.148.0", p: $p}'
+check 'an older GO for this P with nothing shipped refuses' "$nogo" "$out"
+d '.security.qaGo = {issue: 3, comment: "comment 301", version: "0.151.0", p: $p, shipped: $p}'
+check 'a GO for a newer version never stands in' "$nogo" "$out"
+d '.security.qaGo = {issue: 3, comment: "comment 301", version: "0.148.0", p: $x, shipped: $x}'
+check 'a reused GO must still name this P' "$nogo" "$out"
+
+# --- 4. pr-gates read at each merged head (decide) ---
+ungated="REFUSE no passing pr-gates at the merged head of #42, so it may have merged outside the merge queue; a Security RELEASE-OK for v0.150.0 at P $p12 overrides"
+d '.security.merges[0].gates = "none"'
+check 'a merge with no pr-gates at its head refuses, naming the PR' "$ungated" "$out"
+d '.security.merges[0].gates = "failure"'
+check 'a failed pr-gates refuses' "$ungated" "$out"
+d '.security.merges[0] |= del(.gates)'
+check 'an unknown pr-gates state refuses' "$ungated" "$out"
+d '.security.merges[0].gates = "none" | .security.releaseOk = {issue: 7, comment: "comment 70", version: "0.150.0", p: $p}'
+check 'a RELEASE-OK covers it (b1)' SHIP "$out"
+d '.security.merges[0] |= (.gates = "none" | .backmerge = true)'
+check 'the back-merge needs none' SHIP "$out"
 
 # --- facts, through a stubbed gh ---
 cat >"$tmp/gh" <<'EOF'
@@ -310,6 +337,7 @@ case "$*" in
   *"/commits/main"*) f=main ;;
   *"/compare/$R..."*) f=compare-sec ;;
   *"/compare/$P...$T"*) f=compare-rel ;;
+  *"/compare/main..."*) f=compare-mainbase ;;
   *"/compare/"*) f=compare ;;
   *"/contents/ci/security/allowed_signers"*) f=signers ;;
   *"/git/matching-refs/tags/v"*) f=tags ;;
@@ -318,6 +346,7 @@ case "$*" in
   *"/issues?labels=release-ok"*) f=release-ok-issues ;;
   *"/issues/"*"/comments"*) f=comments-$(sha_after issues) ;;
   *"/commits/"*"/statuses"*) f=statuses-$(sha_after commits) ;;
+  *"/commits/"*"/check-runs?check_name=pr-gates"*) f=prgates-$(sha_after commits) ;;
   *"/commits/"*"/pulls"*) f=pulls-$(sha_after commits) && [ -f "$FX/$f" ] || f=pulls ;;
   *"/contents/ci/required-checks.json"*) f=contents ;;
   *"/contents/.github/scripts/required-workflow-runs.jq"*) f=module ;;
@@ -384,7 +413,7 @@ for ns in dorkos-security-review dorkos-security-checked dorkos-security-release
   printf 'security@dorkos namespaces="%s" %s\n' "$ns" "$(cut -d' ' -f1,2 "$keys/key.pub")"
 done >"$keys/allowed_signers"
 jq -nc --arg c "$(base64 <"$keys/allowed_signers" | tr -d '\n')" '{content: ($c | .[0:60] + "\n" + .[60:])}' >"$fx/signers"
-jq -nc '[{ref: "refs/tags/v0.148.0"}, {ref: "refs/tags/v0.149.0"}, {ref: "refs/tags/v0.150.0"},
+jq -nc --arg s "$S" '[{ref: "refs/tags/v0.148.0", object: {type: "commit", sha: $s}}, {ref: "refs/tags/v0.149.0"}, {ref: "refs/tags/v0.150.0"},
   {ref: "refs/tags/v0.99.0"}, {ref: "refs/tags/v0.149.0-rc.1"}]' >"$fx/tags"
 jq -nc --arg r "$R" '{object: {type: "commit", sha: $r}}' >"$fx/tagref"
 # R...P: W then P on main, past V where release v0.149.0 meets it.
@@ -398,6 +427,14 @@ st() {
     '{id: 1, context: $c, state: $s, creator: {login: $l}, created_at: $t}'
 }
 go_text() { echo "dorkos-qa-go v1 repo=made-up/repo version=$1 p=$2"; }
+# gates <conclusion>...: pr-gates check runs on a merged head, one suite each.
+gates() {
+  local i=0 c
+  for c in "$@"; do
+    i=$((i + 1))
+    jq -nc --argjson i "$i" --arg c "$c" '{id: $i, status: "completed", conclusion: $c, check_suite: {id: $i}}'
+  done | jq -s '{total_count: length, check_runs: .}'
+}
 # qa_go <association> <body>: release-ok issue 3's one comment.
 qa_go() {
   jq -n --arg a "$1" --arg b "$2" '[{id: 301, created_at: "2026-11-23T09:30:00Z", author_association: $a, body: $b}]' >"$fx/comments-3"
@@ -411,6 +448,8 @@ sec_reset() {
   qa_go MEMBER "$(go_text 0.150.0 "$P")"
   st security-verdict success | jq -s . >"$fx/statuses-$HP"
   st security-verdict success | jq -s . >"$fx/statuses-$HW"
+  gates success >"$fx/prgates-$HP"
+  gates success >"$fx/prgates-$HW"
   echo '[]' >"$fx/statuses-$P"
   echo '[]' >"$fx/statuses-$W"
   echo '[]' >"$fx/comments-42"
@@ -457,7 +496,7 @@ jq -c '.total_count = 9' "$fx/checkruns.ok" >"$fx/checkruns"
 : >"$GH_LOG"
 "$SCRIPT" facts 0.150.0 "$P" >"$tmp/facts.json" 2>/dev/null
 check 'a check-run list that does not add up is unreadable' 'REFUSE unreadable: check runs' "$("$SCRIPT" decide "$tmp/facts.json")"
-check 'it is read three times before giving up' 3 "$(grep -c 'check-runs' "$GH_LOG" | tr -d ' ')"
+check 'it is read three times before giving up' 3 "$(grep -c 'check-runs?app_id' "$GH_LOG" | tr -d ' ')"
 mv "$fx/checkruns.ok" "$fx/checkruns"
 
 echo '{"content":"bm90IGpzb24K"}' >"$fx/contents.bad"
@@ -739,6 +778,70 @@ rm "$fx/comments-3"
 sec
 check 'an unreadable release-ok issue refuses' 'REFUSE unreadable: release-ok issues (Security RELEASE-OK, QA GO)' "$out"
 
+# --- a rollback reuses the GO of the version that shipped from P ---
+sec_reset
+jq -nc --arg p "$P" '{merge_base_commit: {sha: $p}}' >"$fx/compare-mainbase"
+qa_go MEMBER "$(go_text 0.148.0 "$P")"
+: >"$GH_LOG"
+sec
+check 'a GO for v0.148.0 at P, which v0.148.0 shipped from, ships' SHIP "$out"
+check '... the facts name the version and where it shipped from' "0.148.0 $P" "$(jq -r '.security.qaGo | "\(.version) \(.shipped)"' "$tmp/facts.json")"
+check '... read from the tag, where it meets main' yes "$(grep -qF "compare/main...$S" "$GH_LOG" && echo yes || echo no)"
+jq -nc --arg x "$X" '{merge_base_commit: {sha: $x}}' >"$fx/compare-mainbase"
+sec
+check 'a fresh rollback build: v0.148.0 shipped from another commit, so a new GO is needed' "$nogo" "$out"
+jq -nc --arg p "$P" '{merge_base_commit: {sha: $p}}' >"$fx/compare-mainbase"
+qa_go MEMBER "$(go_text 0.147.0 "$P")"
+sec
+check 'a GO for a version that never shipped refuses' "$nogo" "$out"
+qa_go MEMBER "$(go_text 0.151.0 "$P")"
+sec
+check 'a GO for a newer version refuses' "$nogo" "$out"
+qa_go NONE "$(go_text 0.148.0 "$P")"
+sec
+check 'a reused GO still needs a member to have posted it' "$nogo" "$out"
+qa_go MEMBER "$(go_text 0.148.0 "$P")"
+rm "$fx/compare-mainbase"
+sec
+check 'an unreadable tag base refuses' 'REFUSE unreadable: QA GO: where v0.148.0 shipped from' "$out"
+qa_go MEMBER "$(go_text 0.150.0 "$P")"
+sec
+check 'the exact GO needs no tag read' SHIP "$out"
+
+# --- 4. pr-gates, through facts ---
+sec_reset
+: >"$GH_LOG"
+sec
+check 'pr-gates passed on every head: ship' SHIP "$out"
+check 'it reads pr-gates from GitHub Actions at the merged head' yes \
+  "$(grep -qF "commits/$HP/check-runs?check_name=pr-gates&app_id=15368&filter=all" "$GH_LOG" && echo yes || echo no)"
+check '... for every merge in the range' yes "$(grep -qF "commits/$HW/check-runs?check_name=pr-gates" "$GH_LOG" && echo yes || echo no)"
+fgated="REFUSE no passing pr-gates at the merged head of #42, so it may have merged outside the merge queue; a Security RELEASE-OK for v0.150.0 at P $p12 overrides"
+gates >"$fx/prgates-$HP"
+sec
+check 'a PR merged outside the queue (no pr-gates at its head) refuses' "$fgated" "$out"
+gates failure >"$fx/prgates-$HP"
+sec
+check 'a failed pr-gates refuses' "$fgated" "$out"
+gates success failure >"$fx/prgates-$HP"
+sec
+check 'one copy passed, another failed: refuses' "$fgated" "$out"
+jq -nc '{total_count: 2, check_runs: [{id: 1, status: "completed", conclusion: "failure", check_suite: {id: 1}},
+  {id: 2, status: "completed", conclusion: "success", check_suite: {id: 1}}]}' >"$fx/prgates-$HP"
+sec
+check 'a re-run that passed counts' SHIP "$out"
+jq -nc '{total_count: 1, check_runs: [{id: 1, status: "in_progress", conclusion: null, check_suite: {id: 1}}]}' >"$fx/prgates-$HP"
+sec
+check 'a pr-gates still running refuses' "$fgated" "$out"
+rm "$fx/prgates-$HP"
+sec
+check 'an unreadable pr-gates read refuses' 'REFUSE unreadable: Security: #42 pr-gates' "$out"
+echo '[{"number":5},{"number":3}]' >"$fx/release-ok-issues"
+comments_on 5 "$(marker dorkos-security-release-ok "$(ok_text 0.150.0 "$P")")"
+gates >"$fx/prgates-$HP"
+sec
+check 'a RELEASE-OK stands in for a merge outside the queue (b1)' SHIP "$out"
+
 # --- the back-merge, no PR, and reads that fail ---
 sec_reset
 merged 41 "$W" "$HW" 'dorkos-merge-tail[bot]' Bot release-backmerge/v0.149.0 >"$fx/pulls-$W"
@@ -820,6 +923,7 @@ pick_reset() {
   sec_reset
   merged 47 "$M" "$HM" >"$fx/pulls-$M"
   st security-verdict success | jq -s . >"$fx/statuses-$HM"
+  gates success >"$fx/prgates-$HM"
   echo '[]' >"$fx/statuses-$M"
   echo '[]' >"$fx/comments-47"
   rel "$(pick "$K" "$picked")"
@@ -934,6 +1038,13 @@ rel "$(pick "$K" "no source")"
 sect
 check 'with a RELEASE-OK, a commit with no source line still refuses' \
   "REFUSE release-branch commit $k12 after P is neither the release commit nor a cherry-pick with exactly one (cherry picked from commit <sha>) line, so the Security review of it cannot be checked; $nocover" "$out"
+pick_reset
+echo '[{"number":5},{"number":3}]' >"$fx/release-ok-issues"
+comments_on 5 "$(marker dorkos-security-release-ok "$(ok_text 0.150.0 "$P")")"
+gates >"$fx/prgates-$HM"
+sect
+check 'with a RELEASE-OK, a pick whose source merged outside the queue refuses' \
+  "REFUSE no passing pr-gates at the merged head of #47 (picked as $k12), so it may have merged outside the merge queue; $nocover" "$out"
 pick_reset
 rel "$(pick "$K" "$picked")" "$(pick "$X" "no source")"
 MAX_SECURITY_MERGES=2 "$SCRIPT" facts 0.150.0 "$P" "$T" >"$tmp/facts.json" 2>/dev/null
