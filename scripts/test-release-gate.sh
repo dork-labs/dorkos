@@ -338,6 +338,7 @@ case "$*" in
   *"/compare/$R..."*) f=compare-sec ;;
   *"/compare/$P...$T"*) f=compare-rel ;;
   *"/compare/main..."*) f=compare-mainbase ;;
+  *"/compare/"*"...$P?"*) f=compare-drift ;;
   *"/compare/"*) f=compare ;;
   *"/contents/ci/security/allowed_signers"*) f=signers ;;
   *"/git/matching-refs/tags/v"*) f=tags ;;
@@ -421,6 +422,8 @@ jq -nc --arg p "$P" --arg w "$W" --arg v "$V" '{status: "diverged", ahead_by: 2,
   commits: [{sha: $w, parents: [{sha: $v}], commit: {message: "fix(w): w (#41)"}},
             {sha: $p, parents: [{sha: $w}], commit: {message: "fix(x): a thing (#42)\n\nbody"}}]}' >"$fx/compare-sec"
 echo '[]' >"$fx/release-ok-issues"
+# Where a GO for this version at another commit stands against P (DOR-5689).
+jq -nc '{status: "behind", ahead_by: 0, behind_by: 1, commits: []}' >"$fx/compare-drift"
 # st <context> <state> [<login> [<time>]]: one commit status.
 st() {
   jq -nc --arg c "$1" --arg s "$2" --arg l "${3:-github-actions[bot]}" --arg t "${4:-2026-11-23T08:00:00Z}" \
@@ -739,8 +742,34 @@ check '... the facts name where it was' "{\"issue\":3,\"comment\":\"comment 301\
 check '... read from the issue comments' yes "$(grep -qF 'issues/3/comments' "$GH_LOG" && echo yes || echo no)"
 nogo="REFUSE no QA GO for v0.150.0 at P $P; QA must post it for this exact version and full P on a release-ok issue, with its provenance line"
 qa_go MEMBER "$(go_text 0.150.0 "$X")"
+: >"$GH_LOG"
 sec
-check 'a GO for another P refuses' "$nogo" "$out"
+check 'a GO for a later commit than P refuses, saying so' \
+  "REFUSE no QA GO for v0.150.0 at P $P; QA's GO for v0.150.0 names ${X:0:12}, and this P is not after it (compare says behind), so it does not cover this release; QA must check this P, or the release must go back to ${X:0:12}" "$out"
+check '... compared against P' yes "$(grep -qF "compare/$X...$P" "$GH_LOG" && echo yes || echo no)"
+# The #5538 case: QA checked W, then #42 merged and P moved to it.
+qa_go MEMBER "$(go_text 0.150.0 "$W")"
+jq -nc --arg p "$P" '{status: "ahead", ahead_by: 1, behind_by: 0, commits: [{sha: $p, commit: {message: "fix(x): a thing (#42)\n\nbody"}}]}' >"$fx/compare-drift"
+sec
+check 'main moved past the commit QA checked: refuses, naming what merged after it' \
+  "REFUSE no QA GO for v0.150.0 at P $P; QA's GO for v0.150.0 names ${W:0:12}, and main moved past it by 1 commit (#42), so it does not cover this release; QA must check this P, or the release must go back to ${W:0:12}" "$out"
+check '... the facts say where QA checked and what moved' "${W} ahead [42]" "$(jq -r '.security.qaDrift | "\(.p) \(.status) \(.prs | tojson)"' "$tmp/facts.json")"
+jq -nc '{status: "ahead", ahead_by: 3, behind_by: 0, commits: [{commit: {message: "a (#1)"}}, {commit: {message: "b, no PR"}}, {commit: {message: "c (#3)"}}]}' >"$fx/compare-drift"
+sec
+check '... counting every commit, naming every PR' \
+  "REFUSE no QA GO for v0.150.0 at P $P; QA's GO for v0.150.0 names ${W:0:12}, and main moved past it by 3 commits (#1, #3), so it does not cover this release; QA must check this P, or the release must go back to ${W:0:12}" "$out"
+qa_go MEMBER "$(printf '%s\n%s' "$(go_text 0.150.0 "$W")" "$(go_text 0.150.0 "$P")")"
+sec
+check 'a GO for the old commit beside one for this P: ships' SHIP "$out"
+check '... no drift read' null "$(jq -c '.security.qaDrift' "$tmp/facts.json")"
+qa_go MEMBER "$(go_text 0.151.0 "$W")"
+sec
+check 'a GO for another version at another commit is no drift' "$nogo" "$out"
+qa_go MEMBER "$(go_text 0.150.0 "$W")"
+rm "$fx/compare-drift"
+sec
+check 'an unreadable drift read refuses' 'REFUSE unreadable: QA GO: what moved since QA checked' "$out"
+jq -nc '{status: "behind", ahead_by: 0, behind_by: 1, commits: []}' >"$fx/compare-drift"
 qa_go MEMBER "$(go_text 0.150.0 "${P:0:12}")"
 sec
 check 'a GO for a short P refuses' "$nogo" "$out"

@@ -27,6 +27,8 @@ secret and no call out of GitHub.
 
 The GO comment must now also carry DorkOS QA's agent provenance line (PM, Dec 11): every agent posts through the same GitHub login, so the author check alone passes for any agent. It catches a process mistake, not a forgery.
 
+When there is no GO for this P but there is one for this version at another commit (PM, Dec 11: #5538 merged after 0.151.0's P while the release waited), the gate now says so: it names the commit QA checked and every PR that merged after it, and asks QA to check the new P or the release to go back. Main is not frozen for a release (ledger 261206-013548 keeps MERGE_FREEZE for incidents); the exact-P GO already refuses, and this makes the refusal say why.
+
 No required check, trigger or timing changes: hygiene. Revert if it opens a
 second issue for a version and P that already has an open one, or opens one
 when the tag waits for anything but the GO.

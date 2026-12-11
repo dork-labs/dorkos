@@ -30,6 +30,8 @@ nogo() { echo "no QA GO for v$1 at P $2; QA must post it for this exact version 
 
 # --- parse ---
 check 'the tag waiting for the GO alone asks' "0.150.0 $P" "$(bash "$SCRIPT" parse "$(wait_for 0.150.0 "$P" "$(nogo 0.150.0 "$P")")")"
+check 'a GO left behind on an older commit still asks for this P' "0.150.0 $P" \
+  "$(bash "$SCRIPT" parse "$(wait_for 0.150.0 "$P" "no QA GO for v0.150.0 at P $P; QA's GO for v0.150.0 names cccccccccccc, and main moved past it by 1 commit (#42), so it does not cover this release; QA must check this P, or the release must go back to cccccccccccc")")"
 check 'a wait for another rule asks nothing' '' \
   "$(bash "$SCRIPT" parse "$(wait_for 0.150.0 "$P" "no completed full browser-test.yml run on P bbbbbbbbbbbb from push/schedule on main")")"
 check 'a GO for another version than the tag asks nothing' '' "$(bash "$SCRIPT" parse "$(wait_for 0.150.0 "$P" "$(nogo 0.151.0 "$P")")")"

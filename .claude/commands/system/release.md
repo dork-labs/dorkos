@@ -680,7 +680,12 @@ there.
    other words or backticks on the same line, or a comment over 16,384
    characters. A line of its own inside a code block does count, so never
    quote the line when asking for a GO.
-5. **After posting:** close the `QA GO needed` issue. The release tags on its
+5. **When the release moves off it:** a GO names one commit. If the release
+   ends up at another P (main moved after QA checked, as #5538 did after
+   0.151.0's P), the gate refuses, names the commit QA checked and every PR
+   that merged after it, and asks QA to check the new P or the release to go
+   back. Main never freezes for a release; this is how the gate holds the line.
+6. **After posting:** close the `QA GO needed` issue. The release tags on its
    next run.
 
 **If main moved fast, P's full run may never have run.** The `browser-test` and
