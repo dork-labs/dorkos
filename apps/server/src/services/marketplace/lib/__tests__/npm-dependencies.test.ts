@@ -94,6 +94,11 @@ describe('npmInstallCommand', () => {
     expect(args).toContain('--global=false'); // may only write inside staging
     expect(args).toContain('--no-workspaces'); // only the root the preview disclosed
   });
+
+  it("makes npm read the package's lockfile whatever the person's npm config says", () => {
+    // The card's "pinned by the package's lockfile" depends on it (DOR-2394).
+    expect(npmInstallCommand(workDir).args).toContain('--package-lock=true');
+  });
 });
 
 describe('installStagedNpmDependencies', () => {
