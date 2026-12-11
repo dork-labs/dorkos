@@ -191,6 +191,23 @@ describe('startServer — a data update at startup', () => {
     expect((await outcome).error).toBeTruthy();
   });
 
+  it('quitting after the update finished asks the server to shut down, never kills it hard', async () => {
+    const { started, child } = await startWithFakeTimers();
+    child.emitMessage({ type: 'migrating', total: 3 });
+    child.emitMessage({ type: 'migration-in-worker' });
+    child.emitMessage({ type: 'migrated' });
+    child.emitReady();
+    await started;
+    const { stopServer } = await import('../server-process');
+
+    const stopping = stopServer();
+    await vi.advanceTimersByTimeAsync(10_000);
+    await stopping;
+
+    expect(child.sent).toContainEqual({ type: 'shutdown' });
+    expect(child.hardKilled).toBe(false);
+  });
+
   it('still stops at the overall cap mid-update, as an update that took too long', async () => {
     const { child, outcome } = await startWithFakeTimers();
 

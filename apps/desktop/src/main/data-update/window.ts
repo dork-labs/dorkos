@@ -216,7 +216,8 @@ export function handOffDataUpdateWindow(appWindow: BrowserWindow | null | undefi
   if (!appWindow || appWindow.isDestroyed()) return close();
   appWindow.once('show', close);
   appWindow.once('closed', close);
-  appWindow.webContents.on('did-fail-load', (_event, _code, _description, _url, isMainFrame) => {
-    if (isMainFrame) close();
+  // -3 (ERR_ABORTED) is a load replaced by another navigation, not a failure.
+  appWindow.webContents.on('did-fail-load', (_event, code, _description, _url, isMainFrame) => {
+    if (isMainFrame && code !== -3) close();
   });
 }
