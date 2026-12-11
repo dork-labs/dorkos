@@ -365,13 +365,13 @@ security_facts() {
   # GO for exactly this version and P, on the same issues (rule 5).
   if ! raw=$("$GH" api --hostname github.com "repos/$REPO/issues?labels=release-ok&state=all&sort=created&direction=desc&per_page=10" \
     --jq '.[].number') || { [ -n "$raw" ] && grep -qvE '^[0-9]+$' <<<"$raw"; }; then
-    mark 'Security RELEASE-OK'
+    mark 'release-ok issues (Security RELEASE-OK, QA GO)'
     return
   fi
   for issue in $raw; do
     if ! "$GH" api --hostname github.com --paginate "repos/$REPO/issues/$issue/comments?per_page=100" \
       --jq '.[] | {id, created_at, author_association, body} | tojson' >"$w/release-ok"; then
-      mark 'Security RELEASE-OK'
+      mark 'release-ok issues (Security RELEASE-OK, QA GO)'
       return
     fi
     if [ "$ok" = null ]; then

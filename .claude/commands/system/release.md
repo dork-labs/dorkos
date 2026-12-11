@@ -643,7 +643,8 @@ However few commits the release holds, the gate refuses without both:
 The GO and the RELEASE-OK go on any of the 10 newest issues labelled
 `release-ok`, open or closed; one issue per release keeps them together. One for
 the base, an older commit, another version or a short SHA does not count. Right
-after the merge, send QA the full P and the version and ask for its GO; ask
+after the merge, send QA the full P and the version and ask for its GO (never
+paste the GO line itself when you ask: on a line of its own it counts); ask
 Security for a RELEASE-OK only when the gate says the range needs it. When the
 gate refuses, it names what is missing and the P it wanted. The daily cut picks
 P before QA can check it, so it cuts without the GO; the daily `tag` step and

@@ -680,7 +680,7 @@ check 'it reads the 10 newest release-ok issues, open or closed' yes \
   "$(grep -qF 'issues?labels=release-ok&state=all&sort=created&direction=desc&per_page=10' "$GH_LOG" && echo yes || echo no)"
 rm "$fx/comments-5"
 sec
-check 'an unreadable RELEASE-OK issue refuses' 'REFUSE unreadable: Security RELEASE-OK' "$out"
+check 'an unreadable RELEASE-OK issue refuses' 'REFUSE unreadable: release-ok issues (Security RELEASE-OK, QA GO)' "$out"
 
 # --- 5. QA's GO, on the same release-ok issues ---
 sec_reset
@@ -720,16 +720,24 @@ check 'a GO on its own line among others, from the OWNER, ships' SHIP "$out"
 qa_go COLLABORATOR "$(go_text 0.150.0 "$P")"
 sec
 check 'a GO from a COLLABORATOR ships' SHIP "$out"
+qa_go MEMBER "$(go_text 0.150.0 "$P")
+$(printf 'x%.0s' $(seq 16400))"
+sec
+check 'a GO in a comment over 16384 characters is not read' "$nogo" "$out"
+echo 'not json' >"$fx/release-ok-issues"
+sec
+check 'an unreadable release-ok issue list refuses' 'REFUSE unreadable: release-ok issues (Security RELEASE-OK, QA GO)' "$out"
 echo '[]' >"$fx/release-ok-issues"
 sec
 check 'no release-ok issue: no GO, refuses' "$nogo" "$out"
 echo '[{"number":5},{"number":3}]' >"$fx/release-ok-issues"
 comments_on 5 'not a marker'
+qa_go MEMBER "$(go_text 0.150.0 "$P")"
 sec
 check 'a GO on an older release-ok issue still counts' SHIP "$out"
 rm "$fx/comments-3"
 sec
-check 'an unreadable release-ok issue refuses' 'REFUSE unreadable: Security RELEASE-OK' "$out"
+check 'an unreadable release-ok issue refuses' 'REFUSE unreadable: release-ok issues (Security RELEASE-OK, QA GO)' "$out"
 
 # --- the back-merge, no PR, and reads that fail ---
 sec_reset
