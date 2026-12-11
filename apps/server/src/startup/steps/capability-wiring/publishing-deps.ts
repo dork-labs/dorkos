@@ -14,7 +14,10 @@ import { clampPublishingLimits } from '@dorkos/shared/config-schema';
 import type { MeshCore } from '@dorkos/mesh';
 
 import type { CapabilityDeps } from '../../../services/core/capabilities/capability-definition.js';
-import { resolveChildBundle } from '../../../services/core/child-bundle/child-bundle.js';
+import {
+  resolveChildBundle,
+  verifyDevChildBundle,
+} from '../../../services/core/child-bundle/child-bundle.js';
 import { markCallerTurnOutsider } from '../../../services/core/capabilities/mark-caller-turn.js';
 import { captureCloudV1Context } from '../../../services/core/cloud/v1-client.js';
 import { configManager } from '../../../services/core/config-manager.js';
@@ -63,10 +66,14 @@ export function publishingDepsFor(
 ): Pick<CapabilityDeps, 'publishingDeps'> {
   const dorkHome = resolveDorkHome();
   const keys = createPublishingKeyStore(new EncryptedFileCredentialStore(dorkHome));
-  // A doc is parsed on its own thread, from the file the build ships beside the server.
-  const docThread = createDocRenderThread(() =>
-    resolveChildBundle(docRenderWorkerBundle(dorkHome))
-  );
+  // A doc is parsed on its own thread, from the file the build ships beside the server. A
+  // development bundle is re-hashed just before it loads, as the shell guard's is; one that
+  // changed refuses the doc, and the next doc rebuilds it.
+  const docThread = createDocRenderThread(async () => {
+    const file = await resolveChildBundle(docRenderWorkerBundle(dorkHome));
+    if (!(await verifyDevChildBundle(file))) throw new Error('The doc renderer changed on disk.');
+    return file;
+  });
   return {
     publishingDeps: {
       copy: createLocalCopyPort(

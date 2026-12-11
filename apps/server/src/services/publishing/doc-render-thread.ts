@@ -12,9 +12,13 @@
  * - **No fallback.** When the thread's file is missing from the build, or the
  *   thread cannot start, the doc is refused as `doc_render_unavailable`; it is
  *   never parsed on the server's thread instead.
- * - **A few at a time.** At most {@link DOC_RENDER_MAX_THREADS} threads run;
- *   later jobs wait for one to finish, so many docs at once cannot take every
- *   core.
+ * - **A few at a time.** At most {@link DOC_RENDER_MAX_THREADS} threads run,
+ *   in the order asked; a slot is free only once its thread has ended. At most
+ *   {@link DOC_RENDER_MAX_WAITING} jobs wait, and one past that is refused as
+ *   `doc_render_unavailable`, so many docs at once cannot take every core or
+ *   hold every copy in memory.
+ * - **A bounded answer.** A page is measured on its thread; one past the
+ *   caller's byte limit comes back as `page_too_large`, never as the page.
  *
  * Boot finds the thread's file (`core/child-bundle`, from
  * {@link docRenderWorkerBundle}) and hands the finder in, so this domain
@@ -36,6 +40,9 @@ export const DOC_RENDER_START_MS = 15_000;
 /** The most threads that render at once. */
 export const DOC_RENDER_MAX_THREADS = 2;
 
+/** The most jobs that wait for a thread; one past it is refused. */
+export const DOC_RENDER_MAX_WAITING = 16;
+
 /** The file name the production builds emit beside the server bundle. */
 export const DOC_RENDER_WORKER_FILE = 'doc-render-worker.cjs';
 
@@ -43,7 +50,7 @@ export const DOC_RENDER_WORKER_FILE = 'doc-render-worker.cjs';
 const RESOURCE_LIMITS = { maxOldGenerationSizeMb: 256, maxYoungGenerationSizeMb: 32 };
 
 /** Why a doc could not be rendered on its thread. */
-export type DocThreadRefusal = 'doc_too_complex' | 'doc_render_unavailable';
+export type DocThreadRefusal = 'doc_too_complex' | 'doc_render_unavailable' | 'page_too_large';
 
 /** A job's answer, or why there is none. */
 export type DocThreadResult<T> =
@@ -77,19 +84,21 @@ export interface DocRenderThread {
   /**
    * The whole `index.html` of a doc's page (`renderDocPage`).
    *
-   * @param opts - The doc's markdown, the title when it has no heading, and the pictures the copy holds.
+   * @param opts - The doc's markdown, the title when it has no heading, the pictures the copy
+   *   holds, and the most bytes the page may be.
    */
   page(opts: {
     markdown: string;
     fallbackTitle: string;
     pictures: ReadonlySet<string>;
+    maxBytes: number;
   }): Promise<DocThreadResult<string>>;
 }
 
 /** Threads started and not yet ended. */
 let live = 0;
 
-/** Threads holding a slot, and the jobs waiting for one. */
+/** Slots held, and the jobs waiting for one, oldest first. */
 let running = 0;
 const waiting: Array<() => void> = [];
 
@@ -98,16 +107,22 @@ export function liveDocRenderThreads(): number {
   return live;
 }
 
-async function takeSlot(): Promise<void> {
-  while (running >= DOC_RENDER_MAX_THREADS) {
-    await new Promise<void>((resolve) => waiting.push(resolve));
+/** Take a slot, in turn; `false` when too many jobs already wait. */
+async function takeSlot(): Promise<boolean> {
+  if (running < DOC_RENDER_MAX_THREADS) {
+    running++;
+    return true;
   }
-  running++;
+  if (waiting.length >= DOC_RENDER_MAX_WAITING) return false;
+  // The slot is handed straight over by giveSlot, so no later job takes it first.
+  await new Promise<void>((resolve) => waiting.push(resolve));
+  return true;
 }
 
 function giveSlot(): void {
-  running--;
-  waiting.shift()?.();
+  const next = waiting.shift();
+  if (next) next();
+  else running--;
 }
 
 /** The answer to a job, from the thread's reply. */
@@ -115,12 +130,13 @@ type Outcome = DocThreadResult<DocRenderMessage> | Error;
 
 const TOO_COMPLEX = { ok: false, reason: 'doc_too_complex' } as const;
 const UNAVAILABLE = { ok: false, reason: 'doc_render_unavailable' } as const;
+const TOO_LARGE = { ok: false, reason: 'page_too_large' } as const;
 
 /**
  * Run one job on a new thread and settle once: its answer, a refusal when it
  * runs out of time or memory, or the error it failed with. The thread is
- * stopped as soon as the job settles; it ends after that, and {@link live}
- * counts it until it has.
+ * stopped as soon as the job settles, and the answer is given once it has
+ * ended, so its slot is never handed on while it still runs.
  */
 function runOnThread(file: string, job: DocRenderJob, budgetMs: number): Promise<Outcome> {
   return new Promise((resolve) => {
@@ -140,8 +156,7 @@ function runOnThread(file: string, job: DocRenderJob, budgetMs: number): Promise
       settled = true;
       clearTimeout(timer);
       // Stops a parse mid-run: a busy thread is ended where it stands.
-      void worker.terminate();
-      resolve(outcome);
+      void worker.terminate().finally(() => resolve(outcome));
     };
     timer = setTimeout(() => settle(UNAVAILABLE), DOC_RENDER_START_MS);
     worker.on('message', (message: DocRenderMessage) => {
@@ -154,6 +169,7 @@ function runOnThread(file: string, job: DocRenderJob, budgetMs: number): Promise
         return;
       }
       if (message.type === 'too_complex') settle(TOO_COMPLEX);
+      else if (message.type === 'too_large') settle(TOO_LARGE);
       else if (message.type === 'failed') settle(new Error(message.message));
       else settle({ ok: true, value: message });
     });
@@ -183,7 +199,7 @@ async function render(
     // A build without the thread refuses the doc; it never parses here instead.
     return UNAVAILABLE;
   }
-  await takeSlot();
+  if (!(await takeSlot())) return UNAVAILABLE;
   try {
     const outcome = await runOnThread(file, job, budgetMs);
     if (outcome instanceof Error) throw outcome;
@@ -217,6 +233,7 @@ export function createDocRenderThread(
         markdown: opts.markdown,
         fallbackTitle: opts.fallbackTitle,
         pictures: [...opts.pictures],
+        maxBytes: opts.maxBytes,
       };
       const result = await render(job, workerFile, budgetMs);
       if (!result.ok) return result;

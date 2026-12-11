@@ -53,6 +53,16 @@ function titleOf(sourcePath: string): string {
   return (name.length > 0 && name !== '.' ? name : 'Untitled page').slice(0, PAGE_TITLE_MAX);
 }
 
+/** A copy over the version's byte limit. */
+function versionBytesRefusal(limits: PublishCopyLimits) {
+  return copyRefusal({
+    ok: false,
+    code: 'publish_limit',
+    limit: 'version_bytes',
+    max: limits.versionBytes,
+  });
+}
+
 /** The entry a doc's page is served from. */
 const DOC_ENTRY = 'index.html';
 
@@ -90,7 +100,9 @@ async function renderedDoc(
     markdown,
     fallbackTitle: titleOf(sourcePath),
     pictures: new Set(pictures.map((file) => file.path)),
+    maxBytes: limits.versionBytes,
   });
+  if (!rendered.ok && rendered.reason === 'page_too_large') throw versionBytesRefusal(limits);
   if (!rendered.ok) throw notPublishable(rendered.reason, source.path);
   const html = new TextEncoder().encode(rendered.value);
   const entry: PublishCopyFile = {
@@ -105,14 +117,7 @@ async function renderedDoc(
   );
   // The copy maker counted the markdown; the page uploaded is the rendered one.
   const bytes = files.reduce((sum, file) => sum + file.size, 0);
-  if (bytes > limits.versionBytes) {
-    throw copyRefusal({
-      ok: false,
-      code: 'publish_limit',
-      limit: 'version_bytes',
-      max: limits.versionBytes,
-    });
-  }
+  if (bytes > limits.versionBytes) throw versionBytesRefusal(limits);
   if (files.length > limits.versionFiles) {
     throw copyRefusal({
       ok: false,

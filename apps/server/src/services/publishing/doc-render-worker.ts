@@ -20,6 +20,8 @@ export type DocRenderJob =
       readonly markdown: string;
       readonly fallbackTitle: string;
       readonly pictures: readonly string[];
+      /** The most bytes the page may be; a bigger one is never posted back. */
+      readonly maxBytes: number;
     };
 
 /** What the thread posts: ready, or the job's answer. */
@@ -28,6 +30,7 @@ export type DocRenderMessage =
   | { readonly type: 'pictures'; readonly pictures: string[] }
   | { readonly type: 'page'; readonly html: string }
   | { readonly type: 'too_complex' }
+  | { readonly type: 'too_large' }
   | { readonly type: 'failed'; readonly message: string };
 
 /** Run one job here, on this thread. */
@@ -41,6 +44,8 @@ function run(job: DocRenderJob): DocRenderMessage {
       fallbackTitle: job.fallbackTitle,
       pictures: new Set(job.pictures),
     });
+    // Measured here, so a page that grew past the limit never crosses to the server's thread.
+    if (Buffer.byteLength(html, 'utf8') > job.maxBytes) return { type: 'too_large' };
     return { type: 'page', html };
   } catch (error) {
     // Nesting can still run the parser out of stack: the doc is too complex.

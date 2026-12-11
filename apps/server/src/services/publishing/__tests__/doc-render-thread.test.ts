@@ -11,12 +11,17 @@ import { describe, expect, it, vi } from 'vitest';
 import { docPicturePaths, docRenderRefusal, renderDocPage } from '../doc-render.js';
 import {
   DOC_RENDER_BUDGET_MS,
+  DOC_RENDER_MAX_THREADS,
+  DOC_RENDER_MAX_WAITING,
   createDocRenderThread,
   liveDocRenderThreads,
 } from '../doc-render-thread.js';
 import { testDocThread } from './doc-thread-fixture.js';
 
 const thread = testDocThread();
+
+/** No byte limit a test page comes near. */
+const ROOMY = 10_000_000;
 
 /**
  * A deep quote continued lazily for many lines: Security's shape from before
@@ -57,6 +62,7 @@ describe('the doc render thread', () => {
         markdown: LAZY_QUOTE,
         fallbackTitle: 'Plan',
         pictures: new Set(),
+        maxBytes: ROOMY,
       });
       const took = performance.now() - started;
       expect(result).toEqual({ ok: false, reason: 'doc_too_complex' });
@@ -70,13 +76,42 @@ describe('the doc render thread', () => {
     expect(ticks).toBeGreaterThanOrEqual(10);
   }, 30_000);
 
-  // Purpose: a stopped thread really ends. A leak would keep parsing for seconds
-  // past the budget, so the count would not reach zero in the wait below.
-  it('ends every thread it stops, and each job takes its turn', async () => {
+  // Purpose: a stopped thread really ends, and never more run than the cap: a
+  // slot is handed on only once its thread has ended. A leak would keep parsing
+  // for seconds past the budget, so the count would not reach zero below.
+  it('ends every thread it stops, never runs more than the cap, and refuses past the queue', async () => {
     const quick = testDocThread(200);
-    const results = await Promise.all([1, 2, 3].map(() => quick.pictures(LAZY_QUOTE)));
-    expect(results).toEqual(Array(3).fill({ ok: false, reason: 'doc_too_complex' }));
+    let most = 0;
+    const watch = setInterval(() => (most = Math.max(most, liveDocRenderThreads())), 5);
+    try {
+      const jobs = DOC_RENDER_MAX_THREADS + DOC_RENDER_MAX_WAITING;
+      const results = await Promise.all(
+        Array.from({ length: jobs + 1 }, () => quick.pictures(LAZY_QUOTE))
+      );
+      const refused = (reason: string) => results.filter((r) => !r.ok && r.reason === reason);
+      expect(refused('doc_too_complex')).toHaveLength(jobs);
+      // The one past the queue is refused at once, never parsed.
+      expect(refused('doc_render_unavailable')).toHaveLength(1);
+    } finally {
+      clearInterval(watch);
+    }
+    expect(most).toBeGreaterThan(0);
+    expect(most).toBeLessThanOrEqual(DOC_RENDER_MAX_THREADS);
     await vi.waitFor(() => expect(liveDocRenderThreads()).toBe(0), { timeout: 1_000 });
+  }, 60_000);
+
+  // Purpose: a page that grew past the version's limit never crosses back whole.
+  it('refuses a page past its byte limit on the thread', async () => {
+    const page = {
+      markdown: '# Plan\n\nSome text.',
+      fallbackTitle: 'Plan',
+      pictures: new Set<string>(),
+    };
+    expect(await thread.page({ ...page, maxBytes: 100 })).toEqual({
+      ok: false,
+      reason: 'page_too_large',
+    });
+    expect(await thread.page({ ...page, maxBytes: ROOMY })).toMatchObject({ ok: true });
   }, 30_000);
 
   // Purpose: moving the render changes nothing a reader sees.
@@ -84,7 +119,12 @@ describe('the doc render thread', () => {
     'renders %s exactly as in-process',
     async (_what, markdown) => {
       const pictures = new Set(['pics/a.png', 'pics/c.gif']);
-      const result = await thread.page({ markdown, fallbackTitle: 'Plan', pictures });
+      const result = await thread.page({
+        markdown,
+        fallbackTitle: 'Plan',
+        pictures,
+        maxBytes: ROOMY,
+      });
       expect(result).toEqual({
         ok: true,
         value: renderDocPage({ markdown, fallbackTitle: 'Plan', pictures }),
@@ -109,7 +149,9 @@ describe('the doc render thread', () => {
     const gone = createDocRenderThread(() =>
       Promise.resolve(path.join(import.meta.dirname, 'no-such-worker.cjs'))
     );
-    expect(await gone.page({ markdown: '# x', fallbackTitle: 'x', pictures: new Set() })).toEqual({
+    expect(
+      await gone.page({ markdown: '# x', fallbackTitle: 'x', pictures: new Set(), maxBytes: ROOMY })
+    ).toEqual({
       ok: false,
       reason: 'doc_render_unavailable',
     });
