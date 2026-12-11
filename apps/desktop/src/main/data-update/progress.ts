@@ -11,8 +11,8 @@
 
 /**
  * Why an update stopped, which picks the failed screen's notice: the server
- * reported an error or died (`error`), it sent nothing for the liveness window
- * (`stalled`), or it ran past the overall cap (`too-long`).
+ * reported an error or died (`error`), it went quiet for too long (`stalled`),
+ * or it ran past the overall cap (`too-long`).
  */
 export type DataUpdateCause = 'error' | 'stalled' | 'too-long';
 
@@ -26,6 +26,11 @@ export interface DataUpdateFailure {
   total: number | null;
   /** The raw error, never reworded. */
   error: string;
+  /**
+   * Whether the data was already updated: the stop came in step 3 or 4, the
+   * server's boot after its migrations committed. Before that, nothing changed.
+   */
+  changed: boolean;
 }
 
 /** One change in the data update's progress. */
@@ -33,12 +38,15 @@ export type DataUpdateEvent =
   /** `firstBoot`: a new install's first start, which shows no window. */
   | { kind: 'started'; total: number | null; firstBoot: boolean }
   | { kind: 'step'; step: number; total: number }
+  /** The data is updated (steps 1 and 2 are over); the server's start goes on. */
+  | { kind: 'updated' }
   | { kind: 'finished' }
   | { kind: 'failed'; failure: DataUpdateFailure };
 
 /**
- * A start that failed during a data update. The update runs in one
- * transaction, so the data is as it was; what the person needs is the step and
+ * A start that failed during a data update. The migrations run in one
+ * transaction, so a stop before they commit leaves the data as it was (and one
+ * after says so, {@link DataUpdateFailure.changed}); what the person needs is the step and
  * the server's words, on the update's own screen rather than the generic
  * "DorkOS couldn't start" box.
  */
@@ -60,6 +68,7 @@ export class DataUpdateFailedError extends Error {
 
 const listeners = new Set<(event: DataUpdateEvent) => void>();
 let running = false;
+let updated = false;
 
 /**
  * Tell every listener about a change. Called by the supervisor only.
@@ -67,7 +76,8 @@ let running = false;
  * @param event - What changed.
  */
 export function reportDataUpdate(event: DataUpdateEvent): void {
-  if (event.kind === 'started') running = true;
+  if (event.kind === 'started') [running, updated] = [true, false];
+  if (event.kind === 'updated') updated = true;
   if (event.kind === 'finished' || event.kind === 'failed') running = false;
   for (const listener of [...listeners]) listener(event);
 }
@@ -83,7 +93,18 @@ export function onDataUpdate(listener: (event: DataUpdateEvent) => void): () => 
   return () => listeners.delete(listener);
 }
 
-/** Is a data update under way right now (started, not yet finished or failed)? */
+/**
+ * Is a data update under way right now (started, not yet finished or failed)?
+ * Its last two steps are the server's own start, after the data is updated.
+ */
 export function isDataUpdateRunning(): boolean {
   return running;
+}
+
+/**
+ * Is the data itself still being updated (steps 1 and 2)? Only then does a
+ * quit make the update start over next time.
+ */
+export function isDataStillUpdating(): boolean {
+  return running && !updated;
 }

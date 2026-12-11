@@ -2,17 +2,21 @@
  * The supervisor's half of a data update at start-up: read the child's update
  * messages, keep the update's own timers, and report progress.
  *
- * The child sends `migrating` before its first step, step 1 (the backup, taken
- * on the server's main thread) when there is one, `migration-in-worker` once a
- * worker thread has taken the migrations, then a `migration-step` as each
- * step starts and a `migration-heartbeat` every 5 s from the server's main
- * thread, and finally `migrated` or `migration-failed`
- * (`src/server-readiness.ts`). While it runs, the start's silence window is
- * suspended (`main/startup-watchdog/`). Once a worker has the update, a
- * liveness window every report restarts takes its place. An update that fell
- * back to the server's main thread sends no heartbeats, so it gets no liveness
- * window; only the start's overall cap holds, as it does over both. Either one
- * firing fails the start, and the supervisor kills the child; the update's one
+ * An update has four steps: the backup, the migrations, checking open chats,
+ * and starting DorkOS. The child sends `migrating` first, a `migration-step` as
+ * each step starts, `migration-in-worker` once a worker thread has taken the
+ * migrations and a `migration-heartbeat` every 5 s while it has them, then
+ * `migrated` once they committed; steps 3 and 4 are the server's own boot, and
+ * the update is over when the server is ready ({@link DataUpdateWatch.finish}),
+ * or `migration-failed` says where it stopped (`src/server-readiness.ts`).
+ *
+ * Until `migrated` the start's silence window is suspended
+ * (`main/startup-watchdog/`). Once a worker has the migrations, a liveness
+ * window every report restarts takes its place. Migrations that fell back to
+ * the server's main thread send no heartbeats, so they get no liveness window;
+ * only the start's overall cap holds, as it does over the whole update. After
+ * `migrated` the silence window is back. Any of them firing fails the start,
+ * and the supervisor kills the child; before `migrated` the migrations' one
  * transaction rolls back, so the data is unchanged.
  *
  * @module main/data-update/watch
@@ -42,13 +46,14 @@ export interface DataUpdateWatch {
    */
   handle: (msg: unknown) => boolean;
   /**
-   * The start's overall cap fired (`main/startup-watchdog/`): an update still
-   * under way fails as one that took too long.
+   * A start timer fired (`main/startup-watchdog/`): an update still under way
+   * fails as one that went quiet (`silent`) or took too long (`cap`).
    *
    * @param reason - The watchdog's sentence for the person.
+   * @param kind - Which timer fired.
    * @returns Whether an update was under way and so took the failure.
    */
-  timedOut: (reason: string) => boolean;
+  timedOut: (reason: string, kind: 'silent' | 'cap') => boolean;
   /**
    * Account for a start that failed: an update still under way becomes a
    * {@link DataUpdateFailedError}, and the update's timers stop.
@@ -56,8 +61,8 @@ export interface DataUpdateWatch {
    * @param err - What the start rejected with.
    */
   explain: (err: unknown) => unknown;
-  /** Stop the update's timers (a start that succeeded). */
-  stop: () => void;
+  /** The server is ready: an update under way is over, and its timers stop. */
+  finish: () => void;
   /** Whether an update is under way (started, not yet finished or failed). */
   running: () => boolean;
 }
@@ -90,8 +95,10 @@ function typeOf(msg: unknown): unknown {
  */
 export function watchDataUpdate(deps: DataUpdateWatchDeps): DataUpdateWatch {
   let running = false;
-  // Only a worker's update heartbeats, so only it is held to the liveness window.
+  // Only a worker's migrations heartbeat, so only they are held to the liveness window.
   let inWorker = false;
+  // The migrations committed: steps 3 and 4 run, and the data is updated.
+  let changed = false;
   let step: number | null = null;
   let total: number | null = null;
   let liveness: NodeJS.Timeout | null = null;
@@ -102,7 +109,7 @@ export function watchDataUpdate(deps: DataUpdateWatchDeps): DataUpdateWatch {
   };
   const failWith = (error: string, cause: DataUpdateCause): void => {
     stop();
-    deps.fail(new DataUpdateFailedError({ cause, step, total, error }));
+    deps.fail(new DataUpdateFailedError({ cause, step, total, error, changed }));
   };
   const stillAlive = (): void => {
     if (!inWorker) return;
@@ -118,6 +125,7 @@ export function watchDataUpdate(deps: DataUpdateWatchDeps): DataUpdateWatch {
     if (type === 'migrating') {
       running = true;
       inWorker = false;
+      changed = false;
       stop();
       total = numberField(msg, 'total');
       step = null;
@@ -138,23 +146,35 @@ export function watchDataUpdate(deps: DataUpdateWatchDeps): DataUpdateWatch {
     } else if (type === 'migration-heartbeat') {
       stillAlive();
     } else if (type === 'migrated') {
-      running = false;
+      // The server's boot goes on, beating as ever; the start's silence window holds it now.
+      inWorker = false;
+      changed = true;
       stop();
-      log.info('[server] Data update finished.');
-      reportDataUpdate({ kind: 'finished' });
+      log.info('[server] Data updated; DorkOS is starting.');
+      reportDataUpdate({ kind: 'updated' });
     } else if (type === 'migration-failed') {
       step = numberField(msg, 'step') ?? step;
       total = numberField(msg, 'total') ?? total;
+      changed ||= (msg as { changed?: unknown }).changed === true;
       const error = (msg as { error?: unknown }).error;
       failWith(typeof error === 'string' && error ? error : 'The data update failed.', 'error');
     }
     return true;
   };
 
-  const timedOut = (reason: string): boolean => {
+  const timedOut = (reason: string, kind: 'silent' | 'cap'): boolean => {
     if (!running || !deps.isCurrent()) return false;
-    failWith(reason, 'too-long');
+    failWith(reason, kind === 'silent' ? 'stalled' : 'too-long');
     return true;
+  };
+
+  const finish = (): void => {
+    stop();
+    if (!running) return;
+    running = false;
+    // CI's packaged smoke looks for this line (`smoke-boot-log.ts`).
+    log.info('[server] Data update finished.');
+    reportDataUpdate({ kind: 'finished' });
   };
 
   const explain = (err: unknown): unknown => {
@@ -170,6 +190,7 @@ export function watchDataUpdate(deps: DataUpdateWatchDeps): DataUpdateWatch {
             step,
             total,
             error: err instanceof Error ? err.message : String(err),
+            changed,
           });
     log.error(
       `[server] Data update failed at step ${step ?? '?'} of ${total ?? '?'}: ${failure.message}`
@@ -178,5 +199,5 @@ export function watchDataUpdate(deps: DataUpdateWatchDeps): DataUpdateWatch {
     return failure;
   };
 
-  return { handle, timedOut, explain, stop, running: () => running };
+  return { handle, timedOut, explain, finish, running: () => running };
 }

@@ -39,41 +39,25 @@ describe('installBootHook', () => {
 
     hook({ phase: 'alive' });
     hook({ phase: 'alive', step: 'database opened' });
-    hook({ phase: 'start', pending: 2, total: 3, firstBoot: false });
+    hook({ phase: 'start', pending: 2, total: 4, firstBoot: true });
+    hook({ phase: 'in-worker' });
+    hook({ phase: 'step', step: 2, total: 4, name: 'update' });
+    hook({ phase: 'heartbeat', elapsedMs: 5_000 });
+    hook({ phase: 'updated' });
+    // The update's end comes with the server listening; `ready` says that.
     hook({ phase: 'end' });
+    hook({ phase: 'failed', step: 4, total: 4, error: 'EADDRINUSE', changed: true });
 
     expect(sent).toEqual([
       { type: 'booting' },
       { type: 'booting', step: 'database opened' },
-      { type: 'migrating', total: 3, firstBoot: false },
-      { type: 'migrated' },
-    ]);
-  });
-
-  it("forwards each step, heartbeat and failure as the shell's message", () => {
-    const { sent, hook } = hooked();
-
-    hook({ phase: 'start', pending: 2, total: 3, firstBoot: false });
-    hook({ phase: 'in-worker' });
-    hook({ phase: 'step', step: 1, total: 3, name: 'backup' });
-    hook({ phase: 'heartbeat', elapsedMs: 5_000 });
-    hook({ phase: 'failed', step: 2, total: 3, error: 'SQLITE_FULL' });
-
-    expect(sent).toEqual([
-      { type: 'migrating', total: 3, firstBoot: false },
+      { type: 'migrating', total: 4, firstBoot: true },
       { type: 'migration-in-worker' },
-      { type: 'migration-step', step: 1, total: 3 },
+      { type: 'migration-step', step: 2, total: 4 },
       { type: 'migration-heartbeat', elapsedMs: 5_000 },
-      { type: 'migration-failed', step: 2, total: 3, error: 'SQLITE_FULL' },
+      { type: 'migrated' },
+      { type: 'migration-failed', step: 4, total: 4, error: 'EADDRINUSE', changed: true },
     ]);
-  });
-
-  it("tells the shell when it is a new install's first start", () => {
-    const { sent, hook } = hooked();
-
-    hook({ phase: 'start', pending: 244, total: 244, firstBoot: true });
-
-    expect(sent).toEqual([{ type: 'migrating', total: 244, firstBoot: true }]);
   });
 
   it('is reached by the server under the same symbol, and forwards its real boot and update', async () => {
@@ -88,6 +72,7 @@ describe('installBootHook', () => {
         backupsDir: string;
         scope: Record<symbol, unknown>;
       }) => Promise<void>;
+      dataUpdateSteps: { starting(): void; finished(): void };
     }>('../../../server/src/startup/boot-watch/migration-phase.ts');
     const { createBootProgress } = await vi.importActual<{
       createBootProgress: (options: {
@@ -116,6 +101,8 @@ describe('installBootHook', () => {
 
       boot.start();
       await server.updateDataOnBoot({ db, dbPath, backupsDir: path.join(home, 'backups'), scope });
+      server.dataUpdateSteps.starting();
+      server.dataUpdateSteps.finished();
       boot.ready();
       db.$client.close();
 
@@ -125,12 +112,13 @@ describe('installBootHook', () => {
       expect(
         said.filter((msg) => msg.type !== 'migration-heartbeat' && msg.type !== 'booting')
       ).toEqual([
-        { type: 'migrating', total: 3, firstBoot: false },
-        { type: 'migration-step', step: 1, total: 3 },
+        { type: 'migrating', total: 4, firstBoot: false },
+        { type: 'migration-step', step: 1, total: 4 },
+        { type: 'migration-step', step: 2, total: 4 },
         { type: 'migration-in-worker' },
-        { type: 'migration-step', step: 2, total: 3 },
-        { type: 'migration-step', step: 3, total: 3 },
         { type: 'migrated' },
+        { type: 'migration-step', step: 3, total: 4 },
+        { type: 'migration-step', step: 4, total: 4 },
       ]);
     } finally {
       rmSync(home, { recursive: true, force: true });

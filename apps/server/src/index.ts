@@ -661,7 +661,7 @@ start().catch(async (err) => {
       cleanupError
     );
   }
-  bootProgress.stop();
+  bootProgress.stop(err);
   stopAgentMessageServices();
   // A later startup failure must not leave the owned offline listener running.
   await testComposioFixture?.close();

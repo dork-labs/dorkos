@@ -26,8 +26,8 @@ export const MIGRATION_PHASE_HOOK = Symbol.for('dorkos.desktop.migrationPhase');
 
 /**
  * What the server tells the hook: a structural copy of its `MigrationPhaseEvent`.
- * A data update's `step` is 1-based and sent as each step starts; `total` counts
- * the backup when one is taken.
+ * A data update's `step` is 1-based, one of four (backup, update, checking open
+ * chats, starting), sent as each starts.
  */
 type BootEvent =
   | { phase: 'alive'; step?: string }
@@ -35,15 +35,18 @@ type BootEvent =
   | { phase: 'in-worker' }
   | { phase: 'step'; step: number; total: number; name: string }
   | { phase: 'heartbeat'; elapsedMs: number }
+  | { phase: 'updated' }
   | { phase: 'end' }
-  | { phase: 'failed'; step: number; total: number; error: string };
+  | { phase: 'failed'; step: number; total: number; error: string; changed?: boolean };
 
 /**
  * Leave the hook the server calls while it boots: it passes each event on to
  * the parent (`alive` as `booting`, with the last boot step it names; a data
  * update's events as `migrating`, `migration-in-worker`, `migration-step`,
- * `migration-heartbeat`, `migrated` and `migration-failed`). Call before
- * importing the server.
+ * `migration-heartbeat`, `migrated` once the data is updated, and
+ * `migration-failed`). The update's `end` is not passed on: it comes as the
+ * server listens, and the parent hears `ready` from this process soon after.
+ * Call before importing the server.
  *
  * @param send - How this process talks to its parent.
  * @param scope - Where the hook lives; `globalThis` by default.
@@ -81,8 +84,11 @@ export function installBootHook(
       case 'heartbeat':
         send({ type: 'migration-heartbeat', elapsedMs: event.elapsedMs });
         return;
-      case 'end':
+      case 'updated':
+        // The migrations committed; the boot's own steps (3 and 4) follow.
         send({ type: 'migrated' });
+        return;
+      case 'end':
         return;
       case 'failed':
         send({
@@ -90,6 +96,7 @@ export function installBootHook(
           step: event.step,
           total: event.total,
           error: event.error,
+          changed: event.changed === true,
         });
         return;
     }

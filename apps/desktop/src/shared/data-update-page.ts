@@ -43,6 +43,19 @@ export const DATA_UPDATE_COPY_DETAILS_CHANNEL = 'data-update:copy-details';
 export const DATA_UPDATE_QUIT_CHANNEL = 'data-update:quit';
 
 /**
+ * The update's four steps, in order, as the window names them. The server
+ * numbers its steps the same way (`DATA_UPDATE_STEPS` in
+ * `apps/server/src/startup/boot-watch/migration-phase.ts`); the last is the
+ * server's own start, after the data is updated.
+ */
+export const DATA_UPDATE_STEP_NAMES = [
+  'Backing up your data',
+  'Updating your data',
+  'Checking open chats',
+  'Starting DorkOS',
+] as const;
+
+/**
  * What the window shows. `step` and `total` are `null` until the server has
  * said them; `openedAt` is when the window opened, which the elapsed time
  * counts from and which a "Try again" keeps.
@@ -58,6 +71,8 @@ export type DataUpdateView =
       cause: 'error' | 'stalled' | 'too-long';
       /** A new install's first start: it was setting up the data, not updating it. */
       firstBoot: boolean;
+      /** The data was already updated (a stop in step 3 or 4), so "Nothing was changed" is not said. */
+      changed: boolean;
       /** The server's own words. The page shows the first line; Copy details all of it. */
       error: string;
     };

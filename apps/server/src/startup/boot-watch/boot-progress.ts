@@ -18,7 +18,11 @@
  * @module startup/boot-watch/boot-progress
  */
 import { logger } from '../../lib/logger.js';
-import { DESKTOP_MIGRATION_PHASE, type MigrationPhaseEvent } from './migration-phase.js';
+import {
+  DESKTOP_MIGRATION_PHASE,
+  dataUpdateSteps,
+  type MigrationPhaseEvent,
+} from './migration-phase.js';
 
 /**
  * How often a booting server beats. Well inside the desktop app's silence window.
@@ -37,10 +41,18 @@ export interface BootProgress {
    * {@link BootProgress.start}.
    */
   mark(step: string): void;
-  /** The server is listening: beat once more, stop, and log the ready line once. */
+  /**
+   * The server is listening: a data update this boot ran is over, then beat
+   * once more, stop, and log the ready line once.
+   */
   ready(): void;
-  /** Stop without the ready line: the start failed. */
-  stop(): void;
+  /**
+   * Stop without the ready line: the start failed. A data update past its
+   * migrations hears that it failed in step 3 or 4 (`dataUpdateSteps`).
+   *
+   * @param error - What stopped the start.
+   */
+  stop(error?: unknown): void;
   /**
    * Resolves at {@link BootProgress.ready}, rejects at {@link BootProgress.stop}
    * before it: whether the server came up listening. Nothing has to await it.
@@ -121,6 +133,7 @@ export function createBootProgress(options: BootProgressOptions = {}): BootProgr
       beat(step);
     },
     ready() {
+      dataUpdateSteps.finished();
       markListening();
       if (!timer) return;
       beat();
@@ -130,7 +143,8 @@ export function createBootProgress(options: BootProgressOptions = {}): BootProgr
           `${seconds(longestGap.ms)} (after ${longestGap.after})`
       );
     },
-    stop() {
+    stop(error) {
+      dataUpdateSteps.failed(error ?? new Error('The server stopped before it was listening.'));
       markFailed();
       stop();
     },

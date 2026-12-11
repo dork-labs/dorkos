@@ -3,8 +3,9 @@
  * wait long, and keeping a failed update on that window until the person
  * chooses.
  *
- * The window appears only once an update has run for
- * {@link DATA_UPDATE_WINDOW_DELAY_MS}, so a quick one shows nothing, and never
+ * The window appears only when the data is still updating (steps 1 and 2)
+ * {@link DATA_UPDATE_WINDOW_DELAY_MS} after the update began, so a quick one
+ * shows nothing; once open, it follows steps 3 and 4 to the app. Never
  * for a new install's first start (`firstBoot`), which is not an update. A failed
  * update ends on the window's failed screen, never in the generic
  * "DorkOS couldn't start" box; "Try again" starts the server again in the same
@@ -17,7 +18,7 @@ import log from 'electron-log';
 import { isQuitting } from '../quit-guard';
 import {
   DataUpdateFailedError,
-  isDataUpdateRunning,
+  isDataStillUpdating,
   onDataUpdate,
   type DataUpdateCause,
 } from './progress';
@@ -52,7 +53,13 @@ export async function startServerShowingUpdate(deps: DataUpdateBootDeps): Promis
   const show = (
     view:
       | { state: 'running' }
-      | { state: 'failed'; cause: DataUpdateCause; error: string; firstBoot: boolean }
+      | {
+          state: 'failed';
+          cause: DataUpdateCause;
+          error: string;
+          firstBoot: boolean;
+          changed: boolean;
+        }
   ): void => {
     openedAt ??= Date.now();
     if (showDataUpdate({ ...view, openedAt, step, total })) deps.onWindowOpened?.();
@@ -67,7 +74,8 @@ export async function startServerShowingUpdate(deps: DataUpdateBootDeps): Promis
       else if (!delay) {
         delay = setTimeout(() => {
           delay = null;
-          if (isDataUpdateRunning()) show({ state: 'running' });
+          // Only while the data itself is still updating: a quick one never flashes a window.
+          if (isDataStillUpdating()) show({ state: 'running' });
         }, DATA_UPDATE_WINDOW_DELAY_MS);
       }
     } else if (event.kind === 'step') {
@@ -90,9 +98,10 @@ export async function startServerShowingUpdate(deps: DataUpdateBootDeps): Promis
           throw err;
         }
         log.info('[data-update] Showing the failed update; waiting for the person.');
+        const { cause, error, changed } = err.failure;
         ({ step, total } = err.failure);
         // A new install's first start was setting up its data: the screen says so.
-        show({ state: 'failed', cause: err.failure.cause, error: err.failure.error, firstBoot });
+        show({ state: 'failed', cause, error, firstBoot, changed });
         // "Quit" quits from the window; this waits only for "Try again".
         await nextTryAgain();
         step = total = null;

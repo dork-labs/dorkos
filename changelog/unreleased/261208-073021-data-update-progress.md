@@ -6,6 +6,7 @@ covers:
   - 'fix(desktop): an aborted first load no longer closes the update window early (DOR-5688)'
   - 'fix(desktop): a long data update at startup no longer gets the server killed'
   - 'refactor(db): the pre-update backup is made exactly as on main; reuse moves to its own PR (DOR-5688)'
+  - "feat(desktop): the update window shows the designer's four named steps (DOR-5688)"
 ---
 
 ### Added

@@ -23,8 +23,10 @@
         --track: hsl(0 0% 9% / 0.1);
         --done: hsl(0 0% 9%);
         --now: hsl(23 97% 46%);
+        /* The app's own notice values (--status-warning-*), copied: this page loads nothing. */
         --warn-fg: hsl(38 92% 28%);
         --warn-bg: hsl(38 92% 96%);
+        --warn-border: hsl(38 92% 80%);
         --btn-bg: hsl(0 0% 9%);
         --btn-fg: hsl(0 0% 98%);
         --btn2-bg: hsl(0 0% 9% / 0.07);
@@ -39,6 +41,7 @@
           --done: hsl(0 0% 87%);
           --warn-fg: hsl(38 92% 56%);
           --warn-bg: hsl(38 92% 12%);
+          --warn-border: hsl(38 92% 25%);
           --btn-bg: hsl(0 0% 87%);
           --btn-fg: hsl(0 0% 9%);
           --btn2-bg: hsl(0 0% 87% / 0.1);
@@ -127,6 +130,7 @@
         margin-top: 16px;
         padding: 10px 12px;
         border-radius: 8px;
+        border: 1px solid var(--warn-border);
         background: var(--warn-bg);
         color: var(--warn-fg);
         font-size: 13px;
@@ -203,7 +207,11 @@
       <section id="running">
         <h1>Updating your data</h1>
         <p class="mp-meta">
-          <span id="step" role="status"></span>
+          <span id="step" role="status"
+            ><span id="step-name"></span
+            ><span id="step-name-separator" aria-hidden="true" hidden> · </span
+            ><span id="step-count"></span
+          ></span>
           <span id="step-separator" aria-hidden="true" hidden> · </span>
           <span id="elapsed">0 s</span>
         </p>
@@ -221,7 +229,7 @@
       <!-- FAILED -->
       <section id="failed" hidden>
         <h1 id="failed-title">Couldn’t update your data</h1>
-        <p class="mp-meta">Nothing was changed. Your data is as it was.</p>
+        <p class="mp-meta" id="unchanged">Nothing was changed. Your data is as it was.</p>
         <div class="mp-warn" role="alert">
           <span id="failed-notice"></span>
           <p class="mp-detail" id="detail"></p>

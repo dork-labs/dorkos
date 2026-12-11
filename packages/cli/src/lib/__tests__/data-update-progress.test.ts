@@ -1,6 +1,7 @@
 /**
  * What `dorkos` prints while the server updates its data: the contract's exact
- * lines, a reminder each 30 seconds, and the Ctrl+C line only while updating.
+ * lines for the four steps, a reminder each 30 seconds, and the Ctrl+C line
+ * only until the data is updated.
  */
 import { describe, expect, it } from 'vitest';
 import { installDataUpdateProgress, type ProgressProcess } from '../data-update-progress.js';
@@ -30,61 +31,78 @@ function install(proc: ProgressProcess) {
 }
 
 describe('installDataUpdateProgress', () => {
-  it('prints each step, a reminder every 30 s, and the time it took', () => {
+  it('prints each of the four steps, a reminder every 30 s, and the time it took', () => {
     const { proc, lines, state } = fakeProcess();
     const hook = install(proc);
+    const at = (ms: number, event: object) => {
+      state.now = ms;
+      hook(event);
+    };
 
-    hook({ phase: 'start', pending: 4, total: 5, firstBoot: false });
-    hook({ phase: 'step', step: 1, total: 5, name: 'backup' });
-    hook({ phase: 'heartbeat', elapsedMs: 25_000 });
-    hook({ phase: 'step', step: 2, total: 5, name: '0241_made_up' });
-    hook({ phase: 'heartbeat', elapsedMs: 30_004 });
-    hook({ phase: 'heartbeat', elapsedMs: 35_000 });
-    hook({ phase: 'heartbeat', elapsedMs: 100_000 });
-    state.now = (6 * 60 + 24) * 1000;
-    hook({ phase: 'end' });
+    at(0, { phase: 'start', pending: 4, total: 4, firstBoot: false });
+    at(0, { phase: 'step', step: 1, total: 4, name: 'backup' });
+    at(25_000, { phase: 'step', step: 2, total: 4, name: 'update' });
+    at(30_004, { phase: 'heartbeat', elapsedMs: 30_004 });
+    at(35_000, { phase: 'alive', step: 'database opened' });
+    at(100_000, { phase: 'heartbeat', elapsedMs: 100_000 });
+    at(120_000, { phase: 'updated' });
+    at(120_000, { phase: 'step', step: 3, total: 4, name: 'check-chats' });
+    at(200_000, { phase: 'step', step: 4, total: 4, name: 'start' });
+    at(252_000, { phase: 'end' });
+    at(300_000, { phase: 'alive', step: 'routes mounted' });
 
     expect(lines).toEqual([
-      'Updating your data (step 1 of 5)',
-      'Updating your data (step 2 of 5)',
+      'Backing up your data (step 1 of 4)',
+      'Updating your data (step 2 of 4)',
       '  Still updating · 30 s',
       '  Still updating · 1 min 40 s',
-      'Data updated in 6 min 24 s.',
+      'Checking open chats (step 3 of 4)',
+      'Starting DorkOS (step 4 of 4)',
+      'Data updated in 4 min 12 s.',
     ]);
     expect(state.ctrlC).toBeUndefined();
   });
 
-  it('says what failed, and stops listening for Ctrl+C', () => {
+  it('says what failed, claiming nothing changed only before the data is updated', () => {
     const { proc, lines, state } = fakeProcess();
     const hook = install(proc);
 
-    hook({ phase: 'start', pending: 4, total: 5, firstBoot: false });
-    hook({ phase: 'failed', step: 3, total: 5, error: 'no such table: made_up' });
+    hook({ phase: 'start', pending: 4, total: 4, firstBoot: false });
+    hook({ phase: 'failed', step: 2, total: 4, error: 'no such table: made_up', changed: false });
+    hook({ phase: 'start', pending: 4, total: 4, firstBoot: false });
+    hook({ phase: 'failed', step: 4, total: 4, error: 'port in use', changed: true });
 
     expect(lines).toEqual([
       "Couldn't update your data. Nothing was changed.",
-      'Step 3 of 5: no such table: made_up',
+      'Step 2 of 4: no such table: made_up',
+      "Couldn't update your data.",
+      'Step 4 of 4: port in use',
     ]);
     expect(state.ctrlC).toBeUndefined();
   });
 
-  it('on Ctrl+C during the update, says nothing is lost', () => {
+  it('on Ctrl+C before the data is updated, says nothing is lost', () => {
     const { proc, lines, state } = fakeProcess();
     const hook = install(proc);
-    hook({ phase: 'start', pending: 1, total: 2, firstBoot: false });
+    hook({ phase: 'start', pending: 1, total: 4, firstBoot: false });
 
     state.ctrlC?.();
-
     expect(lines).toEqual(['Stopped. Nothing is lost, but the update starts over next time.']);
+
+    hook({ phase: 'updated' });
+    expect(state.ctrlC).toBeUndefined();
   });
 
-  it('formats long updates in hours, both parts kept, and leaves a hook already there alone', () => {
+  it('drops zero parts from the time, and leaves a hook already there alone', () => {
     const { proc, lines, state } = fakeProcess();
     const hook = install(proc);
-    hook({ phase: 'start', pending: 1, total: 2, firstBoot: false });
+    hook({ phase: 'start', pending: 1, total: 4, firstBoot: false });
     state.now = 60 * 60 * 1000;
     hook({ phase: 'end' });
-    expect(lines).toEqual(['Data updated in 1 h 0 min.']);
+    hook({ phase: 'start', pending: 1, total: 4, firstBoot: false });
+    state.now += 2 * 60 * 1000;
+    hook({ phase: 'end' });
+    expect(lines).toEqual(['Data updated in 1 h.', 'Data updated in 2 min.']);
 
     const desktop = () => {};
     const scope: Record<symbol, unknown> = { [HOOK]: desktop };
@@ -96,8 +114,8 @@ describe('installDataUpdateProgress', () => {
     const { proc, lines, state } = fakeProcess();
     const hook = install(proc);
 
-    hook({ phase: 'start', pending: 244, total: 244, firstBoot: true });
-    hook({ phase: 'step', step: 1, total: 244, name: '0000_made_up' });
+    hook({ phase: 'start', pending: 244, total: 4, firstBoot: true });
+    hook({ phase: 'step', step: 2, total: 4, name: 'update' });
     hook({ phase: 'heartbeat', elapsedMs: 30_000 });
     hook({ phase: 'end' });
 

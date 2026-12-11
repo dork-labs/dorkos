@@ -280,9 +280,9 @@ export async function startServer(): Promise<number> {
     fail: settleStart,
   });
   await new Promise<void>((resolve, reject) => {
-    const watchdog = watchStartup((reason, logLine) => {
+    const watchdog = watchStartup((reason, logLine, kind) => {
       log.warn(`[server] ${logLine}`);
-      if (update.timedOut(reason)) return;
+      if (update.timedOut(reason, kind)) return;
       settleStart(withServerOutput(reason, started.recentErrors()));
     });
     pendingStart = { resolve, reject, watchdog };
@@ -331,7 +331,7 @@ export async function startServer(): Promise<number> {
     }
     throw update.explain(err);
   });
-  update.stop();
+  update.finish();
 
   state = 'ready';
   serverPort = port;

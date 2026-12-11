@@ -28,6 +28,7 @@ import {
   DATA_UPDATE_PAGE_FILE,
   DATA_UPDATE_PRELOAD_FILE,
   DATA_UPDATE_QUIT_CHANNEL,
+  DATA_UPDATE_STEP_NAMES,
   DATA_UPDATE_TRY_AGAIN_CHANNEL,
   DATA_UPDATE_VIEW_CHANNEL,
   type DataUpdateView,
@@ -62,8 +63,10 @@ function fromOwnPage(event: IpcMainInvokeEvent): boolean {
  * @param view - The failed screen's view.
  */
 export function dataUpdateDetails(view: DataUpdateView): string {
+  const names: readonly string[] = DATA_UPDATE_STEP_NAMES;
+  const name = view.total === names.length && view.step ? ` (${names[view.step - 1]})` : '';
   const where =
-    view.step !== null && view.total !== null ? `Step ${view.step} of ${view.total}: ` : '';
+    view.step !== null && view.total !== null ? `Step ${view.step} of ${view.total}${name}: ` : '';
   const error = view.state === 'failed' ? view.error : '';
   const what = view.state === 'failed' && view.firstBoot ? 'set up' : 'update';
   return `Couldn't ${what} your data.\n${where}${error}\nDorkOS ${app.getVersion()}`;

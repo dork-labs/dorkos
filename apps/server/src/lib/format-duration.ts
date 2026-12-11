@@ -19,16 +19,17 @@ export function formatDuration(ms: number): string {
 
 /**
  * Format elapsed time the way the app shows it to a person, with spaced units:
- * "12 s", "2 min 10 s", "1 h 4 min". Both parts always show ("2 min 0 s", "1 h 0 min").
+ * "12 s", "2 min 10 s", "1 h 4 min". A zero part is dropped ("2 min", "1 h").
  * The CLI prints data-update progress with it; the desktop app keeps its own copy.
  *
  * @param ms - Elapsed milliseconds
- * @returns Formatted string like "12 s", "2 min 10 s", or "1 h 4 min"
+ * @returns Formatted string like "12 s", "2 min", "2 min 10 s", "1 h", or "1 h 4 min"
  */
 export function formatElapsed(ms: number): string {
   const seconds = Math.max(0, Math.floor(ms / 1000));
   if (seconds < 60) return `${seconds} s`;
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes} min ${seconds % 60} s`;
-  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+  if (minutes < 60) return seconds % 60 ? `${minutes} min ${seconds % 60} s` : `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  return minutes % 60 ? `${hours} h ${minutes % 60} min` : `${hours} h`;
 }

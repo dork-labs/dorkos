@@ -1,6 +1,6 @@
 /**
  * The boot's data update, over real databases and the real worker: the hook
- * hears start, each step, heartbeats and the end (or the failure), the log
+ * hears start, the four steps, heartbeats and the end (or the failure), the log
  * carries QA's lines, a first start reports quietly (no backup step, marked
  * `firstBoot`), and a start with nothing to update tells nobody anything.
  */
@@ -12,6 +12,7 @@ import { createDb, migrationsFolder, runMigrations } from '@dorkos/db';
 import { logger } from '../../../lib/logger.js';
 import {
   DESKTOP_MIGRATION_PHASE,
+  dataUpdateSteps,
   testStopAfterStep,
   updateDataOnBoot,
   type MigrationPhaseEvent,
@@ -69,7 +70,7 @@ function olderInstall() {
 }
 
 describe('updateDataOnBoot', () => {
-  it('reports every step, a heartbeat and the end, and logs each step', async () => {
+  it('reports the four steps, a heartbeat and the end, and logs each migration', async () => {
     const { db, dbPath, backupsDir, newest } = olderInstall();
     const { scope, events } = recordingScope();
     const info = vi.spyOn(logger, 'info');
@@ -78,14 +79,20 @@ describe('updateDataOnBoot', () => {
     const update = updateDataOnBoot({ db, dbPath, backupsDir, scope });
     vi.advanceTimersByTime(5_000);
     await update;
+    dataUpdateSteps.starting();
+    dataUpdateSteps.finished();
+    // Once over, the boot's later calls tell nobody anything.
+    dataUpdateSteps.failed(new Error('too late'));
 
     expect(events.map((e) => (e.phase === 'heartbeat' ? { phase: 'heartbeat' } : e))).toEqual([
-      { phase: 'start', pending: 2, total: 3, firstBoot: false },
-      { phase: 'step', step: 1, total: 3, name: 'backup' },
+      { phase: 'start', pending: 2, total: 4, firstBoot: false },
+      { phase: 'step', step: 1, total: 4, name: 'backup' },
+      { phase: 'step', step: 2, total: 4, name: 'update' },
       { phase: 'heartbeat' },
       { phase: 'in-worker' },
-      { phase: 'step', step: 2, total: 3, name: newest[0] },
-      { phase: 'step', step: 3, total: 3, name: newest[1] },
+      { phase: 'updated' },
+      { phase: 'step', step: 3, total: 4, name: 'check-chats' },
+      { phase: 'step', step: 4, total: 4, name: 'start' },
       { phase: 'end' },
     ]);
     const lines = info.mock.calls.map(([line]) => String(line));
@@ -145,13 +152,17 @@ describe('updateDataOnBoot', () => {
 
     expect(events.at(-1)).toEqual({
       phase: 'failed',
-      step: 3,
-      total: 3,
+      step: 2,
+      total: 4,
       error: expect.stringMatching(/no_such_table/),
+      changed: false,
     });
     expect(String(error.mock.calls.at(-1)?.[0])).toMatch(
-      /^\[DB\] data update failed at step 3\/3: /
+      /^\[DB\] data update failed at step 2\/4: /
     );
+    // Nothing reached step 3, so a boot failure after this says nothing more.
+    dataUpdateSteps.failed(new Error('boot stopped'));
+    expect(events.at(-1)).toMatchObject({ phase: 'failed', step: 2 });
     expect(db.$client.prepare('SELECT count(*) AS n FROM __drizzle_migrations').get()).toEqual({
       n: tags().length - 2,
     });
@@ -172,17 +183,28 @@ describe('updateDataOnBoot', () => {
     const all = tags();
 
     await updateDataOnBoot(input);
+    dataUpdateSteps.starting();
+    dataUpdateSteps.failed(new Error('port in use'));
 
-    const steps = events.filter((e) => e.phase === 'step');
     expect(events[0]).toEqual({
       phase: 'start',
       pending: all.length,
-      total: all.length,
+      total: 4,
       firstBoot: true,
     });
-    expect(steps).toHaveLength(all.length);
-    expect(steps[0]).toEqual({ phase: 'step', step: 1, total: all.length, name: all[0] });
-    expect(events.at(-1)).toEqual({ phase: 'end' });
+    expect(events.filter((e) => e.phase === 'step').map((e) => e.name)).toEqual([
+      'update',
+      'check-chats',
+      'start',
+    ]);
+    // A failure after the data was updated says so.
+    expect(events.at(-1)).toEqual({
+      phase: 'failed',
+      step: 4,
+      total: 4,
+      error: 'port in use',
+      changed: true,
+    });
     expect(fs.existsSync(path.join(home, 'backups'))).toBe(false);
     expect(db.$client.prepare('SELECT count(*) AS n FROM __drizzle_migrations').get()).toEqual({
       n: all.length,
