@@ -11,6 +11,7 @@ import type { CapabilityDeps } from '../core/capabilities/capability-definition.
 import type { CapabilityHandlerContext } from '../core/capabilities/registry.js';
 import type { CloudPublishKeySource } from './cloud-publish-key.js';
 import type { PublishCopyLimits, PublishCopyPort } from './copy-port.js';
+import type { DocRenderThread } from './doc-render-thread.js';
 import type { PageRecordStore } from './page-records.js';
 import type { PublishingKeyStore } from './publishing-key.js';
 
@@ -38,6 +39,8 @@ export interface PublishingDeps {
   readonly cloudKey?: CloudPublishKeySource;
   /** The copy maker's own limits, from `publishing.limits`. */
   readonly copyLimits: () => PublishCopyLimits;
+  /** Where a doc is rendered, off the server's thread and against the clock. */
+  readonly docThread: DocRenderThread;
   /** An agent's folder, by its id; `undefined` for no such agent. */
   readonly agentFolderOf: (agentId: string) => string | undefined;
   /** An agent's id, by its folder; `undefined` for none registered there. */

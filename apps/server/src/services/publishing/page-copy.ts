@@ -31,7 +31,8 @@ import {
 
 import type { CapabilityHandlerContext } from '../core/capabilities/registry.js';
 import type { PublishCopyFile, PublishCopyLimits, PublishCopyList } from './copy-port.js';
-import { docRenderRefusal, renderDocPage } from './doc-render.js';
+import { docRenderRefusal } from './doc-render.js';
+import type { DocRenderThread } from './doc-render-thread.js';
 import type { PublishingDeps } from './publishing-deps.js';
 import { sha256Hex, type PublishUploadFile } from './publish-client.js';
 import { agentNeeded, copyRefusal, notPublishable, pageNotFound } from './publishing-refusals.js';
@@ -62,12 +63,14 @@ const DOC_ENTRY = 'index.html';
  * @param copied - The copy maker's list: the markdown and its pictures.
  * @param sourcePath - The doc's path, for the page's title when it has no heading.
  * @param limits - The version limits, checked again on the rendered copy.
+ * @param docThread - Where the doc is rendered, off the server's thread.
  */
-function renderedDoc(
+async function renderedDoc(
   copied: PublishCopyList,
   sourcePath: string,
-  limits: PublishCopyLimits
-): PublishCopyFile[] {
+  limits: PublishCopyLimits,
+  docThread: DocRenderThread
+): Promise<PublishCopyFile[]> {
   // The pictures are picture types only, so the one markdown file is the doc.
   const isMarkdown = (file: { contentType: string }) =>
     file.contentType.startsWith('text/markdown');
@@ -82,19 +85,14 @@ function renderedDoc(
   // Asked here too, since the port is the one that refuses it first and a port can be swapped.
   const refusal = docRenderRefusal(markdown);
   if (refusal) throw notPublishable(refusal, source.path);
-  let rendered: string;
-  try {
-    rendered = renderDocPage({
-      markdown,
-      fallbackTitle: titleOf(sourcePath),
-      pictures: new Set(pictures.map((file) => file.path)),
-    });
-  } catch (error) {
-    // Nesting past the bounds above can still run the parser out of stack.
-    if (error instanceof RangeError) throw notPublishable('doc_too_complex', source.path);
-    throw error;
-  }
-  const html = new TextEncoder().encode(rendered);
+  // On its own thread, against the clock: a doc that runs past it is refused, never waited on.
+  const rendered = await docThread.page({
+    markdown,
+    fallbackTitle: titleOf(sourcePath),
+    pictures: new Set(pictures.map((file) => file.path)),
+  });
+  if (!rendered.ok) throw notPublishable(rendered.reason, source.path);
+  const html = new TextEncoder().encode(rendered.value);
   const entry: PublishCopyFile = {
     path: DOC_ENTRY,
     size: html.byteLength,
@@ -202,7 +200,8 @@ export async function copyPageSource(
     limits,
   });
   if (!copied.ok) throw copyRefusal(copied);
-  const kept = kind === 'doc' ? renderedDoc(copied, source.path, limits) : copied.files;
+  const kept =
+    kind === 'doc' ? await renderedDoc(copied, source.path, limits, deps.docThread) : copied.files;
   const files = kept.map((file) => ({
     file: { path: file.path, sha256: file.sha256, bytes: file.size, contentType: file.contentType },
     bytes: file.bytes,

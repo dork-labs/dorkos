@@ -34,6 +34,9 @@ export const PUBLISHING_SENTENCES = {
   sourceChanged: 'Those files changed since you looked. Check the new list, then publish.',
   pageChanged: 'This page changed since you read it. Read it again, then retry.',
   notPublishable: 'This can’t be published as a page yet.',
+  docTooLarge: 'This doc is too long to publish. Make it shorter, then try again.',
+  docTooComplex: 'This doc is too complex to publish. Make it shorter or simpler, then try again.',
+  docRenderUnavailable: 'DorkOS couldn’t prepare this doc to publish. Try again in a moment.',
   publishLimit: 'This is over a publishing limit. Make it smaller, then try again.',
   unreachable: 'DorkOS Publish didn’t answer. Try again soon.',
   rateLimited: 'Too many publishing calls. Wait a moment, then try again.',
@@ -87,6 +90,11 @@ export const PUBLISHING_TOOL_REFUSALS: Readonly<Record<string, PublishingToolRef
   PAGE_NOT_PUBLISHABLE: {
     code: 'not_publishable',
     detail: PUBLISHING_SENTENCES.notPublishable,
+    alsoSays: [
+      PUBLISHING_SENTENCES.docTooLarge,
+      PUBLISHING_SENTENCES.docTooComplex,
+      PUBLISHING_SENTENCES.docRenderUnavailable,
+    ],
     extensions: membersBy(NotPublishableProblemSchema),
   },
   PAGE_PUBLISH_LIMIT: {
@@ -138,9 +146,17 @@ export function pageNotFound(): CapabilityToolError {
   return refuse('PAGE_NOT_FOUND', PUBLISHING_SENTENCES.notFound);
 }
 
+/** The sentence for a doc refused for its own size or shape, by reason. */
+const DOC_REFUSAL_SENTENCES: Readonly<Record<string, string>> = {
+  doc_too_large: PUBLISHING_SENTENCES.docTooLarge,
+  doc_too_complex: PUBLISHING_SENTENCES.docTooComplex,
+  doc_render_unavailable: PUBLISHING_SENTENCES.docRenderUnavailable,
+};
+
 /** `not_publishable`, with why and, for one file, which. */
 export function notPublishable(reason: string, path?: string): CapabilityToolError {
-  return refuse('PAGE_NOT_PUBLISHABLE', PUBLISHING_SENTENCES.notPublishable, {
+  const sentence = DOC_REFUSAL_SENTENCES[reason] ?? PUBLISHING_SENTENCES.notPublishable;
+  return refuse('PAGE_NOT_PUBLISHABLE', sentence, {
     reason,
     ...(path ? { path } : {}),
   });

@@ -316,6 +316,8 @@ asarUnpack:
   # The shell guard's child (DOR-3300) is forked the same way, on the same binary.
   - 'dist/server/shell-guard-child.cjs'
   - 'dist/server/opencode-sidecar-owner.cjs'
+  # The doc renderer's worker thread (DOR-5686), loaded from beside the server bundle.
+  - 'dist/server/doc-render-worker.cjs'
   # Keep the build receipt inside the archive and the native executable on disk.
   - 'dist/server/opencode-owner-win32-x64.exe'
   # Lima needs a real host file outside app.asar.

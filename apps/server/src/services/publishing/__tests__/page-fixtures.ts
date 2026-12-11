@@ -43,6 +43,7 @@ import type {
 import { createPageRecordStore, pageDomain, publishingDomain } from '../index.js';
 import type { PageRecordStore } from '../page-records.js';
 import type { PublishingDeps } from '../publishing-deps.js';
+import { testDocThread } from './doc-thread-fixture.js';
 
 /** Maya's key: every ability. */
 export const MAYA_KEY = 'made-up-key-maya-0001';
@@ -249,6 +250,7 @@ export class PageHarness {
         },
         serviceUrl: () => PUBLISH_ORIGIN,
         copyLimits: () => ({ versionBytes: 1_000_000, versionFiles: 100 }),
+        docThread: testDocThread(),
         agentFolderOf: (id) => agents[id],
         agentIdOf: (folder) => Object.entries(agents).find(([, at]) => at === folder)?.[0],
         turnReadOutsideWords: () => this.readOutside,

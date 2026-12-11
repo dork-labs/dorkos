@@ -29,6 +29,18 @@ export async function buildServerChildren(
   });
   await assertNoWarnings('shell guard child', guardChildBundle.warnings);
 
+  // A published doc is parsed on this thread, never the server's (DOR-5686).
+  const docRenderWorker = await build({
+    entryPoints: [path.join(root, 'apps/server/src/services/publishing/doc-render-worker.ts')],
+    bundle: true,
+    platform: 'node',
+    target: 'node22.22',
+    format: 'cjs',
+    outfile: path.join(out, 'server/doc-render-worker.cjs'),
+    plugins: [plugin],
+  });
+  await assertNoWarnings('doc render worker', docRenderWorker.warnings);
+
   const owner = await build({
     entryPoints: [
       path.join(root, 'apps/server/src/services/runtimes/opencode/sidecar-owner/anchor-entry.ts'),

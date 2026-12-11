@@ -15,6 +15,7 @@ import { registerPublishCopyCheck } from '../../../startup/publishing/publishing
 import { setProtectedAccountRoots } from '../../core/protected-paths/protected-path-roots.js';
 import { checkPathsForPublish, walkFolderForPublish } from '../../publishing-copy/index.js';
 import { createLocalCopyPort, type PublishCopyRequest } from '../copy-port.js';
+import { testDocThread } from './doc-thread-fixture.js';
 
 const LIMITS = { versionBytes: 1_000_000, versionFiles: 100 };
 
@@ -41,10 +42,14 @@ beforeAll(async () => {
   agent = path.join(base, 'agents', 'juniper');
   const dorkHome = path.join(base, 'dork-home');
   await fs.mkdir(dorkHome);
-  port = createLocalCopyPort(dorkHome, {
-    walk: walkFolderForPublish,
-    checkPaths: checkPathsForPublish,
-  });
+  port = createLocalCopyPort(
+    dorkHome,
+    {
+      walk: walkFolderForPublish,
+      checkPaths: checkPathsForPublish,
+    },
+    testDocThread()
+  );
   await put(agent, 'deck/index.html', '<h1>Q3 deck</h1>');
   await put(agent, '..foo/index.html', '<h1>two dots, inside</h1>');
   await put(agent, 'notes/plan.md', '# The Q3 plan');
