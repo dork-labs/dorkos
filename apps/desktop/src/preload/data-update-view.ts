@@ -15,6 +15,12 @@ import {
   type StartKind,
 } from '../shared/data-update-page';
 
+/**
+ * How long a start with no update runs before its window shows the clock. A
+ * plain start is usually quick, and a counting clock makes a short wait look long.
+ */
+export const PLAIN_START_CLOCK_DELAY_MS = 5_000;
+
 /** One segment of the step bar: done, the step running now, or still to come. */
 export type StepSegment = 'done' | 'now' | 'todo';
 
@@ -32,7 +38,10 @@ export interface DataUpdatePage {
    * updated (hides it and the bar).
    */
   step: string | null;
-  /** Time since the window opened: "12 s", "2 min", "2 min 10 s", "1 h 4 min". */
+  /**
+   * Time since the window opened: "12 s", "2 min", "2 min 10 s", "1 h 4 min".
+   * Empty while a start with no update is under {@link PLAIN_START_CLOCK_DELAY_MS}.
+   */
   elapsed: string;
   /** One segment per step; empty while the step is unknown. */
   segments: StepSegment[];
@@ -131,6 +140,9 @@ export function describeDataUpdateView(view: DataUpdateView, now: number): DataU
   const named = counted ? (total === names.length ? names[step - 1]! : null) : ownStep;
   // A step named like the title says nothing new: "Starting DorkOS / 1 min 15 s".
   const stepName = named === runningTitle ? null : named;
+  const sinceOpened = now - view.openedAt;
+  // An update counts from the start; a plain start only once it is slow.
+  const clock = view.kind === 'update' || sinceOpened >= PLAIN_START_CLOCK_DELAY_MS;
   return {
     state: view.state,
     runningTitle,
@@ -138,7 +150,7 @@ export function describeDataUpdateView(view: DataUpdateView, now: number): DataU
       view.kind === 'update' ? 'This happens once after an update. It can take a few minutes.' : '',
     stepName,
     step: counted ? stepText : null,
-    elapsed: formatElapsed(now - view.openedAt),
+    elapsed: clock ? formatElapsed(sinceOpened) : '',
     segments: counted
       ? Array.from({ length: total }, (_, i) =>
           i + 1 < step ? 'done' : i + 1 === step ? 'now' : 'todo'
@@ -177,10 +189,12 @@ export function applyDataUpdatePage(doc: Document, page: DataUpdatePage): void {
   // before its first words, or a screen reader may never read them.
   const stepKnown = page.step !== null;
   byId('step-name-separator')!.hidden = page.stepName === null || !stepKnown;
-  byId('step-separator')!.hidden = page.stepName === null && !stepKnown;
+  // With no step or no clock there is nothing to separate: the line stays empty.
+  byId('step-separator')!.hidden = (page.stepName === null && !stepKnown) || page.elapsed === '';
   setText(byId('step-name'), page.stepName ?? '');
   setText(byId('step-count'), page.step ?? '');
   setText(byId('elapsed'), page.elapsed);
+  byId('elapsed')!.hidden = page.elapsed === '';
 
   const bar = byId('bar')!;
   bar.hidden = !stepKnown;

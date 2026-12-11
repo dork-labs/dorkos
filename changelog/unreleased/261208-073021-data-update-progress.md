@@ -11,6 +11,7 @@ covers:
   - 'feat(desktop): the window opens on any slow start, and failures after the update say so (DOR-5688)'
   - 'fix(desktop): a step named like the window title shows only the time (DOR-5688)'
   - 'fix(desktop): a failure before 800 ms stays on screen with Try again (DOR-5688)'
+  - 'feat(desktop): a plain start shows no clock until 5 s, and the window never just flashes (DOR-5688)'
 ---
 
 ### Added

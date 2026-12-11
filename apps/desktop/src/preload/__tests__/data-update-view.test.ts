@@ -9,7 +9,12 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import type { DataUpdateView, StartKind } from '../../shared/data-update-page';
-import { describeDataUpdateView, failedNotice, formatElapsed } from '../data-update-view';
+import {
+  describeDataUpdateView,
+  failedNotice,
+  formatElapsed,
+  PLAIN_START_CLOCK_DELAY_MS,
+} from '../data-update-view';
 
 const OPENED = 1_000_000;
 const running = (
@@ -93,6 +98,15 @@ describe('describeDataUpdateView', () => {
       stepName: null,
       elapsed: '1 min 15 s',
     });
+  });
+
+  it('shows no clock on a start with no update until it has run 5 s; an update counts at once', () => {
+    for (const kind of ['start', 'setup'] as const) {
+      const at = (ms: number) => describeDataUpdateView(running(3, null, kind), OPENED + ms);
+      expect(at(4_999)).toMatchObject({ stepName: 'Checking open chats', elapsed: '' });
+      expect(at(PLAIN_START_CLOCK_DELAY_MS).elapsed).toBe('5 s');
+    }
+    expect(describeDataUpdateView(running(1, 4), OPENED + 1_000).elapsed).toBe('1 s');
   });
 });
 

@@ -5,7 +5,12 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('electron', () => import('../../__tests__/electron-mock'));
+/** The system's motion setting; a test asks for reduced motion here. */
+const motion = vi.hoisted(() => ({ prefersReducedMotion: false }));
+vi.mock('electron', async () => ({
+  ...(await import('../../__tests__/electron-mock')),
+  systemPreferences: { getAnimationSettings: () => motion },
+}));
 vi.mock('electron-log', () => import('../../__tests__/electron-log-mock'));
 
 import {
@@ -66,6 +71,7 @@ beforeEach(async () => {
   e = (await import('electron')) as unknown as typeof e;
   e.resetElectronMock();
   e.BrowserWindow.instances.length = 0;
+  motion.prefersReducedMotion = false;
   vi.useFakeTimers();
 });
 
@@ -231,6 +237,58 @@ describe('when the server is ready', () => {
 
     answer({ response: 0, checkboxChecked: false });
     await asking;
+    expect(updateWindow.destroy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('giving way to the app window, once the window was on screen', () => {
+  /** The window up on screen for `shownFor` ms when the app's window appears. */
+  async function appWindowAppearsAfter(shownFor: number) {
+    m.showDataUpdate({ state: 'running', kind: 'start', openedAt: 0, step: null, total: null });
+    // The shared double has no fade or stacking; this window gets its own.
+    const updateWindow = Object.assign(m.dataUpdateWindow() as unknown as MockBrowserWindow, {
+      setOpacity: vi.fn<(opacity: number) => void>(),
+      moveTop: vi.fn<() => void>(),
+    });
+    await updateWindow.emit('show');
+    await vi.advanceTimersByTimeAsync(shownFor);
+    const appWindow = new e.BrowserWindow();
+    m.handOffDataUpdateWindow(appWindow as unknown as Electron.BrowserWindow);
+    await appWindow.emit('show');
+    return { updateWindow, appWindow };
+  }
+
+  it('stays until it has been up 400 ms, then fades out over 150 ms', async () => {
+    const { updateWindow } = await appWindowAppearsAfter(100);
+    expect(updateWindow.moveTop).toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(m.DATA_UPDATE_MIN_SHOW_MS - 101);
+    expect(updateWindow.setOpacity).not.toHaveBeenCalled();
+    expect(updateWindow.destroy).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(updateWindow.setOpacity).toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(m.DATA_UPDATE_FADE_MS);
+    expect(updateWindow.destroy).toHaveBeenCalledTimes(1);
+  });
+
+  it('fades at once when it has been up 400 ms, dimming step by step, and goes once', async () => {
+    const { updateWindow, appWindow } = await appWindowAppearsAfter(500);
+    expect(updateWindow.setOpacity).toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(m.DATA_UPDATE_FADE_MS - 1);
+    expect(updateWindow.destroy).not.toHaveBeenCalled();
+    const opacities = updateWindow.setOpacity.mock.calls.map(([o]) => o);
+    expect(opacities).toEqual([...opacities].sort((a, b) => b - a));
+
+    await vi.advanceTimersByTimeAsync(1);
+    await appWindow.emit('closed');
+    expect(updateWindow.destroy).toHaveBeenCalledTimes(1);
+    expect(m.dataUpdateWindow()).toBeNull();
+  });
+
+  it('swaps at once, with no fade, when the system asks for reduced motion', async () => {
+    motion.prefersReducedMotion = true;
+    const { updateWindow } = await appWindowAppearsAfter(500);
+    expect(updateWindow.setOpacity).not.toHaveBeenCalled();
     expect(updateWindow.destroy).toHaveBeenCalledTimes(1);
   });
 });

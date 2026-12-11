@@ -11,8 +11,10 @@
  * - **Gives way to the app's window**, not loads into it: the app's window is
  *   framed, resizable, keeps its own geometry and preload, and none of that can
  *   change on a window that already exists. So the app's window is made as
- *   always, and this one goes in the same frame it appears
- *   ({@link handOffDataUpdateWindow}).
+ *   always, and this one gives way as it appears ({@link handOffDataUpdateWindow}):
+ *   never before {@link DATA_UPDATE_MIN_SHOW_MS} on screen, then a
+ *   {@link DATA_UPDATE_FADE_MS} fade, or at once when the system asks for
+ *   reduced motion.
  *
  * Each IPC answer goes only to this window's own main frame.
  *
@@ -20,7 +22,14 @@
  */
 import { join } from 'node:path';
 
-import { app, BrowserWindow, clipboard, ipcMain, type IpcMainInvokeEvent } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  clipboard,
+  ipcMain,
+  systemPreferences,
+  type IpcMainInvokeEvent,
+} from 'electron';
 
 import {
   DATA_UPDATE_COPY_DETAILS_CHANNEL,
@@ -37,8 +46,19 @@ import {
 import { isQuitting } from '../quit-guard';
 import { shellBackgroundColor } from '../window-manager';
 
+/** The least time the window stays on screen, so it never flashes up and away. */
+export const DATA_UPDATE_MIN_SHOW_MS = 400;
+
+/** How long the window fades out over the app's window as it appears. */
+export const DATA_UPDATE_FADE_MS = 150;
+
+/** Opacity steps in the fade: about one a frame. */
+const FADE_STEPS = 10;
+
 let win: BrowserWindow | null = null;
 let current: DataUpdateView | null = null;
+/** When the window first came on screen; `null` until it has. */
+let shownAt: number | null = null;
 let ipcRegistered = false;
 const tryAgainWaiters = new Set<() => void>();
 
@@ -131,6 +151,9 @@ function createWindow(): BrowserWindow {
     event.preventDefault();
     app.quit();
   });
+  created.on('show', () => {
+    if (win === created) shownAt ??= Date.now();
+  });
   created.once('ready-to-show', () => created.show());
   void created.loadFile(join(__dirname, DATA_UPDATE_PAGE_FILE));
   return created;
@@ -149,6 +172,7 @@ export function showDataUpdate(view: DataUpdateView): boolean {
     open.webContents.send(DATA_UPDATE_VIEW_CHANNEL, view);
     return false;
   }
+  shownAt = null;
   win = createWindow();
   return true;
 }
@@ -202,8 +226,12 @@ export function holdDataUpdateWindow(): () => void {
 }
 
 /**
- * Close the window the moment the app's window appears, or fails to load, or
- * goes. Without an app window (none was made), it closes now.
+ * Give way to the app's window: once it appears, this window stays on top until
+ * it has been on screen {@link DATA_UPDATE_MIN_SHOW_MS}, then fades out over
+ * {@link DATA_UPDATE_FADE_MS} (at once with reduced motion). If the app's window
+ * fails to load or goes, this one closes now. Without an app window (none was
+ * made), or with this one never shown, it closes now. An open quit question
+ * holds every path ({@link holdDataUpdateWindow}).
  *
  * @param appWindow - The app's primary window.
  */
@@ -211,9 +239,17 @@ export function handOffDataUpdateWindow(appWindow: BrowserWindow | null | undefi
   const open = dataUpdateWindow();
   if (!open) return;
   let done = false;
+  let timer: NodeJS.Timeout | null = null;
+  const stopTimer = (): void => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+  };
   const close = (): void => {
     if (done) return;
+    stopTimer();
     if (holds > 0) {
+      // A fade cut short by the question: the sheet needs its window seen.
+      if (!open.isDestroyed()) open.setOpacity(1);
       closeOnRelease = close;
       return;
     }
@@ -222,10 +258,37 @@ export function handOffDataUpdateWindow(appWindow: BrowserWindow | null | undefi
     if (win === open) {
       win = null;
       current = null;
+      shownAt = null;
     }
   };
+  const fade = (step: number): void => {
+    if (step >= FADE_STEPS || open.isDestroyed()) return close();
+    open.setOpacity(1 - step / FADE_STEPS);
+    timer = setTimeout(() => fade(step + 1), DATA_UPDATE_FADE_MS / FADE_STEPS);
+  };
+  const giveWay = (): void => {
+    if (done || timer) return;
+    if (holds > 0) {
+      closeOnRelease = giveWay;
+      return;
+    }
+    const since = win === open ? shownAt : null;
+    if (since === null || open.isDestroyed() || !open.isVisible()) return close();
+    // Over the app's window, or neither the wait nor the fade would be seen.
+    open.moveTop();
+    const wait = since + DATA_UPDATE_MIN_SHOW_MS - Date.now();
+    if (wait > 0) {
+      timer = setTimeout(() => {
+        timer = null;
+        giveWay();
+      }, wait);
+      return;
+    }
+    if (systemPreferences.getAnimationSettings().prefersReducedMotion) return close();
+    fade(0);
+  };
   if (!appWindow || appWindow.isDestroyed()) return close();
-  appWindow.once('show', close);
+  appWindow.once('show', giveWay);
   appWindow.once('closed', close);
   // -3 (ERR_ABORTED) is a load replaced by another navigation, not a failure.
   appWindow.webContents.on('did-fail-load', (_event, code, _description, _url, isMainFrame) => {
