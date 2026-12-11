@@ -32,6 +32,14 @@ const pairs = [
     'apps/server/src/services/runtimes/claude-code/mcp-tools/indexx.ts',
   ],
   [
+    'apps/server/src/services/runtimes/claude-code/mcp-tools/session-turn-facts.ts',
+    'apps/server/src/services/runtimes/claude-code/mcp-tools/session-turn-factsx.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/claude-code/mcp-tools/tool-exposure.ts',
+    'apps/server/src/services/runtimes/claude-code/mcp-tools/tool-exposurex.ts',
+  ],
+  [
     'apps/server/src/services/runtimes/shared/permission-tool-filter.ts',
     'apps/server/src/services/runtimes/shared/permission-tool-filterx.ts',
   ],

@@ -21,5 +21,7 @@ identical) and `SECURITY_DEEP_PATH_PATTERN` name the moved file in place of
 `mcp-tools/tasks/`, and drop `mcp-tools/session-start-permission.ts` and
 `mcp-tools/session-tools.ts`, which C9b-9 and C11-1 removed. The main list also
 gains `mcp-tools/index.ts`, the factory that hands Claude Code its DorkOS tool
-server, as C10-5a added each loopback runtime's. Nothing is narrowed: every
+server, as C10-5a added each loopback runtime's, with `mcp-tools/session-turn-facts.ts`
+(it builds the per-call caller facts) and `mcp-tools/tool-exposure.ts` (it applies
+the already-listed exposure policy), at Security's ask. Nothing is narrowed: every
 covered file is still covered at its new path. Revert only with the move.
