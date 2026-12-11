@@ -653,7 +653,10 @@ paste the GO line itself when you ask: on a line of its own it counts); ask
 Security for a RELEASE-OK only when the gate says the range needs it. When the
 gate refuses, it names what is missing and the P it wanted. The daily cut picks
 P before QA can check it, so it cuts without the GO; the daily `tag` step and
-Release Publish's gate then wait for it.
+Release Publish's gate then wait for it. While the daily tag waits for the GO
+alone, the run opens (or finds) a `release-ok` issue titled
+`QA GO needed: vX.Y.Z at <P>` and links it from its summary: QA posts the GO
+there.
 
 **If main moved fast, P's full run may never have run.** The `browser-test` and
 `test` push runs on main share one concurrency group per workflow that does not
