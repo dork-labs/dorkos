@@ -39,6 +39,9 @@ import { sweepContextBody } from './turn-context-redaction.js';
 /** How long a body's full text is kept: 30 days (Security, Nov 8). */
 export const TURN_CONTEXT_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
+/** Bodies the age sweep deletes per transaction, between which the event loop runs. */
+const SWEEP_BATCH = 200;
+
 /** Where a turn happened. */
 export type TurnContextPlace = 'chat' | 'room' | 'dm' | 'task' | 'heartbeat';
 
@@ -366,18 +369,27 @@ export class TurnContextStore {
    * Delete the full text of every body that no record from the last 30 days
    * still names. Hashes, sizes and token estimates on the records stay.
    *
+   * Deletes {@link SWEEP_BATCH} bodies per transaction and hands the event
+   * loop back between them, so a big backlog never stops the server answering
+   * (DOR-5687). The candidates are found through the `created_at` index,
+   * without reading the text.
+   *
    * @returns How many bodies went.
    */
-  sweepExpired(): number {
-    const cutoff = this.cutoff();
+  async sweepExpired(): Promise<number> {
     const stale = this.db
       .select({ hash: turnContextBodies.hash })
       .from(turnContextBodies)
-      .where(lt(turnContextBodies.createdAt, cutoff))
+      .where(lt(turnContextBodies.createdAt, this.cutoff()))
       .all()
       .map((row) => row.hash);
-    if (stale.length === 0) return 0;
-    return this.db.transaction((tx) => this.deleteUnreferenced(tx, stale));
+    let removed = 0;
+    for (let at = 0; at < stale.length; at += SWEEP_BATCH) {
+      if (at > 0) await new Promise<void>((resolve) => setImmediate(resolve));
+      const batch = stale.slice(at, at + SWEEP_BATCH);
+      removed += this.db.transaction((tx) => this.deleteUnreferenced(tx, batch));
+    }
+    return removed;
   }
 
   /** The oldest creation time whose text is still kept. */

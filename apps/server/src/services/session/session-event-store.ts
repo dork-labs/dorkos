@@ -35,43 +35,20 @@
  *
  * @module services/session/session-event-store
  */
-import {
-  sessionEvents,
-  eq,
-  and,
-  lt,
-  desc,
-  max,
-  or,
-  sql,
-  type Db,
-  type SessionEventRow,
-} from '@dorkos/db';
+import { sessionEvents, eq, and, lt, desc, max, or, sql, type Db } from '@dorkos/db';
 import {
   SessionEventSchema,
-  isBlockingInteractionEvent,
-  type BlockingInteractionEventType,
   type InteractionResolvedEvent,
   type SessionEvent,
 } from '@dorkos/shared/session-stream';
-import type { PendingInteractionDTO } from '@dorkos/shared/types';
-import { logger } from '../../lib/logger.js';
 import { EVENT_LOG_MAX_EVENTS } from './replay/event-log.js';
+import { parsePayload } from './replay/session-event-row.js';
+import {
+  readUnresolvedInteractions,
+  type UnresolvedInteractionRow,
+} from './orphaned-asks/unresolved-interactions.js';
 
-/**
- * One ask that was raised and never resolved — what
- * {@link SessionEventStore.readUnresolvedInteractions} hands the boot sweep.
- */
-export interface UnresolvedInteractionRow {
-  /** The session the ask was raised in. */
-  sessionId: string;
-  /** The interaction id (the tool-use id, for a tool). */
-  id: string;
-  /** Which kind of prompt it was — a resolution cannot be read back without it. */
-  kind: PendingInteractionDTO['type'];
-  /** Server epoch ms the ask was raised at. */
-  startedAt: number;
-}
+export type { UnresolvedInteractionRow } from './orphaned-asks/unresolved-interactions.js';
 
 /**
  * One recorded tool denial, with the wall-clock the row was written at — what
@@ -160,41 +137,8 @@ export interface RecordedTurnCutoff {
   createdAt: string;
 }
 
-/** The prompt event types, mapped to the interaction kind each one raises. */
-const ASK_KIND_BY_EVENT_TYPE: Readonly<
-  Record<BlockingInteractionEventType, PendingInteractionDTO['type']>
-> = {
-  approval_required: 'approval',
-  question_prompt: 'question',
-  elicitation_prompt: 'elicitation',
-};
-
 /** The transaction handle Drizzle passes to a `db.transaction(cb)` callback. */
 type DbTx = Parameters<Parameters<Db['transaction']>[0]>[0];
-
-/** Narrow a stored row's parsed payload to a {@link SessionEvent}, or null. */
-function parsePayload(row: SessionEventRow): SessionEvent | null {
-  try {
-    const parsed = JSON.parse(row.payload) as unknown;
-    // Defensive shape check: we authored the JSON, but a poisoned row must
-    // degrade one session's tail, not throw the whole read.
-    if (
-      parsed !== null &&
-      typeof parsed === 'object' &&
-      typeof (parsed as { type?: unknown }).type === 'string' &&
-      typeof (parsed as { seq?: unknown }).seq === 'number'
-    ) {
-      return parsed as SessionEvent;
-    }
-  } catch {
-    // fall through to the warn below
-  }
-  logger.warn('[SessionEventStore] skipping unparseable session_events row', {
-    sessionId: row.sessionId,
-    seq: row.seq,
-  });
-  return null;
-}
 
 /**
  * Durable completed-turn event store for the log-backed runtimes. All methods
@@ -553,93 +497,12 @@ export class SessionEventStore {
   }
 
   /**
-   * Every ask whose TURN NEVER ENDED, across every session — the asks a process
-   * death left with nothing to answer them (DOR-1439).
-   *
-   * ## Why the bound is the turn, not the missing resolution
-   *
-   * "A prompt row with no resolution row" is the tempting definition and it is
-   * wrong on the upgrade path. `'history'` sessions (codex, opencode) have
-   * ALWAYS persisted their `approval_required` rows, because that mode flushes
-   * a whole turn — but a resolution arriving AFTER its own `turn_end` was
-   * never persisted at all, and a late resolution is a state the projector
-   * models on purpose (`event-log-history.ts`, `applyLateReceipts`). So on the
-   * first boot after this ships, every legacy ask a person answered late looks
-   * exactly like an ask nobody answered, and stamping it `expired` would
-   * rewrite a real decision — durably, silently, and idempotently enough never
-   * to be revisited.
-   *
-   * A turn that ended is a turn whose ask was settled, whether or not the
-   * settling was written down. A turn that never ended is the only thing a
-   * parked ask can leave behind. So a `turn_end` at a higher `seq` clears
-   * everything raised before it, and what survives the scan is an ask whose
-   * turn is genuinely gone. The same rule covers the rarer shape where the
-   * PROMPT persisted and the RESOLUTION's write failed — `flushTurn` warns and
-   * swallows — because that turn still reached its `turn_end`.
-   *
-   * ## Cost
-   *
-   * One scan at boot. Rows are bounded at {@link EVENT_LOG_MAX_EVENTS} PER
-   * SESSION, and nothing prunes sessions, so the table grows with the number of
-   * sessions this machine has ever run: measured at 80k rows / ~32MB the scan
-   * takes ~155ms and closing 500 orphans another ~225ms. Linear, and paid once.
-   *
-   * A prompt whose resolution was trimmed away cannot appear as an orphan: the
-   * trim keeps the NEWEST rows, and both the resolution and the `turn_end`
-   * outrank the prompt they belong to, so the prompt goes first.
+   * Every ask whose TURN NEVER ENDED, across every session: the asks a process
+   * death left with nothing to answer them (DOR-1439). The rule and its cost
+   * are in `orphaned-asks/unresolved-interactions.ts`.
    */
   readUnresolvedInteractions(): UnresolvedInteractionRow[] {
-    const rows = this.db
-      .select()
-      .from(sessionEvents)
-      .where(
-        or(
-          sql`${sessionEvents.payload} LIKE '%"type":"approval_required"%'`,
-          sql`${sessionEvents.payload} LIKE '%"type":"question_prompt"%'`,
-          sql`${sessionEvents.payload} LIKE '%"type":"elicitation_prompt"%'`,
-          sql`${sessionEvents.payload} LIKE '%"type":"interaction_resolved"%'`,
-          sql`${sessionEvents.payload} LIKE '%"type":"turn_end"%'`
-        )
-      )
-      .orderBy(sessionEvents.sessionId, sessionEvents.seq)
-      .all();
-    const orphans: UnresolvedInteractionRow[] = [];
-    // One session at a time — the rows arrive grouped by session id, so an ask
-    // is only ever compared against its OWN session's turns and answers. A
-    // single shared map would let one session's `turn_end` close another
-    // session's ask, since an interaction id is a tool-call id and unique
-    // nowhere but its own session.
-    let session: string | undefined;
-    let open = new Map<string, UnresolvedInteractionRow>();
-    const closeSession = (): void => {
-      orphans.push(...open.values());
-      open = new Map();
-    };
-    for (const row of rows) {
-      if (row.sessionId !== session) {
-        closeSession();
-        session = row.sessionId;
-      }
-      const event = parsePayload(row);
-      if (event === null) continue;
-      if (event.type === 'turn_end') {
-        open.clear();
-        continue;
-      }
-      if (event.type === 'interaction_resolved') {
-        open.delete(event.id);
-        continue;
-      }
-      if (!isBlockingInteractionEvent(event)) continue;
-      open.set(event.id, {
-        sessionId: row.sessionId,
-        id: event.id,
-        kind: ASK_KIND_BY_EVENT_TYPE[event.type],
-        startedAt: event.startedAt,
-      });
-    }
-    closeSession();
-    return orphans;
+    return readUnresolvedInteractions(this.db);
   }
 
   /**

@@ -61,10 +61,10 @@
  * says. The log line below is where the RESTART is named, for whoever is
  * debugging rather than reading their own transcript.
  *
- * @module services/session/expire-orphaned-asks
+ * @module services/session/orphaned-asks/expire-orphaned-asks
  */
-import { logger } from '../../lib/logger.js';
-import type { SessionEventStore } from './session-event-store.js';
+import { logger } from '../../../lib/logger.js';
+import type { SessionEventStore } from '../session-event-store.js';
 
 /**
  * Resolve every ask that outlived the process that raised it, as expired.
