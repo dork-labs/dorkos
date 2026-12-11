@@ -17,10 +17,13 @@ name: security-verdict
 #
 # ADVISORY. It is not a required check. For a comparison period the local
 # Security agent keeps reviewing, and the two verdicts are compared on the same
-# heads before this becomes required (org rule, DOR-5101). It holds no secret.
-# Its only write is the commit status. Findings are never posted in the clear:
-# this repository is public. A failing lens's details reach Security only as
-# age ciphertext (scripts/security-findings.sh), which this job never reads.
+# heads before this becomes required (org rule, DOR-5101). Its only write is
+# the commit status. Who posts it is pinned in main's ci/security/signoff.sh:
+# GitHub Actions, holding no secret, or the dedicated verdict App, whose key
+# lives only in the `security-verdict` environment (the `poster` job).
+# Findings are never posted in the clear: this repository is public. A failing
+# lens's details reach Security only as age ciphertext
+# (scripts/security-findings.sh), which this job never reads.
 
 on:
   workflow_run:
@@ -43,18 +46,67 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
 
 jobs:
-  security-verdict:
-    # A skipped or cancelled review (a no-op label, a superseded run) judged
-    # nothing, so it says nothing either way. Only same-repo PR runs carry the
-    # PR in the payload; a manual dispatch is read by hand.
+  # Who posts the verdict: main's SECURITY_VERDICT_BOT_USER_ID in
+  # ci/security/signoff.sh, the same line pr-gates and the release gate read,
+  # so the poster and the readers switch together. 0: GitHub Actions posts, as
+  # before. Any other id: the dedicated verdict App posts, from the
+  # `security-verdict` environment (main only). Reads one file; no secret.
+  poster:
     if: >-
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.conclusion != 'skipped' &&
       github.event.workflow_run.conclusion != 'cancelled'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      app: ${{ steps.pin.outputs.app }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: ci/security/signoff.sh
+          sparse-checkout-cone-mode: false
+      - name: Read the pinned poster
+        id: pin
+        run: |
+          id=$(sed -nE 's/^SECURITY_VERDICT_BOT_USER_ID=(0|[1-9][0-9]{0,14})$/\1/p' ci/security/signoff.sh)
+          if [ "$(wc -l <<<"$id")" -ne 1 ] || [ -z "$id" ]; then
+            echo "::error::ci/security/signoff.sh must pin SECURITY_VERDICT_BOT_USER_ID exactly once, as a whole number"
+            exit 1
+          fi
+          if [ "$id" = 0 ]; then app=false; else app=true; fi
+          echo "app=$app" >>"$GITHUB_OUTPUT"
+          echo "Poster: $([ "$app" = true ] && echo "the verdict App (bot user $id)" || echo 'GitHub Actions')"
+
+  security-verdict:
+    # A skipped or cancelled review (a no-op label, a superseded run) judged
+    # nothing, so it says nothing either way (the `poster` job's condition).
+    # Only same-repo PR runs carry the PR in the payload; a manual dispatch is
+    # read by hand.
+    needs: poster
+    runs-on: ubuntu-latest
+    # The verdict App's key lives only in `security-verdict`, which deploys
+    # main only. A workflow_run run is main's copy on main, so it enters. With
+    # GitHub Actions as the poster, no environment (an empty name means none;
+    # desktop-release.yml's unsigned runs rely on the same).
+    environment: ${{ needs.poster.outputs.app == 'true' && 'security-verdict' || '' }}
+    timeout-minutes: 5
+    steps:
+      - name: Mint the verdict App token
+        id: app-token
+        if: needs.poster.outputs.app == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.SECURITY_VERDICT_APP_CLIENT_ID }}
+          private-key: ${{ secrets.SECURITY_VERDICT_APP_PRIVATE_KEY }}
+          # Only what posting needs: this repository's commit statuses.
+          repositories: ${{ github.event.repository.name }}
+          permission-statuses: write
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
@@ -67,6 +119,9 @@ jobs:
         id: post
         env:
           GH_TOKEN: ${{ github.token }}
+          # Empty unless the verdict App posts (the `poster` job).
+          POSTER_TOKEN: ${{ steps.app-token.outputs.token }}
+          POSTER_APP: ${{ needs.poster.outputs.app }}
           REPO: ${{ github.repository }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           PRS: ${{ toJSON(github.event.workflow_run.pull_requests) }}
@@ -79,7 +134,9 @@ jobs:
             exit 0
           fi
           rc=0
-          out=$(bash scripts/security-verdict-check.sh "$pr" "$HEAD_SHA" 2>&1) || rc=$?
+          # Reads with the workflow token; only the status write below uses
+          # the poster's.
+          out=$(env -u POSTER_TOKEN bash scripts/security-verdict-check.sh "$pr" "$HEAD_SHA" 2>&1) || rc=$?
           echo "$out"
           case "$rc" in
             0) state=success ;;
@@ -88,7 +145,11 @@ jobs:
           esac
           # A status description is at most 140 characters.
           desc=$(head -n 1 <<<"$out" | cut -c1-140)
-          gh api --method POST "repos/$REPO/statuses/$HEAD_SHA" \
+          if [ "$POSTER_APP" = true ] && [ -z "$POSTER_TOKEN" ]; then
+            echo "::error::the verdict App is pinned but no App token was minted; nothing was posted"
+            exit 1
+          fi
+          GH_TOKEN=${POSTER_TOKEN:-$GH_TOKEN} gh api --method POST "repos/$REPO/statuses/$HEAD_SHA" \
             -f state="$state" -f context=security-verdict \
             -f description="$desc" -f target_url="$RUN_URL" >/dev/null
           echo "Posted security-verdict: $state on #$pr at ${HEAD_SHA:0:7}"
