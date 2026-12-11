@@ -13,10 +13,11 @@
  * **Person-only, every door** (`audience: 'person'`, the person bar), with no
  * MCP surface and no permission area: no agent reads or changes where usage
  * data goes, and no answer enters an agent's context. A program holding a key
- * is refused too. Every change and every test also takes the front-door bar
- * (the owner, at this computer or over their own encrypted connection), read
- * from `context.request`, because a destination decides which credentials
- * DorkOS holds and where consented data leaves the machine.
+ * is refused too. Every door, the list included, also takes the front-door
+ * bar (the owner, at this computer or over their own encrypted connection),
+ * read from `context.request`, because a destination decides which credentials
+ * DorkOS holds and where consented data leaves the machine, and a listed
+ * address can carry a path only the owner should see.
  *
  * **What waits for "Confirm it's you"** (the front-door confirm-first hold,
  * when an owner exists): adding a destination, a change that sends more or
@@ -139,7 +140,7 @@ function requirePerson(context: CapabilityHandlerContext): void {
   }
 }
 
-/** The owner, at this computer: every change and every test. */
+/** The owner, at this computer: every door, the list included. */
 function requireFrontDoor(context: CapabilityHandlerContext): void {
   requirePerson(context);
   if (context.request?.frontDoorOwner) return;
@@ -192,7 +193,7 @@ export const listDestinationsCapability = defineCapability({
   description:
     'Where consented usage data goes on this server: the built-in destination and what sets it, ' +
     'the kill switch, the default override and the owner’s own destinations. Never a key or a ' +
-    'header value. Only a person.',
+    'header value. Only the owner, at this computer.',
   tier: 'observe',
   area: null,
   areaNote: PERSON_ONLY_NOTE,
@@ -200,7 +201,7 @@ export const listDestinationsCapability = defineCapability({
   output: TelemetrySinkViewSchema,
   surfaces: { http: door('get', '/api/telemetry-destinations') },
   invoke: async (deps, _input, context) => {
-    requirePerson(context);
+    requireFrontDoor(context);
     const { store, readEnv, defaultOverride } = depsOf(deps);
     return telemetrySinkView(readEnv(), store, defaultOverride());
   },

@@ -96727,7 +96727,7 @@
           "Telemetry"
         ],
         "summary": "See where usage data goes",
-        "description": "**Preview.** This operation may change in any release.\n\nWhere consented usage data goes on this server: the built-in destination and what sets it, the kill switch, the default override and the owner’s own destinations. Never a key or a header value. Only a person.",
+        "description": "**Preview.** This operation may change in any release.\n\nWhere consented usage data goes on this server: the built-in destination and what sets it, the kill switch, the default override and the owner’s own destinations. Never a key or a header value. Only the owner, at this computer.",
         "responses": {
           "200": {
             "description": "See where usage data goes result",
