@@ -21,9 +21,9 @@ export interface DataUpdatePage {
   elapsed: string;
   /** One segment per step; empty while the step is unknown. */
   segments: StepSegment[];
-  /** The failed screen's notice line. */
+  /** The failed screen's notice line, by cause. */
   notice: string;
-  /** The failed screen's raw error. */
+  /** The raw error's first line (Copy details carries the rest). */
   detail: string;
 }
 
@@ -45,6 +45,26 @@ export function formatElapsed(ms: number): string {
 }
 
 /**
+ * The failed screen's notice: what happened, naming the step when it is known.
+ *
+ * @param cause - Why the update stopped.
+ * @param step - "Step 3 of 5", or `null`.
+ */
+export function failedNotice(
+  cause: 'error' | 'stalled' | 'too-long',
+  step: string | null
+): string {
+  if (cause === 'stalled') return `${step ?? 'The update'} stopped responding.`;
+  if (cause === 'too-long') return `${step ?? 'The update'} took too long, so it was stopped.`;
+  return `${step ?? 'The update'} stopped with an error.`;
+}
+
+/** The first non-empty line of an error: the message, without a stack under it. */
+function firstLine(error: string): string {
+  return error.split(/\r?\n/).find((line) => line.trim() !== '') ?? '';
+}
+
+/**
  * Work out what the page shows.
  *
  * @param view - What the shell sent.
@@ -62,8 +82,8 @@ export function describeDataUpdateView(view: DataUpdateView, now: number): DataU
     segments: Array.from({ length: total }, (_, i) =>
       i + 1 < step ? 'done' : i + 1 === step ? 'now' : 'todo'
     ),
-    notice: stepText ? `${stepText} stopped with an error.` : 'The update stopped with an error.',
-    detail: view.state === 'failed' ? view.error : '',
+    notice: view.state === 'failed' ? failedNotice(view.cause, stepText) : '',
+    detail: view.state === 'failed' ? firstLine(view.error) : '',
   };
 }
 

@@ -60,7 +60,7 @@ describe('runDataUpdate', () => {
       '3/3 0002_people_note done',
     ]);
     expect(result).toMatchObject({ total: 3, reused: false });
-    expect(preMigrationCopies(backupsDir)).toEqual([path.basename(result.snapshot)]);
+    expect(preMigrationCopies(backupsDir)).toEqual([path.basename(result.snapshot!)]);
     expect(main.$client.prepare('SELECT id, name, note FROM people ORDER BY id').all()).toEqual(
       PEOPLE.map((person) => ({ ...person, note: null }))
     );

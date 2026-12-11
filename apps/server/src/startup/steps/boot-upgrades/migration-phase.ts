@@ -12,8 +12,10 @@
  * rather than an import because both bundle the server separately. With no
  * hook (the dev server) the log lines are all there is.
  *
- * A first start (an empty database) migrates on this thread with nothing shown:
- * nothing to back up, nothing to wait for.
+ * A first start (an empty database) has nothing to back up and nothing worth
+ * watching. With a hook it still runs in the worker and reports, marked
+ * `firstBoot`, so the desktop's packaged smoke proves the worker and the hook on
+ * a fresh home; the watchers stay quiet. With no hook it migrates on this thread.
  *
  * @module startup/steps/boot-upgrades/migration-phase
  */
@@ -36,8 +38,12 @@ export const DESKTOP_MIGRATION_PHASE = Symbol.for('dorkos.desktop.migrationPhase
 
 /** What the hook is told, in order: `start`, then steps and heartbeats, then `end` or `failed`. */
 export type MigrationPhaseEvent =
-  /** Before any step. `total` counts the backup step. */
-  | { phase: 'start'; pending: number; total: number }
+  /**
+   * Before any step. `total` counts the backup step when one is taken.
+   * `firstBoot`: the database held nothing yet, so there is no backup step and
+   * nobody needs to watch (the CLI prints nothing, the desktop shows no window).
+   */
+  | { phase: 'start'; pending: number; total: number; firstBoot: boolean }
   /** As each step starts, 1-based. `name` is `backup` or the migration tag. */
   | { phase: 'step'; step: number; total: number; name: string }
   /** Every 5 s while the update runs, from this thread. */
@@ -130,10 +136,15 @@ function quitAtOnceOnSignal(): () => void {
   };
 }
 
-/** Log one step's start or end in QA's stable format. */
-function logStep(event: DataUpdateEvent): void {
+/**
+ * Log one step's start or end in QA's stable format. A first start's steps go
+ * to debug: it runs every migration there is, and none of it is news.
+ */
+function logStep(event: DataUpdateEvent, firstBoot: boolean): void {
   if (event.type === 'log') {
     logger[event.level](event.message);
+  } else if (firstBoot) {
+    logger.debug(`[DB] migration ${event.step}/${event.total} ${event.name} ${event.type}`);
   } else if (event.name === BACKUP_STEP) {
     if (event.type === 'step-start') logger.info('[DB] backup started');
     else if (event.reused) logger.info(`[DB] backup reused ${event.file}`);
@@ -150,9 +161,11 @@ function logStep(event: DataUpdateEvent): void {
 /**
  * Bring the database up to date before anything else uses it.
  *
- * Nothing pending: prune the backup folder and return. An empty database:
- * migrate here, quietly. Otherwise: tell the hook, back up and migrate in a
- * worker, heartbeat meanwhile, and tell the hook how it ended.
+ * Nothing pending: prune the backup folder and return. An empty database with
+ * no hook (the dev server): migrate here, quietly. Otherwise: tell the hook,
+ * back up (unless the database is empty) and migrate in a worker, heartbeat
+ * meanwhile, and tell the hook how it ended. The desktop app's packaged smoke
+ * boots a fresh home and relies on that first start reaching its hook.
  *
  * @param input - The database, its backup folder, and the hook's scope
  * @throws {DataUpdateFailedError} When a step fails; nothing is left changed,
@@ -161,6 +174,7 @@ function logStep(event: DataUpdateEvent): void {
 export async function updateDataOnBoot(input: UpdateDataInput): Promise<void> {
   const folder = input.migrationsFolder ?? shippedMigrationsFolder();
   const { pending, fresh } = readMigrationState(input.db, folder);
+  const hook = (input.scope ?? (globalThis as Record<symbol, unknown>))[DESKTOP_MIGRATION_PHASE];
   if (fresh || pending.length === 0) {
     // Also where every boot clears a half-written copy and applies retention.
     snapshotBeforeMigrations(input.db, {
@@ -168,20 +182,21 @@ export async function updateDataOnBoot(input: UpdateDataInput): Promise<void> {
       log: logger,
       migrationsFolder: folder,
     });
-    if (pending.length > 0) {
+    if (pending.length === 0) return;
+    if (typeof hook !== 'function') {
       runMigrations(input.db, folder);
       logger.info(`[DB] new database set up (${pending.length} migrations)`);
+      return;
     }
-    return;
   }
 
-  const hook = (input.scope ?? (globalThis as Record<symbol, unknown>))[DESKTOP_MIGRATION_PHASE];
-  const total = pending.length + 1;
+  const firstBoot = fresh;
+  const total = pending.length + (firstBoot ? 0 : 1);
   const startedAt = Date.now();
   let step = 0;
   // Before `start`, so a listener the hook adds then (the CLI's line) runs first.
   const restoreSignals = quitAtOnceOnSignal();
-  tell(hook, { phase: 'start', pending: pending.length, total });
+  tell(hook, { phase: 'start', pending: pending.length, total, firstBoot });
   const heartbeat = setInterval(
     () => tell(hook, { phase: 'heartbeat', elapsedMs: Date.now() - startedAt }),
     HEARTBEAT_MS
@@ -192,17 +207,20 @@ export async function updateDataOnBoot(input: UpdateDataInput): Promise<void> {
         dbPath: input.dbPath,
         backupsDir: input.backupsDir,
         migrationsFolder: folder,
+        backup: !firstBoot,
         stopAfterStep: testStopAfterStep(),
       },
       (event) => {
-        logStep(event);
+        logStep(event, firstBoot);
         if (event.type !== 'step-start') return;
         step = event.step;
         tell(hook, { phase: 'step', step, total, name: event.name });
       },
       { warn: (message) => logger.warn(message) }
     );
-    logger.info(`[DB] data update done (${logDuration(Date.now() - startedAt)})`);
+    const took = logDuration(Date.now() - startedAt);
+    if (firstBoot) logger.info(`[DB] new database set up (${pending.length} migrations, ${took})`);
+    else logger.info(`[DB] data update done (${took})`);
     tell(hook, { phase: 'end' });
   } catch (error) {
     const failure = DataUpdateFailedError.from(step || 1, total, error);

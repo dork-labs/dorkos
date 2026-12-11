@@ -78,7 +78,7 @@ describe('when the window appears', () => {
     const onWindowOpened = vi.fn();
     const booting = m.startServerShowingUpdate({ startServer, onWindowOpened });
 
-    m.reportDataUpdate({ kind: 'started', total: 5 });
+    m.reportDataUpdate({ kind: 'started', total: 5, firstBoot: false });
     m.reportDataUpdate({ kind: 'step', step: 2, total: 5 });
     await vi.advanceTimersByTimeAsync(799);
     expect(e.BrowserWindow.instances).toHaveLength(0);
@@ -99,11 +99,25 @@ describe('when the window appears', () => {
     await expect(booting).resolves.toBe(true);
   });
 
+  it("never opens for a new install's first start, however long it runs", async () => {
+    const { startServer, calls } = controlledStart();
+    const booting = m.startServerShowingUpdate({ startServer });
+
+    m.reportDataUpdate({ kind: 'started', total: 244, firstBoot: true });
+    m.reportDataUpdate({ kind: 'step', step: 2, total: 244 });
+    await vi.advanceTimersByTimeAsync(60_000);
+    m.reportDataUpdate({ kind: 'finished' });
+    calls[0]!.resolve();
+
+    await expect(booting).resolves.toBe(true);
+    expect(e.BrowserWindow.instances).toHaveLength(0);
+  });
+
   it('shows nothing for an update that finishes sooner', async () => {
     const { startServer, calls } = controlledStart();
     const booting = m.startServerShowingUpdate({ startServer });
 
-    m.reportDataUpdate({ kind: 'started', total: 2 });
+    m.reportDataUpdate({ kind: 'started', total: 2, firstBoot: false });
     await vi.advanceTimersByTimeAsync(500);
     m.reportDataUpdate({ kind: 'finished' });
     await vi.advanceTimersByTimeAsync(5_000);
@@ -118,7 +132,7 @@ describe('when the server is ready', () => {
   it("goes the moment the app's window appears, without asking", async () => {
     const { startServer, calls } = controlledStart();
     const booting = m.startServerShowingUpdate({ startServer });
-    m.reportDataUpdate({ kind: 'started', total: 5 });
+    m.reportDataUpdate({ kind: 'started', total: 5, firstBoot: false });
     await vi.advanceTimersByTimeAsync(800);
     m.reportDataUpdate({ kind: 'finished' });
     calls[0]!.resolve();
@@ -137,13 +151,18 @@ describe('when the server is ready', () => {
 });
 
 describe('a failed update', () => {
-  const failure = { step: 3, total: 5, error: 'SQLITE_FULL: database or disk is full' };
+  const failure = {
+    cause: 'error' as const,
+    step: 3,
+    total: 5,
+    error: 'SQLITE_FULL: database or disk is full',
+  };
 
   it('ends on the failed screen, not the error box, and Try again starts over there', async () => {
     const { startServer, calls } = controlledStart();
     const booting = m.startServerShowingUpdate({ startServer });
 
-    m.reportDataUpdate({ kind: 'started', total: 5 });
+    m.reportDataUpdate({ kind: 'started', total: 5, firstBoot: false });
     m.reportDataUpdate({ kind: 'failed', failure });
     calls[0]!.reject(new m.DataUpdateFailedError(failure));
     await vi.advanceTimersByTimeAsync(0);
@@ -159,6 +178,22 @@ describe('a failed update', () => {
     calls[1]!.resolve();
     await expect(booting).resolves.toBe(true);
     expect(e.BrowserWindow.instances).toHaveLength(1);
+  });
+
+  it('shows the first line of a long error, and copies all of it', async () => {
+    const { startServer, calls } = controlledStart();
+    void m.startServerShowingUpdate({ startServer });
+    const error =
+      'SqliteError: no such column: agent_id\n    at Database.prepare (made-up.js:1:1)\n    at run (made-up.js:2:2)';
+    calls[0]!.reject(new m.DataUpdateFailedError({ ...failure, error }));
+    await vi.advanceTimersByTimeAsync(0);
+
+    // The window is handed the whole error; the page shows its first line.
+    expect(await viewShown()).toMatchObject({ state: 'failed', error });
+    await invokeAsPage(DATA_UPDATE_COPY_DETAILS_CHANNEL);
+    expect(vi.mocked(e.clipboard.writeText).mock.calls[0]![0]).toContain(
+      'at run (made-up.js:2:2)'
+    );
   });
 
   it('copies the error, the step and the app version', async () => {
@@ -190,7 +225,7 @@ describe('quitting while the update runs', () => {
       confirmStoppingDataUpdate: m.confirmStoppingDataUpdate,
     });
     void m.startServerShowingUpdate({ startServer: controlledStart().startServer });
-    m.reportDataUpdate({ kind: 'started', total: 5 });
+    m.reportDataUpdate({ kind: 'started', total: 5, firstBoot: false });
     await vi.advanceTimersByTimeAsync(800);
     return { shutdown, win: m.dataUpdateWindow() as unknown as MockBrowserWindow };
   }

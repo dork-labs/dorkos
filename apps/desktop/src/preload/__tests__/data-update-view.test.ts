@@ -8,7 +8,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import type { DataUpdateView } from '../../shared/data-update-page';
-import { describeDataUpdateView, formatElapsed } from '../data-update-view';
+import { describeDataUpdateView, failedNotice, formatElapsed } from '../data-update-view';
 
 const OPENED = 1_000_000;
 const running = (step: number | null, total: number | null): DataUpdateView => ({
@@ -51,7 +51,7 @@ describe('describeDataUpdateView', () => {
   it('names the step that stopped, and carries the raw error as it is', () => {
     const error = 'SQLITE_FULL: database or disk is full';
     const page = describeDataUpdateView(
-      { state: 'failed', openedAt: OPENED, step: 3, total: 5, error },
+      { state: 'failed', cause: 'error', openedAt: OPENED, step: 3, total: 5, error },
       OPENED
     );
     expect(page).toMatchObject({
@@ -59,6 +59,38 @@ describe('describeDataUpdateView', () => {
       notice: 'Step 3 of 5 stopped with an error.',
       detail: error,
     });
+  });
+});
+
+describe('the failed screen', () => {
+  it('shows only the first line of the error, never the stack under it', () => {
+    const error =
+      'SqliteError: no such column: agent_id\n    at Database.prepare (made-up.js:1:1)\n';
+    const page = describeDataUpdateView(
+      { state: 'failed', cause: 'error', openedAt: OPENED, step: 3, total: 5, error },
+      OPENED
+    );
+    expect(page.detail).toBe('SqliteError: no such column: agent_id');
+  });
+
+  it('says why it stopped, naming the step when it is known', () => {
+    expect(failedNotice('stalled', 'Step 3 of 5')).toBe('Step 3 of 5 stopped responding.');
+    expect(failedNotice('stalled', null)).toBe('The update stopped responding.');
+    expect(failedNotice('too-long', 'Step 3 of 5')).toBe(
+      'Step 3 of 5 took too long, so it was stopped.'
+    );
+    expect(failedNotice('too-long', null)).toBe('The update took too long, so it was stopped.');
+    expect(failedNotice('error', 'Step 3 of 5')).toBe('Step 3 of 5 stopped with an error.');
+    expect(failedNotice('error', null)).toBe('The update stopped with an error.');
+  });
+
+  it('clamps the error to three lines and keeps the buttons in view', () => {
+    const html = readFileSync(
+      path.resolve(__dirname, '../../main/data-update/data-update.html'),
+      'utf8'
+    );
+    expect(html).toMatch(/\.mp-detail \{[^}]*-webkit-line-clamp: 3/);
+    expect(html).toMatch(/\.mp-actions \{[^}]*flex-shrink: 0/);
   });
 });
 

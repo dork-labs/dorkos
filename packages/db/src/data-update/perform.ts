@@ -13,7 +13,7 @@
  * @module data-update/perform
  */
 import type BetterSqlite3 from 'better-sqlite3';
-import { createDb } from '../index.js';
+import { createDb, type Db } from '../index.js';
 import {
   SnapshotFailedError,
   pruneDatabaseSnapshots,
@@ -57,6 +57,11 @@ export interface DataUpdateRequest {
   /** The folder holding the migrations. */
   migrationsFolder: string;
   /**
+   * Take the backup step first. False for a database that holds nothing yet
+   * (a first start): there is nothing to protect, and no step for it. True by default.
+   */
+  backup?: boolean;
+  /**
    * Test only: stop the whole process with SIGKILL just after this step starts
    * its work, with no rollback. The caller decides whether it is honoured.
    */
@@ -65,10 +70,10 @@ export interface DataUpdateRequest {
 
 /** How a finished update went. */
 export interface DataUpdateResult {
-  /** Steps run, the backup included. */
+  /** Steps run, the backup included when one was taken. */
   total: number;
-  /** The backup copy, written or reused. */
-  snapshot: string;
+  /** The backup copy, written or reused, or null when no backup was asked for. */
+  snapshot: string | null;
   /** True when an existing copy was reused. */
   reused: boolean;
 }
@@ -129,6 +134,48 @@ function stopNow(): never {
 }
 
 /**
+ * The backup step: reuse the newest copy when it holds this exact state, check
+ * the disk has room, and otherwise take a new copy with its source record.
+ *
+ * @param db - The update's own connection
+ * @param request - The database, backup folder and migrations
+ * @param emit - Where pruning and the like are logged
+ * @param readFreeSpace - A free-space reader, for tests
+ * @param working - Called once the step has started its work (the test stop hook)
+ * @returns The copy, and whether it was reused
+ */
+function backupStep(
+  db: Db,
+  request: DataUpdateRequest,
+  emit: (event: DataUpdateEvent) => void,
+  readFreeSpace: ReadFreeSpace | undefined,
+  working: (step: number) => void
+): { snapshot: string; reused: boolean } {
+  const log = {
+    info: (message: string) => emit({ type: 'log', level: 'info', message }),
+    warn: (message: string) => emit({ type: 'log', level: 'warn', message }),
+  };
+  const options = { dir: request.backupsDir, log, migrationsFolder: request.migrationsFolder };
+  removeStalePartials(request.backupsDir);
+  const source = fingerprintDatabase(db.$client, request.dbPath);
+  const reused = source ? findReusableSnapshot(request.backupsDir, source) : null;
+  assertRoomForUpdate(request.dbPath, { backup: !reused, readFreeSpace });
+  working(1);
+  let snapshot: string;
+  if (reused) {
+    pruneDatabaseSnapshots(options, reused);
+    snapshot = reused;
+  } else {
+    const written = snapshotBeforeMigrations(db, options);
+    if (!written) throw new Error('No backup copy was needed, so there is nothing to update.');
+    if (source) writeSourceRecord(written, source);
+    snapshot = written;
+  }
+  removeOrphanSourceRecords(request.backupsDir);
+  return { snapshot, reused: reused !== null };
+}
+
+/**
  * Run one data update.
  *
  * @param request - The database, backup folder and migrations
@@ -158,51 +205,37 @@ export function performDataUpdate(
     const db = createDb(request.dbPath);
     sqlite = db.$client;
     const pending = selectPending(sqlite, readMigrations(request.migrationsFolder));
-    total = pending.length + 1;
-    startStep(1, BACKUP_STEP);
-    const log = {
-      info: (message: string) => emit({ type: 'log', level: 'info', message }),
-      warn: (message: string) => emit({ type: 'log', level: 'warn', message }),
-    };
-    const snapshotOptions = {
-      dir: request.backupsDir,
-      log,
-      migrationsFolder: request.migrationsFolder,
-    };
-    removeStalePartials(request.backupsDir);
-    const source = fingerprintDatabase(sqlite, request.dbPath);
-    const reused = source ? findReusableSnapshot(request.backupsDir, source) : null;
-    assertRoomForUpdate(request.dbPath, { backup: !reused, readFreeSpace: options.readFreeSpace });
-    working(1);
-    let snapshot: string;
-    if (reused) {
-      pruneDatabaseSnapshots(snapshotOptions, reused);
-      snapshot = reused;
-    } else {
-      const written = snapshotBeforeMigrations(db, snapshotOptions);
-      if (!written) throw new Error('No backup copy was needed, so there is nothing to update.');
-      if (source) writeSourceRecord(written, source);
-      snapshot = written;
+    // The backup, when taken, is step 1 and the migrations follow it.
+    const withBackup = request.backup !== false;
+    const offset = withBackup ? 1 : 0;
+    total = pending.length + offset;
+    let backup: { snapshot: string; reused: boolean } = { snapshot: '', reused: false };
+    if (withBackup) {
+      startStep(1, BACKUP_STEP);
+      backup = backupStep(db, request, emit, options.readFreeSpace, working);
+      emit({
+        type: 'step-done',
+        step: 1,
+        total,
+        name: BACKUP_STEP,
+        ms: Date.now() - started,
+        file: backup.snapshot,
+        reused: backup.reused,
+      });
     }
-    removeOrphanSourceRecords(request.backupsDir);
-    emit({
-      type: 'step-done',
-      step: 1,
-      total,
-      name: BACKUP_STEP,
-      ms: Date.now() - started,
-      file: snapshot,
-      reused: reused !== null,
-    });
 
     applyPendingMigrations(sqlite, {
       migrationsFolder: request.migrationsFolder,
-      onStep: (at, _count, tag) => startStep(at + 1, tag),
-      onStepWorking: (at) => working(at + 1),
+      onStep: (at, _count, tag) => startStep(at + offset, tag),
+      onStepWorking: (at) => working(at + offset),
       onStepDone: (at, _count, tag) =>
-        emit({ type: 'step-done', step: at + 1, total, name: tag, ms: Date.now() - started }),
+        emit({ type: 'step-done', step: at + offset, total, name: tag, ms: Date.now() - started }),
     });
-    return { total, snapshot, reused: reused !== null };
+    return {
+      total,
+      snapshot: withBackup ? backup.snapshot : null,
+      reused: backup.reused,
+    };
   } catch (error) {
     throw DataUpdateFailedError.from(step, total, error);
   } finally {

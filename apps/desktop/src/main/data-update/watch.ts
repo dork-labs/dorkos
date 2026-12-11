@@ -14,7 +14,7 @@
  */
 import log from 'electron-log';
 import { MIGRATION_LIVENESS_MS, MIGRATION_TIMEOUT_MS } from '../../shared/boot-timeouts';
-import { DataUpdateFailedError, reportDataUpdate } from './progress';
+import { DataUpdateFailedError, reportDataUpdate, type DataUpdateCause } from './progress';
 
 /** Why a quiet update was stopped. */
 export const UPDATE_WENT_QUIET =
@@ -93,13 +93,13 @@ export function watchDataUpdate(deps: DataUpdateWatchDeps): DataUpdateWatch {
     if (cap) clearTimeout(cap);
     liveness = cap = null;
   };
-  const failWith = (error: string): void => {
+  const failWith = (error: string, cause: DataUpdateCause): void => {
     stop();
-    deps.fail(new DataUpdateFailedError({ step, total, error }));
+    deps.fail(new DataUpdateFailedError({ cause, step, total, error }));
   };
   const stillAlive = (): void => {
     if (liveness) clearTimeout(liveness);
-    liveness = setTimeout(() => failWith(UPDATE_WENT_QUIET), MIGRATION_LIVENESS_MS);
+    liveness = setTimeout(() => failWith(UPDATE_WENT_QUIET, 'stalled'), MIGRATION_LIVENESS_MS);
   };
 
   const handle = (msg: unknown): boolean => {
@@ -114,9 +114,10 @@ export function watchDataUpdate(deps: DataUpdateWatchDeps): DataUpdateWatch {
       deps.pauseBootWindow();
       // CI's packaged smoke looks for this line and the "finished" one (`smoke-boot-log.ts`).
       log.info(`[server] Data update started (${total ?? '?'} steps).`);
-      cap = setTimeout(() => failWith(UPDATE_TOO_LONG), MIGRATION_TIMEOUT_MS);
+      cap = setTimeout(() => failWith(UPDATE_TOO_LONG, 'too-long'), MIGRATION_TIMEOUT_MS);
       stillAlive();
-      reportDataUpdate({ kind: 'started', total });
+      const firstBoot = (msg as { firstBoot?: unknown }).firstBoot === true;
+      reportDataUpdate({ kind: 'started', total, firstBoot });
     } else if (!running) {
       return true;
     } else if (type === 'migration-step') {
@@ -136,7 +137,7 @@ export function watchDataUpdate(deps: DataUpdateWatchDeps): DataUpdateWatch {
       step = numberField(msg, 'step') ?? step;
       total = numberField(msg, 'total') ?? total;
       const error = (msg as { error?: unknown }).error;
-      failWith(typeof error === 'string' && error ? error : 'The data update failed.');
+      failWith(typeof error === 'string' && error ? error : 'The data update failed.', 'error');
     }
     return true;
   };
@@ -150,6 +151,7 @@ export function watchDataUpdate(deps: DataUpdateWatchDeps): DataUpdateWatch {
       err instanceof DataUpdateFailedError
         ? err
         : new DataUpdateFailedError({
+            cause: 'error',
             step,
             total,
             error: err instanceof Error ? err.message : String(err),

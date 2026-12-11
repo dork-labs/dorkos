@@ -6,7 +6,8 @@
  * on a process global (`startup/steps/boot-upgrades/migration-phase.ts`); the
  * CLI leaves one there before it imports the server, and prints one line per
  * step, a reminder every 30 seconds, and how it ended. A start with nothing to
- * update calls the hook never, so it prints nothing.
+ * update calls the hook never, and a new install's first start (`firstBoot`)
+ * is not an update, so both print nothing.
  *
  * @module lib/data-update-progress
  */
@@ -20,7 +21,7 @@ const STILL_UPDATING_MS = 30_000;
 
 /** What the server tells the hook. Mirrors `MigrationPhaseEvent` in the server. */
 type MigrationPhaseEvent =
-  | { phase: 'start'; pending: number; total: number }
+  | { phase: 'start'; pending: number; total: number; firstBoot: boolean }
   | { phase: 'step'; step: number; total: number; name: string }
   | { phase: 'heartbeat'; elapsedMs: number }
   | { phase: 'end' }
@@ -61,11 +62,14 @@ export function installDataUpdateProgress(
   if (scope[MIGRATION_PHASE]) return;
   let startedAt = 0;
   let reminders = 0;
+  let quiet = false;
   const onCtrlC = () => {
     proc.write('Stopped. Nothing is lost, but the update starts over next time.');
     proc.exit(130);
   };
   scope[MIGRATION_PHASE] = (event: MigrationPhaseEvent) => {
+    if (event.phase === 'start') quiet = event.firstBoot === true;
+    if (quiet) return;
     switch (event.phase) {
       case 'start':
         startedAt = proc.now();

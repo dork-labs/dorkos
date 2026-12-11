@@ -4,7 +4,8 @@
  * chooses.
  *
  * The window appears only once an update has run for
- * {@link DATA_UPDATE_WINDOW_DELAY_MS}, so a quick one shows nothing. A failed
+ * {@link DATA_UPDATE_WINDOW_DELAY_MS}, so a quick one shows nothing, and never
+ * for a new install's first start (`firstBoot`), which is not an update. A failed
  * update ends on the window's failed screen, never in the generic
  * "DorkOS couldn't start" box; "Try again" starts the server again in the same
  * window, and its elapsed time keeps counting.
@@ -14,7 +15,12 @@
 import log from 'electron-log';
 
 import { isQuitting } from '../quit-guard';
-import { DataUpdateFailedError, isDataUpdateRunning, onDataUpdate } from './progress';
+import {
+  DataUpdateFailedError,
+  isDataUpdateRunning,
+  onDataUpdate,
+  type DataUpdateCause,
+} from './progress';
 import { hideDataUpdateWindow, nextTryAgain, showDataUpdate } from './window';
 
 /** How long an update runs before its window appears. */
@@ -42,7 +48,9 @@ export async function startServerShowingUpdate(deps: DataUpdateBootDeps): Promis
   let total: number | null = null;
   let delay: NodeJS.Timeout | null = null;
 
-  const show = (view: { state: 'running' } | { state: 'failed'; error: string }): void => {
+  const show = (
+    view: { state: 'running' } | { state: 'failed'; cause: DataUpdateCause; error: string }
+  ): void => {
     openedAt ??= Date.now();
     if (showDataUpdate({ ...view, openedAt, step, total })) deps.onWindowOpened?.();
   };
@@ -50,6 +58,7 @@ export async function startServerShowingUpdate(deps: DataUpdateBootDeps): Promis
     if (event.kind === 'started') {
       step = null;
       total = event.total;
+      if (event.firstBoot) return;
       if (openedAt !== null) show({ state: 'running' });
       else if (!delay) {
         delay = setTimeout(() => {
@@ -78,7 +87,7 @@ export async function startServerShowingUpdate(deps: DataUpdateBootDeps): Promis
         }
         log.info('[data-update] Showing the failed update; waiting for the person.');
         ({ step, total } = err.failure);
-        show({ state: 'failed', error: err.failure.error });
+        show({ state: 'failed', cause: err.failure.cause, error: err.failure.error });
         // "Quit" quits from the window; this waits only for "Try again".
         await nextTryAgain();
         step = total = null;
