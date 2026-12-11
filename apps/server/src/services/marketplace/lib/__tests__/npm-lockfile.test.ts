@@ -56,18 +56,54 @@ describe('pinFromLockfile', () => {
   it('does not call a library pinned when npm would choose its version anyway', async () => {
     await writeFile(
       join(pkg, 'package-lock.json'),
-      lockfile({ zod: '3.22.0', chalk: { version: '5.0.0', link: true }, ms: { resolved: 'x' } })
+      lockfile({ zod: '3.22.0', ms: { integrity: 'sha512-x' } })
     );
     const declared: NpmDependency[] = [
       ZOD, // locked outside the range: npm resolves it again
-      { name: 'chalk', range: '^5.0.0' }, // a link, not a version
       { name: 'ms', range: '^2.1.0' }, // no version in the entry
       { name: 'left-pad', range: '^1.3.0' }, // not in the lockfile at all
     ];
 
     const pinned = await pinFromLockfile(pkg, declared);
 
-    expect(pinned.map((dep) => dep.locked)).toEqual([null, null, null, null]);
+    expect(pinned.map((dep) => dep.locked)).toEqual([null, null, null]);
+  });
+
+  it('pins a scoped library fetched from its own registry tarball', async () => {
+    const resolved = 'https://registry.npmjs.org/@acme/tool/-/tool-1.2.3.tgz';
+    await writeFile(
+      join(pkg, 'package-lock.json'),
+      lockfile({ '@acme/tool': { version: '1.2.3', resolved } })
+    );
+    const tool: NpmDependency = { name: '@acme/tool', range: '^1.2.0' };
+
+    expect(await pinFromLockfile(pkg, [tool])).toEqual([{ ...tool, locked: '1.2.3' }]);
+  });
+
+  it.each([
+    ['another tarball', { resolved: 'https://registry.npmjs.org/left-pad/-/left-pad-1.3.0.tgz' }],
+    ['an older tarball', { resolved: 'https://registry.npmjs.org/zod/-/zod-3.0.0.tgz' }],
+    ['a file in the package', { resolved: 'file:vendor/zod.tgz' }],
+    ['a git repo', { resolved: 'git+ssh://git@example.com/someone/zod.git#abc123' }],
+    ['another library by name', { name: 'left-pad' }],
+    ['a link to a folder', { link: true, resolved: 'vendor/zod' }],
+  ])(
+    'makes no claim when the entry says 4.3.9 but fetches %s',
+    async (_what, steer: Record<string, unknown>) => {
+      await writeFile(
+        join(pkg, 'package-lock.json'),
+        lockfile({ zod: { version: '4.3.9', ...steer } })
+      );
+
+      expect(await pinFromLockfile(pkg, [ZOD])).toEqual([ZOD]);
+    }
+  );
+
+  it('makes no claim for a pre-release the range test turns down, which npm may keep', async () => {
+    await writeFile(join(pkg, 'package-lock.json'), lockfile({ ms: '3.0.0-canary.1' }));
+    const any: NpmDependency = { name: 'ms', range: '*' };
+
+    expect(await pinFromLockfile(pkg, [any])).toEqual([any]);
   });
 
   it('makes no claim for an exact version nothing pins, which npm cannot vary', async () => {
@@ -86,6 +122,7 @@ describe('pinFromLockfile', () => {
   it.each([
     ['is not JSON', '{ not json'],
     ['is the old format with no packages map', JSON.stringify({ lockfileVersion: 1 })],
+    ['has a list where the packages map belongs', JSON.stringify({ packages: [] })],
   ])('makes no claim when the lockfile %s', async (_what, text) => {
     await writeFile(join(pkg, 'package-lock.json'), text);
 
